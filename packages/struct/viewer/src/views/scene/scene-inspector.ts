@@ -17,6 +17,7 @@ import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import { StructureSource } from './scene-source.js';
 
 export interface SceneInspectorHost {
   readonly plugin: StructPlugin;
@@ -127,7 +128,14 @@ export class NodeInspector {
   /** The current type and color theme, and their lists (the type strip's, the swatches'). */
   readonly type: ReadonlyState<string | undefined>;
   readonly theme: ReadonlyState<string | undefined>;
+  /**
+   * The uniform theme's color (`0xRRGGBB`): the Uniform tile's paint and its picker's value; the node's while the theme
+   * is uniform, else the theme's default.
+   */
+  readonly uniform: ReadonlyState<number>;
   readonly types: readonly { value: string; label: string }[];
+  /** A structure's source controls (v5's Source panel: type, model, custom properties); none for another kind. */
+  readonly source: StructureSource | undefined;
   readonly swatches = new State<readonly SwatchOption<string>[]>([]);
   readonly #inspection: State<Inspection>;
   readonly #quick = new State<ParamsFormModel | undefined>(undefined);
@@ -161,6 +169,14 @@ export class NodeInspector {
     const values = derive(this.#inspection, (i) => i.params as Values | undefined);
     this.type = derive(values, (v) => (v?.type as Mapped | undefined)?.name);
     this.theme = derive(values, (v) => (v?.colorTheme as Mapped | undefined)?.name);
+    const colorDef = definition?.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
+    const uniformDef = colorDef?.type === 'mapped' ? colorDef.map('uniform') : undefined;
+    const fallback = uniformDef?.type === 'group' ? (uniformDef.params.value?.defaultValue as number) : undefined;
+    this.uniform = derive(values, (v) => {
+      const theme = v?.colorTheme as Mapped | undefined;
+      const own = theme?.name === 'uniform' ? (theme.params as Values | undefined)?.value : undefined;
+      return typeof own === 'number' ? own : (fallback ?? 0xcccccc);
+    });
     const typeDef = definition?.type as PD.Mapped<PD.NamedParams> | undefined;
     const common = host.commonTypes ?? CommonTypes;
     this.types =
@@ -170,6 +186,7 @@ export class NodeInspector {
             .map(([value, label]) => ({ value: value as string, label: label as string }))
         : [];
     this.quick = this.#quick.asReadonly;
+    this.source = first.node.kind === 'structure' && first.definition ? new StructureSource(host, first) : undefined;
     if (this.form) {
       this.#quick.set(this.#quickForm(first));
       void this.#paint();
@@ -246,6 +263,7 @@ export class NodeInspector {
   /** The node was read again (an edit, an undo, another command): the forms follow unless held (EC-42). */
   follow(next: Inspection) {
     this.#inspection.set(next);
+    this.source?.follow(next);
     if (this.#held) {
       this.#pending = true;
       return;
@@ -297,6 +315,15 @@ export class NodeInspector {
   /** A color theme from the swatches. */
   setTheme(theme: string) {
     if (theme !== this.theme.value) this.#run('colorTheme.name', theme);
+  }
+
+  /**
+   * The Uniform tile's picker: the color, through the node's update (a drag in the picker one gesture, one undo step;
+   * a pick or an entered value one step). Uniform is picked first (the tile's first press), so its value is set.
+   */
+  setUniform(color: number) {
+    if (this.theme.value === 'uniform') this.#run('colorTheme.params.value', color);
+    else this.#run('colorTheme', { name: 'uniform', params: { value: color } });
   }
 
   /** The eye in the header: a node's, an entity's or chain's (`contents.set-visibility`). */
@@ -357,6 +384,7 @@ export class NodeInspector {
 
   dispose() {
     this.#disposed = true;
+    this.source?.dispose();
   }
 }
 

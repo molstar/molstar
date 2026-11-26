@@ -31,6 +31,7 @@ import { redactLocation, redactText } from '../security/text.js';
 import { cellRefs, madeSince } from './made.js';
 import type { FormatRegistry } from './registry.js';
 import type { ExtensionsPort } from '../extensions/types.js';
+import { HierarchyPresets } from './types.js';
 import type {
   LoadFile,
   LoadResult,
@@ -298,9 +299,6 @@ function presetId(choice: PresetChoice | undefined): { id: string; params?: obje
   return typeof choice === 'string' ? { id: choice } : choice;
 }
 
-/** The hierarchy presets a load builds itself (plugin › Loading): the first assembly else the model, a model, all. */
-export const HierarchyPresets = ['default', 'model', 'all-models'] as const;
-
 /**
  * A trajectory's structures by its hierarchy preset (plugin › Loading): `default` the first assembly (or `assembly`),
  * else the model; `model` the first model; `all-models` (or `models: 'structures'`) one structure per model.
@@ -326,11 +324,15 @@ async function buildHierarchy(
       },
     );
   }
-  const structureParams = options.assembly
-    ? { name: 'assembly' as const, params: { id: options.assembly } }
-    : hierarchy === 'model'
-      ? { name: 'model' as const, params: {} }
-      : undefined;
+  // v5's structure type (model, assembly, symmetry, …) wins over `assembly` and the hierarchy's own
+  const type = options.type && options.type.name !== 'auto' ? options.type : undefined;
+  const structureParams = type
+    ? ({ name: type.name, params: type.params ?? {} } as { name: 'model'; params: {} })
+    : options.assembly
+      ? { name: 'assembly' as const, params: { id: options.assembly } }
+      : hierarchy === 'model'
+        ? { name: 'model' as const, params: {} }
+        : undefined;
   if (isModel) {
     const s = await builder.createStructure(trajectory as StateObjectSelector<SO.Molecule.Model>, structureParams);
     return [s.ref];
@@ -342,7 +344,7 @@ async function buildHierarchy(
     const model = await builder.createModel(traj, { modelIndex: i });
     const s = await builder.createStructure(
       model,
-      hierarchy === 'all-models' ? { name: 'model', params: {} } : structureParams,
+      hierarchy === 'all-models' && !type ? { name: 'model', params: {} } : structureParams,
     );
     out.push(s.ref);
   }
@@ -405,12 +407,12 @@ export async function loadSource(
       trajectory: StateObjectSelector<SO.Molecule.Trajectory>;
     };
     const structures = await buildHierarchy(ctx, parsed.trajectory, options);
-    await applyPreset(ctx, scope, structures, options.preset);
+    if (options.visuals !== false) await applyPreset(ctx, scope, structures, options.preset);
   } else {
     const parsed = await reader.parse(ctx.engine, data);
     // a particle list's read params (its source form, plugin › Particles): on the list before anything draws it
     if (options.params && format.category === 'particles') await withSourceParams(ctx, parsed, options.params);
-    await reader.visuals?.(ctx.engine, parsed);
+    if (options.visuals !== false) await reader.visuals?.(ctx.engine, parsed);
   }
   return { ...madeSince(ctx.engine, before), skipped: [], issues };
 }
@@ -444,27 +446,94 @@ export function entryIds(ids: string | readonly string[], minLength: number): { 
   return { ids: out, dropped };
 }
 
-/** An id an entry template may hold: letters, digits, `_`, `.`, `-`, never `..` (it would change the path). */
-export const EntryId = /^(?!.*\.\.)[A-Za-z0-9_.-]+$/;
+export { badId, EntryId, entryUrl } from './entries.js';
+export { HierarchyPresets };
 
-/** An entry's URL by its source's template: `{id}` as given, `{ID}` upper case, `{id_lower}` lower case. */
-export function entryUrl(template: string, id: string): string {
-  if (!EntryId.test(id)) throw badId(id);
-  return template
-    .replaceAll('{ID}', id.toUpperCase())
-    .replaceAll('{id_lower}', id.toLowerCase())
-    .replaceAll('{id}', id);
+/**
+ * An index's file (AlphaFold DB's prediction API, plugin › Loading › Entries): the index read as JSON through the read
+ * policy, the address in its first item's `field`; none is `struct.data.load-failed` naming the id.
+ */
+export async function indexedUrl(ctx: LoadContext, url: string, field: string, id: string): Promise<string> {
+  const refused = refusalOf(ctx, url);
+  if (refused) throw refused;
+  const held = await ctx.engine.runTask(ctx.engine.managers.asset.resolve(Asset.Url(url), 'json'));
+  try {
+    const info = held.data as unknown;
+    const found = Array.isArray(info) ? (info[0] as Record<string, unknown> | undefined)?.[field] : undefined;
+    if (typeof found === 'string' && found) return found;
+  } finally {
+    held.dispose();
+  }
+  const code = 'struct.data.load-failed';
+  throw codedError(code, codeMessage(code, { message: `no entry '${id}'` }));
 }
 
-/** `struct.data.bad-id`: an id that would change the entry URL's path, query or host. */
-export function badId(id: string) {
-  const code = 'struct.data.bad-id';
-  return codedError(code, codeMessage(code, { id }), undefined, undefined, { field: 'ids' });
+/**
+ * An archive at a URL as files (v5's `DownloadFile` `zip` and `gzip`): judged by the read policy, read once through
+ * the engine's manager: a zip's entries (empty ones left out), or a gzip inflated, named without its `.gz`.
+ */
+export async function archiveFiles(
+  ctx: LoadContext,
+  url: string,
+  kind: 'zip' | 'gzip',
+): Promise<{ name: string; bytes: Uint8Array }[]> {
+  const refused = refusalOf(ctx, url);
+  if (refused) throw refused;
+  const asset = Asset.Url(url);
+  const manager = ctx.engine.managers.asset;
+  if (kind === 'zip') {
+    const held = await ctx.engine.runTask(manager.resolve(asset, 'zip'));
+    try {
+      return Object.entries(held.data)
+        .filter(([, b]) => b instanceof Uint8Array && b.length > 0)
+        .map(([name, bytes]) => ({ name, bytes }));
+    } finally {
+      held.dispose();
+    }
+  }
+  const held = await ctx.engine.runTask(manager.resolve(asset, 'binary', { decompress: true }));
+  try {
+    const name = (url.split(/[?#]/)[0].split('/').pop() || 'file').replace(/\.gz$/i, '');
+    return [{ name, bytes: held.data.slice() }];
+  } finally {
+    held.dispose();
+  }
+}
+
+/**
+ * Several mmCIF entries as one trajectory, each a frame (v5's `asTrajectory`): every URL judged first, then one blob
+ * read, parsed by the mmCIF reader, its hierarchy and preset as any structure load's.
+ */
+export async function loadAsTrajectory(
+  ctx: LoadContext,
+  scope: StructGroupScope,
+  files: readonly { readonly url: string; readonly binary: boolean }[],
+  options: StructureLoadOptions,
+): Promise<LoadResult> {
+  for (const f of files) {
+    const refused = refusalOf(ctx, f.url);
+    if (refused) throw refused;
+  }
+  const { engine } = ctx;
+  const before = cellRefs(engine);
+  const blob = await engine.builders.data.downloadBlob({
+    sources: files.map((f, i) => ({ id: `${i}`, url: Asset.Url(f.url), isBinary: f.binary })),
+    maxConcurrency: 6,
+  });
+  const trajectory = await engine.builders.structure.parseTrajectory(blob, {
+    formats: files.map((_, i) => ({ id: `${i}`, format: 'cif' as const })),
+  });
+  const structures = await buildHierarchy(ctx, trajectory, options);
+  if (options.visuals !== false) await applyPreset(ctx, scope, structures, options.preset);
+  return { ...madeSince(engine, before), skipped: [], issues: [] };
 }
 
 /** One part of a trajectory: its data cell, detected (a model or topology, coordinates, boxes) and parsed. */
 async function trajectoryPart(ctx: LoadContext, part: TrajectorySource) {
-  const source: Source = part.url !== undefined ? { url: part.url } : { file: part.file! };
+  const source: Source =
+    part.url !== undefined
+      ? { url: part.url, ...(part.binary !== undefined ? { binary: part.binary } : {}) }
+      : { file: part.file! };
   const name = nameOf(source);
   let format: RegisteredFormat | undefined;
   try {

@@ -247,6 +247,27 @@ export function idPart(ref: string): string {
 // What a view is composed of (styles §8): so a view, an extension's too, never sets its own padding,
 // gaps or type.
 
+/**
+ * A header that stays while its body scrolls (shell §3.1): the header a row of its own outside the scrolling element,
+ * the body a `ScrollArea` under it. The view frame's own header and body are this rule; a panel inside a view (an
+ * inspector, a section's details) takes it here, never a sticky row of its own.
+ */
+export function PinnedHeader(props: { header: Child; children: Child; label?: string; class?: string }) {
+  return (
+    <div
+      class={props.class ? `${classes.pinned} ${props.class}` : classes.pinned}
+      role={props.label ? 'group' : undefined}
+      aria-label={props.label}
+      data-msui-pinned=""
+    >
+      <div class={classes.pinnedHeader} data-msui-pinned-header="">
+        {props.header}
+      </div>
+      <ScrollArea class={classes.pinnedBody}>{props.children}</ScrollArea>
+    </div>
+  );
+}
+
 /** A run of a view's content with the view's rhythm: blocks a step apart (`--msui-space-2`), at the view's inset. */
 export function ViewStack(props: { children: Child; gap?: 'sections' | 'blocks'; class?: string }) {
   return (

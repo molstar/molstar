@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import { Task } from '@molstar/core/task';
 import type { DataType } from '@molstar/core/util/data-source';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   type AssetManagerProvider,
   type ManualClock,
@@ -19,7 +20,7 @@ import {
   type StructMediaPort,
   type StructStorage,
 } from './engine/ports.js';
-import { createStructPlugin, type StructPlugin } from './plugin.js';
+import { createStructPlugin, type StructPlugin, type StructPluginInternals } from './plugin.js';
 import type { StructPluginSpec } from './spec.js';
 import { MinimalStructPluginSpec } from './spec-minimal.js';
 
@@ -107,4 +108,27 @@ export function testStructPlugin(options: TestStructPluginOptions = {}): Promise
       ...(options.media ? { media: options.media } : {}),
     },
   );
+}
+
+/**
+ * v5's load actions' params over a plugin's engine (`DownloadStructure`, `DownloadDensity`, `OpenFiles`,
+ * `DownloadFile`, `LoadTrajectory`), by the command that carries each: what a test compares the loads' params and
+ * Home's wells with, field by field (plugin › Loading › Params).
+ */
+export async function v5LoadActionParams(plugin: StructPlugin): Promise<Record<string, PD.Params>> {
+  const engine = (plugin as StructPluginInternals).host.engine;
+  const [structure, volume, file] = await Promise.all([
+    import('@molstar/plugin/state/actions/structure'),
+    import('@molstar/plugin/state/actions/volume'),
+    import('@molstar/plugin/state/actions/file'),
+  ]);
+  const of = (a: { definition: { params?: (a: never, ctx: never) => unknown } }) =>
+    (a.definition.params?.(undefined as never, engine as never) ?? {}) as PD.Params;
+  return {
+    'data.load-entry': of(structure.DownloadStructure),
+    'data.load-volume': of(volume.DownloadDensity),
+    'data.load-files': of(file.OpenFiles),
+    'data.load-url': of(file.DownloadFile),
+    'data.load-trajectory': of(structure.LoadTrajectory),
+  };
 }

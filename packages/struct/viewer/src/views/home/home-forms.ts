@@ -28,207 +28,326 @@ export interface WellSpec {
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-const some = <T extends object>(o: T): Partial<T> =>
-  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as Partial<T>;
 
-/** The formats the plugin reads now, as a select's options (`auto` first). */
-function formatOptions(plugin: StructPlugin, auto = true): [string, string][] {
-  const seen = new Set<string>();
-  const options: [string, string][] = auto ? [['auto', 'Automatic']] : [];
-  for (const f of plugin.models.formats.value) {
-    if (seen.has(f.id)) continue;
-    seen.add(f.id);
-    options.push([f.id, f.label]);
-  }
-  return options;
-}
+type Values = Record<string, any>;
 
+/** What a well's form lists that the plugin may register later: its formats. */
 const formatSignature = (plugin: StructPlugin) => plugin.models.formats.value.map((f) => f.id).join(',');
 
-/** The representation presets the plugin composes, after `Automatic`. */
-function presetOptions(plugin: StructPlugin): [string, string][] {
-  return [
-    ['auto', 'Automatic'],
-    ...plugin.models.presets.catalog.value
-      .filter((p) => p.kind === 'representation')
-      .map((p): [string, string] => [p.id, p.title]),
-  ];
+/** A load command's params as the plugin defines them for `values` (plugin › Loading › Params): the one source. */
+function commandParams(plugin: StructPlugin, id: string, values: object = {}): PD.Params {
+  const def = plugin.commands.get(id);
+  return def?.params?.(plugin.commands.context.value, values as never) ?? {};
 }
 
-/** Every database server a source's templates name (`pdbe`, `rcsb`), the plugin's default first. */
-function providerOptions(plugin: StructPlugin): [string, string][] {
-  const names = new Set<string>([plugin.config.data.providers.pdb]);
-  for (const e of Object.values(plugin.config.data.entries))
-    if (typeof e.url !== 'string') for (const k of Object.keys(e.url)) names.add(k);
-  return [...names].map((n) => [n, n === 'pdbe' ? 'PDBe' : n === 'rcsb' ? 'RCSB PDB' : n]);
-}
-
-const structureOptions = (plugin: StructPlugin) => ({
-  label: PD.Text('', { label: 'Label', description: 'A name for what is loaded; empty for its own.' }),
-  assembly: PD.Text('', { label: 'Assembly', description: 'An assembly id; empty for the first.' }),
-  preset: PD.Select('auto', presetOptions(plugin), { label: 'Preset' }),
-});
-
-const structureArgs = (v: Record<string, any>) =>
-  some({
-    label: text(v.options?.label),
-    assembly: text(v.options?.assembly),
-    preset: v.options?.preset && v.options.preset !== 'auto' ? (v.options.preset as string) : undefined,
+/** A text field of a param the command takes wider (a list of ids, bytes): its label, description and default. */
+function asText(p: PD.Any | undefined, extra: object = {}): PD.Text {
+  if (p?.type === 'text') return p;
+  return PD.Text(typeof p?.defaultValue === 'string' ? p.defaultValue : '', {
+    ...(p?.label ? { label: p.label } : {}),
+    ...(p?.description ? { description: p.description } : {}),
+    ...extra,
   });
+}
 
-const required = (path: string, message: string) => (values: Record<string, any>) =>
+/** A command's optional param as a form holds it: with its default as the value (a field shows what it reads). */
+function held(p: PD.Any): PD.Any {
+  if (!p.isOptional) return p;
+  const { isOptional: _, ...rest } = p as PD.Any & { isOptional?: boolean };
+  return rest as PD.Any;
+}
+
+/** The params a form draws: never a value (the API's wider kinds) or a hidden param. */
+function drawn(params: PD.Params, skip: readonly string[] = []): PD.Params {
+  const out: PD.Params = {};
+  for (const [k, p] of Object.entries(params))
+    if (!skip.includes(k) && p.type !== 'value' && !p.isHidden) out[k] = held(p);
+  return out;
+}
+
+/** v5's names for the options' params, where they differ from the command's args. */
+const V5Names: Readonly<Record<string, string>> = { preset: 'representation' };
+const ArgNames: Readonly<Record<string, string>> = { representation: 'preset' };
+
+/** The structure options as v5's `options` group (folded): v5's `type`, `representation`, `asTrajectory` first. */
+function optionsGroup(params: PD.Params, skip: readonly string[]): PD.Group<any> {
+  const own = drawn(params, ['copy', 'params', ...skip]);
+  const first = ['type', 'preset', 'asTrajectory'].filter((k) => own[k]);
+  const ordered: PD.Params = {};
+  for (const k of [...first, ...Object.keys(own).filter((k) => !first.includes(k))]) ordered[V5Names[k] ?? k] = own[k];
+  return PD.Group(ordered, { label: 'Options', isExpanded: false });
+}
+
+/** The options' args: each the person changed from its default (`representation` is the `preset`). */
+function optionsArgs(params: PD.Group<any> | undefined, values: Values | undefined): Values {
+  const out: Values = {};
+  if (!params || !values) return out;
+  for (const [k, p] of Object.entries(params.params as PD.Params)) {
+    const v = values[k];
+    if (v === undefined || (typeof v === 'string' && !v.trim())) continue;
+    if (PD.isParamEqual(p, v, p.defaultValue)) continue;
+    out[ArgNames[k] ?? k] = typeof v === 'string' ? v.trim() : v;
+  }
+  return out;
+}
+
+/** The params a source's group has beside its id and the options: the server and its choice. */
+const EntryKeys = ['source', 'ids', 'provider'];
+
+/**
+ * `data.load-entry` in v5's shape (`DownloadStructure`): `source` mapped to each source's group, its `provider` (the id
+ * as its pivot, the server mapped to its choice, or the source's choice) or its `id`, and its `options`; every param
+ * the command's for that source and server.
+ */
+function entryForm(plugin: StructPlugin): PD.Params {
+  const base = commandParams(plugin, 'data.load-entry');
+  const sourceParam = base.source as PD.Select<string>;
+  const cases: Record<string, PD.Any> = {};
+  for (const [source, label] of sourceParam.options) {
+    const p = commandParams(plugin, 'data.load-entry', { source });
+    // what every server shares: the params for a server the source lacks carry no server's choice
+    const common = Object.keys(commandParams(plugin, 'data.load-entry', { source, provider: '\u0000' }));
+    const id = asText(p.ids);
+    const extras = (q: PD.Params) => drawn(q, [...common, ...EntryKeys]);
+    const server = p.provider?.type === 'select' ? (p.provider as PD.Select<string>) : undefined;
+    let head: PD.Params;
+    if (server && server.options.length > 1) {
+      const servers: Record<string, PD.Any> = {};
+      for (const [name, serverLabel] of server.options) {
+        const q = commandParams(plugin, 'data.load-entry', { source, provider: name });
+        servers[name] = PD.Group(extras(q), { label: serverLabel, isFlat: true });
+      }
+      const mapped = PD.MappedStatic(server.defaultValue, servers, {
+        options: [...server.options] as [string, string][],
+        label: 'Server',
+      });
+      head = { provider: PD.Group({ id, server: mapped }, { pivot: 'id', label: 'Provider' }) };
+    } else {
+      const q = server ? commandParams(plugin, 'data.load-entry', { source, provider: server.defaultValue }) : p;
+      const choice = extras(q);
+      head = Object.keys(choice).length
+        ? { provider: PD.Group({ id, ...choice }, { pivot: 'id', label: 'Provider' }) }
+        : { id };
+    }
+    const description = sourceParam.options.length ? (p.source?.description ?? undefined) : undefined;
+    cases[source] = PD.Group(
+      { ...head, options: optionsGroup(p, EntryKeys) },
+      { isFlat: true, label, ...(description ? { description } : {}) },
+    );
+  }
+  return {
+    source: PD.MappedStatic(sourceParam.defaultValue, cases, {
+      options: [...sourceParam.options] as [string, string][],
+      label: 'Source',
+    }),
+  };
+}
+
+/** The entry's args from v5's shape: the source, the ids, the server and its choice, the changed options. */
+function entryArgs(v: Values, plugin: StructPlugin): object {
+  const source = v.source as { name: string; params: Values };
+  const p = source.params;
+  const provider = p.provider as Values | undefined;
+  const ids = text(provider ? provider.id : p.id);
+  const out: Values = { source: source.name, ids };
+  if (provider?.server) {
+    out.provider = provider.server.name;
+    Object.assign(out, provider.server.params);
+  } else if (provider) {
+    for (const [k, x] of Object.entries(provider)) if (k !== 'id') out[k] = x;
+  }
+  const form = entryForm(plugin).source as PD.Mapped<any>;
+  const options = (form.map(source.name) as PD.Group<any>).params.options as PD.Group<any>;
+  return { ...out, ...optionsArgs(options, p.options) };
+}
+
+/** The path of the entry's id field for the source picked (the check's). */
+function entryIdPath(v: Values): string {
+  const source = v.source as { name: string; params: Values };
+  return source.params.provider ? `source:${source.name}/provider/id` : `source:${source.name}/id`;
+}
+
+/** A load's own fields first, every other param of its command in Options (folded). */
+/** A command's args named otherwise in v5's action (`binary` is v5's `isBinary`), by the form's name. */
+const V5Head: Readonly<Record<string, string>> = { binary: 'isBinary' };
+const headName = (k: string) => V5Head[k] ?? k;
+
+/** A load's own fields first (as v5's action has them, by v5's names), every other param of its command in Options. */
+function arranged(params: PD.Params, main: readonly string[]): PD.Params {
+  const head: PD.Params = {};
+  for (const k of main) if (params[k]) head[headName(k)] = held(params[k]);
+  return { ...head, options: optionsGroup(params, main) };
+}
+
+/** The args of an arranged form: its own fields as v5's action sends them, the options when changed. */
+function arrangedArgs(v: Values, plugin: StructPlugin, id: string, main: readonly string[]): Values {
+  const params = arranged(commandParams(plugin, id), main);
+  const out: Values = {};
+  for (const k of main) {
+    const x = v[headName(k)];
+    if (x === undefined || x === null || (typeof x === 'string' && !x.trim())) continue;
+    out[k] = typeof x === 'string' && k !== 'data' ? x.trim() : x;
+  }
+  return { ...out, ...optionsArgs(params.options as PD.Group<any>, v.options) };
+}
+
+const required = (path: string, message: string) => (values: Values) =>
   text(values[path]) ? undefined : { path, message };
 
-/** The built-in actions by command. */
+/** A picked file's DOM `File` (a `PD.File`'s value is the asset). */
+const fileOf = (x: unknown) => (x as { file?: File } | null | undefined)?.file;
+
+const urlOf = (x: unknown) =>
+  typeof x === 'string' ? x.trim() : ((x as { url?: string } | undefined)?.url ?? '').trim();
+
+function partArgs(v: Values | undefined): Values {
+  const out: Values = { url: urlOf(v?.url) };
+  if (v?.format && v.format !== 'auto') out.format = v.format;
+  if (v?.isBinary) out.binary = true;
+  return out;
+}
+
+/**
+ * `data.load-volume` in v5's shape (`DownloadDensity`): `source` mapped to each source's group, its `provider` (the id
+ * as its pivot, the server) and the source's own (the map's type, the detail); the plugin's `mode` in Options.
+ */
+function volumeForm(plugin: StructPlugin): PD.Params {
+  const base = commandParams(plugin, 'data.load-volume');
+  const sourceParam = base.source as PD.Select<string>;
+  const cases: Record<string, PD.Any> = {};
+  for (const [source, label] of sourceParam.options) {
+    const p = commandParams(plugin, 'data.load-volume', { source });
+    const provider: PD.Params = { id: asText(p.id) };
+    if (p.provider?.type === 'select') provider.server = held(p.provider);
+    const own: PD.Params = {};
+    for (const k of ['type', 'detail']) if (p[k]) own[k] = held(p[k]);
+    const group: PD.Params = { provider: PD.Group(provider, { pivot: 'id', label: 'Provider' }), ...own };
+    if (p.mode) group.options = PD.Group({ mode: held(p.mode) }, { label: 'Options', isExpanded: false });
+    cases[source] = PD.Group(group, { isFlat: true, label });
+  }
+  return {
+    source: PD.MappedStatic(sourceParam.defaultValue, cases, {
+      options: [...sourceParam.options] as [string, string][],
+      label: 'Source',
+    }),
+  };
+}
+
+/** v5's `DownloadFile`: its URL, format, `isBinary` and `visuals`. */
+const UrlMain = ['url', 'format', 'binary', 'visuals'];
+const DataMain = ['data', 'format'];
+
+/** The built-in actions by command: each its command's params, arranged as v5's action (plugin › Loading › Params). */
 export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
   'data.load-entry': {
     label: 'Download',
-    params: (plugin) => ({
-      source: PD.Select(
-        'pdb',
-        Object.entries(plugin.config.data.entries).map(([id, e]): [string, string] => [id, e.label]),
-        { label: 'Source' },
-      ),
-      ids: PD.Text('', { label: 'Ids', description: 'One or several ids, separated by commas or spaces.' }),
-      provider: PD.Group(
-        { server: PD.Select(plugin.config.data.providers.pdb, providerOptions(plugin), { label: 'Server' }) },
-        { label: 'Provider' },
-      ),
-      options: PD.Group(structureOptions(plugin), { label: 'Options' }),
-    }),
-    check: (v) =>
-      text(v.ids) ? undefined : { path: 'ids', message: 'Enter an entry id, for example 1cbs; several: 1cbs 4hhb.' },
-    args: (v) => ({
-      ids: text(v.ids),
-      source: v.source as string,
-      provider: v.provider?.server as string,
-      ...structureArgs(v),
-    }),
+    params: (plugin) => entryForm(plugin),
+    check: (v) => {
+      const path = entryIdPath(v);
+      const source = v.source as { params: Values };
+      const ids = source.params.provider ? source.params.provider.id : source.params.id;
+      return text(ids) ? undefined : { path, message: 'Enter an entry id, for example 1cbs; several: 1cbs 4hhb.' };
+    },
+    args: entryArgs,
   },
   'data.load-files': {
     label: 'Open',
     signature: formatSignature,
     params: (plugin) => ({
       // the picker and the drop target: choosing or dropping files opens them at once (the view runs it)
-      files: PD.FileList({
-        multiple: true,
-        label: 'Files',
-      }),
-      options: PD.Group(
-        {
-          format: PD.Select('auto', formatOptions(plugin), { label: 'Format' }),
-          label: PD.Text('', { label: 'Label' }),
-          assembly: PD.Text('', { label: 'Assembly', description: 'An assembly id; empty for the first.' }),
-        },
-        { label: 'Options' },
-      ),
+      files: PD.FileList({ multiple: true, label: 'Files' }),
+      options: optionsGroup(commandParams(plugin, 'data.load-files'), ['files']),
     }),
-    args: (v) =>
-      some({
-        format: v.options?.format && v.options.format !== 'auto' ? (v.options.format as string) : undefined,
-        label: text(v.options?.label),
-        assembly: text(v.options?.assembly),
-      }),
+    args: (v, plugin) => optionsArgs(optionsGroup(commandParams(plugin, 'data.load-files'), ['files']), v.options),
   },
   'data.load-volume': {
     label: 'Download',
-    params: (plugin) => ({
-      source: PD.Select(
-        'xray',
-        Object.entries(plugin.config.data.volume?.sources ?? {}).map(([id, s]): [string, string] => [id, s.label]),
-        { label: 'Source' },
-      ),
-      id: PD.Text('', { label: 'Id' }),
-      options: PD.Group(
-        {
-          mode: PD.Select(
-            'auto',
-            [
-              ['auto', 'Refuse a map past the size limit'],
-              ['whole', 'Read it whole'],
-            ],
-            { label: 'Large maps' },
-          ),
-        },
-        { label: 'Options' },
-      ),
-    }),
-    check: (v) => (text(v.id) ? undefined : { path: 'id', message: 'Enter an entry id.' }),
-    args: (v) => ({ source: v.source as string, id: text(v.id), mode: v.options?.mode as string }),
+    params: (plugin) => volumeForm(plugin),
+    check: (v) => {
+      const source = v.source as { name: string; params: Values };
+      const path = `source:${source.name}/provider/id`;
+      return text(source.params.provider?.id) ? undefined : { path, message: 'Enter an entry id.' };
+    },
+    args: (v) => {
+      const source = v.source as { name: string; params: Values };
+      const { provider, options, ...rest } = source.params;
+      const out: Values = { source: source.name, id: text(provider?.id), ...rest };
+      if (provider?.server) out.provider = provider.server;
+      if (options?.mode && options.mode !== 'auto') out.mode = options.mode;
+      return out;
+    },
   },
   'data.load-url': {
     label: 'Load',
     signature: formatSignature,
-    params: (plugin) => ({
-      url: PD.Text('', { label: 'URL' }),
-      format: PD.Select('auto', formatOptions(plugin), { label: 'Format' }),
-      options: PD.Group(
-        {
-          binary: PD.Select(
-            'auto',
-            [
-              ['auto', 'Automatic'],
-              ['binary', 'Binary'],
-              ['text', 'Text'],
-            ],
-            { label: 'Content' },
-          ),
-          ...structureOptions(plugin),
-        },
-        { label: 'Options' },
-      ),
-    }),
-    check: required('url', 'Enter the address of a file.'),
-    args: (v) => ({
-      url: text(v.url),
-      ...(v.format && v.format !== 'auto' ? { format: v.format as string } : {}),
-      ...(v.options?.binary && v.options.binary !== 'auto' ? { binary: v.options.binary === 'binary' } : {}),
-      ...structureArgs(v),
-    }),
+    params: (plugin) => arranged(commandParams(plugin, 'data.load-url'), UrlMain),
+    check: (v) => (urlOf(v.url) ? undefined : { path: 'url', message: 'Enter the address of a file.' }),
+    args: (v, plugin) => {
+      const out = arrangedArgs({ ...v, url: urlOf(v.url) }, plugin, 'data.load-url', UrlMain);
+      if (out.format === 'auto') delete out.format;
+      return out;
+    },
   },
   'data.load-trajectory': {
     label: 'Load',
-    params: () => ({
-      model: PD.Text('', { label: 'Model URL', description: 'A model or a topology.' }),
-      coordinates: PD.Text('', { label: 'Coordinates URL' }),
-      options: PD.Group(
-        { box: PD.Text('', { label: 'Periodic box URL', description: 'A periodic boxes file (NAMD .xsc).' }) },
-        { label: 'Options' },
-      ),
-    }),
-    check: (v) =>
-      !text(v.model)
-        ? { path: 'model', message: 'Enter the address of a model.' }
-        : !text(v.coordinates)
-          ? { path: 'coordinates', message: 'Enter the address of the coordinates.' }
-          : undefined,
-    args: (v) => ({
-      model: { url: text(v.model) },
-      coordinates: { url: text(v.coordinates) },
-      ...(text(v.options?.box) ? { box: { url: text(v.options.box) } } : {}),
-    }),
+    signature: formatSignature,
+    // v5's `LoadTrajectory`: the command's parts arranged as its source, files (its default) or URLs
+    params: (plugin) => {
+      const p = commandParams(plugin, 'data.load-trajectory');
+      const part = (name: string) => (p[name] as PD.Group<PD.Params>).params;
+      const urls = (name: string) => {
+        const own = part(name);
+        const out: PD.Params = { url: held(own.url), format: held(own.format) };
+        if (own.binary) out.isBinary = held(own.binary);
+        return PD.Group(out, { label: p[name].label, isExpanded: true });
+      };
+      const file = (name: string) => held(part(name).file);
+      return {
+        source: PD.MappedStatic(
+          'file',
+          {
+            url: PD.Group({ model: urls('model'), coordinates: urls('coordinates') }, { isFlat: true }),
+            file: PD.Group({ model: file('model'), coordinates: file('coordinates') }, { isFlat: true }),
+          },
+          {
+            options: [
+              ['url', 'URL'],
+              ['file', 'File'],
+            ],
+            label: 'Source',
+          },
+        ),
+        options: PD.Group(
+          { box: PD.Text('', { label: 'Periodic box URL', description: (p.box as PD.Any).description }) },
+          { label: 'Options', isExpanded: false },
+        ),
+      };
+    },
+    check: (v) => {
+      const source = v.source as { name: string; params: Values };
+      const at = (part: string) => `source:${source.name}/${part}${source.name === 'url' ? '/url' : ''}`;
+      const given = (x: unknown) => (source.name === 'url' ? !!urlOf((x as Values | undefined)?.url) : !!fileOf(x));
+      if (!given(source.params.model)) return { path: at('model'), message: 'Enter or pick a model.' };
+      if (!given(source.params.coordinates))
+        return { path: at('coordinates'), message: 'Enter or pick the coordinates.' };
+      return undefined;
+    },
+    args: (v) => {
+      const source = v.source as { name: string; params: Values };
+      const part = (x: unknown) => (source.name === 'url' ? partArgs(x as Values) : { file: fileOf(x)! });
+      return {
+        model: part(source.params.model),
+        coordinates: part(source.params.coordinates),
+        ...(text(v.options?.box) ? { box: { url: text(v.options.box) } } : {}),
+      };
+    },
   },
   'data.load-data': {
     label: 'Load',
     signature: formatSignature,
-    params: (plugin) => ({
-      data: PD.Text('', { label: 'Data', multiline: true, description: 'Text, or base64 for a binary format.' }),
-      format: PD.Select('mmcif', formatOptions(plugin, false), { label: 'Format' }),
-      options: PD.Group(
-        {
-          binary: PD.Boolean(false, { label: 'Base64', description: 'The data is base64 text of a binary file.' }),
-          label: PD.Text('', { label: 'Label' }),
-        },
-        { label: 'Options' },
-      ),
-    }),
+    params: (plugin) => arranged(commandParams(plugin, 'data.load-data'), DataMain),
     check: required('data', 'Paste the data to load.'),
-    args: (v) => ({
-      data: String(v.data),
-      format: v.format as string,
-      ...(v.options?.binary ? { binary: true } : {}),
-      ...some({ label: text(v.options?.label) }),
-    }),
+    args: (v, plugin) => ({ ...arrangedArgs(v, plugin, 'data.load-data', DataMain), data: String(v.data) }),
   },
 };
 

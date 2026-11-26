@@ -42,6 +42,10 @@ describe('the scene conformance', () => {
       'structure.reset-transform': { structure: one.structure },
       'structure.remove': { structure: one.structure },
       'structure.compute-properties': { structure: one.structure, properties: ['conformance-property'] },
+      // a read: the custom properties that apply (v5's Source panel's)
+      'structure.list-properties': { structure: one.structure },
+      // v5's Source panel's hierarchy preset: the trajectory made again
+      'structure.apply-hierarchy': { structure: one.structure, preset: 'preset-trajectory-default' },
       'component.add': { target: 'water', label: 'Water' },
       'component.modify': { ref: one.polymer, by: 'union', target: 'ligand' },
       'component.rename': { ref: one.polymer, label: 'Protein' },

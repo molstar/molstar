@@ -62,7 +62,7 @@ export class StructPropertiesModel implements PropertiesModel {
   ensure(
     structure: Ref,
     property: string,
-    options?: { signal?: AbortSignal; assets?: AssetManager },
+    options?: { signal?: AbortSignal; assets?: AssetManager; props?: object },
   ): Promise<PropertyStatus> {
     const k = key(structure, property);
     const node = this.scene.get(structure);
@@ -73,7 +73,10 @@ export class StructPropertiesModel implements PropertiesModel {
     if (running && node && running.version === node.version)
       return this.withSignal(running, structure, property, signal);
     const current = this.statuses.get(k);
-    if (current?.state === 'ready' && node && this.versions.get(k) === node.version) return Promise.resolve(current);
+    // given params (v5's per-property params) compute it again with them: the provider's attach keeps equal ones
+    const props = options?.props;
+    if (!props && current?.state === 'ready' && node && this.versions.get(k) === node.version)
+      return Promise.resolve(current);
 
     const data = node?.kind === 'structure' ? this.scene.structureData(structure) : undefined;
     if (!node || !data)
@@ -86,7 +89,7 @@ export class StructPropertiesModel implements PropertiesModel {
       );
 
     this.versions.set(k, node.version);
-    if (provider.get(data).value !== undefined) {
+    if (!props && provider.get(data).value !== undefined) {
       this.statuses.set(k, Ready);
       return Promise.resolve(Ready);
     }
@@ -96,7 +99,7 @@ export class StructPropertiesModel implements PropertiesModel {
     // lane run's scope, else as `file` (plugin › Security › Origins)
     const ctx = { assetManager: options?.assets ?? this.engine.managers.asset, errorContext: this.engine.errorContext };
     const task = Task.create(`Computing ${provider.label}`, (runtime) =>
-      provider.attach({ ...ctx, runtime }, data, undefined, true),
+      provider.attach({ ...ctx, runtime }, data, props as never, true),
     );
     const attach: Attach = { version: node.version, taskId: task.id, cancelled: false, promise: undefined! };
     (attach as { promise: Promise<PropertyStatus> }).promise = this.engine.runTask(task).then(

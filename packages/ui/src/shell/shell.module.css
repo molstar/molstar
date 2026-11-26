@@ -10,8 +10,11 @@
   --msui-shell-rail: calc(10 * var(--msui-unit)); /* 40: the rail's width */
   --msui-shell-button: calc(8 * var(--msui-unit)); /* 32: a rail button, at the normal step */
   --msui-shell-caption: calc(3 * var(--msui-unit)); /* 12: a caption under a rail button's icon */
-  /* A docked view's header beside the rail: as tall as the rail's padding and its first button (styles §8). */
-  --msui-shell-head: calc(var(--msui-surface-pad) + var(--msui-shell-button));
+  /* A docked view's header beside the rail (styles §8, shell §3.1): the rail's padding above (`-inset`), then a row as
+     tall as a rail item (`-row`), so the header's title and buttons are centred on the rail's first item. */
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
   --msui-shell-splitter: calc(2 * var(--msui-unit)); /* 8: the splitter's hit area, over the hairline */
   /* The shell's hairlines: half a line (styles §8.1). Its parts are told apart by their surfaces first; a line only
      where two of one surface meet (the column and the rail, the rail's sections). */
@@ -56,7 +59,9 @@
 /* The docked layout: the tree of splits, the main area in it. */
 .dock {
   /* Declared here, where the steps set the button (a custom property's var() resolves where it is declared). */
-  --msui-shell-head: calc(var(--msui-surface-pad) + var(--msui-shell-button));
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
 
   display: flex;
   flex: 1 1 auto;

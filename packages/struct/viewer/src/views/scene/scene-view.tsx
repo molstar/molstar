@@ -18,7 +18,6 @@ import { openContextMenu } from '@molstar/ui/components/context-menu/context-men
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
-import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -27,10 +26,11 @@ import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
+import type { StructureSource } from './scene-source.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 
 /** Scene's own place in the rail. */
@@ -373,6 +373,73 @@ function StructureFacts(props: { ctx: StructViewContext; id: string }) {
   );
 }
 
+/** The words for a custom property's state (its row's description). */
+const PropertyStates: Readonly<Record<string, string>> = {
+  absent: 'Not computed',
+  computing: 'Computing…',
+  ready: 'Computed',
+  failed: 'Failed',
+};
+
+/**
+ * A structure's source (v5's Source panel, viewer › Scene › Inspector › Source): its type (the model, an assembly,
+ * symmetry), the model of several, and its custom properties, each computed on a press.
+ */
+function SourceView(props: { source: StructureSource }) {
+  const { source } = props;
+  return (
+    <ViewStack gap="blocks">
+      <ViewHeading>Source</ViewHeading>
+      {source.hierarchy ? (
+        <div class="msui-block" style="display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px;">
+          <ParamsForm form={source.hierarchy} />
+          <Button
+            variant="ghost"
+            size="sm"
+            title="Apply the hierarchy preset"
+            onClick={() => void source.applyHierarchy()}
+          >
+            Apply
+          </Button>
+        </div>
+      ) : null}
+      {source.type ? <ParamsForm form={source.type} /> : null}
+      <For each={derive(source.model, (m) => (m ? [m] : []))} by={(m) => m}>
+        {(m) => <ParamsForm form={m} />}
+      </For>
+      <Show when={derive(source.properties, (p) => (p.length ? p : undefined))}>
+        {(rows) => (
+          <div class="msui-list" data-scene-properties="">
+            {rows.map((p) => (
+              <>
+                <ViewRow
+                  plain
+                  label={p.label}
+                  description={p.issue?.message ?? PropertyStates[p.state] ?? p.state}
+                  trailing={
+                    p.state === 'computing' ? null : (
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        rowState
+                        title={`${p.state === 'ready' ? 'Compute again' : 'Compute'} ${p.label}`}
+                        onClick={() => void source.compute(p.id)}
+                      >
+                        {p.state === 'ready' ? 'Apply' : 'Compute'}
+                      </Button>
+                    )
+                  }
+                />
+                {p.form ? <ParamsForm form={p.form} /> : null}
+              </>
+            ))}
+          </div>
+        )}
+      </Show>
+    </ViewStack>
+  );
+}
+
 /** One node's inspector: the header, facts, the quick section, the full form, contributed sections. */
 function NodeView(props: {
   i: NodeInspector;
@@ -440,6 +507,8 @@ function NodeView(props: {
                 options={options}
                 value={i.theme}
                 onChange={(t) => i.setTheme(t)}
+                // the Uniform tile painted with its color; picked, a press opens its picker (ui's Swatches `color`)
+                color={{ value: i.uniform, onChange: (c) => i.setUniform(c) }}
               />
             </div>
           ) : (
@@ -465,15 +534,23 @@ function NodeView(props: {
       }}
     />
   ) : null;
-  // the quick section and the full form hold what comes from elsewhere while the person is in them (EC-42); a press is
-  // a gesture until its release (a slider's drag: one undo step)
-  const edits = (
+  // a press in the quick section or the full form is a gesture until its release (a slider's drag: one undo step)
+  // the full form holds what comes from elsewhere while the focus is in it (EC-42); the quick section's own edits are
+  // whole runs (a tile, a type), so the full form shows their result at once: one state (L1)
+  const fullHeld = full ? (
     <div
       style="display: grid;"
       onFocusIn={() => i.setEditing(true)}
       onFocusOut={(e: FocusEvent) => {
         if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) i.setEditing(false);
       }}
+    >
+      {full}
+    </div>
+  ) : null;
+  const edits = (
+    <div
+      style="display: grid;"
       onPointerDown={() => {
         i.beginGesture();
         const end = () => {
@@ -486,35 +563,42 @@ function NodeView(props: {
       }}
     >
       {quick}
-      {full}
+      {fullHeld}
     </div>
   );
+  // the header stays while the inspector's body scrolls (ui's `PinnedHeader`, shell §3.1)
   return (
-    <ScrollArea>
+    <PinnedHeader
+      header={
+        <ViewStack gap="blocks">
+          <div class="msui-list">{header}</div>
+          <Show when={renaming}>
+            {() => {
+              const bar = (
+                <ViewToolbar label="Rename">
+                  <TextInput value={name} onInput={(v) => name.set(v)} aria-label="Component name" />
+                </ViewToolbar>
+              ) as HTMLElement;
+              bar.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                  i.rename(name.value);
+                  renaming.set(false);
+                } else if (e.key === 'Escape') renaming.set(false);
+              });
+              queueMicrotask(() => bar.querySelector('input')?.focus());
+              return bar;
+            }}
+          </Show>
+        </ViewStack>
+      }
+    >
       <ViewStack gap="sections">
-        <div class="msui-list">{header}</div>
-        <Show when={renaming}>
-          {() => {
-            const bar = (
-              <ViewToolbar label="Rename">
-                <TextInput value={name} onInput={(v) => name.set(v)} aria-label="Component name" />
-              </ViewToolbar>
-            ) as HTMLElement;
-            bar.addEventListener('keydown', (e) => {
-              if (e.key === 'Enter') {
-                i.rename(name.value);
-                renaming.set(false);
-              } else if (e.key === 'Escape') renaming.set(false);
-            });
-            queueMicrotask(() => bar.querySelector('input')?.focus());
-            return bar;
-          }}
-        </Show>
         {n0.kind === 'structure' ? <StructureFacts ctx={ctx} id={n0.id} /> : null}
+        {i.source ? <SourceView source={i.source} /> : null}
         {edits}
         <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="flat" />
       </ViewStack>
-    </ScrollArea>
+    </PinnedHeader>
   );
 }
 
