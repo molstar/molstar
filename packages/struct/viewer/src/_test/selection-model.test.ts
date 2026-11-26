@@ -296,12 +296,13 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.representation.clearLayers({});
   });
 
-  it('F-MEAS-1 Measure: the atoms picked set the kind; Add makes it; listed; Measure on the canvas is the tool', async () => {
+  it('F-MEAS-1 Measure: the atoms picked set the kind; Add makes it; listed; the tool’s button names the next step', async () => {
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
     expect(model.picked.value).toBe(2);
     expect(model.measureKind.value).toBe('distance');
     expect(reason('measure')).toBeUndefined();
+    expect(model.measureNext.value).toBe('Pick atoms to measure');
     const r = await model.measure();
     expect(r.ok, r.message).toBe(true);
     await plugin.settle();
@@ -310,6 +311,10 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(model.measurements.value).toHaveLength(0);
     model.measureKind.set('angle');
     expect(reason('measure')).toBe('A angle needs 3 atoms, 2 picked');
+    expect(model.measureNext.value).toBe('Pick 1 more atom');
+    model.measureKind.set('dihedral');
+    expect(model.measureNext.value).toBe('Pick 2 more atoms');
+    model.measureKind.set('angle');
     await model.measureOnCanvas();
     expect(plugin.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'angle' } });
     await plugin.api.tool.clear();

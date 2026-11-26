@@ -18,6 +18,8 @@ import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/ex
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
+import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -62,8 +64,12 @@ function Summary(props: { model: SelectionPanelModel }) {
           <ViewEmpty
             action={
               hint.selectOnCanvas ? (
-                <Button icon={<Icon name="mouse-pointer-click" />} onClick={() => void model.selectOnCanvas()}>
-                  Select on the canvas
+                <Button
+                  icon={<Icon name="mouse-pointer-click" />}
+                  title="Clicks on the structure then pick atoms and residues"
+                  onClick={() => void model.selectOnCanvas()}
+                >
+                  Switch to Select
                 </Button>
               ) : (
                 menuButton
@@ -212,7 +218,10 @@ function ColorSection(props: { model: SelectionPanelModel }) {
   );
 }
 
-/** The parts picked for a measurement, in the order added (the last ones are measured): each its words, up, down, remove. */
+/**
+ * The parts picked for a measurement, in the order added (the last ones are measured): each its words, its grip (drag,
+ * or the arrows on it: viewer › Visual language, a list that can be reordered is dragged) and Remove.
+ */
 function PickedParts(props: { model: SelectionPanelModel }) {
   const { model } = props;
   return (
@@ -223,46 +232,43 @@ function PickedParts(props: { model: SelectionPanelModel }) {
           n === 0 ? 'Nothing picked yet: pick on the canvas or in the sequence' : `${n} picked, in the order added`,
         )}
       />
-      <For each={derive(model.pickedParts, (l) => l.map((p) => p.index))} by={(i) => i}>
-        {(index) => {
-          const part = derive(model.pickedParts, (l) => l[index]);
-          const last = derive(model.pickedParts, (l) => l.length - 1);
-          return (
-            <ViewRow
-              icon="mouse-pointer-click"
-              label={derive(part, (p) => `${index + 1}. ${p?.label ?? ''}`)}
-              description={derive(part, (p) => (p?.measured ? 'measured' : ''))}
-              trailing={
-                <>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    icon={<Icon name="chevron-up" />}
-                    title="Move up"
-                    disabled={index === 0}
-                    onClick={() => void model.movePick(index, index - 1)}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    icon={<Icon name="chevron-down" />}
-                    title="Move down"
-                    disabled={derive(last, (l) => index >= l)}
-                    onClick={() => void model.movePick(index, index + 1)}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    icon={<Icon name="x" />}
-                    title="Remove"
-                    onClick={() => void model.removePick(index)}
-                  />
-                </>
-              }
-            />
-          );
-        }}
-      </For>
+      <div
+        class="msui-list"
+        data-picks=""
+        ref={(el: HTMLElement) => reorderRows(el, '[data-grip]', (id, to) => void model.movePick(Number(id), to))}
+      >
+        <For each={derive(model.pickedParts, (l) => l.map((p) => p.index))} by={(i) => i}>
+          {(index) => {
+            const part = derive(model.pickedParts, (l) => l[index]);
+            const step = (delta: -1 | 1) => {
+              const to = index + delta;
+              if (to < 0 || to >= model.pickedParts.value.length) return false;
+              void model.movePick(index, to);
+              return String(to);
+            };
+            return (
+              <ViewRow
+                data-id={String(index)}
+                icon="mouse-pointer-click"
+                label={derive(part, (p) => `${index + 1}. ${p?.label ?? ''}`)}
+                description={derive(part, (p) => (p?.measured ? 'measured' : ''))}
+                trailing={
+                  <>
+                    <ReorderGrip label={derive(part, (p) => `Move ${p?.label ?? ''}`)} onStep={step} />
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      icon={<Icon name="x" />}
+                      title="Remove"
+                      onClick={() => void model.removePick(index)}
+                    />
+                  </>
+                }
+              />
+            );
+          }}
+        </For>
+      </div>
     </div>
   );
 }
@@ -324,14 +330,16 @@ function Sections(props: { model: SelectionPanelModel }) {
             <Show when={model.measureWhy}>{(why) => <ViewRow plain label={why} />}</Show>
             <PickedParts model={model} />
             <div class="msui-block">
-              {/* the next step while a measurement cannot be added yet: the canvas takes the picks; one button, so the
-                  focus stays when that changes */}
+              {/* the next step while a measurement cannot be added yet: the measure tool, so clicks on the structure pick
+                  atoms; named for what happens next (viewer › Visual language, Words); one button, so the focus stays
+                  when that changes */}
               <Button
                 variant={derive(model.measureWhy, (w) => (w ? 'primary' : 'default'))}
                 icon={<Icon name="ruler" />}
+                title="Clicks on the structure pick atoms for the measurement · Esc stops"
                 onClick={() => void model.measureOnCanvas()}
               >
-                Measure on the canvas
+                {model.measureNext}
               </Button>
             </div>
             <ParamsForm form={model.measureOptions} />

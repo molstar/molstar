@@ -356,7 +356,7 @@ function Stage(props: { mock: HelpMock }) {
         data-msui-scope="canvas"
         tabIndex={0}
         aria-label="Canvas stand-in: press a key here"
-        style="position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--msui-space-2); color: var(--msui-text-muted);"
+        style="position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: var(--msui-space-2); overflow: hidden; overflow-wrap: anywhere; text-align: center; color: var(--msui-text-muted);"
       >
         <Icon name="keyboard" size={20} />
         <span>Click here, then press a key.</span>

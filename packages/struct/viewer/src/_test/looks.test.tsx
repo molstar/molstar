@@ -251,6 +251,53 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     const forms = DefaultMenuForms();
     expect(forms['representation.color-by']?.fields).toEqual(['theme']);
     expect(forms['representation.set-palette']?.fields).toEqual(['palette']);
+    expect(forms['representation.add-layer']).toBeDefined();
+  });
+
+  it('a style layer lists the layers applied as ui’s layer list: a row each, its grip and Remove run the layer commands', async () => {
+    const form = DefaultMenuForms()['representation.add-layer']!;
+    const props = { manager: plugin.commands, invocation: {}, run: () => {}, keys: () => {} } as never;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => form.render(props), host);
+    flush();
+    expect(host.querySelector('[data-layers]')).toBeNull();
+    await plugin.api.selection.set({ target: 'A:7' });
+    const added = await plugin.api.representation.addLayer({ target: 'selection', kind: 'color', value: 0xedc948 });
+    expect(added.ok, added.message).toBe(true);
+    await plugin.api.selection.set({ target: 'A:8' });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'color', value: 0x4e79a7 });
+    await plugin.settle();
+    await microtasks(4);
+    flush();
+    const rows = () => [...host.querySelectorAll<HTMLElement>('[data-layers] > [data-id]')];
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0].textContent).toContain('#edc948');
+    expect(rows().every((r) => r.querySelector('[data-grip]'))).toBe(true);
+    const ran: string[] = [];
+    const sub = plugin.events.command.subscribe((e) => ran.push(e.id));
+    rows()[1]
+      .querySelector('[data-grip]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    await plugin.settle();
+    await microtasks(4);
+    flush();
+    expect(ran).toContain('representation.move-layer');
+    expect(rows()[0].textContent).toContain('#4e79a7');
+    [...rows()[0].querySelectorAll<HTMLElement>('button')]
+      .find((b) => b.dataset.tip === 'Remove' || b.title === 'Remove' || b.getAttribute('aria-label') === 'Remove')!
+      .click();
+    await plugin.settle();
+    await microtasks(4);
+    flush();
+    expect(ran).toContain('representation.remove-layer');
+    expect(rows()).toHaveLength(1);
+    await plugin.commands.run('representation.clear-layers', { structure: plugin.models.scene.current.value[0] });
+    await plugin.api.selection.clear();
+    await plugin.settle();
+    sub.unsubscribe();
+    dispose();
+    host.remove();
   });
 });
 

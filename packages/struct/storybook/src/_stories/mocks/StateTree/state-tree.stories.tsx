@@ -34,7 +34,8 @@ function story(
     if (options.networkUp) ctx.networkUp.set(true);
     onCleanup(() => ctx.dispose());
     return (
-      <MockFrame plugin={ctx.plugin} height="720px" notes={[...notes, ...common]}>
+      // the state tree is a desktop page (the tree beside the cell's form): drawn for 720 px at least
+      <MockFrame plugin={ctx.plugin} height="720px" minWidth="720px" notes={[...notes, ...common]}>
         <div style="flex: 1; min-width: 0; display: grid; grid-template-rows: 1fr auto; background: var(--msui-surface-sunken);">
           <div style="display: flex; min-height: 0;">
             <StateTreePage ctx={ctx} />

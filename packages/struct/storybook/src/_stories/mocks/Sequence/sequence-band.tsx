@@ -40,6 +40,8 @@ export function SequenceBand(props: { mock: SequenceMock }) {
     <div
       data-msui-hover-source=""
       data-mock="band"
+      // a sequence scrolls sideways (viewer › Visual language › Layout, L5's exception)
+      data-scroll-x=""
       style="display: flex; flex-direction: column; min-width: 0; min-height: 0;"
     >
       <Show when={view}>

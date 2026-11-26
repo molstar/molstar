@@ -9,13 +9,16 @@
 // The Styles group's own forms (viewer › Looks): Color by as painted tiles (every theme of the engine, by category,
 // "Applies to some" last, the picked theme's help under them (description and legend); its params in the Options fold), and the palette as
 // painted tiles with a custom list. Each writes through the invocation, so the run, the preview and `check` see it.
+// A style layer (`representation.add-layer`) lists the layers already applied under its sentence, as ui's layer list.
 
 import { derive, State } from '@molstar/core/reactive';
+import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
 import type { CommandFormView, CommandViewProps } from '@molstar/ui/components/command-menu/types';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { type Ref, sceneDisplayLabels, type StructPlugin } from '@molstar/struct-plugin';
+import { StructLayerList } from './layer-list.js';
 import { Palettes, paletteTile, readPalette, ThemeTilesModel } from './looks-model.js';
 import { ThemeHelp, themeHelp } from './theme-help.js';
 
@@ -102,6 +105,37 @@ export const PaletteForm: CommandFormView = {
           )}
         </Show>
       </div>
+    );
+  },
+};
+
+/**
+ * A style layer (`representation.add-layer`): under its sentence, the layers the current structures already have, as
+ * ui's layer list (`StructLayerList`: edit in place, drag or the grip's arrows to reorder, Remove, Clear all), each
+ * through its layer command. Nothing when none is applied.
+ */
+export const AddLayerForm: CommandFormView = {
+  render: (props) => {
+    const plugin = pluginOf(props);
+    const scene = plugin?.models.scene;
+    if (!plugin?.models.looks || !scene) return null;
+    const labels = derive(scene.roots, (roots) => sceneDisplayLabels(roots));
+    const label = (ref: Ref) => labels.value.get(ref) ?? scene.get(ref)?.label ?? ref;
+    const list = new StructLayerList(plugin, scene.current, label, {
+      run: (id, args, gesture) => props.manager.run(id, args, gesture ? { gesture } : {}),
+      clear: (structures) =>
+        props.manager.group('Clear the style layers', async (scope) => {
+          for (const structure of structures) {
+            const r = await scope.run('representation.clear-layers', { structure });
+            if (!r.ok) throw new Error(r.message);
+          }
+        }),
+    });
+    onCleanup(() => list.dispose());
+    return (
+      <Show when={derive(list.layers, (l) => (l.length ? l : undefined))}>
+        {() => <LayerList model={list.model} />}
+      </Show>
     );
   },
 };

@@ -53,10 +53,10 @@ const chips =
 
 /** The top left, as the stage's `lead`: 12 px in, never wider than the stage less its insets. */
 const lead =
-  'position: absolute; left: var(--msui-space-3); top: var(--msui-space-3); max-width: calc(100% - 2 * var(--msui-space-3)); display: grid; justify-items: start; z-index: 1;';
+  'position: absolute; left: var(--msui-space-3); top: var(--msui-space-3); max-width: calc(100% - 2 * var(--msui-space-3)); display: grid; grid-template-columns: minmax(0, auto); justify-items: start; z-index: 1;';
 
 const strip =
-  'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted);';
+  'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted); min-width: 0; overflow-wrap: anywhere;';
 
 /** The commands the real plugin ran, newest last (its `events.command`): every action here is a command. */
 export function RealRanStrip(props: { real: RealPlugin }) {
