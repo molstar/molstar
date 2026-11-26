@@ -52,12 +52,18 @@ describe('the real plugin of the stories', () => {
   it("the story's settle (the layout check's wait) waits for a load it did not start, then reports quiet", async () => {
     vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 0));
     expect((globalThis as { __molstarStorySettle?: unknown }).__molstarStorySettle).toBe(storySettle);
-    const before = real.surface.runs.value.length;
-    const load = real.loadFixture(FixtureNames[0]);
-    expect(await storySettle()).toBe(true);
-    // the load ran to its end within the settle
-    expect(real.surface.runs.value.slice(before).map((r) => r.id)).toContain('data.load-url');
-    expect(await load).toEqual({ ok: true });
+    // a plugin of its own: the file's shares its fixtures with the other tests (shuffled)
+    const own = await createRealPlugin({ assets: fixtureAssets(...FixtureNames), clock: manualClock() });
+    try {
+      const load = own.loadFixture(FixtureNames[0]);
+      expect(await storySettle()).toBe(true);
+      // the load ran to its end within the settle
+      expect(own.surface.runs.value.map((r) => r.id)).toContain('data.load-url');
+      expect(own.plugin.models.scene.roots.value.length).toBe(1);
+      expect(await load).toEqual({ ok: true });
+    } finally {
+      await own.dispose();
+    }
   });
 
   it('refuses what is not a fixture or a listed host: the network is never reached', async () => {
