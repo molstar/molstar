@@ -7,6 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { flush, render } from '@molstar/ui/dom';
@@ -268,13 +269,16 @@ describe('legends over the canvas (viewer › Looks)', () => {
   afterEach(() => flush());
 
   it('the legends of the themes in use, at most viewerSpec.legends.max; none when the spec says so', async () => {
+    await plugin.commands.run('view.legends', { show: true });
     await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
     await plugin.settle();
     const legends = cornerLegends(plugin)!;
     expect(legends.value.map((l) => l.title)).toContain('Element Symbol');
     expect(cornerLegends(plugin, { max: 1 })!.value.length).toBe(1);
-    // the spec's `show: false` is a default: none while the person has not shown them
-    expect(cornerLegends(plugin, { show: false })!.value).toEqual([]);
+    // the spec's `show: false` is a default: none while the person has not chosen (a layout without `legends`)
+    const unset = { models: { settings: { group: () => new State({}) } } } as unknown as StructPlugin;
+    expect(legendsShown(unset, { show: false }).value).toBe(false);
+    expect(legendsShown(unset).value).toBe(true);
     const host = document.createElement('div');
     const dispose = render(() => <StageLooks plugin={plugin} />, host);
     flush();
@@ -284,19 +288,24 @@ describe('legends over the canvas (viewer › Looks)', () => {
   });
 
   it('a floating stage pane opens in the first free corner: not over the legends, nor the top-right hover label', async () => {
+    await plugin.commands.run('view.legends', { show: true });
     const occupied = topRightOccupied(plugin);
     expect(freeCorner([])).toBe('top-right');
     await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
     await plugin.settle();
     expect(occupied()).toBe(true);
     expect(freeCorner(occupied() ? ['top-right'] : [])).toBe('top-left');
-    expect(topRightOccupied(plugin, { show: false })()).toBe(false);
-    expect(topRightOccupied(plugin, { show: false }, true)()).toBe(true);
+    // hidden (the person's view.legends): free again, unless the hover label is placed there
+    await plugin.commands.run('view.legends', { show: false });
+    expect(occupied()).toBe(false);
+    expect(topRightOccupied(plugin, {}, true)()).toBe(true);
+    await plugin.commands.run('view.legends', { show: true });
     expect(freeCorner(['top-right', 'top-left', 'bottom-left', 'bottom-right'])).toBe('top-right');
     await plugin.commands.run('history.undo');
   });
 
   it('view.legends hides, shows and toggles the corner; the choice is kept in the layout settings', async () => {
+    await plugin.commands.run('view.legends', { show: true });
     await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
     await plugin.settle();
     const host = document.createElement('div');
@@ -319,6 +328,7 @@ describe('legends over the canvas (viewer › Looks)', () => {
   });
 
   it("a legend folds to its title (the ui Legend's own), and stays folded when its theme is applied again", async () => {
+    await plugin.commands.run('view.legends', { show: true });
     await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
     await plugin.settle();
     const host = document.createElement('div');
@@ -350,6 +360,7 @@ describe('legends over the canvas (viewer › Looks)', () => {
   });
 
   it("the canvas menu's Hide legends runs view.legends; then it says Show legends", async () => {
+    await plugin.commands.run('view.legends', { show: true });
     const bar = new SelectionBarModel({
       plugin,
       run: (id, args) => plugin.commands.run(id as never, (args ?? {}) as never),
