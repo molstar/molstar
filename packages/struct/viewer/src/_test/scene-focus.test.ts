@@ -305,7 +305,7 @@ describe("Scene's Focus group's words", () => {
     await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
     const options = new FocusOptionsModel(host);
-    expect(Object.keys(options.form.params)).toEqual(['surroundings', 'showInteractions', 'dimRest', 'frame']);
+    expect(Object.keys(options.form.params)).toEqual(['surroundings', 'showInteractions', 'frame']);
     expect(options.form.values.value).toMatchObject({ surroundings: 5 });
     options.form.setAt('surroundings', 8);
     await tick();

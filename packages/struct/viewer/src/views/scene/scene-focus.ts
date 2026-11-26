@@ -35,7 +35,7 @@ export interface FocusOffer {
 }
 
 /** The options of `focus.set` the inspector's form edits (its other params name the target). */
-const Options = ['surroundings', 'showInteractions', 'dimRest', 'frame'] as const;
+const Options = ['surroundings', 'showInteractions', 'frame'] as const;
 
 export interface SceneFocusHost {
   readonly plugin: StructPlugin;

@@ -28,7 +28,6 @@ export interface FocusOptions {
   /** The surroundings' radius (Å). */
   readonly surroundings: number;
   readonly showInteractions: boolean;
-  readonly dimRest: boolean;
   readonly frame: boolean;
 }
 
@@ -126,7 +125,6 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     const options: FocusOptions = {
       surroundings: args.surroundings ?? args.radius ?? config.focus.radius,
       showInteractions: args.showInteractions ?? false,
-      dimRest: args.dimRest ?? false,
       frame: args.frame ?? config.focus.frame,
     };
     // what is focused is stored, never the live selection (focus again reads what was focused)
@@ -173,7 +171,6 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
       surroundings: optional(PD.Numeric(config.focus.radius, { min: 0, max: 50, step: 0.5 })),
       radius: optional(PD.Numeric(config.focus.radius, { min: 0, max: 50, step: 0.5 })),
       showInteractions: optional(PD.Boolean(false)),
-      dimRest: optional(PD.Boolean(false)),
       frame: optional(PD.Boolean(config.focus.frame)),
       add: optional(PD.Boolean(false, { description: 'Join what is focused (in the same structure)' })),
     }),
@@ -272,7 +269,6 @@ function sameOptions(a: FocusOptions, b: FocusOptions) {
   return (
     a.surroundings === b.surroundings &&
     a.showInteractions === b.showInteractions &&
-    a.dimRest === b.dimRest &&
     a.frame === b.frame
   );
 }

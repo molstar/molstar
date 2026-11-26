@@ -494,7 +494,7 @@ to have a 'focus' category there"; it replaces "Focus has no panel"): while stru
 (read only then), the group lists v5's focus entries (a ligand per residue instance, branched per residue, BIRD per
 chain) and the polymer chains, each a `focus.set` (Shift adds), and the recent foci (Focus again); the focused
 part is its first row (Frame again on a click, Keep this view, Unfocus), and picked, Scene's inspector holds the
-focus's options (radius, interactions, dimming, framing: `focus.set` of the same target). Unfocus is also on the bar,
+focus's options (radius, interactions, framing: `focus.set` of the same target). Unfocus is also on the bar,
 Focus again… in the palette (F-FOCUS-1 to F-FOCUS-3); the Selection panel's Focus section stays the action on the
 selection and says where the options are. Focus is transient, so the bar offers **Keep this view** while focused (`focus.keep`): the focused residue and its surroundings
 become a component with the focus look, a commit a session keeps (F-FOCUS-8; EC-186). Saving a session while focused

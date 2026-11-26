@@ -1409,7 +1409,7 @@ PyMOL text. There are no "groups": a named selection is the group.
 `plugin.models.focus` (the `focus` feature): what is looked at closely, **transient**: never saved, never undone (a
 story step keeps the camera and a component instead).
 
-- `focus.set { target, surroundings | radius, frame, dimRest, showInteractions }` resolves the target in one structure
+- `focus.set { target, surroundings | radius, frame, showInteractions }` resolves the target in one structure
   (the live selection's first, said in the message, EC-72; any other target in several is ambiguous), writes the
   engine's focus and frames the camera when `frame` (`config.focus.frame`, on; `config.focus.radius`, 5 Å). The same
   again changes nothing (F-FOCUS-1). The same target with other options refocuses without framing, unless it turns
