@@ -176,6 +176,34 @@ export async function dataCell(
   });
 }
 
+/**
+ * A URL's data cell with its read bounded by `maxBytes` (a map's `config.data.volume.maxBytes`, EC-352): read once
+ * through the engine's manager with the bound, so a larger body stops at it (the policy's `bound-exceeded`), held,
+ * then the engine's download cell of the same asset reads the held bytes (a session keeps the URL, not the bytes).
+ */
+export async function boundedUrlCell(
+  ctx: LoadContext,
+  url: string,
+  maxBytes: number,
+  label: string | undefined,
+): Promise<StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>> {
+  const refused = refusalOf(ctx, url);
+  if (refused) throw refused;
+  const asset = Asset.Url(url);
+  const held = await ctx.engine.runTask(ctx.engine.managers.asset.resolve(asset, 'binary', { maxBytes }));
+  try {
+    return checked(
+      await ctx.engine.builders.data.download({
+        url: asset,
+        isBinary: true,
+        ...(label !== undefined ? { label } : {}),
+      }),
+    );
+  } finally {
+    held.dispose();
+  }
+}
+
 /** The first bytes of what a data cell holds (detection's sniff). */
 export function headOf(cell: StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>): Uint8Array {
   const data = cell.cell?.obj?.data;

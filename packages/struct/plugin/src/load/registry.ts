@@ -45,6 +45,8 @@ const EngineSniffers: Readonly<Partial<Record<string, (head: Uint8Array) => bool
   pdb: (h) => /^(HEADER|ATOM {2}|HETATM|CRYST1|MODEL |REMARK|TITLE |COMPND)/m.test(ascii(h, 4096)),
   sdf: (h) => /M {2}END/.test(ascii(h, 8192)),
   mol2: (h) => /@<TRIPOS>/.test(ascii(h, 4096)),
+  // a CCP4/MRC map: 'MAP ' as the header's 53rd word (an MRC's last byte may be a null)
+  ccp4: (h) => h.length >= 212 && /^MAP[ \0]$/.test(ascii(h.subarray(208), 4)),
 };
 
 export interface FormatRegistryOptions {

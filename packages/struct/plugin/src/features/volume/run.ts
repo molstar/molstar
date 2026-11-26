@@ -22,6 +22,7 @@ import type { StructCommandReturn, StructRunOptions } from '../../commands/types
 import { asStep } from '../../load/runs.js';
 import { cellRefs, madeSince } from '../../load/made.js';
 import {
+  boundedUrlCell,
   dataCell,
   entryUrl,
   headOf,
@@ -45,7 +46,7 @@ import {
 import { decoratorOf, ownChain, tipOf } from '../../models/scene-cells.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
-import { codedError } from '../../reporting/errors.js';
+import { codedError, isCodedError } from '../../reporting/errors.js';
 import { redactText } from '../../security/text.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
@@ -98,24 +99,37 @@ function sourceOf(ctx: StructFeatureContext, args: LoadVolumeArgs): { source: So
 }
 
 /** `struct.volume.too-large` (EC-352): a map past `config.data.volume.maxBytes`, never loaded whole silently. */
-function tooLarge(label: string, size: number, max: number) {
+function tooLarge(label: string, size: number | undefined, max: number) {
   const code = 'struct.volume.too-large';
   const mb = (n: number) => `${Math.round(n / 1e6)} MB`;
   return codedError(
     code,
-    codeMessage(code, { label: `'${label}'`, size: mb(size), max: mb(max) }),
+    codeMessage(code, { label: `'${label}'`, size: size === undefined ? 'larger' : mb(size), max: mb(max) }),
     "Stream the structure's density (volume.set-streaming), or load it whole (mode: 'whole')",
     undefined,
     { size, max },
   );
 }
 
-/** What a data cell holds, in bytes (text by its length). */
-function byteSize(data: unknown): number {
-  if (data instanceof Uint8Array) return data.byteLength;
-  if (typeof data === 'string') return data.length;
-  const bytes = (data as { bytes?: Uint8Array } | undefined)?.bytes;
-  return bytes instanceof Uint8Array ? bytes.byteLength : 0;
+/** Text's size in UTF-8 bytes, counted without encoding it. */
+function utf8Bytes(text: string): number {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c < 0xdc00 && i + 1 < text.length) {
+      n += 4;
+      i++;
+    } else n += 3;
+  }
+  return n;
+}
+
+/** Data's size in bytes, before anything is decoded: bytes, text as UTF-8, base64 as what it decodes to. */
+function dataBytes(data: string | Uint8Array, base64: boolean): number {
+  if (typeof data !== 'string') return data.byteLength;
+  return base64 ? Math.floor((data.replace(/\s+/g, '').length * 3) / 4) : utf8Bytes(data);
 }
 
 /** The volumes a format's parse made: `{ volume }` or `{ volumes }`. */
@@ -152,9 +166,13 @@ export async function loadVolume(
     );
   const { source, format: given, label } = sourceOf(ctx, args);
   const max = config.data.volume.maxBytes;
-  // a file's size is known before anything is read (EC-352)
-  if ('file' in source && args.mode !== 'whole' && sizeOf(source.file as never) > max)
-    throw tooLarge(label, sizeOf(source.file as never), max);
+  // a file's or data's size is known before anything is read (EC-352); a URL's read stops at the bound
+  if (args.mode !== 'whole') {
+    if ('file' in source && sizeOf(source.file as never) > max)
+      throw tooLarge(label, sizeOf(source.file as never), max);
+    if ('data' in source && dataBytes(source.data, !!source.binary) > max)
+      throw tooLarge(label, dataBytes(source.data, !!source.binary), max);
+  }
   if ('url' in source && !args.copy && loadedUrl(engine, source.url)) {
     const skipped = [{ what: source.url, reason: 'loaded already' }];
     return {
@@ -173,16 +191,16 @@ export async function loadVolume(
     } catch (e) {
       if (given) throw e;
     }
-    const data = await dataCell(lc, source, format, label);
+    const data =
+      'url' in source && args.mode !== 'whole'
+        ? await boundedUrlCell(lc, source.url, max, label).catch((e: unknown) => {
+            throw isCodedError(e) && e.code === 'struct.security.bound-exceeded' ? tooLarge(label, undefined, max) : e;
+          })
+        : await dataCell(lc, source, format, label);
     format ??= formats.detect({ head: headOf(data) });
     if (format.category !== 'volume') {
       const code = 'struct.volume.not-a-volume';
       throw codedError(code, codeMessage(code, { label: `'${label}'`, format: format.label }));
-    }
-    // a map read from a URL: its size is known once read (whole reads are bounded by the policy's `maxBytes`)
-    if ('url' in source && args.mode !== 'whole') {
-      const size = byteSize(data.cell?.obj?.data);
-      if (size > max) throw tooLarge(label, size, max);
     }
     const parsed = await readerOf(lc, format).parse(engine, data, { entryId: args.id });
     let volumes = volumesOf(parsed);

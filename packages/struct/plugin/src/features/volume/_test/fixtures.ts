@@ -4,6 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { Task } from '@molstar/core/task';
+import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
+import type { DataType } from '@molstar/core/util/data-source';
+
 // Tiny maps made in the test, never read from the network: a CCP4 file (a 1,024-byte header and float32 values) of a
 // Gaussian blob on an n³ grid (9³: its peak on a grid point).
 
@@ -77,4 +81,22 @@ export function densityHeader(n = 9) {
     availablePrecisions: [{ precision: 0, maxVoxels: 1_000_000 }],
     isAvailable: true,
   };
+}
+
+/** An asset manager serving `files` by URL (any other URL fails at once, never fetched): what a host's server would. */
+export class MemoryAssets extends DefaultAssetManager {
+  constructor(readonly files: Readonly<Record<string, Uint8Array>>) {
+    super();
+  }
+
+  override resolve<T extends DataType>(asset: Asset, type: T, options?: boolean | AssetManager.ResolveOptions) {
+    if (!Asset.isUrl(asset)) return super.resolve(asset, type, options);
+    const bytes = this.files[asset.url];
+    if (!bytes)
+      return Task.create(`Read ${asset.url}`, async () => {
+        throw new Error(`Not served: ${asset.url}`);
+      });
+    // as a network read: the body's size checked against `maxBytes` (the manager's own, for a file)
+    return super.resolve(Asset.File(new File([bytes as BlobPart], 'served')), type, options);
+  }
 }

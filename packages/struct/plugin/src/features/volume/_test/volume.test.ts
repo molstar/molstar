@@ -9,7 +9,10 @@ import type { LoadEvent, LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
 import { Volume } from '../index.js';
-import { ccp4Map } from './fixtures.js';
+import { ccp4Map, MemoryAssets } from './fixtures.js';
+import { manualClock } from '../../../engine/ports.js';
+import { createStructPlugin } from '../../../plugin.js';
+import { MinimalStructPluginSpec } from '../../../spec.js';
 
 // One plugin for the file, reset by `session.clear` (plugin › Testing); maps of 8³ values made here.
 let p: StructPluginInternals;
@@ -179,5 +182,34 @@ describe('the volume commands', () => {
     expect(p.models.volumes.value).toEqual([]);
     const missing = await p.api.volume.remove({ ref: 'nothing' });
     expect(missing).toMatchObject({ ok: false, detail: { code: 'struct.scene.not-found' } });
+  });
+});
+
+describe('EC-352: a map past `config.data.volume.maxBytes` is never loaded whole silently', () => {
+  it('refused however it arrives: an extensionless URL, data, a bounded read of its own URL', async () => {
+    const map = ccp4Map('big').bytes;
+    const q = (await createStructPlugin(
+      {
+        features: [...MinimalStructPluginSpec().features, Volume],
+        config: { security: { host: 'test' }, data: { volume: { maxBytes: 1_000 } } },
+      },
+      { assets: () => ({ manager: new MemoryAssets({ 'fixture:map': map }) }), clock: manualClock() },
+    )) as StructPluginInternals;
+    try {
+      // told by its first bytes, routed to the map load, refused there
+      const url = await q.api.data.loadUrl({ url: 'fixture:map' });
+      expect(url).toMatchObject({ ok: false, detail: { code: 'struct.volume.too-large' } });
+      const data = await q.api.data.loadData({ data: map, format: 'ccp4' });
+      expect(data).toMatchObject({ ok: false, detail: { code: 'struct.volume.too-large' } });
+      // its own URL read with the bound: the read stops there
+      const own = await q.api.data.loadVolume({ url: 'fixture:map' });
+      expect(own).toMatchObject({ ok: false, detail: { code: 'struct.volume.too-large' } });
+      expect(q.host.engine.state.data.cells.size).toBe(1);
+      expect(q.models.history.steps.value).toHaveLength(0);
+      // `whole` reads it
+      expect(await q.api.data.loadVolume({ url: 'fixture:map', mode: 'whole' })).toMatchObject({ ok: true });
+    } finally {
+      await q.dispose();
+    }
   });
 });

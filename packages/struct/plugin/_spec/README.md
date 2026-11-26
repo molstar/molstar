@@ -1382,7 +1382,8 @@ change (a feature's `init`, a runtime).
 
 - **Detection**, in order: the format given (not `auto`); the name's extension (`.gz`, `.zip` looked through; several
   formats on one extension sniffed among themselves); the first bytes (each format's `sniff`, the engine's text CIF,
-  BinaryCIF, PDB, SDF and MOL2 told by theirs); else `struct.data.unknown-format`, listing the known formats (EC-52).
+  BinaryCIF, PDB, SDF, MOL2 and CCP4 told by theirs); else `struct.data.unknown-format`, listing the known formats
+  (EC-52).
 - **A format another command opens** (`StructFormat.command`: `session.open`, `data.load-mvs`) goes to that command with
   its source, in the load's group. A map goes to `data.load-volume` when the volume feature is composed (plugin ›
   Volumes); a particle list's read params are the load's `params` (plugin › Particles).
@@ -1425,8 +1426,9 @@ runs from another, at the first run. Why: the minimal composition carries none o
 - **`data.load-volume`**: exactly one source (EC-244): `{ source, id }` (`config.data.volume.sources`: `xray`, `emdb`;
   an unknown source is `struct.data.unknown-source`), `url`, `file` or `data`; one step, the load's result and `loaded`.
   Each volume of the file (or `entry`'s, the others' cells gone in the step) gets an isosurface at `isoLevel` (default
-  `config.data.volume.isoLevel`, 1.5 σ; `unit: 'sigma'` is relative to the map's sigma). A file past
-  `config.data.volume.maxBytes` is refused before it is read, a URL's map once read: `struct.volume.too-large` (EC-352),
+  `config.data.volume.isoLevel`, 1.5 σ; `unit: 'sigma'` is relative to the map's sigma). A file or data past
+  `config.data.volume.maxBytes` (data's size counted before decoding: UTF-8 bytes, base64's decoded length) is refused
+  before it is read, and a URL's read is bounded by it (it stops there): `struct.volume.too-large` (EC-352);
   `mode: 'whole'` reads it anyway. A format that is not a map is `struct.volume.not-a-volume`.
 - **Any load of a map goes there**: `data.load-url`, `load-data`, `load-files` route a format of category `volume` to
   `data.load-volume` (its source and format passed, in the load's group) when the feature is composed. Why: one level
