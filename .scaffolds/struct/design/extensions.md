@@ -437,7 +437,7 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 **Mock**: the places are played in `Struct*/Extensions/Model Archive/Mock` (scene other row with Open, stage pane docked and
 floating, atom menu row, sequence track, a fetch that fails) and `Struct*/Extensions/Command language/Mock` (a
 conditional tab, palette prefixes, a load option), with the stage pane in `Struct*/Viewer/Design/Mocks/StagePane` and
-`Mocks/Shell`; each other extension's `Mock` comes with its slice. **Precedent**: a code editor's contribution points.
+`Viewer/Viewer` (the mock retired); each other extension's `Mock` comes with its slice. **Precedent**: a code editor's contribution points.
 
 ## Configuration
 

@@ -217,7 +217,7 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 └───────────────────────────────────────┘
 ```
 
-**Mock**: `Mocks/Commands` (the Color group with painted tiles, "Applies to some" marked), `Mocks/Scene` (the inspector's
+**Mock**: `Mocks/Commands` (the Color group with painted tiles, "Applies to some" marked), `Viewer/Scene` (the mock retired) (the inspector's
 theme select and the Uniform swatch's picker), `Mocks/Selection` (Color on the selection, the layers list),
 `Extensions/Model Archive` (a theme that applies to some structures). **Precedent**: design tools' document palettes
 and swatches.

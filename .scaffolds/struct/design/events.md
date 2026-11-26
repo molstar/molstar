@@ -256,7 +256,7 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 
 What events draw is nothing of their own: they are data a host listens to. The default UI draws their effects from the
 same events and states, in [views.md](views.md): the status column for what a run reports, the hover label (Stage chrome),
-the selection bar. With no listener an event costs nothing and nothing is drawn. **Mock**: `Mocks/Shell` (the chrome that
+the selection bar. With no listener an event costs nothing and nothing is drawn. **Mock**: `Viewer/Viewer` (the mock retired) (the chrome that
 reacts to them). **Precedent**: a desktop toolkit's signals, which draw nothing themselves.
 
 ## Configuration

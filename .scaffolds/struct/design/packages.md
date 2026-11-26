@@ -90,12 +90,12 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | params form: every `ParamDefinition` type, nested (`components/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
 | params form: an editor registry (type, format, provider) read by every form | commands, extensions | slice-2 (FORMS; the inspector, SCENE, binds it) |
 | a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | built in slice-0 (UI-NOW, `5f5d2a01c`; `inlineHtml`); the hover label binds it in slice-1 (SEL) |
-| params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Mocks/Scene`, `StateTree` | slice-2 (FORMS) |
+| params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Viewer/Scene` (the mock retired), `StateTree` | slice-2 (FORMS) |
 | params form: "N changed" and `Expandable` `meta` | visual-language B3; `Mocks/Settings`, `Selection` | slice-2 (FORMS) |
 | params form: a per-row changed mark and Use default | F-LOOK-2; `Mocks/Settings`, `Scene` | slice-2 (FORMS) |
-| params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Mocks/Home` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Viewer/Home` (the mock retired) | built in slice-0 (UI-NOW, `5f5d2a01c`) |
 | params form: disabled, a whole form or a field, with its reason | `Mocks/StateTree`, `Export` | slice-2 (FORMS) |
-| params form: paging past two levels | EC-251; `Mocks/Scene` | slice-2 (FORMS) |
+| params form: paging past two levels | EC-251; `Viewer/Scene` (the mock retired) | slice-2 (FORMS) |
 | params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Mocks/Commands`, `Scene` | slice-2 (FORMS) |
 | `components/tree` (folds as one block, one chevron, 12 px a level, keys, virtual) | views; the scene panel, the state tree | built; reorder stays `reorderRows` |
 | `ViewRow` `size`, `content`, `plain`, actions on hover, `rowState`, row states | visual-language B6 | built |
@@ -107,15 +107,15 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | status tasks with parent and children (the tasks view) | reporting; `Mocks/History` | slice-2 (HIST-LOG) |
 | `LogEntry` `code`, `context`, `action`, `count` | reporting; `Mocks/History` | slice-2 (HIST-LOG) |
 | `HistoryView`: go to a step by command, a step's target, the large-scene notice | `Mocks/History` | slice-2 (HIST-LOG) |
-| `dom/drop-target` per element (the shell's whole-area drop exists) | `Mocks/Home` | slice-2 (HOME) |
+| `dom/drop-target` per element (the shell's whole-area drop exists) | `Viewer/Home` (the mock retired) | slice-2 (HOME) |
 | storage adapter: a namespaced store over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | the app's `browserStorage()`, never the plugin's default (memory) | slice-2 (SETTINGS) |
-| shell: a card's own width | views (export 640); `Mocks/Shell`, `StagePane` | slice-2 (SHELL) |
-| shell: Back in a card's title bar | views, extensions; `Mocks/Shell`, `StagePane` | built in slice-0 (UI-NOW, `5f5d2a01c`; `view.back`) |
-| shell: a compact height rule, a side sheet, `sheet.height` | views, F-SHELL-9, EC-353; `Mocks/Shell` | slice-4 (HOSTS) |
+| shell: a card's own width | views (export 640); `Viewer/Viewer` (the mock retired), `StagePane` | slice-2 (SHELL) |
+| shell: Back in a card's title bar | views, extensions; `Viewer/Viewer` (the mock retired), `StagePane` | built in slice-0 (UI-NOW, `5f5d2a01c`; `view.back`) |
+| shell: a compact height rule, a side sheet, `sheet.height` | views, F-SHELL-9, EC-353; `Viewer/Viewer` (the mock retired) | slice-4 (HOSTS) |
 | shell: a focused view claims Escape before the card closes | `Mocks/StagePane` | slice-2 (SHELL) |
 | shell: a reactive view title (a snapshot's name, a summary) | `Mocks/Snapshots`, `Selection` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
-| shell: a floating window's corner placement, kept per pane | `Mocks/Shell`, `StagePane` | slice-2 (SHELL) |
-| stage: bottom-row slots shared by the selection and trajectory bars | `Mocks/Shell` | slice-2 (SHELL) |
+| shell: a floating window's corner placement, kept per pane | `Viewer/Viewer` (the mock retired), `StagePane` | slice-2 (SHELL) |
+| stage: bottom-row slots shared by the selection and trajectory bars | `Viewer/Viewer` (the mock retired) | slice-2 (SHELL) |
 | command menu: a row's thumbnail and description | presets, views; `Mocks/Presets` | slice-2 (MENU) |
 | command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Mocks/Commands` | slice-2 (MENU) |
 | command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | slice-2 (MENU) |

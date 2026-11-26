@@ -554,7 +554,7 @@ structure's or another list's playback (one player at a time, F-TRAJ-2's rule).
   picker in the menu and takes `File`s or bytes headless (EC-4).
 - **A choice may carry its own `when`**: the registries answer per structure (a theme that applies to some of the
   target's structures is listed and marked "applies to some"; one that applies to none is absent), so a select's
-  choices are filtered and marked by the target, not only the command (`Mocks/Commands`, `Mocks/Scene`).
+  choices are filtered and marked by the target, not only the command (`Mocks/Commands`, `Viewer/Scene` (the mock retired)).
 - **Reshaping**: a param that changes the shape of the others (a representation's type, a theme's name, a mapped
   union's name) is listed in the definition's `reshapes` (param names; not `reshapesScene`, the command's own flag); the invocation rebuilds the params and keeps the values that still fit.
 

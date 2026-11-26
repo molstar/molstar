@@ -34,7 +34,13 @@ v5's UI for them (`packages/plugin/ui/src/`, the actions' controls); the plugin'
 3. **The panel header as one ui pattern**: the header row (title, close and any actions) has the rail item's row
    height and is centred on the rail's first row; a shared token, used by every view through the shell, not per view.
    Proof: a ui test of the tokens and the header's structure; the orchestrator looks in the pane.
-4. **Specs**: the plugin's spec (data loads' arguments), the viewer's Home section (fidelity to v5's actions), ui's
+4. **v5's structure source controls** (SCENE placed them here): the structure's hierarchy preset, its type (model,
+   assembly, symmetry), the model index and the custom properties, as v5's Source panel offers them
+   (`packages/plugin/ui/src/structure/source.tsx` and its actions), reachable from Scene's structure row (its "…"
+   menu or the inspector), through plugin commands (existing or added). Proof: a test per control.
+5. **Home's glass wordmark** reads in dark (the orchestrator's look: nearly invisible on the dark header) and sits on
+   the header pattern of item 3. Proof: the token's contrast in both themes.
+6. **Specs**: the plugin's spec (data loads' arguments), the viewer's Home section (fidelity to v5's actions), ui's
    shell `_spec` (the header). Proof: the sections.
 
 **How**: fixes fit the architecture (the command's params definition is the one source of truth; Home's forms read
@@ -42,7 +48,7 @@ it, not a copy); host neutral; headless first; minimal code (a file past 800 lin
 code and specs cite spec sections, never `.scaffolds` design files; never touch the network (tests build URLs).
 
 **Where**: a worktree on `struct/fidelity`. Touches `packages/struct/plugin/src/features/data-loads/`, `src/load/`,
-`src/_test/api-types.ts`, commands.md's data rows, `packages/struct/viewer/src/views/home/`, `packages/ui/src/shell/`
+`src/_test/api-types.ts`, commands.md's data rows, `packages/struct/viewer/src/views/home/`, `packages/struct/viewer/src/views/scene/` (the structure row only), `packages/ui/src/shell/`
 (the header only), their specs and tests. Out of scope: other views. Headers: the repository's rule (`@author` of the
 git user, year range to 2026). Hot files never staged: the lockfile, manifests, configs, the work folder, `.v6/`,
 `packages/struct/TODO.md`. Never `git stash`. Write only in your worktree and your own temporary space. Don't use the

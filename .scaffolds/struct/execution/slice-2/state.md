@@ -11,8 +11,8 @@ red checks (`fixes.md`) were green at `85caf75a2` with `lib/` built.
 
 Pace (the author, 2026-11-26): 2–3 agents at once, two lanes and a short third (loop.md).
 
-1. SCENE (fix round) and MENU (reported, review next); then FIDELITY (the author's look: v5's load actions in full,
-   the panel header as one pattern) as the next lane, before SELECTION.
+1. MENU in its fix round; FIDELITY running (the author's look: v5's load actions and structure controls in full, the
+   panel header as one pattern). SCENE merged (`61aa8fbfb`).
 2. Then SELECTION (with G1-1's `tool.set`) and LOOKS; HIST-LOG and SETTINGS; HELP and SNAPSHOTS (with G1-7's
    `models.session.summary`); EXPORT and SEQ-BAND; VOLUME and PARTICLES; STATE-TREE and PLACES; GATE 2.
 3. G1-6: the heavy lane and the perf tier alone at a quiet moment (load under 3), before GATE 2. G1-8: stage B's FIX.

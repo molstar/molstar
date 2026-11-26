@@ -473,7 +473,7 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 ## Defaults
 
 Draws nothing: "the plugin" here is the headless `StructPlugin`, and its views are canvas and DOM views a host mounts; what its
-models feed is drawn by [views.md](views.md), the shell and one view per model. **Mock**: `Mocks/Shell` (the default UI as
+models feed is drawn by [views.md](views.md), the shell and one view per model. **Mock**: `Viewer/Viewer` (the mock retired) (the default UI as
 views over the models, with the stand-ins in the panel's place). **Precedent**: an editor's core, its UI a client of the
 same commands.
 
