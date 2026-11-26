@@ -31,6 +31,7 @@ two heavy test runs at once.
   a pure split, a fast review) runs on the fast model; a lane that builds a design's core (<the language, the model,
   runtimes on untrusted input>) and its independent review keep the strong one. The brief names the model, the
   findings row records it; the orchestrator's look and checks gate both alike.
+- **One agent in the browser pane at a time**; a hidden pane is read by text.
 
 ## Each step
 
@@ -46,7 +47,8 @@ two heavy test runs at once.
    lane), never a new line per instance.
 3. **Brief**: every lane has its brief in `briefs/` ([brief.md](brief.md)), its base set to <the integration branch>'s
    head and the files it names checked to still exist.
-4. **Start the lane** as a subagent in its own git worktree, on `<prefix>/<lane>` cut from <the integration branch>,
+4. **Start the lane** in a worktree the orchestrator made and installed, with the dependencies its brief names already
+   added (a lane never edits a manifest or installs), on `<prefix>/<lane>` cut from <the integration branch>,
    the brief its whole instructions and the model it names. Its first step is `git reset --hard <the integration
    branch>` (a worktree can start on a stale base), then `git log --oneline -1` shows the head commit its launch names, or
    a later one, or it stops: a stated commit is checkable, a stated step gets skipped. It commits small green steps on its branch (§commit-often), never
@@ -87,10 +89,12 @@ two heavy test runs at once.
    - **fix round**: one round (SendMessage to the lane), or the orchestrator's; a finding that is a design question
      becomes a drift note.
    - **merge** with `--no-ff`, after the size check shows no failing row on the merged tree (read its rows, never only
-     its exit code). The merge commit names the lane and the review's refuted or unfixed findings, and why. Then apply
-     the hot-file changes the lane asked for; lower the file-size baseline (`file-size.ts --update`) when a listed file
-     shrank; delete the design's mock when this merge lands the built view; install, run the checks on the merged
-     tree, remove the lane's worktree and branch. The orchestrator stages by path, never `commit -a` or `.`, and keeps its own scripts in its scratchpad.
+     its exit code); a merge that conflicts is aborted, and the lane merges <the integration branch> in and resolves.
+     The merge commit names the lane and the review's refuted or unfixed findings, and why. Then apply the hot-file
+     changes the lane asked for; lower the file-size baseline (`file-size.ts --update`) when a listed file shrank;
+     delete the design's mock when this merge lands the built view; install, run the checks (the scaffold's too) on the
+     merged tree, remove the lane's worktree and branch. The orchestrator stages by path, never `commit -a` or `.`, and
+     keeps its own scripts in its scratchpad.
    - **record**: the lane's row appended to `findings.md` ([findings.md](findings.md)): the model, the items answered
      (`<n> ✓ <proof>` or `<n> ✗ not landed: <where it went>`, one per numbered item, checked by `features-planned.ts
      --brief <brief.md> --findings <findings.md>`), the review's and the look's findings by kind (bug, missing
@@ -141,7 +145,8 @@ At every `GATE` in `checklist.md`:
   a fix lane's;
 - the heavy lane alone (no other run beside it); a bound under <n> ms runs isolated in its worker, and no bound is
   raised to pass under contention;
-- the allocation tiers: a warm frame allocates nothing, a regression fixed before the gate passes;
+- the allocation tiers: no avoidable allocation in a warm frame (a small constant with a stated cause passes), a
+  regression fixed before the gate passes;
 - the sizes against the plan's budgets (a number a stage, from its designs); a growth past one is trimmed first, then lazy-loaded
   only where it is rare, then raised with its cause. Timing and allocation bounds are hard: never loosened to land a
   lane;

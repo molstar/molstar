@@ -66,6 +66,8 @@ applies them.
   `_spec` Configuration table. Why: the author, 2026-11-24: "in general, things should be parametrized."
 - **Command-driven** (§command-reachable): everything the UI does is a command of the plugin; no agent tools in this
   version (the author: "no agentic assistant support").
+- **Excluded test suites** (the author, 2026-11-25): every run skips the particle tests (tens of GB) and Prism's
+  (being removed): `--exclude '**/*particle*/**' --exclude '**/*particle*' --exclude 'packages/prism/**'`.
 - **testing**: the tiers are the repository's three lanes (quick, medium, heavy; root `AGENTS.md`); the shared
   harness's guards (allocation, heap, timing in `itWithin`) for the hot paths each design names. A gesture or a DOM
   part is tested through its story's composition with the browser's event order (as Seq\*'s manifest has it);

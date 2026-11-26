@@ -69,3 +69,6 @@
 - **`models.session.summary`** with Home (FIX-B: the design follows the built `{placeholders, lastOpen}` until then).
 - **`selection.set-granularity`'s other gestures** with the toolbar's level sets (FIX-B: `select` only now).
 - **Markdown link hover (enter, leave)** with the viewer's markdown host (FIX-B: click only now).
+- **One origin sweep test** (slice-1's fold-back B2): every read path and reaction judged with the origin of the run
+  that caused it (loads, a file's locations, archives, behaviors' state triggers, streaming, links, replayed lazy
+  calls); a lane adding one adds its row. Slice-2's PUBLIC lane.

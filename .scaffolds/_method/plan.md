@@ -35,7 +35,8 @@ it.>
 
 ## Done when
 
-<!-- What is true at the close, by feature, each checkable: a test, a view, a measurement. -->
+<!-- What is true at the close, by feature, each checkable: a test, a view, a measurement. A package's examples compile
+     against its root entry only. -->
 
 ## Gate 0
 
@@ -64,7 +65,9 @@ every draft's examples compiled); their reviews; the gate sheet and the gate whe
 
 ### Last stage: use, measure, finalize
 
-<The novice pass after the last lane that draws; the measurements at full size against their budgets; Finalize (the
+<Before a stage that moves mocks onto the built code, each mock's commands listed against the built API: one that runs
+what is not built stays on its stand-in. The novice pass after the last lane that draws; the measurements at full size
+against their budgets; Finalize (the
 loop's).>
 
 ## Measurements
