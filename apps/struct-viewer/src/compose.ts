@@ -19,6 +19,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import {
   createStructViewer,
   DefaultStructViewerSpec,
+  domCanvasHost,
   domPorts,
   type StructViewer,
   type StructViewerSpec,
@@ -44,8 +45,8 @@ export function appViewerSpec(url: UrlOptions): StructViewerSpec {
 export interface ComposeOptions {
   /** Ports a test swaps (the fixture assets, a manual clock); default the page's. */
   readonly ports?: StructPluginOptions;
-  /** The canvas host for the stage (the page's `domCanvasHost`); none: no canvas. */
-  readonly canvasHost?: (element: HTMLElement) => CanvasHost;
+  /** The canvas host for the stage; default the page's (`domCanvasHost`), `null` none (a test in jsdom). */
+  readonly canvasHost?: ((element: HTMLElement) => CanvasHost) | null;
 }
 
 /** The app in `element`: the plugin, the viewer over it, then the URL's loads (after ready). */
@@ -57,8 +58,9 @@ export async function composeApp(
   const url = readUrlOptions(search);
   const plugin = await createStructPlugin(appPluginSpec(), options.ports ?? appPorts());
   try {
+    const canvasHost = options.canvasHost === undefined ? domCanvasHost : options.canvasHost;
     const viewer = await createStructViewer(plugin, element, appViewerSpec(url), {
-      ...(options.canvasHost ? { canvasHost: options.canvasHost } : {}),
+      ...(canvasHost ? { canvasHost } : {}),
     });
     return { plugin, viewer, loaded: runUrlLoads(plugin, url) };
   } catch (e) {

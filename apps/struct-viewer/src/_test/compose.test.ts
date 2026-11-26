@@ -36,6 +36,7 @@ describe('the app', () => {
     document.body.append(el);
     const { plugin, viewer, loaded } = await composeApp(el, '?pdb=1cbs', {
       ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
     });
     const runs: { id: string; origin: string }[] = [];
     const sub = plugin.events.command.subscribe((e) => runs.push({ id: e.id, origin: e.origin }));

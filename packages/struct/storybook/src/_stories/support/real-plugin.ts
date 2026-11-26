@@ -5,23 +5,18 @@
  */
 
 // The real Struct* plugin in a story, beside its headless twin: `createStructPlugin` over the default spec with the
-// story's ports: a fixture asset manager over the repository's files (`data/examples`, served with the Storybook), a
-// DOM canvas attached to the stage, a clock on animation frames, an `HTMLAudioElement` media port. The same surface the
+// story's ports: a fixture asset manager over the repository's files (`data/examples`, served with the Storybook), the
+// viewer's DOM canvas attached to the stage, its clock on animation frames and its `HTMLAudioElement` media port. The same surface the
 // fake plugin gives the mocks where the plugin has it (`surface`), and the members it lacks listed in `FakePluginGaps`.
 // The twin runs `createRealPlugin` headless: the same composition, its ports the tests' (`testStructPlugin`'s fixture
-// assets, a manual clock, no stage, no media). The DOM ports are the viewer's (slice 2): until it lands, the canvas
-// host and the media port are made here.
+// assets, a manual clock, no stage, no media).
 
 import { State, type ReadonlyState } from '@molstar/core/reactive';
 import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
 import { Task } from '@molstar/core/task';
 import type { DataType } from '@molstar/core/util/data-source';
-import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
-import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
-import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
 import {
   type AssetManagerProvider,
-  type CanvasHost,
   createStructPlugin,
   type StructClock,
   type StructMediaPort,
@@ -34,6 +29,7 @@ import {
 import { DefaultStructPluginSpec, readLink } from '@molstar/struct-plugin/default';
 // the tests' policy: `/testing` reads files (Node), so the story takes it from its module
 import { testSecurityDefaults } from '@molstar/struct-plugin/security/policy';
+import { domCanvasHost, domMediaPort, frameClock } from '@molstar/struct-viewer';
 
 // --- The fixture set (the repository's files) ---
 
@@ -98,133 +94,7 @@ export const servedAssets: AssetManagerProvider = () => ({ manager: new ServedFi
 
 // --- The ports ---
 
-/** A clock on animation frames (the DOM clock port). */
-export const frameClock: StructClock = {
-  now: () => performance.now(),
-  requestFrame(fn) {
-    const id = requestAnimationFrame(fn);
-    return () => cancelAnimationFrame(id);
-  },
-};
-
-/**
- * A canvas host on a DOM element: a canvas filling `container`, the graphics context made on the first of the default
- * backends, resized with the container.
- */
-export function domCanvasHost(container: HTMLElement): CanvasHost {
-  const size = new State<readonly [number, number]>([container.clientWidth, container.clientHeight]);
-  return {
-    kind: 'dom',
-    size: size.asReadonly,
-    async create() {
-      const canvas = document.createElement('canvas');
-      canvas.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; display: block;';
-      container.append(canvas);
-      let canvas3d: Canvas3D | undefined;
-      const resize = () => {
-        if (!canvas3d) return;
-        resizeCanvas(canvas, container, context.pixelScale);
-        context.syncPixelScale();
-        size.set([container.clientWidth, container.clientHeight]);
-        canvas3d.requestResize();
-      };
-      let context: Canvas3DContext;
-      try {
-        // The context's own manager reads only the graphics layer's internal files (its shaders and lookup data), never a
-        // location a story or a file names: those go through the plugin's assets port and its read policy.
-        context = await Canvas3DContext.create(
-          canvas,
-          new DefaultAssetManager(),
-          getDefaultGraphicsBackends(),
-          { handleResize: resize },
-          {},
-        );
-      } catch (e) {
-        canvas.remove();
-        throw e;
-      }
-      canvas3d = Canvas3D.create(context);
-      const observer = new ResizeObserver(resize);
-      observer.observe(container);
-      // A change of the device pixel ratio (a window moved to another screen, the page zoomed) resizes nothing in the
-      // container: a media query on the current ratio fires once when it changes, then is made again for the new one.
-      let ratio: MediaQueryList | undefined;
-      const onRatio = () => {
-        ratio?.removeEventListener('change', onRatio);
-        resize();
-        listenRatio();
-      };
-      const listenRatio = () => {
-        ratio = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-        ratio.addEventListener('change', onRatio);
-      };
-      listenRatio();
-      resize();
-      return {
-        canvas3d,
-        context,
-        dispose() {
-          observer.disconnect();
-          ratio?.removeEventListener('change', onRatio);
-          canvas3d?.dispose();
-          context.dispose();
-          canvas.remove();
-        },
-      };
-    },
-  };
-}
-
-/**
- * The media port on the DOM: each source an `HTMLAudioElement` on a Blob URL of the bytes the plugin read through its
- * policy, its time, length, end and errors reported as they change; disposed with its URL revoked.
- */
-export function domMediaPort(): StructMediaPort {
-  return {
-    open(source) {
-      const blob = new Blob([source.bytes as Uint8Array<ArrayBuffer>], source.type ? { type: source.type } : {});
-      const url = URL.createObjectURL(blob);
-      const el = document.createElement('audio');
-      el.preload = 'auto';
-      el.src = url;
-      const listeners = new Set<Parameters<ReturnType<StructMediaPort['open']>['onState']>[0]>();
-      const emit = (error?: string) => {
-        const state = {
-          time: el.currentTime,
-          duration: Number.isFinite(el.duration) ? el.duration : 0,
-          ended: el.ended,
-          ...(error !== undefined ? { error } : {}),
-        };
-        for (const l of listeners) l(state);
-      };
-      const onChange = () => emit();
-      const onError = () => emit(el.error?.message || 'The audio could not be decoded');
-      const events = ['timeupdate', 'durationchange', 'loadedmetadata', 'ended'] as const;
-      for (const e of events) el.addEventListener(e, onChange);
-      el.addEventListener('error', onError);
-      return {
-        play: () => el.play(),
-        pause: () => el.pause(),
-        seek: (time) => {
-          el.currentTime = time;
-        },
-        onState(listener) {
-          listeners.add(listener);
-          return () => listeners.delete(listener);
-        },
-        dispose() {
-          listeners.clear();
-          for (const e of events) el.removeEventListener(e, onChange);
-          el.removeEventListener('error', onError);
-          el.pause();
-          el.removeAttribute('src');
-          el.load();
-          URL.revokeObjectURL(url);
-        },
-      };
-    },
-  };
-}
+// The clock, the canvas host and the media port are the viewer's (`domPorts`' parts, `domCanvasHost`).
 
 // --- The read policy ---
 
@@ -314,7 +184,7 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
   };
   const plugin = await createStructPlugin(spec, {
     assets: options.assets ?? servedAssets,
-    clock: options.clock ?? frameClock,
+    clock: options.clock ?? frameClock(),
     ...(options.media || options.stage ? { media: options.media ?? domMediaPort() } : {}),
   });
   const runs = new State<readonly RealRun[]>([]);

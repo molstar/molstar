@@ -18,7 +18,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { mock } from '../support/mock-frame.js';
 import { MvsHosts, type MvsStoryId, mvsStoryEntries } from '../support/mvs-stories.js';
 import { RealStage, StepsPanel } from '../support/real-stage.js';
-import { type PlaybackOptions, playbackPlace, StoryPlaybackBar } from '../support/story-playback.js';
+import { type PlaybackOptions, playbackPlace, StoryPlaybackBar } from '@molstar/struct-viewer';
 
 const meta: Meta = { title: 'Viewer/MolViewSpec stories', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -47,10 +47,14 @@ function mvsStory(id: MvsStoryId, playback: PlaybackOptions & { name?: string } 
           panel={(real) => (
             <StepsPanel
               real={real}
-              bar={place === 'card' ? () => <StoryPlaybackBar real={real} options={playback} variant="inline" /> : null}
+              bar={
+                place === 'card'
+                  ? () => <StoryPlaybackBar plugin={real.plugin} options={playback} variant="inline" />
+                  : null
+              }
             />
           )}
-          lead={place === 'stage' ? (real) => <StoryPlaybackBar real={real} options={playback} /> : undefined}
+          lead={place === 'stage' ? (real) => <StoryPlaybackBar plugin={real.plugin} options={playback} /> : undefined}
           notes={[
             "check: online (the structures come from the network, through the read policy); the story is built by the example's own `buildStory`.",
             ...entry.gaps,

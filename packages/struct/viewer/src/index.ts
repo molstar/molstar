@@ -18,6 +18,7 @@ export {
   StoryPlaybackBar,
   storyPlayback,
 } from './playback.js';
+export { domCanvasHost } from './dom-canvas-host.js';
 export { domMediaPort, domPorts, frameClock } from './ports.js';
 export {
   type CardPart,
