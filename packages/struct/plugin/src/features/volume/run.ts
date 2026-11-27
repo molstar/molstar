@@ -10,6 +10,7 @@
 
 import type { StateObjectCell, StateObjectSelector } from '@molstar/core/state';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
+import { calculateHistogram } from '@molstar/core/math/histogram';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Volume as EngineVolume } from '@molstar/model/model/volume';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -638,6 +639,28 @@ type InfoData = {
   }[];
 };
 
+/** A streamed region's histogram, by the region's map object: computed once a region (one pass over its values). */
+const RegionHistograms = new WeakMap<object, readonly number[]>();
+
+/**
+ * The region's values in `bins` bins over the header's range (its axis: the whole map's statistics), so a histogram is
+ * drawn on the same axis as the levels; none before the first region, or for the engine's one-value stand-in.
+ */
+function withHistogram(
+  data: EngineVolume | undefined,
+  stats: { readonly min: number; readonly max: number } | undefined,
+  bins: number,
+): { histogram?: readonly number[] } {
+  const values = data?.grid.cells.data;
+  if (!data || !stats || !values || values.length < 2 || !(stats.max > stats.min)) return {};
+  let h = RegionHistograms.get(data);
+  if (!h) {
+    h = Array.from(calculateHistogram(values, bins, { min: stats.min, max: stats.max }).counts);
+    RegionHistograms.set(data, h);
+  }
+  return { histogram: h };
+}
+
 /** `volume.get-streaming`: the structure's streaming as its Density row and form show it (plugin › Volumes › Streaming). */
 export async function getStreaming(ctx: StructFeatureContext, args: { structure: Ref }): Return<StreamingState> {
   const { engine, config } = ctx;
@@ -679,6 +702,8 @@ export async function getStreaming(ctx: StructFeatureContext, args: { structure:
       const name = (c?.transform.params as { channel?: string } | undefined)?.channel;
       if (name) visuals.set(name, ref);
     });
+  // the region read now: its values by channel (Fo-Fc's two levels share one map)
+  const region = (behavior?.obj?.data as VolumeStreaming.Behavior | undefined)?.channels;
   const channels: StreamingChannel[] = Object.entries(
     (e?.channels ?? {}) as Record<string, VolumeStreaming.ChannelParams>,
   ).map(([name, c]) => {
@@ -697,6 +722,7 @@ export async function getStreaming(ctx: StructFeatureContext, args: { structure:
       opacity: c.opacity,
       wireframe: c.wireframe,
       ...(stats ? { stats: { min: stats.min, max: stats.max, mean: stats.mean, sigma: stats.sigma } } : {}),
+      ...withHistogram(region?.[name as VolumeStreaming.ChannelType]?.data, stats, config.volume.histogramBins),
     };
   });
   const arrived = Object.keys((behavior?.obj?.data as { channels?: object } | undefined)?.channels ?? {}).length > 0;

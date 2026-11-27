@@ -17,6 +17,7 @@ import type { PluginContext } from '@molstar/plugin/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import { EngineObjectTypes, EngineTransformers, isVolumeNodeCell } from '../../models/scene-kinds.js';
 import type { Ref } from '../../models/scene-types.js';
+import { streamedFor } from './streamed.js';
 
 export interface VolumeStats {
   readonly min: number;
@@ -161,4 +162,39 @@ function collectRepresentations(
     if (cell.transform.transformer.id === EngineTransformers.volumeRepresentation) out.push(child);
     else if (cell.transform.transformer.definition.isDecorator) collectRepresentations(children, child, all, out);
   });
+}
+
+/**
+ * `plugin.models.densityRegions` (plugin › Volumes › Streaming): by structure, the regions its density stream has read.
+ * A region arrives in an update of the stream's behavior cell (its box, then its data), so a behavior cell changed is a
+ * region read. Why a count: the streamed data are no node's (the cells keep their objects), so nothing else moves.
+ */
+export class DensityRegionsModel {
+  readonly #state = new State<ReadonlyMap<Ref, number>>(new Map());
+  /** The streaming behavior's transformer id, from `init`'s chunk (before it, nothing streams). */
+  behavior: string | undefined;
+
+  constructor(private readonly engine: PluginContext) {}
+
+  get state(): ReadonlyState<ReadonlyMap<Ref, number>> {
+    return this.#state.asReadonly;
+  }
+
+  update(change: EngineDataChange) {
+    if (!this.behavior) return;
+    const cells = this.engine.state.data.cells;
+    let next: Map<Ref, number> | undefined;
+    for (const ref of change.changed) {
+      if (cells.get(ref)?.transform.transformer.id !== this.behavior) continue;
+      const structure = streamedFor(this.engine, ref);
+      if (!structure) continue;
+      next ??= new Map(this.#state.value);
+      next.set(structure, (next.get(structure) ?? 0) + 1);
+    }
+    if (next) this.#state.set(next);
+  }
+
+  dispose() {
+    this.#state.set(new Map());
+  }
 }

@@ -14,6 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IsoLevel } from '@molstar/ui/components/iso-level/iso-level';
 import {
   fromSigma,
+  type Histogram,
   sigmaOf,
   type ValueStats,
   type ValueUnit,
@@ -334,6 +335,8 @@ export interface DensityGroup {
   readonly id: string;
   readonly label: string;
   readonly stats: ValueStats;
+  /** The region read now: its values' counts over `stats`' range (none before it arrives). */
+  readonly histogram?: readonly number[];
   readonly channels: readonly StreamingChannel[];
 }
 
@@ -411,10 +414,19 @@ export class DensityModel {
             id,
             label: GroupWords[id] ?? c.label,
             stats: c.stats,
+            ...(c.histogram ? { histogram: c.histogram } : {}),
             channels: [c],
           });
       }
       return out;
+    });
+  }
+
+  /** A group's histogram as the control draws it: the region read now, kept as each new region arrives. */
+  histogramOf(group: DensityGroup): ReadonlyState<Histogram | undefined> {
+    return derive(this.groups, (gs) => {
+      const counts = gs.find((g) => g.id === group.id)?.histogram;
+      return counts ? { min: group.stats.min, max: group.stats.max, counts } : undefined;
     });
   }
 

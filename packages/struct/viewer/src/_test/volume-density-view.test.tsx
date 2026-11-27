@@ -15,7 +15,7 @@ import { load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // A structure's Density as Scene draws it (viewer › Volume › Density), over a recorded density server (no network):
 // each channel's level row under its histogram (its value in the unit, a field to type into, moving with the marker),
-// a marker dragged live and one step at its release.
+// the region's histogram in the well (a new region, a new one), a marker dragged live and one step at its release.
 
 const header = JSON.stringify({
   formatVersion: '1.0.0',
@@ -147,6 +147,20 @@ describe('Density streaming in Scene', () => {
     await type(field('fo-fc(-ve)'), 'abc');
     expect(field('fo-fc(-ve)').value).toBe('−2.5');
     expect(steps()).toBe(before + 1);
+  });
+
+  it("the region's histogram in each well; a new region (the focus moved) draws its own", async () => {
+    const path = (title: string) => section(title).querySelector('path')!.getAttribute('d') ?? '';
+    await until(() => path('2Fo-Fc') !== '');
+    const first = path('2Fo-Fc');
+    expect(path('Fo-Fc')).not.toBe('');
+    // the focus moves (not the Density's run): the stream reads a new region, the well follows it
+    const structure = plugin.models.scene.roots.value[0].id;
+    const component = plugin.models.scene.children(structure, 'components').value[0];
+    await plugin.commands.run('focus.set', { target: `@${component.id}` } as never);
+    await until(() => regions > 1);
+    await settle();
+    await until(() => path('2Fo-Fc') !== first);
   });
 
   it("a channel's marker dragged: live, the field with it, one step at the release", async () => {

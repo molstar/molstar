@@ -285,8 +285,8 @@ export function ChannelFacts(props: { structure: Ref | undefined; rows: DensityR
 }
 
 /**
- * A group's levels over its values' axis: the channels' markers, a drag one run at its release; then a row per channel
- * with its level's field (a map's level row's).
+ * A group's levels over its values' axis (the region's histogram in the well): the channels' markers, a drag one run at
+ * its release; then a row per channel with its level's field (a map's level row's).
  */
 function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
   const { m, group } = props;
@@ -295,6 +295,7 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
       <IsoLevelControl
         title={group.label}
         stats={group.stats}
+        histogram={m.histogramOf(group)}
         levels={m.levelsOf(group)}
         unit={m.unit}
         onChange={(id, value) => m.moveLevel(id, value)}

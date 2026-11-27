@@ -152,7 +152,7 @@ const common = [
 /** A map with an isosurface and a slice, the slice inspected. */
 export const MapWithSlice = volumeStory({ scene: 'map' }, [
   "check: map.ccp4 (a 24³ Gaussian blob) with Isosurface 1.50 σ and Slice 0.50 σ; the slice's inspector: Axis (X | Y | Z, Z picked) and Position (12 of 24, a slider and a field); another axis keeps its place along the grid; a drag of the position is one undo step.",
-  "check: the level: the histogram (log counts), the slice's marker and the isosurface's quiet; drag a level: the marker follows, the canvas redraws, one undo step at release; the level's row: the color tile (it opens the color picker in place), the type, the level in the other unit, the field in this one with σ.",
+  "check: the level: the histogram (log counts), the slice's marker and the isosurface's quiet; drag a level: the marker and the row's field follow it live, the canvas redraws, one undo step at release; the level's row: the color tile (it opens the color picker in place), the type, the level in the other unit, the field in this one with σ (type a value: one undo step).",
   ...common,
 ]);
 
@@ -165,7 +165,7 @@ export const DirectVolume = volumeStory({ scene: 'direct' }, [
 /** 1CBS's X-ray density streamed (a recorded stream): the Density row, its channels, its form. */
 export const StreamedXray = volumeStory({ scene: 'xray' }, [
   "check: under 1CBS's Other: Density (X-ray 1cbs, its eye on) with 2Fo-Fc (1.50 σ, blue), Fo-Fc(+ve) (3.00 σ, green) and Fo-Fc(−ve) (−3.00 σ, red), each with its color mark and eye; the Density row picked.",
-  "check: the Density inspector: the eye in the pinned header (off stops streaming, the row stays offered); View, Radius (Å) and Detail (the server's levels by their words); the levels over 2Fo-Fc's and Fo-Fc's histograms (Fo-Fc's two, the negative one below the mean: EC-115), a drag one run at release; each channel's Shown, Level (σ), Color, Opacity, Wireframe (v5's).",
+  "check: the Density inspector: the eye in the pinned header (off stops streaming, the row stays offered); View, Radius (Å) and Detail (the server's levels by their words); the levels over 2Fo-Fc's and Fo-Fc's histograms (the region read now, drawn again as a new region arrives; Fo-Fc's two, the negative one below the mean: EC-115), a drag one run at release; under each, a row per channel: its color tile, name, level in the other unit and a field in this one (σ | abs), moving with its marker, a typed value one undo step; each channel's Shown, Level (σ), Color, Opacity, Wireframe (v5's).",
   'check: a changed radius keeps the shown density until the new arrives (EC-116); a failed stream marks the row (its facts say why) and its eye retries.',
 ]);
 

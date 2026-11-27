@@ -551,18 +551,17 @@ person's.
   planes), grid mode only (frame and plane are placed by the form), another axis keeping the place as a fraction of the
   grid; the **level** over the histogram (ui's `IsoLevelControl`: this marker, the volume's other levels quiet) and its
   level row (the color tile opening the picker in place, the type, the level in the other unit, a field in this one that
-  moves with the marker; the same row a streamed channel's, Density); or a
-  direct volume's **transfer function** (ui's `TransferFunction`: its control points over the map, the engine's presets,
-  `ColorLists` as palettes). A level in σ is written relative, in map units absolute (v5's two kinds); the field shows σ
-  to three decimals and map units to six digits, and a typed value is kept as typed, so it reads back as typed. A drag
-  is one step: a level's runs carry the press's gesture (coalesced), the dragged value shown until its run ends (a run
-  that changed nothing or failed shows the node's at once). The gesture begins as the press goes down to its control
-  (capture) and ends once the release has reached it (bubbling): the histogram runs at the press itself and where it
-  is let go, and a run outside the gesture would be a step of its own. The map read again after each run hands the
-  control a copy of the same statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag
-  under the pointer. A curve runs once at its release (the edited curve shown until the run ends, whatever its
-  outcome), its points inline and its colors the Volume Value theme over the map's range (custom domain), so they
-  color the volume.
+  moves with the marker; the same row a streamed channel's, Density); or a direct volume's **transfer function** (ui's
+  `TransferFunction`: its control points over the map, the engine's presets, `ColorLists` as palettes). A level in σ is
+  written relative, in map units absolute (v5's two kinds); the field shows σ to three decimals and map units to six
+  digits, and a typed value is kept as typed, so it reads back as typed. A drag is one step: a level's runs carry the
+  press's gesture (coalesced), the dragged value shown until its run ends (a run that changed nothing or failed shows
+  the node's at once). The gesture begins as the press goes down to its control (capture) and ends once the release has
+  reached it (bubbling): the histogram runs at the press itself and where it is let go, and a run outside the gesture
+  would be a step of its own. The map read again after each run hands the control a copy of the same statistics, which
+  never redraws it (ui's `statsState`): a redrawn control drops the drag under the pointer. A curve runs once at its
+  release (the edited curve shown until the run ends, whatever its outcome), its points inline and its colors the Volume
+  Value theme over the map's range (custom domain), so they color the volume.
 - **A map's inspector**: its facts on one line (grid, voxel size, σ). A channel's: where it streams from, and "Edit
   streaming in Density".
 
@@ -572,10 +571,12 @@ person's.
   failed, why with Retry; waiting for its first data, "Waiting for density" in the histograms' place (EC-116); on, the
   form (View, Radius in Å for Auto and Around the focus only, Detail by the server's words), each channel group's levels
   over its values' axis (2Fo-Fc; Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: each
-  run is a request), then a level row per channel (the map's: its color tile, name, level in the other unit, a field in
-  the unit shown that moves with its marker; a typed value one run, written in σ), and each channel's v5 params (Shown,
-  Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is read by its number, not its marker's place. Its defaults are the
-  plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
+  run is a request) with the region's histogram in the well (`volume.get-streaming`'s, the region read now: the stream
+  is read again when `plugin.models.densityRegions` moves, as no node does), then a level row per channel (the map's:
+  its color tile, name, level in the other unit, a field in the unit shown that moves with its marker; a typed value one
+  run, written in σ), and each channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Why a row per
+  channel: a level is read by its number, not its marker's place. Its defaults are the plugin's
+  (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
 
 ## Particles
 
