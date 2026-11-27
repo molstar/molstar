@@ -1449,8 +1449,12 @@ selections are the saved form.
   mode on (F-SEL-2) and takes the `select` gesture only: another gesture joins when its pick reads a level at run time
   (hover with the toolbar's level sets), its level `config.interaction.granularity.*` until then; `selection.set-mode`
   is the canvas's click mode (`config.interaction.clickMode`, `interact`).
-- **Extend** goes from the last pick to the target along the structure's order in one unit, at the granularity; across
-  units, or with no pick, it is a plain add. Every pick sets `lastPicked`; a clear unsets it.
+- **Toggle** removes the target when all of it is selected, else adds it. **Extend** takes the span from the last pick
+  to the target along the structure's order in one unit, at the granularity (across units, or with no pick, the target
+  alone), and toggles it: removed when all of it is selected, else added (v5's toggle-extend). Every pick and toggle
+  sets `lastPicked`, a removal too (v5's reference), the band's and Scene's `selection.set` too; a selection no pick
+  made unsets it (a clear, a restore, a replace, a change `sync` makes: an undo or a session that gives a structure a
+  new version). Why: the span must start from what the person picked last, never from a part a restore took away.
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
   bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
   toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
@@ -1476,6 +1480,25 @@ selections are the saved form.
   the plugin's selection, never the engine's; on a view attached (again) every select mark is cleared and every
   structure's written (what changed while detached reached no canvas; a settle source while pending); the scene's
   current structures follow the selection's and the focus's.
+
+### Marks
+
+The selection's mark keeps its contrast on any color (`src/selection/mark.ts`, `selectionMarkContrast`, a reaction in a
+chunk of its own loaded at the first selection, settle waiting for the load, a failed load caught and tried again at the
+next selection: the start bundle does not carry it): on the selection's atoms, an engine update or the look, once a
+microtask (a settle source while pending), up to 24 selected atoms are sampled in every visible representation drawing
+them (the representation's color theme under its overpaint layers, the last layer holding the atom wins); the look's
+selection color is kept when its hue (CIE LCh) is at least 60° from every sampled color's (`MarkHueGap`; a grey, chroma
+under 20, takes any hue), else the first of amber, sky blue, orange red, violet (`MarkAlternatives`) that is, else the
+farthest; the edge is that color darkened (the look's own edge when the look's color is kept). Why the hue, not a color
+distance: the tint moves a color toward the mark's hue, so a near hue is lost whatever the lightness (the engine's green
+on 1CBS's teal cartoon is far in Lab and still unseen, the walk of 2026-11-27); why resolved, not one fixed color: any
+fixed hue is lost on a part drawn in it. The alternatives are apart from each other and from the highlight's pink. **A
+selection the person colored** (every sample under an overpaint layer) is marked by its outline only (no tint): the
+color they chose reads at once under the mark, and a new selection is tinted again. Why an outline and not the mark
+cleared after Apply: the selection stays seen and stays the target of the next action (Show as, Hide), as v5 kept it;
+the tint was what hid the color. The result is drawn over the look (`models.canvas.shownMark`, plugin › Canvas › Look
+and device): never saved, no undo step, the look keeps its own; none when the look's reads.
 
 ### Channels
 
@@ -1962,7 +1985,7 @@ interaction matrix:
 | Key                             | Command            |
 | ------------------------------- | ------------------ |
 | `canvas.click@interact`         | `focus.set`        |
-| `canvas.click@select`           | `selection.set`    |
+| `canvas.click@select`           | `selection.toggle` |
 | `canvas.click-empty@interact`   | `camera.reset`     |
 | `canvas.click-empty@select`     | `selection.clear`  |
 | `canvas.click-empty+mod@select` | `camera.reset`     |
@@ -1976,6 +1999,10 @@ interaction matrix:
 | `pae.click`                     | `selection.set`    |
 | `pae.drag`                      | `highlight.mark`   |
 
+- **Select mode's click is v5's** (its select behavior's toggle): a click adds what it picks, a click on what is all
+  selected removes it, Shift toggles the range from the last pick; a double click's two clicks toggle in and out, so it
+  focuses and leaves the selection as it was. Why: picking several parts one by one is what Select mode is for (the
+  author, 2026-11-27); a replace made each click undo the one before. Selection stays view state: no undo step a click.
 - **A click on nothing is v5's** (its focus behavior's reset on empty): Interact resets the camera, Select clears the
   selection (Cmd/Ctrl resets the camera there), a double click resets the camera in both modes. Why: a click on empty
   canvas never runs a command that needs a target (it said "'selection' selects nothing").
@@ -2052,6 +2079,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   an engine props object (a v5 session's) is read as its look items, the device's dropped. A snapshot step keeps the
   look as the engine's custom state (`struct:canvas-look`), never Canvas3D's props or its context; showing a step
   restores its look through the model. Without the canvas feature nothing of the canvas is saved.
+- **The shown mark** (`models.canvas.shownMark`, the selection's reaction's, plugin › Selection › Marks): the selection
+  color, edge and strength drawn over the look's, never saved, no undo step, never read back into the look. While one is
+  shown, an engine-side write of the view's props keeps the look's `marking` as it was (the engine's own `marking`
+  change is replaced, as the shown mark's draw cannot be told from it); with none shown it is adopted as any look item.
 - **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
   `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background
@@ -2888,7 +2919,10 @@ representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. 
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,
-  `clear-layers`: one step each.
+  `clear-layers`: one step each. Its message names what was styled: the live selection by its count ("Colored 1
+  residue", "Added a transparency layer to 3 residues"; in atoms when one atom or picked at the element level: "Colored
+  2 atoms"), another target by its structures ("Colored 1 structure"). Why: the status says what the person changed, not
+  where it is kept.
 - Compiled into the engine's layer cells from bundles, one per representation and kind (tagged `struct:layer-cell`;
   another writer's cells are left alone), each target resolved on the structure's root; only what differs is written.
 - **Re-resolution** (`layerReresolution`, a reaction a behavior will own): at the end of every lane run (a commit or a

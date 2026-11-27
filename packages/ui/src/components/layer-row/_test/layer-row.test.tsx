@@ -7,12 +7,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { showPopovers } from '../../../testing/popovers.js';
 import { type LayerItem, LayerListModel } from '../layer-list-model.js';
 import { LayerList } from '../layer-row.js';
+
+const viewCss = readFileSync(path.resolve(import.meta.dirname, '../../../shell/_generated/view.module.css.ts'), 'utf8');
 
 let unshow: () => void;
 beforeAll(() => {
@@ -87,6 +91,36 @@ describe('LayerList', () => {
     flush();
     expect(rows()[0]).toBe(before);
     expect(rows()[0].textContent).toContain('#e5484d');
+  });
+
+  it('after a pick the picker’s swatch rows are drawn: the row’s hover-only actions rule never reaches its popover', () => {
+    const { items, rows } = setup();
+    rows()[0].querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!.click();
+    flush();
+    const picker = () => document.querySelector<HTMLElement>('[role=dialog]')!;
+    picker().querySelector<HTMLButtonElement>('[aria-label="229, 72, 77"]')!.click();
+    items.set(items.value.map((i) => (i.ref === 's/l1' ? { ...i, value: 0xe5484d } : i)));
+    flush();
+    const swatches = [...picker().querySelectorAll<HTMLElement>('[role=radiogroup] [role=radio]')];
+    expect(swatches.length).toBe(16);
+    for (const s of swatches) expect(s.style.background).not.toBe('');
+    // the rule that hides a row's actions until hover (styles §8.5), read from the generated CSS (jsdom draws nothing):
+    // the row's own Remove matches it, no swatch of the popover in the row's slot does
+    const hidden = /\n(\.msui-shell-view-rowTrailing :is\(button[^{]*?) \{\n {2}opacity: 0;/.exec(viewCss)![1];
+    // the popover is not portaled: it is drawn in the row's trailing slot, where the rule reaches
+    const trailing = rows()[0].querySelector('.msui-shell-view-rowTrailing')!;
+    expect(picker().closest('.msui-shell-view-rowTrailing')).toBe(trailing);
+    // the rule applied as the page applies it (its selector as generated, the row neither hovered nor focused: jsdom
+    // cannot parse the nested reveal), then the computed opacity read: the row's Remove hidden, every swatch drawn
+    const style = document.createElement('style');
+    style.textContent = `${hidden} { opacity: 0; }`;
+    document.head.append(style);
+    try {
+      expect(getComputedStyle(rows()[0].querySelector('button[aria-label=Remove]')!).opacity).toBe('0');
+      expect(swatches.map((s) => getComputedStyle(s).opacity).filter((o) => o === '0')).toEqual([]);
+    } finally {
+      style.remove();
+    }
   });
 
   it('an amount’s slider updates the layer with the amount; a press to a release is one gesture', async () => {

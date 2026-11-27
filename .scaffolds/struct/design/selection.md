@@ -110,7 +110,8 @@ interface SelectionModel {
 - **Operations** (`selection.set`, `.add`, `.remove`, `.toggle`, `.extend`, `.invert`, `.expand`, `.around`,
   `.clear`) take a target and the granularity; each is one model write and one marks update per frame (coalesced).
 - **Extend** (Shift+click, `selection.extend`): from `lastPicked` to the target along the sequence (or the structure's
-  order for non-polymers), added to the selection; with no earlier pick it is a plain add (`Viewer/Selection` (the mock retired)). Every
+  order for non-polymers), toggled: removed when all of it is selected, else added (v5's toggle-extend, SELECT-3,
+  2026-11-27); with no earlier pick it is a plain toggle (`Viewer/Selection` (the mock retired)). Every
   pick and toggle sets `lastPicked`; a clear unsets it. One grammar on every surface and in both modes
   (ux-principles.md, 2).
 - **Additions** (F-SEL-12) are the order of what was added, used by measurements and superposition; bounded

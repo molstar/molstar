@@ -75,7 +75,7 @@ export const HelpBasics: readonly HelpBasic[] = [
   {
     id: 'select',
     title: 'Select',
-    text: 'Turn on Select mode, then click an atom or a residue.',
+    text: 'Turn on Select mode, then click: a click adds, a click on what is selected removes it, Shift+click adds a range.',
     alias: 'pick',
     action: { label: 'Select mode', command: 'selection.set-mode', args: { mode: 'select' } },
   },

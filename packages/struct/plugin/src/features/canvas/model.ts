@@ -11,6 +11,13 @@
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CanvasLook } from './look.js';
 
+/** The selection's mark drawn over the look's (plugin › Selection › Marks): never saved, no undo step. */
+export interface ShownMark {
+  readonly selectColor: number;
+  readonly selectEdgeColor: number;
+  readonly selectStrength: number;
+}
+
 interface ViewLook {
   readonly look: State<CanvasLook>;
   readonly shown: State<number | undefined>;
@@ -21,6 +28,8 @@ interface ViewLook {
 export class CanvasModel {
   private readonly views = new Map<string, ViewLook>();
   private _revision = 0;
+  /** The selection's mark over the main view's look, none: the look's own (the selection feature's reaction). */
+  readonly shownMark = new State<ShownMark | undefined>(undefined);
 
   constructor(
     private readonly initial: () => CanvasLook,

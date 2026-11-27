@@ -388,7 +388,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
-.msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state]) {
+.msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state], .msui-shell-view-rowTrailing :is([role="dialog"], [role="menu"]) *) {
   opacity: 0;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
 

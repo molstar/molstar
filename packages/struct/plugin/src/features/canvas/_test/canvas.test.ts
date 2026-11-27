@@ -235,6 +235,22 @@ describe('the shown background: a view effect over the look', () => {
     expect(standIn.props.renderer.backgroundColor).toBe(engineLook().background.color);
   });
 
+  it('the shown mark (the selection’s, plugin › Selection › Marks) is drawn over the look, never adopted as it', async () => {
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    const before = p.models.history.steps.value.length;
+    p.models.canvas.shownMark.set({ selectColor: 0xffc400, selectEdgeColor: 0x7f6200, selectStrength: 0 });
+    await p.settle();
+    expect(standIn.props.renderer).toMatchObject({ selectColor: 0xffc400, selectStrength: 0 });
+    expect(standIn.props.marking.selectEdgeColor).toBe(0x7f6200);
+    expect(p.models.canvas.look().value.marking).toEqual(engineLook().marking);
+    expect(p.models.history.steps.value.length).toBe(before);
+    p.models.canvas.shownMark.set(undefined);
+    await p.settle();
+    expect(standIn.props.renderer.selectColor).toBe(engineLook().marking.selectColor);
+    expect(standIn.props.renderer.selectStrength).toBe(engineLook().marking.selectStrength);
+  });
+
   it('`look.behavior.background-follows-ui` is off; on, the shown background follows the UI theme', async () => {
     const info = () => p.plugin.behaviors.list().find((b) => b.id === 'look.behavior.background-follows-ui');
     expect(info()?.enabled).toBe(false);

@@ -82,7 +82,7 @@ describe('ViewRow sizes (styles §8.5)', () => {
     const trailing = row.querySelector('.msui-shell-view-rowTrailing');
     expect(trailing?.querySelector('button')).not.toBeNull();
     expect(css).toMatch(
-      /\.msui-shell-view-rowTrailing :is\(button, \[role="button"\]\):not\(\[data-row-state\]\) \{\s*opacity: 0/,
+      /\.msui-shell-view-rowTrailing :is\(button, \[role="button"\]\):not\(\[data-row-state\][^{]*\) \{\s*opacity: 0/,
     );
     expect(block('.msui-shell-view-row[data-size="lg"]')).not.toContain('opacity');
     dispose();
@@ -111,7 +111,7 @@ describe('ViewRow sizes (styles §8.5)', () => {
 
   it("a row's actions: hover reveal for a fine pointer only; always on a coarse pointer, and on the picked row", () => {
     const rule = css.slice(
-      css.indexOf('.msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state]) {'),
+      css.indexOf('.msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state]'),
     );
     const block = rule.slice(0, rule.indexOf('\n}\n'));
     expect(block).toContain('.msui-shell-view-row:is(:hover, :focus-within, [aria-selected="true"]) &');

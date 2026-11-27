@@ -22,7 +22,7 @@ import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/st
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
 import { WiggleStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/wiggle';
 import type { Cmd } from '../../commands/table.js';
-import type { ScriptExpression } from '../../selection/types.js';
+import type { Counts, ScriptExpression } from '../../selection/types.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
   isLayersTag,
@@ -475,12 +475,24 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     }
     const data = { ref: refs[0] };
     if (!changed) return { ...Unchanged('The layer is already so'), data };
-    return {
-      ...Changed(
-        `${args.kind === 'color' ? 'Colored' : `Added a ${args.kind} layer to`} ${refs.length} structure${refs.length === 1 ? '' : 's'}`,
-      ),
-      data,
-    };
+    // what was styled in words: the live selection's count (its summary's), else the structures
+    const sel = t.per
+      ? (
+          ctx.models as {
+            selection?: { summary: ReadonlyState<{ count: Counts }>; granularity: ReadonlyState<string> };
+          }
+        ).selection
+      : undefined;
+    const c = sel?.summary.value.count;
+    const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    // picked by atom (the element level): said in atoms; else in residues
+    const atoms = c && (c.atoms === 1 || sel?.granularity.value === 'element');
+    const what = c
+      ? atoms
+        ? plural(c.atoms, 'atom')
+        : plural(c.residues, 'residue')
+      : plural(refs.length, 'structure');
+    return { ...Changed(`${args.kind === 'color' ? 'Colored' : `Added a ${args.kind} layer to`} ${what}`), data };
   };
 
   const color: StructCommand<{ target: TargetInput; color: string | number; types?: readonly string[] }, { ref: Ref }> =

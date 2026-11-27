@@ -55,7 +55,7 @@ describe('the summary (F-SEL-11)', () => {
     await model.selectOnCanvas();
     expect(plugin.models.selection.mode.value).toBe('select');
     expect(model.hint.value).toEqual({
-      text: 'Click atoms or residues, or type a target (⌘K).',
+      text: 'Click to add, click again to remove, Shift+click a range; or type a target (⌘K).',
       selectOnCanvas: false,
     });
   });

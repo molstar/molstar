@@ -24,6 +24,7 @@ import {
 } from '../../selection/model.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
+import type { CanvasModel } from '../canvas/model.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Granularity, Ref, Target, TargetInput } from '../../selection/types.js';
 
@@ -46,7 +47,7 @@ declare module '../../commands/table.js' {
     'selection.remove': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
     /** Cmd/Ctrl+click: removed when all selected, else added. */
     'selection.toggle': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
-    /** Shift+click: from the last pick along the structure's order; a plain add with none. */
+    /** Shift+click: the span from the last pick along the structure's order (the target alone with none), removed when all selected, else added. */
     'selection.extend': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
     'selection.all': Cmd<Record<never, never>, { count: number }>;
     'selection.clear': Cmd<Record<never, never>>;
@@ -520,6 +521,7 @@ export const Selection: StructFeature = {
   generated: SelectionGenerated,
   init(ctx) {
     const selection = ctx.models.selection;
+    const canvas = (ctx.models as { canvas?: CanvasModel }).canvas;
     const offs = [
       ctx.targets.connect({
         selectionLoci: (ref) => selection.lociOf(ref),
@@ -534,6 +536,9 @@ export const Selection: StructFeature = {
       }),
       selectionFollowsStructures(selection, ctx.engineData),
       selectionMarks(ctx.engine, selection, ctx.settle, ctx.engineRepresentations, ctx.views),
+      // the mark kept readable on what the selection is drawn in (plugin › Selection › Marks); a composition without
+      // the canvas draws no mark
+      canvas ? lazyMarkContrast(ctx, canvas) : () => {},
       currentFollowsSelection(ctx.models.scene, { selection: selection.structures }),
       // the generated `selection.set.<kind>.<id>`, made again on the next read after the data or the current change
       generatedFollowsScene(ctx),
@@ -543,6 +548,53 @@ export const Selection: StructFeature = {
     };
   },
 };
+
+/**
+ * The mark's reaction (plugin › Selection › Marks), a chunk of its own loaded at the first selection: a session that
+ * never selects never loads it; settle waits for the load.
+ */
+export function lazyMarkContrast(
+  ctx: StructFeatureContext,
+  canvas: CanvasModel,
+  load: () => Promise<typeof import('../../selection/mark.js')> = () => import('../../selection/mark.js'),
+): () => void {
+  const selection = ctx.models.selection;
+  let off: (() => void) | undefined;
+  let loading = false;
+  let disposed = false;
+  const changed = new Set<() => void>();
+  const offSettle = ctx.settle.add({
+    collect: (out) => {
+      if (loading) out.push({ kind: 'lazy', label: 'selection: the mark’s contrast' });
+    },
+    onChange: (fn) => {
+      changed.add(fn);
+      return () => changed.delete(fn);
+    },
+  });
+  const offFirst = selection.parts.listen((parts) => {
+    if (loading || off || parts.size === 0) return;
+    loading = true;
+    for (const fn of changed) fn();
+    void load()
+      .then((m) => {
+        offFirst();
+        if (!disposed) off = m.selectionMarkContrast(ctx.engine, selection, canvas, ctx.engineData, ctx.settle);
+      })
+      // a chunk that failed to load (offline, a deploy in between): still listening, the next selection tries again
+      .catch(() => {})
+      .finally(() => {
+        loading = false;
+        for (const fn of changed) fn();
+      });
+  });
+  return () => {
+    disposed = true;
+    offFirst();
+    off?.();
+    offSettle();
+  };
+}
 
 /** The selection's generated commands, stale when the engine's data or the current structures change. */
 function generatedFollowsScene(ctx: StructFeatureContext): () => void {
