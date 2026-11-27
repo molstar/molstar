@@ -1,4 +1,3 @@
-/** @jsxImportSource @molstar/ui/dom */
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
@@ -9,6 +8,7 @@
 // symmetries", "From RCSB PDB"), the eye (the axes: `assembly-symmetry.show` with `visible`), and the body: a hint
 // before the fetch (Fetch), busy while fetching, the failure naming the service with Retry (EC-223), the empty answer,
 // then the symmetry select (C1 left out) and Color by cluster. Every control is a command (`assembly-symmetry.*`).
+// Written with the JSX runtime's `jsx` (a `.ts` module: the package's `./*` export maps `.ts` files only).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
@@ -16,6 +16,7 @@ import { Row } from '@molstar/ui/components/params/extra-controls';
 import { FormGroup } from '@molstar/ui/components/params/params-form';
 import { Select } from '@molstar/ui/components/select/select';
 import { domView, Match, Switch } from '@molstar/ui/dom';
+import { jsx } from '@molstar/ui/dom/jsx-runtime';
 import { SwitchRow, ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
@@ -51,26 +52,23 @@ function Choice(props: { row: ReadonlyState<SymmetryRow>; run(id: string, args: 
   const options = listed.map((s) => [String(s.index), s.label] as const);
   // none chosen yet: the first with axes, what `show` and `set` pick
   const value = derive(row, (r) => String(r.chosen ?? listed[0]?.index ?? ''));
-  return (
-    <FormGroup>
-      <div class="msui-block">
-        <Row head="Symmetry">
-          <Select
-            size="sm"
-            aria-label="Symmetry"
-            options={options}
-            value={value}
-            onChange={(v) => run(Ids.set, { structure, symmetry: Number(v) })}
-          />
-        </Row>
-      </div>
-      <SwitchRow
-        label="Color by cluster"
-        on={derive(row, (r) => r.colorByCluster)}
-        onChange={(on) => run(Ids.set, { structure, colorByCluster: on })}
-      />
-    </FormGroup>
-  );
+  const select = jsx(Select, {
+    size: 'sm',
+    'aria-label': 'Symmetry',
+    options,
+    value,
+    onChange: (v: string) => run(Ids.set, { structure, symmetry: Number(v) }),
+  });
+  return jsx(FormGroup, {
+    children: [
+      jsx('div', { class: 'msui-block', children: jsx(Row, { head: 'Symmetry', children: select }) }),
+      jsx(SwitchRow, {
+        label: 'Color by cluster',
+        on: derive(row, (r) => r.colorByCluster),
+        onChange: (on: boolean) => run(Ids.set, { structure, colorByCluster: on }),
+      }),
+    ],
+  });
 }
 
 /** The row's body, in the inspector's fold while the row is picked. */
@@ -81,30 +79,29 @@ const Body = domView<SceneOtherRowContext>(({ ctx }) => {
   const is = (p: Phase) => derive(phase, (x) => x === p);
   const service = row.value.service;
   const run = (id: string, args: object) => void ctx.viewer.run(id, args);
-  const fetch = (label: string) => (
-    <Button size="sm" onClick={() => run(Ids.fetch, { structure })}>
-      {label}
-    </Button>
-  );
-  return (
-    <div data-assembly-symmetry="">
-      <Switch>
-        <Match when={is('before')}>
-          {() => (
-            <ViewEmpty action={fetch('Fetch')}>
-              The symmetries come from {service}: show the axes, or fetch them now.
-            </ViewEmpty>
-          )}
-        </Match>
-        <Match when={is('fetching')}>{() => <ViewEmpty>Fetching the symmetries from {service}…</ViewEmpty>}</Match>
-        <Match when={is('error')}>
-          {() => <ViewError action={fetch('Retry')}>{derive(row, (r) => r.error ?? '')}</ViewError>}
-        </Match>
-        <Match when={is('empty')}>{() => <ViewEmpty>{service} lists no symmetry but C1</ViewEmpty>}</Match>
-        <Match when={is('ready')}>{() => <Choice row={row} run={run} structure={structure} />}</Match>
-      </Switch>
-    </div>
-  );
+  const fetch = (label: string) =>
+    jsx(Button, { size: 'sm', onClick: () => run(Ids.fetch, { structure }), children: label });
+  const empty = (text: string, action?: () => Node) => () => jsx(ViewEmpty, { action: action?.(), children: text });
+  return jsx('div', {
+    'data-assembly-symmetry': '',
+    children: jsx(Switch, {
+      children: [
+        jsx(Match, {
+          when: is('before'),
+          children: empty(`The symmetries come from ${service}: show the axes, or fetch them now.`, () =>
+            fetch('Fetch'),
+          ),
+        }),
+        jsx(Match, { when: is('fetching'), children: empty(`Fetching the symmetries from ${service}…`) }),
+        jsx(Match, {
+          when: is('error'),
+          children: () => jsx(ViewError, { action: fetch('Retry'), children: derive(row, (r) => r.error ?? '') }),
+        }),
+        jsx(Match, { when: is('empty'), children: empty(`${service} lists no symmetry but C1`) }),
+        jsx(Match, { when: is('ready'), children: () => jsx(Choice, { row, run, structure }) }),
+      ],
+    }),
+  });
 });
 
 const rowOf = (on: SceneOtherRowOn) => modelOf(on.plugin).row(on.structure);
