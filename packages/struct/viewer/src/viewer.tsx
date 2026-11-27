@@ -58,7 +58,13 @@ import {
   viewerStylesElement,
 } from './theme.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
-import { legendsShown, setLegendsShown, StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
+import {
+  legendsShown,
+  setLegendsDefault,
+  setLegendsShown,
+  StageLooks,
+  topRightOccupied,
+} from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
 import { framesChrome } from './views/trajectory/frames-bar.js';
@@ -364,6 +370,8 @@ export async function createStructViewer(
     );
 
     const legendsOn = legendsShown(plugin, spec.legends);
+    // the views given no spec (the Scene menu's Show legend) read the same default
+    undo.push(setLegendsDefault(plugin, spec.legends?.show ?? false));
     // The `view.*` commands, the page's: mounted on the plugin while the viewer lives.
     const ids = () => [...shell.views.value.keys()];
     const removeExtension = await plugin.extensions.mount(

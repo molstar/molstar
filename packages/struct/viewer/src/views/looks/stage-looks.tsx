@@ -36,13 +36,27 @@ interface LookMenuModels {
   };
 }
 
-/** Whether the legends show: the person's choice (`layout.legends`, by `view.legends`), else the spec's default. */
+/** The default of the viewer on a plugin (`viewerSpec.legends.show`), for the views that are not given its spec. */
+const Defaults = new WeakMap<object, boolean>();
+
+/** A viewer states its legends' default for its plugin's views (the Scene menu's Show legend); undone with the viewer. */
+export function setLegendsDefault(plugin: object, show: boolean): () => void {
+  Defaults.set(plugin, show);
+  return () => {
+    if (Defaults.get(plugin) === show) Defaults.delete(plugin);
+  };
+}
+
+/**
+ * Whether the legends show: the person's choice (`layout.legends`, by `view.legends`), else the spec's default
+ * (`viewerSpec.legends.show`, off; the spec given, else the viewer's on that plugin, else on).
+ */
 export function legendsShown(
   plugin: Pick<StructPlugin, 'models'>,
   spec: StructViewerLegendsSpec = {},
 ): ReadonlyState<boolean> {
   return derive(plugin.models.settings.group('layout'), (v) =>
-    typeof v.legends === 'boolean' ? v.legends : spec.show !== false,
+    typeof v.legends === 'boolean' ? v.legends : (spec.show ?? Defaults.get(plugin) ?? true),
   );
 }
 

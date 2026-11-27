@@ -279,7 +279,7 @@ export interface StructViewerSpec {
   readonly restoreMs?: number;
   /** The descriptions' Markdown (viewer › Markdown): an image's height at most (px, 320; a click shows it whole). */
   readonly markdown?: { readonly maxImageHeight?: number };
-  /** The legends of the themes in use over the canvas (viewer › Looks › Legends): shown (default), and how many. */
+  /** The legends of the themes in use over the canvas (viewer › Looks › Legends): shown (default: off, until `view.legends` or a Show legend), and how many. */
   readonly legends?: StructViewerLegendsSpec;
   /**
    * Where the hover label shows (viewer › Stage › Hover label): `bottom-right` (default, above the toolbar), `top-right`
@@ -352,7 +352,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     restoreMs: 8000,
     markdown: { maxImageHeight: 320 },
     settings: { behaviorsFirst: ['focus.behavior.surroundings'] },
-    legends: { show: true, max: 3 },
+    legends: { show: false, max: 3 },
     hoverLabel: 'bottom-right',
     overlay: { maxPerCorner: 2 },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },

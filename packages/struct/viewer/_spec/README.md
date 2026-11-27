@@ -950,8 +950,11 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   label's `top-right` place (stacked, never overlapping; a floating stage pane opens in another corner while they show,
   `layout.ts` `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
   each table at most 12 items then "… n more", a gradient a ramp, one with no entries never drawn;
-  `viewerSpec.legends.show` is the default and the person's `view.legends` (the command menu's View group, the canvas
-  menu's Hide legends) is kept over it in the settings' `layout.legends`. A legend folds to its title (the ui Legend's
+  `viewerSpec.legends.show` is the default, **false** (legends off until asked for: the author, 2026-11-27), and the
+  person's `view.legends` (the command menu's View group, the canvas menu's Hide legends) is kept over it in the
+  settings' `layout.legends`; the views given no spec (the Scene menu's Show legend) read the viewer's default through
+  `setLegendsDefault` (per plugin, undone with the viewer). Show legend (Scene's "…", Show on canvas) turns the corner
+  on with its own legend: its row is checked only while that legend is on the canvas. A legend folds to its title (the ui Legend's
   own: its title a button, a chevron after it, right folded and down open: a folded legend never reads as an empty
   card), the fold kept per theme for the plugin's life (`legendFold`, shared with the theme help; never saved), so a
   theme applied again stays folded. The list is compared by value: the engine's data changing without the colors draws
