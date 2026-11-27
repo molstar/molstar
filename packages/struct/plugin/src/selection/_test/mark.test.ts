@@ -14,20 +14,24 @@ import { Selection } from '../../features/selection/index.js';
 import { clearScene, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import { cif1cbs } from '../../engine/_test/fixture.js';
 import { QueryLanguages } from '../languages.js';
-import { contrastingMark, MarkAlternatives, MarkContrast, nearest, resolveMark } from '../mark.js';
+import { contrastingMark, MarkAlternatives, MarkHueGap, nearest, resolveMark } from '../mark.js';
 
 const look = engineLook().marking;
 const green = Color(look.selectColor);
 const blue = Color(0x1f4fd6);
 
 describe('the mark’s color', () => {
-  it('the look’s selection color where it stands out; else the first alternative that does', () => {
+  it('the look’s selection color where its hue stands out; else the first alternative that does', () => {
     expect(contrastingMark(green, [blue])).toBe(green);
-    // the engine's green on a green cartoon: amber
-    expect(contrastingMark(green, [Color(0x2ee81a)])).toBe(MarkAlternatives[0]);
-    // green and amber both drawn: the next that stands out
-    const c = contrastingMark(green, [Color(0x2ee81a), Color(0xffc800)]);
-    expect(nearest(c, [Color(0x2ee81a), Color(0xffc800)])).toBeGreaterThanOrEqual(MarkContrast);
+    // on a grey every hue reads
+    expect(contrastingMark(green, [Color(0x909090)])).toBe(green);
+    // the engine's green on 1CBS's teal cartoon (the walk's "green on green"): amber
+    expect(contrastingMark(green, [Color(0x1b9e77)])).toBe(MarkAlternatives[0]);
+    // on a green one amber is too near too: sky blue
+    expect(contrastingMark(green, [Color(0x2ee81a)])).toBe(MarkAlternatives[1]);
+    // green and blue both drawn: one apart from both
+    const c = contrastingMark(green, [Color(0x2ee81a), Color(0x00a0ff)]);
+    expect(nearest(c, [Color(0x2ee81a), Color(0x00a0ff)])).toBeGreaterThanOrEqual(MarkHueGap);
   });
 
   it('none over the look’s when it reads; a painted selection: an outline only (no tint), in a color apart', () => {
@@ -36,8 +40,8 @@ describe('the mark’s color', () => {
     const painted = resolveMark({ colors: [blue], painted: true }, look)!;
     expect(painted).toMatchObject({ selectColor: green, selectStrength: 0 });
     const onGreen = resolveMark({ colors: [Color(0x2ee81a)], painted: false }, look)!;
-    expect(onGreen).toMatchObject({ selectColor: MarkAlternatives[0], selectStrength: look.selectStrength });
-    expect(onGreen.selectEdgeColor).toBe(Color.darken(MarkAlternatives[0], 1));
+    expect(onGreen).toMatchObject({ selectColor: MarkAlternatives[1], selectStrength: look.selectStrength });
+    expect(onGreen.selectEdgeColor).toBe(Color.darken(MarkAlternatives[1], 1));
   });
 });
 
@@ -72,11 +76,11 @@ async function loadIn(color: Color) {
 const shown = () => p.models.canvas.shownMark.value;
 
 describe('the mark on the canvas (models.canvas.shownMark)', () => {
-  it('resolved against two themes: a green cartoon marks in amber, a blue one in the look’s green', async () => {
+  it('resolved against two themes: a green cartoon marks in sky blue, a blue one in the look’s green', async () => {
     const ref = await loadIn(Color(0x2ee81a));
     await p.run('selection.set', { target: { structures: [ref], select: { address: 'A:10' } } });
     await p.settle();
-    expect(shown()?.selectColor).toBe(MarkAlternatives[0]);
+    expect(shown()?.selectColor).toBe(MarkAlternatives[1]);
     await p.run('selection.clear');
     await p.settle();
     expect(shown()).toBeUndefined();

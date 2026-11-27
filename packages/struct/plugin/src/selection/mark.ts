@@ -14,7 +14,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { SortedArray } from '@molstar/core/data/int/sorted-array';
 import { Color } from '@molstar/core/util/color';
-import { Lab } from '@molstar/core/util/color/spaces/lab';
+import { Hcl } from '@molstar/core/util/color/spaces/hcl';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -36,28 +36,39 @@ export interface DrawnColors {
  */
 export const MarkAlternatives: readonly Color[] = [Color(0xffc400), Color(0x00b4ff), Color(0xff4d00), Color(0x9b30ff)];
 
-/** The Lab distance (CIE76) under which the mark's tint does not read on a color: about a "different color". */
-export const MarkContrast = 40;
+/**
+ * The hue gap (degrees, CIE LCh) under which the mark's tint does not read on a color: a tint at the look's strength
+ * moves a color toward its own hue, so a mark of a near hue (green on teal, the walk's "green on green") is lost
+ * whatever the lightness, while any hue reads on a grey.
+ */
+export const MarkHueGap = 60;
+/** Below this chroma a color is a grey: every mark's hue reads on it. */
+const Grey = 20;
 
-const a = Lab();
-const b = Lab();
+const ha = Hcl();
+const hb = Hcl();
 
-/** The smallest Lab distance from `c` to any of `colors` (Infinity with none). */
+/** The smallest hue gap from `c` to any of `colors` (180 with none, or only greys). */
 export function nearest(c: Color, colors: readonly Color[]): number {
-  Lab.fromColor(a, c);
-  let min = Infinity;
-  for (const x of colors) min = Math.min(min, Lab.distance(a, Lab.fromColor(b, x)));
+  Hcl.fromColor(ha, c);
+  let min = 180;
+  for (const x of colors) {
+    Hcl.fromColor(hb, x);
+    if (!(hb[1] >= Grey)) continue;
+    const d = Math.abs(ha[0] - hb[0]) % 360;
+    min = Math.min(min, d > 180 ? 360 - d : d);
+  }
   return min;
 }
 
 /** The look's color when it stands out from `colors`, else the first alternative that does, else the most apart. */
 export function contrastingMark(preferred: Color, colors: readonly Color[]): Color {
-  if (nearest(preferred, colors) >= MarkContrast) return preferred;
   let best = preferred;
   let bestD = nearest(preferred, colors);
+  if (bestD >= MarkHueGap) return preferred;
   for (const c of MarkAlternatives) {
     const d = nearest(c, colors);
-    if (d >= MarkContrast) return c;
+    if (d >= MarkHueGap) return c;
     if (d > bestD) {
       best = c;
       bestD = d;

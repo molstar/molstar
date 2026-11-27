@@ -1484,16 +1484,18 @@ selections are the saved form.
 The selection's mark keeps its contrast on any color (`src/selection/mark.ts`, `selectionMarkContrast`, a reaction): on
 the selection's atoms, an engine update or the look, once a microtask (a settle source while pending), up to 24 selected
 atoms are sampled in every visible representation drawing them (the representation's color theme under its overpaint
-layers, the last layer holding the atom wins); the look's selection color is kept when its Lab distance to every sampled
-color is at least 40 (`MarkContrast`), else the first of amber, sky blue, orange red, violet (`MarkAlternatives`) that
-is, else the farthest; the edge is that color darkened (the look's own edge when the look's color is kept). Why
-resolved, not one fixed color: any fixed hue is lost on a part drawn in that hue (the engine's green on a green cartoon,
-the walk of 2026-11-27), and the alternatives are apart from each other and from the highlight's pink. **A selection the
-person colored** (every sample under an overpaint layer) is marked by its outline only (no tint): the color they chose
-reads at once under the mark, and a new selection is tinted again. Why an outline and not the mark cleared after Apply:
-the selection stays seen and stays the target of the next action (Show as, Hide), as v5 kept it; the tint was what hid
-the color. The result is drawn over the look (`models.canvas.shownMark`, plugin › Canvas › Look and device): never
-saved, no undo step, the look keeps its own; none when the look's reads.
+layers, the last layer holding the atom wins); the look's selection color is kept when its hue (CIE LCh) is at least 60°
+from every sampled color's (`MarkHueGap`; a grey, chroma under 20, takes any hue), else the first of amber, sky blue,
+orange red, violet (`MarkAlternatives`) that is, else the farthest; the edge is that color darkened (the look's own edge
+when the look's color is kept). Why the hue, not a color distance: the tint moves a color toward the mark's hue, so a
+near hue is lost whatever the lightness (the engine's green on 1CBS's teal cartoon is far in Lab and still unseen, the
+walk of 2026-11-27); why resolved, not one fixed color: any fixed hue is lost on a part drawn in it. The alternatives
+are apart from each other and from the highlight's pink. **A selection the person colored** (every sample under an
+overpaint layer) is marked by its outline only (no tint): the color they chose reads at once under the mark, and a new
+selection is tinted again. Why an outline and not the mark cleared after Apply: the selection stays seen and stays the
+target of the next action (Show as, Hide), as v5 kept it; the tint was what hid the color. The result is drawn over the
+look (`models.canvas.shownMark`, plugin › Canvas › Look and device): never saved, no undo step, the look keeps its own;
+none when the look's reads.
 
 ### Channels
 
