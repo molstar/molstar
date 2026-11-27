@@ -11,7 +11,7 @@ import { flush } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { StructViewer } from '../index.js';
+import { resolvePlaces, type StructViewer } from '../index.js';
 import {
   cameraFacts,
   clampCrop,
@@ -498,5 +498,60 @@ describe('Auto-crop by default (viewer › Export › Image)', () => {
     expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
     expect(named('Reset crop')).toBeUndefined();
     expect(surface.querySelector('[data-export-crop]')).toBeNull();
+  });
+});
+
+describe('the section ready for Animation: an `export-output` part (viewer › Export › Image)', () => {
+  it('resolved as a section of its own place', () => {
+    const view = { mount: () => () => {} };
+    const places = resolvePlaces({
+      places: [{ place: 'export-output', id: 'stub.animation', label: 'Animation', view }],
+    });
+    expect(places.sections.map((s) => [s.place, s.id])).toEqual([['export-output', 'stub.animation']]);
+  });
+
+  it('none: "Image", no switch; a stub output: "Image & animation" with Image | Animation, each its own view', async () => {
+    await openTab();
+    const image = () => el.querySelector<HTMLElement>('[data-section="image"]')!;
+    const switchOf = () => image().querySelector('[aria-label="Output"]');
+    expect(image().textContent).toContain('Image');
+    expect(image().textContent).not.toContain('Image & animation');
+    expect(switchOf()).toBeNull();
+    const undo = viewer.shell.registerSections([
+      {
+        id: 'stub.animation',
+        slot: 'export-output',
+        title: 'Animation',
+        render: {
+          mount(host: HTMLElement) {
+            const p = document.createElement('p');
+            p.setAttribute('data-stub-output', '');
+            p.textContent = 'The animation’s options';
+            host.append(p);
+            return () => p.remove();
+          },
+        },
+      },
+    ]);
+    try {
+      flush();
+      expect(image().textContent).toContain('Image & animation');
+      const options = () => [...switchOf()!.querySelectorAll<HTMLElement>('[role="radio"], button')];
+      expect(options().map((o) => o.textContent?.trim())).toEqual(['Image', 'Animation']);
+      expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+      options()[1].click();
+      flush();
+      expect(image().querySelector('[data-stub-output]')).not.toBeNull();
+      expect(image().querySelector('[data-export-preview]')).toBeNull();
+      options()[0].click();
+      flush();
+      expect(image().querySelector('[data-stub-output]')).toBeNull();
+      expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+    } finally {
+      undo();
+      flush();
+    }
+    expect(switchOf()).toBeNull();
+    expect(image().textContent).not.toContain('Image & animation');
   });
 });

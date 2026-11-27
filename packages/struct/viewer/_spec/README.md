@@ -766,25 +766,29 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 the menu). Why a tab, not a card of its own width: the author's (Prism's Export tab), a crop at the panel's width is
 enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`), tested in Node.
 
-- **Sections** (expandable wells, open as the person left them this session): Image & animation (open first), Camera,
-  Session & state, Upload to the state server, Geometry, Models; extensions' `export` sections after.
-- **Image** (`ExportImageModel`): the Image | Animation strip only with `video.export` composed; the request, its plan
-  and the preview's state are the plugin's `models.export` (its `edit` on each change, with the whole request: `edit`
-  merges, so what the view leaves out is cleared; its `plan` re-resolved with the look and the view's size, its
-  `preview`); the preview (the same `export.image` path run quiet: no status message, no task, no busy overlay; raw RGBA
-  at 320 px on its long side, again 300 ms after the request, the look, the camera or the plan changed, while the
-  section is shown: `watch`): a change marks a settled preview `stale`, a render that saw one ends `stale` and renders
-  once more after it (a pending flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at
-  least `config.export.crop.minPx` a side; a drag outside it draws one, inside moves it, on a handle (each edge and
-  corner: `dragCrop`) resizes it with the opposite edges kept; a drag of Auto-crop's box makes it a drawn one, Auto off:
-  one state for the crop; arrows move it a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete
-  clears; a press takes no selection (its default prevented, the preview `user-select: none`): the page's selection over
-  the picture was a "selected" tint; v5's Crop fits the settled preview's content box with a tenth around it once, then
-  it is a box like a drawn one); Auto-crop is `crop: 'auto'`, on for a new export (the author's default: an image
-  without the empty frame around it), and Reset crop (shown while the crop is not Auto) returns to it, not to the whole
-  frame (Auto-crop off): a reset goes back to where an export starts; its box shown only once the preview settled (the
-  content box of its picture, EC-195), and Download with it waits for the settle up to
-  `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
+- **Sections** (expandable wells, open as the person left them this session): Image (open first), Camera, Session &
+  state, Upload to the state server, Geometry, Models; extensions' `export-section` parts after.
+- **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;
+  with one or more it is "Image & animation" (`outputsTitle`: the parts' labels after Image) with an Image | … switch
+  over the body (`ExportImageModel.mode`: `image` or the part's id), the picked part's view in place of the image's. Why
+  a slot, not a command check: the output brings its own options and footer (Prism's Image & animation); the image's
+  preview stops while another output is shown.
+- **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
+  `edit` on each change, with the whole request: `edit` merges, so what the view leaves out is cleared; its `plan`
+  re-resolved with the look and the view's size, its `preview`); the preview (the same `export.image` path run quiet: no
+  status message, no task, no busy overlay; raw RGBA at 320 px on its long side, again 300 ms after the request, the
+  look, the camera or the plan changed, while the section is shown: `watch`): a change marks a settled preview `stale`,
+  a render that saw one ends `stale` and renders once more after it (a pending flag: a change mid-render is shown)
+  (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a drag outside it draws
+  one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the opposite edges kept; a drag
+  of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it a frame pixel (Shift: 10),
+  Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its default prevented, the preview
+  `user-select: none`): the page's selection over the picture was a "selected" tint; v5's Crop fits the settled
+  preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'`, on
+  for a new export (the author's default: an image without the empty frame around it), and Reset crop (shown while the
+  crop is not Auto) returns to it, not to the whole frame (Auto-crop off): a reset goes back to where an export starts;
+  its box shown only once the preview settled (the content box of its picture, EC-195), and Download with it waits for
+  the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
   (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
   converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
   (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,

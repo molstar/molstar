@@ -14,6 +14,7 @@ import {
   cameraFacts,
   ExportFilesModel,
   ExportImageModel,
+  outputsTitle,
   type ExportPorts,
   ImageParams,
 } from '../views/export/export-model.js';
@@ -207,8 +208,10 @@ describe("v5's state and Prism's Export sections → the Export tab's sections",
   });
 
   it("Prism's sections, in its order: Image & animation, Camera, Session & state, Upload, Geometry, Models", () => {
-    // the tab's order (export.test.tsx draws it); Animation only with an exporter composed
-    expect(image().animation).toBe(false);
+    // the tab's order (export.test.tsx draws it); Animation only with an `export-output` part composed
+    expect(image().mode.value).toBe('image');
+    expect(outputsTitle([])).toBe('Image');
+    expect(outputsTitle(['Animation'])).toBe('Image & animation');
   });
 
   it('v5 viewport state: save and load (the camera as a file)', async () => {

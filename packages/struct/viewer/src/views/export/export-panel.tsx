@@ -23,7 +23,7 @@ import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, effect, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewHost, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructViewContext } from '../../spec.js';
@@ -37,6 +37,7 @@ import {
   ExportFilesModel,
   ExportImageModel,
   type ImageFormat,
+  outputsTitle,
   pngDataUrl,
 } from './export-model.js';
 
@@ -271,7 +272,33 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
   return surface;
 }
 
+/**
+ * The Image section: the image's body, or with `export-output` parts (an animation, slice-3) the Image | … switch over
+ * the image's body and each output's view (viewer › Export › Image).
+ */
 function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
+  const { ctx, model } = props;
+  const outputs = ctx.shell.sections('export-output');
+  // the picked output's part, none for the image (nor for a part no longer there)
+  const picked = derive([model.mode, outputs], (m, o) => o.find((s) => s.id === m));
+  return (
+    <ViewStack>
+      <Show when={derive(outputs, (o) => (o.length ? o : undefined))}>
+        {(o) => (
+          <Segmented
+            options={[{ value: 'image', label: 'Image' }, ...o.map((s) => ({ value: s.id, label: s.title }))]}
+            value={model.mode}
+            aria-label="Output"
+          />
+        )}
+      </Show>
+      <Show when={derive(picked, (p) => !p)}>{() => <ImageBody {...props} />}</Show>
+      <Show when={picked}>{(part) => <ViewHost renderer={part.render} ctx={ctx} />}</Show>
+    </ViewStack>
+  );
+}
+
+function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
   const { model } = props;
   // the preview kept current while the section is shown (the model's: viewer › Export › Image); its picture as a URL
   const image = new State<string | undefined>(undefined);
@@ -300,16 +327,6 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
   const run = (f: () => Promise<string>) => () => void f().then(props.say, (e: unknown) => props.say(String(e)));
   return (
     <ViewStack>
-      {model.animation ? (
-        <Segmented
-          options={[
-            { value: 'image', label: 'Image', icon: 'image' },
-            { value: 'animation', label: 'Animation', icon: 'play' },
-          ]}
-          value={model.mode}
-          aria-label="Image or animation"
-        />
-      ) : null}
       <Preview model={model} image={image} />
       <Show when={model.copyFallback}>
         {(png) => (
@@ -411,7 +428,7 @@ function Action(props: {
 function Section(props: {
   ctx: StructViewContext;
   id: string;
-  title: string;
+  title: string | ReadonlyState<string>;
   first?: boolean;
   footer?: () => Child;
   children: () => Child;
@@ -453,7 +470,12 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
   );
   return (
     <ExpandableList>
-      <Section ctx={ctx} id="image" title={image.animation ? 'Image & animation' : 'Image'} first>
+      <Section
+        ctx={ctx}
+        id="image"
+        title={derive(ctx.shell.sections('export-output'), (o) => outputsTitle(o.map((s) => s.title)))}
+        first
+      >
         {() => <ImageSection ctx={ctx} model={image} say={say} />}
       </Section>
       <Section ctx={ctx} id="camera" title="Camera">
@@ -573,7 +595,7 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
           </>
         )}
       </Section>
-      <SectionList shell={ctx.shell} slot="export" ctx={ctx} collapsed />
+      <SectionList shell={ctx.shell} slot="export-section" ctx={ctx} collapsed />
     </ExpandableList>
   );
 });

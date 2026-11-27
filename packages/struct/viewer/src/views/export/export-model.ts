@@ -224,6 +224,14 @@ export interface ExportImageOptions {
   readonly formats?: readonly ImageFormat[];
 }
 
+/**
+ * The Image section's title with its outputs (the `export-output` parts' labels after the image's): "Image", "Image &
+ * animation".
+ */
+export function outputsTitle(labels: readonly string[]): string {
+  return ['Image', ...labels.map((l) => l.toLowerCase())].join(' & ');
+}
+
 /** A preview's picture: raw RGBA. */
 export interface PreviewImage {
   readonly data: Uint8Array;
@@ -252,7 +260,8 @@ const isPlan = (p: unknown): p is ExportPlan => !!p && typeof p === 'object' && 
 
 /** The Image section (viewer › Export › Image & animation). */
 export class ExportImageModel {
-  readonly mode = new State<'image' | 'animation'>('image');
+  /** The section's output: `image`, or an `export-output` part's id (the Image | Animation switch). */
+  readonly mode = new State<string>('image');
   readonly resolution = new State<Resolution>('viewport');
   readonly custom = new State({ width: 1920, height: 1080 });
   readonly print = new State<PrintSize>({ width: 180, height: 120, unit: 'mm', dpi: 300 });
@@ -269,8 +278,6 @@ export class ExportImageModel {
   readonly autoCrop = new State(true);
   /** A box drawn on the preview; none: the whole frame. */
   readonly crop = new State<CropBox | undefined>(undefined);
-  /** Animation offered only with an exporter for it composed (the video export's `video.export`). */
-  readonly animation: boolean;
 
   readonly request: ReadonlyState<ImageRequest>;
   /** The request resolved (`export.image`'s rules): the plan, or the refusal's words. */
@@ -311,7 +318,6 @@ export class ExportImageModel {
       debounceMs: options.debounceMs ?? 300,
       formats: options.formats ?? ['png', 'jpeg', 'webp'],
     };
-    this.animation = plugin.commands.get('video.export') !== undefined;
     // the look's illumination on: the path tracer's options go with the request
     const lookState = (plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
       'main',
@@ -366,7 +372,12 @@ export class ExportImageModel {
     this.#exp = exp;
     // the request is whole and `edit` merges: an option the request leaves out (a crop reset, Transparent off) is
     // cleared, never the last view's left in the plugin's request
-    const whole = (r: ImageRequest) => ({ ...cleared, ...r, output: this.mode.value });
+    // the plugin's output: the image, or another output's (an `export-output` part's: its animation)
+    const whole = (r: ImageRequest) => ({
+      ...cleared,
+      ...r,
+      output: this.mode.value === 'image' ? ('image' as const) : ('animation' as const),
+    });
     exp.edit(whole(this.request.value));
     this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit(whole(r)))));
     this.plan = derive(exp.plan, (p) => {

@@ -121,6 +121,8 @@ export type SectionPlace =
   | 'selection-section'
   | 'settings-section'
   | 'export-section'
+  /** A second output of the Export tab's Image section (an animation): its view, picked by the Image | … switch. */
+  | 'export-output'
   | 'canvas-section'
   | 'inspector-section';
 
