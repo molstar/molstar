@@ -106,7 +106,8 @@ export class Ops {
 
   /** Runs a command in the group (its step); a failure stops the command with its message. */
   async run<T = unknown>(id: string, args: object = {}): Promise<{ message: string; value: T | undefined }> {
-    const r = await this.runInGroup(id, args);
+    // quiet: the submission says what it did (its own run's message, the Console's transcript), not each command
+    const r = await this.runInGroup(id, args, { quiet: true });
     if (!r.ok) throw new HostFailure(r.message, r.hint);
     this.#derive();
     return { message: r.message ?? '', value: r.value as T | undefined };
