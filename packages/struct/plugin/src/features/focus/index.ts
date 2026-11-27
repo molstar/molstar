@@ -138,6 +138,13 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
   const focus = (input: TargetInput, args: Partial<FocusOptions> & { radius?: number; add?: boolean }) => {
     const target = withFocus(targets.readInput(input), args.add);
     const live = 'selection' in target.select || ('live' in target.select && target.select.live === 'selection');
+    // the live selection's parts of other kinds (a volume's cells, a shape's groups): framed with it, no surroundings
+    // (those are atoms'); none of its atoms: they are framed alone (plugin › Selection › A selection of any kind)
+    const nodes = live ? [...ctx.models.selection.nodes.value.values()].map((n) => n.loci) : [];
+    if (nodes.length && !ctx.models.selection.hasAtoms) {
+      if ((args.frame ?? config.focus.frame) && engine.canvas3d) engine.managers.camera.focusLoci(nodes);
+      return { changed: true, message: `Framed ${ctx.models.selection.summary.value.label}` };
+    }
     const r = targets.resolveLoci(target, { single: !live });
     if (isEmptyResolution(r)) notFound(targets, r);
     const hits = [...r.loci].filter(([, l]) => !StructureElement.Loci.isEmpty(l));
@@ -170,7 +177,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     const label = lociLabel(loci, { reverse: true, hidePrefix: true, htmlStyling: false });
     model().set({ target: stored, label, options, structure, version: loci.structure }, (t) => targets.key(t));
     engine.managers.structure.focus.setFromLoci(loci);
-    if (frame && engine.canvas3d) engine.managers.camera.focusLoci(loci);
+    if (frame && engine.canvas3d) engine.managers.camera.focusLoci(nodes.length ? [loci, ...nodes] : loci);
     const more = hits.length > 1 ? ` (the first of ${hits.length} structures)` : '';
     return { changed: true, message: `Focused${more}` };
   };

@@ -50,9 +50,10 @@ export class SelectionBarModel {
       setTimeout: (f, ms) => setTimeout(f, ms),
       clearTimeout: (id) => clearTimeout(id as never),
     };
-    let had = summary.value.count.atoms > 0;
+    // any kind: atoms, a volume's cells, a shape (viewer › Selection, the chip by kind)
+    let had = !summary.value.empty;
     const s = summary.subscribe((v) => {
-      const has = v.count.atoms > 0;
+      const has = !v.empty;
       // a clear of a selection: Restore in the bar's place for a while (A5); a new selection ends it
       if (had && !has && plugin.models.selection.previous.value.length) {
         this.#restore.set(true);
@@ -71,7 +72,7 @@ export class SelectionBarModel {
       },
     );
     this.state = derive([summary, this.#restore], (v, restore) =>
-      v.count.atoms > 0 ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
+      !v.empty ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
     );
     this.tool = derive(plugin.models.tool, (t) =>
       t
@@ -228,7 +229,7 @@ export class SelectionBarModel {
    */
   canvasMenu(): ContextMenuItem[] {
     const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
-    const empty = this.#host.plugin.models.selection.summary.value.count.atoms === 0;
+    const empty = this.#host.plugin.models.selection.summary.value.empty;
     const run =
       (id: string, args: object = {}) =>
       () =>

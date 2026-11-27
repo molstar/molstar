@@ -308,7 +308,22 @@ function targetLoci(ctx: StructFeatureContext, input: TargetInput): Loci[] {
     return [Structure.toStructureElementLoci(data)];
   }
   // the target reader's atoms per current structure (plugin › Targets › Resolution)
-  const loci = [...ctx.targets.resolveLoci(target).loci.values()].filter((l) => l.elements.length > 0);
+  // the live selection framed from any part (plugin › Selection › A selection of any kind): a volume's, a shape's, a
+  // list's too, with no structure loaded
+  const a = target.select;
+  const live = 'selection' in a || ('live' in a && a.live === 'selection');
+  const nodes = live
+    ? [
+        ...((
+          ctx.models as { selection?: { nodes: { value: ReadonlyMap<string, { loci: Loci }> } } }
+        ).selection?.nodes.value.values() ?? []),
+      ].map((n) => n.loci)
+    : [];
+  const loci: Loci[] =
+    nodes.length && !ctx.models.scene.roots.value.some((n) => n.kind === 'structure')
+      ? []
+      : [...ctx.targets.resolveLoci(target).loci.values()].filter((l) => l.elements.length > 0);
+  loci.push(...nodes);
   if (loci.length === 0) throw codedError('struct.target.not-found', 'The target selects nothing');
   return loci;
 }

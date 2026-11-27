@@ -170,14 +170,17 @@ scene other rows (TODO).
   and then rest under the 'more' menu"): Clear focus while something is focused (`focus.clear`, `locate-off`, "Clear
   focus (Esc)"; leftmost, so the pill grows away from the corner), Interact | Select, a switch (each sets its mode, the
   one on pressed; Select's level as a badge and menu: Atom to Structure, then the heading All instances with Atom,
-  Residue, Chain, each its own icon), Reset camera (Orient), Expand (pressed while expanded; its menu: Expand viewport,
-  Fullscreen, greyed with the page's reason), then More. Why Clear focus there: a click focuses, and its visuals had no
-  way off on the canvas (the selection bar shows only with a selection); the bar has no Unfocus of its own since. Why
-  Expand on the pill: the author's ask (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`,
-  icon `monitor-cog`; its menu's heading the same, a button with a menu having no tooltip): Spin (pressed while it
-  spins), Measure (a submenu of its kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind; pressed
-  while on; Selection › Tools), Canvas settings, Export, Sequence (the command menu at its group, with the sequence
-  feature). A More row keeps its toggle's check and its menu as a submenu.
+  Residue, Chain, each its own icon; then a group per other kind in the scene, one level kept per kind
+  (`selection.set-granularity { kind, level }`): Volume (Cell, Segment, Whole volume), Shape (Group, Instance, Whole
+  shape), Particles (Particle, Whole list), the structure's levels then headed Structure; the badge is the structure's),
+  Reset camera (Orient), Expand (pressed while expanded; its menu: Expand viewport, Fullscreen, greyed with the page's
+  reason), then More. Why Clear focus there: a click focuses, and its visuals had no way off on the canvas (the
+  selection bar shows only with a selection); the bar has no Unfocus of its own since. Why Expand on the pill: the
+  author's ask (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; its
+  menu's heading the same, a button with a menu having no tooltip): Spin (pressed while it spins), Measure (a submenu of
+  its kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind; pressed while on; Selection › Tools),
+  Canvas settings, Export, Sequence (the command menu at its group, with the sequence feature). A More row keeps its
+  toggle's check and its menu as a submenu.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the
   playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not
   used: the stage's chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status
@@ -688,16 +691,17 @@ action is a command run as the person's (`viewer.run`): its result and failure a
 
 ### Panel
 
-- **The summary** (F-SEL-11): the count in Mol\* words ("8 residues", `models.selection.summary`), a line per structure
-  ("1CBS · 8 residues"), the first `viewerSpec.selection.summary.namedStructures` (3) named, "and N more structures"
-  (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with a selection or without, **its
-  row** (a toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain, entity, structure), Around ▾
-  (3, 5, 8 Å), each a button, the two menus greyed with "Select something first" while nothing is selected. The menu (…)
-  holds what is kept rather than done: Previous selection, History (`selection.restore { index }`), Named selections
-  (each Apply, Remove), Save as… (a name row: `selection.save-named`, the summary as the name to type over); then,
-  apart, Subtract from every component (v5's: `component.modify` of each component of its structures, one group, one
-  step; in the menu because it edits the components, not the selection). Why a row: the common actions seen, not found
-  behind one button (the author: the "…" "carries quite a lot of weight"); the body stays the sections. v5's
+- **The summary** (F-SEL-11): the count in Mol\* words by kind ("8 residues", "2 residues · 14 volume cells · 1 shape",
+  `models.selection.summary`), a line per structure ("1CBS · 8 residues") then per node of another kind ("blob · 14
+  volume cells"), the first `viewerSpec.selection.summary.namedStructures` (3) named, "and N more structures" (EC-72);
+  Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with a selection or without, **its row** (a
+  toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain, entity, structure), Around ▾ (3, 5, 8
+  Å), each a button, the two menus greyed with "Select something first" while nothing is selected. The menu (…) holds
+  what is kept rather than done: Previous selection, History (`selection.restore { index }`), Named selections (each
+  Apply, Remove), Save as… (a name row: `selection.save-named`, the summary as the name to type over); then, apart,
+  Subtract from every component (v5's: `component.modify` of each component of its structures, one group, one step; in
+  the menu because it edits the components, not the selection). Why a row: the common actions seen, not found behind one
+  button (the author: the "…" "carries quite a lot of weight"); the body stays the sections. v5's
   Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's Select group (its shared mode, a
   query or an address list in the target field).
 - **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Switch to Select**
@@ -835,15 +839,22 @@ action is a command run as the person's (`viewer.run`): its result and failure a
 - **A section asked for** (`view.show-section { view, section }`: the bar's Color, "Measure…", "Clip…") opens, the
   others fold (with `oneOpen`).
 
+- **A selection of any kind** (plugin › Selection › A selection of any kind): the sections that read atoms (Color, Show
+  as, Make a component, Measure, Move, Superpose; Expand to and Around) are greyed "Select atoms first: 14 volume cells
+  are not atoms" when the selection holds other kinds only, and say what they use when it holds both ("Colors the 1
+  residue …; 14 volume cells: not colored", a muted line atop the section's body); Focus and Clipping (Front away, Slab,
+  Around it) read every part.
+
 ### Bar
 
-The stage's `selection` slot (F-SEL-10): while something is selected, an elevated toolbar, made once (its items keyed by
-id, its caption, title and menu followed in place: a new pick keeps the focus and an open menu): the summary as a menu
-button (its caption the count: Focus, Make a component…, Measure…, Clip… open their section in the panel, More in
-Selection), then Color (the panel at Color: `view.show-section`, the one exception to the command-menu rule), Show as
-(the command menu on `representation.set` with the selection as its target), Hide (`representation.hide`), Clear (the
-focus is the toolbar's Clear focus: Stage). A clear of a selection leaves "Selection cleared · Restore"
-(`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it).
+The stage's `selection` slot (F-SEL-10): while something is selected (any kind: its caption the summary's words), an
+elevated toolbar, made once (its items keyed by id, its caption, title and menu followed in place: a new pick keeps the
+focus and an open menu): the summary as a menu button (its caption the count: Focus, Make a component…, Measure…, Clip…
+open their section in the panel, More in Selection), then Color (the panel at Color: `view.show-section`, the one
+exception to the command-menu rule), Show as (the command menu on `representation.set` with the selection as its
+target), Hide (`representation.hide`), Clear (the focus is the toolbar's Clear focus: Stage). A clear of a selection
+leaves "Selection cleared · Restore" (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new
+selection ends it).
 
 ### Tools
 

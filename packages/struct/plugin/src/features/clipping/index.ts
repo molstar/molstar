@@ -13,6 +13,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { StateObjectCell } from '@molstar/core/state';
 import { Clip } from '@molstar/core/util/clip';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
 import type { ClipVolumesProps } from '@molstar/plugin/state/transforms/shape/clip-volumes';
@@ -22,7 +23,7 @@ import { checkArgs } from '@molstar/ui/commands/validate';
 import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
-import { codedError } from '../../reporting/errors.js';
+import { codedError, isCodedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { CameraModel } from '../camera/model.js';
@@ -178,6 +179,29 @@ export function clippingCommands(
   const typeOf = (c: StateObjectCell) =>
     (c.transform.params as { type?: { name?: string } } | undefined)?.type?.name ?? '';
 
+  /**
+   * The live selection's parts of other kinds (a volume's cells, a shape's groups, a list's particles) by node, when
+   * `input` is the live selection; none else (a target addresses atoms).
+   */
+  const liveNodes = (input: TargetInput): [Ref, Loci][] => {
+    const t = targets.readInput(input);
+    const a = t.select;
+    if (!('selection' in a || ('live' in a && a.live === 'selection'))) return [];
+    const nodes = (ctx.models as { selection?: { nodes: { value: ReadonlyMap<Ref, { loci: Loci }> } } }).selection
+      ?.nodes.value;
+    return nodes ? [...nodes].map(([ref, n]) => [ref, n.loci]) : [];
+  };
+
+  /** The target's atoms; none when no structure is loaded and the live selection holds other parts (`others`). */
+  const resolveOrNone = (input: TargetInput, others: boolean) => {
+    try {
+      return targets.resolveLoci(input);
+    } catch (e) {
+      if (others && isCodedError(e) && e.code === 'struct.target.no-structure') return undefined;
+      throw e;
+    }
+  };
+
   /** The clippable representations at or under a node (a component, a volume, a representation). */
   const underNode = (ref: Ref): StateObjectCell[] => {
     if (!state().cells.has(ref)) throw codedError('struct.scene.not-found', `No node '${ref}'`);
@@ -317,15 +341,29 @@ export function clippingCommands(
       if (p.representations) reprs = clippable(p.representations);
       else if (args.node !== undefined) reprs = underNode(args.node);
       else if (args.target !== undefined && !args.everything) {
-        const r = targets.resolveLoci(args.target);
-        if (isEmptyResolution(r)) notFound(targets, r);
-        loci = r.loci;
-        reprs = underStructures(new Set(r.loci.keys()));
-        for (const l of r.loci.values()) {
-          if (StructureElement.Loci.isEmpty(l)) continue;
-          const s = StructureElement.Loci.getBoundingSphere(l);
-          around = around ? Sphere3D.expandBySphere(Sphere3D(), around, s) : s;
+        // the live selection placed from any part (plugin › Tools › Clipping): its atoms, and a volume's, a shape's or
+        // a list's part by its bounding sphere, through that node's representations
+        const nodes = liveNodes(args.target);
+        const r = resolveOrNone(args.target, nodes.length > 0);
+        const atoms = !!r && !isEmptyResolution(r);
+        if (!atoms && !nodes.length) notFound(targets, r!);
+        reprs = [];
+        if (r && atoms) {
+          loci = r.loci;
+          reprs = underStructures(new Set(r.loci.keys()));
+          for (const l of r.loci.values()) {
+            if (StructureElement.Loci.isEmpty(l)) continue;
+            const s = StructureElement.Loci.getBoundingSphere(l);
+            around = around ? Sphere3D.expandBySphere(Sphere3D(), around, s) : s;
+          }
         }
+        for (const [ref, part] of nodes) {
+          reprs.push(...underNode(ref));
+          const s = Loci.getBoundingSphere(part);
+          if (s) around = around ? Sphere3D.expandBySphere(Sphere3D(), around, s) : s;
+        }
+        // a node under a selected structure (a streamed density) once
+        reprs = [...new Set(reprs)];
       } else reprs = clippableCells(state());
       if (args.types?.length) reprs = reprs.filter((c) => args.types!.includes(typeOf(c)));
       if (!reprs.length) throw codedError('struct.clipping.no-representation', 'There is nothing to cut');
@@ -686,8 +724,11 @@ export function clippingCommands(
     async run(args) {
       let cells = clippableCells(state());
       if (args.target !== undefined) {
-        const r = targets.resolveLoci(args.target);
-        cells = isEmptyResolution(r) ? [] : underStructures(new Set(r.loci.keys()));
+        const nodes = liveNodes(args.target);
+        const r = resolveOrNone(args.target, nodes.length > 0);
+        cells = !r || isEmptyResolution(r) ? [] : underStructures(new Set(r.loci.keys()));
+        // the live selection's parts of other kinds: their nodes' representations too
+        for (const [ref] of nodes) cells.push(...underNode(ref));
       }
       const data = cells.map((c) => ({ ref: c.transform.ref, type: typeOf(c), label: nameOf(c) }));
       return { data, message: `${data.length} representation${data.length === 1 ? '' : 's'} can be cut` };

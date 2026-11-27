@@ -193,6 +193,8 @@ function Section(props: {
 }) {
   const { model, id } = props;
   const reason = model.reason[id];
+  // what a section that reads atoms uses beside other kinds (viewer › Selection, a selection of any kind)
+  const uses = model.uses[id];
   const open = derive(model.open, (o) => o.includes(id));
   const el = (
     <Expandable
@@ -217,7 +219,20 @@ function Section(props: {
           }
         : {})}
     >
-      {() => <ViewStack>{props.children()}</ViewStack>}
+      {() => (
+        <ViewStack>
+          {uses ? (
+            <Show when={uses}>
+              {(text) => (
+                <p class="msui-muted" data-uses="">
+                  {text}
+                </p>
+              )}
+            </Show>
+          ) : null}
+          {props.children()}
+        </ViewStack>
+      )}
     </Expandable>
   ) as HTMLElement;
   el.setAttribute('data-section', id);

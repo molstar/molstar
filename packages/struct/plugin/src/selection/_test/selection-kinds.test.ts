@@ -180,6 +180,18 @@ describe('a volume’s part (cells, the whole volume)', () => {
     expect(p.models.selection.previous.value).toEqual([]);
   });
 
+  it('Clipping › Around it from the selected cells cuts the volume’s representation (a sphere about them)', async () => {
+    const { node, repr } = await loadMap();
+    await run('selection.set', { part: { node, cells: [[0, 4]] } });
+    const added = await run<{ ref: string }>('clipping.add', { target: 'selection', place: 'around' });
+    const cut = (await run<readonly { ref: string; shape: string; representations: string[] }[]>('clipping.list')).find(
+      (c) => c.ref === added.ref,
+    )!;
+    expect(cut).toMatchObject({ shape: 'sphere', representations: [repr] });
+    // the cut sits around the cells, not the whole map
+    const listed = await run<readonly { ref: string }[]>('clipping.representations', { target: 'selection' });
+    expect(listed.map((r) => r.ref)).toEqual([repr]);
+  });
 });
 
 describe('a shape’s part (groups, an instance, the whole shape)', () => {
@@ -272,5 +284,8 @@ describe('several kinds at once; what reads them', () => {
     await run('selection.all');
     expect(summary()).toMatchObject({ kinds: ['volume'], label: '1 volume' });
     expect(total).toBeGreaterThan(10);
+    // headless: the pending camera framed on the volume's part
+    const framed = await p.commands.run('camera.frame', { target: 'selection' });
+    expect(framed.ok, framed.message).toBe(true);
   });
 });
