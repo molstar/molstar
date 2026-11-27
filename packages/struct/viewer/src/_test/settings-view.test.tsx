@@ -100,6 +100,13 @@ describe('the Settings tab (viewer › Settings)', () => {
     expect(line.textContent).toContain('Runs when asked');
     expect(line.lastElementChild!.lastElementChild!.getAttribute('role')).toBe('switch');
     expect(row().querySelector('[data-settings-behavior-meta]')).toBeNull();
+    // the Options icon drawn, never its name as text over the description (ui's Button: a name is its Icon)
+    expect(button('Options')!.textContent).toBe('');
+    expect(button('Options')!.querySelector('svg')).not.toBeNull();
+    // the description cut by the row's rule: a part of its own, faded where cut, whole in the row's side tooltip
+    const description = [...line.querySelectorAll<HTMLElement>('[data-tip-part]')].at(-1)!;
+    expect(description.textContent).toBe('Runs when asked');
+    expect(line.hasAttribute('data-tip-row')).toBe(true);
     button('Options')!.click();
     flush();
     expect(button('Options')!.getAttribute('aria-pressed')).toBe('true');
@@ -116,6 +123,8 @@ describe('the Settings tab (viewer › Settings)', () => {
       flush();
       const update = runs.find((r) => r.id === 'behavior.update')!;
       expect(Object.keys((update.args as { params: object }).params)).toHaveLength(1);
+      expect(button('Reset')!.textContent).toBe('');
+      expect(button('Reset')!.querySelector('svg')).not.toBeNull();
       button('Reset')!.click();
       await plugin.settle();
       flush();

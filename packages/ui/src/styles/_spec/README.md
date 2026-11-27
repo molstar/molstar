@@ -401,7 +401,10 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **A row that turns a thing on or off** (`SwitchRow`): a plain row, its label the row's width, what it does or runs on
   as the description, its actions (Reset, an options fold's toggle) trailing, the switch last and always shown. Never a
   form's one-row form: a form gives the label its label column (half the row at most) and the switch the value column,
-  so a list of switches reads as cut labels and switches mid-row.
+  so a list of switches reads as cut labels and switches mid-row. Its trailing actions are square icon buttons
+  (`Button`'s `icon`: a registered icon's name is drawn as its `Icon`, never as text), so the description fades before
+  them (the row's rule, whole in the side card), never cut mid-word under a label that showed on hover (Settings'
+  Options drew "sliders-horizontal" over its description).
 - **A list may offer a compact and an expanded view**; expanded rows are `lg` (`ViewRow` `size`): a picture and two
   lines. Two rows high (48), a media slot (64 × 44, the picture's aspect, the small radius) in place of the icon slot
   and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a
