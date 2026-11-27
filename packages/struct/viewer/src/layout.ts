@@ -9,7 +9,8 @@
 // stops changing it (`viewerSpec.settings.debounceMs`), read back when the viewer is made. Never in a session or a
 // snapshot; an embedded viewer keeps nothing (F-SHELL-10).
 
-import { type AreaCorner, type Rect, cornerRect } from '@molstar/ui/shell/layout';
+import type { ReadonlyState } from '@molstar/core/reactive';
+import { type AreaCorner, type Rect, cornerRect, railGroup } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
@@ -171,3 +172,37 @@ const globalTimers = {
   setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
   clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
 };
+
+/**
+ * A conditional tab whose `when` turns false while open gives way to the tab shown before it (EC-209; viewer ›
+ * Layout): the rail's tabs are followed as they are shown, and the newest still present opens. Returns its stop.
+ */
+export function conditionalTabs(
+  shell: ShellModel,
+  tabs: readonly { readonly id: string; readonly when?: ReadonlyState<boolean> }[],
+): () => void {
+  const ids = new Set(tabs.map((t) => t.id));
+  const shown: string[] = [];
+  const follow = shell.layout.subscribe((l) => {
+    const active = railGroup(l)?.active;
+    if (!active || !ids.has(active) || shown.at(-1) === active) return;
+    const at = shown.indexOf(active);
+    if (at >= 0) shown.splice(at, 1);
+    shown.push(active);
+  });
+  const stops = tabs
+    .filter((t) => t.when)
+    .map((t) =>
+      t.when!.subscribe((on) => {
+        const g = railGroup(shell.layout.value);
+        if (on || g?.active !== t.id || g.collapsed) return;
+        const absent = shell.absent.value;
+        const before = [...shown].reverse().find((id) => id !== t.id && !absent.has(id));
+        if (before) shell.show(before);
+      }),
+    );
+  return () => {
+    follow.unsubscribe();
+    for (const s of stops) s.unsubscribe();
+  };
+}

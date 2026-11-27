@@ -11,7 +11,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { StageTool } from '@molstar/ui/stage/stage';
-import type { StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
+import type { StructPlugin, StructResult, Target, TargetInput } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { LayerColors, ShowTypes } from './selection-words.js';
 
@@ -26,6 +26,8 @@ export interface SelectionBarHost {
   /** How long Restore stays after a clear (ms; `viewerSpec.restoreMs`). */
   readonly restoreMs?: number;
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+  /** Extensions' rows (viewer › Places, Menu rows): the atom menu's after its own, the summary's before More. */
+  rows?(place: 'atom-menu' | 'summary-menu', target: TargetInput): ContextMenuItem[];
 }
 
 const SelectionView = 'core.tab.selection';
@@ -125,6 +127,7 @@ export class SelectionBarModel {
       section('component', 'Make a component…', 'component', 'layers'),
       section('measure', 'Measure…', 'measure', 'ruler'),
       section('clip', 'Clip…', 'clipping', 'scissors'),
+      ...(this.#host.rows?.('summary-menu', 'selection') ?? []),
       {
         id: 'more',
         label: 'More in Selection',
@@ -217,6 +220,7 @@ export class SelectionBarModel {
         ...(copy ? {} : { disabled: 'No clipboard here' }),
         run: () => copy?.(this.#host.plugin.targets.print(target) ?? ''),
       },
+      ...(this.#host.rows?.('atom-menu', target) ?? []),
     ];
     return rows.filter((r): r is ContextMenuItem => !!r);
   }

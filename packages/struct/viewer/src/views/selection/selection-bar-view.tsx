@@ -18,6 +18,7 @@ import { type Child, longPress, Show } from '@molstar/ui/dom';
 import { rightClick } from './canvas-menu.js';
 import { ToolChip } from '@molstar/ui/stage/stage';
 import type { ScenePick, StructResult } from '@molstar/struct-plugin';
+import { menuRows } from '../../places.js';
 import type { StructViewer } from '../../viewer.js';
 import { legendsShown } from '../looks/stage-looks.js';
 import { SelectionBarModel } from './selection-bar.js';
@@ -142,6 +143,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
     plugin,
     run: viewer.run,
     legends: legendsShown(plugin, viewer.spec.legends),
+    rows: (place, target) => menuRows(viewer, viewer.places.rows, place, { target }),
     ...(viewer.spec.restoreMs !== undefined ? { restoreMs: viewer.spec.restoreMs } : {}),
   });
   const subs = [model.state.subscribe((s) => stage.showInRow('selection', s !== undefined))];

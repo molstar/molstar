@@ -9,13 +9,19 @@
 // in the places' order. An id nobody contributes fails creation naming it (EC-221), except one an override removes.
 
 import { codedError } from '@molstar/struct-plugin';
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { StructPlugin } from '@molstar/struct-plugin';
 import type {
+  CanvasOverlayPart,
   CardPart,
+  MenuRowContext,
+  MenuRowPart,
   PlaceContribution,
   PlaceOrder,
   RailItemPart,
   RailTabPart,
   SectionPart,
+  SectionPlace,
   StagePanePart,
   StageTopPart,
   StructViewerSpec,
@@ -29,8 +35,20 @@ export interface ResolvedPlaces {
   readonly tops: readonly StageTopPart[];
   readonly toolbar: readonly ToolbarPart[];
   readonly items: readonly RailItemPart[];
+  readonly overlays: readonly CanvasOverlayPart[];
+  readonly rows: readonly MenuRowPart[];
   readonly sections: readonly SectionPart[];
 }
+
+const SectionPlaces: ReadonlySet<SectionPlace> = new Set<SectionPlace>([
+  'home-import',
+  'selection-section',
+  'settings-section',
+  'export-section',
+  'export-output',
+  'canvas-section',
+  'inspector-section',
+]);
 
 function fail(code: string, message: string, id: string): never {
   throw codedError(code, message, undefined, undefined, { id });
@@ -86,15 +104,11 @@ export function resolvePlaces(spec: StructViewerSpec): ResolvedPlaces {
     panes: of('stage-pane'),
     tops: of('stage-top'),
     items: of('rail-item'),
-    sections: places.filter(
-      (p): p is SectionPart =>
-        p.place !== 'rail-tab' &&
-        p.place !== 'card' &&
-        p.place !== 'canvas-toolbar' &&
-        p.place !== 'stage-pane' &&
-        p.place !== 'stage-top' &&
-        p.place !== 'rail-item',
+    overlays: of('canvas-overlay'),
+    rows: places.filter(
+      (p): p is MenuRowPart => p.place === 'atom-menu' || p.place === 'summary-menu' || p.place === 'node-menu',
     ),
+    sections: places.filter((p): p is SectionPart => SectionPlaces.has(p.place as SectionPlace)),
   };
 }
 
@@ -109,4 +123,60 @@ export function partIdsOf(name: string, ids: Iterable<string>): string[] {
     if (id.slice(id.lastIndexOf('.') + 1) === name) found.push(id);
   }
   return found;
+}
+
+/** The entries whose `when` threw, said once each (per plugin). */
+const Threw = new WeakMap<StructPlugin, Set<string>>();
+
+/**
+ * Whether a place entry shows for `on`: its `when`, and one that throws is left out, said once in the log as
+ * `struct.place.when-threw` (a warning; plugin › Extensions › Places).
+ */
+export function placeHolds<C>(
+  plugin: StructPlugin,
+  entry: { readonly id: string; when?(on: C): boolean },
+  on: C,
+): boolean {
+  if (!entry.when) return true;
+  try {
+    return entry.when(on);
+  } catch (e) {
+    let said = Threw.get(plugin);
+    if (!said) Threw.set(plugin, (said = new Set()));
+    if (!said.has(entry.id)) {
+      said.add(entry.id);
+      const message = e instanceof Error ? e.message : String(e);
+      plugin.models.log.write({
+        text: `The place entry "${entry.id}" is left out: its \`when\` failed: ${message}`,
+        kind: 'warning',
+        code: 'struct.place.when-threw',
+        source: entry.id,
+      });
+    }
+    return false;
+  }
+}
+
+/**
+ * A menu's extension rows for `on` (viewer › Places, Menu rows): each whose command is composed and whose `when`
+ * holds, as menu items running the command as the person's; the first separated from the built-in rows.
+ */
+export function menuRows(
+  viewer: { readonly plugin: StructPlugin; run(id: string, args?: object): Promise<unknown> },
+  rows: readonly MenuRowPart[],
+  place: MenuRowPart['place'],
+  on: MenuRowContext,
+): ContextMenuItem[] {
+  const out: ContextMenuItem[] = [];
+  for (const r of rows) {
+    if (r.place !== place || !viewer.plugin.commands.get(r.command) || !placeHolds(viewer.plugin, r, on)) continue;
+    out.push({
+      id: r.id,
+      label: r.label,
+      ...(r.icon ? { icon: r.icon } : {}),
+      ...(out.length === 0 ? { separated: true } : {}),
+      run: () => void viewer.run(r.command, r.args?.(on) ?? {}),
+    });
+  }
+  return out;
 }

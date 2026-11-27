@@ -42,6 +42,7 @@ import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
 import { ParticleSection } from '../particles/particle-section.js';
 import { ParticleTypeIcons } from '../particles/particle-words.js';
+import { menuRows } from '../../places.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -700,7 +701,11 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
   // as the person's, a drag's runs one gesture (one undo step, `coalesce`)
   const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
     (ctx.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person', ...options });
-  const tree = new SceneTreeModel({ plugin: ctx.plugin, run });
+  const tree = new SceneTreeModel({
+    plugin: ctx.plugin,
+    run,
+    rows: (node) => menuRows(ctx.viewer, ctx.viewer.places.rows, 'node-menu', { node }),
+  });
   const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run }, tree.picked, (id) => tree.node(id));
   onCleanup(() => {
     tree.dispose();

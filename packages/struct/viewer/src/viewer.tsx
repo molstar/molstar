@@ -30,9 +30,10 @@ import {
 } from '@molstar/struct-plugin';
 import { bindBand } from './bands.js';
 import { viewerExtension } from './commands.js';
-import { LayoutKeeper } from './layout.js';
+import { conditionalTabs, LayoutKeeper } from './layout.js';
+import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
-import { partIdsOf, resolvePlaces } from './places.js';
+import { partIdsOf, type ResolvedPlaces, resolvePlaces } from './places.js';
 import {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
@@ -87,6 +88,8 @@ export interface StructViewer {
   readonly view: StructView | undefined;
   /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
   readonly menu: CommandMenuModel;
+  /** The spec's places resolved (viewer › Composition): overrides applied, the order lists' order. */
+  readonly places: ResolvedPlaces;
   /**
    * Runs a command by id as the person would (a part's button). `gesture`: the runs of one drag with it are one undo
    * step (a command that coalesces). A gesture's id is unique to it (a new text per press); it ends when a command
@@ -191,6 +194,7 @@ export async function createStructViewer(
       theme,
       root,
       menu,
+      places,
       get view() {
         return view;
       },
@@ -268,6 +272,13 @@ export async function createStructViewer(
       ),
     ];
     undo.push(shell.registerViews(defs));
+    // a conditional tab gone while open gives way to the one before it (EC-209)
+    undo.push(
+      conditionalTabs(
+        shell,
+        places.tabs.map((t) => ({ id: t.id, ...(t.when ? { when: t.when(viewer) } : {}) })),
+      ),
+    );
     // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
     for (const t of places.tops) {
       const band = { id: t.id, shown: t.shown(viewer), ...(t.heightPx ? { heightPx: t.heightPx } : {}) };
@@ -371,6 +382,8 @@ export async function createStructViewer(
     // the unknown-hosts prompt in the bottom row while an open waits for it (viewer › Stage › Hosts)
     const hosts = hostsPromptChrome(plugin, stage);
     undo.push(() => hosts.dispose());
+    // a corner's overlays before its "N more": `overlay.maxPerCorner`, one on a narrow stage (viewer › Places)
+    const overlayMax = derive(stage.compact, (narrow) => (narrow ? 1 : (spec.overlay?.maxPerCorner ?? 2)));
     const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
@@ -388,6 +401,11 @@ export async function createStructViewer(
         row={{ ...chrome.row, ...frames.row, ...hosts.row }}
         framesLead={frames.lead}
         topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
+        corners={(corner) =>
+          places.overlays.some((p) => p.corner === corner) ? (
+            <CornerOverlays viewer={viewer} parts={places.overlays} corner={corner} max={overlayMax} pane={m.pane} />
+          ) : null
+        }
         overlays={
           <>
             {chrome.overlay()}

@@ -1,0 +1,232 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Every place with the stand-in extension in it (viewer › Places): the rail's tab, a card, a stage pane, the toolbar's
+// pill and More, a corner's overlays, the three menus' rows, each view's sections, the plugin's label line and palette
+// prefix; then each place's cases once: a conditional tab giving way (EC-209), overlays stacked past the cap, a row
+// whose `when` throws left out with one warning (EC-123's rule for every place), a `when` asked again (EC-40,
+// EC-222), order and overrides by id.
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { flush } from '@molstar/ui/dom';
+import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { DefaultStructViewerSpec, resolvePlaces, type StructViewerSpec, type ToolbarPart } from '../index.js';
+import { loadPaneChrome } from '../panes.js';
+import { menuRows } from '../places.js';
+import { toolbarGroups } from '../stage.js';
+import { loadExportPanel } from '../views/export/export-view.js';
+import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
+import { SceneTreeModel } from '../views/scene/scene-tree.js';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { loadSelectionPanel } from '../views/selection/selection-tab.js';
+import { loadSettingsPanel } from '../views/settings/settings-tab.js';
+import { load1cbs, microtasks, mountViewer } from './fixture.js';
+import { type StandInLog, standInExtension, standInPlaces, standInSwitches } from './stand-in.js';
+
+const log: StandInLog = { pings: [] };
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await testStructPlugin({
+    features: DefaultStructPluginSpec().features,
+    replace: true,
+    extensions: [standInExtension(log)],
+  });
+  await load1cbs(plugin);
+  await Promise.all([loadPaneChrome(), loadSelectionPanel(), loadSettingsPanel(), loadExportPanel(), loadCanvasCard()]);
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+let close: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await close?.();
+  close = undefined;
+  log.pings.length = 0;
+  await plugin.commands.run('storage.clear', { confirm: true });
+  await plugin.settle();
+});
+
+const timers = { setTimeout: () => 0, clearTimeout: () => {} };
+
+async function mount(extra: Partial<StructViewerSpec> = {}) {
+  const on = standInSwitches();
+  const d = DefaultStructViewerSpec();
+  const spec: StructViewerSpec = {
+    ...d,
+    ...extra,
+    places: [...d.places, ...standInPlaces(on), ...(extra.places ?? [])],
+  };
+  const m = await mountViewer(plugin, spec, { timers });
+  close = m.close;
+  m.viewer.shell.setArea(1000, 700);
+  const open = async (view: string) => {
+    await m.viewer.run('view.open', { view });
+    await m.viewer.settle();
+    await microtasks(8);
+  };
+  return { ...m, on, open };
+}
+
+const text = (el: Element | null | undefined) => el?.textContent ?? '';
+
+describe('the stand-in in every place', () => {
+  it("the rail's tab, a card, a stage pane, the toolbar's pill and More, the plugin's label line and prefix", async () => {
+    const m = await mount();
+    const { shell } = m.viewer;
+    expect(m.el.querySelector('nav button[aria-label="Stand-in"]')).toBeTruthy();
+    await m.open('stand.tab.main');
+    expect(m.el.querySelector('[data-stand="stand.tab.main"]')).toBeTruthy();
+    await m.open('stand.card.main');
+    expect(shell.card.value?.ref).toBe('stand.card.main');
+    expect(m.el.querySelector('[data-stand="stand.card.main"]')).toBeTruthy();
+    await m.open('stand.pane.main');
+    expect(shell.card.value?.ref).toBe('stand.pane.main');
+    expect(m.el.querySelector('[data-stand="stand.pane.main"]')).toBeTruthy();
+    const groups = toolbarGroups(m.viewer, m.viewer.places.toolbar as ToolbarPart[]);
+    expect(groups.find((g) => g.id === 'stand')?.items.map((i) => i.id)).toEqual(['stand.toolbar.pill']);
+    const more = groups.find((g) => g.id === 'more')!.items[0].menu as readonly ToolbarMenuRow[];
+    expect(more.map((r) => r.label)).toContain('Stand-in more');
+    await plugin.commands.run('hover.set', { target: 'A:10' });
+    expect(plugin.models.hover.current.value?.lines.map((l) => l.text)).toContain('Stand-in line');
+    await plugin.commands.run('hover.clear');
+    expect(m.viewer.menu.prefixes.some((p) => p.char === '!' && p.title === 'Stand-in')).toBe(true);
+  });
+
+  it('each view its section: Home, Selection, Settings, Export, the Canvas card, the inspector', async () => {
+    const m = await mount();
+    const has = (view: string, label: string) => text(m.el.querySelector(`[data-msui-view="${view}"]`)).includes(label);
+    await m.open('core.tab.home');
+    expect(has('core.tab.home', 'Stand-in home-import')).toBe(true);
+    await m.open('core.tab.selection');
+    expect(has('core.tab.selection', 'Stand-in selection-section')).toBe(true);
+    await m.open('core.tab.settings');
+    expect(has('core.tab.settings', 'Stand-in settings-section')).toBe(true);
+    await m.open('core.tab.export');
+    expect(has('core.tab.export', 'Stand-in export-section')).toBe(true);
+    await m.open('core.card.canvas');
+    expect(has('core.card.canvas', 'Stand-in canvas-section')).toBe(true);
+    await m.open('core.tab.scene');
+    const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!;
+    const row = m.el
+      .querySelector(`[data-scene-key="${structure.id}"]`)
+      ?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
+    row.click();
+    flush();
+    await m.viewer.settle();
+    await microtasks(8);
+    expect(text(m.el.querySelector('[data-scene-inspector]'))).toContain('Stand-in inspector-section');
+  });
+
+  it("a corner's overlays stacked, the cap's rest behind N more; one whose `when` turns false goes (EC-40)", async () => {
+    const m = await mount();
+    const corner = () => m.el.querySelector('[data-struct-overlays="top-left"]')!;
+    const shown = () =>
+      [...corner().querySelectorAll('[data-struct-overlay]')].map((e) => e.getAttribute('data-struct-overlay'));
+    const button = () => [...corner().querySelectorAll('button')].find((b) => /more|Fewer/.test(b.textContent ?? ''));
+    expect(shown()).toEqual(['stand.overlay.1', 'stand.overlay.2']);
+    expect(button()?.textContent?.trim()).toBe('1 more');
+    button()!.click();
+    flush();
+    expect(shown()).toEqual(['stand.overlay.1', 'stand.overlay.2', 'stand.overlay.3']);
+    button()!.click();
+    flush();
+    m.on.overlay.set(false);
+    flush();
+    expect(shown()).toEqual(['stand.overlay.2', 'stand.overlay.3']);
+    expect(button()).toBeUndefined();
+  });
+
+  it('a corner shows maxPerCorner, one on a narrow stage', async () => {
+    const m = await mount({ overlay: { maxPerCorner: 3 } });
+    const shown = () => m.el.querySelectorAll('[data-struct-overlays="top-left"] [data-struct-overlay]').length;
+    expect(shown()).toBe(3);
+    m.viewer.stage.setSize(400, 600);
+    flush();
+    expect(shown()).toBe(1);
+  });
+
+  it('the atom menu after its own rows, the summary before More, a node menu after its own: each runs its command', async () => {
+    const m = await mount();
+    const rows = (place: 'atom-menu' | 'summary-menu', target: string) =>
+      menuRows(m.viewer, m.viewer.places.rows, place, { target });
+    const bar = new SelectionBarModel({ plugin, run: m.viewer.run, rows });
+    const atom = bar.atomMenu({ structures: [], select: { address: 'A:1' } } as never);
+    expect(atom.at(-1)).toMatchObject({ id: 'stand.atom-menu.ping', label: 'Stand-in atom-menu', separated: true });
+    expect(atom.at(-2)?.id).toBe('copy');
+    const summary = bar.menu();
+    expect(summary.map((i) => i.id).slice(-2)).toEqual(['stand.summary-menu.ping', 'more']);
+    summary.at(-2)!.run();
+    const tree = new SceneTreeModel({
+      plugin,
+      run: m.viewer.run,
+      rows: (node) => menuRows(m.viewer, m.viewer.places.rows, 'node-menu', { node }),
+    });
+    const node = tree.menu(tree.rows.value[0]);
+    expect(node.at(-1)?.id).toBe('stand.node-menu.ping');
+    node.at(-1)!.run();
+    await plugin.settle();
+    expect(log.pings).toEqual([{ on: 'summary-menu' }, { on: 'node-menu:structure' }]);
+    tree.dispose();
+    bar.dispose?.();
+  });
+
+  it('a row whose `when` is false is left out, asked again each time (EC-222); one that throws, left out with one warning', async () => {
+    const m = await mount();
+    const rows = () => menuRows(m.viewer, m.viewer.places.rows, 'atom-menu', { target: 'A:1' });
+    m.on.rows.set(false);
+    expect(rows()).toEqual([]);
+    m.on.rows.set(true);
+    expect(rows().map((r) => r.id)).toEqual(['stand.atom-menu.ping']);
+    m.on.rows.set('throw');
+    const warnings = () =>
+      plugin.models.log.entries.value.filter(
+        (e) => e.code === 'struct.place.when-threw' && e.source === 'stand.atom-menu.ping',
+      );
+    expect(rows()).toEqual([]);
+    expect(rows()).toEqual([]);
+    plugin.models.log.flush();
+    expect(warnings()).toHaveLength(1);
+    expect(warnings()[0].kind).toBe('warning');
+  });
+
+  it('EC-209: a conditional tab whose `when` turns false while open gives way to the tab before it', async () => {
+    const m = await mount();
+    const { shell } = m.viewer;
+    await m.open('core.tab.scene');
+    await m.open('stand.tab.main');
+    expect(m.el.querySelector('[data-stand="stand.tab.main"]')).toBeTruthy();
+    m.on.tab.set(false);
+    flush();
+    await microtasks(8);
+    expect(m.el.querySelector('nav button[aria-label="Stand-in"]')).toBeNull();
+    expect(shell.view('core.tab.scene') && m.el.querySelector('[data-msui-view="core.tab.scene"]')).toBeTruthy();
+  });
+
+  it('order and overrides by id: `null` removes a part, a patch keeps its place; an order list orders the cards', () => {
+    const on = standInSwitches();
+    const d = DefaultStructViewerSpec();
+    const r = resolvePlaces({
+      ...d,
+      places: [...d.places, ...standInPlaces(on)],
+      cards: ['stand.card.main', '...'],
+      overrides: {
+        'stand.overlay.2': null,
+        'stand.atom-menu.ping': { label: 'Ping it' },
+        'stand.home-import.main': { place: 'card' },
+      },
+    });
+    expect(r.cards[0].id).toBe('stand.card.main');
+    expect(r.overlays.map((o) => o.id)).toEqual(['stand.overlay.1', 'stand.overlay.3']);
+    const row = r.rows.find((x) => x.id === 'stand.atom-menu.ping')!;
+    expect(row).toMatchObject({ label: 'Ping it', place: 'atom-menu' });
+    expect(r.sections.find((s) => s.id === 'stand.home-import.main')?.place).toBe('home-import');
+  });
+});
