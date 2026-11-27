@@ -62,13 +62,15 @@ right); the views are standalone.
   muted text. With `autoDismiss` (ms) it goes on its own, a ring around its ✕ drawing the time left; the pointer over it
   or the focus in it holds the time (the timer is the scope's `restartable`: paused with hidden UI, gone with the line).
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
-  (`role="progressbar"`, hidden when indeterminate) and whether Cancel shows (hidden by its attribute; the click reads
-  the latest `abort`); its parts after its label, muted, each its label and progress (`labels.progress`), one made per
-  id.
+  (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the
+  app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
+  shows (hidden by its attribute; the click reads the latest `abort`); its parts after its label, muted, each its label
+  and progress (`labels.progress`), one made per id.
 - **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list
-  (`taskTree`): a `ViewRow` each, its parts a level in, its label, its progress or "Running" as the description, a
-  Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part stopping with its
-  task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it (History's head).
+  (`taskTree`): a `ViewRow` each, its parts a level in, its label, its `detail`, else its progress or "Running" as the
+  description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part
+  stopping with its task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it
+  (History's head).
 - **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, one prop on each (no per-string props); parametrized ones are functions. A

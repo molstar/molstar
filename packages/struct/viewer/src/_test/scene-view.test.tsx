@@ -197,8 +197,10 @@ describe('Scene', () => {
     expect(inspector().textContent).toContain('Opacity');
   });
 
-  it("the full form's Color theme help: the theme's description, its legend over what is drawn, Hide on canvas", async () => {
+  it("the full form's Color theme help: the theme's description, its legend over what is drawn, Show and Hide on canvas", async () => {
+    // legends are off until asked for (the spec's default): the toggle says Show first
     await open();
+    await plugin.commands.run('view.legends', { show: false });
     const repr = nodeOf('representation');
     await pick(repr.id);
     await click(inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Element Symbol"]')!);
@@ -221,6 +223,9 @@ describe('Scene', () => {
     ]);
     expect(field.textContent).toMatch(/element/i);
     const toggle = field.querySelector<HTMLButtonElement>('[data-struct-legend-toggle] button')!;
+    expect(toggle.textContent).toBe('Show on canvas');
+    await click(toggle);
+    expect(ran.slice(-2).map((r) => r.id)).toEqual(['representation.set-legend', 'view.legends']);
     expect(toggle.textContent).toBe('Hide on canvas');
     await click(toggle);
     expect(ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });
@@ -360,8 +365,9 @@ describe('Scene', () => {
     expect(row('Protein')).toBeDefined();
   });
 
-  it('the "…" of a representation: Show legend, checked; off and on again, the corner shown too', async () => {
+  it('the "…" of a representation: Show legend, unchecked until asked for; on, the corner shown too; off and on again', async () => {
     await open();
+    await plugin.commands.run('view.legends', { show: false });
     await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
     await settle();
     const repr = nodeOf('representation');
@@ -372,17 +378,19 @@ describe('Scene', () => {
     };
     const item = await legend();
     expect(item.textContent).toContain('Show legend');
-    expect(item.getAttribute('aria-checked')).toBe('true');
+    // legends are off by default (the corner): the row is unchecked, a press shows this one and the corner
+    expect(item.getAttribute('aria-checked')).toBe('false');
     await click(item);
-    expect(ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });
-    expect((await legend()).getAttribute('aria-checked')).toBe('false');
-    // every legend hidden by the person: showing this one shows the corner too
-    key(m!.el, 'Escape');
-    await plugin.commands.run('view.legends', { show: false });
-    await click(await legend());
     await settle();
     expect(ran.slice(-2).map((r) => r.id)).toEqual(['representation.set-legend', 'view.legends']);
     expect(plugin.models.settings.group('layout').value).toMatchObject({ legends: true });
+    expect(plugin.models.lookMenu.hiddenLegends.value.has(repr.id)).toBe(false);
+    expect((await legend()).getAttribute('aria-checked')).toBe('true');
+    await click(m!.el.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!);
+    expect(ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });
+    expect((await legend()).getAttribute('aria-checked')).toBe('false');
+    await click(m!.el.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!);
+    await settle();
     expect(plugin.models.lookMenu.hiddenLegends.value.has(repr.id)).toBe(false);
   });
 

@@ -314,6 +314,9 @@ export function TaskPill(props: {
       : null;
   const cancelLabel = props.labels?.cancel ?? DefaultStatusLabels.cancel;
   const label = document.createTextNode('');
+  // the task's progress in words beside its label: its `detail`, else the share done; none while indeterminate and silent
+  const words = document.createTextNode('');
+  const wordsEl = (<span class={classes.parts}>{words}</span>) as HTMLElement;
   const fill = (<span class={classes.fill} />) as HTMLElement;
   const bar = (
     <span class={classes.progress} role="progressbar" aria-valuemin="0" aria-valuemax="100">
@@ -332,6 +335,7 @@ export function TaskPill(props: {
       <span class={classes.main}>
         <Icon name="loader-circle" class={classes.spin} />
         <span class={classes.text}>{label}</span>
+        {wordsEl}
         {parts}
         {bar}
       </span>
@@ -344,6 +348,9 @@ export function TaskPill(props: {
     if (!t) return;
     const percent = Math.round((t.progress ?? 0) * 100);
     setText(label, t.label);
+    const said = t.detail ?? (t.progress === undefined ? '' : progressText(percent));
+    setText(words, said);
+    setShown(wordsEl, said !== '');
     setShown(bar, t.progress !== undefined);
     setStyle(fill, 'width', `${percent}%`);
     setAttr(bar, 'aria-valuenow', t.progress === undefined ? undefined : String(percent));
