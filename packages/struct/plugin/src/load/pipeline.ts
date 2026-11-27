@@ -181,6 +181,27 @@ export async function dataCell(
 }
 
 /**
+ * v5's `Download` at the tree's root (`data.download`): judged by the read policy by the run's origin first, then read
+ * through the engine's manager as v5's transformer reads it (text, bytes or a response; gzip inflated unless `none`).
+ */
+export async function downloadCell(
+  ctx: LoadContext,
+  args: { url: string; label?: string; isBinary?: boolean; asResponse?: boolean; decompress?: 'auto' | 'none' },
+): Promise<StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>> {
+  const refused = refusalOf(ctx, args.url);
+  if (refused) throw refused;
+  return checked(
+    await ctx.engine.builders.data.download({
+      url: Asset.Url(args.url),
+      ...(args.label ? { label: args.label } : {}),
+      ...(args.isBinary !== undefined ? { isBinary: args.isBinary } : {}),
+      ...(args.asResponse !== undefined ? { asResponse: args.asResponse } : {}),
+      ...(args.decompress !== undefined ? { decompress: args.decompress } : {}),
+    }),
+  );
+}
+
+/**
  * A URL's data cell with its read bounded by `maxBytes` (a map's `config.data.volume.maxBytes`, EC-352): read once
  * through the engine's manager with the bound, so a larger body stops at it (the policy's `bound-exceeded`), held,
  * then the engine's download cell of the same asset reads the held bytes (a session keeps the URL, not the bytes).

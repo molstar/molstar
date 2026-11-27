@@ -95,6 +95,10 @@ async function run(w: HomeWell) {
   return { reads: recorded.reads.slice(from), made };
 }
 
+/** The engine under the plugin (what a data node is: no scene node). */
+const engine = () =>
+  (plugin as unknown as { host: { engine: { state: { data: { cells: Map<string, any> } } } } }).host.engine;
+
 /** A volume representation's iso value, as the engine holds it. */
 const isoOf = (ref: string) =>
   (
@@ -182,6 +186,36 @@ describe('the other wells', () => {
     const { reads, made } = await run(w);
     expect(reads[0]).toBe('https://files.example.org/1cbs.bcif');
     expect(made).toContain('structure');
+  });
+
+  it("Download: v5's example URL as the well leaves it, one data node, nothing parsed", async () => {
+    const w = well('data.download');
+    const { reads, made } = await run(w);
+    expect(reads).toEqual(['https://www.ebi.ac.uk/pdbe/static/entry/1cbs_updated.cif']);
+    expect(made).toEqual([]);
+    const nodes = [...engine().state.data.cells.values()].filter(
+      (c) => c.transform.transformer.id === 'ms-plugin.download',
+    );
+    expect(nodes.map((c) => c.transform.params.url.url)).toEqual([
+      'https://www.ebi.ac.uk/pdbe/static/entry/1cbs_updated.cif',
+    ]);
+    expect(nodes[0].obj?.type.name).toBe('Response Data');
+    expect(plugin.models.scene.roots.value.filter((n) => n.kind === 'structure')).toEqual([]);
+  });
+
+  it('Download: a URL as bytes (asResponse off, isBinary on), labelled', async () => {
+    const w = well('data.download');
+    w.form!.setAt('url', 'https://files.example.org/1cbs.bcif');
+    w.form!.setAt('label', 'raw');
+    w.form!.setAt('asResponse', false);
+    w.form!.setAt('isBinary', true);
+    const { reads } = await run(w);
+    expect(reads).toEqual(['https://files.example.org/1cbs.bcif']);
+    const node = [...engine().state.data.cells.values()].find(
+      (c) => c.transform.transformer.id === 'ms-plugin.download',
+    )!;
+    expect(node.obj?.label).toBe('raw');
+    expect(node.obj?.data).toBeInstanceOf(Uint8Array);
   });
 
   it('Load trajectory: a model and coordinates by URL, one structure', async () => {

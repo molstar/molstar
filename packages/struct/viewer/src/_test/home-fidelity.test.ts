@@ -152,6 +152,24 @@ describe("Home's wells are v5's actions, field by field", () => {
     expect(ours).toEqual(expect.arrayContaining(theirs));
   });
 
+  it("Download: the root's Download transformer (url, label, isBinary, asResponse, decompress); pasted data its own", () => {
+    // v5's and Prism's Download well is the `Download` transformer, not pasted data
+    const r = compare('data.download', {}, /^$/);
+    expect(r.count).toBe(5);
+    expect(r.missing).toEqual([]);
+    expect(r.differ).toEqual([]);
+    const ours = BuiltInWells['data.download'].params(plugin);
+    const theirs = v5['data.download'];
+    expect(Object.keys(ours)).toEqual(Object.keys(theirs));
+    for (const k of Object.keys(theirs)) expect(ours[k].description, k).toBe(theirs[k].description);
+    // isBinary shows only while asResponse is off, as v5's
+    for (const asResponse of [true, false, undefined])
+      expect(ours.isBinary.hideIf?.({ asResponse }), String(asResponse)).toBe(theirs.isBinary.hideIf?.({ asResponse }));
+    const titles = plugin.models.loadActions.value.map((a) => [a.command, a.title]);
+    expect(titles.filter(([, t]) => t === 'Download')).toEqual([['data.download', 'Download']]);
+    expect(titles).toContainEqual(['data.load-data', 'Paste data']);
+  });
+
   it("Open files: OpenFiles' files, format and visuals", () => {
     const form = fields(BuiltInWells['data.load-files'].params(plugin));
     expect([...form.keys()]).toEqual(expect.arrayContaining(['files', 'options/format', 'options/visuals']));
@@ -174,19 +192,22 @@ describe("Home's wells are v5's actions, field by field", () => {
 
   it("each well holds v5's defaults and example ids before anything is typed (what the form shows)", () => {
     // the live form's values, not the params' defaults: an optional param's default is never held (the density's empty Id)
-    const cases: [string, Readonly<Record<string, string>>, RegExp][] = [
+    // each with the fields v5's own live form holds at least (an optional param of v5's is not held: Download's url only)
+    const cases: [string, Readonly<Record<string, string>>, RegExp, number][] = [
       [
         'data.load-entry',
         { 'source:alphafolddb': 'source:afdb', 'source:modelarchive': 'source:model-archive' },
         /^source:url/,
+        4,
       ],
-      ['data.load-volume', {}, /^source:url/],
-      ['data.load-url', {}, /^$/],
-      ['data.load-trajectory', {}, /^$/],
+      ['data.load-volume', {}, /^source:url/, 4],
+      ['data.load-url', {}, /^$/, 4],
+      ['data.load-trajectory', {}, /^$/, 4],
+      ['data.download', {}, /^$/, 1],
     ];
-    for (const [command, names, notCarried] of cases) {
+    for (const [command, names, notCarried, least] of cases) {
       const r = compare(command, names, notCarried, true);
-      expect(r.count, command).toBeGreaterThan(3);
+      expect(r.count, command).toBeGreaterThanOrEqual(least);
       expect(r.missing, command).toEqual([]);
       expect(
         r.differ.filter((d) => !/\/options\/representation: "auto" ≠ /.test(d)),

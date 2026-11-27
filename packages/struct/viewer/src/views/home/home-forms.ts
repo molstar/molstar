@@ -5,7 +5,7 @@
  */
 
 // What each load action's well asks (viewer › Home): its params, the check on what is typed before anything runs, and
-// the arguments of its command. The built-in six are written here from the plugin's own lists (sources, providers,
+// the arguments of its command. The built-in seven are written here from the plugin's own lists (sources, providers,
 // presets, formats are read, never named); an extension's action takes its command's own params.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -343,6 +343,23 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
         coordinates: part(source.params.coordinates),
         ...(text(v.options?.box) ? { box: { url: text(v.options.box) } } : {}),
       };
+    },
+  },
+  'data.download': {
+    label: 'Download',
+    // v5's `Download` transformer, flat as v5 draws it: url (its example), label, isBinary (hidden while asResponse),
+    // asResponse, decompress
+    params: (plugin) => drawn(commandParams(plugin, 'data.download')),
+    check: (v) => (urlOf(v.url) ? undefined : { path: 'url', message: 'Enter the address of a file.' }),
+    args: (v, plugin) => {
+      const params = drawn(commandParams(plugin, 'data.download'));
+      const out: Values = { url: urlOf(v.url) };
+      for (const k of ['label', 'isBinary', 'asResponse', 'decompress']) {
+        const x = typeof v[k] === 'string' ? v[k].trim() : v[k];
+        if (x === undefined || x === '' || PD.isParamEqual(params[k], x, params[k].defaultValue)) continue;
+        out[k] = x;
+      }
+      return out;
     },
   },
   'data.load-data': {

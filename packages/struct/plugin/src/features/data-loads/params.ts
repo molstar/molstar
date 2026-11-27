@@ -302,3 +302,45 @@ export function trajectoryParams(formats: FormatRegistry): PD.Params {
     copy: optional(PD.Boolean(false)),
   };
 }
+
+/** v5's `Download`'s `asResponse` unset is `true` (a response the reader reads as text or binary). */
+const asResponseOf = (p: { asResponse?: boolean }) => p.asResponse ?? true;
+
+/**
+ * `data.download`'s params: v5's `Download` transformer's (the tree's root's "Download"), its labels, descriptions,
+ * defaults and example URL: `url`, `label`, `isBinary` (hidden while `asResponse`), `asResponse` (true), `decompress`
+ * (auto). What it makes is the data node, read by nothing (plugin › Loading › Params).
+ */
+export function downloadParams() {
+  return {
+    url: PD.Url('https://www.ebi.ac.uk/pdbe/static/entry/1cbs_updated.cif', {
+      description: 'Resource URL. Must be the same domain or support CORS.',
+    }),
+    label: optional(PD.Text('')),
+    isBinary: optional(
+      PD.Boolean(false, {
+        description: 'If true, download data as binary (string otherwise). Ignored with asResponse.',
+        hideIf: (p: { asResponse?: boolean }) => asResponseOf(p),
+      }),
+    ),
+    asResponse: optional(
+      PD.Boolean(true, {
+        description:
+          'If true (the default), hold the bytes and let the parser read them as text or binary (Response Data); isBinary is ignored. False: String or Binary Data, as isBinary says.',
+      }),
+    ),
+    decompress: optional(
+      PD.Select<'auto' | 'none'>(
+        'auto',
+        [
+          ['auto', 'Auto'],
+          ['none', 'None'],
+        ],
+        {
+          description:
+            'Auto: gzip data (told by its bytes, not the name) is inflated, as a server that sends .gz files without Content-Encoding needs. None: the bytes as received.',
+        },
+      ),
+    ),
+  };
+}

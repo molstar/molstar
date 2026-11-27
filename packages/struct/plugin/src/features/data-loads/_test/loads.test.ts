@@ -110,6 +110,33 @@ describe('data.load-entry', () => {
   });
 });
 
+describe("data.download: v5's Download, the data node only", () => {
+  it('reads through the read policy with its run’s origin; one step, a data node, no scene node, undone', async () => {
+    const security = { test: { ...testSecurityDefaults({ hosts: ['files.test'] }), url: testSecurityDefaults().url } };
+    const q = await make({ config: { security } });
+    const cells = () => (q as StructPluginInternals).host.engine.state.data.cells;
+    const url = 'https://files.test/data/1crn.cif';
+    const refused = await q.api.data.download({ url }, { origin: 'url' });
+    expect(refused).toMatchObject({ ok: false, detail: { code: 'struct.security.location-refused' } });
+    expect(cells().size).toBe(1);
+    expect(q.models.history.steps.value).toHaveLength(0);
+    const r = await ok<{ ref: string } & LoadResult>(q.api.data.download({ url, label: 'raw' }));
+    expect(r.value.made).toEqual([]);
+    expect(r.result).toMatchObject({ changed: true, message: 'Downloaded raw' });
+    const cell = cells().get(r.value.ref)!;
+    expect(cell.transform.transformer.id).toBe('ms-plugin.download');
+    expect(cell.obj?.label).toBe('raw');
+    expect(cell.obj?.type.name).toBe('Response Data');
+    expect(structures(q)).toEqual([]);
+    expect(q.models.history.steps.value).toHaveLength(1);
+    await q.commands.run('history.undo', {});
+    expect(cells().has(r.value.ref)).toBe(false);
+    // no URL: the source refused naming it
+    const none = await q.api.data.download({ url: '' });
+    expect(none).toMatchObject({ ok: false, detail: { code: 'struct.data.source' } });
+  });
+});
+
 describe('data.load-url', () => {
   it('reads through the read policy with its run’s origin: a host a person may read, a URL parameter may not', async () => {
     // the person's policy lists files.test, the URL parameters' lists nothing
@@ -309,6 +336,7 @@ describe('`plugin.models.loadActions`', () => {
       'Download file',
       'Load trajectory',
       'Download',
+      'Paste data',
       'Membrane',
     ]);
   });

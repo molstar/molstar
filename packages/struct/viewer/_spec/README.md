@@ -190,7 +190,7 @@ the view draws it.
   has no `models.session.summary` yet (its design says it will), so Home reads the scene; the line moves there with it.
 - **The wells** (F-LOAD-9): one per `models.loadActions` entry, in its order, the first open, each titled by its action
   with its description muted. MolViewSpec and SeqViewSpec are formats of the file wells, not wells. A well's form is a
-  `ParamsFormModel` drawn by `ParamsForm`. The six built-ins' forms are `home-forms.ts`: each its command's own params
+  `ParamsFormModel` drawn by `ParamsForm`. The seven built-ins' forms are `home-forms.ts`: each its command's own params
   (plugin › Loading › Params: the one definition, read, never copied) arranged in v5's action's shape, so a person who
   knew v5's finds every field where it was. Download structure is `DownloadStructure`'s: `source` mapped to each
   source's group, the id the `provider` group's pivot (its example id the default), the server mapped to its variant or
@@ -200,11 +200,13 @@ the view draws it.
   the id; the map's type, the detail; Large maps in Options); Download file `DownloadFile`'s (URL, format with Zip and
   Gzip, Is Binary, visuals, by v5's names; then Options); Load trajectory `LoadTrajectory`'s (`source`: files, its
   default, or URLs: a model's URL, format and binary, the coordinates' URL and format; each the command's own part
-  params, a format v5's first of its kind with Auto an added option). An option goes into the args only when changed.
-  Why: the author's look (fidelity to v5's actions); a test compares each well with v5's action over the same engine,
-  field by field (`home-fidelity.test.ts`; a model's bond providers are v5's too). An extension's action takes its
-  command's own params. A well is made again only when the formats it lists change, keeping what was typed. Extensions'
-  own sections go in the `home-import` slot, under the wells.
+  params, a format v5's first of its kind with Auto an added option); Download the root's `Download` transformer's (URL
+  with its example, Label, Is Binary while As Response is off, As Response, Decompress: `data.download`, the data node
+  only); Paste data `data.load-data` (data, format, Options), named for what it takes. An option goes into the args only
+  when changed. Why: the author's look (fidelity to v5's actions); a test compares each well with v5's action over the
+  same engine, field by field (`home-fidelity.test.ts`; a model's bond providers are v5's too). An extension's action
+  takes its command's own params. A well is made again only when the formats it lists change, keeping what was typed.
+  Extensions' own sections go in the `home-import` slot, under the wells.
 - **Running** a well: the check on what is typed first (`check`): a failure stays at its field (`form.setError`, one
   line under it, `aria-invalid`), nothing runs and nothing is posted, typing clears it (visual-language B9); then the
   command as the person's (`origin: 'person'`), the well's button busy. A failed or cancelled load is the status line's
