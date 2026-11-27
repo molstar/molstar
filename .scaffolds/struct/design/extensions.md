@@ -227,7 +227,7 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **UI**: the provider in the select, the mode with a one-line description; busy on large structures.
 - **Mock**: none (a field of the inspector mock).
 
-#### Command language (PyMOL and VMD) — planned, F-EXT-CMDL-1 … 3
+#### Command language (PyMOL and VMD) — built, F-EXT-CMDL-1 … 3
 
 - **Adds**: two dialects compiled to the plugin's commands, `script.run` (a submission is one step, all or nothing),
   script files, a VMD look preset.

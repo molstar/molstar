@@ -11,7 +11,7 @@ import type { StructSceneModel } from '@molstar/struct-plugin/models/scene';
 import { DefaultVmdRep, type ObjectInfo, type ScriptEnv } from '../language/env.js';
 import type { RepType, Sel, VmdRep } from '../language/ir.js';
 
-// What the commands' names mean on Struct* (_spec §5.1, Struct*): object names and VMD molecule ids by structure ref,
+// What the commands' names mean on Struct* (_spec §11.1): object names and VMD molecule ids by structure ref,
 // the named selections, VMD's top molecule and rep defaults, and the components the console made for PyMOL's types.
 // The extension's model (`plugin.models.ext['command-language'].names`), kept for the plugin's life: an extension has
 // no checkpoint level (plugin › Extensions), so Undo leaves it; a ref Undo took away is passed over, and comes back

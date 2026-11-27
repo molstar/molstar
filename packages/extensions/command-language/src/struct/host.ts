@@ -28,7 +28,7 @@ import { colorTheme, hex, MolstarReps } from './reps.js';
 import type { ScriptFile } from './stub.js';
 import { addRep, modifyRep, removeRep, showRep, vmdLook } from './vmd.js';
 
-// The IR on Struct*'s commands (_spec §5.1, Struct*): each command through the plugin's commands, run in
+// The IR on Struct*'s commands (_spec §11.1): each command through the plugin's commands, run in
 // `script.run`'s group, so every change joins its one step (Undo takes the submission back; a failure rolls it back).
 // Selections are evaluated per structure on the tree as the runs before left it, and handed to commands as targets of
 // their own MolQL on that structure, or of exact atoms.

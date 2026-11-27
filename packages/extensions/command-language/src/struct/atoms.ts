@@ -18,9 +18,10 @@ import type { Expression } from '@molstar/query-language/language/expression';
 import type { LabelPart, Sel } from '../language/ir.js';
 import { isEmptyPart, selectionOn } from '../language/selection.js';
 
-// Atoms for the Struct* host (_spec §5.2; the Prism host's, which goes with slice 4): a selection evaluated on one structure, an atom set written back as short MolQL,
-// atom properties for labels and reads, and geometry. Selections are evaluated when a command runs, which is PyMOL's
-// meaning (a selection is the atoms it selects then).
+// Atoms for the Struct* host (_spec §5.2, §11.1; a copy of the Prism host's, which goes with Prism): a selection
+// evaluated on one structure, an atom set written back as short MolQL, atom properties for labels and reads, and
+// geometry. Selections are evaluated when a command runs, which is PyMOL's meaning (a selection is the atoms it selects
+// then).
 
 type Loci = StructureElement.Loci;
 

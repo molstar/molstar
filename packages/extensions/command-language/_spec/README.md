@@ -1,9 +1,9 @@
-# Command language: PyMOL and VMD commands for Prism
+# Command language: PyMOL and VMD commands for Prism and Struct\*
 
 `@molstar/command-language-extension`: people who know PyMOL or VMD type the commands they know (`show sticks, ligand`,
-`mol addrep top`) in the Prism viewer, and Mol\* does the same thing or says plainly that it cannot. This spec is for
-working on the code; code comments cite it (`_spec §5.2`). Scope per dialect: [pymol.md](pymol.md), [vmd.md](vmd.md).
-Open items: [../TODO.md](../TODO.md).
+`mol addrep top`) in the Prism viewer or in Struct\* (§11), and Mol\* does the same thing or says plainly that it
+cannot. This spec is for working on the code; code comments cite it (`_spec §5.2`). Scope per dialect:
+[pymol.md](pymol.md), [vmd.md](vmd.md). Open items: [../TODO.md](../TODO.md).
 
 ## 1. Decisions
 
@@ -44,6 +44,9 @@ Open items: [../TODO.md](../TODO.md).
 | `src/prism-viewer/`          | the host (`host.ts`, `display.ts`, `vmd.ts`), the `script` area, the menu prefixes, state |
 | `src/plugin/vmd-preset.ts`   | VMD's default look as a representation preset (§5.3)                                      |
 | `src/prism-viewer.ts`        | the `ViewerExtension`                                                                     |
+| `src/struct-plugin.ts`       | Struct\*'s plugin part: the lazy extension's stub (§11.1)                                 |
+| `src/struct-viewer.tsx`      | Struct\*'s viewer part: the Console's rail tab (§11.2)                                    |
+| `src/struct/`                | the Struct\* host, the console's model and view, the menu's prefixes (§11)                |
 
 - **One table per dialect drives everything**: each command's name, signature (argument kinds), help, examples and
   `compile`. Parsing, completion, `help` and the scope tables read it; a test compiles every example and fails every
@@ -250,3 +253,74 @@ tree, Undo of a submission, rollback, names, measurements with a stand-in canvas
 the console's model and its view under jsdom, and the example scripts, `src/examples.ts`, each imported with its
 structures and replayed: no error, no warning but the ones it lists as known; the lines that need a canvas are left out
 headless). No network. The stories (`apps/prism-viewer`, "PyMOL and VMD commands") replay the same scripts in full.
+
+## 11. Struct\*
+
+The same language on Struct\* (the plugin's `_spec` › Extensions; the viewer's › Places): `src/struct-plugin.ts` and
+`src/struct-viewer.tsx`, `src/struct/` beside them; imports only core, io, model, graphics, query-language and the
+Struct\* packages (Biome). The Prism entries stay until Prism goes.
+
+### 11.1 The plugin part
+
+- **Lazy** (plugin › Extensions › Lazy): the stub (`CommandLanguage`, eager, `src/struct/stub.ts`) declares `script.run`
+  (its params' shape and effect: the menu's form, args checked), `script.open`, `script.names`, the formats
+  `pymol-script` (`.pml`) and `vmd-script` (`.tcl`, `.vmd`), whose command is `script.open`, and the menu prefixes
+  `pymol `, `vmd `, `!`; the rest is its chunk. Why lazy, not eager as in Prism (§1.8): the stub's prefixes are the
+  menu's from the start (typing one loads it, its rows from the next keystroke), so the menu loses nothing and the app's
+  start carries the stub only.
+- **The compile target is the plugin's commands**, never the engine: the IR (§4) runs through `component.*`,
+  `representation.*` (types and themes registered on demand through the look's registry), `selection.*`,
+  `measurement.*`, `camera.*`, `canvas.set`, `contents.set-visibility`, `superposition.*`, `trajectory.*`,
+  `data.load-*`, `structure.remove`, `scene.set-visibility`, `export.image` (`src/struct/host.ts`, `display.ts` for
+  PyMOL's flags §5.2, `vmd.ts` for VMD's reps §5.3). The engine hook reads the tree (components and representations in
+  tree order) and registers the representation types the dialects name that the composition lacks; it writes nothing.
+  The commands a run composes are derived into the scene as they are made (`deriveNow`), so the next names them.
+- **`script.run { dialect, source, files? }`** (effect `commit`): its `check` compiles the whole text against the scene
+  and refuses it with every error, one line each, before anything runs (`invalid`, `command-language.invalid`, EC-228);
+  a lone `undo`/`redo` is refused (the Console runs `history.*` for it). Its run is one `group` joined by its own signal
+  (one step, labelled `PyMOL: <first line>`); a runtime failure throws inside it, the group restores what ran, and the
+  failure names its line and says the lines before were undone (`failed`, `command-language.failed`, `data`: the
+  outputs, the count run, the diagnostics). Its inner runs are quiet: the submission says what it did.
+- **What names mean** (`src/struct/names.ts`, `plugin.models.ext['command-language'].names`): object names, molecule
+  ids, named selections, the top molecule, VMD's rep defaults, the console's components; kept for the plugin's life, not
+  undone (an extension has no checkpoint level: TODO), put back when a run fails. Tcl variables are the console's
+  session, as in VMD.
+- **`script.open { file | data }`** (effect `view`): a script given by Open files or a drop (the dispatcher hands a
+  script to its format's command: plugin › Loading › Opening files) goes to the Console's composer as a chip and opens
+  the Console where a viewer has one; nothing runs until Enter (EC-289).
+- **VMD's look**: a VMD load replaces the structure's components with one rep, Lines of everything, VMD's Name colors,
+  in the run's step.
+
+### 11.2 The Console
+
+`ConsoleModel` (`src/struct/console-model.ts`, DOM-free, the plugin part's model) and `ConsoleView`
+(`src/struct/console-view.tsx`, a chunk; `@molstar/ui/dom` and ui's components, its own CSS layout only): the rail tab
+`command-language.tab.console` (foot, always shown, named "PyMOL / VMD console": "Console" alone reads as a log).
+
+- The bar: the dialect (a `Segmented` of two words, kept at 180 px), Import, Clear (greyed "Nothing to clear").
+- The transcript: each submission's status mark, dialect, command (wrapped when it failed), time, what it said (did,
+  values in a well, warnings and errors with their hints), Edit for a typed line; empty: one muted line and the
+  dialect's examples (a press fills the field, nothing runs). Compact: the last entry only.
+- The composer (`ViewToolbar` with a field of two to eight lines, then it scrolls; the field is the same node as it
+  grows, so the focus stays): the files given with it as chips until Enter; Run, greyed with its reason (empty, or the
+  line does not read). The live line, one row: the keys while the field is empty, else "Enter will …" or the first
+  error. Enter on a line that does not read keeps it and runs nothing; a script's errors are all said in its entry.
+- The card over the composer (the field and the live line never move): the usage of the command typed with the argument
+  in bold and its summary, then the completions (a color's swatch); ↑ ↓ move in it, Tab or Enter take one, Esc closes it
+  until the next keystroke, Mod+I lists every command on the empty field; with no card, ↑ ↓ walk the history (the plugin
+  session's, 200 lines). A drop on the tab adds chips.
+- A run here is quiet: no toast (the transcript says it); the menu's runs are not in the transcript.
+
+### 11.3 The menu's prefixes
+
+`src/struct/prefixes.ts`, the loaded part's `menu.prefixes`: `pymol `, `vmd `, `!`. A line's rows: what Enter will do
+(the run row, its warnings as its detail) or the first error with its hint (a row that keeps the menu open), then
+completions that edit the line. `!` with no default dialect offers "Read ! as PyMOL" and "Read ! as VMD"; once chosen
+(for the session), its last row is the other dialect. `?` lists the prefixes (ui's help).
+
+### 11.4 Tests
+
+`src/_test/struct-plugin.test.ts` (every example script through the console's model, a submission as one step and its
+Undo, every error before anything runs, a runtime failure's rollback, VMD's look, a script file to the composer),
+`struct-console.test.tsx` (the view in jsdom: each state and key), `struct-menu.test.tsx` (the prefixes before and after
+the load, `!`, `?`); the app's composition in `apps/struct-viewer` (`compose.test.ts`).

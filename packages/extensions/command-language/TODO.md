@@ -9,6 +9,12 @@ then). The spec: [\_spec](_spec/README.md).
   (`compactExpression`), so the inspector reads it and MVS takes it as schema selectors.
 - **A key for the console** (\` was proposed): Prism's keybindings name commands; `script.console` could take one.
 
+- **Struct\***: the names (objects, named selections) undone with the scene (an extension's checkpoint level, a plugin
+  amendment); the console's history and default dialect kept with the preferences (a settings area declared by the
+  stub); the drop overlay's words ".pml, .tcl, .vmd open in the Console" (the viewer's load option place); the
+  `Viewer/Extensions/Console` stories (the Storybook package's dependency); a whole-viewer drop of a script with the
+  structure files it loads (today the files load and the script waits in the composer without them).
+
 ## Later
 
 - **MolViewSpec export** of a script's result: in `packages/mvs`, separately.

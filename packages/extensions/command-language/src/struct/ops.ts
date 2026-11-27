@@ -14,7 +14,7 @@ import { selectionOn } from '../language/selection.js';
 import { atomCount, compactExpression, componentLoci, lociOf } from './atoms.js';
 import { type NamesModel, objectsOf, type StructObject } from './names.js';
 
-// What the Struct* host's parts share (_spec §5.1, Struct*): the group's runs (every change is a Struct* command run in
+// What the Struct* host's parts share (_spec §11.1): the group's runs (every change is a Struct* command run in
 // `script.run`'s group, so it joins its one step), the names, and reads of the engine's tree (the extension's engine
 // hook, its only route to the engine: plugin › Extensions › Engine hook). The tree is read, never written: the scene
 // model is derived once a group's transaction ends, the tree is what the runs before left.
