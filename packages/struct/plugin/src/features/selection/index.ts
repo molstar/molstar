@@ -276,11 +276,11 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       // structures' atoms when they hold some or nothing is selected (as before)
       const nodes = model().nodes.value;
       if (nodes.size) {
-        const atomsToo = model().hasAtoms;
         const next = await wholeNodes(nodes);
-        if (atomsToo) model().apply('set', targets.resolveLoci({ select: { all: true } }), 'element');
-        model().replaceNodes(next);
-        return counted(model().atoms, true, 'Selected everything of the kinds selected');
+        // one write, one history entry (atoms and nodes together)
+        const atoms = model().hasAtoms ? nonEmpty(targets.resolveLoci({ select: { all: true } }).loci) : new Map();
+        const count = model().replace(atoms, next);
+        return counted(count, true, 'Selected everything of the kinds selected');
       }
       const { atoms, changed } = model().apply('set', targets.resolveLoci({ select: { all: true } }), 'element');
       return counted(atoms, changed, 'Selected everything');
@@ -396,6 +396,10 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  /** The structures holding atoms of a resolution. */
+  const nonEmpty = (loci: ReadonlyMap<Ref, StructureElement.Loci>) =>
+    new Map([...loci].filter(([, l]) => !StructureElement.Loci.isEmpty(l)));
+
   /** Each structure in scope with the selection's atoms there (none where nothing is). */
   const inScope = () => targets.resolveLoci({ select: { selection: true } }).loci;
   const invertedAtoms = () => {
@@ -418,12 +422,11 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       // the atoms in every structure in scope when atoms are selected or nothing is
       const nodes = model().nodes.value;
       if (nodes.size) {
-        const atomsToo = model().hasAtoms;
-        const parts = atomsToo ? invertedAtoms() : undefined;
+        const parts = model().hasAtoms ? invertedAtoms() : new Map<Ref, StructureElement.Loci>();
         const { out } = await nodesBy(nodes, (whole, n, k) => k.subtract(whole, n.loci));
-        if (parts) model().replace(parts);
-        model().replaceNodes(out);
-        return counted(model().atoms, true, `Inverted: ${model().summary.value.label}`);
+        // one write, one history entry (atoms and nodes together)
+        const count = model().replace(parts, out);
+        return counted(count, true, `Inverted: ${model().summary.value.label}`);
       }
       const count = model().replace(invertedAtoms());
       return counted(count, true, `Inverted: ${model().summary.value.label}`);

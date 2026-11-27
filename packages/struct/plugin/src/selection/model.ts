@@ -545,21 +545,19 @@ export class StructSelectionModel {
     return { count: now?.count ?? 0, changed };
   }
 
-  /** Each node's part replaced (Invert, Select all within the kinds selected), the selection before remembered. */
-  replaceNodes(nodes: Nodes): void {
-    batch(() => {
-      this.#remember();
-      this.#nodes.set(nodes);
-      this.#lastNode = undefined;
-    });
-  }
-
-  /** The selection replaced by `parts` (invert, expand, around), the one before remembered. */
-  replace(parts: Parts): number {
+  /**
+   * The selection replaced by `parts` (invert, expand, around) and, given, each node's part by `nodes` (Invert, Select
+   * all within the kinds selected): one write, the one before remembered once.
+   */
+  replace(parts: Parts, nodes?: Nodes): number {
     const next = selsOf(parts);
     batch(() => {
       this.#remember();
       this.#sels.set(next);
+      if (nodes) {
+        this.#nodes.set(nodes);
+        this.#lastNode = undefined;
+      }
       this.#additions.set([]);
       // no pick made it: Shift+click has no anchor (plugin › Selection, Extend)
       this.#last.set(undefined);

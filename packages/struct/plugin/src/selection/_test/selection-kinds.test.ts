@@ -272,6 +272,22 @@ describe('several kinds at once; what reads them', () => {
     expect(around).toMatchObject({ ok: false, message: 'Select atoms first' });
   });
 
+  it('Invert and Select all over atoms and cells: one history entry each; Restore brings the selection before back', async () => {
+    await load1cbs();
+    const { node } = await loadMap();
+    await run('selection.set', { target: 'A:12' });
+    await run('selection.add', { part: { node, cells: [[0, 3]] } });
+    const before = summary().label;
+    const entries = p.models.selection.previous.value.length;
+    await run('selection.invert');
+    expect(p.models.selection.previous.value.length).toBe(entries + 1);
+    expect(p.models.selection.previous.value[0].label).toBe(before);
+    await run('selection.all');
+    expect(p.models.selection.previous.value.length).toBe(entries + 2);
+    await run('selection.restore', { index: 1 });
+    expect(summary().label).toBe(before);
+  });
+
   it('Select all and Invert act within the kinds selected; the camera frames the cells', async () => {
     await load1cbs();
     const { node } = await loadMap();
