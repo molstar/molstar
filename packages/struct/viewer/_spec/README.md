@@ -832,9 +832,10 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   state, Upload to the state server, Geometry, Models; extensions' `export-section` parts after.
 - **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;
   with one or more it is "Image & animation" (`outputsTitle`: the parts' labels after Image) with an Image | … switch
-  over the body (`ExportImageModel.mode`: `image` or the part's id), the picked part's view in place of the image's. Why
-  a slot, not a command check: the output brings its own options and footer (Prism's Image & animation); the image's
-  preview stops while another output is shown.
+  over the body (`ExportImageModel.mode`: `image` or the part's id), the picked part's view in place of the image's; a
+  picked part that goes takes the switch back to the image (`offerOutputs`), and the plugin's request follows the switch
+  (`output`). Why a slot, not a command check: the output brings its own options and footer (Prism's Image & animation);
+  the image's preview stops while another output is shown.
 - **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
   `edit` on each change, with the whole request: `edit` merges, so what the view leaves out is cleared; its `plan`
   re-resolved with the look and the view's size, its `preview`); the preview (the same `export.image` path run quiet: no

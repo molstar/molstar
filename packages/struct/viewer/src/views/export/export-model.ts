@@ -246,6 +246,8 @@ export class ExportImageModel {
     });
     exp.edit(whole(this.request.value));
     this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit(whole(r)))));
+    // the output picked is the plugin's request's too
+    this.#subs.push(changes(this.mode, () => exp.edit({ output: whole(this.request.value).output })));
     this.plan = derive(exp.plan, (p) => {
       const q = p ?? exp.resolve(this.request.value);
       return 'refused' in q ? { refused: q.refused } : q;
@@ -297,6 +299,14 @@ export class ExportImageModel {
     this.#following = this.#shows.map((s) => changes(s, () => this.#edited()));
     this.#edited();
     return () => this.#pause();
+  }
+
+  /**
+   * The outputs offered besides the image (the `export-output` parts' ids): a picked one no longer offered goes back to
+   * the image, so no request goes out as an output that is not there.
+   */
+  offerOutputs(ids: readonly string[]) {
+    if (this.mode.value !== 'image' && !ids.includes(this.mode.value)) this.mode.set('image');
   }
 
   #pause() {

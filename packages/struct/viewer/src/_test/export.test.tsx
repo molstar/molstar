@@ -493,6 +493,18 @@ describe('Auto-crop by default (viewer › Export › Image)', () => {
 });
 
 describe('the section ready for Animation: an `export-output` part (viewer › Export › Image)', () => {
+  it('`offerOutputs`: a picked output no longer offered goes back to the image (the request’s output too)', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.mode.set('stub.animation');
+    expect(plugin.models.export.request.value.output).toBe('animation');
+    m.offerOutputs(['stub.animation']);
+    expect(m.mode.value).toBe('stub.animation');
+    m.offerOutputs([]);
+    expect(m.mode.value).toBe('image');
+    expect(plugin.models.export.request.value.output).toBe('image');
+    m.dispose();
+  });
+
   it('resolved as a section of its own place', () => {
     const view = { mount: () => () => {} };
     const places = resolvePlaces({
@@ -538,10 +550,16 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
       flush();
       expect(image().querySelector('[data-stub-output]')).toBeNull();
       expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+      // picked, then the part goes: back to the image, the plugin's request too
+      options()[1].click();
+      flush();
+      expect(plugin.models.export.request.value.output).toBe('animation');
     } finally {
       undo();
       flush();
     }
+    expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+    expect(plugin.models.export.request.value.output).toBe('image');
     expect(switchOf()).toBeNull();
     expect(image().textContent).not.toContain('Image & animation');
   });

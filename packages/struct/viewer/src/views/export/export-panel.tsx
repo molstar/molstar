@@ -279,6 +279,7 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
   const outputs = ctx.shell.sections('export-output');
   // the picked output's part, none for the image (nor for a part no longer there)
   const picked = derive([model.mode, outputs], (m, o) => o.find((s) => s.id === m));
+  effect(outputs, (o) => model.offerOutputs(o.map((s) => s.id)));
   return (
     <ViewStack>
       <Show when={derive(outputs, (o) => (o.length ? o : undefined))}>
