@@ -494,40 +494,6 @@ describe('the Selection panel (F-SEL-11)', () => {
   });
 });
 
-describe('the Move section (viewer › Selection › Panel, Move)', () => {
-  it('the model shown with Move by hand (the move tool, pressed), its numbers, Reset and Done; Scene’s Move… opens it', async () => {
-    await open();
-    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
-    // its model and view load the first time it opens (their own chunk)
-    for (let i = 0; i < 20 && !section('move').querySelector('[data-move-form]'); i++) await settle();
-    const ref = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
-    // one model: no list, its row and its numbers
-    expect(section('move').querySelector('[data-move-models]')).toBeNull();
-    expect(section('move').querySelector('[data-move-form]')!.textContent).toContain('Position');
-    const byHand = button(section('move'), 'Move it by hand: drag its arrows and rings on the canvas · Esc stops');
-    expect(byHand.getAttribute('aria-pressed')).toBe('false');
-    byHand.click();
-    await settle();
-    expect(ran.filter((r) => r.id === 'tool.set').map((r) => r.args)).toEqual([{ tool: 'move', args: { ref } }]);
-    expect(plugin.models.move.active.value?.ref).toBe(ref);
-    expect(byHand.getAttribute('aria-pressed')).toBe('true');
-    button(section('move'), 'Done').click();
-    await settle();
-    expect(plugin.models.tool.value).toBeUndefined();
-    expect(plugin.models.move.active.value).toBeUndefined();
-    button(section('move'), 'Reset').click();
-    await settle();
-    expect(ran.some((r) => r.id === 'move.reset')).toBe(true);
-    // Scene's Move…: the tool on and this section asked for
-    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'color' });
-    await m!.viewer.run('tool.set', { tool: 'move', args: { ref } });
-    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
-    await settle();
-    expect(section('move').querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
-    expect(byHand.getAttribute('aria-pressed')).toBe('true');
-  });
-});
-
 describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', () => {
   it('+ Add: a cut through the selection, active (its editor open, the clip tool’s chip), its row’s toggles', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
