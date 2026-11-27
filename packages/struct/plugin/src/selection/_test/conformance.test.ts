@@ -61,6 +61,7 @@ describe('the selection conformance', () => {
       'selection.set.entity.3': {},
       'focus.set': { target: 'ligand' },
       'focus.clear': {},
+      'focus.escape': {},
       'focus.again': {},
       'focus.history': {},
       'focus.entries': {},
