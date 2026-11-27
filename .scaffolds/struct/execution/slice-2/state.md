@@ -10,7 +10,8 @@ Plugin minimal +145.9 of +147 kB (raised at SELECT-3); the app's start 4,914,127
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- None: slice-2's lanes are merged; Finalize next.
+- Finalize: the open items ticked or carried; `foldback.md` drafted (A–D, B1–B16, six questions), waiting on the
+  author's decision line; the reconcile after it.
 
 ## Next
 

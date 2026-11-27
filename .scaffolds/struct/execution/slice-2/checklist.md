@@ -40,14 +40,14 @@
 - [x] **SNAPSHOTS** (`briefs/snapshots.md`, a fresh agent; with slice-1's playback bar) the list, the editor, the Story card, Save, Open, share
 - [x] **EXPORT**
 - [x] **EXPORT-2** (`briefs/export-2.md`, `616ca33a7`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
-- [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
+- [x] **ORDER-FIX-3** (`1e9f7d3c1`; in-file shuffle of the chained Snapshots tests out of scope by design) SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
 - [x] **SELECT-3** (`briefs/select-3.md`, `eb0239b2c`; the author, 2026-11-27) Select mode additive, a click toggles (v5's); the color picker's lost swatches
 - [x] **CLIPPING-2** (`briefs/clipping-2.md`, `db75b4936`; the author, 2026-11-27) the handles end with the section; the section redone from the core tasks
 - [x] **SEQ-BAND-2** (`briefs/seq-band-2.md`, `e08a04055`; the author, 2026-11-27) Prism's band on the canvas's ink in its own section
 - [x] **SEQ-BAND-3** (SEQ-BAND-2's agent, `1a1e494e9`; the orchestrator's look, 2026-11-27) the band opens at its content's height, capped, a drag kept; its legend off by default
 - [x] **TOOLBAR** (`briefs/toolbar.md`, `8bc9f017d`; the author, 2026-11-27) Clear focus on the toolbar while focused; Esc clears the focus and the selection; Expand on the toolbar; a telling icon for More
 - [x] **LOOKS-3** (`briefs/looks-3.md`, `7f632c11a`; the author, 2026-11-27) preset previews at the applied quality; the tooltip off the preview
-- [ ] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover
+- [x] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover — carried to slice-4 (the re-plan, 2026-11-27)
 - [x] **FORMS-2** (`briefs/forms-2.md`, `642c5bd67`; the author's look, 2026-11-27) a rule for segmented controls applied in every view; Settings' row hover (an unregistered icon)
 - [x] **LEGENDS** (`briefs/legends.md`, `1c35e33da`; the author's look, 2026-11-27) legends out of the quick section, in the params form; Show legend in Scene's row menu; no empty legend
 - [x] **SEQ-BAND** (`briefs/seq-band.md`, a fresh agent) the band, the Sequence node's inspector, trajectory frames
@@ -61,14 +61,14 @@
 - [x] **SEQ-LEAK** (SEQ-BAND-2's agent, `0724eedd2`; two lanes' runs) seqx's failed mount left its theme observer, erroring in ui's tests
 - [x] **PROGRESS-2** (PROGRESS's agent, `9987fc743`, with PROGRESS-3 `f95dc8fb9`; the orchestrator's look, 2026-11-27) the pill never under the scale bar; no engine part names
 - [x] **SELECTION-ANY-2** (SELECTION-ANY's agent, `b3a3b810b`; the orchestrator's look, 2026-11-27) structure-only actions greyed with their reason in the app on a selection of other kinds; Expand to and Around from any part
-- [ ] **CLIPPING-3** (the author, 2026-11-27; with `clipping/index.ts` split, 810 lines) one representations field (a summary, a checklist with All and None, labels, search) for Through, Cuts through and Selection's Representations
+- [x] **CLIPPING-3** (the author, 2026-11-27; with `clipping/index.ts` split, 810 lines) one representations field (a summary, a checklist with All and None, labels, search) for Through, Cuts through and Selection's Representations — carried to slice-4 (the re-plan, 2026-11-27)
 - [x] **SELECTION-ANY** (`briefs/selection-any.md`, `4c2f1d3cb`; the author, 2026-11-27: "our 'selection manager/model' should be able to persist any kind of selection") a selection of any kind by node, consumers filtering, granularities per kind (`drafts/selection-any.md`, for the author's word)
-- [ ] **SCENE-OTHER** (PLACES' leftover) Scene's other rows: a row kind with its body, Open with Enter or double-click, busy, the inspector's primary action, EC-222, EC-40 (a refresh on outside state), EC-224
-- [ ] GATE 2
-- [ ] **FIX** `fixes.md`'s open items after stage B
+- [x] **SCENE-OTHER** (PLACES' leftover) Scene's other rows: a row kind with its body, Open with Enter or double-click, busy, the inspector's primary action, EC-222, EC-40 (a refresh on outside state), EC-224 — carried to slice-3 (the re-plan, 2026-11-27)
+- [x] GATE 2 — carried to slice-4 (the re-plan, 2026-11-27)
+- [x] **FIX** `fixes.md`'s open items after stage B — carried to slice-4 (the re-plan, 2026-11-27)
 
 <!-- Last -->
-- [ ] NOVICE over the app (desktop and phone, light and dark)
-- [ ] MEASURE (the slicing plan's slice-2 rows; minimal +140 kB; the viewer's bound from SHELL)
-- [ ] GATE 3: the author uses `apps/struct-viewer`
+- [x] NOVICE over the app (desktop and phone, light and dark) — carried to slice-4 (the re-plan, 2026-11-27)
+- [x] MEASURE (the slicing plan's slice-2 rows; minimal +140 kB; the viewer's bound from SHELL) — carried to slice-4 (the re-plan, 2026-11-27)
+- [x] GATE 3: the author uses `apps/struct-viewer` — carried to slice-4 (the re-plan, 2026-11-27)
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate; the record in `records/slice-2/`; slice-3's plan; clean up
