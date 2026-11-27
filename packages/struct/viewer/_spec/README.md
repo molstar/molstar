@@ -707,8 +707,9 @@ its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays whil
 - **Change keys** (`pluginKeyEdits`): Change, Add (one more key), Clear, Reset, Give a key to…, Reset all; each one
   `behavior.update` of `core.behavior.keys`'s table as the person's (`remapUpdate`; Reset the entry as `undefined`, so
   the host's or the command's own shows again), so a remap is kept like any preference and the keymap follows. What a
-  change said goes to the status line too. Without the keys feature (the minimal spec) the edits are ui's keymap's
-  person layer, for the visit.
+  change said goes to the status line too; a chord the browser keeps is refused (ui's `ReservedChords`); clearing
+  `help.show`'s key or giving `?` away says Help still opens from the command menu. Without the keys feature (the
+  minimal spec) the edits are ui's keymap's person layer, for the visit.
 - **The canvas's bindings, read and never written here**: the camera's gestures from the engine's trackball bindings
   (`cameraBindings`: v5's "Moving in 3D"); what a click does by mode (`clickTable`, Interact and Select) from the active
   gesture behaviors' `explain` (plugin › Behaviors: `BehaviorInfo.explain`), never from the bindings' table alone: a

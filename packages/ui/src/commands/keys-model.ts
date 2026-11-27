@@ -49,6 +49,8 @@ export interface KeysLabels {
   /** Back to its default key (none: undefined). */
   readonly reset: (command: string, keys: string | undefined) => string;
   readonly resetAll: string;
+  /** A key the browser keeps (it never reaches the page), refused. */
+  readonly reserved: (keys: string) => string;
 }
 
 export const DefaultKeysLabels: KeysLabels = {
@@ -57,6 +59,7 @@ export const DefaultKeysLabels: KeysLabels = {
   cleared: (command) => `${command}: no key.`,
   reset: (command, keys) => `${command}: ${keys ?? 'no key'} again.`,
   resetAll: 'Every key is back to its default.',
+  reserved: (keys) => `${keys} is the browser’s: pick another key.`,
 };
 
 /**
@@ -101,7 +104,30 @@ export interface KeysModelOptions {
   readonly labels?: Partial<KeysLabels>;
   /** Where changes go; default the keymap's person layer. */
   readonly edits?: KeyEdits;
+  /** Chord ids the browser keeps (default `ReservedChords`): recording one is refused, said with the reason. */
+  readonly reserved?: readonly string[];
+  /**
+   * Commands that stay reachable without their key, by id, with what says so (`help.show`: "Help still opens from the
+   * command menu."): said after a change takes their key away or gives it to another command.
+   */
+  readonly reachable?: Readonly<Record<string, string>>;
 }
+
+/**
+ * Chords the browser keeps for itself (close, open or reopen a tab or a window, reload, the address bar, quit): a page
+ * never sees them, so a command given one would never run (commands §6.6).
+ */
+export const ReservedChords: readonly string[] = [
+  'mod+w',
+  'mod+t',
+  'mod+n',
+  'mod+q',
+  'mod+r',
+  'mod+l',
+  'mod+shift+w',
+  'mod+shift+t',
+  'mod+shift+n',
+];
 
 /** How a recorded key is taken: in place of the command's keys, or as one more. */
 export type RecordMode = 'change' | 'add';
@@ -124,6 +150,8 @@ export class KeysModel<Ctx> {
   readonly #manager: CommandManager<Ctx>;
   readonly #labels: KeysLabels;
   readonly #edits: KeyEdits;
+  readonly #reserved: ReadonlySet<string>;
+  readonly #reachable: Readonly<Record<string, string>>;
   readonly #editing = new State(false);
   readonly #recording = new State<{ readonly id: string; readonly mode: RecordMode } | undefined>(undefined);
   readonly #said = new State('');
@@ -149,6 +177,8 @@ export class KeysModel<Ctx> {
     const keymap = manager.keymap;
     const edits = options.edits ?? keymapEdits(keymap);
     this.#edits = edits;
+    this.#reserved = new Set(options.reserved ?? ReservedChords);
+    this.#reachable = options.reachable ?? {};
     this.recording = derive(this.#recording, (r) => r?.id);
     this.recordMode = derive(this.#recording, (r) => r?.mode);
     this.listed = derive([manager.commands, keymap.layers, edits.remapped, this.recording], (all, _, remapped, rec) =>
@@ -221,6 +251,11 @@ export class KeysModel<Ctx> {
   recorded(chord: KeyChord, id = this.#recording.value?.id): void | Promise<void> {
     const mode = this.#recording.value?.id === id ? (this.#recording.value?.mode ?? 'change') : 'change';
     const c = id ? this.#manager.get(id) : undefined;
+    if (c && this.#reserved.has(chordId(chord))) {
+      // the recorder stays open: the person picks another key
+      this.#say(this.#labels.reserved(formatChord(chord)));
+      return;
+    }
     this.#recording.set(undefined);
     if (!c) return;
     const want = chordId(chord);
@@ -235,16 +270,22 @@ export class KeysModel<Ctx> {
             .map((k) => formatChord(k))
             .join(', ') || formatChord(chord),
           others.map((o) => o.title),
-        ),
+        ) + this.#still(others.map((o) => o.id)),
       );
     });
+  }
+
+  /** What says the commands keep a way in once their key is gone or given away (`reachable`), after a space. */
+  #still(ids: readonly string[]): string {
+    const notes = ids.map((id) => this.#reachable[id]).filter((n): n is string => !!n);
+    return notes.length ? ` ${notes.join(' ')}` : '';
   }
 
   /** Takes the command's keys away (the person's `null`). */
   clear(id: string): void | Promise<void> {
     const c = this.#manager.get(id);
     if (!c) return;
-    return after(this.#edits.remap(id, null), () => this.#say(this.#labels.cleared(c.title)));
+    return after(this.#edits.remap(id, null), () => this.#say(this.#labels.cleared(c.title) + this.#still([id])));
   }
 
   /** Back to the app's or the command's own keys. */

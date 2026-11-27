@@ -208,4 +208,28 @@ describe('the keys model', () => {
     conflicts.set([c]);
     expect(keys.conflicts.value).toEqual([c]);
   });
+
+  it('refuses a chord the browser keeps, says why, and keeps recording', () => {
+    const { manager, keys, saved } = setup();
+    keys.record('reset');
+    keys.recorded({ key: 'w', mod: true });
+    expect(keys.said.value).toBe('⌘W is the browser’s: pick another key.');
+    expect(keys.recording.value).toBe('reset');
+    expect(saved).toEqual([]);
+    expect(manager.shortcut(manager.get('reset')!)).toEqual({ key: 'r', alt: true });
+    keys.recorded({ key: 'j', mod: true });
+    expect(manager.shortcut(manager.get('reset')!)).toEqual({ key: 'j', mod: true });
+  });
+
+  it('says a command stays reachable when its key is cleared or given away', () => {
+    const { manager } = setup();
+    const keys = new KeysModel(manager, { reachable: { next: 'Next still runs from the menu.' } });
+    keys.record('reset');
+    keys.recorded({ key: 'ArrowRight' });
+    expect(keys.said.value).toBe('Reset camera: →, also used by Next step. Next still runs from the menu.');
+    keys.clear('next');
+    expect(keys.said.value).toBe('Next step: no key. Next still runs from the menu.');
+    keys.clear('reset');
+    expect(keys.said.value).toBe('Reset camera: no key.');
+  });
 });

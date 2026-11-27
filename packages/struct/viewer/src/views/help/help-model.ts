@@ -335,7 +335,12 @@ export class HelpModel {
     readers: HelpReaders,
   ) {
     const manager = plugin.commands as unknown as CommandManager<object>;
-    this.keys = new KeysModel(manager, 'keys' in plugin.models ? { edits: pluginKeyEdits(plugin, run, readers) } : {});
+    // Help keeps a way in without its key (`?`): said when the key is cleared or given away
+    const reachable = { 'help.show': 'Help still opens from the command menu.' };
+    this.keys = new KeysModel(
+      manager,
+      'keys' in plugin.models ? { edits: pluginKeyEdits(plugin, run, readers), reachable } : { reachable },
+    );
     this.camera = cameraBindings(readers);
     const title = (label: string) => manager.get(label)?.title ?? label;
     this.clicks = derive(plugin.models.behaviors, (list) => {

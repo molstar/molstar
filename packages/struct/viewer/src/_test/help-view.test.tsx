@@ -11,7 +11,8 @@ import { KeyPlatform } from '@molstar/ui/commands/keys';
 import { flush } from '@molstar/ui/dom';
 import { personKeys } from '@molstar/struct-plugin/features/keys/remap';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadHelpPanel } from '../views/help/help-tab.js';
+import { HelpModel } from '../views/help/help-model.js';
+import { DefaultHelpReaders, loadHelpPanel } from '../views/help/help-tab.js';
 import type { StructViewer } from '../viewer.js';
 import { defaultPlugin, microtasks, mountViewer } from './fixture.js';
 
@@ -122,5 +123,19 @@ describe('the Help tab (viewer › Help)', () => {
     expect(panel().querySelector('[aria-label="Shortcut conflicts"]')).toBeNull();
     expect(row('history.undo')!.textContent).toContain('⌘Z');
     expect(viewer.status.current.value?.text ?? '').toContain('Undo: ⌘Z again.');
+  });
+  it('a key the browser keeps is refused; giving `?` away or clearing Help says Help still opens from the menu', async () => {
+    const model = new HelpModel(plugin, (id, args) => viewer.run(id, args ?? {}), DefaultHelpReaders);
+    const keys = model.keys;
+    keys.record('history.undo');
+    await keys.recorded({ key: 't', mod: true });
+    expect(keys.said.value).toBe('⌘T is the browser’s: pick another key.');
+    expect(keys.recording.value).toBe('history.undo');
+    await keys.recorded({ key: '?' });
+    expect(keys.said.value).toBe('Undo: ?, also used by Help. Help still opens from the command menu.');
+    await keys.clear('help.show');
+    expect(keys.said.value).toBe('Help: no key. Help still opens from the command menu.');
+    await keys.resetAll();
+    model.dispose();
   });
 });

@@ -36,6 +36,7 @@ export {
   keymapEdits,
   keySearchText,
   type RecordMode,
+  ReservedChords,
 } from './keys-model.js';
 export {
   type KeyConflict,

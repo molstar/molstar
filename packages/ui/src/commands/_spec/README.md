@@ -518,6 +518,10 @@ same text again toggles a trailing no-break space (as `StatusModel.spoken`), so 
   whose keys live elsewhere (a plugin's table) gives its own and feeds the result back as the app layer, so every view's
   keys follow; an edit may be async, and what it says is said once it holds. Why a port: one source of keys, never a
   copy in the keymap's person layer to keep in step.
+- **Reserved chords** (`ReservedChords`, or `reserved`): keys the browser keeps (close, open or reopen a tab or a
+  window, reload, the address bar, quit) never reach a page; recording one is refused, said (`KeysLabels.reserved`), and
+  the recorder waits on. **Reachable** (`reachable`: id → sentence): a command that keeps a way in without its key (Help
+  from the command menu) says so when its key is cleared or given to another command.
 - **The search** reads a command's title, aliases, category and keys as shown on either platform (`⌘Z`, `⌘ Z`,
   `Ctrl+Z`), an app's bindings by their action and input, a table by its rows and modes, and the app's prose through
   `matches`: one rule, `searchTakes` (a form's search: every word somewhere, any order, any case). Why not a third
