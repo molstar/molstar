@@ -646,6 +646,11 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   (`behavior.set-enabled`); Options folded under it (`behavior.params` at the first unfold; a failed read is not kept:
   its reason and Try again; an edit is `behavior.update` with the changed param), Reset while it differs from the
   composition's (`behavior.reset`). Only the generic commands.
+- **The look** (`lookMatches`): a search lists the canvas card's look rows it finds (fog, outline; the device's are
+  Settings' own groups) under their own heading, Canvas settings: each row's label, where it is ("Lighting and effects ›
+  Fog") and Open, the card opened at its section with its search set to the row (`view.open { section }`, `lookFocus`:
+  `<section>|<words>`). The card's own search (`formSearch`, its scopes) finds them, so the card shows the same rows. No
+  match, no heading.
 - Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
   Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
   search, a reload of the list; a press while it clears does nothing); without a store that keeps

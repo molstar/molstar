@@ -22,7 +22,14 @@ import { SwitchRow, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } fr
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import type { StructViewContext } from '../../spec.js';
-import { type BehaviorGroup, type BehaviorRow, type SettingsFormGroup, SettingsViewModel } from './settings-model.js';
+import { lookFocus } from '../looks/canvas-card-model.js';
+import {
+  type BehaviorGroup,
+  type BehaviorRow,
+  type LookMatch,
+  type SettingsFormGroup,
+  SettingsViewModel,
+} from './settings-model.js';
 
 /** A section open by the person, and while searching. */
 function opened(own: boolean, searching: ReadonlyState<boolean>) {
@@ -254,6 +261,34 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
   );
 }
 
+/**
+ * The canvas card's rows a search finds (viewer › Settings › The look): under their own heading, each with where it is
+ * and Open, the card opened at its section with its search set to the row (the same search: the card shows that row).
+ */
+function LookRows(props: { model: SettingsViewModel; open(m: LookMatch): void }) {
+  const { model } = props;
+  return (
+    <div hidden={derive(model.lookMatches, (m) => !m.length)} data-settings-group="look">
+      <ViewHeading>Canvas settings</ViewHeading>
+      <For each={model.lookMatches} by={(m) => `${m.form}/${m.label}`}>
+        {(m) => (
+          <ViewRow
+            plain
+            data-settings-look={`${m.form}/${m.label}`}
+            label={m.label}
+            description={m.where}
+            trailing={
+              <Button size="xs" variant="ghost" rowState={true} onClick={() => props.open(m)}>
+                Open
+              </Button>
+            }
+          />
+        )}
+      </For>
+    </div>
+  );
+}
+
 export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
   const { plugin, viewer } = ctx;
   const first = viewer.spec.settings?.behaviorsFirst;
@@ -275,6 +310,12 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
         {model.groups.map((g, i) => (
           <SettingsSection model={model} group={g} first={i === 0} />
         ))}
+        <LookRows
+          model={model}
+          open={(m) =>
+            void viewer.run('view.open', { view: 'core.card.canvas', section: lookFocus(m.section, m.label) })
+          }
+        />
         <Behaviors model={model} say={say} />
         <SectionList shell={ctx.shell} slot="settings-section" ctx={ctx} collapsed />
         <Storage model={model} say={say} />

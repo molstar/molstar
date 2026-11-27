@@ -166,6 +166,40 @@ describe('the Settings tab (viewer › Settings)', () => {
   });
 });
 
+describe('Settings’ search reaches the look (viewer › Settings › The look)', () => {
+  it('"fog" lists the canvas card’s Fog row under its own heading; Open shows it in the card; "pixel" lists none', async () => {
+    await openTab();
+    const look = () => section('look');
+    type('pixel');
+    expect(look().hidden).toBe(true);
+    type('fog');
+    expect(look().hidden).toBe(false);
+    expect(look().querySelector('h3')?.textContent).toBe('Canvas settings');
+    const row = look().querySelector<HTMLElement>('[data-settings-look="fog/Fog"]')!;
+    expect(row.textContent).toContain('Lighting and effects › Fog');
+    expect(look().querySelector('[data-settings-look="outline/Outline"]')).toBeNull();
+    await loadCanvasCard();
+    [...row.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Open')!.click();
+    await microtasks();
+    await loadCanvasCard();
+    flush();
+    // the card at the row: its search set to it, Lighting and effects open, Fog's row shown, Outline's not
+    const input = el.querySelector<HTMLInputElement>('input[aria-label="Search canvas settings"]')!;
+    expect(input.value).toBe('Fog');
+    const lighting = el.querySelector<HTMLElement>('[data-canvas-section="lighting"]')!;
+    expect(lighting.querySelector('[aria-expanded="true"]')).toBeTruthy();
+    const shownLabels = [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')]
+      .filter((r) => !r.closest('[hidden]'))
+      .map((r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim());
+    expect(shownLabels).toContain('Fog');
+    expect(shownLabels).not.toContain('Outline');
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    type('');
+    flush();
+  });
+});
+
 describe('the canvas settings card’s search (styles §8.4)', () => {
   it('"outline": Lighting and effects opens with its Outline row only, the rest hides; a one-row form has no heading', async () => {
     await loadCanvasCard();
