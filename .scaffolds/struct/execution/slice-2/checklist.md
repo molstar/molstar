@@ -41,6 +41,8 @@
 - [x] **EXPORT**
 - [ ] **EXPORT-2** (`briefs/export-2.md`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
 - [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
+- [ ] **SELECT-3** (the author, 2026-11-27) Select mode additive, a click toggles (v5's); the color picker's lost swatches
+- [ ] **CLIPPING-2** (the author, 2026-11-27) the handles end with the section; the section redone from the core tasks
 - [ ] **TOOLBAR** (fast; the author, 2026-11-27) Clear focus on the toolbar while focused; Esc clears the focus and the selection; Expand on the toolbar; a telling icon for More
 - [ ] **LOOKS-3** (the author, 2026-11-27) preset previews at the applied quality; the tooltip off the preview
 - [ ] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover
