@@ -385,10 +385,10 @@ export class ExportImageModel {
       return 'refused' in q ? { refused: q.refused } : q;
     });
     this.preview = exp.preview;
-    // what the preview shows changes with the look and the camera too: a settled preview goes stale (EC-195)
+    // what the preview shows changes with the look and the camera too: followed while watched (EC-195)
     const look = (plugin.models as { canvas?: { look(view: string): ReadonlyState<unknown> } }).canvas?.look('main');
     const camera = (plugin.models as { camera?: { view(id: string): ReadonlyState<unknown> } }).camera?.view('main');
-    for (const s of [look, camera, exp.plan]) if (s) this.#subs.push(changes(s, () => this.#edited()));
+    this.#shows = [look, camera, exp.plan].filter((s): s is ReadonlyState<unknown> => !!s);
     // the image's block (no view, the lane busy) asked again when a view attaches or goes, and with the context
     this.#subs.push(changes(plugin.views, () => void this.check()));
     // Auto-crop claims a box only from a settled preview (EC-195): the render's own content box, as the preview shows it
@@ -416,16 +416,28 @@ export class ExportImageModel {
   }
 
   #watching = false;
+  /** What the preview shows besides the request: the look, the camera, the plan (followed only while watched). */
+  readonly #shows: readonly ReadonlyState<unknown>[];
+  #following: { unsubscribe(): void }[] = [];
 
-  /** The preview kept current: again `debounceMs` after what it shows changed (the view's while it is shown). */
+  /**
+   * The preview kept current while the section is shown: the look, the camera and the plan followed, again `debounceMs`
+   * after what it shows changed. Starting renders once (what changed while paused); the returned stop pauses it: no
+   * subscription, no render, no run while Export › Image is hidden (viewer › Export › Image).
+   */
   watch(): () => void {
+    if (this.#watching) return () => {};
     this.#watching = true;
-    this.#schedule();
-    return () => {
-      this.#watching = false;
-      if (this.#timer) clearTimeout(this.#timer);
-      this.#timer = undefined;
-    };
+    this.#following = this.#shows.map((s) => changes(s, () => this.#edited()));
+    this.#edited();
+    return () => this.#pause();
+  }
+
+  #pause() {
+    this.#watching = false;
+    for (const s of this.#following.splice(0)) s.unsubscribe();
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = undefined;
   }
 
   #schedule() {
@@ -512,8 +524,7 @@ export class ExportImageModel {
   }
 
   dispose() {
-    if (this.#timer) clearTimeout(this.#timer);
-    this.#watching = false;
+    this.#pause();
     for (const s of this.#subs.splice(0)) s.unsubscribe();
   }
 

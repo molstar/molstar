@@ -19,7 +19,7 @@ import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/ex
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { type Child, domView, effect, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, domView, effect, onActive, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewHost, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -301,7 +301,12 @@ function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say
   // the preview kept current while the section is shown (the model's: viewer › Export › Image); its picture as a URL
   const image = new State<string | undefined>(undefined);
   let url: string | undefined;
-  const stop = model.watch();
+  // live only while shown: a hidden tab (the scope inactive) or a folded section (unmounted) pauses it
+  let stop: (() => void) | undefined;
+  onActive((active) => {
+    stop?.();
+    stop = active ? model.watch() : undefined;
+  });
   effect(model.previewImage, (img) => {
     if (!img || typeof document === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
     const canvas = document.createElement('canvas');
@@ -319,7 +324,7 @@ function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say
   });
   effect(model.request, () => void model.check());
   onCleanup(() => {
-    stop();
+    stop?.();
     if (url) URL.revokeObjectURL(url);
   });
   const run = (f: () => Promise<string>) => () => void f().then(props.say, (e: unknown) => props.say(String(e)));

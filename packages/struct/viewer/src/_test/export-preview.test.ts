@@ -167,6 +167,38 @@ describe('a quiet preview: an option’s change is no person’s task (viewer �
   });
 });
 
+describe('the preview lives only while Export › Image is shown (viewer › Export › Image)', () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  it('watched: one render; paused: a color, a look, a camera change run no `export.image`; resumed: one render', async () => {
+    const m = new ExportImageModel(plugin, ports, { debounceMs: 5 });
+    const runs: string[] = [];
+    const sub = plugin.events.command.subscribe((e) => e.id === 'export.image' && runs.push(e.id));
+    let stop = m.watch();
+    await wait(40);
+    await plugin.settle();
+    expect(runs).toHaveLength(1);
+    stop();
+    runs.length = 0;
+    expect(
+      (await plugin.commands.run('representation.color', { target: 'polymer', color: '#ff8800' } as never)).ok,
+    ).toBe(true);
+    await plugin.commands.run('canvas.set', { look: { background: { color: 0x203040 } } } as never);
+    await plugin.commands.run('camera.reset', {} as never);
+    await wait(40);
+    await plugin.settle();
+    expect(runs).toEqual([]);
+    // shown again: what changed meanwhile, once
+    stop = m.watch();
+    await wait(40);
+    await plugin.settle();
+    expect(runs).toHaveLength(1);
+    expect(m.preview.value).toBe('settled');
+    stop();
+    sub.unsubscribe();
+    m.dispose();
+  });
+});
+
 describe('the image’s block is live', () => {
   it('asked again when a view attaches: “No view is attached” goes without an edit', async () => {
     const q = await defaultPlugin();

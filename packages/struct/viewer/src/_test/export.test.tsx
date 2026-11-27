@@ -250,7 +250,9 @@ describe('the footers’ reasons are live (the commands’ context)', () => {
     expect(models.value).toBeUndefined();
     await openTab();
     const section = el.querySelector<HTMLElement>('[data-section="models"]')!;
-    if (!section.querySelector('[data-export-models]')) section.querySelector<HTMLButtonElement>('button')!.click();
+    // opened unless open already (another test may have opened it: a shuffled order)
+    const header = section.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
     flush();
     const exportButton = () => [...section.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Export')!;
     expect(exportButton().getAttribute('aria-disabled')).not.toBe('true');
@@ -548,7 +550,8 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
 describe('the author’s look: Models as a form, Camera without the viewport file (viewer › Export)', () => {
   const open = (id: string) => {
     const section = el.querySelector<HTMLElement>(`[data-section="${id}"]`)!;
-    if (section.querySelectorAll('button').length < 2) section.querySelector<HTMLButtonElement>('button')!.click();
+    const header = section.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
     flush();
     return section;
   };
@@ -571,5 +574,33 @@ describe('the author’s look: Models as a form, Camera without the viewport fil
     expect(words).toContain('Copy MVS camera');
     expect(camera.textContent).not.toMatch(/Save viewport|Load viewport/);
     expect(camera.querySelector('input[type="file"]')).toBeNull();
+  });
+});
+
+describe('the preview pauses while Export › Image is hidden (viewer › Export › Image)', () => {
+  it('another tab: the preview stops watching; Export again: it watches again (one render)', async () => {
+    await openTab();
+    const original = ExportImageModel.prototype.watch;
+    const stops = vi.fn();
+    const watch = vi.spyOn(ExportImageModel.prototype, 'watch').mockImplementation(function (this: ExportImageModel) {
+      const stop = original.call(this);
+      return () => {
+        stops();
+        stop();
+      };
+    });
+    try {
+      await plugin.commands.run('view.open' as never, { view: 'core.tab.history' } as never);
+      await microtasks();
+      await openTab();
+      expect(watch).toHaveBeenCalledTimes(1);
+      expect(stops).not.toHaveBeenCalled();
+      await plugin.commands.run('view.open' as never, { view: 'core.tab.history' } as never);
+      await microtasks();
+      expect(stops).toHaveBeenCalledTimes(1);
+    } finally {
+      watch.mockRestore();
+      await openTab();
+    }
   });
 });
