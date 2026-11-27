@@ -20,6 +20,9 @@ import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 let plugin: StructPlugin;
 beforeAll(async () => {
   plugin = await defaultPlugin();
+  // `runTask`'s work chunk loads on first use (a dynamic import, real time): the tests that wait a few microtasks for
+  // a host task's work to start need it loaded, whichever test a shuffled order runs first
+  await plugin.runTask('Warm up', async () => 0);
 });
 afterAll(async () => {
   await plugin?.dispose();

@@ -59,6 +59,8 @@ async function openTab() {
   await microtasks();
   await loadHelpPanel();
   flush();
+  // the search belongs to the tab's model and outlives a close: each test starts unfiltered
+  if (search()?.value) type('');
 }
 
 describe('the Help tab (viewer › Help)', () => {

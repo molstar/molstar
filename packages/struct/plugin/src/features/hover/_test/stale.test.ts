@@ -5,6 +5,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { manualClock } from '../../../engine/ports.js';
 import { clearScene } from '../../../models/_test/scene-fixture.js';
 import type { StructFeature } from '../../../spec.js';
 import { atomLoci, click, hover, hoverEvents, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
@@ -15,6 +16,8 @@ const made: PointerTestPlugin[] = [];
 afterEach(async () => {
   for (const p of made.splice(0)) await p.dispose();
 });
+// the label budget is timed on the clock port: a manual clock's frame time, so a loaded machine drops no line
+const labelClock = () => manualClock({ now: 'frame' });
 async function make(config?: Parameters<typeof pointerTestPlugin>[0]) {
   const p = await pointerTestPlugin(config);
   made.push(p);
@@ -111,7 +114,7 @@ describe('labels', () => {
       title: 'Counting',
       labels: [{ id: 'ext:test.count', line: () => (calls++, { text: 'counted' }) }],
     };
-    const p = await make({ features: [counting] });
+    const p = await make({ features: [counting], clock: labelClock() });
     let read = '';
     const off = p.plugin.on('hover', (e) => {
       read = e.label;
@@ -124,7 +127,7 @@ describe('labels', () => {
   });
 
   it('the engine’s labels are text: its own markup dropped, a name with markup shown as written', async () => {
-    const p = await make();
+    const p = await make({ clock: labelClock() });
     p.engine.managers.lociLabels.addProvider({ label: () => '<b>Site</b> <small>of</small> <i>x</i>' });
     await p.run('hover.set', { target: 'A:10' });
     const line = p.models.hover.current.value!.lines.find((l) => l.text.includes('Site'));
