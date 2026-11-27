@@ -23,6 +23,7 @@ import {
 import type {} from '@molstar/struct-plugin/default';
 import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
+import { densityKey, densityOf, VolumeRows, VolumeTypeIcons } from '../volume/volume-rows.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 
@@ -33,7 +34,8 @@ export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' |
 
 /** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
 export interface SceneRow {
-  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus';
+  /** `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on. */
+  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density';
   readonly key: string;
   readonly level: number;
   /** It opens (it has children, or may: a lazy group). */
@@ -61,12 +63,15 @@ export interface SceneTreeHost {
   readonly showAllAfter?: number;
 }
 
-/** Rows open until the person closes them: a structure, its Components, each component, a section. */
+/**
+ * Rows open until the person closes them: a structure, its Components, each component, a section, a volume, a Density.
+ */
 const OpenByDefault = (r: SceneRow) =>
   (r.type === 'section' && r.section !== 'focus') ||
   (r.type === 'group' && r.group === 'components') ||
   (r.type === 'node' && r.level === 0) ||
-  (r.type === 'node' && r.kind === 'component');
+  (r.type === 'node' && (r.kind === 'component' || r.kind === 'volume')) ||
+  r.type === 'density';
 
 const sameRow = (a: SceneRow, b: SceneRow) =>
   a.type === b.type &&
@@ -120,10 +125,13 @@ export class SceneTreeModel {
   readonly empty: ReadonlyState<'nothing' | 'no-match' | undefined>;
   /** The focus, with the focus feature (viewer › Scene › Focus). */
   readonly focus: SceneFocus | undefined;
+  /** The volume rows, with the volume feature (viewer › Volume › Rows). */
+  readonly volumes: VolumeRows | undefined;
 
   constructor(private readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
     this.focus = hasFocus(host.plugin) ? new SceneFocus(host) : undefined;
+    this.volumes = 'volumes' in host.plugin.models ? new VolumeRows(host) : undefined;
     this.picked = this.#picked.asReadonly;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
       roots.length === 0 ? 'nothing' : rows.length === 0 && q.trim() ? 'no-match' : undefined,
@@ -230,9 +238,32 @@ export class SceneTreeModel {
       if (group(s.id, 'components', level, components.length > 0)) {
         list(`${s.id}/components`, components, level + 1, (c) => node(c, level + 1));
       }
-      const other = this.#children(s.id, 'other');
-      if (other.length && group(s.id, 'other', level, true)) {
+      // a structure's Density (viewer › Volume › Rows): offered, on or failed; its channels under it
+      const all = this.#children(s.id, 'other');
+      const density = all.find((n) => n.kind === 'density');
+      const other = density ? all.filter((n) => n !== density) : all;
+      const v = this.volumes;
+      if (v?.streams) {
+        this.#watch(v.streamState);
+        this.#watch(v.failures);
+        v.stream(s, density);
+      }
+      const streamed = !!density || !!v?.shown(s.id);
+      if ((other.length || streamed) && group(s.id, 'other', level, true)) {
         list(`${s.id}/other`, other, level + 1, (c) => node(c, level + 1));
+        if (streamed) {
+          const channels = density ? this.#children(density.id) : [];
+          const key = densityKey(s.id);
+          const d = {
+            type: 'density',
+            key,
+            level: level + 1,
+            expandable: channels.length > 0,
+            structure: s.id,
+          } as const;
+          if (row(density ? { ...d, id: density.id } : d))
+            list(density!.id, channels, level + 2, (c) => node(c, level + 2));
+        }
       }
     };
     if (q) {
@@ -333,6 +364,7 @@ export class SceneTreeModel {
   pick(row: SceneRow, add = false) {
     if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.type === 'node') this.pickNode(row.id!);
+    else if (row.type === 'density') this.pickNode(row.key);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {
@@ -354,6 +386,16 @@ export class SceneTreeModel {
       // unpicked when nothing is focused any more (EC-37's rule for the Focus row)
       this.#stopPicked = listen(current, () => {
         if (!current.value) this.pickNode(undefined);
+      });
+      return;
+    }
+    const streamed = densityOf(id);
+    if (streamed !== undefined) {
+      // a Density row: picked while its structure is there (it has a node only while streaming is on)
+      this.#picked.set(id);
+      const structure = this.#scene.node(streamed);
+      this.#stopPicked = listen(structure, () => {
+        if (!structure.value) this.pickNode(undefined);
       });
       return;
     }
@@ -463,7 +505,12 @@ export class SceneTreeModel {
     if (row.type === 'section') return new State(SectionLabels[row.section!]);
     if (row.type === 'show-all') return new State(`Show all (${count(row.count!)})`);
     if (row.type === 'loading') return new State('Loading…');
+    if (row.type === 'density') return new State('Density');
     const node = this.node(row.id!);
+    // a volume representation is named by its type (it has no name of its own)
+    if (row.kind === 'volume-representation' && this.volumes) {
+      return derive([this.volumes.reprLabel(row.id!), node], (t, n) => t ?? n?.label ?? '');
+    }
     return derive([this.#labels, node], (labels, n) => labels.get(row.id!) ?? n?.label ?? '');
   }
 
@@ -481,7 +528,12 @@ export class SceneTreeModel {
       const seq = this.host.plugin.models.sequence!;
       return derive(seq.bands, () => plural(seq.band(row.structure!).tracks.length, 'track'));
     }
+    if (row.type === 'density') return this.volumes!.densityFacts(row.structure!);
     if (row.type !== 'node') return new State('');
+    const v = this.volumes;
+    if (v && row.kind === 'volume') return v.volumeFacts(row.id!);
+    if (v && row.kind === 'volume-representation') return v.reprFacts(row.id!);
+    if (v && row.kind === 'density-channel') return v.channelFacts(this.#scene.structureOf(row.id!), row.id!);
     const node = this.#scene.node(row.id!);
     if (node.value?.kind === 'structure') {
       return derive([this.factsOf(row.id!), node], (f, n) =>
@@ -511,8 +563,18 @@ export class SceneTreeModel {
     if (row.type === 'group' && row.group === 'sequence') {
       return derive(this.host.plugin.models.sequence!.structure, (s) => s === row.structure);
     }
+    if (row.type === 'density') return this.volumes!.densityOn(row.structure!);
     if (row.type !== 'node') return undefined;
     return derive(this.node(row.id!), (n) => !!n?.visible);
+  }
+
+  /** A row's color mark (a volume representation's, a density channel's): none for the rest. */
+  color(row: SceneRow): ReadonlyState<string | undefined> | undefined {
+    const v = this.volumes;
+    if (!v || row.type !== 'node') return undefined;
+    if (row.kind === 'volume-representation') return v.reprColor(row.id!);
+    if (row.kind === 'density-channel') return v.channelColor(this.#scene.structureOf(row.id!), row.id!);
+    return undefined;
   }
 
   /** The eye: a node's (`scene.set-visibility`; an Entities row's, `contents.set-visibility`), a group's. */
@@ -523,6 +585,10 @@ export class SceneTreeModel {
       void this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
     } else if (row.type === 'group' && row.group === 'sequence') {
       void this.host.run('sequence.show', { structure: shown ? null : row.structure });
+    } else if (row.type === 'density') {
+      void this.volumes!.toggleDensity(row.structure!);
+    } else if (row.kind === 'density-channel') {
+      this.volumes?.toggleChannel(this.#scene.structureOf(row.id!), row.id!, shown);
     } else {
       const n = this.#get(row.id!);
       if (!n) return;
@@ -544,7 +610,10 @@ export class SceneTreeModel {
   /** The row's kind icon, following its node (a representation's type: its label after a type change). */
   icon(row: SceneRow): ReadonlyState<string> {
     if (row.type === 'focus') return new State(this.focus!.icon(row));
+    if (row.type === 'density') return new State('cloud');
     if (row.type !== 'node') return new State(GroupIcons[row.group ?? row.section ?? ''] ?? 'box');
+    if (row.kind === 'volume-representation' && this.volumes)
+      return derive(this.volumes.level(row.id!), (l) => VolumeTypeIcons[l?.type ?? ''] ?? 'volume');
     return derive(this.node(row.id!), nodeIcon);
   }
 
@@ -553,6 +622,7 @@ export class SceneTreeModel {
   /** Whether the row has a "…" menu: by its kind, without making the menu (a 2,000-row list draws it per row). */
   hasMenu(row: SceneRow): boolean {
     if (row.type === 'focus') return row.focus !== 'recent-fold';
+    if (row.type === 'density') return true;
     if (row.type !== 'node') return false;
     switch (row.kind) {
       case 'structure':
@@ -565,6 +635,8 @@ export class SceneTreeModel {
         return this.#has('focus.set') || this.#has('selection.set');
       case 'volume':
         return this.#has('volume.remove') || this.#has('clipping.add') || this.#has('move.start');
+      case 'volume-representation':
+        return this.#has('volume.remove');
       case 'shape':
         return this.#has('move.start');
       case 'measurement':
@@ -577,6 +649,7 @@ export class SceneTreeModel {
   /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */
   menu(row: SceneRow): ContextMenuItem[] {
     if (row.type === 'focus') return this.focus?.menu(row) ?? [];
+    if (row.type === 'density') return this.volumes!.densityMenu(row.structure!);
     if (row.type !== 'node') return [];
     const n = this.#get(row.id!);
     if (!n) return [];
@@ -637,6 +710,16 @@ export class SceneTreeModel {
               ]
             : []),
           ...move,
+          ...(this.volumes?.streamState.value.get(n.id)?.offered && !this.volumes.densityOn(n.id).value
+            ? [
+                {
+                  id: 'stream-density',
+                  label: 'Stream density',
+                  icon: 'cloud' as const,
+                  run: () => void this.volumes!.setStreaming({ structure: n.id }),
+                },
+              ]
+            : []),
           {
             id: 'reset-transform',
             label: 'Reset transform',
@@ -729,12 +812,15 @@ export class SceneTreeModel {
         return [...(this.focus?.entitiesMenu(n, this.#get(n.parent ?? '')?.label) ?? []), ...select];
       case 'volume':
         return [
+          ...(this.volumes?.volumeMenu(n.id) ?? []),
           ...move,
           ...clip,
           ...(has('volume.remove')
             ? [{ id: 'remove', label: 'Remove', icon: 'trash-2' as const, run: run('volume.remove', { ref: n.id }) }]
             : []),
         ];
+      case 'volume-representation':
+        return this.volumes?.reprMenu(n.id) ?? [];
       case 'shape':
         return move;
       case 'measurement':
@@ -772,6 +858,7 @@ export class SceneTreeModel {
   dispose() {
     this.#disposed = true;
     this.focus?.dispose();
+    this.volumes?.dispose();
     this.#stopPicked?.();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();
