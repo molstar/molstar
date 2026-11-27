@@ -197,4 +197,38 @@ describe('scrubbing a level (viewer › Volume › Inspector)', () => {
     expect(field().value).not.toBe('2');
     expect(level().textContent).toContain('2.00 σ');
   });
+
+  it('a release a control stops still ends the gesture: the next edit is a step of its own', async () => {
+    const r = await plugin.api.data.loadVolume({ file: ccp4Map('blob.ccp4') }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    await open();
+    await until(() => row('Isosurface')?.textContent?.includes('1.50 σ'));
+    await click(row('Isosurface'));
+    await until(() => inspector().querySelector('[data-volume-level]'));
+    const field = () => inspector().querySelector<HTMLInputElement>('[data-volume-level] input[aria-label="Level"]')!;
+    const plot = inspector().querySelector<HTMLElement>('[role="slider"]')!.closest('section')!
+      .children[1] as HTMLElement;
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 48 }) as DOMRect;
+    // a control that keeps its release to itself
+    plot.addEventListener('pointerup', (e) => e.stopPropagation());
+    const at = (type: string, x: number) =>
+      plot.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 10, buttons: 1, pointerId: 1 }),
+      );
+    const steps = plugin.models.history.steps.value.length;
+    at('pointerdown', 150);
+    at('pointermove', 160);
+    flushFrame();
+    at('pointerup', 170);
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    // a typed level after it: its own step, not the drag's
+    field().focus();
+    field().value = '0.5';
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    flush();
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
 });

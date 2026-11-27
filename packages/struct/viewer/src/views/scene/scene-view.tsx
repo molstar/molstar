@@ -507,17 +507,18 @@ function NodeView(props: {
       {full}
     </div>
   ) : null;
-  // the gesture begins before the press reaches its control (capture: a histogram's drag runs at the press itself) and
-  // ends after the release reached it (bubbling: the drag's last run, where it was let go, is the gesture's)
+  // the gesture begins before the press reaches its control (capture: a histogram's drag runs at the press itself); its
+  // end is heard on capture too (a control that stops the release still ends it) and taken after the release's own
+  // handlers, a task later (the drag's last run, where it was let go, is the gesture's)
   const begin = () => {
     i.beginGesture();
     const end = () => {
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-      i.endGesture();
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+      setTimeout(() => i.endGesture(), 0);
     };
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
+    window.addEventListener('pointerup', end, true);
+    window.addEventListener('pointercancel', end, true);
   };
   const edits = (
     <div style="display: grid;" ref={(el: HTMLElement) => on(el, 'pointerdown', begin, { capture: true })}>
