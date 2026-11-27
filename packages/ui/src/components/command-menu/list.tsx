@@ -535,12 +535,12 @@ function helpPrefix(props: CommandMenuProps, type: (text: string) => void): Comm
         : [];
       const keys: CommandMenuItem[] = [];
       for (const c of props.manager.commands.value) {
-        const chord = props.manager.shortcut(c);
-        if (!chord) continue;
+        const chords = props.manager.shortcuts(c);
+        if (!chords.length) continue;
         keys.push({
           id: `keys:${c.id}`,
           label: c.title,
-          detail: formatChord(chord),
+          detail: chords.map((k) => formatChord(k)).join(' or '),
           icon: c.icon ?? 'keyboard',
           run: () => {
             const r = props.manager.open(c.id);

@@ -745,7 +745,7 @@ size), result, timing (F-LOG-1). The kept record of runs (F-HIST-6) is deferred;
   not take is a `key` event (events.md).
 - **A conflict names the command that runs** (the nearest scope, then the last layer), in Help and at the remap.
 - **Help** lists the keys by area and scope with a search over keys and titles; the engine's camera bindings are read
-  from the engine, never copied (`Mocks/Help`).
+  from the engine, never copied (`Viewer/Help`).
 - **Defaults**:
 
 | Key | Command | Scope |

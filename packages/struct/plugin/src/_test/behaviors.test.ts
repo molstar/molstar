@@ -716,4 +716,30 @@ describe('params from the engine (plugin › Behaviors › Composed)', () => {
     await p.settle();
     expect(info(p, 'probe.behavior.flaky')).toMatchObject({ state: 'on', params: { radius: 5 } });
   });
+
+  it('`behaviors.explain` says what a behavior does per trigger now: its `explain` over its params; one that throws says nothing', async () => {
+    const p = await make({ features: [] });
+    const lines = (id: string) => p.behaviors.explain(id as never);
+    expect(lines('core.behavior.pointer-bindings')).toContainEqual({
+      trigger: 'canvas.click@interact',
+      label: 'focus.set',
+    });
+    await p.behaviors.update(
+      'core.behavior.pointer-bindings' as never,
+      { table: { 'canvas.click@interact': 'camera.reset' } } as never,
+    );
+    expect(lines('core.behavior.pointer-bindings')).toContainEqual({
+      trigger: 'canvas.click@interact',
+      label: 'camera.reset',
+    });
+    const throws: StructBehavior = {
+      ...behavior('probe.behavior.explains', [], () => {}),
+      explain: () => {
+        throw new Error('no');
+      },
+    };
+    expect((await p.behaviors.register(throws)).ok).toBe(true);
+    expect(info(p, 'probe.behavior.explains')?.state).toBe('on');
+    expect(lines('probe.behavior.explains')).toBeUndefined();
+  });
 });

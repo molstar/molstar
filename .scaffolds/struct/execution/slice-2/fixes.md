@@ -4,6 +4,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **Help's clicks table overlaps** (the orchestrator's look, 2026-11-27, `Viewer/Help/Conflict`): "Double click on nothing" runs into the Interact column (its cell neither wraps nor cuts); "⌘ Click on nothing" wraps the key apart from its words; the cells' words are long ("Focus; The tool's pick, while one is on"). The layout check missed a cell overlapping its neighbour: an L-rule for table cells. Owner: FIX stage B.
+
+- **History's and the legends' words** (the orchestrator's look, 2026-11-27, `Viewer/History/After work`): a color step reads "Color by all" (the target where the theme should be: "Color all by secondary structure"); the Secondary Structure legend shows raw names ("alphaHelix", "threeTenHelix"), through `nameToLabel` or the theme's own labels. Owner: FIX stage B (or the next looks lane).
+
 - **Superpose's look** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): the five methods wrap into a column of full-width segments under a "Method" label repeating the choice (a select, or a strip that fits); the reference select has no label; a "Superpose" button shows under the closed section; the options (Pair residues by, Atoms) open above the structures (v5 folds them). The layout check caught none: a wrapped segmented control and an unlabelled field are worth L-rules. Owner: SUPERPOSE-2 (a fix round at the next free slot).
 
 

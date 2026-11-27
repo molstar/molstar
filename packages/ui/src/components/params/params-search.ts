@@ -7,21 +7,9 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { labelOf } from './params-place.js';
+import { searchRest } from '../../commands/match.js';
 
-/**
- * The words of a (normalized) search a level does not match: a search's words may each match at any level of a row's
- * path (a settings group, a nested group, the row's own label or description), so "perf qua" finds Performance ›
- * Quality. Each level takes the words its text contains and passes the rest down; nothing left: the level shows whole.
- */
-export function searchRest(text: string, q: string): string {
-  if (!q) return q;
-  const t = text.toLowerCase();
-  if (!q.includes(' ')) return t.includes(q) ? '' : q;
-  return q
-    .split(' ')
-    .filter((w) => w && !t.includes(w))
-    .join(' ');
-}
+export { searchRest, searchTakes } from '../../commands/match.js';
 
 /**
  * A search over a form's params (styles §8, settings): which rows show, by their path in the form (`/name`, a group's

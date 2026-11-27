@@ -242,6 +242,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return this.keymap.shortcut(command);
   }
 
+  /** Every key the command has now, its first the one `shortcut` gives (commands §6.3). */
+  shortcuts(command: CommandDefinition<Ctx>): readonly KeyChord[] {
+    return this.keymap.shortcuts(command);
+  }
+
   // --- Shared arguments (commands §2.3) --------------------------------------------------------------
 
   /** The groups' shared values the person picked, by group id (the defaults are the groups'). */

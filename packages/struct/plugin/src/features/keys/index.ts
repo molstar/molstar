@@ -31,7 +31,7 @@ import {
   typesNoText,
 } from './keymap.js';
 
-export { DefaultKeys, type KeyBinding, type KeyConflict, type Keymap, keyId } from './keymap.js';
+export { DefaultKeys, type KeyBinding, type KeyConflict, type Keymap, type KeyShadow, keyId } from './keymap.js';
 
 declare module '../../behaviors/types.js' {
   interface StructBehaviorTable {
@@ -140,15 +140,16 @@ export const KeysBehavior: StructBehavior<BehaviorParams<'core.behavior.keys'>> 
 };
 
 /**
- * The plugin's keymap as `@molstar/ui`'s app layer: a command's default or table key (its first), `null` where the
- * table took it away; a command's own `shortcut` stays its own. What `manager.shortcut(id)`, Help and the menu's caps
- * show follows the plugin's keys.
+ * The plugin's keymap as `@molstar/ui`'s app layer: a command's default or table keys (every one: several keys per
+ * command), `null` where the table took them away; a command's own `shortcut` stays its own. What
+ * `manager.shortcuts(id)`, Help and the menu's caps show follows the plugin's keys.
  */
 export function uiBindings(keymap: Keymap, table: KeyTable): KeyBindings {
   const out: Record<string, KeyBindings[string]> = {};
   for (const [id, v] of Object.entries(table)) if (v === null) out[id] = null;
   for (const b of keymap.bindings)
-    if (b.layer !== 'command') out[b.command] = b.keys.length ? chordOfId(b.keys[0]) : null;
+    if (b.layer !== 'command')
+      out[b.command] = b.keys.length === 0 ? null : b.keys.length === 1 ? chordOfId(b.keys[0]) : b.keys.map(chordOfId);
   return out;
 }
 

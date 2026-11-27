@@ -788,15 +788,15 @@ form, non-flat params, a blocked command, a failed run, a prefix).
 
 ### Help (optional)
 
-Basics (load, select, focus, commands, undo), the command keys by area and scope with Change keys mode (record, clear,
-reset, give a key, conflicts listed first), the canvas bindings as a table by mode (F-CMD-12 to F-CMD-14). A search in
+Basics (load, select, focus, commands, undo), the command keys by area and scope with Change keys mode (record, add a
+key, clear, reset, give a key, conflicts listed first; several keys per command), the canvas bindings as a table by mode (F-CMD-12 to F-CMD-14). A search in
 the view's toolbar (a fill view with `ViewToolbar` over its scroll) matches the keys and the Basics (titles, aliases,
 keys as shown). A conflict names the command that runs ("only the first that can run takes it"). A remap is
 `behavior.update` of the keys behavior's table and the keymap follows it, so a remap is kept like any preference. The
 canvas's camera gestures are read from the engine, never written by hand, and are not remappable; what a click does,
 by mode, is listed from the active gesture behaviors' `explain` (the bindings behavior's table, or a replacement's own
-lines), never from the table alone; a host changes them, Help does not. **Mock**: `Mocks/Help` (keys, search, a conflict,
-remapping, canvas bindings).
+lines), never from the table alone; a host changes them, Help does not. **Stories**: `Viewer/Help` (keys, a search, a
+conflict, remapping, the canvas bindings; the mock retired).
 
 ### History and Log (optional)
 

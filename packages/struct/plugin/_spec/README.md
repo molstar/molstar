@@ -233,6 +233,11 @@ that layer, so the layer below shows again (a host's or a test's way back to wha
 before anything changes (`invalid`, `struct.behavior.invalid`, naming `params.<name>`), then by the behavior's own
 `check` (what a `Value` param holds: a table's entries), which a kept layer and an override pass too.
 
+**Explained**: `plugin.behaviors.explain(id)` is a behavior's `explain(params)` now (`canvas.click@interact` →
+`focus.set`, a replacement's own words), for Help; none without one, or when a host's throws. Why asked, not on the row:
+only Help reads it, so the rows (published on every change) never compute it; Help asks again when `models.behaviors`
+changes, so a replaced behavior or a changed table shows.
+
 ### Commands
 
 `behavior.list` (read: each with its label, description, `category`, the behavior's or its owner's, so Settings groups
@@ -674,13 +679,13 @@ and `plugin.models.keys`, which lists it. Keys are the plugin's and DOM-free: th
 keydowns (`input.keyInput(chord, modifiers, scope)`, the canvas's through the bridge as `canvas`); only the focused
 viewer reacts (EC-240).
 
-- **One keymap, the plugin's**: `@molstar/ui`'s keymap gets it as its app layer (a default's or the table's first key,
-  `null` where the table took one away), so `manager.shortcut(id)`, Help and the menu's caps show it; the manager's
-  `handleKey(event)` reads a keydown as the plugin's key input (ui's rules: repeats, IME and handled events ignored, a
-  text field keeps all but ⌘/Ctrl chords, an arrow-stepping control its plain keys, a control a press activates (a
-  button, a link, a check) its Space and Enter, the scope the nearest `data-msui-scope`), so a viewer calling it runs a
-  key once, through the behavior. Why the plugin's: keys are a behavior with layers, kept preferences and EC-390, the
-  same headless.
+- **One keymap, the plugin's**: `@molstar/ui`'s keymap gets it as its app layer (a default's or the table's keys, every
+  one: several keys per command; `null` where the table took them away), so `manager.shortcut(id)`, Help and the menu's
+  caps show it; the manager's `handleKey(event)` reads a keydown as the plugin's key input (ui's rules: repeats, IME and
+  handled events ignored, a text field keeps all but ⌘/Ctrl chords, an arrow-stepping control its plain keys, a control
+  a press activates (a button, a link, a check) its Space and Enter, the scope the nearest `data-msui-scope`), so a
+  viewer calling it runs a key once, through the behavior. Why the plugin's: keys are a behavior with layers, kept
+  preferences and EC-390, the same headless.
 - **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
   shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
@@ -689,7 +694,9 @@ viewer reacts (EC-240).
   as every behavior's params (plugin › Behaviors › Layers): the composition's (`overrides['core.behavior.keys']`), a
   host's `update` (held for the run), a person's remap (origin `person`, kept in `settings` under
   `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one key without restating the rest,
-  and Help's "Change keys" is one `update`.
+  and Help's "Change keys" is one `update` (`remapUpdate({ command: keys | null | undefined })` in
+  `features/keys/remap.ts`, a module of its own for a view's chunk: `undefined` is Reset). `personKeys(models.settings)`
+  (the same module) is the person's entries as kept, what Help resets.
 - **A table entry** is a key, a list of keys or `null` (none); another shape is refused in every layer (an override
   fails creation, an update is `invalid`, a kept layer is dropped with `struct.settings.dropped`) through the behavior's
   `check`, and never breaks the keymap.
@@ -700,6 +707,8 @@ viewer reacts (EC-240).
   then the global ones; the first that can run (`describe`) takes it, so a scoped one that cannot run never swallows the
   global one (EC-20). None can: a key that never types (⌘/Ctrl without Alt) runs the nearest, refused with its reason
   (the behavior's `last`); a plain key goes on as a `key` event.
+- **Shadows** (`keymap.shadows`): a key a scoped command has and a global one too; inside the scope the scoped one runs
+  first, the global one elsewhere: not a conflict, but Help says it.
 - **Conflicts** (`keymap.conflicts`): commands on one key in one scope; the one that runs is the table's over a
   command's own over a default, then the registration order. Between behaviors, a nearer scope's key behavior takes a
   key first and the shadowed one is said (`struct.behavior.shadowed`, B-5).
