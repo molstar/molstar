@@ -4,6 +4,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **The sequence band isn't the agreed one** (the author, 2026-11-27, ours beside Prism's: "the seq view isn't how we agreed to do it either (on the same 'ink' as the canvas) and this was already implemented in prism (although i do want to keep a separate section now, not the overlap we had there)"). Ours: a framed card on its own background, the whole chain squeezed into one overview strip, its track named "letters", no ruler, no secondary structure. Prism's: on the canvas's ink, a ruler with residue numbers, residue boxes, the secondary-structure track, a range brush. And after the band showed, the structure all but left the view (a purple trace and waters): the camera not refit to the smaller canvas. Kind: design not followed (views.md: "on the canvas's background"), a port missed, a bug. Owner: SEQ-BAND-2: Prism's band ported (its tracks, ruler, brush, on the canvas's ink) into the separate section above the canvas; the camera kept on the structure when the band takes or gives space; checked in the app, not only a story.
+
 - **Select mode replaces instead of adding** (the author, 2026-11-27: "selection mode should be additive by default imo and toggle on click. this needs iteration too"). v5's Select mode toggles a click's part in and out of the selection; ours replaces it: a fidelity miss. Owner: SELECT-3: in Select mode a click toggles (adds, or removes when already selected), Shift extends a range, a click on nothing clears (as now); the toolbar's selection chip and the summary follow; tests against v5's selection mode.
 
 - **The color picker loses its swatches** (the author, with screenshots): after a pick, the picker's palette rows render empty (a blank band between the lightness bar and the value). Kind: a bug in ui's color picker. Owner: SELECT-3.
@@ -17,8 +19,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **Esc, the toolbar's Expand and its "…"** (the author, 2026-11-27: "also make esc clear the selection too"; "include the expand viewport icon in the main toolbar"; "better icon than ... on the canvas toolbar?"). Owner: TOOLBAR (with CLEAR-FOCUS): after tools and overlays in Esc's order, Esc clears the focus and the selection; Expand (the viewport) a button on the toolbar, not only under More; More's icon one that says what it holds (view options: spin, measure, canvas settings, export), chosen against the icon set with its tooltip.
 
 - **No way to clear the focus from the canvas** (the author, 2026-11-27, with Prism's toolbar button: "should we add 'clear focus' to the toolbar. currently it's very hard to figure how how to remove the focus visuals when you click on something"). Kind: missing feature (Prism has it). Owner: CLEAR-FOCUS: a toolbar button shown only while something is focused (Prism's icon, "Clear focus" with its key in the tooltip), `focus.clear`; Esc clears the focus when no tool or overlay is open (after them in Esc's order); a click on empty canvas unchanged (INTERACT's: Interact resets the camera, Select clears the selection).
-
-- **The band's track words and space** (the orchestrator's look, 2026-11-27, `Viewer/Sequence/Band`): its track is named "letters" (a raw id); an empty row under the strip. Owner: FIX stage B.
 
 - **`story-card.test.tsx` fails in an unshuffled full run** (on SEQ-BAND's merged tree, the Markdown host's link table): another file leaks into SNAPSHOTS' tests, beside their shuffled failures. Owner: ORDER-FIX-3, first in the queue.
 
