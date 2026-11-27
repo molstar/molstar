@@ -17,7 +17,7 @@ import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/co
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -27,6 +27,7 @@ import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/vi
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { ClippingBody } from './clipping-view.js';
+import { Choice, FieldRow } from './field-row.js';
 import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
 import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
@@ -315,19 +316,24 @@ function Sections(props: { model: SelectionPanelModel }) {
       <Section model={model} id="show-as" label="Apply" apply={() => model.showAs()}>
         {() => (
           <>
-            <Segmented
-              options={ShowTypes.map(([value, label]) => ({ value, label }))}
-              value={model.showType}
-              label="Type"
-            />
-            <Segmented
-              options={[
-                { value: 'add', label: 'Add' },
-                { value: 'replace', label: 'Replace' },
-              ]}
-              value={model.showMode}
-              aria-label="Beside the others or in their place"
-            />
+            <FormGroup>
+              <Choice
+                label="Type"
+                options={ShowTypes}
+                value={model.showType}
+                onChange={(v) => model.showType.set(v as typeof model.showType.value)}
+              />
+              <div class="msui-block">
+                <Segmented
+                  options={[
+                    { value: 'add', label: 'Add' },
+                    { value: 'replace', label: 'Replace' },
+                  ]}
+                  value={model.showMode}
+                  aria-label="Beside the others or in their place"
+                />
+              </div>
+            </FormGroup>
           </>
         )}
       </Section>
@@ -336,12 +342,21 @@ function Sections(props: { model: SelectionPanelModel }) {
           model.suggestName();
           return (
             <>
-              <TextInput value={model.componentName} aria-label="Name" onInput={(v) => model.componentName.set(v)} />
-              <Segmented
-                options={[{ value: 'none', label: 'None' }, ...ShowTypes.map(([value, label]) => ({ value, label }))]}
-                value={model.componentType}
-                label="Show as"
-              />
+              <FormGroup>
+                <FieldRow label="Name">
+                  <TextInput
+                    value={model.componentName}
+                    aria-label="Name"
+                    onInput={(v) => model.componentName.set(v)}
+                  />
+                </FieldRow>
+                <Choice
+                  label="Show as"
+                  options={[['none', 'None'], ...ShowTypes]}
+                  value={model.componentType}
+                  onChange={(v) => model.componentType.set(v as typeof model.componentType.value)}
+                />
+              </FormGroup>
             </>
           );
         }}

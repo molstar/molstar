@@ -11,14 +11,14 @@
 // picks, the results with Put back, and the options (how residues are paired, which atoms) folded under "Options", as
 // v5 folds them. One form's columns (`FormGroup`): every label on one column. All state is `SuperposeSectionModel`'s.
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
-import { Row } from '@molstar/ui/components/params/extra-controls';
 import { FormGroup } from '@molstar/ui/components/params/params-form';
 import { Select } from '@molstar/ui/components/select/select';
-import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
+import { For, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
+import { Choice, FieldRow } from './field-row.js';
 import {
   SuperposeListed,
   type SuperposeMethod,
@@ -28,16 +28,6 @@ import {
 
 const part = (r: SuperposeRow) =>
   `${r.role === 'reference' ? 'reference' : r.role === 'moves' ? 'moves onto it' : 'left out'} · ${r.why}`;
-
-/**
- * A labelled row of the form's columns, on the section's inset: a bare `FormGroup` row has no padding of its own (a
- * `ParamsForm` pads its rows, the group's other children, the `ViewRow`s, pad themselves).
- */
-function FieldRow(props: { label: string; children: Child }) {
-  const el = (<Row head={props.label}>{props.children}</Row>) as HTMLElement;
-  el.classList.add('msui-block');
-  return el;
-}
 
 /** A structure's row, and under it the pick of what it contributes (chains, ligands), labelled on the form's column. */
 function StructureRow(props: { model: SuperposeSectionModel; row: SuperposeRow }) {
@@ -54,33 +44,13 @@ function StructureRow(props: { model: SuperposeSectionModel; row: SuperposeRow }
               value={r.choice}
               onChange={(v) => model.choose(r.ref, v)}
               aria-label={`What ${r.label} contributes`}
+              // a long pick ("Selection · 1 residue (22 atoms)") may be cut in the column: its whole text is the tooltip
+              title={r.options.find(([value]) => value === r.choice)?.[1]}
             />
           </FieldRow>
         )}
       </Show>
     </>
-  );
-}
-
-/** A choice of two or more in a labelled row of the form's columns (a select: it never wraps, whatever the width). */
-function Choice(props: {
-  label: string;
-  options: readonly (readonly [string, string])[];
-  value: ReadonlyState<string | undefined>;
-  onChange(value: string): void;
-  title?: string;
-}) {
-  return (
-    <FieldRow label={props.label}>
-      <Select
-        size="sm"
-        options={props.options.map(([value, label]) => [value, label] as [string, string])}
-        value={derive(props.value, (v) => v ?? '')}
-        onChange={props.onChange}
-        aria-label={props.label}
-        {...(props.title ? { title: props.title } : {})}
-      />
-    </FieldRow>
   );
 }
 
@@ -98,6 +68,7 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
           <Choice
             label="Method"
             options={methods.map(({ value, label }) => [value, label] as const)}
+            disabled={Object.fromEntries(methods.flatMap((m) => (m.disabled ? [[m.value, m.disabled]] : [])))}
             value={model.method}
             onChange={(v) => model.method.set(v as SuperposeMethod)}
           />

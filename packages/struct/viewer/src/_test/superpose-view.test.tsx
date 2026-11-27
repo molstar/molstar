@@ -224,4 +224,33 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
     await settle();
     expect(visible()).toEqual([]);
   });
+
+  it('Apply’s Type and Add’s Show as are labelled selects (five long names are no strip), Name labelled', async () => {
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'component' });
+    await settle();
+    const body = (id: string) => m!.el.querySelector<HTMLElement>(`[data-section="${id}"]`)!;
+    expect(body('component').querySelector('[role=radiogroup]')).toBeNull();
+    for (const name of ['Show as', 'Name']) {
+      const field = body('component').querySelector(`[aria-label="${name}"]`)!;
+      expect(field.closest('[data-field]')!.firstElementChild!.textContent, name).toBe(name);
+    }
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'show-as' });
+    await settle();
+    const type = body('show-as').querySelector<HTMLElement>('button[aria-label="Type"]')!;
+    expect(type.textContent).toContain('Ball & Stick');
+    expect(body('show-as').querySelectorAll('[role=radio]').length).toBe(2);
+  });
+
+  it('a method that cannot be used is listed greyed with its reason', async () => {
+    await open();
+    select('Method').click();
+    flush();
+    const options = [...document.querySelectorAll<HTMLElement>('[role=option]')];
+    expect(options.length).toBe(5);
+    // two structures are loaded: only by ligands (no ligand in either 1CBS copy's list yet) may be out
+    for (const o of options) {
+      if (o.getAttribute('aria-disabled') === 'true') expect(o.getAttribute('data-tip')).toBeTruthy();
+    }
+  });
 });
