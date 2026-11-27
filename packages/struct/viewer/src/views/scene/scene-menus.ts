@@ -4,11 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A node row's "…" menu (viewer › Scene › Tree › Menus): each item runs its command as the person's, by ref (EC-33).
+// A node row's "…" menu (viewer › Scene › Tree › Menus): each item runs its command as the person's, by ref (EC-33);
+// a representation's Show legend an on-off row.
 
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { SceneNode } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import { legendsShown } from '../looks/stage-looks.js';
 import type { SceneRow, SceneTreeModel } from './scene-tree.js';
 
 /** The menu of a node's row (the structure menu: views' Scene). */
@@ -155,6 +157,7 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Con
       return [
         ...select,
         ...clip,
+        ...legendItem(tree, n),
         { id: 'remove', label: 'Remove', icon: 'trash-2', run: run('representation.remove', { ref: n.id }) },
       ];
     case 'entity':
@@ -192,4 +195,31 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Con
     default:
       return [];
   }
+}
+
+/**
+ * Show legend (viewer › Scene › Tree › Menus): an on-off row, checked while the representation's legend is not hidden
+ * (`lookMenu.hiddenLegends`); a press runs `representation.set-legend` (the view's, no undo step). Shown again while
+ * the person hid every legend (`view.legends`), the corner is shown too: what the press asks to see.
+ */
+function legendItem(tree: SceneTreeModel, n: SceneNode): ContextMenuItem[] {
+  const plugin = tree.host.plugin;
+  const hidden = plugin.models.lookMenu?.hiddenLegends;
+  if (!hidden || !tree.has('representation.set-legend')) return [];
+  const on = !hidden.value.has(n.id);
+  return [
+    {
+      id: 'legend',
+      label: 'Show legend',
+      icon: 'swatch-book',
+      checked: on,
+      toggle: true,
+      run: () =>
+        void (async () => {
+          await tree.host.run('representation.set-legend', { ref: n.id, show: !on });
+          if (!on && tree.has('view.legends') && !legendsShown(plugin).value)
+            await tree.host.run('view.legends', { show: true });
+        })(),
+    },
+  ];
 }

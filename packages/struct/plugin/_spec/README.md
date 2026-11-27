@@ -2926,6 +2926,12 @@ theme's words: a key of the theme's color map params (secondary structure's `alp
 as its param's label, else as every form names it (ui's `nameToLabel`: "Alpha helix", "DNA"); keys in capitals
 (elements, residues) stay. Why: a legend speaks as the form that edits those colors.
 
+**A representation's legend** (`representation.set-legend { ref, show? }`, toggled without `show`): its legend shown or
+hidden on the canvas; effect `view` (no undo step), held in `lookMenu.hiddenLegends` for the plugin's life, never saved.
+A hidden representation adds nothing to `lookMenu.legends` (its theme's legend over the others' data, or none). Why a
+view setting, not the scene's: what the canvas shows beside the picture, like `view.legends` (all of them, the viewer's)
+and `sequence.set-legend`.
+
 ### Previews
 
 `themes.preview(structure, theme)`: the colors a theme gives at most `config.themes.preview.maxElements` elements of the

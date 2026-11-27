@@ -293,6 +293,32 @@ describe('Scene', () => {
     expect(row('Protein')).toBeDefined();
   });
 
+  it('the "…" of a representation: Show legend, checked; off and on again, the corner shown too', async () => {
+    await open();
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    await settle();
+    const repr = nodeOf('representation');
+    const label = plugin.models.scene.get(repr.id)!.label;
+    const legend = async () => {
+      await click(button(rowOfNode(repr.id), `More for ${label}`));
+      return m!.el.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
+    };
+    const item = await legend();
+    expect(item.textContent).toContain('Show legend');
+    expect(item.getAttribute('aria-checked')).toBe('true');
+    await click(item);
+    expect(ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });
+    expect((await legend()).getAttribute('aria-checked')).toBe('false');
+    // every legend hidden by the person: showing this one shows the corner too
+    key(m!.el, 'Escape');
+    await plugin.commands.run('view.legends', { show: false });
+    await click(await legend());
+    await settle();
+    expect(ran.slice(-2).map((r) => r.id)).toEqual(['representation.set-legend', 'view.legends']);
+    expect(plugin.models.settings.group('layout').value).toMatchObject({ legends: true });
+    expect(plugin.models.lookMenu.hiddenLegends.value.has(repr.id)).toBe(false);
+  });
+
   it("F-SCENE-4: Search takes the toolbar's place; typing lists the matches; none says so", async () => {
     await open();
     await click(button(scene(), 'Search the scene'));

@@ -12,9 +12,12 @@
 // styles (`structure.apply-style.<id>`) and wiggle. The rows act on the menu's target (its values: the family's, which
 // the viewer gives when it opens the menu), else the current structures.
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandGroup } from '@molstar/ui/commands/types';
+import type { Cmd } from '../../commands/table.js';
+import { nodeOf, optional, Unchanged } from '../../models/scene-edit.js';
 import type { GeneratedCommands, GeneratedPrefix } from '../../commands/menu-generated.js';
 import { menuValues } from '../../commands/menu-values.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -40,12 +43,21 @@ export interface StructLookMenuModel {
   readonly preview: ReadonlyState<PresetPreview | undefined>;
   /** The legends of the themes the visible representations are colored by (plugin › Themes › Legends). */
   readonly legends: ReadonlyState<readonly ThemeLegend[]>;
+  /** The representations whose legend is hidden (`representation.set-legend`): the view's, never saved. */
+  readonly hiddenLegends: ReadonlyState<ReadonlySet<Ref>>;
 }
 
 declare module '../../commands/types.js' {
   interface StructModels {
     /** The look's menu: the preset previewed and the legends (plugin › Presets › Menu). */
     readonly lookMenu: StructLookMenuModel;
+  }
+}
+
+declare module '../../commands/table.js' {
+  interface StructCommandTable {
+    /** A representation's legend on the canvas: shown, hidden, or toggled (no `show`); the view's, no undo step. */
+    'representation.set-legend': Cmd<{ ref: Ref; show?: boolean }, { show: boolean }>;
   }
 }
 
@@ -259,14 +271,16 @@ export const LookMenu: StructFeature = {
   generated: LookGenerated,
   models(ctx) {
     const preview = new PresetPreviewModel(ctx, ctx.models.presets);
-    Previews.set(ctx.config, { preview });
+    const hidden = new State<ReadonlySet<Ref>>(new Set());
+    Previews.set(ctx.config, { preview, hidden });
     const lookMenu: StructLookMenuModel = {
       preview: preview.shown,
-      legends: themeLegends(ctx),
+      legends: themeLegends(ctx, hidden),
+      hiddenLegends: hidden.asReadonly,
     };
     return { lookMenu };
   },
-  commands: (ctx) => styleCommands(ctx),
+  commands: (ctx) => [...styleCommands(ctx), legendCommand(ctx)],
   init(ctx) {
     const parts = Previews.get(ctx.config)!;
     // the uncertainty wiggle's levels (v5's), compiled by the layers: a pure function, the same for every plugin
@@ -291,7 +305,34 @@ export const LookMenu: StructFeature = {
 };
 
 /** Each plugin's menu parts, by its composed config. */
-const Previews = new WeakMap<object, { preview: PresetPreviewModel }>();
+const Previews = new WeakMap<object, { preview: PresetPreviewModel; hidden: State<ReadonlySet<Ref>> }>();
+
+/**
+ * `representation.set-legend` (plugin › Themes › Legends): a representation's legend shown or hidden on the canvas, the
+ * view's (effect `view`: no undo step, never saved; Scene's row menu "Show legend").
+ */
+function legendCommand(ctx: StructFeatureContext): StructCommand<{ ref: Ref; show?: boolean }, { show: boolean }> {
+  return {
+    id: 'representation.set-legend',
+    title: 'Show legend',
+    category: 'Representation',
+    effect: 'view',
+    safe: true,
+    params: () => ({ ref: PD.Text(''), show: optional(PD.Boolean(true)) }),
+    async run(args) {
+      nodeOf(ctx.models.scene, args.ref, ['representation'], 'representation');
+      const hidden = Previews.get(ctx.config)!.hidden;
+      const show = args.show ?? hidden.value.has(args.ref);
+      if (show !== hidden.value.has(args.ref))
+        return { ...Unchanged(`The legend is ${show ? 'shown' : 'hidden'} already`), data: { show } };
+      const next = new Set(hidden.value);
+      if (show) next.delete(args.ref);
+      else next.add(args.ref);
+      hidden.set(next);
+      return { changed: true, data: { show }, message: show ? 'Legend shown' : 'Legend hidden' };
+    },
+  };
+}
 
 /** @internal A plugin's preset preview (its overlay's ports a test replaces), by its composed config. */
 export function presetPreviewOf(config: object): PresetPreviewModel | undefined {

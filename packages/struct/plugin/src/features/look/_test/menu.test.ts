@@ -381,6 +381,27 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     expect(labels).toEqual(expect.arrayContaining(['Alpha helix', 'Three ten helix', 'Beta strand', 'DNA', 'Other']));
     expect(labels.some((l) => /[a-z][A-Z]/.test(l))).toBe(false);
   });
+
+  it("representation.set-legend hides, shows and toggles one representation's legend: the view's, no step", async () => {
+    await p.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    const legends = () => p.models.lookMenu.legends.value;
+    expect(legends().map((l) => l.theme)).toEqual(['element-symbol']);
+    const steps = p.models.history.steps.value.length;
+    const r = await p.run<{ show: boolean }>('representation.set-legend', { ref: one.cartoon, show: false });
+    expect(r.data).toEqual({ show: false });
+    expect(legends()).toEqual([]);
+    expect(p.models.lookMenu.hiddenLegends.value.has(one.cartoon)).toBe(true);
+    expect((await p.run('representation.set-legend', { ref: one.cartoon, show: false })).changed).toBe(false);
+    // toggled (no `show`): shown again
+    expect((await p.run<{ show: boolean }>('representation.set-legend', { ref: one.cartoon })).data).toEqual({
+      show: true,
+    });
+    expect(legends().map((l) => l.theme)).toEqual(['element-symbol']);
+    expect(p.models.history.steps.value.length).toBe(steps);
+    expect(p.command('representation.set-legend')?.effect).toBe('view');
+    // a representation's only: a component is refused
+    await expect(p.run('representation.set-legend', { ref: one.polymer, show: false })).rejects.toThrow();
+  });
 });
 
 /** A stand-in canvas: what the overlay adds and takes away. */

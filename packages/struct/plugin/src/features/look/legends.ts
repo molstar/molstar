@@ -7,7 +7,7 @@
 // The legends of the themes in use (plugin › Themes › Legends): each color theme a visible representation of a
 // structure is colored by, once per theme and params, with its legend over what those representations draw (the
 // theme's table cut to it, or its gradient). What the viewer draws in the stage's corner; computed on read, again after
-// the engine's data changed.
+// the engine's data changed or a representation's legend was shown or hidden (`representation.set-legend`).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { hashMurmur32o } from '@molstar/core/data/util/hash-functions';
@@ -23,7 +23,7 @@ export interface ThemeLegend {
   readonly theme: string;
   readonly label: string;
   readonly structures: readonly Ref[];
-  /** The representations colored by it. */
+  /** The representations colored by it whose legend shows (`representation.set-legend`). */
   readonly representations: readonly Ref[];
   /** Its entries over what those representations draw (`ThemeInfo.legend` with `drawn`). */
   readonly legend: Legend;
@@ -39,10 +39,11 @@ function shown(scene: StructSceneModel, ref: Ref): boolean {
 }
 
 /**
- * The legends of the themes in use now, in the order first met (structures, then their representations). A legend with
- * no entries is none.
+ * The legends of the themes in use now, in the order first met (structures, then their representations); a
+ * representation in `hidden` (its legend hidden by `representation.set-legend`) adds nothing. A legend with no entries
+ * is none.
  */
-export function legendsNow(ctx: StructFeatureContext): ThemeLegend[] {
+export function legendsNow(ctx: StructFeatureContext, hidden: ReadonlySet<Ref> = new Set()): ThemeLegend[] {
   const scene = ctx.models.scene;
   const cells = ctx.engine.state.data.cells;
   const out = new Map<string, { theme: string; params: object; structures: Ref[]; representations: Ref[] }>();
@@ -50,7 +51,7 @@ export function legendsNow(ctx: StructFeatureContext): ThemeLegend[] {
     if (root.kind !== 'structure') continue;
     for (const c of scene.children(root.id, 'components').value) {
       for (const r of scene.children(c.id).value) {
-        if (r.kind !== 'representation' || !shown(scene, r.id)) continue;
+        if (r.kind !== 'representation' || hidden.has(r.id) || !shown(scene, r.id)) continue;
         const theme = (cells.get(r.id)?.transform.params as { colorTheme?: { name: string; params: object } })
           ?.colorTheme;
         if (!theme || Quiet.has(theme.name)) continue;
@@ -85,7 +86,10 @@ export function legendsNow(ctx: StructFeatureContext): ThemeLegend[] {
   return list;
 }
 
-/** `legendsNow`, again after each change of the engine's data. */
-export function themeLegends(ctx: StructFeatureContext): ReadonlyState<readonly ThemeLegend[]> {
-  return derive(ctx.engineData, () => legendsNow(ctx));
+/** `legendsNow`, again after each change of the engine's data or of the hidden legends. */
+export function themeLegends(
+  ctx: StructFeatureContext,
+  hidden: ReadonlyState<ReadonlySet<Ref>>,
+): ReadonlyState<readonly ThemeLegend[]> {
+  return derive([ctx.engineData, hidden], (_, h) => legendsNow(ctx, h));
 }

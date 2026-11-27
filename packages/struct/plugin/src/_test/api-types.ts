@@ -107,6 +107,12 @@ export async function probes(plugin: StructPlugin) {
   const themes = await plugin.api.look.loadThemes();
   if (themes.ok) void themes.value?.themes.toFixed(0);
   void plugin.models.lookMenu.preview.value?.components[0].types;
+  // a representation's legend on the canvas (plugin › Themes › Legends): by ref, shown or toggled
+  const legend = await plugin.api.representation.setLegend({ ref: 'r', show: false });
+  if (legend.ok) void legend.value?.show.valueOf();
+  // @ts-expect-error: `representation.set-legend` names its representation by `ref`
+  await plugin.api.representation.setLegend({ target: 'polymer' });
+  void plugin.models.lookMenu.hiddenLegends.value.has('r');
   // @ts-expect-error: the plugin holds no menu scope: the menu's values carry the target
   plugin.models.lookMenu.scope.set('@s');
   // @ts-expect-error: `look.set` takes values by the look's names

@@ -376,7 +376,9 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   Remove; a component: Focus, Select, Add representation › (the types a representation's definition lists, read once:
   `representation.set`), Set coloring › (the themes that apply: `representation.color-by`), Include, Subtract, Intersect
   the selection (`component.modify`), Rename (a field over its row, Enter runs `component.rename`), Remove; a
-  representation: Select, Remove (its params: the inspector's full form); an entity, chain or residue: Focus, Add to the
+  representation: Select, Clip this…, Show legend (an on-off row, ui's `toggle`: checked while its legend is not hidden;
+  `representation.set-legend`, the view's, no undo step; shown again while the person hid every legend, `view.legends`
+  shows the corner too), Remove (its params: the inspector's full form); an entity, chain or residue: Focus, Add to the
   focus (while something is focused: `focus.set` with `add`, v5's shift-click), Select; a volume: Add representation ›,
   Move…, Clip this…, Remove; a volume representation: Remove; a structure's Density: Stream density, Stop streaming or
   Retry (Volume); a particle list: Add representation ›, Focus, Move…, Remove; a particle representation: Remove
