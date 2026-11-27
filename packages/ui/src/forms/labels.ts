@@ -39,6 +39,8 @@ const Initialisms = new Set([
   'lod',
   'rmsd',
   'sasa',
+  'dna',
+  'rna',
   '2d',
   '3d',
 ]);

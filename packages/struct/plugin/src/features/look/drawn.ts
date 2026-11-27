@@ -6,11 +6,14 @@
 
 // A theme's legend over what is drawn (plugin › Themes › Legends): a table by element lists the elements of the drawn
 // data, a table by chain its chains; the other themes keep their table. The one source of a legend's entries: the
-// canvas corner and every theme help read it through `ThemeInfo.legend`.
+// canvas corner and every theme help read it through `ThemeInfo.legend`. Its entries in the theme's own words: a color
+// map's param labels as every form shows them (ui's `nameToLabel`: "Alpha helix", not `alphaHelix`).
 
 import { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { nameToLabel } from '@molstar/ui/forms/labels';
 import type { Legend } from './themes.js';
 
 /** The common elements first in a legend by element (then the table's own order). */
@@ -108,4 +111,28 @@ export function drawnLegend(
     items.sort((a, b) => rank(a.label) - rank(b.label));
   }
   return { ...legend, items };
+}
+
+/**
+ * The theme's words for its table's keys: a color map's params (`colors.custom` of secondary structure, molecule type),
+ * each its label or its key in words as the params form shows it (`nameToLabel`). Keys in capitals (elements, residues) stay.
+ */
+export function themeLabels(params: PD.Params): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  const walk = (ps: PD.Params, depth: number) => {
+    if (depth > 3) return;
+    for (const [k, p] of Object.entries(ps)) {
+      if (p.type === 'color') {
+        if (/[a-z]/.test(k) && !out.has(k)) out.set(k, p.label || nameToLabel(k));
+      } else if (p.type === 'group') walk(p.params, depth + 1);
+      else if (p.type === 'mapped') {
+        for (const [name] of p.select.options) {
+          const inner = p.map(name as string);
+          if (inner.type === 'group') walk(inner.params, depth + 1);
+        }
+      }
+    }
+  };
+  walk(params, 0);
+  return out;
 }

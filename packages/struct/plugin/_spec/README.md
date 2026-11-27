@@ -2921,7 +2921,10 @@ element (`element-symbol`) lists the elements of that data (once per structure),
 H), then the table's order; a table by chain (`chain-id`) its chains, keyed as the theme keys them (`auth` or `label`;
 an entry naming several, a palette wrapped, keeps those drawn); other tables and gradients as the theme gives them. Why
 one source: a cut made where one view aggregated (the corner) was missed by the next view that read the theme (the help
-listed the periodic table again); a legend says what is drawn, never the periodic table.
+listed the periodic table again); a legend says what is drawn, never the periodic table. A table's entries are in the
+theme's words: a key of the theme's color map params (secondary structure's `alphaHelix`, molecule type's `water`) reads
+as its param's label, else as every form names it (ui's `nameToLabel`: "Alpha helix", "DNA"); keys in capitals
+(elements, residues) stay. Why: a legend speaks as the form that edits those colors.
 
 ### Previews
 

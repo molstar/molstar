@@ -24,7 +24,7 @@ import type { StructSceneModel } from '../../models/scene.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { Target } from '../component/target.js';
-import { cutsToDrawn, drawnLegend } from './drawn.js';
+import { cutsToDrawn, drawnLegend, themeLabels } from './drawn.js';
 import { LazyThemes, type LookRegistry } from './lazy.js';
 import { readColor, structuresOf } from './targets.js';
 
@@ -109,13 +109,14 @@ export function withPalette(definition: PD.Params, params: Record<string, unknow
   return { ...params, palette: value };
 }
 
-function legendOf(theme: ColorTheme<PD.Params>): Legend | undefined {
+/** The engine's legend as the plugin's: a table's labels in the theme's words (`themeLabels`). */
+function legendOf(theme: ColorTheme<PD.Params>, labels: ReadonlyMap<string, string>): Legend | undefined {
   const l = theme.legend;
   if (!l) return undefined;
   if (l.kind === 'table-legend') {
     return {
       kind: 'categorical',
-      items: l.table.filter(Boolean).map(([label, color]) => ({ label, color })),
+      items: l.table.filter(Boolean).map(([label, color]) => ({ label: labels.get(label) ?? label, color })),
     };
   }
   const colors = l.colors.map((c) => (Array.isArray(c) ? c[0] : c));
@@ -239,7 +240,7 @@ export class StructThemesModel {
         const d = data(t);
         if (!d.structure) return undefined;
         const theme = this.registry.create(name, d, values ?? {}) as ColorTheme<PD.Params>;
-        const legend = legendOf(theme);
+        const legend = legendOf(theme, themeLabels(provider.getParams(d)));
         if (!legend || !cutsToDrawn(name)) return legend;
         return drawnLegend(name, legend, theme.props as Record<string, unknown>, this.drawnData(t));
       },

@@ -351,17 +351,18 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     const tqn = await load1cbs(p.engine, '1tqn', hemeCif());
     await p.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
     const legends = () => p.models.lookMenu.legends.value;
-    const labels = (theme: string) => legends().find((l) => l.theme === theme)?.legend.items.map((i) => i.label);
+    const labels = (theme: string) =>
+      legends()
+        .find((l) => l.theme === theme)
+        ?.legend.items.map((i) => i.label);
     const info = (theme: string) => p.models.themes.catalog.value.find((t) => t.name === theme)!;
     await p.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
     expect(labels('element-symbol')).toEqual(['C', 'N', 'O', 'S', 'FE']);
-    expect(info('element-symbol').legend({ structures: [tqn.structure] })!.items.map((i) => i.label)).toEqual([
-      'C',
-      'N',
-      'O',
-      'S',
-      'FE',
-    ]);
+    expect(
+      info('element-symbol')
+        .legend({ structures: [tqn.structure] })!
+        .items.map((i) => i.label),
+    ).toEqual(['C', 'N', 'O', 'S', 'FE']);
     await p.run('representation.color-by', { target: 'all', theme: 'chain-id' });
     expect(labels('chain-id')).toEqual(['A', 'B']);
     // the polymer alone by chain: its chain only, the corner and the theme over its representation alike
@@ -372,6 +373,13 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     expect(info('chain-id').legend({ structures: [tqn.structure], drawn: chain.representations })).toEqual(
       chain.legend,
     );
+  });
+
+  it("secondary structure's legend in the theme's words, not its keys", async () => {
+    await p.run('representation.color-by', { target: 'all', theme: 'secondary-structure' });
+    const labels = p.models.lookMenu.legends.value[0].legend.items.map((i) => i.label);
+    expect(labels).toEqual(expect.arrayContaining(['Alpha helix', 'Three ten helix', 'Beta strand', 'DNA', 'Other']));
+    expect(labels.some((l) => /[a-z][A-Z]/.test(l))).toBe(false);
   });
 });
 
