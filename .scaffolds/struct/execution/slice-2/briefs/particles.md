@@ -56,8 +56,8 @@ plugin's particles feature (for a missing argument), their tests and specs, `Moc
 - Hot files never staged: the lockfile, manifests, configs, the work folder, `.v6/`, `packages/struct/TODO.md`.
 - Never `git stash`. No network. No browser pane. Leave nothing running.
 
-**Checks**: as EXPORT's brief (`briefs/export.md` › Checks), plus your own test files by path. Run `pnpm check:layout`
-alone at the end.
+**Checks**: as EXPORT's brief (`briefs/export.md` › Checks), plus your own test files by path. Run `pnpm check:layout --filter struct-viewer-particles`
+(your stories only; the full run is the orchestrator's at the merge), never beside a test run.
 
 **Stop when** the checks are green, or the same check failed twice after a fix, or a step is refused by the permission
 system.
