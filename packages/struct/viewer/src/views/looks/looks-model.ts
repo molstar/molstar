@@ -6,7 +6,8 @@
 
 // The looks' models, with no DOM (viewer › Looks): the theme picker's tiles (every theme of the engine, v5's list, by
 // category, "Applies to some" last, element symbol with its carbon colors as tiles of their own, each painted from the
-// colors it gives this structure, `themes.preview`, filling in as they come), the palettes painted from their colors, and a legend as `@molstar/ui`'s `Legend` draws it.
+// colors it gives this structure, `themes.preview`, filling in as they come), the palettes painted from their colors,
+// and a legend as `@molstar/ui`'s `Legend` draws it.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -226,7 +227,10 @@ export const Palettes: readonly { readonly id: 'default' | 'standard' | 'colorbl
   { id: 'colorblind', label: 'Colorblind safe' },
 ];
 
-/** A palette's colors as a tile paints them: `standard` is each theme's own, painted as the chain theme's (the same list). */
+/**
+ * A palette's colors as a tile paints them: `standard` is each theme's own, painted as the chain theme's (the same
+ * list).
+ */
 export function paletteTile(palette: PaletteValue): string[] {
   const colors = paletteColors(palette === 'standard' ? 'default' : palette) ?? [];
   return colors.slice(0, TileStops).map((c) => hex(c));
