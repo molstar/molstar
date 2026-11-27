@@ -26,6 +26,7 @@ import {
   type SelectionOp,
   StructSelectionModel,
 } from '../../selection/model.js';
+import { LevelWords } from '../../selection/kind-words.js';
 import { nodeData, nodeOfPick } from '../../selection/node-parts.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
@@ -343,24 +344,11 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     return counted(count, true, `Restored ${model().summary.value.label}`);
   };
 
-  /** Each node's whole part (Select all), or what it lacks (Invert), with the kinds' chunk. */
+  /** Each node's whole part (Select all), or what it lacks (Invert), with the kinds' chunk (kinds › nodesBy). */
   const nodesBy = async (
     nodes: ReadonlyMap<Ref, NodeSelected>,
     f: (whole: Loci, n: NodeSelected, k: KindAdapter) => Loci,
-  ) => {
-    const kinds = (await loadKinds()).KindAdapters;
-    const out = new Map<Ref, NodeSelected>();
-    for (const [ref, n] of nodes) {
-      const data = nodeData(ctx.engine, ref, n.kind);
-      if (data === undefined) continue;
-      const k = kinds[n.kind];
-      const loci = f(k.whole(data), n, k);
-      if (k.isEmpty(loci)) continue;
-      const c = k.count(loci);
-      out.set(ref, { kind: n.kind, loci, count: c.count, words: c.words });
-    }
-    return { out };
-  };
+  ) => ({ out: (await loadKinds()).nodesBy(nodes, (ref, kind) => nodeData(ctx.engine, ref, kind), f) });
   const wholeNodes = async (nodes: ReadonlyMap<Ref, NodeSelected>) => (await nodesBy(nodes, (whole) => whole)).out;
   const noHistory = () =>
     model().previous.value.length
@@ -433,13 +421,9 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  const needsSelection = () =>
-    model().hasAtoms
-      ? true
-      : model().isEmpty
-        ? ({ message: 'Select something first', code: 'struct.selection.empty' } as const)
-        : // a volume's or a shape's part only: Around and Expand read atoms (plugin › Selection › A selection of any kind)
-          ({ message: 'Select atoms first', code: 'struct.selection.empty' } as const);
+  /** Something of any kind selected: Expand to and Around read every part (plugin › Selection › A selection of any kind). */
+  const needsAny = () =>
+    model().isEmpty ? ({ message: 'Select something first', code: 'struct.selection.empty' } as const) : true;
 
   const around: StructCommand<{ radius?: number; wholeResidues?: boolean }, { count: number }> = {
     id: 'selection.around',
@@ -448,7 +432,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Selection',
     effect: 'view',
     safe: true,
-    when: needsSelection,
+    when: needsAny,
     params: () => ({
       radius: optional(PD.Numeric(ctx.config.selection.aroundRadius, { min: 0, max: 100, step: 0.5 })),
       wholeResidues: optional(PD.Boolean(true)),
@@ -456,9 +440,22 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args) {
       const radius = args.radius ?? ctx.config.selection.aroundRadius;
       const next = new Map<Ref, StructureElement.Loci>();
-      for (const [ref, loci] of model().parts.value) {
-        const out = StructureElement.Loci.extendToRadius(loci, radius);
-        next.set(ref, args.wholeResidues === false ? out : StructureElement.Loci.extendToWholeResidues(out));
+      const whole = (l: StructureElement.Loci) =>
+        args.wholeResidues === false ? l : StructureElement.Loci.extendToWholeResidues(l);
+      for (const [ref, loci] of model().parts.value)
+        next.set(ref, whole(StructureElement.Loci.extendToRadius(loci, radius)));
+      // a node's part: the atoms of every structure in scope within `radius` of its bounding sphere; the part kept
+      // the part's search a chunk of its own (`around.ts`): a session that never runs Around from a part never loads it
+      const nodes = model().nodes.value;
+      const { atomsNear, spheresOf } = nodes.size ? await import('../../selection/around.js') : ({} as never);
+      const spheres = nodes.size ? spheresOf(nodes.values()) : [];
+      if (spheres.length) {
+        for (const [ref, all] of targets.resolveLoci({ select: { all: true } }).loci) {
+          const near = atomsNear(all.structure, spheres, radius);
+          if (StructureElement.Loci.isEmpty(near)) continue;
+          const had = next.get(ref);
+          next.set(ref, had ? StructureElement.Loci.union(had, whole(near)) : whole(near));
+        }
       }
       const count = model().replace(next);
       return counted(count, true, `Selected within ${radius} Å`);
@@ -467,22 +464,37 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const expand: StructCommand<{ by?: Granularity }, { count: number }> = {
     id: 'selection.expand',
-    needs: ['loaded-structure'],
+    needs: ['loaded'],
     title: 'Expand selection',
     category: 'Selection',
     effect: 'view',
     safe: true,
-    when: needsSelection,
+    when: needsAny,
     params: () => ({ by: granularityParam() }),
+    // a level of atoms over other kinds only: refused with why (a node's whole is Structure's)
+    check: (args) =>
+      model().hasAtoms || (args.by ?? 'residue') === 'structure'
+        ? undefined
+        : {
+            message: `No ${LevelWords[(args.by as Granularity | undefined) ?? 'residue'][1]} in ${model().summary.value.others}: Structure makes each whole`,
+            code: 'struct.selection.bad-level',
+            field: 'by',
+          },
     async run(args) {
       const by = args.by ?? 'residue';
       const before = model().parts.value;
       const next = new Map<Ref, StructureElement.Loci>();
       for (const [ref, loci] of before) next.set(ref, applyGranularity(loci, by));
-      if (sameParts(before, next))
-        return { ...Unchanged(`Already whole ${by}s`), data: { count: model().summary.value.count.atoms } };
-      const count = model().replace(next);
-      return counted(count, true, `Expanded to whole ${by}s`);
+      // Structure: a node's part its whole node (a whole volume, shape, list); the other levels are atoms'
+      const nodes = by === 'structure' && model().nodes.value.size ? await wholeNodes(model().nodes.value) : undefined;
+      const sameNodes = !nodes || [...nodes].every(([ref, n]) => model().nodes.value.get(ref)?.words === n.words);
+      if (sameParts(before, next) && sameNodes)
+        return {
+          ...Unchanged(`Already whole ${LevelWords[by][1]}`),
+          data: { count: model().summary.value.count.atoms },
+        };
+      const count = model().replace(next, nodes);
+      return counted(count, true, `Expanded to whole ${LevelWords[by][1]}`);
     },
   };
 
@@ -525,8 +537,10 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       // choosing a level turns Select on (F-SEL-2)
       const level = model().setLevel(args.kind ?? 'structure', args.level);
       const mode = model().setMode('select');
-      if (!level && !mode) return Unchanged(`Already picking by ${args.level}`);
-      return { changed: true, message: `Picking by ${args.level}` };
+      // the level's words (the level menu's), never its id
+      const words = args.level in LevelWords ? LevelWords[args.level as Granularity][0] : args.level.replace('-', ' ');
+      if (!level && !mode) return Unchanged(`Already picking by ${words}`);
+      return { changed: true, message: `Picking by ${words}` };
     },
   };
 

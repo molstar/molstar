@@ -16,6 +16,8 @@ import type { LayerItem, LayerListModel } from '@molstar/ui/components/layer-row
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import {
   type Granularity,
+  LevelWords,
+  noAtomsReason,
   type Ref,
   sceneDisplayLabels,
   type StructPlugin,
@@ -231,9 +233,10 @@ export class SelectionPanelModel {
     const empty = derive(selection.summary, (s) => s.empty);
     // the sections that read atoms: greyed with why when the selection holds only other kinds
     const noAtoms = derive(selection.summary, (s) =>
-      s.empty ? Empty : s.atoms ? undefined : `Select atoms first: ${s.others} are not atoms`,
+      s.empty ? Empty : s.atoms ? undefined : noAtomsReason(s.others!),
     );
-    this.needsSelection = noAtoms;
+    // Expand to and Around read every part: greyed only with nothing selected
+    this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
     this.#superposeReference = options.superposeReference;
     const has = (id: string) => plugin.commands.get(id) !== undefined;
     const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
@@ -413,9 +416,14 @@ export class SelectionPanelModel {
    * Around open their choices. Select all and Invert run with nothing selected; the others are greyed with the reason.
    */
   actions(): ContextMenuItem[] {
-    // Expand to and Around read atoms
-    const why = this.needsSelection.value;
-    const off = why ? { disabled: why } : {};
+    // Expand to and Around read every part (plugin › Selection › A selection of any kind); Expand's levels but
+    // Structure are atoms': over other kinds only they say why
+    const summary = this.#host.plugin.models.selection.summary.value;
+    const off = summary.empty ? { disabled: Empty } : {};
+    const atomsOnly = (by: Granularity) =>
+      by !== 'structure' && !summary.empty && !summary.atoms
+        ? { disabled: `No ${LevelWords[by][1]} in ${summary.others}: Whole structures makes each whole` }
+        : {};
     const run =
       (id: string, args: object = {}) =>
       () =>
@@ -438,6 +446,7 @@ export class SelectionPanelModel {
         ).map(([by, words]) => ({
           id: by,
           label: `Whole ${words}`,
+          ...atomsOnly(by),
           run: run('selection.expand', { by }),
         })),
         run() {},

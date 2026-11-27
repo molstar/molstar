@@ -11,6 +11,13 @@
 // box shape, a list of 12 picks (named apart from the particle suites the routine runs exclude).
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Sphere3D } from '@molstar/core/math/geometry';
+import { Shape as ShapeData, ShapeGroup } from '@molstar/model/model/shape';
+import { atomsNear } from '../around.js';
+import { loadKinds } from '../model.js';
+import { Loci } from '@molstar/model/model/loci';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { ButtonsType } from '@molstar/core/util/input/input-observer';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
@@ -274,12 +281,94 @@ describe('several kinds at once; what reads them', () => {
     expect(summary().kinds).toEqual(['volume']);
     const refused = await p.commands.run('representation.color', { target: 'selection', color: 0xf28e2b });
     expect(refused).toMatchObject({ ok: false });
-    expect(refused.message).toBe('Select atoms first: 1 volume cell are not atoms');
-    const around = await p.commands.run('selection.around', {});
-    expect(around).toMatchObject({ ok: false, message: 'Select atoms first' });
+    expect(refused.message).toBe('Select atoms first (the selection is 1 volume cell)');
+
     // a named selection is atoms: Save as… says so
     const saved = await p.commands.run('selection.save-named', { name: 'cells' });
-    expect(saved).toMatchObject({ ok: false, message: 'Select atoms first: 1 volume cell are not atoms' });
+    expect(saved).toMatchObject({ ok: false, message: 'Select atoms first (the selection is 1 volume cell)' });
+  });
+
+  it('Around from cells only: the atoms within N Å of the cells’ sphere, the cells kept; Expand to Structure makes the volume whole, its other levels refused with why', async () => {
+    const structure = await load1cbs();
+    const { node } = await loadMap();
+    await run('selection.set', { part: { node, cells: [[0, 728]] } });
+    const sphere = Loci.getBoundingSphere(p.models.selection.nodes.value.get(node)!.loci)!;
+    const atoms = await run<{ count: number }>('selection.around', { radius: 8, wholeResidues: false });
+    expect(atoms.count).toBeGreaterThan(0);
+    expect(summary().kinds).toEqual(['structure', 'volume']);
+    // every atom within the sphere grown by the radius
+    const loci = p.models.selection.lociOf(structure)!;
+    const pos = Vec3();
+    StructureElement.Loci.forEachLocation(loci, (l) => {
+      StructureElement.Location.position(pos, l);
+      expect(Vec3.distance(pos, sphere.center)).toBeLessThanOrEqual(sphere.radius + 8 + 1e-3);
+    });
+    await run('selection.set', { part: { node, cells: [[0, 3]] } });
+    const refused = await p.commands.run('selection.expand', { by: 'residue' });
+    expect(refused).toMatchObject({ ok: false, field: 'by', detail: { code: 'struct.selection.bad-level' } });
+    expect(refused.message).toBe('No residues in 4 volume cells: Structure makes each whole');
+    await run('selection.expand', { by: 'structure' });
+    expect(summary().label).toBe('1 volume');
+  });
+
+  it('Hide over cells only is refused with why (it reads atoms; a volume hides from its node), the cells kept', async () => {
+    await load1cbs();
+    const { node } = await loadMap();
+    await run('selection.set', { part: { node, cells: [[0, 3]] } });
+    const hide = await p.commands.run('representation.hide', { target: 'selection' });
+    expect(hide).toMatchObject({ ok: false, message: 'Select atoms first (the selection is 4 volume cells)' });
+    expect(summary().label).toBe('4 volume cells');
+  });
+
+  it('why a structure reader has nothing, in words with no verb on the count: one item, many, several kinds', async () => {
+    const { node } = await loadMap();
+    const box = await loadBox();
+    const noAtoms = () => p.models.selection.noAtoms();
+    await run('selection.set', { part: { node, cells: [0] } });
+    expect(noAtoms()).toBe('Select atoms first (the selection is 1 volume cell)');
+    await run('selection.set', { part: { node, cells: [[0, 13]] } });
+    expect(noAtoms()).toBe('Select atoms first (the selection is 14 volume cells)');
+    await run('selection.add', { part: { node: box }, level: 'whole-shape' });
+    expect(noAtoms()).toBe('Select atoms first (the selection is 14 volume cells · 1 shape)');
+  });
+
+  it('a level in words, never its id plus an “s”: Expand to entities, picking by chain in every instance', async () => {
+    await load1cbs();
+    await run('selection.set', { target: 'A:12' });
+    expect((await p.commands.run('selection.expand', { by: 'entity' })).message).toBe('Expanded to whole entities');
+    expect((await p.commands.run('selection.expand', { by: 'entity' })).message).toBe('Already whole entities');
+    const picking = await p.commands.run('selection.set-granularity', { level: 'chain-instances' });
+    expect(picking.message).toBe('Picking by chain in every instance');
+    await run('selection.set-granularity', { level: 'residue' });
+  });
+
+  it('Around: an empty part (its sphere radius 0 at the origin) adds nothing; a sphere over a whole structure takes it whole, no atom searched', async () => {
+    const structure = await load1cbs();
+    const node = await loadBox();
+    const data = p.models.scene.structureData(structure)!;
+    // a shape whose group bounds nothing: the engine gives a zero sphere at the origin
+    const empty = ShapeData.create(
+      'empty',
+      {},
+      {} as never,
+      () => 0 as never,
+      () => 1,
+      () => '',
+      1,
+      [Mat4.identity()],
+    );
+    (empty as { getGroupBoundingSphere?: unknown }).getGroupBoundingSphere = (_: unknown, out?: Sphere3D) =>
+      Sphere3D.copy(out ?? Sphere3D(), Sphere3D.zero());
+    const part = ShapeGroup.Loci(empty, [{ ids: OrderedSet.ofSingleton(0), instance: 0 }]);
+    p.models.selection.applyNode('set', node, part, (await loadKinds()).KindAdapters, 'shape');
+    const r = await run<{ count: number }>('selection.around', { radius: 100 });
+    expect(r.count).toBe(0);
+    expect(p.models.selection.lociOf(structure)).toBeUndefined();
+    // a sphere over the whole structure: every atom, by whole units (no per-atom search)
+    const counts = { searched: 0 };
+    const all = atomsNear(data, [Sphere3D.expand(Sphere3D(), data.boundary.sphere, 1)], 0, counts);
+    expect(StructureElement.Loci.size(all)).toBe(data.elementCount);
+    expect(counts.searched).toBe(0);
   });
 
   it('Invert and Select all over atoms and cells: one history entry each; Restore brings the selection before back', async () => {

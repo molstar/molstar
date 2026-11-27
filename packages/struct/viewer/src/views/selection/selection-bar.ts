@@ -11,7 +11,13 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { StageTool } from '@molstar/ui/stage/stage';
-import type { StructPlugin, StructResult, Target, TargetInput } from '@molstar/struct-plugin';
+import {
+  noAtomsReason,
+  type StructPlugin,
+  type StructResult,
+  type Target,
+  type TargetInput,
+} from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { LayerColors, ShowTypes } from './selection-words.js';
 import { hexOf as hex } from '../volume/volume-words.js';
@@ -41,6 +47,12 @@ export class SelectionBarModel {
   readonly state: ReadonlyState<BarState>;
   /** The tool on, as its chip says it (plugin › Tools › Tool mode): name, what to click, what it has so far. */
   readonly tool: ReadonlyState<StageTool | undefined>;
+  /**
+   * Color, Show as and Hide read atoms (plugin › Selection › A selection of any kind, Consumers): greyed with why over
+   * other kinds only (`disabled`), saying what they act on beside other kinds (`uses`: "the 1 residue; leaves 14 volume
+   * cells as is").
+   */
+  readonly atoms: ReadonlyState<{ readonly disabled?: string; readonly uses?: string }>;
 
   constructor(host: SelectionBarHost) {
     this.#host = host;
@@ -73,6 +85,13 @@ export class SelectionBarModel {
     );
     this.state = derive([summary, this.#restore], (v, restore) =>
       !v.empty ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
+    );
+    this.atoms = derive(summary, (v) =>
+      v.empty || (v.atoms && !v.others)
+        ? {}
+        : !v.atoms
+          ? { disabled: noAtomsReason(v.others!) }
+          : { uses: `the ${v.atoms}; leaves ${v.others} as is` },
     );
     this.tool = derive(plugin.models.tool, (t) =>
       t

@@ -18,6 +18,7 @@ import { Loci } from '@molstar/model/model/loci';
 import { Particle, type ParticleList } from '@molstar/model/model/particles/particle-list';
 import { Shape, ShapeGroup } from '@molstar/model/model/shape';
 import { Volume } from '@molstar/model/model/volume/volume';
+import type { NodeSelected } from './model.js';
 import type { IndexRanges, NodeKind, NodeLevel, NodePart } from './types.js';
 
 /**
@@ -436,3 +437,22 @@ export const KindAdapters: Readonly<Record<NodeKind, KindAdapter>> = {
   shape: ShapeAdapter,
   particles: ParticlesAdapter,
 };
+
+/** Each node's part by `f` from its whole (Select all, Invert), dropping the empty ones; `data` reads a node's data. */
+export function nodesBy<R>(
+  nodes: ReadonlyMap<R, NodeSelected>,
+  data: (ref: R, kind: NodeKind) => unknown,
+  f: (whole: Loci, n: NodeSelected, k: KindAdapter) => Loci,
+): Map<R, NodeSelected> {
+  const out = new Map<R, NodeSelected>();
+  for (const [ref, n] of nodes) {
+    const d = data(ref, n.kind);
+    if (d === undefined) continue;
+    const k = KindAdapters[n.kind];
+    const loci = f(k.whole(d), n, k);
+    if (k.isEmpty(loci)) continue;
+    const c = k.count(loci);
+    out.set(ref, { kind: n.kind, loci, count: c.count, words: c.words });
+  }
+  return out;
+}

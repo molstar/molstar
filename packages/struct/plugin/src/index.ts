@@ -82,6 +82,7 @@ export type {
   SelectionSummary,
   StructSelectionModel,
 } from './selection/model.js';
+export { LevelWords, noAtomsReason } from './selection/kind-words.js';
 export type {
   Address,
   Counts,

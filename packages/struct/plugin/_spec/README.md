@@ -1425,8 +1425,10 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
   transparency layer); only layers at 1 (and a show's `clear`) count as hides. Show removes the hides at the target's
   place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
   step. One step each (a group of the layer commands: a lane run never runs another directly); a target that selects
-  nothing is `struct.target.not-found`. Why layers: hide then show restores the same look, a hide never splits a
-  component.
+  nothing is `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is
+  `struct.selection.empty` with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume
+  or a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why
+  layers: hide then show restores the same look, a hide never splits a component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.
@@ -1524,10 +1526,15 @@ a volume's or a shape's selected parts but kept only structures, so no action re
 - **The same rules as atoms'**: view state; `set` replaces the whole selection (atoms and every node); `clear`, the
   history and `previous`/`restore` cover every kind (an entry keeps both); a node removed drops its part and its history
   entries; `select.all` and `.invert` act within the kinds selected (a node's whole or its complement; atoms when atoms
-  are selected or nothing is); `.around` and `.expand` read atoms ("Select atoms first").
+  are selected or nothing is); `.around` and `.expand` read every part: Around adds the atoms of every structure in
+  scope within the radius of a node's part's bounding sphere (the part kept; `selection/around.ts`: a sphere that bounds
+  nothing, an empty part's, skipped; by unit, one the grown sphere misses skipped, one it covers taken whole, else the
+  unit's own lookup), Expand's `structure` makes a node's part its whole node, its atom levels over other kinds only
+  `struct.selection.bad-level` ("No residues in 4 volume cells: …"; a level in its words, never its id plus an "s":
+  `LevelWords`).
 - **The summary by kind**: `label` every kind ("2 residues · 14 volume cells · 1 shape"), `atoms` and `others` apart,
   `kinds`, `nodes`, `empty` (nothing of any kind). A structure reader over a selection of other kinds only is
-  `struct.selection.empty` saying why ("Select atoms first: 14 volume cells are not atoms", `noAtoms()`).
+  `struct.selection.empty` saying why ("Select atoms first (the selection is 14 volume cells)", `noAtoms()`).
 - **Who reads what**: Color, Show as, a component, Superpose, Move, Measure's atoms and the sequence band read atoms;
   `clipping.add`/`.representations` with the live selection place from every part (a node's part by its bounding sphere,
   through its node's representations), `camera.frame` and `focus.set` frame every part (focus draws surroundings of
