@@ -34,10 +34,12 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
    * each structure's own element-level query (the reader's `asQuery`, as a layer writes them).
    */
   const resolve = (input: TargetInput) => {
+    // the live parts read first: a selection of other kinds only says why (hide reads atoms: plugin › Selection › A
+    // selection of any kind; a volume hides from its node)
+    const q = targets.asQuery(targets.readInput(input));
     const r = targets.resolveLoci(input);
     const structures = [...r.loci].filter(([, l]) => !StructureElement.Loci.isEmpty(l)).map(([ref]) => ref);
     if (structures.length === 0) throw codedError('struct.target.not-found', 'The target selects nothing');
-    const q = targets.asQuery(targets.readInput(input));
     const place = (held: Target) => {
       // held compiled (a layer never needs the target reader) and as a one-part union
       const type = compile({ combine: 'union', of: [held.select] });

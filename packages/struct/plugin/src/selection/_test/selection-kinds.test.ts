@@ -307,6 +307,15 @@ describe('several kinds at once; what reads them', () => {
     expect(summary().label).toBe('1 volume');
   });
 
+  it('Hide over cells only is refused with why (it reads atoms; a volume hides from its node), the cells kept', async () => {
+    await load1cbs();
+    const { node } = await loadMap();
+    await run('selection.set', { part: { node, cells: [[0, 3]] } });
+    const hide = await p.commands.run('representation.hide', { target: 'selection' });
+    expect(hide).toMatchObject({ ok: false, message: 'Select atoms first: 4 volume cells are not atoms' });
+    expect(summary().label).toBe('4 volume cells');
+  });
+
   it('Invert and Select all over atoms and cells: one history entry each; Restore brings the selection before back', async () => {
     await load1cbs();
     const { node } = await loadMap();

@@ -1422,8 +1422,10 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
   transparency layer); only layers at 1 (and a show's `clear`) count as hides. Show removes the hides at the target's
   place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
   step. One step each (a group of the layer commands: a lane run never runs another directly); a target that selects
-  nothing is `struct.target.not-found`. Why layers: hide then show restores the same look, a hide never splits a
-  component.
+  nothing is `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is
+  `struct.selection.empty` with why ("Select atoms first: 4 volume cells are not atoms"): hide reads atoms, a volume or
+  a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why layers:
+  hide then show restores the same look, a hide never splits a component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.
