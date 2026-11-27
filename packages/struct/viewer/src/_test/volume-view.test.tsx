@@ -170,4 +170,31 @@ describe('scrubbing a level (viewer › Volume › Inspector)', () => {
     await settle();
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
   });
+
+  it("a map's level typed in its row: one step, the marker with it; read in the unit chosen", async () => {
+    const r = await plugin.api.data.loadVolume({ file: ccp4Map('blob.ccp4') }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    await open();
+    await until(() => row('Isosurface')?.textContent?.includes('1.50 σ'));
+    await click(row('Isosurface'));
+    await until(() => inspector().querySelector('[data-volume-level]'));
+    const level = () => inspector().querySelector<HTMLElement>('[data-volume-level]')!;
+    const field = () => level().querySelector<HTMLInputElement>('input[aria-label="Level"]')!;
+    const slider = () => inspector().querySelector<HTMLElement>('[role="slider"]')!;
+    const steps = plugin.models.history.steps.value.length;
+    field().focus();
+    field().value = '2';
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    flush();
+    await settle();
+    await until(() => slider().getAttribute('aria-valuenow') === '2');
+    expect(field().value).toBe('2');
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    // in map units: the field in them, σ in the row's description
+    inspector().querySelector<HTMLElement>('[role="radio"][aria-label="Absolute values"]')!.click();
+    flush();
+    expect(field().value).not.toBe('2');
+    expect(level().textContent).toContain('2.00 σ');
+  });
 });

@@ -406,10 +406,64 @@ export class DensityModel {
         const id = groupOf(c.name);
         const g = out.find((x) => x.id === id);
         if (g) (g.channels as StreamingChannel[]).push(c);
-        else out.push({ id, label: GroupWords[id] ?? c.label, stats: c.stats, channels: [c] });
+        else
+          out.push({
+            id,
+            label: GroupWords[id] ?? c.label,
+            stats: c.stats,
+            channels: [c],
+          });
       }
       return out;
     });
+  }
+
+  /** A channel's level in the map's units (dragged, else the stream's) and its values' statistics. */
+  #levelOf(name: string): ReadonlyState<{ value: number; stats: ValueStats } | undefined> {
+    return derive([this.state, this.#drag], (s, drag) => {
+      const c = s?.channels.find((x) => x.name === name);
+      return c?.stats ? { value: drag.get(name) ?? fromSigma(c.level, c.stats), stats: c.stats } : undefined;
+    });
+  }
+
+  /** A channel's level field in the unit shown, moving with its marker (a drag shown at once). */
+  levelText(name: string): ReadonlyState<string> {
+    return derive([this.#levelOf(name), this.unit], (l, unit) => (l ? levelField(unit, l.value, l.stats) : ''));
+  }
+
+  /** A channel's level in the other unit. */
+  otherUnit(name: string): ReadonlyState<string> {
+    return derive([this.#levelOf(name), this.unit], (l, unit) =>
+      l ? valueText(unit === 'sigma' ? 'absolute' : 'sigma', l.value, l.stats) : '',
+    );
+  }
+
+  /**
+   * A typed level (Enter or leaving the field): one run, one step, written in σ (the stream's unit; a σ typed within the
+   * range kept as typed); text that is no number changes nothing.
+   */
+  setLevelText(name: string, raw: string): boolean {
+    const c = this.state.value?.channels.find((x) => x.name === name);
+    if (!c?.stats || raw.trim() === this.levelText(name).value) return false;
+    const value = parseLevel(raw, this.unit.value, c.stats);
+    if (value === undefined) return false;
+    const typed = Number.parseFloat(raw.replace('−', '-').replace(',', '.'));
+    const level =
+      this.unit.value === 'sigma' && fromSigma(typed, c.stats) === value
+        ? typed
+        : Number(sigmaOf(value, c.stats).toFixed(3));
+    void this.rows.setStreaming({ structure: this.structure, channels: { [name]: { on: c.on, level } } });
+    return true;
+  }
+
+  /** A channel's color tile: its color. */
+  colorOf(name: string): ReadonlyState<number | undefined> {
+    return derive(this.state, (s) => s?.channels.find((x) => x.name === name)?.color);
+  }
+
+  setColor(name: string, color: number) {
+    const c = this.state.value?.channels.find((x) => x.name === name);
+    if (c) void this.rows.setStreaming({ structure: this.structure, channels: { [name]: { on: c.on, color } } });
   }
 
   /** A group's markers: each channel's level (negative ones enclose below, EC-115), its color, hidden when off. */
