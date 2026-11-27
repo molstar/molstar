@@ -310,6 +310,11 @@
       "types": "./lib/status/status-line.d.ts",
       "import": "./lib/status/status-line.js"
     },
+    "./status/task-list": {
+      "molstar-src": "./src/status/task-list.tsx",
+      "types": "./lib/status/task-list.d.ts",
+      "import": "./lib/status/task-list.js"
+    },
     "./styles/foundations.css": "./src/styles/foundations.css",
     "./_stories/*": null,
     "./_test/*": null,
