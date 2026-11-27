@@ -2644,6 +2644,10 @@ presets' extra representation types (line, carbohydrate) load the same way on fi
 
 The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Preset and Styles groups.
 
+- **The quick rows first**: the preset rows and the quick style rows have `order: -1` (`@molstar/ui` commands §2.3), so
+  Preset opens on the presets and Styles on the quick styles, the other rows (by target, from a file; color by, palette,
+  layers) below. Why: those are what a person opens the group for; the rest is the advanced part.
+
 - **A row per representation preset** (generated, `structure.apply-preset.<id>`, made again when the catalog or the
   saved presets change): its title, its group as the caption (Saved for a saved one), a painted thumbnail
   (`thumbnails.ts`: an SVG data URL of what it shows on a schematic structure, data colors only; a built-in's from

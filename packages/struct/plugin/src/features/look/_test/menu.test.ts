@@ -78,6 +78,23 @@ async function rest(id: string) {
   return { preview: p.models.lookMenu.preview.value, count: commands().browsing.value?.count };
 }
 
+describe('the quick rows first (plugin › Presets › Menu)', () => {
+  it('Preset opens on the presets, Styles on the quick styles; the other rows below', () => {
+    const ids = (g: string) =>
+      commands()
+        .children(g)
+        .commands.map((m) => m.command.id);
+    const preset = ids('preset');
+    const firstOther = preset.findIndex((id) => !id.startsWith('structure.apply-preset.'));
+    expect(firstOther).toBeGreaterThan(0);
+    expect(preset.slice(firstOther).some((id) => id.startsWith('structure.apply-preset.'))).toBe(false);
+    const styles = ids('styles');
+    const quick = styles.filter((id) => id.startsWith('structure.apply-style.'));
+    expect(quick.length).toBeGreaterThan(1);
+    expect(styles.slice(0, quick.length)).toEqual(quick);
+  });
+});
+
 describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
   it('a row per representation preset, in the Preset group, with its thumbnail and description', () => {
     const group = commands().groups.value.find((g) => g.id === 'preset');

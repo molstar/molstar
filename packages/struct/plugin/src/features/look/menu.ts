@@ -121,6 +121,8 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
       title: info.title,
       category: info.saved ? 'Saved' : (info.group ?? 'Presets'),
       group: 'preset',
+      // the presets first, the group's other rows (by target, from a file) below (plugin › Presets › Menu)
+      order: -1,
       icon: info.saved ? 'palette' : 'sparkles',
       ...(thumbnail ? { thumbnail } : {}),
       description: `${info.description ?? info.title}${info.adds ? ' Adds beside what is there.' : ''}${pure ? '' : ' Applies on click, no preview.'}`,
@@ -183,6 +185,8 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
     title: `Style: ${s.title}`,
     category: 'Quick styles',
     group: 'styles',
+    // the quick styles first, color by, palette and layers below (plugin › Presets › Menu)
+    order: -1,
     icon: 'paintbrush',
     thumbnail: thumbnailOf(s.painted),
     description: s.description,
