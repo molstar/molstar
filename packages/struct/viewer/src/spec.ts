@@ -199,6 +199,11 @@ export interface StructViewerSpec {
     /** Download with Auto-crop waits for the preview to settle this long (ms, 2,000), then crops from the render. */
     readonly frame?: { readonly maxWaitMs?: number };
   };
+  /**
+   * The busy overlay (viewer › Stage › Busy): shown only once what holds the app (a person's export) has run this long
+   * (ms, 1,000); a shorter one never flashes it. The status line's task keeps `config.reporting.tasks.showAfterMs`.
+   */
+  readonly busy?: { readonly showAfterMs?: number };
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
     readonly open?: 'panel' | 'floating';

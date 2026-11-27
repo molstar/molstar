@@ -125,8 +125,12 @@ plugin's to add.
   messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
   cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
   tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
-  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay (F-SHELL-12): the export's tiles,
-  its Cancel the running root task's, following the task list.
+  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay: Busy, below.
+- **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for what a person waits on,
+  the running export's tiles (`models.export.queue.running`), only once it has run the wait: a short export never
+  flashes it, and a quiet run (the preview) never sets it. Its label and progress follow the queue, its Cancel the
+  running root task's, following the task list. Why the wait: the overlay is modal, a flash of it reads as a fault; 1 s
+  is past the status line's task wait (`config.reporting.tasks.showAfterMs`, 500), so the pill comes first.
 - **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
   pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
   structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message

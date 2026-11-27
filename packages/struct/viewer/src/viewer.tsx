@@ -156,6 +156,7 @@ export async function createStructViewer(
         void run('view.open', { view: 'core.card.log' });
       },
       ...(options.timers ? { timers: options.timers } : {}),
+      ...(spec.busy?.showAfterMs !== undefined ? { busyAfterMs: spec.busy.showAfterMs } : {}),
     });
     undo.push(() => bridge.dispose());
     const theme = themeState(plugin, spec.theme ?? 'auto');
