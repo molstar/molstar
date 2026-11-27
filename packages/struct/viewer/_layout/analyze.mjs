@@ -382,9 +382,16 @@ export function analyzeLayout(options) {
     if (el.getAttribute('role') === 'radiogroup') {
       const segs = [...el.querySelectorAll(':scope > [role="radio"]')].filter(visible);
       const tops = [...new Set(segs.map((x) => Math.round(x.getBoundingClientRect().top / Math.max(tol, 2))))];
-      if (tops.length > 1) {
-        const longName = segs.find((x) => textOf(x).split(' ').filter(Boolean).length > 2);
-        if (tops.length > 2 || segs.length >= 7 || longName) {
+      // the narrowest docked width (180 px, ui styles §5) wraps by design: labels are never cut; the words of a name are
+      // those with a letter ("Ball & Stick" is two), and a strip with no names (swatches) is a grid of tiles
+      const named = segs.filter((x) => textOf(x));
+      const words = (x) =>
+        textOf(x)
+          .split(' ')
+          .filter((w) => /\p{L}/u.test(w)).length;
+      if (tops.length > 1 && el.getBoundingClientRect().width >= 180) {
+        const longName = named.find((x) => words(x) > 2);
+        if (tops.length > 2 || named.length >= 7 || longName) {
           report(
             'strip-wrap',
             el,

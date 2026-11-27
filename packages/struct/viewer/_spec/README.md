@@ -838,7 +838,9 @@ first. The rules:
 - **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
   wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
   or a name longer than two words, is a `Select` (`strip-wrap`: a strip wrapped to more than two lines, of 7 or more
-  segments, or with a name longer than two words; Superpose's five methods were a column of full-width segments).
+  named segments, or with a name of more than two words ("Ball & Stick" is two); swatches have no names and wrap as
+  tiles, and under 180 px, the narrowest docked width, a strip wraps by design; Superpose's five methods were a column
+  of full-width segments).
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
   never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
   characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is
