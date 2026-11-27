@@ -5,8 +5,14 @@ recommended"; video export's defaults configurable).
 
 ## In progress
 
-- SYMMETRY and CMDLANG (strong): their briefs; each package wired to Struct* by the orchestrator's first commit.
-- Asked: an extension row's body in the inspector (as built), or under the row.
+- SYMMETRY (strong, a8af049e999d5558b) and CMDLANG (strong, aa305b87ae1f4795a): in `.claude/worktrees/symmetry` and
+  `cmdlang`; both packages wired to Struct* (`3dca035ef`).
+- SYMMETRY in its fix round: the review's items and the look's (4HHB's default load shows no row).
+- Asked: an extension row's body; proposed "inspector always, a compact body also under its row" (the author asked
+  for both by context).
+- For SCENE-OTHER-2 (its owner, after a slot frees): the compact body under its row, if agreed; the Storybook
+  stand-in's marker transformer has no display name, failing state-tree and origins tests in a shuffled run
+  (SYMMETRY's seed 1795820625252).
 
 ## Next
 
