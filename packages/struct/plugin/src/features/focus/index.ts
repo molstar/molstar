@@ -8,7 +8,8 @@
 // history for "Focus again". `focus.set` writes the engine's focus (its surroundings drawn by
 // `focus.behavior.surroundings`, plugin › Focus › Surroundings) and frames
 // the camera when asked; `focus.keep` makes the focus a component, so a session keeps it. A focus whose structure
-// changes is cleared by the model; `focus.behavior.on-switch` (off) focuses it again after a switch.
+// changes is cleared by the model; `focus.behavior.on-switch` (off) focuses it again after a switch. `focus.escape`,
+// Escape's last rung: the focus cleared, else the selection.
 
 import { State, derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -118,6 +119,8 @@ declare module '../../commands/table.js' {
   interface StructCommandTable {
     'focus.set': Cmd<FocusArgs>;
     'focus.clear': Cmd<Record<never, never>>;
+    /** Escape's last rung (plugin › Focus › Escape): the focus cleared, else the selection; one a press. */
+    'focus.escape': Cmd<Record<never, never>>;
     'focus.again': Cmd<{ index?: number }>;
     'focus.history': Cmd<Record<never, never>, readonly Target[]>;
     /** What can be focused, per structure (v5's focus menu): computed on the call, once per structure version. */
@@ -217,6 +220,25 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  // Escape's last rung (plugin › Focus › Escape): one thing a press, the focus first (what a click made, the more
+  // transient), then the selection (what the person built); nothing to clear changes nothing and says nothing
+  const escape: StructCommand = {
+    id: 'focus.escape',
+    title: 'Clear the focus, else the selection',
+    category: 'Focus',
+    effect: 'view',
+    safe: true,
+    alias: ['escape', 'unfocus', 'deselect'],
+    async run() {
+      if (model().clear()) {
+        engine.managers.structure.focus.clear();
+        return { changed: true, message: 'Unfocused' };
+      }
+      if (ctx.models.selection.clear()) return { changed: true, message: 'Selection cleared' };
+      return Unchanged('Nothing is focused or selected');
+    },
+  };
+
   const again: StructCommand<{ index?: number }> = {
     id: 'focus.again',
     title: 'Focus again',
@@ -286,7 +308,7 @@ export function focusCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [set, clear, again, history, keep, entries];
+  return [set, clear, escape, again, history, keep, entries];
 }
 
 function sameOptions(a: FocusOptions, b: FocusOptions) {

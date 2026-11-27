@@ -229,6 +229,10 @@ export async function probes(plugin: StructPlugin) {
   const entries = await plugin.api.focus.entries();
   if (entries.ok) void entries.value?.[0]?.entries[0]?.target.select;
   await plugin.api.focus.set({ target: 'ligand', add: true });
+  // Escape's last rung takes no args; it answers nothing
+  const escaped = await plugin.api.focus.escape();
+  // @ts-expect-error: `focus.escape` has no value
+  if (escaped.ok) void escaped.value.ref;
 
   // A group's scope runs typed too.
   await plugin.commands.group('Two', async ({ run }) => {

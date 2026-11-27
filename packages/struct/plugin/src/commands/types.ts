@@ -65,6 +65,11 @@ export interface StructRunOptions extends CommandRunOptions {
    * for a status line to pass over (plugin › Reporting › Tasks). Its failures are logged as any run's.
    */
   quiet?: boolean;
+  /**
+   * Whether its task holds the app while it runs (the viewer's busy overlay, past its wait), over the command's own
+   * `holds`, either way (plugin › Reporting › Tasks; v5's `useOverlay`).
+   */
+  holds?: boolean;
 }
 
 /**
@@ -97,6 +102,12 @@ export interface StructCommand<P extends object = object, R = unknown>
   safe?: boolean;
   /** Default true; false: the run cannot stop, its task shows no Cancel. */
   cancellable?: boolean;
+  /**
+   * Its runs hold the app while they run (a person waits on them: an export, a structural alignment): their task says
+   * so (`StructTask.holds`), and a viewer shows it over everything past its wait; a run's `holds` overrides it. Default
+   * false: the status line's pill (plugin › Reporting › Tasks).
+   */
+  holds?: boolean;
   /** Its result changes the scene's shape (the scene panel re-derives groups). */
   reshapesScene?: boolean;
   /** Takes an optional `view` (camera, image commands). */

@@ -689,12 +689,12 @@ viewer reacts (EC-240).
 - **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
   shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
-  none: `?`, mod+S, mod+O global; B and alt+←, mod+A, F, R on the canvas; the story's ← →, Space, `,` `.` are the
-  snapshots commands' own), then the behavior's `table` (command id → a key, a list, or `null` for none), itself layered
-  as every behavior's params (plugin › Behaviors › Layers): the composition's (`overrides['core.behavior.keys']`), a
-  host's `update` (held for the run), a person's remap (origin `person`, kept in `settings` under
-  `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one key without restating the rest,
-  and Help's "Change keys" is one `update` (`remapUpdate({ command: keys | null | undefined })` in
+  none: `?`, mod+S, mod+O, Escape (`focus.escape`) global; B and alt+←, mod+A, F, R on the canvas; the story's ← →,
+  Space, `,` `.` are the snapshots commands' own), then the behavior's `table` (command id → a key, a list, or `null`
+  for none), itself layered as every behavior's params (plugin › Behaviors › Layers): the composition's
+  (`overrides['core.behavior.keys']`), a host's `update` (held for the run), a person's remap (origin `person`, kept in
+  `settings` under `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one key without
+  restating the rest, and Help's "Change keys" is one `update` (`remapUpdate({ command: keys | null | undefined })` in
   `features/keys/remap.ts`, a module of its own for a view's chunk: `undefined` is Reset). `personKeys(models.settings)`
   (the same module) is the person's entries as kept, what Help resets.
 - **A table entry** is a key, a list of keys or `null` (none); another shape is refused in every layer (an override
@@ -804,9 +804,15 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
 - **`plugin.runTask`**: listed when asked for, its work in a chunk of its own: a core `Task` (an observed context whose
   abort the signal requests at once, its progress tree's root the task's progress) or a label and an async function
   given `{ id, progress, signal }` (`id` its task's: the `parent` of parts it starts as tasks of their own); `options`:
-  `signal` (the caller's, aborting it too), `cancellable` (true), `parent` (default the lane run it is called in). An
-  abort rejects with `struct.task.aborted`, never logged; a failure is logged (`struct.task.failed`, at error) and
-  rejects with its error.
+  `signal` (the caller's, aborting it too), `cancellable` (true), `parent` (default the lane run it is called in),
+  `holds` (false: below). An abort rejects with `struct.task.aborted`, never logged; a failure is logged
+  (`struct.task.failed`, at error) and rejects with its error.
+- **A task that holds the app** (`StructTask.holds`; v5's `useOverlay`): the task's choice, not the viewer's. A command
+  declares it (`StructCommand.holds`: `export.image`, a person waiting on a download, a copy or a tiled image;
+  `superposition.by-tm-align` and `superposition.by-ligands`, v5's TM-align and MCCS), a run's `holds` overrides it
+  either way (beside `quiet`), a host task takes it as `runTask`'s option; default none. A viewer shows a holding root
+  over everything past its wait, any other task as its pill. A load never holds (the author, 2026-11-27: a load's
+  progress is the pill). Why the task's: whether a person must wait is known where the work is asked for.
 - **A quiet run is no task** (`StructRunOptions.quiet`): not listed, and its `command` occurrence carries `quiet`
   (`export.image` neither sets nor ends the queue's `running` for it: no busy overlay, a person's export beside it keeps
   its own; under `config.export.queue: 'refuse'` it never makes a person's export busy, which waits its turn). Why: a
@@ -1553,6 +1559,16 @@ story step keeps the camera and a component instead).
   name first when it has one entry); an entity of 2000 entries or more is left out. Computed on the call, once per
   structure version: a list nobody opens costs nothing.
 - `focus.keep` makes the focus a component (its surroundings as an `around` target), a `commit`.
+
+### Escape
+
+`focus.escape` (`view`, Escape by default: `DefaultKeys`, global, so the canvas's keys and a focused viewer's reach it):
+the focus cleared, else the selection, one a press; nothing to clear is unchanged and says nothing. It is the last rung
+of the viewer's Escape order: a tool's behavior takes Escape on the canvas first (`tools.behavior.canvas`, a nearer
+scope), the viewer's overlays before the keymap. Why a command in the keymap, not a key behavior: Help lists it and a
+person can remap it as any key, and no other key behavior is reported shadowed on every press. Why the focus first and
+the selection on the next press: one press, one rung; the focus is what a click made, the selection what the person
+built.
 
 ### Surroundings
 

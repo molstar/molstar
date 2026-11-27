@@ -190,7 +190,8 @@ drag pans and never opens the canvas menu (the author, 2026-11-26: "right click 
 shows the context menu"); the browser's own menu is suppressed on the canvas. A right-click (or a long
 press on touch) on an atom or residue opens the **atom menu** in both modes (ux-principles.md); on empty canvas, the
 canvas menu (Reset camera, Back, Select all, Clear selection, Hide (or Show) legends, Screenshot). Neither a right-click nor Escape resets the
-camera by itself. A left click on empty canvas is v5's (the author, 2026-11-26: "double click on empty space resets
+camera by itself. Escape, after a tool and the overlays, clears the focus, then on the next press the selection (the
+author, 2026-11-27; the toolbar's Clear focus does the first alone); never while typing in a field. A left click on empty canvas is v5's (the author, 2026-11-26: "double click on empty space resets
 camera?"): in Interact it resets the camera, in Select it clears the selection (with its Restore; Cmd/Ctrl+click resets
 the camera), and a double click on nothing resets the camera in both modes (`canvas.click-empty@interact`,
 `canvas.dblclick-empty`: `camera.reset`); never an error.

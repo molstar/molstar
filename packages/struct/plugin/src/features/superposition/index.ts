@@ -342,6 +342,8 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
   const byTmAlign: StructCommand<Chains, SuperposeResult> = {
     ...common('tm-align', 'Superpose by TM-align'),
     id: 'superposition.by-tm-align',
+    // a structural alignment a person waits on holds the app (v5's overlay for TM-align and MCCS)
+    holds: true,
     needs: ['loaded-structure'],
     params: () => ({ ...selectionParams(), targets: targetsParam(), traceOnly: optional(PD.Boolean(true)) }),
     async run(args) {
@@ -415,6 +417,8 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
   const byLigands: StructCommand<Selection & { targets?: Readonly<Record<Ref, TargetInput>> }, SuperposeResult> = {
     ...common('ligands', 'Superpose by ligands'),
     id: 'superposition.by-ligands',
+    // MCCS: held, as TM-align
+    holds: true,
     needs: ['loaded-structure'],
     params: () => ({ ...selectionParams(), targets: targetsParam() }),
     async run(args) {

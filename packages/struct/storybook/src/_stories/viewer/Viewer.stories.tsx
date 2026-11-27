@@ -43,7 +43,7 @@ export function viewerHostStyle(options: { width?: string; height?: string }): s
 }
 
 function viewerStory(
-  options: { empty?: boolean; spec?: StructViewerSpec; width?: string; height?: string },
+  options: { empty?: boolean; focus?: string; spec?: StructViewerSpec; width?: string; height?: string },
   notes: readonly string[],
 ): StoryObj {
   return {
@@ -71,6 +71,7 @@ function viewerStory(
           if (gone) return void viewer.dispose().then(() => r.dispose());
           real.set(r);
           if (!options.empty) await r.loadFixture('1cbs_full.bcif');
+          if (options.focus && !gone) await viewer.run('focus.set', { target: options.focus });
         });
         return (
           <div style="display: grid; align-content: start;">
@@ -86,8 +87,18 @@ function viewerStory(
 /** The default viewer, 1CBS loaded. */
 export const Default = viewerStory({}, [
   'check: the rail (Home, Scene, Selection, Snapshots; History, Settings, Help; Theme), a press on the open tab folds the panel; every move a view.* command in the strip.',
-  'check: the pill at the bottom right (Select with its level, Reset camera, Expand, Canvas settings, More: Export); Export opens a 640 px card, Canvas settings from it gives Back.',
-  'check: Escape closes the innermost (a card, then Expand); the status column at the bottom left (Undo after a load).',
+  'check: the pill at the bottom right (Interact | Select with its level, Reset camera, Expand, then View options, a monitor with a cog: Spin, Measure, Canvas settings, Export, Sequence, under the heading "View options"); Export opens a 640 px card, Canvas settings from it gives Back.',
+  'check: Escape closes the innermost (a card, then Expand), then clears the focus, then the selection; the status column at the bottom left (Undo after a load).',
+]);
+
+/** The ligand focused: Clear focus leads the pill. */
+export const Focused = viewerStory({ focus: 'ligand' }, [
+  'check: Clear focus (a crossed-out locate, "Clear focus (Esc)") leads the pill while REA is focused; a press clears the focus and it goes; Escape does the same.',
+]);
+
+/** The ligand focused on a phone: the pill folded, Clear focus one of its rows. */
+export const FocusedCompact = viewerStory({ focus: 'ligand', width: '390px', height: '844px' }, [
+  'check: the toolbar folded to one button; its menu leads with Clear focus, then the modes, Reset camera, Expand, and View options as a submenu.',
 ]);
 
 /** Nothing loaded: Home open, the glass mark, no toolbar. */

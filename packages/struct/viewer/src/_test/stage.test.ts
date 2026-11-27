@@ -14,7 +14,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, ligandsCif, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
 
@@ -169,86 +169,175 @@ describe('the stage and its chrome', () => {
     }
   });
 
-  it('F-SHELL-12: what holds the app (an export) shows on the busy overlay with its progress and Cancel', () => {
-    const queue = new State<{
-      running?: { label: string; done: number; of: number; unit: 'tiles' };
-      waiting: string[];
-    }>({
-      waiting: [],
-    });
+  it('F-SHELL-12: an export holds the app: the overlay with its progress line and Cancel, following the task list', () => {
     const cancel = vi.fn(() => true);
-    const tasks = new State([{ id: 'run:1', label: 'Export image', cancellable: true, started: 0 }]);
+    type T = { id: string; label: string; cancellable: boolean; started: number; holds?: boolean; progress?: unknown };
+    const tasks = new State<T[]>([]);
     const fake = {
       events: { command: new Subject() },
       commands: { get: () => undefined, run: vi.fn() },
       config: { reporting: { tasks: { showAfterMs: 500 } } },
-      models: { tasks: { list: tasks, cancel }, export: { queue } },
+      models: { tasks: { list: tasks, cancel } },
     } as unknown as StructPlugin;
     const timers = manualTimers();
     const b = statusBridge(fake, { timers });
-    expect(b.busy.value).toBeUndefined();
-    queue.set({ running: { label: 'Rendering tiles', done: 2, of: 8, unit: 'tiles' }, waiting: [] });
+    const exporting = (id: string, done: number): T => ({
+      id,
+      label: 'Export image',
+      cancellable: true,
+      started: 0,
+      holds: true,
+      progress: { current: done, max: 8, label: `Rendering ${done + 1} of 8 tiles` },
+    });
+    tasks.set([exporting('run:1', 2)]);
     // past the overlay's wait (viewer › Stage › Busy)
     expect(b.busy.value).toBeUndefined();
     timers.runAll();
-    expect(b.busy.value).toMatchObject({ label: 'Rendering tiles', progress: 0.25 });
+    expect(b.busy.value).toMatchObject({ label: 'Rendering 3 of 8 tiles', progress: 0.25 });
+    // the overlay's, not the pill's
+    expect(b.status.taskIds.value).toEqual([]);
     b.busy.value?.cancel?.();
     expect(cancel).toHaveBeenCalledWith('run:1');
-    // the task list changes under a running export: Cancel follows it
-    tasks.set([]);
-    expect(b.busy.value?.cancel).toBeUndefined();
-    tasks.set([{ id: 'run:2', label: 'Export image', cancellable: true, started: 0 }]);
+    tasks.set([exporting('run:2', 4)]);
+    timers.runAll();
     b.busy.value?.cancel?.();
     expect(cancel).toHaveBeenLastCalledWith('run:2');
+    tasks.set([]);
+    expect(b.busy.value).toBeUndefined();
     b.dispose();
   });
 
-  it('the busy overlay waits `viewerSpec.busy.showAfterMs` (1 s): a 200 ms export shows nothing, a 3 s one shows after the wait with Cancel', () => {
-    vi.useFakeTimers();
-    const queue = new State<{
-      running?: { label: string; done: number; of: number; unit: 'tiles' };
-      waiting: string[];
-    }>({ waiting: [] });
-    const cancel = vi.fn(() => true);
-    const tasks = new State([{ id: 'run:1', label: 'Export image', cancellable: true, started: 0 }]);
-    const fake = {
-      events: { command: new Subject() },
-      commands: { get: () => undefined, run: vi.fn() },
-      config: { reporting: { tasks: { showAfterMs: 500 } } },
-      models: { tasks: { list: tasks, cancel }, export: { queue } },
-    } as unknown as StructPlugin;
-    // the default timers (faked): what the viewer makes
-    const b = statusBridge(fake);
-    const shown: string[] = [];
-    const sub = b.busy.subscribe((x) => x && shown.push(x.label));
-    const running = (done: number) =>
-      queue.set({ running: { label: 'Image 7680 × 4320', done, of: 9, unit: 'tiles' }, waiting: [] });
-    running(0);
-    vi.advanceTimersByTime(200);
-    queue.set({ waiting: [] });
-    vi.advanceTimersByTime(5000);
-    expect(shown).toEqual([]);
-    // a long one: nothing before the wait, the overlay after it, its progress followed, Cancel the task's
-    running(0);
-    vi.advanceTimersByTime(999);
-    expect(b.busy.value).toBeUndefined();
-    running(3);
-    vi.advanceTimersByTime(1);
-    expect(b.busy.value).toMatchObject({ label: 'Image 7680 × 4320', progress: 3 / 9 });
-    vi.advanceTimersByTime(2000);
-    b.busy.value!.cancel!();
-    expect(cancel).toHaveBeenCalledWith('run:1');
-    queue.set({ waiting: [] });
-    expect(b.busy.value).toBeUndefined();
-    // the wait is the spec's
-    const quick = statusBridge(fake, { busyAfterMs: 100 });
-    running(0);
-    vi.advanceTimersByTime(100);
-    expect(quick.busy.value).toBeDefined();
-    queue.set({ waiting: [] });
-    sub.unsubscribe();
-    b.dispose();
-    quick.dispose();
+  it("the overlay is the task's choice (`holds`), after `viewerSpec.busy.showAfterMs`: a holding command shows it with Cancel, the same run with `holds: false` and a plain 3 s task only the pill", async () => {
+    const timers = manualTimers();
+    const ctl = new AbortController();
+    const off = await plugin.extensions.mount({
+      id: 'test-holds',
+      title: 'Holds',
+      commands: () => [
+        {
+          id: 'test.align',
+          title: 'Aligning',
+          category: 'Test',
+          effect: 'view',
+          holds: true,
+          run: (_a: object, _c: unknown, signal: AbortSignal) =>
+            new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))),
+        },
+      ],
+    } as never);
+    const b = statusBridge(plugin, { timers });
+    const run = (id: string, options: object = {}) =>
+      (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(id, {}, options);
+    const listed = async () => {
+      for (let i = 0; i < 200 && plugin.models.tasks.list.value.length === 0; i++) await Promise.resolve();
+    };
+    try {
+      // a holding command: nothing before the wait, the overlay after it, its Cancel the run's
+      const held = run('test.align');
+      await listed();
+      await microtasks();
+      expect(b.busy.value).toBeUndefined();
+      timers.runAll();
+      expect(b.busy.value).toMatchObject({ label: 'Aligning' });
+      expect(b.status.taskIds.value).toEqual([]);
+      b.busy.value!.cancel!();
+      await held;
+      await plugin.settle();
+      expect(b.busy.value).toBeUndefined();
+      // the same command, the run's `holds: false`: the pill, never the overlay
+      const plain = run('test.align', { holds: false, signal: ctl.signal });
+      await listed();
+      timers.runAll();
+      expect(b.busy.value).toBeUndefined();
+      expect(b.status.taskIds.value).toHaveLength(1);
+      ctl.abort();
+      await plain;
+      await plugin.settle();
+      // a task that does not hold (a load), 3 s: the pill with Cancel only
+      const load = new AbortController();
+      const long = plugin.runTask(
+        'Loading 4V6X',
+        (c) => new Promise((_, reject) => c.signal.addEventListener('abort', () => reject(new Error('aborted')))),
+        { signal: load.signal },
+      );
+      await listed();
+      timers.runAll();
+      expect(b.busy.value).toBeUndefined();
+      expect(b.status.tasks.value.map((t) => [t.label, !!t.abort])).toEqual([['Loading 4V6X', true]]);
+      load.abort();
+      await long.catch(() => undefined);
+    } finally {
+      b.dispose();
+      await off();
+    }
+  });
+
+  it('a quiet load (viewer › Stage › Busy): a 300 ms load shows nothing, a 3 s one its pill with Cancel after the wait; never the busy overlay, nothing inert, Scene after it at once', async () => {
+    const timers = manualTimers();
+    const m = await mountViewer(plugin, undefined, { timers });
+    close = m.close;
+    const status = m.viewer.status;
+    // what would dim the panels: the busy overlay, or the shell's layout held inert under it
+    const held = () =>
+      !!m.el.querySelector('[role="alertdialog"]') || !!m.el.querySelector('[data-msui-view]')?.closest('[inert]');
+    expect(m.viewer.shell.card.value).toBeUndefined();
+    // a short load: done before the wait, nothing shown
+    let finish: (() => void) | undefined;
+    const short = plugin.runTask('Loading 1CBS', () => new Promise<void>((r) => (finish = r)));
+    for (let i = 0; i < 200 && !finish; i++) await Promise.resolve();
+    await microtasks();
+    expect(status.taskIds.value).toEqual([]);
+    expect(held()).toBe(false);
+    finish!();
+    await short;
+    timers.runAll();
+    await microtasks();
+    expect(status.taskIds.value).toEqual([]);
+    expect(held()).toBe(false);
+    // a long load: its pill with Cancel once past the wait (config.reporting.tasks.showAfterMs), never a dim
+    const long = plugin.runTask(
+      'Loading 4V6X',
+      (ctx) => new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(new Error('aborted')))),
+    );
+    for (let i = 0; i < 50 && plugin.models.tasks.list.value.length < 1; i++) await Promise.resolve();
+    await microtasks();
+    timers.runAll();
+    flush();
+    const pill = m.el.querySelector<HTMLElement>('[data-task]')!;
+    expect(pill.textContent).toContain('Loading 4V6X');
+    expect(held()).toBe(false);
+    timers.runAll();
+    flush();
+    expect(m.el.querySelector('[role="alertdialog"]')).toBeNull();
+    pill.querySelector<HTMLButtonElement>('button[aria-label="Cancel Loading 4V6X"]')!.click();
+    await expect(long).rejects.toMatchObject({ code: 'struct.task.aborted' });
+    await microtasks();
+    // a person's load from Home: Scene takes its place at once, no fade the load's first draw could hold part-way
+    await m.viewer.run('view.open', { view: 'core.tab.home' });
+    await microtasks();
+    // no polymer: no sequence band joins the layout, so Scene replaces Home in the panel's group (as when the band
+    // comes later, a large load's case)
+    const cif = ligandsCif(2)
+      .replace(/^ATOM .*\n/m, '')
+      .replace("1 polymer 'protein'\n", '');
+    // every fade a view frame was given while it loaded, marked as it is put in (the mark goes a frame later in jsdom:
+    // watched, not read after)
+    const faded: string[] = [];
+    const fades = (el: Element) => el.getAttribute('data-reveal') === 'fade' && el.matches('[data-msui-view]');
+    const watch = new MutationObserver((records) => {
+      for (const r of records) {
+        const els = r.type === 'childList' ? [...r.addedNodes].filter((n) => n instanceof Element) : [r.target];
+        for (const el of els as Element[]) if (fades(el)) faded.push(el.getAttribute('data-msui-view')!);
+      }
+    });
+    watch.observe(m.el, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-reveal'] });
+    await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'person' });
+    await plugin.settle();
+    await microtasks(8);
+    watch.disconnect();
+    expect(m.el.querySelector('[data-msui-view="core.tab.scene"]')).not.toBeNull();
+    expect(faded).toEqual([]);
+    expect(held()).toBe(false);
   });
 
   it('F-SHELL-13: the glass mark after the stage is empty and idle a while; none while loading; gone when loaded', async () => {

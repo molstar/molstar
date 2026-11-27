@@ -39,6 +39,8 @@ export interface StructTask {
   readonly cancellable: boolean;
   /** The plugin's clock when it started: a view shows it after `config.reporting.tasks.showAfterMs`. */
   readonly started: number;
+  /** It holds the app while it runs (its command's or run's `holds`, a host task's option): a viewer's overlay. */
+  readonly holds?: boolean;
 }
 
 /** What `plugin.runTask`'s async form is given. */
@@ -56,6 +58,8 @@ export interface RunTaskOptions {
   readonly cancellable?: boolean;
   /** Another task to nest under; default the lane run it is called in, if any. */
   readonly parent?: string;
+  /** It holds the app while it runs (a viewer's overlay; v5's `useOverlay`); default false. */
+  readonly holds?: boolean;
 }
 
 /** `plugin.runTask`: a core `Task`, or a label and an async function. */
@@ -95,7 +99,14 @@ export interface TasksOptions {
 
 /** What the runner tells: each run and group from its start to its end, and a run's progress. */
 export interface RunTasks {
-  begin(frame: RunFrame, label: string, parent: number | undefined, cancellable: boolean, uiCommand: string): void;
+  begin(
+    frame: RunFrame,
+    label: string,
+    parent: number | undefined,
+    cancellable: boolean,
+    uiCommand: string,
+    holds?: boolean,
+  ): void;
   progress(run: number, p: { current: number; max: number; label?: string }): void;
   end(run: number): void;
 }
@@ -150,7 +161,14 @@ export class StructTasks implements RunTasks {
 
   // --- The runner's ------------------------------------------------------------------------------------------------
 
-  begin(frame: RunFrame, label: string, parent: number | undefined, cancellable: boolean, uiCommand: string): void {
+  begin(
+    frame: RunFrame,
+    label: string,
+    parent: number | undefined,
+    cancellable: boolean,
+    uiCommand: string,
+    holds = false,
+  ): void {
     const id = runTaskId(frame.run);
     // Its `@molstar/ui` run: the one of its command that is `running` and not yet a task's. Exact: the manager calls a
     // command right after its run turns `running` (a beside run in the same tick as it is added, a lane run when the
@@ -167,6 +185,7 @@ export class StructTasks implements RunTasks {
       ...(parent !== undefined ? { parent: runTaskId(parent) } : {}),
       cancellable,
       started: this.#o.now(),
+      ...(holds ? { holds: true } : {}),
     });
     this.#runs.set(frame.run, entry);
     if (ui !== undefined) {
@@ -234,6 +253,7 @@ export class StructTasks implements RunTasks {
       ...(lane && options.parent === undefined ? { run: lane.run } : {}),
       cancellable,
       started: this.#o.now(),
+      ...(options.holds ? { holds: true } : {}),
     });
     if (cancellable) entry.cancel = () => ctl.abort();
     return {

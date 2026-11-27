@@ -177,8 +177,19 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'scroll-text',
       view: LogCardView,
     },
-    // the toolbar's pill, minimal (the author, 2026-11-26): Interact | Select (the level beside it) · Reset camera ·
-    // More: Spin, Measure, Expand, Canvas settings, Export, and the rest (viewer › Stage)
+    // the toolbar's pill, minimal (viewer › Stage › The toolbar): Clear focus while something is focused ·
+    // Interact | Select (the level beside it) · Reset camera, Expand · View options: Spin, Measure, Canvas settings,
+    // Export, and the rest
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.clear-focus',
+      label: 'Clear focus (Esc)',
+      icon: 'locate-off',
+      group: 'focus',
+      command: 'focus.clear',
+      visible: (v) => derive(v.plugin.models.focus.current, (f) => f !== undefined),
+      run: (v) => void v.run('focus.clear'),
+    },
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.interact',
@@ -264,7 +275,6 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Expand the viewport',
       icon: 'maximize-2',
       group: 'camera',
-      where: 'more',
       command: 'view.expand',
       pressed: (v) => v.shell.expanded,
       run: (v) => void v.run('view.expand'),

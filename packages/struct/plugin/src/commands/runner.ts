@@ -331,7 +331,7 @@ export class CommandRunner {
       const tasks = options.quiet ? undefined : this.tasks;
       if (tasks) {
         const within = parent?.run ?? (this.#groupScope && scope === this.#groupScope ? this.#groupRun : undefined);
-        tasks.begin(frame, def.title, within, def.cancellable !== false, def.id);
+        tasks.begin(frame, def.title, within, def.cancellable !== false, def.id, options.holds ?? def.holds ?? false);
         const caller = options.onProgress;
         options = {
           ...options,

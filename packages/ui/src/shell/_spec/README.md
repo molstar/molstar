@@ -396,7 +396,10 @@ keeps its state (a canvas is not rebuilt).
 
 On the motion vocabulary (styles §7.1), none at the first render, none under reduced motion (every duration 0):
 
-- A view replacing another in a group, a window or the sheet fades in (`data-reveal="fade"`).
+- A view replacing another in a group, a window or the sheet shows at once, never fading in. Why: the old view goes at
+  once (its body is kept, not left behind), so a fade showed the empty frame through the new one, and stayed part-way
+  whenever the frames were held (an app's large load: its first draw holds them a second or more, the panel read as
+  dimmed).
 - A docked group that opens slides in from the rail's side (`side`); one that folds plays it back (`Motion.close`)
   before its node hides. The main area takes or gives the room when the slide ends.
 - A card slides in (`side`) and back out; a page, a modal and the busy overlay fade; the rail slides in when shown.

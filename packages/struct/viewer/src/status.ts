@@ -9,7 +9,7 @@
 // asked for and every failure lands there, never inline: a commit with Undo, an undo with Redo, a failure with Retry
 // and Show (the Log), a cancelled run as "Cancelled …, nothing changed" (not logged). A running task past
 // `config.reporting.tasks.showAfterMs` shows with its progress and Cancel (the run's signal, no `*.cancel` command).
-// What holds the app (an export's tiles) is the busy overlay's (F-SHELL-12).
+// What holds the app (a task that holds it: an export, an alignment) is the busy overlay's (F-SHELL-12).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ShellBusy } from '@molstar/ui/shell/shell-view';
@@ -20,7 +20,7 @@ export interface StatusBridgeOptions {
   /** Opens the Log at its problems (a failure's Show). */
   showLog?(): void;
   readonly timers?: StatusTimers;
-  /** The busy overlay shows once what holds the app has run this long (`viewerSpec.busy.showAfterMs`, 1,000 ms). */
+  /** The busy overlay shows once a task that holds the app has run this long (`viewerSpec.busy.showAfterMs`, 1,000 ms). */
   readonly busyAfterMs?: number;
 }
 
@@ -108,6 +108,8 @@ export function statusBridge(
   const showAfter = plugin.config.reporting.tasks.showAfterMs;
   const seen = new Set<string>();
   let timer: unknown;
+  // the task on the busy overlay now (Busy, below): the overlay's, no longer the pill's
+  const held = new State<string | undefined>(undefined);
   const mirror = () => {
     const list = tasks.list.value;
     const live = new Set(list.map((t) => t.id));
@@ -133,6 +135,8 @@ export function statusBridge(
         ...(t.parent !== undefined && byId.has(t.parent) ? { parent: t.parent } : {}),
         ...(p && p !== 'indeterminate' && p.max > 0 ? { progress: p.current / p.max } : {}),
         ...(t.cancellable ? { abort: () => void tasks.cancel(t.id) } : {}),
+        // one that holds the app is the pill's until the overlay takes it (Busy, below)
+        ...(held.value !== undefined && rootOf(t).id === held.value ? { overlay: true } : {}),
       });
     }
     status.setTasks(shown);
@@ -149,35 +153,39 @@ export function statusBridge(
     mirror();
   });
 
-  // What holds the app: an export's tiles (F-SHELL-12), its Cancel the running task's, once it has run `busyAfterMs`
-  // (viewer › Stage › Busy): a short export never flashes the overlay. A quiet run (the preview) holds nothing.
-  // its Cancel follows the task list: the running root task's, whenever one is there
-  const queue = plugin.models.export.queue;
+  // What holds the app (F-SHELL-12; viewer › Stage › Busy): a running root task that says so (`StructTask.holds`: its
+  // command's or its run's choice, plugin › Reporting › Tasks), once it has run `busyAfterMs`: a short one never flashes
+  // the overlay (the pill has it until then, past the line's shorter wait). Every other task is the pill's only. Its label
+  // the task's progress line, else its own; its Cancel the task's.
   const busyAfter = options.busyAfterMs ?? BusyAfterMs;
-  const held = new State(false);
+  const holdingNow = () => tasks.list.value.find((t) => t.holds && !t.parent);
   let holdTimer: unknown;
-  const holding = queue.subscribe((q) => {
-    if (!q.running) {
+  const holding = tasks.list.subscribe(() => {
+    const t = holdingNow();
+    if (!t) {
       if (holdTimer !== undefined) timers.clearTimeout(holdTimer);
       holdTimer = undefined;
-      held.set(false);
-    } else if (!held.value && holdTimer === undefined) {
-      if (busyAfter <= 0) held.set(true);
+      held.set(undefined);
+    } else if (held.value !== t.id && holdTimer === undefined) {
+      if (busyAfter <= 0) held.set(t.id);
       else
         holdTimer = timers.setTimeout(() => {
           holdTimer = undefined;
-          held.set(!!queue.value.running);
+          held.set(holdingNow()?.id);
         }, busyAfter);
     }
   });
-  const busy = derive([queue, tasks.list, held], (q, list, on): ShellBusy | undefined => {
-    const r = q.running;
-    if (!r || !on) return undefined;
-    const root = list.find((t) => !t.parent && t.cancellable);
+  const heldShown = held.subscribe(() => mirror());
+  const busy = derive([tasks.list, held], (list, id): ShellBusy | undefined => {
+    if (id === undefined) return undefined;
+    // a holding task that ended while another runs: the overlay follows the one running now
+    const t = list.find((x) => x.id === id) ?? list.find((x) => x.holds && !x.parent);
+    if (!t) return undefined;
+    const p = t.progress;
     return {
-      label: r.label,
-      ...(r.of > 0 ? { progress: r.done / r.of } : {}),
-      ...(root ? { cancel: () => void tasks.cancel(root.id) } : {}),
+      label: p && p !== 'indeterminate' && p.label ? p.label : t.label,
+      ...(p && p !== 'indeterminate' && p.max > 0 ? { progress: p.current / p.max } : {}),
+      ...(t.cancellable ? { cancel: () => void tasks.cancel(t.id) } : {}),
     };
   });
 
@@ -188,6 +196,7 @@ export function statusBridge(
       heard.unsubscribe();
       watched.unsubscribe();
       holding.unsubscribe();
+      heldShown.unsubscribe();
       if (timer !== undefined) timers.clearTimeout(timer);
       if (holdTimer !== undefined) timers.clearTimeout(holdTimer);
       status.retire();
