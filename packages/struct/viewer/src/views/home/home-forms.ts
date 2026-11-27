@@ -133,8 +133,10 @@ function entryForm(plugin: StructPlugin): PD.Params {
         : { id };
     }
     const description = sourceParam.options.length ? (p.source?.description ?? undefined) : undefined;
+    // the server's choice (a variant, an encoding) is the provider's, never the options' again
+    const choices = Object.keys(p).filter((k) => !common.includes(k));
     cases[source] = PD.Group(
-      { ...head, options: optionsGroup(p, EntryKeys) },
+      { ...head, options: optionsGroup(p, [...EntryKeys, ...choices]) },
       { isFlat: true, label, ...(description ? { description } : {}) },
     );
   }
@@ -294,7 +296,8 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
   'data.load-trajectory': {
     label: 'Load',
     signature: formatSignature,
-    // v5's `LoadTrajectory`: the command's parts arranged as its source, files (its default) or URLs
+    // v5's `LoadTrajectory`: the command's parts arranged as its source, files (its default) or URLs, and nothing else;
+    // the command's periodic box is a host's: v5 gives a trajectory its boxes from an .xsc opened after it (Open files)
     params: (plugin) => {
       const p = commandParams(plugin, 'data.load-trajectory');
       const part = (name: string) => (p[name] as PD.Group<PD.Params>).params;
@@ -320,10 +323,6 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
             label: 'Source',
           },
         ),
-        options: PD.Group(
-          { box: PD.Text('', { label: 'Periodic box URL', description: (p.box as PD.Any).description }) },
-          { label: 'Options', isExpanded: false },
-        ),
       };
     },
     check: (v) => {
@@ -338,11 +337,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     args: (v) => {
       const source = v.source as { name: string; params: Values };
       const part = (x: unknown) => (source.name === 'url' ? partArgs(x as Values) : { file: fileOf(x)! });
-      return {
-        model: part(source.params.model),
-        coordinates: part(source.params.coordinates),
-        ...(text(v.options?.box) ? { box: { url: text(v.options.box) } } : {}),
-      };
+      return { model: part(source.params.model), coordinates: part(source.params.coordinates) };
     },
   },
   'data.download': {

@@ -2164,11 +2164,13 @@ host and a link load by one path, with one undo step and one result.
   added option; `binary` (v5's `isBinary`) false by default, `auto` added. `data.download` is v5's `Download`: `url`
   (its example the default), `label`, `isBinary` (hidden while `asResponse`), `asResponse` (true), `decompress` (auto);
   it reads through the read policy as any load and makes one data node, no scene node and no `loaded` (its result `ref`;
-  the step is a change). A trajectory's parts (`model`, `coordinates`, `box`) are v5's `LoadTrajectory`'s: a URL or a
-  file, a format (v5's first of the part's kind the default, `auto` added), `binary` for a model. A value a form would
-  not offer (a list of ids, a preset with params, an unknown source) widens its param, so the command's own check
-  refuses it with its own code. `testing`'s `v5LoadActionParams` gives v5's actions' params over a plugin's engine, for
-  tests that compare field by field.
+  the step is a change). A trajectory's parts (`model`, `coordinates`) are v5's `LoadTrajectory`'s: a URL or a file (its
+  picker taking the part's kind's extensions, v5's `accept`), a format (v5's first of the part's kind the default,
+  `auto` added), `binary` for a model; `box` is the plugin's own, a host's (v5's `LoadTrajectory` has none: v5 gives a
+  trajectory its boxes from an `.xsc` opened after it, which `data.load-files` does too). A value a form would not offer
+  (a list of ids, a preset with params, an unknown source) widens its param, so the command's own check refuses it with
+  its own code. `testing`'s `v5LoadActionParams` gives v5's actions' params over a plugin's engine, for tests that
+  compare field by field.
 - **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
   engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD

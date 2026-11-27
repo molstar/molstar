@@ -172,6 +172,14 @@ export function formatOptions(formats: FormatRegistry, categories?: readonly str
   return out;
 }
 
+/** The extensions of the registry's formats of `categories`, as a file picker's `accept` (".cif,.pdb"). */
+export function formatExtensions(formats: FormatRegistry, categories: readonly string[]): string {
+  const out = new Set<string>();
+  for (const f of formats.formats.value)
+    if (categories.includes(f.category)) for (const e of f.extensions) out.add(`.${e}`);
+  return [...out].join(',');
+}
+
 /** A format param: `auto` and the registry's, or a value the run's detection judges (a format not listed yet). */
 export function formatParam(
   formats: FormatRegistry,
@@ -280,9 +288,9 @@ function trajectoryPart(
 ) {
   const options = formatOptions(formats, categories);
   const params: PD.Params = {
-    // v5's: a URL param (its value a URL or an asset's), a file param
+    // v5's: a URL param (its value a URL or an asset's), a file param taking files of the part's kind (v5's `accept`)
     url: optional(PD.Url('', { label: 'URL' })),
-    file: optional(PD.File({ label })),
+    file: optional(PD.File({ label, accept: formatExtensions(formats, categories) })),
     format: optional(PD.Select(options[0]?.[0] ?? 'auto', [...options, ['auto', 'Auto']], { label: 'Format' })),
   };
   if (binary) params.binary = optional(PD.Boolean(false, { label: 'Is Binary' }));

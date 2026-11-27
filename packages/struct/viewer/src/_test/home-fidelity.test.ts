@@ -118,6 +118,13 @@ function compare(command: string, names: Readonly<Record<string, string>>, notCa
   return { missing, differ, count: theirs.size };
 }
 
+/** The well's fields v5's action lacks, by path (`compare`'s other side): what a well adds beside v5's. */
+function extras(command: string, names: Readonly<Record<string, string>>, notCarried: RegExp) {
+  const theirs = renamed(fields(v5[command]), names);
+  const ours = fields(BuiltInWells[command].params(plugin));
+  return [...ours.keys()].filter((path) => !theirs.has(path) && !notCarried.test(path));
+}
+
 describe("Home's wells are v5's actions, field by field", () => {
   it("Download structure: DownloadStructure's sources, ids, servers, variants, encodings and options", () => {
     // v5's ids of two sources (the plugin's from before v5's fidelity); its URL source is the Download file well's;
@@ -219,5 +226,50 @@ describe("Home's wells are v5's actions, field by field", () => {
     expect(volume.get('source:pdb-xray/provider/id')).toBe('1tqn');
     expect(volume.get('source:pdb-xray-ds/provider/id')).toBe('1tqn');
     expect(volume.get('source:pdb-emd-ds/provider/id')).toBe('emd-8004');
+  });
+});
+
+describe("each well's params per source, as v5's (a field that makes no sense for the source is not there)", () => {
+  // what each well adds beside v5's, by v5's definitions: only the plugin's own options, folded, never a field of
+  // another source (Load trajectory's periodic box was a URL under every source, file included)
+  const cases: [string, Readonly<Record<string, string>>, RegExp, RegExp | undefined][] = [
+    // the structure options the plugin adds (label, hierarchy, assembly, models, visuals) in each source's Options;
+    // never the server's choice again (a variant or an encoding is the provider's)
+    [
+      'data.load-entry',
+      { 'source:alphafolddb': 'source:afdb', 'source:modelarchive': 'source:model-archive' },
+      /^source:url/,
+      /^source:[a-z-]+\/options\/(label|hierarchy|assembly|models|visuals)$/,
+    ],
+    // the map's read mode in the source's Options; EMDB's files a source of the plugin's (v5 has none)
+    ['data.load-volume', {}, /^source:url/, /^source:([a-z-]+\/options\/mode$|emdb\/)/],
+    // the structure options of a structure's load (v5's DownloadFile has visuals only)
+    ['data.load-url', {}, /^$/, /^options\/(label|type(:|$)|representation|hierarchy|assembly|models)/],
+    ['data.load-trajectory', {}, /^$/, undefined],
+    ['data.download', {}, /^$/, undefined],
+  ];
+
+  it.each(cases)('%s', (command, names, notCarried, own) => {
+    const added = extras(command, names, notCarried);
+    expect(added.filter((path) => !own?.test(path))).toEqual([]);
+  });
+
+  it("Load trajectory's file source takes files of each part's kind (v5's accept), its URL source URLs", () => {
+    const form = BuiltInWells['data.load-trajectory'].params(plugin);
+    const ours = (form.source as PD.Mapped<any>).map('file') as PD.Group<any>;
+    const theirs = (v5['data.load-trajectory'].source as PD.Mapped<any>).map('file') as PD.Group<any>;
+    const accept = (p: PD.Any) => new Set(((p as PD.FileParam).accept ?? '').split(',').filter(Boolean));
+    for (const part of ['model', 'coordinates']) {
+      expect(ours.params[part].type, part).toBe('file');
+      expect(
+        [...accept(theirs.params[part])].filter((e) => !accept(ours.params[part]).has(e)),
+        part,
+      ).toEqual([]);
+      expect(accept(ours.params[part]).size, part).toBeGreaterThan(0);
+    }
+    const url = (form.source as PD.Mapped<any>).map('url') as PD.Group<any>;
+    for (const part of ['model', 'coordinates']) expect(url.params[part].params.url.type, part).toBe('url');
+    // no field beside the source (v5's has none): the periodic box is Open files' (an .xsc opened after the trajectory)
+    expect(Object.keys(form)).toEqual(['source']);
   });
 });

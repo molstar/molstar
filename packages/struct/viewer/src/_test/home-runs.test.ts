@@ -232,6 +232,24 @@ describe('the other wells', () => {
     expect(made).toContain('structure');
   });
 
+  it("Load trajectory's periodic box is where v5 has it: an .xsc opened after the trajectory (Open files)", async () => {
+    const w = well('data.load-trajectory');
+    w.form!.setAt('source', {
+      name: 'url',
+      params: {
+        model: { url: 'https://md.example.org/protein.pdb', format: 'pdb', isBinary: false },
+        coordinates: { url: 'https://md.example.org/protein.dcd', format: 'dcd' },
+      },
+    });
+    await run(w);
+    const xsc = '#$LABELS step a_x a_y a_z b_x b_y b_z c_x c_y c_z o_x o_y o_z\n0 60 0 0 0 60 0 0 0 60 0 0 0\n';
+    const r = await home.openFiles([new File([xsc], 'protein.xsc')]);
+    await plugin.settle();
+    expect(r?.ok).toBe(true);
+    const ids = [...engine().state.data.cells.values()].map((c) => c.transform.transformer.id);
+    expect(ids).toContain('ms-plugin.coordinates-with-boxes');
+  });
+
   it('Open files: a picked file opens at once, nothing read over the network', async () => {
     const from = recorded.reads.length;
     const r = await home.openFiles([new File([fixture('1crn.cif')], '1crn.cif')]);

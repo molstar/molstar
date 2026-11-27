@@ -194,19 +194,22 @@ the view draws it.
   (plugin › Loading › Params: the one definition, read, never copied) arranged in v5's action's shape, so a person who
   knew v5's finds every field where it was. Download structure is `DownloadStructure`'s: `source` mapped to each
   source's group, the id the `provider` group's pivot (its example id the default), the server mapped to its variant or
-  encoding (PDBe's Updated (bcif), …; RCSB's encoding; PDBj), the source's encoding where it has no servers, and
-  `options` folded (v5's `type`, `representation`, `asTrajectory`, then the plugin's label, hierarchy, assembly, models,
-  visuals). Download density is `DownloadDensity`'s (`source` mapped by v5's ids, PDB X-ray maps first; `provider` with
-  the id; the map's type, the detail; Large maps in Options); Download file `DownloadFile`'s (URL, format with Zip and
-  Gzip, Is Binary, visuals, by v5's names; then Options); Load trajectory `LoadTrajectory`'s (`source`: files, its
-  default, or URLs: a model's URL, format and binary, the coordinates' URL and format; each the command's own part
-  params, a format v5's first of its kind with Auto an added option); Download the root's `Download` transformer's (URL
-  with its example, Label, Is Binary while As Response is off, As Response, Decompress: `data.download`, the data node
-  only); Paste data `data.load-data` (data, format, Options), named for what it takes. An option goes into the args only
-  when changed. Why: the author's look (fidelity to v5's actions); a test compares each well with v5's action over the
-  same engine, field by field (`home-fidelity.test.ts`; a model's bond providers are v5's too). An extension's action
-  takes its command's own params. A well is made again only when the formats it lists change, keeping what was typed.
-  Extensions' own sections go in the `home-import` slot, under the wells.
+  encoding (PDBe's Updated (bcif), …; RCSB's encoding; PDBj), the source's encoding where it has no servers (never again
+  in Options), and `options` folded (v5's `type`, `representation`, `asTrajectory`, then the plugin's label, hierarchy,
+  assembly, models, visuals). Download density is `DownloadDensity`'s (`source` mapped by v5's ids, PDB X-ray maps
+  first; `provider` with the id; the map's type, the detail; Large maps in Options); Download file `DownloadFile`'s
+  (URL, format with Zip and Gzip, Is Binary, visuals, by v5's names; then Options); Load trajectory `LoadTrajectory`'s
+  (`source`: files, its default, or URLs: a model's URL, format and binary, the coordinates' URL and format; each the
+  command's own part params, a format v5's first of its kind with Auto an added option; a file the part's kind's;
+  nothing beside the source: the periodic box is Open files', an `.xsc` opened after the trajectory, as in v5); Download
+  the root's `Download` transformer's (URL with its example, Label, Is Binary while As Response is off, As Response,
+  Decompress: `data.download`, the data node only); Paste data `data.load-data` (data, format, Options), named for what
+  it takes. An option goes into the args only when changed. Why: the author's look (fidelity to v5's actions); a test
+  compares each well with v5's action over the same engine, field by field (`home-fidelity.test.ts`; a model's bond
+  providers are v5's too), and source by source: what a well adds beside v5's is only the plugin's own options, never a
+  field of another source. An extension's action takes its command's own params. A well is made again only when the
+  formats it lists change, keeping what was typed. Extensions' own sections go in the `home-import` slot, under the
+  wells.
 - **Running** a well: the check on what is typed first (`check`): a failure stays at its field (`form.setError`, one
   line under it, `aria-invalid`), nothing runs and nothing is posted, typing clears it (visual-language B9); then the
   command as the person's (`origin: 'person'`), the well's button busy. A failed or cancelled load is the status line's
