@@ -756,12 +756,12 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     middle with nothing selected: `clipping.add`), Slab (`place: 'slab'`: a box keeping a slice, 12 Å deep through the
     middle or holding a small selection), Around it (`place: 'around'`: a sphere keeping what is within 6 Å of the
     selection; needs a selection). **New cuts** (a fold while something is selected; its meta what differs): Through
-    (the types the selection is drawn as, each in or out; none in: "needs a type to cut") and Keep the selection whole
-    (on by default: a cut through a ligand leaves it whole, its pocket open). Why kinds, not + Add then edit: each core
-    task was four to six presses (add, shape, flip, sizes); now one. One active cut: the clip tool's
-    (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its editor open; a kind and Scene's Clip
-    this… make theirs active, a row's name toggles it. **The handles live with the section**: the clip tool is on only
-    while the section is shown (its body's activity: open, its panel showing, its tab on;
+    (the types the selection is drawn as, each in or out; none in: "needs a type to cut") and Keep whole (a switch on
+    the section's value column, on by default: a cut through a ligand leaves it whole, its pocket open). Why kinds,
+    not + Add then edit: each core task was four to six presses (add, shape, flip, sizes); now one. One active cut: the
+    clip tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its editor open; a kind and
+    Scene's Clip this… make theirs active, a row's name toggles it. **The handles live with the section**: the clip tool
+    is on only while the section is shown (its body's activity: open, its panel showing, its tab on;
     `ClippingSectionModel.setShown`). Folded, another section opened, another tab, the panel closed or Expand: the tool
     ends (`tool.clear`), the cut stays; shown again, the cut active before gets its handles back unless another tool is
     on or the cut is gone. Esc, Done or another tool while shown is the person's end: nothing comes back. The clip tool

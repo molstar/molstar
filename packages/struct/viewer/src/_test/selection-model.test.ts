@@ -529,9 +529,12 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
       ['around', undefined],
     ]);
     expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you, the selection kept whole');
-    c.keepNew.set(false);
+    // New cuts' switch
+    c.newCutsForm.setAt('keepWhole', false);
+    expect(c.keepNew.value).toBe(false);
     expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you');
     c.keepNew.set(true);
+    expect(c.newCutsForm.values.value.keepWhole).toBe(true);
     // a slab through the ligand: a box keeping its inside, active, its depth the editor's one size
     await c.add('slab');
     expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({

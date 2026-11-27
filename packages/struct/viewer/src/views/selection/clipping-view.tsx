@@ -7,7 +7,7 @@
  */
 
 // The Clipping section's body (viewer › Selection › Clipping): the kinds (Front away, Slab, Around it: the core tasks,
-// a press each, Measure's rows), New cuts (Through, Keep the selection whole), the cuts (a row each: its shape and name
+// a press each, Measure's rows), New cuts (Through, Keep whole), the cuts (a row each: its shape and name
 // opening its editor, what it cuts, drawn in the scene, remove), the active cut's editor (the shape strip, the flip,
 // its one size, Cuts through, Kept whole, Position and size, In the scene) and the Settings fold. Its model is
 // `ClippingSectionModel`; every press runs a `clipping.*` command.
@@ -90,7 +90,7 @@ function KindRow(props: { model: ClippingSectionModel; index: number }) {
   );
 }
 
-/** New cuts: Through (the types the selection is drawn as, each in or out of what a kind cuts); Keep the selection whole. */
+/** New cuts: Through (the types the selection is drawn as, each in or out of what a kind cuts); Keep whole. */
 function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyState<boolean> }) {
   const { model } = props;
   return (
@@ -129,16 +129,7 @@ function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyStat
                   </ViewToolbar>
                 )}
               </Show>
-              <Button
-                size="xs"
-                variant="ghost"
-                block
-                pressed={model.keepNew}
-                title="A cut added keeps the selected atoms whole: it goes around them"
-                onClick={() => model.keepNew.set(!model.keepNew.value)}
-              >
-                Keep the selection whole
-              </Button>
+              <ParamsForm form={model.newCutsForm} />
             </>
           )}
         </Fold>

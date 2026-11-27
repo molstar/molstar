@@ -280,6 +280,13 @@ export const DrawingFormParams = {
   ),
 };
 
+export const NewCutsParams = {
+  keepWhole: PD.Boolean(true, {
+    label: 'Keep whole',
+    description: 'The selection kept whole by a cut added: it goes around the selected atoms',
+  }),
+};
+
 /** "· whole copies" while cuts leave out whole instances. */
 export const settingsMeta = (s: ClipSettings | undefined) => (s?.variant === 'instance' ? 'whole copies' : '');
 
@@ -327,6 +334,10 @@ export class ClippingSectionModel {
   readonly excluded = new State<readonly string[]>([]);
   /** Keep the selection whole for new cuts (on: a cut through a ligand leaves it whole, its pocket shown). */
   readonly keepNew = new State(true);
+  /** New cuts' Keep whole as a field (a switch on the section's value column). */
+  readonly newCutsForm = new ParamsFormModel(NewCutsParams, undefined, {
+    onChange: (v) => this.keepNew.set(v.keepWhole),
+  });
   /** The kinds (the core tasks), each saying what it does now; greyed with why. */
   readonly kinds: ReadonlyState<readonly CutKindRow[]>;
   /** The active cut: the clip tool's (its editor open, its handles shown). */
@@ -406,9 +417,13 @@ export class ClippingSectionModel {
     this.settingsForm = settings.form;
     this.#settingsBusy = settings.busy;
     this.editor = this.#editor;
+    const keep = this.keepNew.subscribe((k) => {
+      if (this.newCutsForm.values.value.keepWhole !== k) this.newCutsForm.load({ keepWhole: k });
+    });
     const follow = this.active.subscribe(() => this.#follow());
     const track = this.active.subscribe((ref) => this.#track(ref));
     this.#off = () => {
+      keep.unsubscribe();
       follow.unsubscribe();
       track.unsubscribe();
     };
