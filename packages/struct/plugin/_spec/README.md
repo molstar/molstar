@@ -792,6 +792,9 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
 - **Progress allocates nothing per update**: written in place on the task, published once a microtask (a new task object
   for the keyed state, the list's version raised; the list is made when read). Why: an export's tiles or a fetch's bytes
   report hundreds of times a second.
+- **An engine task says its line** (`StructTask.message`, written in place like the progress): a read whose length is
+  unknown (a compressed body) reports its bytes only as "Downloading... 1.20 MB" with an indeterminate progress, so the
+  message is what a view shows of it.
 - **Parent and children come from the runner**, not `@molstar/ui`'s `runs` (which has no parent link): a run given
   another run's signal is that run's child, a run carrying the open group's scope the group's; the engine's tasks (the
   bridge's `tasks`) during a lane run are its children (`engine:<n>`), cancellable as it is; outside any run, roots that
