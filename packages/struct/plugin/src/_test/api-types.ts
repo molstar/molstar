@@ -514,6 +514,23 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.behaviors.setEnabled('particles.behavior.tiles-follow-camera', false);
   // @ts-expect-error: `particles.focus` takes one particle's index, not a list's ref
   await plugin.api.particles.focus({ ref: 'l', particle: 'p1' });
+  // Targets: by id or name, from a PDB entry, a URL or a file, or back to the format's own.
+  await plugin.api.particles.setTargets({
+    ref: 'l',
+    targets: [
+      { target: 0, source: { pdb: '4V4Q' } },
+      { target: 'ribosome', source: { file: { name: 'r.pdb', bytes: new Uint8Array() } } },
+      { target: 2, source: null },
+    ],
+  });
+  // @ts-expect-error: a target's source is a PDB id, a URL or a file, never a bare string
+  await plugin.api.particles.setTargets({ ref: 'l', targets: [{ target: 0, source: '4V4Q' }] });
+  void plugin.models.particles.value[0]?.targets[0]?.source.kind;
+  void plugin.models.particles.value[0]?.representationInfo[0]?.colorTheme.label;
+  const forms = await plugin.api.particles.readList({ ref: 'l' });
+  if (forms.ok) void forms.value?.playback.secondsPerPass;
+  // one param by its path (an inspector's form)
+  await plugin.api.particles.setRepresentation({ ref: 'r', path: 'type.params.alpha', value: 0.5 });
 
   // A generated id runs untyped (plugin › Commands › Generated): any args, an `unknown` value.
   const chain = await plugin.commands.run('selection.set.chain.A', { anything: true });

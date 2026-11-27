@@ -1056,6 +1056,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.particles.no-frame`              | failed    | {label} has no frame {frame}                                            | `particles.set-frame` past the frames                                                                                             |
 | `struct.particles.no-tiles`              | failed    | {label} is not read by tiles                                            | `particles.set-tiles` on a list loaded whole                                                                                      |
 | `struct.particles.no-particle`           | failed    | {label} has no particle {particle}                                      | `particles.focus` with a particle index past the list                                                                             |
+| `struct.particles.targets-blocked`       | blocked   | {label} is tiled: its targets are its pack's                            | `set-targets` on a tiled list (EC-374)                                                                                            |
 | `struct.canvas.unknown-item`             | invalid   | No look item "{item}"                                                   | `canvas.set` naming a section or item the look lacks (`data.allowed`)                                                             |
 | `struct.export.bad-size`                 | invalid   | No image size "{size}"                                                  | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                                |
 | `struct.export.too-large`                | invalid   | {width} × {height} is past the bound of {maxPixels} pixels              | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                        |
@@ -2500,24 +2501,45 @@ list loads like any file through `data.load-*`.
   trajectory's for a list of frames): the list is read in place, its node, representations and eye kept.
 - **One node per list**: the reader's list cell is the `particles` node; its decorators (targets, a transform) are
   plumbing; its representations are `particles-representation` nodes, its cell (`ParticleListUnitcell3D`) a
-  `particles-cell` node under it. Its data, parse and trajectory cells are hidden.
+  `particles-cell` node under it while drawn (a list without a box gets the engine's `Null`: no node). Its data, parse
+  and trajectory cells are hidden.
 - **Commands**: `add-representation` (`{ list, type, params? }`: `spacefill`, `orientation`, `fibers`, `target`),
-  `set-representation` (a type change keeps what carries over; `params` hold `colorTheme`, `sizeTheme`), `set-source`,
-  `set-frame`, `play`, `stop`, `set-options` (viewing), `set-unit-cell` (`{ ref, visible?, color?, opacity? }`: made
-  when shown and the list has a cell), `set-tiles` (a list read by tiles: `follow`, `budget`, `maxParticles`,
-  `occlusion` on its tiles views; else `struct.particles.no-tiles`), `stream-tiles` (transient, unrecorded), `focus`
-  (`{ ref, particle? }`: `camera.set` on the list's bounding sphere or one particle, `config.particles.focusRadius`
-  around it; past the list `struct.particles.no-particle`), `transform`, `reset-transform` (a `TransformParticleList`
-  decorator), `set-visibility`, `remove`, `list` (read).
+  `set-representation` (a type change keeps what carries over; `params` hold `colorTheme`, `sizeTheme`; or one param by
+  `{ path, value }`, as `representation.update`, a drag's runs coalesced: an inspector's form), `set-targets` (Targets,
+  below), `read-list` (a read: the source form's params and definition on the reader's cell, the tiles' and the
+  playback's values: what the list's inspector edits), `set-source`, `set-frame`, `play`, `stop`, `set-options`
+  (viewing), `set-unit-cell` (`{ ref, visible?, color?, opacity? }`: made when shown and the list has a cell),
+  `set-tiles` (a list read by tiles: `follow`, `budget`, `maxParticles`, `occlusion` on its tiles views; else
+  `struct.particles.no-tiles`), `stream-tiles` (transient, unrecorded), `focus` (`{ ref, particle? }`: `camera.set` on
+  the list's bounding sphere or one particle, `config.particles.focusRadius` around it; past the list
+  `struct.particles.no-particle`), `transform`, `reset-transform` (a `TransformParticleList` decorator),
+  `set-visibility`, `remove`, `list` (read).
 - **Frames** (a list read from a trajectory: Simularium): the list cell's frame, written with one update in flight, the
   latest asked winning (EC-111); viewing, never an undo step (`replacesData`). A list without frames is
   `struct.particles.no-frames`, a frame past them `struct.particles.no-frame`. Playback on the clock port as a
   trajectory's (`config.particles.playback`), skipping a tick while a lane run or group is open; playing a list stops a
   structure's playback (one player at a time).
+- **A list's targets** (F-PART-2): `particles.set-targets { ref, targets: [{ target, source }] }`, each target by its id
+  or its name (a target without one by its id as text; else `struct.scene.not-found`), its source a PDB entry
+  (`{ pdb }`: read from the PDB's source `config.data` reads, `config.data.providers.pdb`; an id that would change its
+  URL `struct.data.bad-id`, one the PDB lacks a failed target), a URL (`{ url, format? }`: asked of the read policy
+  before anything is read, as a load's, refused with its code and reason; a PDB entry's URL too) or a file
+  (`{ file: { name, bytes }, format? }`, its size bound by `config.security.bounds.dataFileBytes`), or `null` for the
+  format's own; one step, on the engine's targets decorator (`ParticleListWithTargets`: made, updated, removed when none
+  is left), so the node, its representations and its eye stay. A target now drawn on a list that draws none gets a
+  Target representation, its spheres then drawing the rest (`excludeTargets`). Refused for a list read by tiles
+  (`struct.particles.targets-blocked`: its pack's, EC-374). A source not read leaves the list `ok` and that target
+  `failed` with its issue (`struct.data.load-failed`, its URL redacted: a warning `models.particles` says once each time
+  the target turns failed, by a run, an undo or a session alike): the engine skips a source it cannot read, so the
+  target keeps the format's object or none, and its particles stay spheres (EC-373). Why a decorator: a target is a fact
+  of the list, never a node.
 - **`plugin.models.particles`**: each list's facts (the format, the count in the shown frame, orientations, fibers,
-  entities, compartments, the attributes with the list's own ranges, its cell), its targets (the format's own: id, name,
-  `ok` when mapped), its representations, its frames and playing state; facts computed once per list object, no pass
-  over the particles; read again only when an engine update touches a list's cells.
+  entities, compartments, the attributes with the list's own ranges, its cell), its targets (id, name; the source:
+  `format` with nothing given, else the given file's name, PDB id (read back from the decorator's URL by the PDB
+  source's template, so a session names it again) or URL; the state: `none`, `loading` while the decorator reads, `ok`,
+  `failed` with its `error`), its representations with their type, color theme in words and uniform color
+  (`representationInfo`), its frames and playing state; facts computed once per list object, no pass over the particles;
+  read again only when an engine update touches a list's cells.
 - **Tiles follow the camera**: `particles.behavior.tiles-follow-camera` (plugin › Behaviors › Default behaviors) runs
   `particles.stream-tiles` on each change of the default view's camera model (mirrored at most once a frame) while
   `models.particles` holds a tiled list (`tiled`), one in flight; with none a move runs nothing (no run, no chunk, no

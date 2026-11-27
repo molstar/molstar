@@ -1122,6 +1122,11 @@ export const VolumeCodes = {
     message: '{label} has no particle {particle}',
     when: '`particles.focus` with a particle index past the list',
   },
+  'struct.particles.targets-blocked': {
+    class: 'blocked',
+    message: "{label} is tiled: its targets are its pack's",
+    when: '`set-targets` on a tiled list (EC-374)',
+  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** The command menu, keys and tasks (plugin › Commands › Menu, plugin › Keys, plugin › Reporting › Tasks). */

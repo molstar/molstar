@@ -13,18 +13,18 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd, NoArgs } from '../../commands/table.js';
-import type { StructCommand } from '../../commands/types.js';
+import type { StructCommand, StructRunOptions } from '../../commands/types.js';
 import { lazyChunk } from '../../load/made.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
 import type { PlaybackMode } from '../trajectory/index.js';
-import { type ParticleListInfo, ParticlesModel } from './model.js';
+import { type ParticleListInfo, ParticlesModel, pdbTemplate } from './model.js';
 import { ParticlePlayback } from './playback.js';
 import { TilesFollowCamera } from './tiles-follow-camera.js';
 
-export type { ParticleListInfo, ParticleTargetInfo } from './model.js';
+export type { ParticleListInfo, ParticleRepresentationInfo, ParticleTargetInfo } from './model.js';
 export type { ParticlePlaybackState } from './playback.js';
 
 /** A particle representation's type. */
@@ -33,6 +33,39 @@ const ReprTypes: readonly ParticleReprType[] = ['spacefill', 'orientation', 'fib
 
 /** A color: `0xrrggbb` or `'#rrggbb'`. */
 export type ColorInput = number | string;
+
+/**
+ * What a target of a list is read from (plugin › Particles › A list's targets): an entry of the PDB, a URL or a file,
+ * read by any structure, volume or shape format (`format` names one, else it is told by the name).
+ */
+export type ParticleTargetSource =
+  | { readonly pdb: string }
+  | { readonly url: string; readonly format?: string }
+  | { readonly file: { readonly name: string; readonly bytes: Uint8Array }; readonly format?: string };
+
+/** `particles.set-representation`'s arguments: a type, params, or one param by its path (an inspector's form). */
+export interface SetParticleRepresentationArgs {
+  readonly ref: Ref;
+  readonly type?: ParticleReprType;
+  readonly params?: object;
+  /** A param's path in the representation's params (`type.params.alpha`, `colorTheme.name`), set to `value`. */
+  readonly path?: string;
+  readonly value?: unknown;
+}
+
+/** A list's forms as they are now (`particles.read-list`): its source form, its tiles', its playback's. */
+export interface ParticleListForms {
+  /** The format's read params on the reader's cell and their definition; null for a reader without params. */
+  readonly source: { readonly params: object; readonly definition: PD.Params } | null;
+  /** A list read by tiles: its first camera tiles view's. */
+  readonly tiles?: {
+    readonly follow: boolean;
+    readonly budget: number;
+    readonly maxParticles: number;
+    readonly occlusion: boolean;
+  };
+  readonly playback: { readonly mode: PlaybackMode; readonly secondsPerPass: number };
+}
 
 declare module '../../commands/types.js' {
   interface StructModels {
@@ -44,8 +77,18 @@ declare module '../../commands/types.js' {
 declare module '../../commands/table.js' {
   interface StructCommandTable {
     'particles.add-representation': Cmd<{ list: Ref; type: ParticleReprType; params?: object }, { ref: Ref }>;
-    /** A type change keeps what carries over; `params` holds `colorTheme` and `sizeTheme` too. */
-    'particles.set-representation': Cmd<{ ref: Ref; type?: ParticleReprType; params?: object }>;
+    /** A type change keeps what carries over; `params` holds `colorTheme`, `sizeTheme`; or one param by `path`. */
+    'particles.set-representation': Cmd<SetParticleRepresentationArgs>;
+    /**
+     * Each target, by id or name, read from a source, or `null` for the format's own; one step. Refused (`blocked`)
+     * for a list read by tiles (its targets are its pack's).
+     */
+    'particles.set-targets': Cmd<{
+      ref: Ref;
+      targets: readonly { target: number | string; source: ParticleTargetSource | null }[];
+    }>;
+    /** A list's forms as they are now (a read): the source form's params and definition, its tiles', its playback's. */
+    'particles.read-list': Cmd<{ ref: Ref }, ParticleListForms>;
     /** The format's read params (the source form); the list is read again, its node and representations kept. */
     'particles.set-source': Cmd<{ ref: Ref; params: object }>;
     /** 0-based; one request in flight, the latest wins. */
@@ -91,9 +134,14 @@ const Parts = new WeakMap<object, { model: ParticlesModel; playback: ParticlePla
 function lazily<A extends object, R>(
   h: () => ParticlesHost,
   def: Omit<StructCommand<A, R>, 'run'>,
-  pick: (m: ParticleRuns) => (h: ParticlesHost, args: A, signal: AbortSignal) => Promise<object>,
+  pick: (
+    m: ParticleRuns,
+  ) => (h: ParticlesHost, args: A, signal: AbortSignal, options: StructRunOptions) => Promise<object>,
 ): StructCommand<A, R> {
-  return { ...def, run: async (args, _c, signal) => (await pick(await runs())(h(), args, signal)) as never };
+  return {
+    ...def,
+    run: async (args, _c, signal, options) => (await pick(await runs())(h(), args, signal, options)) as never,
+  };
 }
 
 const commit = { category: 'Particles', effect: 'commit' as const };
@@ -115,21 +163,58 @@ export function particleCommands(ctx: StructFeatureContext): StructCommand[] {
       },
       (m) => m.addRepresentation,
     ),
-    lazily<{ ref: Ref; type?: ParticleReprType; params?: object }, void>(
+    lazily<SetParticleRepresentationArgs, void>(
       h,
       {
         ...commit,
         id: 'particles.set-representation',
         title: 'Set particle representation',
-        params: () => ({ ...refParam(), type: optional(typeParam()), params: optional(PD.Value<object>({})) }),
+        // a slider's drag (a gesture) is one step
+        coalesce: 'particles.set-representation',
+        params: () => ({
+          ...refParam(),
+          type: optional(typeParam()),
+          params: optional(PD.Value<object>({})),
+          path: optional(PD.Text('')),
+          value: optional(PD.Value<unknown>(undefined)),
+        }),
       },
       (m) => m.setRepresentation,
+    ),
+    lazily<{ ref: Ref; targets: readonly { target: number | string; source: ParticleTargetSource | null }[] }, void>(
+      h,
+      {
+        ...commit,
+        id: 'particles.set-targets',
+        title: "Set the list's targets",
+        reshapesScene: true,
+        params: () => ({
+          ...refParam(),
+          targets: PD.Value<readonly { target: number | string; source: ParticleTargetSource | null }[]>([]),
+        }),
+      },
+      (m) => m.setTargets,
+    ),
+    lazily<{ ref: Ref }, ParticleListForms>(
+      h,
+      {
+        category: 'Particles',
+        effect: 'read',
+        safe: true,
+        record: false,
+        id: 'particles.read-list',
+        title: "Read a list's forms",
+        params: refParam,
+      },
+      (m) => m.readList,
     ),
     lazily<{ ref: Ref; params: object }, void>(
       h,
       {
         ...commit,
         id: 'particles.set-source',
+        // a slider's drag (a gesture) is one step
+        coalesce: 'particles.set-source',
         title: 'Read the list again',
         params: () => ({ ...refParam(), params: PD.Value<object>({}) }),
       },
@@ -176,6 +261,8 @@ export function particleCommands(ctx: StructFeatureContext): StructCommand[] {
       {
         ...commit,
         id: 'particles.set-unit-cell',
+        // a slider's drag (a gesture) is one step
+        coalesce: 'particles.set-unit-cell',
         title: "Set the list's cell",
         params: () => ({
           ...refParam(),
@@ -191,6 +278,8 @@ export function particleCommands(ctx: StructFeatureContext): StructCommand[] {
       {
         ...commit,
         id: 'particles.set-tiles',
+        // a slider's drag (a gesture) is one step
+        coalesce: 'particles.set-tiles',
         title: 'Set tile streaming',
         params: () => ({
           ...refParam(),
@@ -283,7 +372,12 @@ export const Particles: StructFeature = {
   models(ctx) {
     const { playback: defaults } = ctx.config.particles;
     const playback = new ParticlePlayback(ctx.engine, ctx.clock, defaults, () => ctx.runs.scope() !== undefined);
-    const model = new ParticlesModel(ctx.engine, () => playback.state.value.playing);
+    const model = new ParticlesModel(
+      ctx.engine,
+      () => playback.state.value.playing,
+      pdbTemplate(ctx.config),
+      (i) => ctx.report(i),
+    );
     Parts.set(ctx.config, { model, playback });
     return { particles: model.state };
   },

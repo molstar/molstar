@@ -100,6 +100,7 @@ export function recordingAssets(
 }
 
 export { ccp4Map, densityServerCif, densityServerHeader } from './testing-maps.js';
+export { framesSimularium, picksStar } from './testing-picks.js';
 
 /** An asset manager over fixtures only (`data/examples/<name>`). */
 export function fixtureAssets(...names: string[]): AssetManagerProvider {

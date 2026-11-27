@@ -6,8 +6,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The frames' views (viewer › Trajectory): the frame row's content in Scene, the chip and the canvas bar; their chunk,
-// loaded when a frame row first shows or frames first play (`frames-bar.tsx` decides where the chip and bar show).
+// The frames' views (viewer › Trajectory): the frame row's content in Scene, the chip and the canvas bar, a
+// structure's frames' or a particle list's (viewer › Particles › Frames); their chunk, loaded when a frame row first
+// shows or frames first play (`frames-bar.tsx` decides where the chip and bar show).
 
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
@@ -19,6 +20,13 @@ import { Toolbar, type ToolbarGroup } from '@molstar/ui/components/toolbar/toolb
 import type { TimelineModel } from '@molstar/ui/components/playback/timeline-model';
 import type { Ref } from '@molstar/struct-plugin';
 import type { StructViewer } from '../../viewer.js';
+import {
+  ParticleFrameWord,
+  particleFrames,
+  particleFrameText,
+  particleTimeline,
+} from '../particles/particle-frames.js';
+import type { FramesPlayer } from './frames-bar.js';
 import {
   FrameWord,
   frameText,
@@ -62,9 +70,48 @@ function optionsMenu(viewer: StructViewer, structure: Ref): ContextMenuItem[] {
   ];
 }
 
-export function FramesChip(props: { viewer: StructViewer; structure: Ref }) {
-  const t = trajectoryOf(props.viewer.plugin)!;
-  const text = derive(t.frames.of(props.structure), frameText);
+/** A list's playback mode menu (the row's actions): its mode (`particles.set-options`), as a structure's. */
+async function particleMenu(viewer: StructViewer, list: Ref): Promise<ContextMenuItem[]> {
+  const r = await viewer.run('particles.read-list', { ref: list });
+  const mode = r.ok ? (r.value as { playback?: { mode?: string } } | undefined)?.playback?.mode : undefined;
+  return ModeOptions.map(([value, label]) => ({
+    id: `mode:${value}`,
+    label,
+    checked: mode === value,
+    run: () => void viewer.run('particles.set-options', { ref: list, mode: value }),
+  }));
+}
+
+/** What the chip and the bar show of a player: its frames' words, its timeline, its stop, its name, its menu. */
+function playerViews(viewer: StructViewer, player: FramesPlayer) {
+  const run = (id: string, args?: object) => viewer.run(id, args);
+  const label = viewer.plugin.models.scene.get(player.ref)?.label ?? player.ref;
+  if (player.kind === 'particles') {
+    return {
+      text: derive(particleFrames(viewer.plugin, player.ref), particleFrameText),
+      timeline: particleTimeline(viewer.plugin, player.ref, run)!,
+      stop: () => void viewer.run('particles.stop', { ref: player.ref }),
+      word: ParticleFrameWord,
+      icon: 'grip-vertical' as const,
+      label,
+      menu: () => particleMenu(viewer, player.ref),
+    };
+  }
+  const t = trajectoryOf(viewer.plugin)!;
+  return {
+    text: derive(t.frames.of(player.ref), frameText),
+    timeline: framesTimeline(viewer.plugin, player.ref, run)!,
+    stop: () => void viewer.run('trajectory.stop'),
+    word: FrameWord,
+    icon: 'trajectory' as const,
+    label,
+    menu: (): ContextMenuItem[] | Promise<ContextMenuItem[]> => optionsMenu(viewer, player.ref),
+  };
+}
+
+export function FramesChip(props: { viewer: StructViewer; player: FramesPlayer }) {
+  const views = playerViews(props.viewer, props.player);
+  const text = views.text;
   const groups: ToolbarGroup[] = [
     {
       id: 'frames',
@@ -78,7 +125,7 @@ export function FramesChip(props: { viewer: StructViewer; structure: Ref }) {
           face: derive(text, (c) => ({ icon: 'trajectory' as const, title: c })),
           run: () => void props.viewer.run('view.open', { view: SceneTab }),
         },
-        { id: 'stop', icon: 'pause', title: 'Pause', run: () => void props.viewer.run('trajectory.stop') },
+        { id: 'stop', icon: 'pause', title: 'Pause', run: views.stop },
       ],
     },
   ];
@@ -89,17 +136,16 @@ export function FramesChip(props: { viewer: StructViewer; structure: Ref }) {
   );
 }
 
-export function FramesBar(props: { viewer: StructViewer; structure: Ref }) {
-  const { viewer, structure } = props;
-  const timeline = framesTimeline(viewer.plugin, structure, (id, args) => viewer.run(id, args))!;
-  const label = viewer.plugin.models.scene.get(structure)?.label ?? structure;
+export function FramesBar(props: { viewer: StructViewer; player: FramesPlayer }) {
+  const { viewer } = props;
+  const views = playerViews(viewer, props.player);
   return (
     <PlaybackDeck>
       <TimelineRow
-        model={timeline}
-        label={label}
-        icon="trajectory"
-        labels={{ frames: FrameWord }}
+        model={views.timeline}
+        label={views.label}
+        icon={views.icon}
+        labels={{ frames: views.word }}
         actions={() => (
           <Button
             variant="ghost"
@@ -109,11 +155,11 @@ export function FramesBar(props: { viewer: StructViewer; structure: Ref }) {
             aria-haspopup="menu"
             onClick={(e: MouseEvent) => {
               const el = e.currentTarget as HTMLElement;
-              openMenuBeside(
-                el.closest<HTMLElement>('.msui-root') ?? document.body,
-                el,
-                optionsMenu(viewer, structure),
-              );
+              const open = (items: ContextMenuItem[]) =>
+                openMenuBeside(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
+              const items = views.menu();
+              if (Array.isArray(items)) open(items);
+              else void items.then(open);
             }}
           />
         )}
@@ -122,7 +168,7 @@ export function FramesBar(props: { viewer: StructViewer; structure: Ref }) {
   );
 }
 
-/** The frame row's content in Scene: the frames' row, its name the tree row's. */
-export function FrameRowContent(props: { timeline: TimelineModel }) {
-  return <TimelineRow model={props.timeline} lead={false} labels={{ frames: FrameWord }} />;
+/** The frame row's content in Scene: the frames' row, its name the tree row's; a list's frames called `word`. */
+export function FrameRowContent(props: { timeline: TimelineModel; word?: string }) {
+  return <TimelineRow model={props.timeline} lead={false} labels={{ frames: props.word ?? FrameWord }} />;
 }

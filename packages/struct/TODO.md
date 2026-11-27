@@ -68,7 +68,8 @@
   stub commands' `params` and `effect`.
 - **Places, before slice 3 (EXTHOST)**: `PlacesModel` wired to the plugin and the viewer; a lazy viewer part's stub
   places (`when`, label) fed to it as stubs.
-- **`particles.set-targets` not built** (VOLPART): targets by file, PDB id or URL; `blocked` for a list read by tiles.
+- **A particle list can't be renamed** (PARTICLES, 2026-11-27): the engine's list cell has no label param; a rename
+  needs one there first.
 - **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
   configuration item): load after `ready`, idle.
 - **`models.session.summary`** with Home (FIX-B: the design follows the built `{placeholders, lastOpen}` until then).
