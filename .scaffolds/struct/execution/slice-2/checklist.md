@@ -41,14 +41,14 @@
 - [x] **EXPORT**
 - [x] **EXPORT-2** (`briefs/export-2.md`, `616ca33a7`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
 - [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
-- [ ] **SELECT-3** (the author, 2026-11-27) Select mode additive, a click toggles (v5's); the color picker's lost swatches
+- [x] **SELECT-3** (`briefs/select-3.md`, `eb0239b2c`; the author, 2026-11-27) Select mode additive, a click toggles (v5's); the color picker's lost swatches
 - [ ] **CLIPPING-2** (the author, 2026-11-27) the handles end with the section; the section redone from the core tasks
 - [ ] **SEQ-BAND-2** (the author, 2026-11-27) Prism's band on the canvas's ink in its own section
 - [ ] **TOOLBAR** (fast; the author, 2026-11-27) Clear focus on the toolbar while focused; Esc clears the focus and the selection; Expand on the toolbar; a telling icon for More
 - [ ] **LOOKS-3** (the author, 2026-11-27) preset previews at the applied quality; the tooltip off the preview
 - [ ] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover
 - [ ] **FORMS-2** (the author's look, 2026-11-27) a rule for segmented controls applied in every view; Settings' row hover (an unregistered icon)
-- [ ] **LEGENDS** (the author's look, 2026-11-27) legends out of the quick section, in the params form; Show legend in Scene's row menu; no empty legend
+- [x] **LEGENDS** (`briefs/legends.md`, `1c35e33da`; the author's look, 2026-11-27) legends out of the quick section, in the params form; Show legend in Scene's row menu; no empty legend
 - [x] **SEQ-BAND** (`briefs/seq-band.md`, a fresh agent) the band, the Sequence node's inspector, trajectory frames
 - [x] **VOLUME** (`briefs/volume.md`, a fresh agent; `f3966d5c5`) volumes and their representations in Scene, the inspectors, Density's streaming form
 - [x] **ORDER-FIX-3** (fast; `1e9f7d3c1`) story-card's layout timer idle, volume-view waits for the level
