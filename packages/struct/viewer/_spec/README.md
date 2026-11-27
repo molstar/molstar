@@ -506,6 +506,13 @@ Headless like Scene's models; every action a `particles.*` command run as the pe
 - **A list without a cell** has no Unit cell row: the load applies the engine's cell to any list, and a list without a
   box gets its `Null` object (plugin › Scene: `particles-cell` matches only a drawn cell).
 
+### Frames
+
+- A list's frames (`particle-frames.tsx`: `particleTimeline`, from `plugin.models.particles`; a seek
+  `particles.set-frame`, one request in flight, the latest wins, EC-111; play and pause `particles.play`, `stop`) are a
+  structure's (Trajectory): the frame row, the row in its inspector, the chip and the bar over the canvas (F-PART-4),
+  its frames called "Frame". The frame is viewing, never a step.
+
 ### Inspector
 
 - **A list's inspector** (`ParticleListInspector`, the chunk `particle-inspector.ts` and `particle-view.tsx`, loaded at
@@ -568,13 +575,14 @@ Headless like Scene's models; every action a `particles.*` command run as the pe
   its inspector: the header ("Frames of 1CBS", "Model 3 of 10" muted), the row, then one form: Mode (Loop, Palindrome,
   Once: `trajectory.set-options { mode }`), Seconds per pass (`secondsPerPass`), and with a box, Periodic box (Molecules
   whole, Into the box, No jumps, As in the file: `trajectory.set-periodic`, a step).
-- **Over the canvas** (F-TRAJ-3, `framesChrome`): while the playing structure's row is on screen (Scene the open,
-  unfolded panel, no card), a chip in the bottom row (`trajectory`: "Model 3 of 10", which opens Scene, and Pause);
-  otherwise the full bar in the top-left corner: a `PlaybackDeck` with the frames' row and, in the row's `actions`, the
-  playback options' menu (the mode, the periodic box when it has one). A story's bar holds the corner first: the frames
-  keep their chip then. Why: one place for what plays, the stop always in view. The row's content, the chip and the bar
-  are a chunk (`frames-views.tsx`) loaded at the first frame row or play; where they show is decided eagerly
-  (`frames-bar.tsx`).
+- **Over the canvas** (F-TRAJ-3, `framesChrome`): what plays (`framesPlayer`: a structure's frames, else a particle
+  list's: one player at a time) while its row is on screen (Scene the open, unfolded panel, no card), a chip in the
+  bottom row (`trajectory`: "Model 3 of 10" or "Frame 3 of 40", which opens Scene, and Pause); otherwise the full bar in
+  the top-left corner: a `PlaybackDeck` with the frames' row and, in the row's `actions`, the playback options' menu
+  (the mode, the periodic box when it has one; a list's mode `particles.set-options`, read by `particles.read-list`). A
+  story's bar holds the corner first: the frames keep their chip then. Why: one place for what plays, the stop always in
+  view. The row's content, the chip and the bar are a chunk (`frames-views.tsx`) loaded at the first frame row or play;
+  where they show is decided eagerly (`frames-bar.tsx`).
 
 ## Selection
 
