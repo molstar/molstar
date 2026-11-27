@@ -148,8 +148,8 @@ const common = [
 
 /** 1CBS: the band over the canvas, Scene beside it, the Sequence node picked. */
 export const Band = sequenceStory({ loaded: ['1cbs_full.bcif'], picked: 'sequence' }, [
-  'check: the band shows chain A of 1CBS in Tracks: one block, named A at its start; its strands as arrows, its two helices as blocks; the legend under the tracks.',
-  'check: the inspector: Sequence with "3 tracks · auto" and the eye; Style (Tracks, Text), Letters (Plain, Residue classes, Hydrophobicity), Chains (All, None) with the search and the checklist (A, "Cellular retinoic acid-binding protein…" muted), Every chain apart, Follow, Legend (off: the legend row goes); the tracks Ruler, Residues and Secondary structure with an eye each, "none hidden".',
+  'check: the band shows chain A of 1CBS in Tracks: one block, named A at its start; its strands as arrows, its two helices as blocks; the band as tall as its three tracks (nothing cut), no legend until Legend is on (then a row under the tracks, the band taller by it).',
+  'check: the inspector: Sequence with "3 tracks · auto" and the eye; Style (Tracks, Text), Letters (Plain, Residue classes, Hydrophobicity), Chains (All, None) with the search and the checklist (A, "Cellular retinoic acid-binding protein…" muted), Every chain apart, Follow, Legend (off by default; on: the legend row under the tracks); the tracks Ruler, Residues and Secondary structure with an eye each, "none hidden".',
   'check: Text shows the letters as lines of text; Tracks back; neither is an undo step. Letters by Residue classes recolors the letters, one undo step.',
   ...common,
 ]);

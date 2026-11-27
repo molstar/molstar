@@ -26,7 +26,7 @@ import { SettingsView } from './views/settings/settings-tab.js';
 import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionTabView } from './views/selection/selection-tab.js';
-import { SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
+import { bandContentHeight, SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
 import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
 import { StateTreeView } from './views/state-tree/state-tree-view.js';
 import { StoryCardId, StoryCardView, storyHeading } from './views/story/story-card-view.js';
@@ -317,6 +317,8 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'sequence',
       view: SequenceBandView,
       shown: (v) => sequenceBandShown(v.plugin),
+      // its tracks' height (the ruler, residues, secondary structure, the legend row while on), until one is dragged
+      contentHeight: (v) => bandContentHeight(v.plugin),
       heightPx: 96,
     },
     // the toolbar's Sequence item: the command menu at the Sequence group (viewer › Sequence)

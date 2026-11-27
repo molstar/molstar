@@ -11,6 +11,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { findView } from '@molstar/ui/shell/layout';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { BandMaxShare } from '../bands.js';
+import { LegendRowPx } from '../views/sequence/band-view.js';
 import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -92,15 +96,16 @@ describe('the band', () => {
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
     expect(seq.behaviors.has('navigator')).toBe(true);
-    // the legend's row under the tracks while Legend is on (the default); off: empty
+    // the legend's row under the tracks: off by default (the author: legends off by default), on while Legend is on
     const legend = () => el.querySelector<HTMLElement>('[data-struct-sequence-legend]')!;
-    expect(legend().childElementCount).toBeGreaterThan(0);
-    await m.viewer.run('sequence.set-legend', { visible: false });
-    await settle();
+    expect(plugin.models.sequence.legend.value).toBe(false);
     expect(legend().childElementCount).toBe(0);
     await m.viewer.run('sequence.set-legend', { visible: true });
     await settle();
     expect(legend().childElementCount).toBeGreaterThan(0);
+    await m.viewer.run('sequence.set-legend', { visible: false });
+    await settle();
+    expect(legend().childElementCount).toBe(0);
     await m.viewer.run('sequence.set-chains', { chains: [] });
     await settle();
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeUndefined();
@@ -137,6 +142,55 @@ describe('the band', () => {
     expect(seq.tokens.colors['msui-bg']).toBe(0xeeeeeeff);
   });
 
+  it('its height fits what is described (1TUP: the ruler, residues, secondary structure; the legend row while on), capped by the stage; a dragged height kept', async () => {
+    stubCanvas();
+    const pending: (() => void)[] = [];
+    const timers = { setTimeout: (fn: () => void) => pending.push(fn), clearTimeout: () => {} };
+    const bytes = new Uint8Array(readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1tup.bcif')));
+    const r = await plugin.commands.run('data.load-files', { files: [{ name: '1tup.bcif', bytes }] } as never);
+    if (!r.ok) throw new Error(r.message);
+    await plugin.settle();
+    m = await mountViewer(plugin, undefined, { timers });
+    m.viewer.shell.setArea(1000, 900);
+    await settle();
+    const group = () => findView(m!.viewer.shell.layout.value, 'core.top.sequence')?.group;
+    const seq = await plugin.models.sequence.viewer();
+    // a frame drawn (jsdom draws none of its own): Seq*'s canvas is as tall as its laid-out content
+    const draw = async () => {
+      seq.resize(1000);
+      seq.draw();
+      await settle();
+    };
+    await draw();
+    const s = seq.frame!.layout.sections[0];
+    expect(s.tracks.map((t) => t.track.label)).toEqual(['Ruler', 'Residues', 'Secondary structure']);
+    const content = seq.height;
+    expect(content).toBeGreaterThanOrEqual(Math.ceil(s.y + s.height));
+    // the legend off (the default): the tracks' height
+    expect(group()?.size).toBe(content);
+    // on: and the legend row
+    await m.viewer.run('sequence.set-legend', { visible: true });
+    await settle();
+    expect(group()?.size).toBe(content + LegendRowPx);
+    await m.viewer.run('sequence.set-legend', { visible: false });
+    await settle();
+    expect(group()?.size).toBe(content);
+    // a short stage: at most its share, the band scrolls
+    m.viewer.shell.setArea(1000, 200);
+    await m.viewer.run('sequence.set-legend', { visible: true });
+    await settle();
+    expect(group()?.size).toBe(Math.ceil(200 * BandMaxShare));
+    m.viewer.shell.setArea(1000, 900);
+    // the person's height kept: the content changing does not move it
+    m.viewer.shell.resize(group()!.id, 150);
+    for (const fn of pending.splice(0)) fn();
+    await settle();
+    await m.viewer.run('sequence.set-legend', { visible: false });
+    await settle();
+    expect(group()?.size).toBe(150);
+    await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
+  });
+
   it('its height kept: a resize written to the layout store, shown again at it after EC-124 and a reload', async () => {
     stubCanvas();
     const pending: (() => void)[] = [];
@@ -151,7 +205,8 @@ describe('the band', () => {
     m = await mountViewer(plugin, undefined, { timers });
     await settle();
     const group = () => findView(m!.viewer.shell.layout.value, 'core.top.sequence')?.group;
-    expect(group()?.size).toBe(96);
+    // shown at its content's height, or the part's while none is known
+    expect(group()?.size).toBeGreaterThan(0);
     m.viewer.shell.resize(group()!.id, 150);
     runTimers();
     await settle();

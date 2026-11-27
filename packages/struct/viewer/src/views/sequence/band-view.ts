@@ -19,6 +19,7 @@ import { defineViewerExtension } from '@molstar/seqx-viewer/extension';
 import { mountCanvas } from '@molstar/seqx-viewer/mount';
 import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { bandContentHeight } from './sequence-band.js';
 import type {} from '@molstar/struct-plugin/default';
 
 /** The band's element (the pane's body, scrolled when the chains outgrow it). */
@@ -49,24 +50,42 @@ export function inkProperties(ink: CanvasInk): Readonly<Record<string, string>> 
 }
 
 /**
- * The legend under the tracks while the Sequence node's Legend is on (`sequence.set-legend`): Seq*'s legend of the
- * band's colors, compact and in a row (Prism's legend card, in the band). Returns its disposer.
+ * The legend row's height before the page has laid it out (a DOM with no layout): one compact line of swatches and its
+ * padding. Measured once laid out.
  */
-function legendRow(plugin: StructPlugin, viewer: Parameters<typeof mountLegend>[1], el: HTMLElement): () => void {
+export const LegendRowPx = 24;
+
+/**
+ * The legend under the tracks while the Sequence node's Legend is on (`sequence.set-legend`): Seq*'s legend of the
+ * band's colors, compact and in a row (Prism's legend card, in the band). Tells its height (0 while off) to `height`;
+ * returns its disposer.
+ */
+function legendRow(
+  plugin: StructPlugin,
+  viewer: Parameters<typeof mountLegend>[1],
+  el: HTMLElement,
+  height: (px: number) => void,
+): () => void {
   const row = el.ownerDocument.createElement('div');
   row.setAttribute(LegendAttribute, '');
   Object.assign(row.style, { padding: '0 8px 4px' });
   el.append(row);
   let off: (() => void) | undefined;
+  const measure = () => height(off ? row.offsetHeight || LegendRowPx : 0);
   const sub = plugin.models.sequence.legend.subscribe((on) => {
     if (on && !off) off = mountLegend(row, viewer, { form: 'compact', orient: 'horizontal', channels: 'collapse' });
     else if (!on && off) {
       off();
       off = undefined;
     }
+    measure();
   });
+  // its wrapped lines, once laid out
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : undefined;
+  observer?.observe(row);
   return () => {
     sub.unsubscribe();
+    observer?.disconnect();
     off?.();
     row.remove();
   };
@@ -108,7 +127,25 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       } catch {
         el.setAttribute('data-unavailable', '');
       }
-      offs.push(legendRow(plugin, viewer, el));
+      // the height the band's content wants (viewer › Sequence, Height): Seq*'s laid-out tracks (its canvas is as tall
+      // as its content) and the legend row, told at each frame drawn and each legend change
+      const wanted = bandContentHeight(plugin);
+      let legend = 0;
+      const tell = () => {
+        if (viewer.height > 0) wanted.set(viewer.height + legend);
+      };
+      offs.push(
+        legendRow(plugin, viewer, el, (px) => {
+          legend = px;
+          tell();
+        }),
+      );
+      const drawn = viewer.drawn.subscribe(tell);
+      // gone: its height no longer known (the next band tells its own once drawn)
+      offs.push(() => {
+        drawn.unsubscribe();
+        wanted.set(undefined);
+      });
       // the brush while the band is mounted (its undo when it goes, or at once when it went while registering)
       void viewer.extend(BandBrush).then(
         (undo) => (gone ? undo() : offs.push(undo)),

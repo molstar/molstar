@@ -14,6 +14,9 @@ import { DefaultTopSize, findView } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 
+/** The most of the stage's height a band fitting its content takes (`StageTopPart.maxShare`): past it, it scrolls. */
+export const BandMaxShare = 0.4;
+
 /** How long after a resize the height is written (ms): a drag writes once. */
 export const BandHeightWriteMs = 400;
 
@@ -30,18 +33,40 @@ export function bandHeight(plugin: StructPlugin, id: string, fallback?: number):
   return keptOf(plugin.models.settings.group('layout').value)[id] ?? fallback ?? DefaultTopSize;
 }
 
-/** Shows and closes a band by `shown`, at its kept height; keeps its height after a resize. Returns its disposer. */
+/**
+ * Shows and closes a band by `shown`, at its kept height, else at what its content wants (`wanted`, at most `maxShare`
+ * of the stage, followed while shown), else its part's; keeps its height after a resize. Returns its disposer.
+ */
 export function bindBand(
   plugin: StructPlugin,
   shell: ShellModel,
-  band: { readonly id: string; readonly heightPx?: number; readonly shown: ReadonlyState<boolean> },
+  band: {
+    readonly id: string;
+    readonly heightPx?: number;
+    readonly shown: ReadonlyState<boolean>;
+    readonly wanted?: ReadonlyState<number | undefined>;
+    readonly maxShare?: number;
+  },
   timers: Timers = globalThis,
 ): () => void {
   const { id } = band;
+  const dragged = () => keptOf(plugin.models.settings.group('layout').value)[id] !== undefined;
+  /** What the content wants, capped by the stage's share (the stage's height unknown: uncapped). */
+  const fit = (): number | undefined => {
+    const w = band.wanted?.value;
+    if (w === undefined) return undefined;
+    const stage = shell.area.value.height;
+    return Math.ceil(stage > 0 ? Math.min(w, stage * (band.maxShare ?? BandMaxShare)) : w);
+  };
   const show = (on: boolean) =>
     on
       ? shell.show(id, {
-          target: { kind: 'edge', of: 'content', side: 'top', size: bandHeight(plugin, id, band.heightPx) },
+          target: {
+            kind: 'edge',
+            of: 'content',
+            side: 'top',
+            size: dragged() ? bandHeight(plugin, id) : (fit() ?? bandHeight(plugin, id, band.heightPx)),
+          },
         })
       : shell.close(id);
   const shownSub = band.shown.subscribe(show);
@@ -57,15 +82,29 @@ export function bindBand(
     );
   };
   let last: number | undefined;
+  /** A resize of ours (the content's height followed): no person's, so nothing kept. */
+  let ours = false;
   const layoutSub = shell.layout.subscribe((layout) => {
     const size = findView(layout, id)?.group.size;
     if (size === undefined || size === last) return;
     const first = last === undefined;
     last = size;
     // the size it was shown at (the kept one, or the shell's clamp of it to the main area) is no resize
-    if (first) return;
+    if (first || ours) return;
     if (timer !== undefined) timers.clearTimeout(timer);
     timer = timers.setTimeout(() => write(size), BandHeightWriteMs);
+  });
+  // the content's height followed while shown, until the person drags one
+  const wantedSub = band.wanted?.subscribe(() => {
+    const group = findView(shell.layout.value, id)?.group;
+    const px = fit();
+    if (!group || px === undefined || group.size === px || dragged()) return;
+    ours = true;
+    try {
+      shell.resize(group.id, px);
+    } finally {
+      ours = false;
+    }
   });
   const closedSub = band.shown.subscribe((on) => {
     if (!on) last = undefined;
@@ -73,6 +112,7 @@ export function bindBand(
   return () => {
     shownSub.unsubscribe();
     layoutSub.unsubscribe();
+    wantedSub?.unsubscribe();
     closedSub.unsubscribe();
     if (timer !== undefined) {
       timers.clearTimeout(timer);

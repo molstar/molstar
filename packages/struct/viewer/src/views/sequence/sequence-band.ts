@@ -26,6 +26,21 @@ export const sequenceOf = (plugin: StructPlugin): StructSequenceModel | undefine
 
 const Never = new State(false).asReadonly;
 
+const Wanted = new WeakMap<StructPlugin, State<number | undefined>>();
+
+/**
+ * The height the band's content wants (viewer › Sequence, Height), px: its tracks as Seq* laid them out and the legend
+ * row while it shows, written by the mounted band at each frame; undefined until it has drawn.
+ */
+export function bandContentHeight(plugin: StructPlugin): State<number | undefined> {
+  let s = Wanted.get(plugin);
+  if (!s) {
+    s = new State<number | undefined>(undefined);
+    Wanted.set(plugin, s);
+  }
+  return s;
+}
+
 /**
  * Whether the band shows (viewer › Sequence, Defaults): the style shows something, and a SeqViewSpec is loaded or the
  * structure followed has polymers (EC-44: none, no band) and a chain shown (EC-124: chains none, no band).

@@ -102,6 +102,13 @@ export interface StageTopPart extends PartBase {
   shown(viewer: StructViewer): ReadonlyState<boolean>;
   /** Its height when first shown (px; default the shell's 96); then its last height, kept in the `layout` store. */
   readonly heightPx?: number;
+  /**
+   * The height its content wants (px; undefined until known): with it, the band shows at that height, at most
+   * `maxShare` of the stage, until the person drags one (kept as `heightPx`'s), and follows it while shown.
+   */
+  contentHeight?(viewer: StructViewer): ReadonlyState<number | undefined>;
+  /** The most of the stage's height a band fitting its content takes (default `BandMaxShare`): past it, it scrolls. */
+  readonly maxShare?: number;
 }
 
 /** A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` under More. */

@@ -314,7 +314,13 @@ export async function createStructViewer(
     );
     // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
     for (const t of places.tops) {
-      const band = { id: t.id, shown: t.shown(viewer), ...(t.heightPx ? { heightPx: t.heightPx } : {}) };
+      const band = {
+        id: t.id,
+        shown: t.shown(viewer),
+        ...(t.heightPx ? { heightPx: t.heightPx } : {}),
+        ...(t.contentHeight ? { wanted: t.contentHeight(viewer) } : {}),
+        ...(t.maxShare !== undefined ? { maxShare: t.maxShare } : {}),
+      };
       undo.push(bindBand(plugin, shell, band, options.timers));
     }
     undo.push(
