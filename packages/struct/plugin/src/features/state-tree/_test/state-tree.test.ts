@@ -18,7 +18,7 @@ import {
   sceneFeatures,
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
-import { type StateNode, StateTree } from '../index.js';
+import { type StateNode, StateTree, stateCommands } from '../index.js';
 import { parseSelector, selectNodes } from '../selector.js';
 
 // A transformer that fails while `flaky.fail`: a cell that failed and is retried.
@@ -437,6 +437,45 @@ describe('state.* commands (F-TREE-1)', () => {
     await expect(p.run('state.read-params', { ref: one.cartoon, transformer: 'nope' })).rejects.toMatchObject({
       code: 'struct.state.no-transformer',
     });
+  });
+
+  it('apply and run-action check their params against the definition: invalid before anything runs; normalized', async () => {
+    const steps = p.models.history.steps.value.length;
+    const bad = async (id: string, args: object, field: string) => {
+      const r = await p.plugin.commands.run(id as never, args as never);
+      expect(r).toMatchObject({ ok: false, code: 'invalid', field, detail: { code: 'struct.state.bad-params' } });
+    };
+    const flakyArgs = { parent: 'root', transformer: 'ms-plugin.struct-test-flaky' };
+    await bad('state.apply', { ...flakyArgs, params: { n: 'two' } }, 'params.n');
+    await bad('state.apply', { ...flakyArgs, params: { nope: 1 } }, 'params.nope');
+    await bad('state.apply', { ...flakyArgs, params: { nested: { depth: 'x' } } }, 'params.nested.depth');
+    const r = await p.plugin.commands.run('state.apply' as never, { ...flakyArgs, params: { nested: {} } } as never);
+    expect(r.ok).toBe(true);
+    const made = (r as { value?: { ref: string } }).value!.ref;
+    // normalized: the group's left-out param has its default
+    expect(p.engine.state.data.cells.get(made)!.transform.params).toEqual({ n: 1, nested: { depth: 2 } });
+    await get(one.structure); // v5's actions registered
+    await bad(
+      'state.run-action',
+      { ref: one.structure, action: 'Custom Structure Properties', params: { nope: true } },
+      'params.nope',
+    );
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+  });
+
+  it('a lazy part whose import failed is loaded again by the next run (not kept failed)', async () => {
+    let tries = 0;
+    const commands = stateCommands(
+      { engine: p.engine, models: p.models, config: { scene: { visibilityUndoable: true } } } as never,
+      () => (++tries === 1 ? Promise.reject(new Error('offline')) : import('../parts.js')),
+    );
+    const applicable = commands.find((c) => c.id === 'state.applicable')!;
+    const run = () => applicable.run({ parent: 'root' }, {} as never, new AbortController().signal, {});
+    await expect(run()).rejects.toThrow('offline');
+    const r = (await run()) as { data: { transformers: unknown[] } };
+    expect(r.data.transformers.length).toBeGreaterThan(0);
+    await run();
+    expect(tries).toBe(2);
   });
 
   it('every state command conforms: params, results, effect, undo', async () => {
