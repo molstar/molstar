@@ -1783,12 +1783,13 @@ structures still where a superposition put them; `.remove` puts one (or every) s
 ### State tree
 
 `plugin.models.stateTree` is the engine's whole node tree as rows in tree order (`StateNode`: ref, parent, depth, kind,
-label, transformer, tags, status, error, hidden, collapsed, ghost, children), read on demand and cached by the engine's
-write; `failed` counts failed cells. A selector selects over it: a list by `,`; a space (any ancestor) or `>` (the
-parent, decorators looked through) chain simple selectors; a simple selector is a kind (`structure`, `representation`,
-…, `cell` for plumbing), `*`, `#ref`, `[label|transformer|ref|kind|tag = *= ^= $= value]` (`=` exact, the others
-ignoring case) and `:hidden`, `:visible`, `:failed`, `:decorator`. A malformed one is `struct.state.bad-selector` naming
-where.
+label, description, typeClass, transformer, tags, status, error, hidden, collapsed, ghost, children), read on demand and
+cached by the engine's write (`get(ref)` a map read); `failed` counts failed cells. Why one model and not
+`models.cells`: the selectors and the page read the same rows. A selector selects over it: a list by `,`; a space (any
+ancestor) or `>` (the parent, decorators looked through) chain simple selectors; a simple selector is a kind
+(`structure`, `representation`, …, `cell` for plumbing), `*`, `#ref`,
+`[label|transformer|ref|kind|tag = *= ^= $= value]` (`=` exact, the others ignoring case) and `:hidden`, `:visible`,
+`:failed`, `:decorator`. A malformed one is `struct.state.bad-selector` naming where.
 
 `state.get` reads a node with its params and the actions it offers (or every node); `.update { ref, path?, params }`
 writes at the dotted `path` (the value whole there) or merges into the params, coalescing a slider by `ref` + `path`; a
@@ -1799,6 +1800,17 @@ from it are added again with a new version. `.apply`, `.run-action` (by the acti
 or a selector that matches one node: none is `struct.state.not-found`, several `struct.state.ambiguous` listing them in
 `data.matches`. `.set-visibility { selector }` acts on every match as one step. `root` is the tree's root where a node
 is applied to.
+
+What the state tree page reads besides: `state.applicable { parent }` (the actions and the transformers that apply under
+a node or `root`, each `{ id, name, description? }`, by name), `state.read-params { ref, transformer? | action? }` (a
+form's `definition` and `values`: the node's own, or what applying or running under it would take, at their defaults),
+`state.set-collapsed { ref, collapsed }` (the cell's `cell:collapsed`, saved with the session; `view`, no step: a fold
+is not an edit, and a flag write keeps the tree's identity, so the runner's revision does not see it; the conformance
+suite's document leaves it out too). **Actions** are v5's (Download Structure, Download Density, Download File, Open
+Files, Load Trajectory, Custom Model and Structure Properties, the volume streaming's Init and Boxify, Assign Volume
+Colors: `v5-actions.ts`), registered on the engine's state the first time `state.get` of a node, `.applicable`,
+`.read-params { action }` or `.run-action` runs (a chunk: the plugin's start carries none of it). Why: v5's state tree
+offered them, and they stay usable there.
 
 ## Interaction
 

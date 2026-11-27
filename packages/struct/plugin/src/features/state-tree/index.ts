@@ -9,6 +9,8 @@
 // addressed by its ref or by a selector that matches exactly one; an operation on many nodes (`state.set-visibility`)
 // takes a selector and is one step; a one-node operation whose selector matches several fails as ambiguous listing
 // them. A failed cell is retried by `state.update { force: true }`, which is no step, and is never updated otherwise.
+// What the page needs besides: what can be put under a node (`state.applicable`), a form's definition and values
+// (`state.read-params`), a node's fold (`state.set-collapsed`, the cell's `cell:collapsed`, no step).
 
 import { StateObject, StateTransform, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -30,6 +32,19 @@ import { StateTreeModel, type StateNode } from './model.js';
 
 export { StateTreeModel, type StateNode } from './model.js';
 export { parseSelector, selectNodes } from './selector.js';
+
+/** What can be put under a node: a transformer (`state.apply`) or an action (`state.run-action`), by id. */
+export interface StateApplicable {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+}
+
+/** A form of the state tree: a cell's own params, or those of what is applied or run under a node. */
+export interface StateParams {
+  readonly definition: PD.Params;
+  readonly values: Record<string, unknown>;
+}
 
 /** What `state.get` gives for one node. */
 export interface StateNodeInfo extends Omit<StateNode, 'depth'> {
@@ -55,6 +70,15 @@ declare module '../../commands/table.js' {
     'state.run-action': Cmd<{ ref: string; action: string; params?: object }>;
     'state.remove': Cmd<{ ref: string }>;
     'state.set-visibility': Cmd<{ selector: string; visible: boolean }>;
+    /** A node's fold (its `cell:collapsed`, saved with the session): a view change, no step. */
+    'state.set-collapsed': Cmd<{ ref: string; collapsed: boolean }>;
+    /** What can be put under a node (`root`: the tree's root): the actions (v5's) and the transformers that apply. */
+    'state.applicable': Cmd<
+      { parent: string },
+      { actions: readonly StateApplicable[]; transformers: readonly StateApplicable[] }
+    >;
+    /** A form's definition and values: the node's own params, or with `transformer` or `action` those it would take. */
+    'state.read-params': Cmd<{ ref: string; transformer?: string; action?: string }, StateParams>;
   }
 }
 
@@ -97,10 +121,67 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     );
   };
 
+  /** v5's actions, registered on the engine the first time something asks what applies (a chunk: `v5-actions.ts`). */
+  let v5: Promise<void> | undefined;
+  const withV5Actions = () => (v5 ??= import('./v5-actions.js').then((m) => m.addV5Actions(engine)));
+
   const actionsOf = (ref: Ref) =>
     state()
       .actions.fromCell(cellOf(engine, ref), engine)
       .map((a) => a.definition.display.name);
+
+  const named = (d: { display: { name: string; description?: string } }, id: string): StateApplicable => ({
+    id,
+    name: d.display.name,
+    ...(d.display.description ? { description: d.display.description } : {}),
+  });
+  const byName = (a: StateApplicable, b: StateApplicable) => a.name.localeCompare(b.name);
+  /** The parent's ref, `root` allowed. */
+  const parentOf = (what: string) => (isRoot(what) ? StateTransform.RootRef : one(what));
+  const actionsUnder = (parent: Ref) => {
+    const cell = cellOf(engine, parent);
+    return cell.obj ? state().actions.fromCell(cell, engine) : [];
+  };
+  const transformersUnder = (parent: Ref) => {
+    const obj = cellOf(engine, parent).obj;
+    if (!obj) return [];
+    return StateTransformer.getAll().filter(
+      (t) => t.definition.from.some((f) => f.is(obj)) && (t.definition.isApplicable?.(obj, engine) ?? true),
+    );
+  };
+  const findTransformer = (id: string) => {
+    const transformer = StateTransformer.getAll().find((t) => t.id === id);
+    if (!transformer) {
+      throw codedError('struct.state.no-transformer', `No transformer '${id}'`, undefined, undefined, {
+        transformers: StateTransformer.getAll().map((t) => t.id),
+      });
+    }
+    return transformer;
+  };
+  const findAction = (ref: Ref, action: string) => {
+    const found = actionsUnder(ref).find((a) => a.definition.display.name === action || a.id === action);
+    if (!found) {
+      throw codedError(
+        'struct.state.no-action',
+        `'${action}' does not apply to '${model().get(ref)?.label ?? ref}'`,
+        undefined,
+        undefined,
+        { actions: actionsOf(ref) },
+      );
+    }
+    return found;
+  };
+  /** A transformer's params under `parent`: its definition (none: no params) and their defaults. */
+  const paramsUnder = (transformer: StateTransformer, parent: Ref): PD.Params => {
+    const obj = cellOf(engine, parent).obj;
+    try {
+      return (transformer.definition.params?.(obj as StateObject, engine) as PD.Params) ?? {};
+    } catch (e) {
+      // a parent that failed has no object, and some definitions read it: no form until it builds
+      if (!obj) return {};
+      throw e;
+    }
+  };
 
   const get: StructCommand<{ ref?: string }, StateNodeInfo | { nodes: readonly StateNode[]; failed: number }> = {
     id: 'state.get',
@@ -115,6 +196,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
         return { data: { nodes, failed: model().failed }, message: `${nodes.length} nodes` };
       }
       const ref = one(args.ref);
+      await withV5Actions();
       const { depth: _, ...node } = model().get(ref)!;
       return { data: { ...node, params: cellOf(engine, ref).transform.params, actions: actionsOf(ref) } };
     },
@@ -213,13 +295,8 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     reshapesScene: true,
     params: () => ({ parent: PD.Text(''), transformer: PD.Text(''), params: optional(PD.Value<object>({})) }),
     async run(args) {
-      const parent = isRoot(args.parent) ? StateTransform.RootRef : one(args.parent);
-      const transformer = StateTransformer.getAll().find((t) => t.id === args.transformer);
-      if (!transformer) {
-        throw codedError('struct.state.no-transformer', `No transformer '${args.transformer}'`, undefined, undefined, {
-          transformers: StateTransformer.getAll().map((t) => t.id),
-        });
-      }
+      const parent = parentOf(args.parent);
+      const transformer = findTransformer(args.transformer);
       const parentCell = cellOf(engine, parent);
       const from = transformer.definition.from;
       if (parent !== StateTransform.RootRef && !from.some((f) => f.is(parentCell.obj))) {
@@ -228,9 +305,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
           `'${args.transformer}' does not apply to '${model().get(parent)?.label ?? parent}'`,
         );
       }
-      const defaults = PD.getDefaultValues(
-        transformer.definition.params?.(parentCell.obj as StateObject, engine) as PD.Params,
-      );
+      const defaults = PD.getDefaultValues(paramsUnder(transformer, parent));
       const made = engine
         .build()
         .to(parent)
@@ -258,22 +333,10 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     reshapesScene: true,
     params: () => ({ ref: PD.Text(''), action: PD.Text(''), params: optional(PD.Value<object>({})) }),
     async run(args) {
-      const ref = one(args.ref);
+      const ref = parentOf(args.ref);
+      await withV5Actions();
       const cell = cellOf(engine, ref);
-      const found = state()
-        .actions.fromCell(cell, engine)
-        .find((a) => a.definition.display.name === args.action || a.id === args.action);
-      if (!found) {
-        throw codedError(
-          'struct.state.no-action',
-          `'${args.action}' does not apply to '${model().get(ref)?.label ?? ref}'`,
-          undefined,
-          undefined,
-          {
-            actions: actionsOf(ref),
-          },
-        );
-      }
+      const found = findAction(ref, args.action);
       const params = { ...found.createDefaultParams(cell.obj!, engine), ...args.params };
       await engine.runTask(state().applyAction(found, params as never, ref));
       return Changed(`Ran '${found.definition.display.name}'`);
@@ -320,7 +383,79 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [get, update, apply, runAction, remove, setVisibility];
+  const setCollapsed: StructCommand<{ ref: string; collapsed: boolean }> = {
+    id: 'state.set-collapsed',
+    title: 'Fold or unfold a node',
+    category: 'State',
+    effect: 'view',
+    safe: true,
+    params: () => ({ ref: PD.Text(''), collapsed: PD.Boolean(true) }),
+    async run(args) {
+      const ref = one(args.ref);
+      const label = model().get(ref)?.label ?? ref;
+      if (!!cellOf(engine, ref).state.isCollapsed === args.collapsed)
+        return Unchanged(`'${label}' is already ${args.collapsed ? 'folded' : 'open'}`);
+      state().updateCellState(ref, { isCollapsed: args.collapsed });
+      return Changed(`${args.collapsed ? 'Folded' : 'Opened'} '${label}'`);
+    },
+  };
+
+  const applicable: StructCommand<
+    { parent: string },
+    { actions: readonly StateApplicable[]; transformers: readonly StateApplicable[] }
+  > = {
+    id: 'state.applicable',
+    title: 'What can be added under a node',
+    category: 'State',
+    effect: 'read',
+    safe: true,
+    params: () => ({ parent: PD.Text('root') }),
+    async run(args) {
+      const parent = parentOf(args.parent);
+      await withV5Actions();
+      const actions = actionsUnder(parent)
+        .map((a) => named(a.definition, a.id))
+        .sort(byName);
+      const transformers = transformersUnder(parent)
+        .map((t) => named(t.definition, t.id))
+        .sort(byName);
+      return {
+        data: { actions, transformers },
+        message: `${actions.length} actions, ${transformers.length} transformers`,
+      };
+    },
+  };
+
+  const readParams: StructCommand<{ ref: string; transformer?: string; action?: string }, StateParams> = {
+    id: 'state.read-params',
+    title: 'Read a node’s form',
+    category: 'State',
+    effect: 'read',
+    safe: true,
+    params: () => ({ ref: PD.Text(''), transformer: optional(PD.Text('')), action: optional(PD.Text('')) }),
+    async run(args) {
+      if (args.action !== undefined) {
+        const ref = parentOf(args.ref);
+        await withV5Actions();
+        const action = findAction(ref, args.action);
+        const obj = cellOf(engine, ref).obj!;
+        const definition = (action.definition.params?.(obj, engine) as PD.Params) ?? {};
+        return { data: { definition, values: action.createDefaultParams(obj, engine) as Record<string, unknown> } };
+      }
+      if (args.transformer !== undefined) {
+        const parent = parentOf(args.ref);
+        const definition = paramsUnder(findTransformer(args.transformer), parent);
+        return { data: { definition, values: PD.getDefaultValues(definition) as Record<string, unknown> } };
+      }
+      const ref = one(args.ref);
+      const cell = cellOf(engine, ref);
+      const parent = cell.transform.parent;
+      const definition = paramsUnder(cell.transform.transformer, parent);
+      return { data: { definition, values: (cell.transform.params ?? {}) as Record<string, unknown> } };
+    },
+  };
+
+  return [get, update, apply, runAction, remove, setVisibility, setCollapsed, applicable, readParams];
 }
 
 export const StateTree: StructFeature = {
