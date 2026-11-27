@@ -339,7 +339,7 @@ export class DensityModel {
 
   /** The form's params for this state: the server's detail levels by their words. */
   formFor(s: StreamingState): ParamsFormModel {
-    const params = {
+    const params: PD.Params = {
       view: PD.Select<string>(
         'auto',
         [
@@ -415,7 +415,7 @@ export class DensityModel {
 
   /** A channel's params (v5's): shown, level in σ, color, opacity, wireframe. */
   channelForm(c: StreamingChannel): ParamsFormModel {
-    const params = {
+    const params: PD.Params = {
       on: PD.Boolean(true, { label: 'Shown' }),
       level: PD.Numeric(1.5, { min: -10, max: 10, step: 0.1 }, { label: 'Level' }),
       color: PD.Color(0x3362b2 as never, { label: 'Color' }),

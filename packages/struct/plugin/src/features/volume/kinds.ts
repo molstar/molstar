@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Streamed density in the scene (plugin › Volumes › Streaming › Nodes): the streaming's info cell is its structure's
+// Streamed density in the scene (plugin › Volumes › Streaming): the streaming's info cell is its structure's
 // `density` node, in the structure's Other group; each channel's visual a `density-channel` node under it (the behavior
 // cell between them is plumbing). Registered by the volume feature, so the minimal composition carries none of it.
 

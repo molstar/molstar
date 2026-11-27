@@ -541,7 +541,8 @@ whole (the structure menu's All models, EC-349) is one group row; the sequence b
 A volume is a node of the scene tree and each of its representations a node under it (the author: "different volume
 should just be different nodes in the scene tree"): a representation row is its type, its level in the shared unit, its
 color as a mark, the eye and "…"; a volume's "…" adds a representation (Isosurface, Direct volume, Slice, Dot). A
-streamed density is its structure's Density node with a volume node a channel (2Fo-Fc, Fo-Fc) under it. The picked
+streamed density is its structure's Density node with a node a channel under it (2Fo-Fc, Fo-Fc(+ve), Fo-Fc(−ve), as
+v5's channels; EM); the Density row stays while streaming is offered, off or failed, so its eye can turn it on again. The picked
 volume's inspector: its facts as one muted line (grid, voxel size, σ), and for a streamed channel where it streams from.
 The picked representation's inspector follows the inspector's pattern (visual-language.md, B3: the often used controls
 up, the form below): the title is its type (a representation has no name of its own) and its kind with the eye; the
@@ -579,7 +580,8 @@ the entry gives none); radius 5 Å (0 to 50) and detail 3 (0 to the server's lev
 
 **Defaults**: streamed density before it arrives: the histogram's place says "Waiting for density" (EC-116); a stream
 that fails marks the Density row (its facts say why) and posts once to the status line with Retry; a drag is one step
-(EC-134). **Mock**: `Mocks/Volume` (one map, two surfaces, a direct volume and a slice, streaming, a failed stream).
+(EC-134). **Story**: `Viewer/Volume` (the mock retired) (a map with an isosurface and a slice, a direct volume, streamed
+X-ray density, an EM map, narrow).
 
 ### Particles (optional with the particles feature)
 

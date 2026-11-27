@@ -195,7 +195,7 @@ describe('volume.set-streaming', () => {
   });
 });
 
-describe('streamed density in the scene and its read (the Density row, plugin › Volumes › Streaming › Nodes)', () => {
+describe('streamed density in the scene and its read (the Density row, plugin › Volumes › Streaming)', () => {
   it('its structure’s Density node in Other with a channel node each; the read gives the form its values', async () => {
     const { q, assets } = await make();
     const structure = await load1cbs(q);

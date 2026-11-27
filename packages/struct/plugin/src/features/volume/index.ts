@@ -491,7 +491,7 @@ export const Volume: StructFeature = {
   models(ctx) {
     const model = new VolumesModel(ctx.engine, ctx.config.volume.histogramBins);
     const streams = new StreamingScopes(ctx.engine, () => securityPartOf(ctx.config)?.assets);
-    // streamed density's nodes (plugin › Volumes › Streaming › Nodes)
+    // streamed density's nodes (plugin › Volumes › Streaming)
     const scene = ctx.models.scene as StructSceneModel;
     const offs = [scene.registerKind(DensityKind), scene.registerKind(DensityChannelKind)];
     Parts.set(ctx.config, { model, streams, kinds: () => offs.forEach((off) => off()) });

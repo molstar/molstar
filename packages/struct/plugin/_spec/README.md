@@ -1247,6 +1247,10 @@ params are not config items (plugin › Behaviors › Layers).
   where the tests can share it.
 - **`fixtureAssets(...names)`**: reads `data/examples/<name>` for a URL whose last segment (or `fixture:<name>`) names
   one; any other URL fails at once ("Not a fixture"). Tests never reach the network.
+- **Fixtures made in code, browser-safe**: `@molstar/struct-plugin/testing-cifs` (`entitiesCif`, a 1TQN-like mmCIF) and
+  `/testing-maps` (`ccp4Map`, a Gaussian blob as a CCP4 map; `densityServerHeader` and `densityServerCif`, a density
+  server's header and answer: a recorded stream), re-exported by `/testing`. Why apart: `/testing` reads files (Node),
+  and the stories serve these to the browser's plugin.
 - **`standInCanvasHost(size)`**, **`fakeImagePass()`** (`@molstar/struct-plugin/testing-canvas`): a view with no GPU,
   its canvas keeping props and camera as Canvas3D does, its size a state a test sets; the image pass's pixels a function
   of their position with a disc of content in the middle. The plugin's and the viewer's tests attach it.
