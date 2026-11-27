@@ -4,13 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructFormat } from '@molstar/struct-plugin';
 import type { Dialect } from '../language/ir.js';
 
 // What the command language declares before its code loads (_spec §11; plugin › Extensions › Lazy): its id, its
-// commands with their params' shapes and effects, its script formats, its menu prefixes and its Console tab's id. Small
-// and eager: the app's start carries this and nothing else of the extension.
+// commands with their effects, its script formats, its menu prefixes and its Console tab's id. Small and eager: the
+// app's start carries this and nothing else of the extension (`script.run`'s params come with its chunk).
 
 export const CommandLanguageId = 'command-language';
 export const CommandLanguageTitle = 'PyMOL and VMD commands';
@@ -30,18 +29,6 @@ export interface ScriptRunArgs {
   readonly source: string;
   readonly files?: readonly ScriptFile[];
 }
-
-export const ScriptRunParams = () => ({
-  dialect: PD.Select<Dialect>('pymol', [
-    ['pymol', 'PyMOL'],
-    ['vmd', 'VMD'],
-  ]),
-  source: PD.Text('', { description: 'The commands: one a line, or separated by ; (help lists them)' }),
-  files: PD.Value<readonly ScriptFile[]>([], {
-    isHidden: true,
-    description: 'Files the commands load or run by name (load model.pdb, @style.pml)',
-  }),
-});
 
 /** The script formats (the load option): a file of one opens the Console with it in the composer, runs nothing. */
 export const ScriptFormats: readonly StructFormat[] = [

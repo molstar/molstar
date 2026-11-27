@@ -15,7 +15,7 @@ import {
 import type { StructSceneModel } from '@molstar/struct-plugin/models/scene';
 import { type Diagnostic, formatDiagnostic } from '../language/diagnostics.js';
 import { createScriptSession, type ScriptSession } from '../language/env.js';
-import { DialectNames } from '../language/ir.js';
+import { type Dialect, DialectNames } from '../language/ir.js';
 import { compileScript, dialectOfFile, runScript, type ScriptOutput, type ScriptResult } from '../language/script.js';
 import { ConsoleModel, scriptTexts } from './console-model.js';
 import { registerRepresentations } from './engine.js';
@@ -30,7 +30,6 @@ import {
   type ScriptFile,
   ScriptFormats,
   type ScriptRunArgs,
-  ScriptRunParams,
 } from './stub.js';
 
 // The command language's Struct* plugin part, loaded (_spec §11.1): the dialects' IR run on the plugin's commands.
@@ -86,6 +85,19 @@ async function restoreCamera(ctx: StructExtensionContext, before: object | undef
   if (JSON.stringify(now) === JSON.stringify(before)) return;
   await ctx.commands.run('camera.set', { camera: before, durationMs: 0 }, { quiet: true });
 }
+
+/** `script.run`'s params (the stub declares none: their shapes and words come with the chunk, not the app's start). */
+const ScriptRunParams = () => ({
+  dialect: PD.Select<Dialect>('pymol', [
+    ['pymol', 'PyMOL'],
+    ['vmd', 'VMD'],
+  ]),
+  source: PD.Text('', { description: 'The commands: one a line, or separated by ; (help lists them)' }),
+  files: PD.Value<readonly ScriptFile[]>([], {
+    isHidden: true,
+    description: 'Files the commands load or run by name (load model.pdb, @style.pml)',
+  }),
+});
 
 /** The step's name: the dialect and the first line, cut. */
 function labelOf(args: ScriptRunArgs): string {

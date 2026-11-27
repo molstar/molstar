@@ -5,10 +5,10 @@
  */
 
 import type { LazyStructExtension } from '@molstar/struct-plugin';
-import { CommandLanguageId, CommandLanguageTitle, ScriptFormats, ScriptRunParams } from './struct/stub.js';
+import { CommandLanguageId, CommandLanguageTitle, ScriptFormats } from './struct/stub.js';
 
 // The command language's Struct* plugin part (_spec §11; extensions' two entries): a lazy extension. Its stub declares
-// `script.run` (its params' shape and effect: the menu's form, args checked before the code loads), `script.open` and
+// `script.run` (its effect; its params' shape and check come with the chunk), `script.open` and
 // `script.names`, the script formats (`.pml`, `.tcl`, `.vmd`: listed lazy, a file of one loads it), and the menu's
 // `pymol `, `vmd ` and `!` (typing one loads it); the dialects, the host and the console's model are its chunk.
 
@@ -21,7 +21,7 @@ export const CommandLanguage: LazyStructExtension = {
         id: 'script.run',
         title: 'Run PyMOL or VMD commands',
         category: 'Commands',
-        params: ScriptRunParams,
+        // its params come with the chunk (the app's start carries no shape): the menu's prefixes type it before then
         effect: 'commit',
       },
       { id: 'script.open', title: 'Open a script in the console', category: 'Commands', effect: 'view' },

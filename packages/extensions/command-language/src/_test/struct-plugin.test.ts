@@ -155,9 +155,13 @@ describe('the command language on Struct*: a submission', () => {
       ['pymol-script', 'lazy'],
       ['vmd-script', 'lazy'],
     ]);
+    // the stub declares no params (the app's start carries no shape); the loaded command brings them
+    expect(CommandLanguage.stub.commands?.find((c) => c.id === 'script.run')?.params).toBeUndefined();
     const r = await run(p, 'pymol', 'color red, chain A');
     expect(r.ok, r.message).toBe(true);
     expect(p.extensions.list.value.find((e) => e.id === 'command-language')?.state).toBe('loaded');
+    const params = (p.commands.get('script.run') as { params?: () => object }).params?.();
+    expect(Object.keys(params ?? {})).toEqual(['dialect', 'source', 'files']);
     expect(r.message).toMatch(/^Colored \d+ atoms #ff0000\.$/);
     // no alias the menu's `pymol ` prefix would shadow
     const alias = (p.commands.get('script.run') as { alias?: string[] }).alias ?? [];

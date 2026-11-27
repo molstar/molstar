@@ -263,11 +263,11 @@ Struct\* packages (Biome). The Prism entries stay until Prism goes.
 ### 11.1 The plugin part
 
 - **Lazy** (plugin › Extensions › Lazy): the stub (`CommandLanguage`, eager, `src/struct/stub.ts`) declares `script.run`
-  (its params' shape and effect: the menu's form, args checked), `script.open`, `script.names`, the formats
-  `pymol-script` (`.pml`) and `vmd-script` (`.tcl`, `.vmd`), whose command is `script.open`, and the menu prefixes
-  `pymol `, `vmd `, `!`; the rest is its chunk. Why lazy, not eager as in Prism (§1.8): the stub's prefixes are the
-  menu's from the start (typing one loads it, its rows as it lands), so the menu loses nothing and the app's start
-  carries the stub only.
+  (its effect only: its params' shape and check come with the chunk, so the app's start carries none of their words; the
+  prefixes type it before the load), `script.open`, `script.names`, the formats `pymol-script` (`.pml`) and `vmd-script`
+  (`.tcl`, `.vmd`), whose command is `script.open`, and the menu prefixes `pymol `, `vmd `, `!`; the rest is its chunk.
+  Why lazy, not eager as in Prism (§1.8): the stub's prefixes are the menu's from the start (typing one loads it, its
+  rows as it lands), so the menu loses nothing and the app's start carries the stub only.
 - **The compile target is the plugin's commands**, never the engine: the IR (§4) runs through `component.*`,
   `representation.*` (types and themes registered on demand through the look's registry), `selection.*`,
   `measurement.*`, `camera.*`, `canvas.set`, `contents.set-visibility`, `superposition.*`, `trajectory.*`,
