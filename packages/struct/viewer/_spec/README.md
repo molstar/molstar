@@ -1289,9 +1289,10 @@ first. The rules:
   centred alone. A strip of names fits one line or is a `Select` (`strip-wrap`, ui's styles §5, when a strip fits): any
   wrapped strip of names reports, however few its lines (Selection's Color | Transparency | Glow | Material wrapped
   "Material" alone and passed the earlier cut, which took only more than two lines, many names or a long name). A row on
-  columns it declares (`Choices`' `columns`, `data-columns`: Show as's two by two) is laid out so; swatches have no
-  names and wrap on even lines (a last line one fewer at most: five and four, never seven and two); under 180 px, the
-  narrowest docked width, a strip wraps by design.
+  columns it declares (`Choices`' `columns`, `data-columns`: Show as's two by two) is laid out so, when its laid-out
+  tracks are the count it declares (`--msui-choices-columns` or an inline `repeat(<n>, …)`: the attribute on an auto-fit
+  strip exempts nothing); swatches have no names and wrap on even lines (a last line one fewer at most: five and four,
+  never seven and two); under 180 px, the narrowest docked width, a strip wraps by design.
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
   never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
   characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is

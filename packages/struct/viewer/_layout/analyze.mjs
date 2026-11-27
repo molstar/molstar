@@ -376,13 +376,25 @@ export function analyzeLayout(options) {
       }
     }
 
+    // `data-columns` exempts only a grid that has the columns it declares: a count (`Choices`' `--msui-choices-columns`,
+    // or an inline `repeat(<n>, …)`) that its laid-out tracks match; the attribute alone on an auto-fit strip silences
+    // nothing
+    const declaredColumns = (x) => {
+      if (!x.hasAttribute('data-columns')) return false;
+      const style = getComputedStyle(x);
+      if (!/grid/.test(style.display)) return false;
+      const n =
+        Number.parseInt(x.style.getPropertyValue('--msui-choices-columns'), 10) ||
+        Number.parseInt(/repeat\(\s*(\d+)\s*,/.exec(x.style.gridTemplateColumns)?.[1] ?? '', 10);
+      return n > 0 && style.gridTemplateColumns.split(' ').filter(Boolean).length === n;
+    };
     // L3: a strip of names fits one line or is a `Select` (ui styles §5, when a strip fits): a wrapped strip of names
     // reports, however few its lines ("Color Transparency Glow" over a lone "Material" passed the old cut of more than
     // two lines, 7 or more choices or a long name). A row of choices on columns it declares (`Choices`' `columns`,
     // `data-columns`: Show as's two by two) is laid out so; swatches have no names and wrap as tiles on even lines (a
     // line of tiles under a full one holds one fewer at least: nine tiles at seven a line are five and four, never seven
     // and two); under 180 px, the narrowest docked width, a strip wraps by design (labels are never cut).
-    if (el.getAttribute('role') === 'radiogroup' && !el.hasAttribute('data-columns')) {
+    if (el.getAttribute('role') === 'radiogroup' && !declaredColumns(el)) {
       const segs = [...el.querySelectorAll(':scope > [role="radio"]')].filter(visible);
       const lineOf = (x) => Math.round(x.getBoundingClientRect().top / Math.max(tol, 2));
       const lines = [...new Set(segs.map(lineOf))].sort((a, b) => a - b);
