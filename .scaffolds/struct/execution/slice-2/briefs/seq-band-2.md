@@ -19,6 +19,12 @@ numbers, residue boxes, the secondary-structure track, a range brush. views.md s
   (`packages/sequences/AGENTS.md`).
 - Ours: the viewer's `views/sequence/`, the stage's split pane, `canvas-ink.ts`.
 
+**Added (the author, 2026-11-27, with screenshots of ours and Prism's 1JJ2)**: "the ruler shoudl be on top. and
+multiple chains should be visualized on a single track as a 'complex', not multiple lines ... that was the whole point
+of building the seq* so we can do things like these (see prism with packages/sequences in use with this)": the ruler
+above the tracks; every chain on one row, a block a chain named by its chain id on the ruler, through Seq*'s complex
+layout as Prism uses it.
+
 **Items**, a commit at each, a test each that fails on the parent:
 
 1. **Prism's band ported**: its tracks (residue boxes, the secondary-structure track), the ruler with residue numbers,

@@ -136,6 +136,34 @@ interface SelectionModel {
 - **In a session**, a bundle past `config.session.inlineMaxBytes` (a named selection, a component made from a large
   selection) is written as an asset (session.md).
 
+### A selection of any kind
+
+The author, 2026-11-27 (SELECTION-ANY, its draft in the slice-2 work folder agreed "As recommended"): "our 'selection
+manager/model' should be able to persist any kind of selection. and the depeding on the UI that uses we filter that.
+And this shoudl lead to clipping volumes etc. and also this means there is a gap in the 'granularities' .. e.g. to be
+able to select entire 'shape'". Why: v5 drew a volume's or a shape's selected parts as marks but kept only structures,
+so no action read them and a rebuild lost them.
+
+- **Parts by node, one kind each**: the live selection holds, per node, one part of the node's kind: `structure` (the
+  bundle, as above), `volume` (cells, segments or the whole volume), `shape` (groups, instances or the whole shape),
+  `particles`. A streamed density is its own node, its own part.
+- **An adapter per kind** (lazy past structures): add, subtract, toggle, extend, is-empty, count and words ("14
+  cells", "1 shape"), bounding sphere, remap on a rebuild. Extend is along an order where the kind has one (residues,
+  particle and cell indices, numbered groups); otherwise a toggle.
+- **The same rules as structures'**: view state, never saved and never an undo step; the selection history, the
+  summary and Restore cover every kind. Named selections, `asTarget()` and components stay structure parts (a target
+  addresses atoms).
+- **Consumers filter**: Color, Show as, Make a component, Superpose, Move, Measure's atoms and the sequence band read
+  structure parts; Clipping (placed from the selection), Focus, the camera's frame, Expand to and Around read every
+  part (by its bounding sphere or box); a volume's tools read volume parts. A section with nothing of its kind is greyed
+  with its reason; one reading one kind of several says what it uses ("Colors the 2 residues; volume cells are not
+  colored"). Invert and Select all act within the kinds already selected.
+- **Granularities per kind**: Structure (Atom … Structure, All instances), Volume (Cell, Segment where segmented,
+  Whole volume), Shape (Group, Instance, Whole shape), Particles (Particle, Whole list); one level kept per kind, each
+  kind's default its finest but structures' (Residue). The engine's `Loci.Granularity` gains the volume, shape and
+  particle levels (`@molstar/model`, measured: none on the hot path).
+- **Particles are in now** (their picks exist).
+
 ### Acting on the selection
 
 The selection is shown with what you do with it (the author: "combine the "selections" with the actions on them";

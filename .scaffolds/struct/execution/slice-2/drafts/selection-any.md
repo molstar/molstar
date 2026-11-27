@@ -1,6 +1,6 @@
 # Draft: a selection of any kind (SELECTION-ANY)
 
-For the author's word (2026-11-27: "basically our 'selection manager/model' should be able to persist any kind of
+Agreed "As recommended" (the author, 2026-11-27), now in `selection.md` › A selection of any kind. Asked (2026-11-27: "basically our 'selection manager/model' should be able to persist any kind of
 selection. and the depeding on the UI that uses we filter that. And this shoudl lead to clipping volumes etc. and also
 this means there is a gap in the 'granularities' .. e.g. to be able to select entire 'shape' (since currernlt it's
 usally always a 'group')"). Amends `selection.md` and `interaction.md` once agreed.
@@ -24,11 +24,10 @@ usally always a 'group')"). Amends `selection.md` and `interaction.md` once agre
   `shape` (groups, instances or the whole shape), `particles` (`Particle.Loci`). A node holds one part (its kind's).
 - **Each kind an adapter** (one small module each, lazy past structures): add, subtract, toggle, extend (Shift's span
   where the kind is ordered: residues, particles by index, cells by index; else a toggle), is-empty, count and words
-  ("14 cells", "1 shape"), bounding sphere, remap on a rebuild (the engine's `remap`), and how it is kept in a session
-  (indices against the node's data version; a part whose data changed is dropped with a note, as a structure's is).
+  ("14 cells", "1 shape"), bounding sphere, remap on a rebuild (the engine's `remap`), and the history's entry for it.
 - **Commands take any kind**: `selection.set`, `.toggle`, `.extend`, `.clear`, `.restore` take a part; a structure
   query stays the structure way in. The canvas mark draws every part on its representations (SELECT-3's mark color for
-  all kinds). Undo, the session and the history are the whole selection's.
+  all kinds). As structures': view state, never saved and never an undo step; the selection history covers every kind.
 
 ## Consumers filter
 
