@@ -16,7 +16,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { FormGroup, FormGroupSection, ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
@@ -32,7 +32,7 @@ import { LookParams, type LookValues, type StructResult } from '@molstar/struct-
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
-import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
+import { FocusKey, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
@@ -582,74 +582,15 @@ export function whereItLives(ctx: StructViewContext) {
       : () => void ctx.viewer.run('view.open', { view: 'state-tree', context: { node, path } });
 }
 
-/**
- * The Focus row's inspector (viewer › Scene › Focus): what is focused, Keep this view and Unfocus in the header, the
- * focus's options as the one form (each change a `focus.set` of the same target).
- */
-function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: SceneFocusHost['run'] }) {
-  const options = new FocusOptionsModel({ plugin: props.ctx.plugin, run: props.run });
-  onCleanup(() => options.dispose());
-  const label = derive(props.tree.focus!.current, (c) => c?.label ?? '');
-  return (
-    <PinnedHeader
-      header={
-        <div class="msui-list">
-          <ViewRow
-            icon="focus"
-            label={label}
-            description="Focus"
-            trailing={
-              <>
-                {props.tree.focus!.actions().map((a) => (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    title={a.label}
-                    aria-label={a.label}
-                    icon={<Icon name={a.icon!} />}
-                    onClick={() => a.run()}
-                  />
-                ))}
-              </>
-            }
-          />
-        </div>
-      }
-    >
-      {/* the focus's options and its surroundings' params on one pair of columns (viewer › Layout L2) */}
-      <FormGroup>
-        <ParamsForm form={options.form} units={{ surroundings: 'Å' }} />
-        <FocusSurroundings ctx={props.ctx} run={props.run} />
-      </FormGroup>
-    </PinnedHeader>
-  );
-}
+let focusChunk: Promise<typeof import('./scene-focus-view.js')> | undefined;
+/** The Focus inspector's chunk (the tests preload it): the app's start carries none of it. */
+export const loadFocusView = () => (focusChunk ??= import('./scene-focus-view.js'));
 
-/**
- * The surroundings' drawing (viewer › Scene › Focus): on, its switch and v5's params; off, said, with Turn on. Both
- * through the generic behavior commands Settings uses.
- */
-function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost['run'] }) {
-  const model = new FocusSurroundingsModel({ plugin: props.ctx.plugin, run: props.run });
-  onCleanup(() => model.dispose());
-  return (
-    <FormGroupSection label="Surroundings">
-      {/* the switch first, on or off: always at the top of the section */}
-      <ViewRow
-        icon="focus"
-        label="Surroundings"
-        description={derive(model.on, (on) => (on ? 'drawn' : 'off: not drawn'))}
-        trailing={
-          <Button variant="ghost" size="xs" onClick={() => void model.set(!model.on.value)}>
-            {derive(model.on, (on) => (on ? 'Turn off' : 'Turn on'))}
-          </Button>
-        }
-      />
-      <Show when={derive(model.on, (on) => on === true)}>
-        {() => <Show when={model.form}>{(form) => <ParamsForm form={form} />}</Show>}
-      </Show>
-    </FormGroupSection>
-  );
+/** The Focus row's inspector, drawn once its chunk is in. */
+function LazyFocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: SceneFocusHost['run'] }) {
+  const chunk = new State<typeof import('./scene-focus-view.js') | undefined>(undefined);
+  void loadFocusView().then((m) => chunk.set(m));
+  return <Show when={chunk}>{(m) => m.FocusView(props)}</Show>;
 }
 
 /** The inspector at a fixed height: the picked node's, a hint when none is; it closes when the node goes (EC-37). */
@@ -697,7 +638,7 @@ function Inspector(props: {
         when={derive(props.tree.picked, (p) => p === FocusKey)}
         fallback={() => <DensityOr tree={props.tree} fallback={orNodes} />}
       >
-        {() => <FocusView tree={props.tree} ctx={props.ctx} run={props.run} />}
+        {() => <LazyFocusView tree={props.tree} ctx={props.ctx} run={props.run} />}
       </Show>
     </section>
   );

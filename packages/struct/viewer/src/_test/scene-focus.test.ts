@@ -7,14 +7,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { entitiesCif } from '@molstar/struct-plugin/testing';
-import {
-  FocusKey,
-  FocusOptionsModel,
-  FocusSurroundingsModel,
-  focusLabel,
-  RecentLimit,
-  SurroundingsBehavior,
-} from '../views/scene/scene-focus.js';
+import { FocusKey, focusLabel, RecentLimit } from '../views/scene/scene-focus.js';
+import { FocusOptionsModel, FocusSurroundingsModel, SurroundingsBehavior } from '../views/scene/scene-focus-view.js';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { defaultPlugin, ligandsCif, load1cbs } from './fixture.js';
 
