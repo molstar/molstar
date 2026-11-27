@@ -79,7 +79,9 @@
   outline-offset: -1px;
 }
 
-/* `fixedTitle`: the title keeps its text, the trailing text gives way and ends in an ellipsis. */
+/* `fixedTitle`: the title keeps its text at the start; the trailing text (a description) takes the room left, aligned
+   to the end against the chevron, muted, and gives way first with an ellipsis (its whole text in its tooltip); never
+   under the chevron (styles §5, a header's description). */
 [data-title-fixed] .title {
   flex: none;
   mask-image: none;
@@ -90,6 +92,7 @@
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
+  text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
   margin-inline-start: var(--msui-space-2);

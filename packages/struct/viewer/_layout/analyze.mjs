@@ -536,8 +536,13 @@ export function analyzeLayout(options) {
       const s = getComputedStyle(el);
       if (s.position === 'absolute' || s.position === 'fixed') return;
       const r = el.getBoundingClientRect();
-      // a control or a strip starts at its box (a field, a button, a strip's well, a tile, a picture); any other painted
-      // box (a help's tinted panel) pads its text onto the column, so its text is where it starts
+      // a control or a strip starts at its box (a field, a button, a strip's well, a tile, a picture), and so does a
+      // field's help (its quiet box sits on the inset as a control's, its text a control's inset in: never full-bleed
+      // to the card's edge); any other painted box pads its text onto the column, so its text is where it starts
+      if (el.classList.contains('msui-params-help-help')) {
+        take(start(r), el);
+        return;
+      }
       const painted =
         (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent') ||
         (s.borderLeftStyle !== 'none' && parseFloat(s.borderLeftWidth) > 0) ||

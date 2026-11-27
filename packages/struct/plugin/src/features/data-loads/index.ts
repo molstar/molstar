@@ -18,6 +18,8 @@ import { lazyChunk } from '../../load/made.js';
 import { FormatRegistry } from '../../load/registry.js';
 import type { LoadHost } from '../../load/runs.js';
 import type {
+  DownloadArgs,
+  DownloadResult,
   LoadAction,
   LoadDataArgs,
   LoadEntryArgs,
@@ -33,7 +35,15 @@ import { entryServers, hasServerChoice } from '../../load/entries.js';
 import { optional } from '../../models/scene-edit.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
-import { choice, entryParams, formatParam, structureParams, trajectoryParams, urlFormatParam } from './params.js';
+import {
+  choice,
+  downloadParams,
+  entryParams,
+  formatParam,
+  structureParams,
+  trajectoryParams,
+  urlFormatParam,
+} from './params.js';
 
 /** What a load runs: loaded at the first load. */
 const runs = lazyChunk(() => import('../../load/runs.js'));
@@ -52,6 +62,8 @@ declare module '../../commands/table.js' {
     'data.load-entry': Cmd<LoadEntryArgs, LoadResult>;
     'data.load-url': Cmd<LoadUrlArgs, LoadResult>;
     'data.load-data': Cmd<LoadDataArgs, LoadResult>;
+    /** v5's `Download`: a URL's data node, nothing read from it. */
+    'data.download': Cmd<DownloadArgs, DownloadResult>;
     /** The one files dispatcher (sessions, MolViewSpec, data). */
     'data.load-files': Cmd<LoadFilesArgs, LoadFilesResult>;
     'data.load-trajectory': Cmd<LoadTrajectoryArgs, LoadResult>;
@@ -77,9 +89,12 @@ export const BuiltInLoadActions: readonly LoadAction[] = [
   ),
   action('data.load-files', 'Open files', 'Structures, sessions, MolViewSpec and more', 20),
   action('data.load-volume', 'Download density', "An entry's map, or EMDB", 30),
-  action('data.load-url', 'Download file', 'A file from an address', 40),
+  action('data.load-url', 'Download file', 'Open a structure, density or session from an address', 40),
   action('data.load-trajectory', 'Load trajectory', 'A model and its coordinates', 50),
-  action('data.load-data', 'Download', 'Text or base64 data with its format', 60),
+  // v5's names; the descriptions tell the two downloads apart (one opens what it reads, one keeps the bytes). v5's and
+  // Prism's Download is the tree root's `Download` transformer; pasted data is its own well
+  action('data.download', 'Download', 'Raw text or bytes from an address, as a data node to build on', 60),
+  action('data.load-data', 'Paste data', 'Text or base64 data with its format', 70),
 ];
 
 const DataLoad = { category: 'Data', effect: 'commit' as const, reshapesScene: true };
@@ -198,7 +213,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       h,
       {
         id: 'data.load-data',
-        title: 'Download',
+        title: 'Paste data',
         params: (c, v) => ({
           data:
             typeof v.data === 'string' || v.data === undefined
@@ -215,6 +230,17 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         check: checks<LoadDataArgs>((args) => (args.data.length ? undefined : sourceProblem('data', 'data to load'))),
       },
       (m) => m.runData,
+    ),
+    load<DownloadArgs, DownloadResult>(
+      h,
+      {
+        id: 'data.download',
+        title: 'Download',
+        // v5's `Download` transformer at the tree's root: url, label, isBinary, asResponse, decompress
+        params: () => downloadParams(),
+        check: checks<DownloadArgs>((args) => (args.url ? undefined : sourceProblem('url', 'a URL to download'))),
+      },
+      (m) => m.runDownload,
     ),
     load<LoadFilesArgs, LoadFilesResult>(
       h,

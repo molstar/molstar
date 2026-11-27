@@ -243,15 +243,16 @@ export function testStructPlugin(options: TestStructPluginOptions = {}): Promise
 
 /**
  * v5's load actions' params over a plugin's engine (`DownloadStructure`, `DownloadDensity`, `OpenFiles`,
- * `DownloadFile`, `LoadTrajectory`), by the command that carries each: what a test compares the loads' params and
- * Home's wells with, field by field (plugin › Loading › Params).
+ * `DownloadFile`, `LoadTrajectory`, the root's `Download` transformer), by the command that carries each: what a test
+ * compares the loads' params and Home's wells with, field by field (plugin › Loading › Params).
  */
 export async function v5LoadActionParams(plugin: StructPlugin): Promise<Record<string, PD.Params>> {
   const engine = (plugin as StructPluginInternals).host.engine;
-  const [structure, volume, file] = await Promise.all([
+  const [structure, volume, file, fetch] = await Promise.all([
     import('@molstar/plugin/state/actions/structure'),
     import('@molstar/plugin/state/actions/volume'),
     import('@molstar/plugin/state/actions/file'),
+    import('@molstar/plugin/state/transforms/data/fetch'),
   ]);
   const of = (a: { definition: { params?: (a: never, ctx: never) => unknown } }) =>
     (a.definition.params?.(undefined as never, engine as never) ?? {}) as PD.Params;
@@ -261,5 +262,6 @@ export async function v5LoadActionParams(plugin: StructPlugin): Promise<Record<s
     'data.load-files': of(file.OpenFiles),
     'data.load-url': of(file.DownloadFile),
     'data.load-trajectory': of(structure.LoadTrajectory),
+    'data.download': of(fetch.Download),
   };
 }

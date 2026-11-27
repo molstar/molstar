@@ -323,6 +323,12 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.data.loadUrl({ data: 'data_1CBS' });
   // @ts-expect-error: `data.load-data` needs its format
   await plugin.api.data.loadData({ data: 'data_1CBS' });
+  // @ts-expect-error: `data.download` takes a URL, not data
+  await plugin.api.data.download({ data: 'data_1CBS' });
+  // @ts-expect-error: `decompress` is auto or none
+  await plugin.api.data.download({ url: 'a.cif', decompress: 'gzip' });
+  const downloaded = await plugin.api.data.download({ url: 'a.cif', asResponse: false, isBinary: true });
+  if (downloaded.ok) void downloaded.value?.ref;
   // @ts-expect-error: `models` is frames or structures
   await plugin.api.data.loadFiles({ files: [], models: 'all' });
   const dispatched = await plugin.api.data.loadFiles({ files: [{ name: 'a.cif', bytes: new Uint8Array() }] });

@@ -90,6 +90,7 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
 }
 
 [data-title-fixed] .msui-expandable-trailing {
+  text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;

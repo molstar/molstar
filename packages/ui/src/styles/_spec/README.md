@@ -118,6 +118,15 @@ Things that belong together visually share a column; each column is a token, so 
   align under, so a level is a step of the scale, not the tree's slot) inside the same label column, so every field at
   every depth starts on the same value column. Why: values that share a column can be compared at a glance; a form that
   steps its fields right at each level reads as a tree, not a form.
+- **A header's description goes to the end** (`Expandable`'s `trailing` with `fixedTitle`, every well): the title at the
+  start keeps its text; the description takes the room left, aligned to the end against the chevron (a gap before it,
+  never under it), muted, cut first with an ellipsis and whole in its tooltip. Why: the descriptions of a list of wells
+  line up on one edge instead of trailing each title at its own length (the author: "maybe the panel descriptions should
+  be right-aligned?").
+- **A field's help sits on the inset** (`components/params/help`): its quiet box from the label column of the row's
+  level to the form's end, as a control's box or a strip's well, its text a control's inset in; never past the inset to
+  the card's edge. Why: a box reaching past the column read as full-bleed under a padded header (the author: "the 'data'
+  help is missing padding (again!)").
 - **Values start where controls write** (`--msui-control-inset`): a plain value (`.msui-value`) starts where a control's
   text does, so read-only and editable rows line up.
 - **A control sits in a row** (§4): a form beside a list lines up row by row.
@@ -238,11 +247,13 @@ What enters and leaves the UI, one vocabulary (tokens `--msui-enter`, `--msui-ex
   waited on; a panel (a popover) at `--msui-enter`. Each layer sets both offsets itself: they are custom properties,
   which inherit, and a layer inside another (a select in a popover, a submenu) must not rise by its parent's.
 - **A fold grows and shrinks** (`Show`'s `reveal`): to its height on opening, back to nothing on closing, both over
-  base, eased in and out. What slides or fades in (`reveal` `side`, `fade`) enters at `--msui-enter` and fades out at
-  the exit. The closing plays through the runtime's `Motion.close`, installed with the styles (`adoptStyles`, so any
-  root that takes them, `styles/transitions.ts`); without Web Animations or under reduced motion the content goes at
-  once. The durations are registered `<time>` properties, so the closing reads them resolved whatever a theme wrote (a
-  `calc()`, a `var()`).
+  base, eased in and out. An `Expandable` grows only on a person's press, once: never when a view mounts or restores a
+  kept open state, nor again when its view is shown again (a kept body put back, a tab). Why: a well left open that grew
+  in again on coming back to Home "looks weird" (the author). What slides or fades in (`reveal` `side`, `fade`) enters
+  at `--msui-enter` and fades out at the exit. The closing plays through the runtime's `Motion.close`, installed with
+  the styles (`adoptStyles`, so any root that takes them, `styles/transitions.ts`); without Web Animations or under
+  reduced motion the content goes at once. The durations are registered `<time>` properties, so the closing reads them
+  resolved whatever a theme wrote (a `calc()`, a `var()`).
 - **A tree's fold moves as one block** (`components/tree`, tree §3): a node opened by hand brings its rows out from
   under it in one clip while the rows below move with them (enter); closed, they go back under it (exit) and leave
   after. Only that: the rows of a list otherwise never animate (below).
