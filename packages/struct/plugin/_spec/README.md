@@ -1010,7 +1010,6 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.theme.no-representation`         | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                     |
 | `struct.theme.bad-palette`               | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                       |
 | `struct.layer.bad-value`                 | invalid   | A {kind} layer value is {what}                                          | a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)                                           |
-| `struct.layer.bad-target`                | invalid   | A layer holds a query, never atoms                                      | a layer over a bundle left unwritten (`asQuery` writes a target's bundles as queries first; a layer re-resolves on a change)      |
 | `struct.layer.not-found`                 | not-found | No style layer "{ref}"                                                  | a layer command naming a layer that is not there                                                                                  |
 | `struct.layer.many`                      | issue     | {count} style layers on "{label}": many layers slow updates             | past `config.themes.layers.maxPerStructure` (a warning, never a refusal)                                                          |
 | `struct.look.bad-value`                  | invalid   | {problem}                                                               | `look.set` with an unknown key or a value its param refuses (`data.field`)                                                        |
@@ -2943,13 +2942,13 @@ representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. 
 ### Layers
 
 - A style layer (`color`, `transparency`, `emissive`, `substance`, `clipping`, `wiggle`: v5's per-group wiggle, 0 to 1
-  or `{ uncertainty }`; no size: the engine has none) is a target (a query, never atoms: `struct.layer.bad-target`), a
-  value and an optional component scope. A live target is read when the layer is made and kept as its expression; the
-  live selection ("Color [selection] [red]", the Selection panel's and bar's sentence): each structure holds its own
-  part, never another's (its address when it reads back, else its atoms as that structure's expression; EC-274 colors),
-  one layer per structure, one step; an empty selection is `struct.selection.empty`. The conversion is the selection
-  model's (`layerTarget`), so the minimal plugin, which has no selection, never carries it. Exact atoms (a bundle: a
-  pick's, `scene.pick`, the atom menu's target) are written the same way, each structure's atoms as its own
+  or `{ uncertainty }`; no size: the engine has none) is a target (a query, never atoms: a bundle is written as one,
+  below), a value and an optional component scope. A live target is read when the layer is made and kept as its
+  expression; the live selection ("Color [selection] [red]", the Selection panel's and bar's sentence): each structure
+  holds its own part, never another's (its address when it reads back, else its atoms as that structure's expression;
+  EC-274 colors), one layer per structure, one step; an empty selection is `struct.selection.empty`. The conversion is
+  the selection model's (`layerTarget`), so the minimal plugin, which has no selection, never carries it. Exact atoms (a
+  bundle: a pick's, `scene.pick`, the atom menu's target) are written the same way, each structure's atoms as its own
   element-level expression (the target reader's `asQuery`, one place for every layer and `representation.hide`); a
   bundle never reaches a layer. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a
   checkpoint and a session restore them with the tree. `types` (v5's "representations") keeps a layer to representations

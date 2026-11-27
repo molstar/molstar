@@ -39,8 +39,6 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
     if (structures.length === 0) throw codedError('struct.target.not-found', 'The target selects nothing');
     const q = targets.asQuery(targets.readInput(input));
     const place = (held: Target) => {
-      if ('bundle' in held.select)
-        throw codedError('struct.layer.bad-target', 'A layer holds a query, never atoms: write an element-level query');
       // held compiled (a layer never needs the target reader) and as a one-part union
       const type = compile({ combine: 'union', of: [held.select] });
       const select = { expression: type.params as ScriptExpression };
