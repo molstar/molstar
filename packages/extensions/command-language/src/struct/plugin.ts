@@ -143,7 +143,12 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
           }
         },
         undefined,
-        { signal: options.signal ?? signal, ...(options.origin ? { origin: options.origin } : {}) },
+        {
+          signal: options.signal ?? signal,
+          ...(options.origin ? { origin: options.origin } : {}),
+          // the run's read scope: a URL-origin run's inner reads are judged by it (plugin › Security)
+          ...(options.scope ? { scope: options.scope } : {}),
+        },
       );
       if (!r.ok) {
         // what the commands named is put back with the scene (the group rolled the scene back)

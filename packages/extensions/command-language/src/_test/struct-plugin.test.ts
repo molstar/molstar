@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 import { setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type ExampleScript, ExampleScripts } from '../examples.js';
 import { CommandLanguage } from '../struct-plugin.js';
 import { commandLanguageModels } from '../struct/plugin.js';
@@ -234,5 +234,45 @@ describe('the command language on Struct*: a submission', () => {
     // Enter runs it
     await console.submit('');
     expect(console.entries.value.map((e) => [e.input, e.state])).toEqual([['style.pml', 'done']]);
+  });
+});
+
+const runWith = (p: StructPlugin, source: string, options: object, files: ScriptFile[] = [], dialect = 'pymol') =>
+  (p.commands as unknown as { run(id: string, args: object, o?: object): Promise<Run> }).run(
+    'script.run',
+    { dialect, source, files },
+    options,
+  );
+const namesOf = (p: StructPlugin) => commandLanguageModels(p.models)!.names.value;
+const atomsSelected = (p: StructPlugin) => p.models.selection.summary.value.count.atoms;
+const camera = async (p: StructPlugin) => JSON.stringify((await p.commands.run('camera.snapshot', {})).value);
+
+describe('the command language on Struct*: one step, all or nothing (_spec §11.1)', () => {
+  it("a URL-origin run: its inner reads are judged by its scope (a file it opened: the file's hosts)", async () => {
+    const assets = recordingAssets((url) => (url.endsWith('/1cbs.cif') ? fixture('1cbs_updated.cif') : undefined));
+    const p = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [CommandLanguage],
+      assets,
+      // the URL origin may read lab.example; a file may not
+      config: { security: { test: { url: { hosts: ['lab.example'] } } } } as never,
+    });
+    plugins.push(p);
+    const source = 'load https://lab.example/1cbs.cif';
+    // the step's group carries the run's scope (its inner runs and the behaviors they wake are judged by it)
+    const group = vi.spyOn(p.commands, 'group');
+    const scope = { origin: 'file' as const };
+    const refused = await runWith(p, source, { origin: 'url', scope });
+    const step = group.mock.calls.find((c) => String(c[0]).startsWith('PyMOL: '));
+    expect(step?.[3]).toMatchObject({ origin: 'url', scope });
+    group.mockRestore();
+    expect(refused.ok).toBe(false);
+    // refused by the file's hosts before it was read
+    expect(assets.reads).toEqual([]);
+    expect(p.models.scene.roots.value).toEqual([]);
+    const r = await runWith(p, source, { origin: 'url' });
+    expect(r.ok, r.message).toBe(true);
+    expect(assets.reads).toEqual(['https://lab.example/1cbs.cif']);
   });
 });
