@@ -18,8 +18,7 @@ export function noAtomsReason(others: string): string {
   return `Select atoms first (the selection is ${others})`;
 }
 
-/** Each structure level's words: one, many (the level menu's; All instances' "in every instance"). */
-export const LevelWords: Readonly<Record<Granularity, readonly [one: string, many: string]>> = {
+const Base = {
   element: ['atom', 'atoms'],
   residue: ['residue', 'residues'],
   'secondary-structure': ['secondary structure element', 'secondary structure elements'],
@@ -28,7 +27,14 @@ export const LevelWords: Readonly<Record<Granularity, readonly [one: string, man
   model: ['model', 'models'],
   structure: ['structure', 'structures'],
   operator: ['operator', 'operators'],
-  'element-instances': ['atom in every instance', 'atoms in every instance'],
-  'residue-instances': ['residue in every instance', 'residues in every instance'],
-  'chain-instances': ['chain in every instance', 'chains in every instance'],
+} as const;
+const every = ([one, many]: readonly [string, string]) =>
+  [`${one} in every instance`, `${many} in every instance`] as const;
+
+/** Each structure level's words: one, many (the level menu's; All instances' "in every instance"). */
+export const LevelWords: Readonly<Record<Granularity, readonly [one: string, many: string]>> = {
+  ...Base,
+  'element-instances': every(Base.element),
+  'residue-instances': every(Base.residue),
+  'chain-instances': every(Base.chain),
 };

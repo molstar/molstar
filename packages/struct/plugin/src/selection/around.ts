@@ -13,6 +13,7 @@ import { SortedArray } from '@molstar/core/data/int/sorted-array';
 import { Interval } from '@molstar/core/data/int/interval';
 import type { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { Unit } from '@molstar/model/model/structure/structure/unit';
@@ -25,6 +26,16 @@ export function isBounding(s: Sphere3D | undefined): s is Sphere3D {
 }
 
 /** How many units were searched atom by atom (for the tests: a sphere over a whole unit searches none). */
+/** The parts' bounding spheres; an empty part's (radius 0 at the origin) bounds nothing: skipped. */
+export function spheresOf(parts: Iterable<{ readonly loci: Loci }>): Sphere3D[] {
+  const out: Sphere3D[] = [];
+  for (const p of parts) {
+    const s = Loci.getBoundingSphere(p.loci);
+    if (isBounding(s)) out.push(s);
+  }
+  return out;
+}
+
 export interface AroundCounts {
   searched: number;
 }

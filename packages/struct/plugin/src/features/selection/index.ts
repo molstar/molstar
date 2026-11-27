@@ -8,7 +8,7 @@
 // undo step) and the named selections as `commit` ones, kept in the session's `selections` level.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Loci } from '@molstar/model/model/loci';
+import type { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { KindAdapter } from '../../selection/kinds.js';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
@@ -26,7 +26,6 @@ import {
   type SelectionOp,
   StructSelectionModel,
 } from '../../selection/model.js';
-import { atomsNear, isBounding } from '../../selection/around.js';
 import { LevelWords } from '../../selection/kind-words.js';
 import { nodeData, nodeOfPick } from '../../selection/node-parts.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
@@ -345,24 +344,11 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     return counted(count, true, `Restored ${model().summary.value.label}`);
   };
 
-  /** Each node's whole part (Select all), or what it lacks (Invert), with the kinds' chunk. */
+  /** Each node's whole part (Select all), or what it lacks (Invert), with the kinds' chunk (kinds › nodesBy). */
   const nodesBy = async (
     nodes: ReadonlyMap<Ref, NodeSelected>,
     f: (whole: Loci, n: NodeSelected, k: KindAdapter) => Loci,
-  ) => {
-    const kinds = (await loadKinds()).KindAdapters;
-    const out = new Map<Ref, NodeSelected>();
-    for (const [ref, n] of nodes) {
-      const data = nodeData(ctx.engine, ref, n.kind);
-      if (data === undefined) continue;
-      const k = kinds[n.kind];
-      const loci = f(k.whole(data), n, k);
-      if (k.isEmpty(loci)) continue;
-      const c = k.count(loci);
-      out.set(ref, { kind: n.kind, loci, count: c.count, words: c.words });
-    }
-    return { out };
-  };
+  ) => ({ out: (await loadKinds()).nodesBy(nodes, (ref, kind) => nodeData(ctx.engine, ref, kind), f) });
   const wholeNodes = async (nodes: ReadonlyMap<Ref, NodeSelected>) => (await nodesBy(nodes, (whole) => whole)).out;
   const noHistory = () =>
     model().previous.value.length
@@ -459,11 +445,10 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       for (const [ref, loci] of model().parts.value)
         next.set(ref, whole(StructureElement.Loci.extendToRadius(loci, radius)));
       // a node's part: the atoms of every structure in scope within `radius` of its bounding sphere; the part kept
-      // an empty part's sphere (radius 0 at the origin) bounds nothing: skipped
-      const spheres = [...model().nodes.value.values()].flatMap((n) => {
-        const s = Loci.getBoundingSphere(n.loci);
-        return isBounding(s) ? [s] : [];
-      });
+      // the part's search a chunk of its own (`around.ts`): a session that never runs Around from a part never loads it
+      const nodes = model().nodes.value;
+      const { atomsNear, spheresOf } = nodes.size ? await import('../../selection/around.js') : ({} as never);
+      const spheres = nodes.size ? spheresOf(nodes.values()) : [];
       if (spheres.length) {
         for (const [ref, all] of targets.resolveLoci({ select: { all: true } }).loci) {
           const near = atomsNear(all.structure, spheres, radius);
