@@ -36,7 +36,15 @@ function targetIcon(t: ParticleTargetInfo): IconName {
 /** The targets (the quick section): each a row, the picked one's source under them. */
 function Targets(props: { i: ParticleListInspector }) {
   const { i } = props;
-  let file!: HTMLInputElement;
+  const pick = (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files?.[0];
+    if (f) void i.openFile(f);
+    input.value = '';
+  };
+  const attrs = { type: 'file', hidden: true, 'aria-label': 'Open a target file', onChange: pick };
+  // visual-language-ignore: the browser's file picker, hidden; "Open file…" is the control
+  const file = (<input {...attrs} />) as HTMLInputElement;
   const one = derive(i.targets, (ts) => ts.length === 1);
   const field = (
     <ViewToolbar label="Target source">
@@ -52,16 +60,7 @@ function Targets(props: { i: ParticleListInspector }) {
       <Button size="sm" variant="ghost" onClick={() => file.click()}>
         Open file…
       </Button>
-      <input
-        type="file"
-        hidden
-        ref={(el: HTMLInputElement) => (file = el)}
-        onChange={(e: Event) => {
-          const f = (e.currentTarget as HTMLInputElement).files?.[0];
-          if (f) void i.openFile(f);
-          (e.currentTarget as HTMLInputElement).value = '';
-        }}
-      />
+      {file}
     </ViewToolbar>
   ) as HTMLElement;
   field.addEventListener('keydown', (e) => {
