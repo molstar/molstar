@@ -5,11 +5,13 @@
  */
 
 // The canvas on a page (viewer › Ports › Canvas host; plugin › Lifetime): a canvas filling its container, the graphics
-// context made on the first of the default backends, resized with the container and with the device pixel ratio. What
+// context made on the first of the default backends, resized with the container (sized and drawn at once, only when its
+// size changed) and with the device pixel ratio. What
 // `plugin.attachCanvas` takes in a browser; the viewer's stage gives it its canvas element (`StructViewerOptions`).
 
 import { State } from '@molstar/core/reactive';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
+import { now } from '@molstar/core/util/now';
 import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
 import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
@@ -26,12 +28,20 @@ export function domCanvasHost(container: HTMLElement): CanvasHost {
       canvas.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; display: block;';
       container.append(canvas);
       let canvas3d: Canvas3D | undefined;
+      // Sizing a canvas clears it: a size it has is not set again, and one it is given is drawn in the same call (the
+      // observer's callback runs after layout and before paint), so the cleared canvas is never shown (viewer › Ports ›
+      // Canvas host).
+      let last = '';
       const resize = () => {
         if (!canvas3d) return;
+        const key = `${container.offsetWidth}x${container.offsetHeight}@${window.devicePixelRatio}x${context.pixelScale}`;
+        if (key === last) return;
+        last = key;
         resizeCanvas(canvas, container, context.pixelScale);
         context.syncPixelScale();
         size.set([container.clientWidth, container.clientHeight]);
-        canvas3d.requestResize();
+        canvas3d.handleResize();
+        canvas3d.tick(now());
       };
       let context: Canvas3DContext;
       try {
