@@ -4,6 +4,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **Scene keeps an empty Focus group** (the orchestrator's look at TOOLBAR, 2026-11-27): after Esc or Clear focus, Scene shows "Focus · nothing focused". The group goes with the focus. Owner: SCENE-OTHER (Scene's rows).
+
+- **Seq\* viewer errors across test files** (LOOKS-3's runs, 2026-11-27): `style.getPropertyValue is not a function` (`packages/seq/viewer/src/canvas/css-tokens.ts`) uncaught in `stage.test.tsx` when the run includes `packages/seq`: a Seq\* viewer left mounted by an earlier file meets the stage test's stubbed `getComputedStyle`; every test passes, the run exits 1. Owner: the next ORDER-FIX.
+
 - **The plugin's minimal bundle has no headroom** (the orchestrator, 2026-11-27, at SELECT-3's merge): +145.1 kB on LEGENDS' and SELECT-3's eager wiring, the bound raised to +147 kB. The next trim: the reporting catalog (`reporting/codes.ts`, 1,397 lines, all eager: its messages could load with the first report), and `behaviors/registry.ts` (806 lines). Owner: a TRIM lane after the fix stage, or the next lane in reporting.
 
 - **The orchestrator's walk of the core tasks in `apps/struct-viewer`** (2026-11-27: load 1TQN, recolor, select, color the selection), what it found beyond the author's look:
