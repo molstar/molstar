@@ -10,7 +10,7 @@
 export { viewerExtension, type ViewCommandHost } from './commands.js';
 export { LayoutKeeper, type PanePlace } from './layout.js';
 export { loadPaneChrome, StagePanes, type StagePanesOptions } from './panes.js';
-export { menuRows, partIdsOf, placeHolds, type ResolvedPlaces, resolvePlaces } from './places.js';
+export { composePlaces, menuRows, partIdsOf, placeEntries, type ResolvedPlaces, resolvePlaces } from './places.js';
 export {
   followReducedMotion,
   type PlaybackOptions,
@@ -28,6 +28,7 @@ export {
   DefaultStructViewerSpec,
   DefaultViewerLayout,
   type HoverLabelPlace,
+  type LazyStructViewerExtension,
   hoverPlacement,
   type MenuRowContext,
   type MenuRowPart,
@@ -36,11 +37,17 @@ export {
   type PlaceOrder,
   type RailItemPart,
   type RailTabPart,
+  type SceneOtherRowContext,
+  type SceneOtherRowOn,
+  type SceneOtherRowPart,
+  type SceneOtherRowStub,
+  type SceneRowPart,
   type SectionPart,
   type SectionPlace,
   type StagePanePart,
   type StageTopPart,
   type StructViewContext,
+  type StructViewerExtension,
   type StructViewerLayoutSpec,
   type StructViewerSpec,
   type ToolbarPart,

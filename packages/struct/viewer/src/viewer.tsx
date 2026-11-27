@@ -35,7 +35,7 @@ import { viewerExtension } from './commands.js';
 import { conditionalTabs, LayoutKeeper } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
-import { partIdsOf, placeEditors, placeState, type ResolvedPlaces, resolvePlaces } from './places.js';
+import { composePlaces, partIdsOf, placeEditors, placeState, type ResolvedPlaces } from './places.js';
 import {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
@@ -140,7 +140,8 @@ export async function createStructViewer(
   spec: StructViewerSpec = DefaultStructViewerSpec(),
   options: StructViewerOptions = {},
 ): Promise<StructViewer> {
-  const places = resolvePlaces(spec);
+  const composed = composePlaces(plugin, spec);
+  const { places } = composed;
   // one viewer a plugin: its `view.*` commands and its layout store are the viewer's
   if (plugin.extensions.list.value.some((e) => e.id === 'viewer'))
     throw codedError('struct.viewer.plugin-taken', 'The plugin has a viewer already: dispose it first.');
@@ -161,6 +162,8 @@ export async function createStructViewer(
       hoverPlacement: hoverPlacement(spec.hoverLabel),
     });
     undo.push(() => stage.dispose());
+    // a lazy viewer part loads once its plugin part has (viewer › Places)
+    undo.push(composed.follow());
     const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
       (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person', ...options });
     const bridge = statusBridge(plugin, {

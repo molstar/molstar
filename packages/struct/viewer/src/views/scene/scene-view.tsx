@@ -701,7 +701,7 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
   const tree = new SceneTreeModel({
     plugin: ctx.plugin,
     run,
-    rows: (node) => menuRows(ctx.viewer, ctx.viewer.places.rows, 'node-menu', { node }),
+    rows: (node) => menuRows(ctx.viewer, 'node-menu', { node }),
     parts: (node) => rowParts(ctx, node),
   });
   const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run }, tree.picked, (id) => tree.node(id));

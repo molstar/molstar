@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// One places model (plugin › Extensions › Places; viewer › Places): the viewer holds its places in the plugin's
+// `PlacesModel`, the spec's parts first, then each extension's viewer part by its id; a lazy viewer part's rows are its
+// stubs (placeholders) until its plugin part loads, then its loaded rows over them; a viewer part without its plugin
+// part, or two parts with one id, fail creation (EC-221).
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { PlacesModel } from '@molstar/struct-plugin/extensions/places';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { createStructViewer, DefaultStructViewerSpec, type StructViewerSpec } from '../index.js';
+import { load1cbs, microtasks, mountViewer } from './fixture.js';
+import {
+  lazyMarker,
+  markerRow,
+  type StandInLog,
+  standInExtension,
+  standInPlaces,
+  standInSwitches,
+} from './stand-in.js';
+
+const log: StandInLog = { pings: [] };
+const marker = lazyMarker();
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await testStructPlugin({
+    features: DefaultStructPluginSpec().features,
+    replace: true,
+    extensions: [standInExtension(log), marker.plugin],
+  });
+  await load1cbs(plugin);
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+let close: (() => Promise<void>) | undefined;
+afterEach(async () => {
+  await close?.();
+  close = undefined;
+});
+
+async function mount(spec: Partial<StructViewerSpec>) {
+  const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), ...spec });
+  close = m.close;
+  return m;
+}
+
+const structure = () => plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+const owned = (items: readonly { owner: string; kind: string; entry: { id: string } }[]) =>
+  items.map((i) => `${i.owner}:${i.kind}:${i.entry.id}`);
+
+describe('one places model', () => {
+  it("the spec's parts, then each viewer part's by its id, in the plugin's places model", async () => {
+    const on = standInSwitches();
+    const d = DefaultStructViewerSpec();
+    const m = await mount({ places: d.places, extensions: [{ id: 'stand', places: standInPlaces(on) }] });
+    const { model } = m.viewer.places;
+    expect(model).toBeInstanceOf(PlacesModel);
+    const at = { plugin, structure: structure() };
+    expect(owned(model.shown('scene-other-row', at))).toEqual(['stand:entry:stand.row.other']);
+    expect(owned(model.shown('atom-menu', { target: 'A:1' }))).toEqual(['stand:entry:stand.atom-menu.ping']);
+    // the viewer's own parts are the model's too (the built-ins first)
+    expect(owned(model.shown('rail-tab', m.viewer)).slice(0, 2)).toEqual([
+      'viewer:entry:core.tab.home',
+      'viewer:entry:core.tab.scene',
+    ]);
+    // a `when` that is a state is asked in the model, its state given to the caller (EC-40)
+    on.other.set(false);
+    expect(model.shown('scene-other-row', at)).toEqual([]);
+  });
+
+  it('EC-221: a viewer part without its plugin part fails creation naming it; two parts with one id fail', async () => {
+    const el = document.createElement('div');
+    const d = DefaultStructViewerSpec();
+    await expect(
+      createStructViewer(plugin, el, { ...d, extensions: [{ id: 'nobody', places: [] }] }),
+    ).rejects.toMatchObject({ code: 'struct.viewer.unknown-extension' });
+    await expect(
+      createStructViewer(plugin, el, { ...d, places: [...d.places, markerRow(), markerRow()] }),
+    ).rejects.toMatchObject({ code: 'struct.compose.duplicate-id' });
+    expect(el.childNodes.length).toBe(0);
+  });
+
+  it('a lazy viewer part: its stub row a placeholder until its plugin part loads; then its loaded row over it', async () => {
+    const m = await mount({ extensions: [marker.viewer] });
+    const { model } = m.viewer.places;
+    const at = { plugin, structure: structure() };
+    const [stub] = model.shown('scene-other-row', at);
+    expect(stub).toMatchObject({ kind: 'placeholder', owner: 'marker', state: 'stub', entry: { label: 'Marker' } });
+    expect((stub.entry as { view?: unknown }).view).toBeUndefined();
+    // its first use loads the plugin part; the viewer part follows it, its row over the stub's
+    if (stub.kind !== 'placeholder') throw new Error('a placeholder');
+    expect(await stub.retry()).toEqual({ ok: true });
+    await microtasks(8);
+    const [row] = model.shown('scene-other-row', at);
+    expect(row).toMatchObject({ kind: 'entry', owner: 'marker', entry: { id: 'marker.row.main' } });
+    expect((row.entry as { view?: unknown }).view).toBeDefined();
+  });
+});
