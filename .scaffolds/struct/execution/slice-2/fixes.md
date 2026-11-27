@@ -4,6 +4,14 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **Segmented controls used too widely** (the author, 2026-11-27, Export › Models: "this is quite bad UI too imo. I think going with dropdowns for these is better. The 'segmented' (or whatever we call it) select should prolly be used in a more targettted way"). Kind: missing design (a rule for when a segmented control fits: few short options switched often, a mode the person flips; else a select, a boolean a switch) applied across every view. Owner: FORMS-2 (Models itself in EXPORT-2).
+
+- **Camera's Load/Save viewport** (the author: "we don't need load/save viewport for the camera"). Owner: EXPORT-2.
+
+- **The Log apart from History** (the author: "the log we should show together with history i think"; "we should simplify the log categories. maybe few icons for the most important stuff, rest a popover with extra options"; Prism's History: Steps above, the Log below in one panel). HIST-LOG made the Log a card of its own with nine filter icons. Owner: HIST-LOG-2.
+
+- **Settings' behavior rows on hover** (the author: "the settings options get weird hover"): the Options button's icon renders its name, "sliders-horizontal", as text over the description (the icon not registered); the description is cut mid-word. Owner: FORMS-2.
+
 - **Export › Image's crop and its noise** (the author, 2026-11-27, with screenshots): "the image export crop should be resizable"; "the auto-crop should be the default"; "it could end up in weird 'selected' state"; "later depending on if animation export is loaded, it should be part of the same panel"; "when switching transparent on and off (and the other props too), the task panel shows up. and then the small resolution pops in the bottom left. that's very bad UX!"; "it seems to be triggering the 'big overlay' almost immediately in general." Kind: look and a bug (a preview reported as a person's task; the busy overlay without a threshold). Owner: EXPORT-2.
 
 - **A gap between Snapshots' list and its editor** (the orchestrator's look, 2026-11-27, `Viewer/Snapshots/Editor`): about 80 px empty under eight rows before the editor; the list should take its rows' height (or the editor sit at the foot on purpose, said in the spec). Owner: FIX stage B.

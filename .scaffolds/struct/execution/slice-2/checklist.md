@@ -40,6 +40,9 @@
 - [x] **SNAPSHOTS** (`briefs/snapshots.md`, a fresh agent; with slice-1's playback bar) the list, the editor, the Story card, Save, Open, share
 - [x] **EXPORT**
 - [ ] **EXPORT-2** (`briefs/export-2.md`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
+- [ ] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover
+- [ ] **FORMS-2** (the author's look, 2026-11-27) a rule for segmented controls applied in every view; Settings' row hover (an unregistered icon)
+- [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open)
 - [ ] **SEQ-BAND**
 - [ ] **VOLUME**
 - [ ] **PARTICLES**
