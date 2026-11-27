@@ -14,18 +14,24 @@ import {
   InitVolumeStreaming,
 } from '@molstar/plugin/behavior/dynamic/volume-streaming/transformers';
 import type { PluginContext } from '@molstar/plugin/context';
-import { StateActions } from '@molstar/plugin/state/actions';
-import { AssignColorVolume } from '@molstar/plugin/state/actions/volume';
+import { DownloadFile, OpenFiles } from '@molstar/plugin/state/actions/file';
+import {
+  DownloadStructure,
+  EnableModelCustomProps,
+  EnableStructureCustomProps,
+  LoadTrajectory,
+} from '@molstar/plugin/state/actions/structure';
+import { AssignColorVolume, DownloadDensity } from '@molstar/plugin/state/actions/volume';
 
 /** v5's default actions, in its registry's order. */
 export const V5Actions = [
-  StateActions.Structure.DownloadStructure,
-  StateActions.Volume.DownloadDensity,
-  StateActions.DataFormat.DownloadFile,
-  StateActions.DataFormat.OpenFiles,
-  StateActions.Structure.LoadTrajectory,
-  StateActions.Structure.EnableModelCustomProps,
-  StateActions.Structure.EnableStructureCustomProps,
+  DownloadStructure,
+  DownloadDensity,
+  DownloadFile,
+  OpenFiles,
+  LoadTrajectory,
+  EnableModelCustomProps,
+  EnableStructureCustomProps,
   InitVolumeStreaming,
   BoxifyVolumeStreaming,
   AssignColorVolume,
