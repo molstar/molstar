@@ -28,18 +28,42 @@ const Hidden = 1;
 export function hideRuns(ctx: StructFeatureContext): CommandRuns {
   const { engine, targets } = ctx;
 
-  /** The target with its live parts read now (a layer stores a query, never the live selection) and its structures. */
+  /**
+   * The target with its live parts read now (a layer stores a query, never the live selection), and per structure
+   * its place: a query, a one-part union (a place no other layer has) with its key. Exact atoms (a pick's bundle) are
+   * each structure's own element-level query (the reader's `asQuery`, as a layer writes them).
+   */
   const resolve = (input: TargetInput) => {
     const r = targets.resolveLoci(input);
     const structures = [...r.loci].filter(([, l]) => !StructureElement.Loci.isEmpty(l)).map(([ref]) => ref);
     if (structures.length === 0) throw codedError('struct.target.not-found', 'The target selects nothing');
-    const held = targets.snapshot(targets.readInput(input));
-    if ('bundle' in held.select)
-      throw codedError('struct.layer.bad-target', 'A layer holds a query, never atoms: write an element-level query');
-    // held compiled (a layer never needs the target reader) and as a one-part union: a place no other layer has
-    const type = compile({ combine: 'union', of: [held.select] });
-    const select = { expression: type.params as ScriptExpression };
-    return { target: { ...held, select }, structures, loci: r.loci, key: componentKey(type) };
+    const q = targets.asQuery(targets.readInput(input));
+    const place = (held: Target) => {
+      if ('bundle' in held.select)
+        throw codedError('struct.layer.bad-target', 'A layer holds a query, never atoms: write an element-level query');
+      // held compiled (a layer never needs the target reader) and as a one-part union
+      const type = compile({ combine: 'union', of: [held.select] });
+      const select = { expression: type.params as ScriptExpression };
+      return { target: { ...held, select }, key: componentKey(type) };
+    };
+    const shared = q.per ? undefined : place(q.target);
+    const parts = structures.map((structure) => {
+      const own = q.per?.get(structure);
+      const p = own ? place(own) : shared!;
+      return { structure, target: { ...p.target, structures: [structure] } as Target, key: p.key };
+    });
+    return { parts, loci: r.loci };
+  };
+
+  /** Parts of the same place as one run: its structures together. */
+  const byPlace = (parts: readonly { structure: Ref; target: Target; key: string }[]) => {
+    const out = new Map<string, { target: Target; structures: Ref[] }>();
+    for (const p of parts) {
+      const g = out.get(p.key);
+      if (g) g.structures.push(p.structure);
+      else out.set(p.key, { target: p.target, structures: [p.structure] });
+    }
+    return [...out.values()].map((g) => ({ ...g.target, structures: g.structures }));
   };
 
   const compile = (select: Target['select']) => compileTarget(engine, select, (a) => targets.compile(a));
@@ -76,39 +100,38 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
   };
 
   const hide: StructCommand<{ target: TargetInput }>['run'] = async (args, _c, signal, options) => {
-    const { target, structures, key } = resolve(args.target);
-    // hidden already where every structure has a hide at this place
-    if (structures.every((s) => hides(s).some((h) => !h.clear && h.key === key)))
+    const { parts } = resolve(args.target);
+    // hidden already where every structure has a hide at its place
+    if (parts.every((p) => hides(p.structure).some((h) => !h.clear && h.key === p.key)))
       return Unchanged('It is hidden already');
-    return inGroup('Hide', options.signal ?? signal, [
-      ['representation.add-layer', { target, kind: 'transparency', value: Hidden }],
-    ]);
+    return inGroup(
+      'Hide',
+      options.signal ?? signal,
+      byPlace(parts).map((target) => ['representation.add-layer', { target, kind: 'transparency', value: Hidden }]),
+    );
   };
 
   const show: StructCommand<{ target: TargetInput }>['run'] = async (args, _c, signal, options) => {
-    const { target, structures, key, loci } = resolve(args.target);
-    const own = structures.flatMap((s) => hides(s).filter((h) => h.key === key));
+    const { parts, loci } = resolve(args.target);
+    const own = parts.flatMap((p) => hides(p.structure).filter((h) => h.key === p.key));
     // a wider hide that covers some of the target: a `clear` over the target
-    const covers = (s: Ref) => {
-      const data = ctx.models.scene.structureData(s);
-      const atoms = loci.get(s);
-      return hides(s).some(
+    const covers = (p: (typeof parts)[number]) => {
+      const data = ctx.models.scene.structureData(p.structure);
+      const atoms = loci.get(p.structure);
+      return hides(p.structure).some(
         (h) =>
           !h.clear &&
-          h.key !== key &&
+          h.key !== p.key &&
           !!data &&
           !!atoms &&
           StructureElement.Loci.areIntersecting(lociOf(h.type, data), atoms),
       );
     };
-    const wider = structures.filter(covers);
+    const wider = parts.filter(covers);
     if (own.length === 0 && wider.length === 0) return Unchanged('Nothing hides it');
     const runs: [string, object][] = own.map((h) => ['representation.remove-layer', { ref: h.ref }]);
-    if (wider.length)
-      runs.push([
-        'representation.add-layer',
-        { target: { ...target, structures: wider }, kind: 'transparency', value: 'clear' },
-      ]);
+    for (const target of byPlace(wider))
+      runs.push(['representation.add-layer', { target, kind: 'transparency', value: 'clear' }]);
     return inGroup('Show', options.signal ?? signal, runs);
   };
 

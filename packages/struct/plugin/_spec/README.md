@@ -1010,7 +1010,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.theme.no-representation`         | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                     |
 | `struct.theme.bad-palette`               | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                       |
 | `struct.layer.bad-value`                 | invalid   | A {kind} layer value is {what}                                          | a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)                                           |
-| `struct.layer.bad-target`                | invalid   | A layer holds a query, never atoms                                      | a layer over a bundle (a layer re-resolves on a structure change)                                                                 |
+| `struct.layer.bad-target`                | invalid   | A layer holds a query, never atoms                                      | a layer over a bundle left unwritten (`asQuery` writes a target's bundles as queries first; a layer re-resolves on a change)      |
 | `struct.layer.not-found`                 | not-found | No style layer "{ref}"                                                  | a layer command naming a layer that is not there                                                                                  |
 | `struct.layer.many`                      | issue     | {count} style layers on "{label}": many layers slow updates             | past `config.themes.layers.maxPerStructure` (a warning, never a refusal)                                                          |
 | `struct.look.bad-value`                  | invalid   | {problem}                                                               | `look.set` with an unknown key or a value its param refuses (`data.field`)                                                        |
@@ -2948,13 +2948,15 @@ representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. 
   live selection ("Color [selection] [red]", the Selection panel's and bar's sentence): each structure holds its own
   part, never another's (its address when it reads back, else its atoms as that structure's expression; EC-274 colors),
   one layer per structure, one step; an empty selection is `struct.selection.empty`. The conversion is the selection
-  model's (`layerTarget`), so the minimal plugin, which has no selection, never carries it. A structure's layers are
-  kept in order on its cell (`struct:layers:` tag): undo, a checkpoint and a session restore them with the tree. `types`
-  (v5's "representations") keeps a layer to representations of those types (sorted, once each; none or empty: every
-  type), part of its place. `looks.layers(structure)` lists them with their ref (`<structure>/looks/<id>`) and whether
-  the target matches anything (EC-313: one that matches nothing stays, marked) and where it is (`where`: its atoms as an
-  address of a few ranges, else their count; read when asked; the address is the selection model's `addressOf`: without
-  the selection, the count).
+  model's (`layerTarget`), so the minimal plugin, which has no selection, never carries it. Exact atoms (a bundle: a
+  pick's, `scene.pick`, the atom menu's target) are written the same way, each structure's atoms as its own
+  element-level expression (the target reader's `asQuery`, one place for every layer and `representation.hide`); a
+  bundle never reaches a layer. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a
+  checkpoint and a session restore them with the tree. `types` (v5's "representations") keeps a layer to representations
+  of those types (sorted, once each; none or empty: every type), part of its place. `looks.layers(structure)` lists them
+  with their ref (`<structure>/looks/<id>`) and whether the target matches anything (EC-313: one that matches nothing
+  stays, marked) and where it is (`where`: its atoms as an address of a few ranges, else their count; read when asked;
+  the address is the selection model's `addressOf`: without the selection, the count).
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,

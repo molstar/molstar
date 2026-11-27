@@ -20,7 +20,7 @@ import { printAddress } from './address.js';
 import { printPartName } from './names.js';
 import { applyGranularity, bundleTarget } from './pick.js';
 import type { SelectionConfig } from './config.js';
-import { addCounts, countsOf, type LociResolution, type StructTargetReader } from './reader.js';
+import { addCounts, countsOf, holdsAtoms, type LociResolution, type StructTargetReader } from './reader.js';
 import type { Counts, ElementBundle, Granularity, Ref, ScriptExpression, Target } from './types.js';
 
 export { applyGranularity, bundleTarget };
@@ -330,7 +330,8 @@ export class StructSelectionModel {
     const a = read.select;
     if (!('selection' in a || ('live' in a && a.live === 'selection'))) {
       const target = this.#options.targets.snapshot(read);
-      if (target === read || 'bundle' in target.select) return { target };
+      // exact atoms: the layer writes them per structure (the reader's `asQuery`)
+      if (target === read || holdsAtoms(target.select)) return { target };
       return { target: { ...target, select: { expression: expressionOf(target) } } };
     }
     const only = read.structures === 'current' ? undefined : read.structures;

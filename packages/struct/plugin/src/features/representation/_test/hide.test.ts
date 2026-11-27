@@ -115,6 +115,38 @@ describe('representation.hide and representation.show', () => {
     expect(layers()).toEqual(mine);
   });
 
+  // the atom menu's target: `scene.pick`'s exact atoms (a bundle); a layer writes them as each structure's query
+  const picked = (address: string, s = one.structure) => ({
+    structures: [s],
+    select: { bundle: p.plugin.targets.resolve({ structures: [s], select: { address } }).byStructure.get(s)!.bundle },
+  });
+
+  it("a pick's atoms (a bundle: the atom menu's) hide as a query, one step; show takes the hide back", async () => {
+    const before = steps();
+    expect((await p.run('representation.hide', { target: picked('A:12') })).changed).toBe(true);
+    expect(steps()).toBe(before + 1);
+    expect(layers()).toEqual([
+      { kind: 'transparency', value: 1, target: { select: { expression: expect.anything() } } },
+    ]);
+    expect((await p.run('representation.hide', { target: picked('A:12') })).changed).toBe(false);
+    expect((await p.run('representation.show', { target: picked('A:12') })).changed).toBe(true);
+    expect(layers()).toEqual([]);
+  });
+
+  it("a pick's atoms color as a query (`representation.color`), one step; its query selects those atoms only", async () => {
+    const before = steps();
+    expect((await p.run('representation.color', { target: picked('A:12'), color: 0xf28e2b })).changed).toBe(true);
+    expect(steps()).toBe(before + 1);
+    const [layer] = p.models.looks.layers(one.structure).value;
+    expect(layer).toMatchObject({
+      kind: 'color',
+      value: 0xf28e2b,
+      target: { select: { expression: expect.anything() } },
+    });
+    const atoms = (t: unknown) => p.plugin.targets.resolve(t as never).count.atoms;
+    expect(atoms({ structures: [one.structure], select: layer.target.select })).toBe(atoms('A:12'));
+  });
+
   it('show where no hide covers the target: nothing hides it, no step', async () => {
     await p.run('representation.hide', { target: 'A:1-10' });
     const before = steps();
