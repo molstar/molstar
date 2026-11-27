@@ -89,8 +89,9 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     await m.renderPreview();
     const box = m.autoBox.value!;
     const img = m.previewImage.value!;
+    // what the model reads the picture as: its background, transparent or not (`PreviewImage.transparent`)
     const background = plugin.models.canvas.look('main').value.background.color;
-    const tight = contentBox(img.data, img.width, img.height, background, false);
+    const tight = contentBox(img.data, img.width, img.height, background, img.transparent);
     const margin = plugin.config.export.crop.autoMargin;
     expect(margin).toBeGreaterThan(0);
     // wider than what is drawn by the margin on each side, never past the frame
