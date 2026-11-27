@@ -7,7 +7,7 @@
  */
 
 import type { StructPlugin } from '@molstar/struct-plugin';
-import type { MarkdownLinkHandler, MarkdownLinkState } from '@molstar/ui/components/markdown/markdown';
+import { Markdown, type MarkdownLinkHandler, type MarkdownLinkState } from '@molstar/ui/components/markdown/markdown';
 import { flush } from '@molstar/ui/dom';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMarkdownHost } from '../markdown.js';
@@ -78,6 +78,15 @@ describe('the Markdown host (viewer › Markdown)', () => {
     await settle();
     expect(ran).toEqual([]);
     expect(inert.link!('#nowhere')).toEqual({ state: 'inert', reason: 'No snapshot "nowhere"' });
+  });
+
+  it('a malformed escape in a `#key` is the key as written: inert, the render goes on', () => {
+    const host = createMarkdownHost(plugin);
+    expect(host.link!('#100%')).toEqual({ state: 'inert', reason: 'No snapshot "100%"' });
+    expect(host.link!('#%E0%A4')).toEqual({ state: 'inert', reason: 'No snapshot "%E0%A4"' });
+    const el = Markdown({ source: '[a](#100%) and [b](#site)', host });
+    expect(el.querySelector('[data-link-state="inert"]')?.textContent).toBe('a');
+    expect(el.querySelector('a')?.textContent).toBe('b');
   });
 
   it('draws the inline renderers: a swatch, a palette; an engine renderer it does not draw is its alt text', () => {

@@ -72,6 +72,15 @@ function handler(
 
 const nothing: MarkdownLinkHandler = () => {};
 
+/** A `#key`'s key, URI-decoded; a malformed escape (`#100%`, typed half-way) is the key as written. */
+function decodedKey(key: string): string {
+  try {
+    return decodeURIComponent(key);
+  } catch {
+    return key;
+  }
+}
+
 /**
  * The host for one place that shows descriptions (the Story card, the editor's preview, Home's MolViewSpec
  * description): links read by the plugin's link table against its commands and `config.security.linkCommands`.
@@ -85,7 +94,7 @@ export function createMarkdownHost(plugin: StructPlugin, options: MarkdownHostOp
         case 'web':
           return undefined;
         case 'snapshot': {
-          const key = decodeURIComponent(r.key);
+          const key = decodedKey(r.key);
           if (!plugin.models.snapshots.steps.value.some((s) => s.key === key))
             return { state: 'inert', reason: `No snapshot "${key}"` };
           return options.inert ? nothing : handler(plugin, { click: [{ id: 'snapshot.apply', args: { key } }] });
