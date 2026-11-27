@@ -8,7 +8,7 @@
 
 // The Export view (viewer › Export): Prism's Export tab, its sections as expandable wells: Image & animation (the
 // strip, the preview with the dashed crop box and Auto-crop, the options' one form, the footer's output line, Copy and
-// Download), Camera (v5's facts, copy as MolViewSpec, save and load the viewport), Session & state, Upload to the state
+// Download), Camera (v5's facts, copy as MolViewSpec), Session & state, Upload to the state
 // server, Geometry, Models; extensions' `export` sections after. Each action a command; what it did in the status line.
 // A chunk of its own (`export-view.ts`): the app's start carries none of it.
 
@@ -16,9 +16,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
-import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, effect, onCleanup, Show } from '@molstar/ui/dom';
@@ -360,21 +358,6 @@ function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; s
   const { plugin, files } = props;
   const camera = (plugin.models as unknown as { camera?: { view(id: string): ReadonlyState<never> } }).camera;
   const facts = camera ? derive(camera.view('main'), (c) => cameraFacts(c)) : undefined;
-  // Load viewport: ui's file field (v5's), read and set as the camera
-  const load = new ParamsFormModel(
-    { viewport: PD.File({ accept: '.json,application/json', label: 'Load viewport' }) },
-    { viewport: null as never },
-    {
-      onChange: (v) => {
-        const f = (v.viewport as { file?: File } | null)?.file;
-        if (f)
-          void f
-            .text()
-            .then((t) => files.loadViewport(t))
-            .then(props.say);
-      },
-    },
-  );
   return (
     <ViewStack>
       {facts ? (
@@ -393,11 +376,7 @@ function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; s
         <Button size="sm" onClick={() => facts && void files.copyCamera(facts.value.mvs).then(props.say)}>
           Copy MVS camera
         </Button>
-        <Button size="sm" onClick={() => void files.saveViewport().then(props.say)}>
-          Save viewport
-        </Button>
       </div>
-      <ParamsForm form={load} />
     </ViewStack>
   );
 }
@@ -573,27 +552,7 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
           <Action files={files} command="export.models" label="Export" run={() => files.exportModels()} say={say} />
         )}
       >
-        {() => (
-          <>
-            <Segmented
-              options={[
-                { value: 'mmcif', label: 'mmCIF' },
-                { value: 'bcif', label: 'BinaryCIF' },
-              ]}
-              value={files.modelFormat}
-              aria-label="Format"
-            />
-            <Segmented
-              options={[
-                { value: 'all', label: 'Structures' },
-                { value: 'selection', label: 'Selection' },
-              ]}
-              value={derive(files.modelSelection, (s) => (s ? 'selection' : 'all'))}
-              onChange={(v: string) => files.modelSelection.set(v === 'selection')}
-              aria-label="What"
-            />
-          </>
-        )}
+        {() => <ParamsForm form={files.models} />}
       </Section>
       <SectionList shell={ctx.shell} slot="export-section" ctx={ctx} collapsed />
     </ExpandableList>

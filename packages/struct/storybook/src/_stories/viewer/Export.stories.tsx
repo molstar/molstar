@@ -86,10 +86,10 @@ export const Image = exportStory({}, [
   ...common,
 ]);
 
-/** The camera's facts, MolViewSpec's camera, the viewport's file. */
+/** The camera's facts, MolViewSpec's camera. */
 export const Camera = exportStory({ then: (v) => void v.run('view.export', { section: 'camera' }) }, [
   'check: Camera: Position, FoV norm. position, Target, Direction, Up, Distance, Radius, Field of view, live as the structure turns; long values cut with an ellipsis, their title whole.',
-  'gesture: Copy MVS camera; Save viewport (molstar-viewport.json); Load viewport from that file: the camera goes back.',
+  'gesture: Copy MVS camera: the camera as MolViewSpec JSON in the clipboard. No Save or Load viewport (the author’s).',
   ...common,
 ]);
 
@@ -98,7 +98,7 @@ export const Files = exportStory({}, [
   'gesture: open Session & state, Save session: a .molsx with the data; Save state: a .molsj (mod+S stays).',
   'check: Upload to the state server: Upload greyed, its tooltip "No state server is set (config.session.stateServer)".',
   'check: Geometry: says the exporters are the geo-export extension’s (not in this viewer).',
-  'gesture: Models, mmCIF, Export: 1CBS.cif; BinaryCIF: 1CBS.bcif; Selection with nothing selected: refused with "Nothing is selected".',
+  'gesture: Models: Format mmCIF, Export: 1CBS.cif; Format BinaryCIF: 1CBS.bcif; the Selection switch on with nothing selected: refused with "Nothing is selected".',
   ...common,
 ]);
 

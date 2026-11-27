@@ -719,36 +719,6 @@ export function cameraFacts(c: Cam): CameraFacts {
   };
 }
 
-const Vec3Keys = ['position', 'target', 'up'] as const;
-
-/**
- * A viewport file's camera, checked before `camera.set` (a file is untrusted): position, target and up three finite
- * numbers each; fov, radius, near and far finite numbers; the projection perspective or orthographic; nothing else
- * taken. Else why not.
- */
-export function viewportOf(json: unknown): Record<string, unknown> | string {
-  if (!json || typeof json !== 'object' || Array.isArray(json)) return 'not a camera';
-  const o = json as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const k of Vec3Keys) {
-    const v = o[k];
-    if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => typeof x === 'number' && Number.isFinite(x)))
-      return `${k} is not three numbers`;
-    out[k] = [v[0], v[1], v[2]];
-  }
-  for (const k of ['fov', 'radius', 'near', 'far'] as const) {
-    if (o[k] === undefined) continue;
-    if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) return `${k} is not a number`;
-    out[k] = o[k];
-  }
-  if (o.projection !== undefined) {
-    if (o.projection !== 'perspective' && o.projection !== 'orthographic') return 'an unknown projection';
-    out.projection = o.projection;
-  }
-  return out;
-}
-
-/** The other sections' actions: each a command, its file to the save port. */
 /**
  * What a saved session holds (v5's Save options, `session.save`'s `include` and its root): the levels, all by default
  * (v5's canvas3d and interactivity are the scene's, its camera the camera's); v5's image (a thumbnail of the view) and
@@ -775,6 +745,19 @@ export const SessionParams = {
   ),
 };
 
+/** The Models section's options (Prism's): the format, and the selection only or every structure. */
+export const ModelsParams = {
+  format: PD.Select<'mmcif' | 'bcif'>(
+    'mmcif',
+    [
+      ['mmcif', 'mmCIF'],
+      ['bcif', 'BinaryCIF'],
+    ],
+    { label: 'Format' },
+  ),
+  selection: PD.Boolean(false, { label: 'Selection', description: 'Only what is selected; off: every structure' }),
+};
+
 export class ExportFilesModel {
   readonly sessionName = new State('');
   readonly session = new ParamsFormModel(SessionParams, PD.getDefaultValues(SessionParams));
@@ -782,6 +765,13 @@ export class ExportFilesModel {
   readonly uploadDescription = new State('');
   readonly modelFormat = new State<'mmcif' | 'bcif'>('mmcif');
   readonly modelSelection = new State(false);
+  /** Models' options as one form (a labelled Format select, a Selection switch): its edits write the two above. */
+  readonly models = new ParamsFormModel(ModelsParams, PD.getDefaultValues(ModelsParams), {
+    onChange: (v) => {
+      this.modelFormat.set(v.format);
+      this.modelSelection.set(v.selection);
+    },
+  });
   /** Geometry's format (the geo-export extension's `export.geometry`, where composed). */
   readonly geometryFormat = new State<'glb' | 'stl' | 'obj' | 'usdz'>('glb');
 
@@ -883,32 +873,6 @@ export class ExportFilesModel {
         { origin: 'person' },
       ),
     );
-  }
-
-  /** The viewport's camera as a file (v5's Save viewport state), and back. */
-  async saveViewport(): Promise<string> {
-    const r = await this.plugin.commands.run('camera.snapshot', {});
-    if (!r.ok) return r.message;
-    const name = 'molstar-viewport.json';
-    await this.ports.save({
-      name,
-      bytes: new TextEncoder().encode(JSON.stringify(r.value, null, 2)),
-      type: 'application/json',
-    });
-    return `Saved ${name}`;
-  }
-
-  async loadViewport(text: string): Promise<string> {
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      return 'Not a viewport file (JSON)';
-    }
-    const camera = viewportOf(json);
-    if (typeof camera === 'string') return `Not a viewport file: ${camera}`;
-    const r = await this.plugin.commands.run('camera.set', { camera: camera as never }, { origin: 'person' });
-    return r.ok ? 'Loaded the viewport' : r.message;
   }
 
   async copyCamera(mvs: string): Promise<string> {

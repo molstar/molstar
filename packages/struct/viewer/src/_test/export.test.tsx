@@ -226,24 +226,13 @@ describe('the files (viewer › Export › Session & state, Upload, Models)', ()
     saved.length = 0;
     // an archive's zip needs a stream jsdom's Blob lacks: the plugin's session tests write one
     expect(await m.saveSession('tree')).toMatch(/^Saved .*\.molsj$/);
-    m.modelFormat.set('bcif');
+    // Models' form: a Format select and a Selection switch (Prism's)
+    m.models.set('format', 'bcif');
+    expect(m.modelFormat.value).toBe('bcif');
     expect(await m.exportModels()).toBe('Saved 1CBS.bcif');
     expect(saved.map((f) => f.name.split('.').at(-1))).toEqual(['molsj', 'bcif']);
-    expect(await m.saveViewport()).toBe('Saved molstar-viewport.json');
-    expect(JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes))).toHaveProperty('target');
-    expect(await m.loadViewport(new TextDecoder().decode(saved.at(-1)!.bytes))).toBe('Loaded the viewport');
-    expect(await m.loadViewport('{nope')).toBe('Not a viewport file (JSON)');
-    // checked before `camera.set`: a file is untrusted
-    const run = vi.spyOn(plugin.commands, 'run');
-    expect(await m.loadViewport('{"a": 1}')).toBe('Not a viewport file: position is not three numbers');
-    expect(await m.loadViewport('{"position": [0, 0, 1], "target": [0, 0, 0], "up": [0, 1, "x"]}')).toBe(
-      'Not a viewport file: up is not three numbers',
-    );
-    expect(
-      await m.loadViewport('{"position": [0, 0, 1], "target": [0, 0, 0], "up": [0, 1, 0], "projection": "fisheye"}'),
-    ).toBe('Not a viewport file: an unknown projection');
-    expect(run).not.toHaveBeenCalled();
-    run.mockRestore();
+    m.models.set('selection', true);
+    expect(m.modelSelection.value).toBe(true);
   });
 
   it('Upload without a state server: greyed with the reason; Geometry: none in this viewer', () => {
@@ -553,5 +542,34 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
     }
     expect(switchOf()).toBeNull();
     expect(image().textContent).not.toContain('Image & animation');
+  });
+});
+
+describe('the author’s look: Models as a form, Camera without the viewport file (viewer › Export)', () => {
+  const open = (id: string) => {
+    const section = el.querySelector<HTMLElement>(`[data-section="${id}"]`)!;
+    if (section.querySelectorAll('button').length < 2) section.querySelector<HTMLButtonElement>('button')!.click();
+    flush();
+    return section;
+  };
+
+  it('Models: a labelled Format select and a Selection switch, no segmented strips; Export at the foot', async () => {
+    await openTab();
+    const models = open('models');
+    expect(models.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(models.querySelector('[aria-haspopup="listbox"]')?.textContent).toContain('mmCIF');
+    expect(models.textContent).toContain('Format');
+    expect(models.textContent).toContain('Selection');
+    expect(models.querySelector('[role="switch"], input[type="checkbox"]')).not.toBeNull();
+    expect([...models.querySelectorAll('button')].map((b) => b.textContent?.trim())).toContain('Export');
+  });
+
+  it('Camera: the facts and Copy MVS camera; no Save viewport, no Load viewport', async () => {
+    await openTab();
+    const camera = open('camera');
+    const words = [...camera.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(words).toContain('Copy MVS camera');
+    expect(camera.textContent).not.toMatch(/Save viewport|Load viewport/);
+    expect(camera.querySelector('input[type="file"]')).toBeNull();
   });
 });

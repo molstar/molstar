@@ -797,15 +797,17 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
   once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
   write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
-- **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
-  JSON), Load viewport (ui's file field; checked before `camera.set`: `viewportOf`, a file is untrusted); a value cut
-  fades with its whole text a tooltip (`data-tip-overflow`).
+- **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
+  text a tooltip (`data-tip-overflow`). No Save or Load viewport (the author, 2026-11-27: "we don't need load/save
+  viewport for the camera"); `camera.snapshot` and `camera.set` stay the plugin's.
 - **Session & state**: Name, Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's), Thumbnail
   (v5's image: the view through `export.image`, 256 px, as a data URL) and Duration (v5's durationInMs), Save session
   (`form: 'archive'`) and Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**:
   with `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (glTF,
   STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is the extension's. **Models**:
-  `export.models` (mmCIF or BinaryCIF, the structures or the selection).
+  `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF) and a Selection switch (on:
+  the selection only; off: every structure), Export at the foot. Why not strips: the author's ("going with dropdowns for
+  these is better").
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.
