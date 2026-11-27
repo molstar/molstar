@@ -163,6 +163,17 @@ Things that belong together visually share a column; each column is a token, so 
   of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
   with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with
   its own label column put their values on different columns.
+- **When a strip fits** (`Segmented`; `segmented/fits.ts`, `segmentedFits`): a strip is for a mode the person flips
+  while working (Interact | Select, Tracks | Text, an axis, a list's view), of two to four one-word names (ten
+  characters at most) or two to six icons, so it is one line at a docked panel's width. Anything else is a `Select` in a
+  labelled row: a format, a method, a scheme or a language picked once, however few its options; a set that grows
+  (open panes, outputs) is a strip while it fits and a `Select` past it. A boolean is a switch (a param's `Toggle`, a
+  `SwitchRow`), never two segments. A form never draws a strip: its choice is a select, its boolean a switch, an on/off
+  case a switch with its settings (params §2). `Choices` is a form row of primary picks with their icons (Show as's
+  types) or of one-click actions, on columns it declares. Why: strips everywhere made forms tall and a long name wrapped
+  one segment alone onto a second line (the author, 2026-11-27: "I think going with dropdowns for these is better. The
+  'segmented' … select should prolly be used in a more targettted way"). ui's uses: the tool chip's modes (Measure's
+  four kinds: a strip); the command menu's second control (a query's language: a `Select`).
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
   `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);
