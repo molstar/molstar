@@ -89,10 +89,11 @@ export const BuiltInLoadActions: readonly LoadAction[] = [
   ),
   action('data.load-files', 'Open files', 'Structures, sessions, MolViewSpec and more', 20),
   action('data.load-volume', 'Download density', "An entry's map, or EMDB", 30),
-  action('data.load-url', 'Download file', 'A file from an address', 40),
+  action('data.load-url', 'Download file', 'Open a structure, density or session from an address', 40),
   action('data.load-trajectory', 'Load trajectory', 'A model and its coordinates', 50),
-  // v5's and Prism's Download is the tree root's `Download` transformer; pasted data is its own well
-  action('data.download', 'Download', 'String or binary data from a URL', 60),
+  // v5's names; the descriptions tell the two downloads apart (one opens what it reads, one keeps the bytes). v5's and
+  // Prism's Download is the tree root's `Download` transformer; pasted data is its own well
+  action('data.download', 'Download', 'Raw text or bytes from an address, as a data node to build on', 60),
   action('data.load-data', 'Paste data', 'Text or base64 data with its format', 70),
 ];
 
