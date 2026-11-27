@@ -8,7 +8,7 @@ right); the views are standalone.
 | ----------------- | ----------------------------------------------------------------------- |
 | `status-model.ts` | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
 | `status-line.tsx` | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
-| `task-list.ts`    | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
+| `task-list.tsx`   | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
 
 ## 1. The model
 
@@ -65,11 +65,10 @@ right); the views are standalone.
   (`role="progressbar"`, hidden when indeterminate) and whether Cancel shows (hidden by its attribute; the click reads
   the latest `abort`); its parts after its label, muted, each its label and progress (`labels.progress`), one made per
   id.
-- **`TaskList`** (`task-list.ts`, a module of its own written with the runtime's `jsx`, so an app's start does not load
-  it): the running tasks as a list (`taskTree`): a `ViewRow` each, its parts a level in, its label, its progress or
-  "Running" as the description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest
-  ancestor's, a part stopping with its task; greyed when none can); nothing running, `labels.noTasks`
-  (`TaskListLabels`). An app places it (History's head).
+- **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list
+  (`taskTree`): a `ViewRow` each, its parts a level in, its label, its progress or "Running" as the description, a
+  Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part stopping with its
+  task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it (History's head).
 - **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, one prop on each (no per-string props); parametrized ones are functions. A
