@@ -105,6 +105,8 @@ declare module '../../commands/table.js' {
     /** A built-in track (`ruler`, `letters`) added at the band's end. */
     'sequence.add-track': Cmd<{ structure?: Ref; track: string }>;
     'sequence.remove-track': Cmd<{ structure?: Ref; track: string }>;
+    /** The tracks shown, in order (Show all: every built-in track in one step). */
+    'sequence.set-tracks': Cmd<{ structure?: Ref; tracks: readonly string[] }>;
     /** The letters' color scheme (Seq*'s, by name; `default`: the alphabet's own). */
     'sequence.set-colors': Cmd<{ structure?: Ref; theme: string; params?: object }>;
   }

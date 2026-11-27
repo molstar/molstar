@@ -145,6 +145,20 @@ describe('the Sequence node', () => {
     await i.setLegend(true);
   });
 
+  it('Show all: every hidden track in one step, undone as one', async () => {
+    await load1cbs(plugin);
+    const s = structureOf();
+    const i = new SequenceInspectorModel({ plugin, run }, s);
+    await i.toggleTrack('letters');
+    expect(i.hidden.value).toBe(2);
+    const steps = plugin.models.history.steps.value.length;
+    await i.showAllTracks();
+    expect(i.hidden.value).toBe(0);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    await run('history.undo');
+    expect(i.hidden.value).toBe(2);
+  });
+
   it('1,000 chains: the search by chain id keeps the matches; a pick runs one set-chains, "1 of 1,000" said', async () => {
     const s = await loadData(crowdedCif(1000));
     const i = new SequenceInspectorModel({ plugin, run }, s);

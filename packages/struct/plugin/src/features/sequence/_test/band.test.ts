@@ -235,11 +235,12 @@ describe('the band conformance', () => {
   it('every band command conforms: params, results, effect, undo (the level a plain record)', async () => {
     const { q, ref } = await make();
     const own = (id: string) =>
-      /^sequence\.(set-chains|add-track|remove-track|set-colors|set-style|set-legend|follow)$/.test(id);
+      /^sequence\.(set-chains|add-track|remove-track|set-tracks|set-colors|set-style|set-legend|follow)$/.test(id);
     const cases: Record<string, object> = {
       'sequence.set-chains': { structure: ref, chains: ['A', 'B'] },
       'sequence.add-track': { structure: ref, track: 'ruler' },
       'sequence.remove-track': { structure: ref, track: 'letters' },
+      'sequence.set-tracks': { structure: ref, tracks: ['ruler', 'letters'] },
       'sequence.set-colors': { structure: ref, theme: 'hydrophobicity' },
       'sequence.set-style': { style: 'text' },
       'sequence.set-legend': { visible: false },

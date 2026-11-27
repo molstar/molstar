@@ -158,8 +158,10 @@ export class SequenceInspectorModel {
     return this.#run(shown ? 'sequence.remove-track' : 'sequence.add-track', { structure: this.structure, track: id });
   }
 
-  /** Show all: every hidden track added, in the composition's order. */
-  async showAllTracks() {
-    for (const t of this.tracks.value) if (!t.shown) await this.toggleTrack(t.id);
+  /** Show all: the hidden tracks added after the shown ones, in the composition's order; one step. */
+  showAllTracks() {
+    const shown = this.band.value.tracks;
+    const hidden = this.tracks.value.filter((t) => !t.shown).map((t) => t.id);
+    return this.#run('sequence.set-tracks', { structure: this.structure, tracks: [...shown, ...hidden] });
   }
 }

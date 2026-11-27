@@ -437,8 +437,8 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   entity muted, `role="checkbox"`; Every chain apart) through one `sequence.set-chains { structure, chains, apart }`;
   then Follow (`sequence.follow`) and Legend (`sequence.set-legend`); then the tracks in the composition's order (the
   built-ins, then extensions' by order), an eye each (`sequence.add-track` at the band's end, `remove-track`), "N
-  hidden" and Show all. The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a
-  search and a virtual list: a structure of 1,000 chains is usable.
+  hidden" and Show all (one `sequence.set-tracks`, one step). The document's edits (chains, tracks, colors) are steps of
+  the one stack (F-HIST-2). Why a search and a virtual list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): the command menu at the Sequence group (the band's commands).
 - **`mountSequenceBand(plugin, element)`**: the band alone on any element (Parts a custom UI can mount alone), its chunk

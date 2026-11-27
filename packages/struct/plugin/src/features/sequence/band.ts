@@ -194,6 +194,25 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
+  const setTracks: StructCommand<{ structure?: Ref; tracks: readonly string[] }> = {
+    ...base,
+    id: 'sequence.set-tracks',
+    title: 'Set tracks',
+    params: () => ({ ...structureParam, tracks: PD.Value<readonly string[]>(['letters']) }),
+    check: (args) => {
+      const unknown = (args.tracks as readonly string[]).filter((t) => !trackNames.includes(t));
+      return unknown.length
+        ? `No track ${unknown.map((t) => `'${t}'`).join(', ')} (${trackNames.join(', ')})`
+        : undefined;
+    },
+    async run(args) {
+      const ref = structureOf(args.structure);
+      const tracks = [...new Set(args.tracks)];
+      const n = `${tracks.length} track${tracks.length === 1 ? '' : 's'}`;
+      return write(ref, { ...host().band(ref), tracks }, `The band shows ${n}`);
+    },
+  };
+
   const setColors: StructCommand<{ structure?: Ref; theme: string; params?: object }> = {
     ...base,
     id: 'sequence.set-colors',
@@ -265,5 +284,5 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
-  return [setChains, addTrack, removeTrack, setColors, setStyle, setLegend, follow];
+  return [setChains, addTrack, removeTrack, setTracks, setColors, setStyle, setLegend, follow];
 }
