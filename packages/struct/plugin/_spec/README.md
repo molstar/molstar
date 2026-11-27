@@ -2550,8 +2550,9 @@ the cells again.
   header's statistics of its values for a histogram's axis, and the histogram of the region read now:
   `config.volume.histogramBins` bins over the header's range, computed once a region, none before the first).
 - **`plugin.models.densityRegions`**: by structure, a count of the regions its stream has read, moving as each arrives
-  (an update of the stream's behavior cell). Why: a new region changes no node (the cells keep their objects), so a view
-  that shows the region's histogram reads `get-streaming` again on it.
+  (a new data object on the stream's behavior: a level, color or eye edit keeps its data and counts none), its entry
+  gone with the stream. Why: a new region changes no node (the cells keep their objects), so a view that shows the
+  region's histogram reads `get-streaming` again on it.
 
 - **Reads through the read policy**: the engine's own `fetch` (the server's header, the EMDB and PDBe APIs) is answered
   by its asset manager in every composition (the security feature's `routeEngineFetch`, plugin › Security › Policy), so

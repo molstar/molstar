@@ -89,4 +89,36 @@ describe("a streamed region's histogram", () => {
     const next = await read();
     expect(next.channels.map((c) => total(c.histogram))).toEqual([5 ** 3, 5 ** 3, 5 ** 3]);
   });
+
+  it('a level edit is no region (the same data); a structure removed leaves no entry', async () => {
+    // a structure of its own: the other test's stream untouched
+    const cif = readFileSync(new URL('1cbs_updated.cif', Examples), 'utf8');
+    const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    const own = r.value!.structures[0];
+    await plugin.settle();
+    const run = (id: string, args: object) =>
+      (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<{ ok: boolean }> }).run(
+        id,
+        args,
+        {
+          origin: 'person',
+        },
+      );
+    await run('volume.set-streaming', { structure: own });
+    await plugin.settle();
+    const regionsNow = () => plugin.models.densityRegions.value.get(own);
+    const seen = regionsNow();
+    expect(seen).toBeGreaterThan(0);
+    // a level, then a color: the behavior cell updated, its region the same
+    await run('volume.set-streaming', { structure: own, channels: { '2fo-fc': { on: true, level: 2 } } });
+    await plugin.settle();
+    await run('volume.set-streaming', { structure: own, channels: { '2fo-fc': { on: true, color: 0x112233 } } });
+    await plugin.settle();
+    expect(regionsNow()).toBe(seen);
+    // the structure removed: its stream gone, and its entry
+    expect((await run('structure.remove', { structure: own })).ok).toBe(true);
+    await plugin.settle();
+    expect(plugin.models.densityRegions.value.has(own)).toBe(false);
+  });
 });

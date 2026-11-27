@@ -166,11 +166,14 @@ function collectRepresentations(
 
 /**
  * `plugin.models.densityRegions` (plugin › Volumes › Streaming): by structure, the regions its density stream has read.
- * A region arrives in an update of the stream's behavior cell (its box, then its data), so a behavior cell changed is a
- * region read. Why a count: the streamed data are no node's (the cells keep their objects), so nothing else moves.
+ * A region arrives as a new data object on the stream's behavior (its query for another box or detail); a level, color
+ * or eye edit updates the behavior cell with the same data (the engine's query cache), so it is no region. Why a count:
+ * the streamed data are no node's (the cells keep their objects), so nothing else moves.
  */
 export class DensityRegionsModel {
   readonly #state = new State<ReadonlyMap<Ref, number>>(new Map());
+  /** Each stream's behavior cell: its structure and the data it held last. */
+  readonly #streams = new Map<Ref, { readonly structure: Ref; data: unknown }>();
   /** The streaming behavior's transformer id, from `init`'s chunk (before it, nothing streams). */
   behavior: string | undefined;
 
@@ -184,17 +187,39 @@ export class DensityRegionsModel {
     if (!this.behavior) return;
     const cells = this.engine.state.data.cells;
     let next: Map<Ref, number> | undefined;
+    const write = () => (next ??= new Map(this.#state.value));
+    // a stream gone: its structure's count with it
+    for (const ref of change.removed) {
+      const s = this.#streams.get(ref);
+      if (!s) continue;
+      this.#streams.delete(ref);
+      write().delete(s.structure);
+    }
     for (const ref of change.changed) {
-      if (cells.get(ref)?.transform.transformer.id !== this.behavior) continue;
-      const structure = streamedFor(this.engine, ref);
+      const cell = cells.get(ref);
+      if (cell?.transform.transformer.id !== this.behavior) continue;
+      const data = regionOf(cell.obj?.data);
+      const known = this.#streams.get(ref);
+      if (known && known.data === data) continue;
+      const structure = known?.structure ?? streamedFor(this.engine, ref);
       if (!structure) continue;
-      next ??= new Map(this.#state.value);
-      next.set(structure, (next.get(structure) ?? 0) + 1);
+      this.#streams.set(ref, { structure, data });
+      if (data === undefined) continue;
+      write().set(structure, (next!.get(structure) ?? 0) + 1);
     }
     if (next) this.#state.set(next);
   }
 
   dispose() {
+    this.#streams.clear();
     this.#state.set(new Map());
   }
+}
+
+/** The region a behavior holds: its first channel's data object (every channel is read in one query). */
+function regionOf(behavior: unknown): unknown {
+  const channels = (behavior as { channels?: Record<string, { data?: unknown } | undefined> } | undefined)?.channels;
+  if (!channels) return undefined;
+  for (const c of Object.values(channels)) if (c?.data) return c.data;
+  return undefined;
 }
