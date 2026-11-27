@@ -145,6 +145,36 @@ describe('the Sequence node', () => {
     await i.setLegend(true);
   });
 
+  it('EC-37: the followed structure removed: no band, the Sequence row unpicked, its chains let go', async () => {
+    await load1cbs(plugin);
+    const s = structureOf();
+    const shown = sequenceBandShown(plugin);
+    const m = await tree();
+    m.pick(m.rows.value.find((r) => r.group === 'sequence')!);
+    const i = new SequenceInspectorModel({ plugin, run }, s);
+    expect([shown.value, m.picked.value, i.chains.value.length]).toEqual([true, `${s}/sequence`, 1]);
+    await run('structure.remove', { structure: s });
+    await plugin.settle();
+    for (let k = 0; k < 4; k++) await Promise.resolve();
+    expect(plugin.models.sequence.structure.value).toBeUndefined();
+    expect(shown.value).toBe(false);
+    expect(m.picked.value).toBeUndefined();
+    expect(i.chains.value).toEqual([]);
+  });
+
+  it("a chain unticked in the checklist, undone: the checklist's state says it is shown again", async () => {
+    const s = await loadData(crowdedCif(3));
+    const i = new SequenceInspectorModel({ plugin, run }, s);
+    await i.toggleChain('C1');
+    expect([...i.shown.value]).toEqual(['C0', 'C2']);
+    expect(i.chainsCount.value).toBe('2 of 3');
+    await run('history.undo');
+    await plugin.settle();
+    expect(i.chainsMode.value).toBe('all');
+    expect([...i.shown.value]).toEqual(['C0', 'C1', 'C2']);
+    expect(i.chainsCount.value).toBe('');
+  });
+
   it('Show all: every hidden track in one step, undone as one', async () => {
     await load1cbs(plugin);
     const s = structureOf();

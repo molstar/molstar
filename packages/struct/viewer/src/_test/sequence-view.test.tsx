@@ -12,6 +12,8 @@ import { findView } from '@molstar/ui/shell/layout';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { crowdedCif, defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The sequence band and the Sequence node's inspector in the viewer (viewer › Sequence): the band a pane of the split
@@ -157,5 +159,42 @@ describe('the Sequence node in Scene', () => {
     await settle();
     expect((plugin.models.sequence.band(s).chains as readonly string[]).includes('C777')).toBe(false);
     expect(inspector().textContent).toContain('999 of 1,000');
+  });
+});
+
+describe('EC-125: past the size gate', () => {
+  it('the Sequence row and its inspector say "whole chains", muted', async () => {
+    stubCanvas();
+    // a gate of 10 residues: 1CBS is past it
+    const small = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      config: { sequence: { syncLimits: { residues: 10 } } } as never,
+    });
+    try {
+      await load1cbs(small);
+      const v = await mountViewer(small);
+      try {
+        await v.viewer.run('view.open', { view: 'scene' });
+        await v.viewer.settle();
+        await microtasks(8);
+        expect(small.models.sequence.wholeChains.value).toBe(true);
+        const sceneEl = v.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
+        const row = [...sceneEl.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) =>
+          r.textContent?.startsWith('Sequence'),
+        )!;
+        expect(row.textContent).toContain('1 track · auto · whole chains');
+        row.click();
+        flush();
+        await v.viewer.settle();
+        await microtasks(8);
+        const i = sceneEl.querySelector('[data-scene-inspector]') as HTMLElement;
+        expect(i.querySelector('[data-whole-chains]')?.textContent).toContain('whole chains');
+      } finally {
+        await v.close();
+      }
+    } finally {
+      await small.dispose();
+    }
   });
 });

@@ -72,6 +72,28 @@ describe('the frame row', () => {
     expect((plugin.models.frames as unknown as { size: number }).size).toBe(1);
   });
 
+  it('an NMR ensemble (its models) and an MD trajectory (its coordinates): a frame row each, the Sequence node each', async () => {
+    const nmr = await plugin.api.data.loadData(
+      {
+        data: readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1grm_updated.cif'), 'utf8'),
+        format: 'mmcif',
+      },
+      { origin: 'host' },
+    );
+    if (!nmr.ok) throw new Error(nmr.message);
+    const md = await loadProtein();
+    const ensemble = nmr.value.structures[0];
+    await plugin.settle();
+    const m = await tree();
+    const groups = (s: string) => m.rows.value.filter((r) => r.structure === s).map((r) => r.group);
+    expect(groups(ensemble)).toEqual(['trajectory', 'entities', 'sequence', 'components']);
+    expect(groups(md).slice(0, 1)).toEqual(['trajectory']);
+    // the ensemble's frames are its models (one structure a model shown at a time), the trajectory's its coordinates
+    expect(plugin.models.frames.of(ensemble).value.frames).toBeGreaterThan(1);
+    expect(plugin.models.frames.of(md).value.frames).toBeGreaterThan(1);
+    expect(plugin.models.frames.of(ensemble).value.frames).not.toBe(plugin.models.frames.of(md).value.frames);
+  });
+
   it('its timeline: the frame and count followed; a seek is set-frame, play and pause trajectory.play and stop', async () => {
     const s = await loadProtein();
     const t = framesTimeline(plugin, s, run)!;
