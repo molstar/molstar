@@ -802,7 +802,8 @@ first. The rules:
   surroundings, a structure's source); a narrow form, its labels over its values, is its own.
 - **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
   wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
-  or a name longer than two words, is a `Select`.
+  or a name longer than two words, is a `Select` (`strip-wrap`: a strip wrapped to more than two lines, of 7 or more
+  segments, or with a name longer than two words; Superpose's five methods were a column of full-width segments).
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
   never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
   characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is
@@ -814,6 +815,8 @@ first. The rules:
   may).
 - **L6 no overlap** of siblings in a row (`overlap`).
 - **L7 targets** (`small-target`): a press target at least a line of text (16 px) either way.
+- **L8 labelled fields** (`field-unlabelled`): a select or text input in a row has its label in the row's label column
+  (text of the row beside the control), never only an `aria-label` that shows the value alone.
 
 Why: the author's looks at the Selection panel ("broken UI on all (paddings, overflows, ...)"); every lane's jsdom tests
 had passed.
