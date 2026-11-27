@@ -18,12 +18,15 @@ import {
 import { Look } from '../index.js';
 import { setMenuValues } from '../../../commands/menu-values.js';
 import { LookMenu, loadThumbnails, presetPreviewOf } from '../menu.js';
-import type { PreviewCanvas } from '../preview.js';
+import { appliedQuality, coarseQuality, type PresetPreviewModel, type PreviewCanvas } from '../preview.js';
 import { previewPort } from '../preview-port.js';
 import { PresetLooks, thumbnailOf } from '../thumbnails.js';
 import { uncertaintyEntries, uncertaintyRange } from '../wiggle.js';
 import { hemeCif } from '../../../testing-cifs.js';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
+import type { Representation } from '@molstar/graphics/repr/representation';
 
 // The look's menu (plugin › Presets › Menu): the Preset group's rows with pictures, their hover preview, the mode as
 // the group's shared argument, the quick styles, wiggle and every theme of the engine. The full look (the engine's
@@ -460,6 +463,12 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
     commands().browse(undefined);
     preview().ports = ports;
   });
+  /** The types the previews build, built once (a type's first build is not on the budget). */
+  const warm = async () => {
+    preview().show({ preset: 'polymer-and-ligand' });
+    await drawn();
+    preview().hide();
+  };
   // until the overlay asked for a draw (its representations are built off the frame), at most 200 turns
   const drawn = async () => {
     const before = canvas.draws;
@@ -546,55 +555,88 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
     }
   });
 
-  it('over its budget at full quality: drawn coarse (the lowest quality) on a budget of its own; the row says so', async () => {
+  it('built as applying builds it: the cartoon’s secondary structure and quality are the applied one’s (1CBS)', async () => {
+    const parts: Structure[] = [];
+    const made: Representation.Any[] = [];
+    preview().ports = {
+      ...preview().ports,
+      make: async (...a) => {
+        parts.push(a[1]);
+        const r = await ports.make(...a);
+        made.push(r);
+        return r;
+      },
+    };
+    preview().show({ preset: 'polymer-cartoon' });
+    await drawn();
+    // a child of the structure: its root's secondary structure (helices and sheets, never a coil's trace) and quality
+    const data = p.models.scene.structureData(one.structure)!;
+    expect(parts[0].root).toBe(data);
+    expect(SecondaryStructureProvider.get(parts[0]).value).toBeDefined();
+    expect(p.models.lookMenu.preview.value?.coarse).toBeUndefined();
+    // the same geometry as the cartoon the load applied on the same atoms
+    const applied = reprsOf(one.polymer)[0];
+    expect(made[0].props.quality).toBe('auto');
+    expect(drawCount(made[0])).toBe(drawCount(applied));
+    preview().hide();
+  });
+
+  it('a type’s first build is not on the budget: a small structure’s preview is never coarse for coming first', async () => {
+    const fresh = await sceneTestPlugin({
+      features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look, LookMenu],
+    });
+    try {
+      await load1cbs(fresh.engine);
+      const pv = presetPreviewOf(fresh.plugin.config)!;
+      const own = pv.ports;
+      const c = standIn();
+      let t = 0;
+      const budget = fresh.plugin.config.presets.previewBudgetMs;
+      const built = new Set<string>();
+      pv.ports = {
+        ...own,
+        canvas: () => c,
+        now: () => t,
+        make: async (...a) => {
+          // a type's first build compiles and warms: over the budget once
+          if (!built.has(a[0])) t += budget * 2;
+          built.add(a[0]);
+          return own.make(...a);
+        },
+      };
+      pv.show({ preset: 'polymer-and-ligand' });
+      for (let i = 0; i < 200 && c.draws === 0; i++) await new Promise((r) => setTimeout(r, 0));
+      expect(c.shown.size).toBeGreaterThan(0);
+      expect(pv.shown.value).toMatchObject({ preset: 'polymer-and-ligand' });
+      expect(pv.shown.value?.coarse).toBeUndefined();
+      expect(pv.shown.value?.skipped).toBeUndefined();
+      pv.hide();
+    } finally {
+      await fresh.dispose();
+    }
+  });
+
+  it('under the size gate over its budget: skipped with the reason, never drawn coarse', async () => {
     let t = 0;
     const budget = p.plugin.config.presets.previewBudgetMs;
     const qualities: unknown[] = [];
+    await warm();
     preview().ports = {
       ...preview().ports,
       now: () => t,
       make: async (...a) => {
-        const quality = (a[2] as { type: { params: { quality?: string } } }).type.params.quality;
-        qualities.push(quality);
-        // the full quality is slow, the coarse one fits
-        if (quality !== 'lowest') t += budget + 1;
+        qualities.push((a[2] as { type: { params: { quality?: string } } }).type.params.quality);
+        t += budget + 1;
         return ports.make(...a);
       },
     };
     preview().show({ preset: 'polymer-cartoon' });
-    // the full drawing taken away, then the coarse one drawn
-    await drawn();
-    await drawn();
-    expect(qualities).toContain('lowest');
-    expect(canvas.shown.size).toBeGreaterThan(0);
-    expect(p.models.lookMenu.preview.value).toMatchObject({ coarse: true });
-    expect(p.models.lookMenu.preview.value?.skipped).toBeUndefined();
-    preview().hide();
-    // the row says so, and the next rest draws coarse at once
-    expect((await rest('structure.apply-preset.polymer-cartoon')).count).toMatch(/· coarse preview$/);
-    expect(p.models.lookMenu.preview.value?.coarse).toBe(true);
-    commands().browse(undefined);
-  });
-
-  it('over its budget (the dry run and the draw, the clock port) even coarse: skipped with the reason, never drawn late', async () => {
-    let t = 0;
-    const budget = p.plugin.config.presets.previewBudgetMs;
-    preview().ports = {
-      ...preview().ports,
-      now: () => t,
-      make: async (...a) => {
-        t += budget;
-        return ports.make(...a);
-      },
-    };
-    preview().show({ preset: 'polymer-and-ligand' });
     await drawn();
     expect(canvas.shown.size).toBe(0);
-    const reason = p.models.lookMenu.preview.value?.skipped;
-    expect(reason).toBe(`No preview: over ${budget} ms, even coarse`);
-    // the row says why, and the next rest skips at once
-    expect((await rest('structure.apply-preset.polymer-and-ligand')).count).toBe(reason);
-    expect(p.models.lookMenu.preview.value?.skipped).toBe(reason);
+    expect(qualities).toEqual(['auto']);
+    expect(p.models.lookMenu.preview.value?.coarse).toBeUndefined();
+    expect(p.models.lookMenu.preview.value?.skipped).toBe(`No preview: over ${budget} ms`);
+    preview().hide();
   });
 
   it('the preview port shows a { show } value until the next one or the clear', () => {
@@ -605,6 +647,101 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
     expect(off).toEqual(['a']);
     port.clear();
     expect(off).toEqual(['a', 'b']);
+  });
+});
+
+describe('past the size gate (config.presets.previewCoarseAtoms): coarse keeps the type’s look', () => {
+  let big: SceneTestPlugin;
+  let c: ReturnType<typeof standIn>;
+  let own: PresetPreviewModel['ports'];
+  const pv = () => presetPreviewOf(big.plugin.config)!;
+  beforeAll(async () => {
+    big = await sceneTestPlugin({
+      features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look, LookMenu],
+      config: { presets: { previewCoarseAtoms: 100 } },
+    });
+    await load1cbs(big.engine);
+    own = pv().ports;
+    c = standIn();
+    // the types built once (their first build is not on the budget)
+    pv().ports = { ...own, canvas: () => c, now: () => 0 };
+    pv().show({ preset: 'polymer-and-ligand' });
+    for (let i = 0; i < 200 && c.draws === 0; i++) await new Promise((r) => setTimeout(r, 0));
+    pv().hide();
+  });
+  afterAll(() => big.dispose());
+  const drawnHere = async () => {
+    const before = c.draws;
+    for (let i = 0; i < 200 && c.draws === before; i++) await new Promise((r) => setTimeout(r, 0));
+  };
+
+  it('over its budget at the applied quality: drawn once more coarse (low, not a trace); the row says so', async () => {
+    let t = 0;
+    const budget = big.plugin.config.presets.previewBudgetMs;
+    const qualities: unknown[] = [];
+    pv().ports = {
+      ...own,
+      canvas: () => c,
+      now: () => t,
+      make: async (...a) => {
+        const quality = (a[2] as { type: { params: { quality?: string } } }).type.params.quality;
+        qualities.push(quality);
+        // the applied quality is slow, the coarse one fits
+        if (quality === 'auto') t += budget + 1;
+        return own.make(...a);
+      },
+    };
+    pv().show({ preset: 'polymer-cartoon' });
+    // the applied drawing taken away, then the coarse one drawn
+    await drawnHere();
+    await drawnHere();
+    // 1CBS applies `higher` (auto, by its size): coarse is `low`, a cartoon still (never the lowest's flat trace)
+    expect(qualities).toEqual(['auto', 'low']);
+    expect(c.shown.size).toBeGreaterThan(0);
+    expect(pv().shown.value).toMatchObject({ coarse: true });
+    expect(pv().shown.value?.skipped).toBeUndefined();
+    pv().hide();
+    // the row says so, and the next rest draws coarse at once
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      big.plugin.commands.children('preset');
+      big.plugin.commands.browse('structure.apply-preset.polymer-cartoon');
+      await vi.advanceTimersByTimeAsync(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(big.plugin.commands.browsing.value?.count).toMatch(/· coarse preview$/);
+    expect(pv().shown.value?.coarse).toBe(true);
+    big.plugin.commands.browse(undefined);
+  });
+
+  it('over its budget (the dry run and the draw, the clock port) even coarse: skipped with the reason, never drawn late', async () => {
+    let t = 0;
+    const budget = big.plugin.config.presets.previewBudgetMs;
+    pv().ports = {
+      ...own,
+      canvas: () => c,
+      now: () => t,
+      make: async (...a) => {
+        t += budget;
+        return own.make(...a);
+      },
+    };
+    pv().show({ preset: 'polymer-and-ligand' });
+    await drawnHere();
+    expect(c.shown.size).toBe(0);
+    const reason = pv().shown.value?.skipped;
+    expect(reason).toBe(`No preview: over ${budget} ms, even coarse`);
+    expect(pv().slow('polymer-and-ligand', pv().shown.value!.structures[0])).toBe(reason);
+    pv().hide();
+  });
+
+  it('the coarse quality: a few steps down, none where the applied one is low already', () => {
+    const data = big.models.scene.structureData(big.models.scene.roots.value[0].id)!;
+    expect(appliedQuality(data, undefined)).toBe('higher');
+    expect(coarseQuality(data, undefined)).toBe('low');
+    expect(coarseQuality(data, { quality: 'low' })).toBe('lower');
+    expect(coarseQuality(data, { quality: 'lowest' })).toBeUndefined();
   });
 });
 
@@ -635,3 +772,10 @@ describe('count under config.preview.maxAtoms', () => {
     }
   });
 });
+
+/** A representation's geometry: the elements its objects draw. */
+function drawCount(repr: Representation.Any): number {
+  let n = 0;
+  for (const o of repr.renderObjects) n += (o.values as { drawCount: { ref: { value: number } } }).drawCount.ref.value;
+  return n;
+}

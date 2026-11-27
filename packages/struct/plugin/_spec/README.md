@@ -1218,6 +1218,7 @@ whole).
 | `config.presets.auto.sizeThresholds`, `gapRatio`                         | `'engine'`; 3 residues per gap                                                                                                                                               |
 | `config.presets.auto.qualityTheme`, `qualityThemeName`                   | on; `'plddt-confidence'`                                                                                                                                                     |
 | `config.presets.applyMode`, `preview`                                    | `'keep-mine'`; on                                                                                                                                                            |
+| `config.presets.previewBudgetMs`, `previewCoarseAtoms`                   | 200; 20,000 (plugin › Presets › Menu)                                                                                                                                        |
 | `config.presets.saved`, `omit`                                           | none; none                                                                                                                                                                   |
 | `config.themes.palette.default`, `legacy`                                | `'default'`; `'standard'`                                                                                                                                                    |
 | `config.themes.swatches.extra`                                           | white, light grey, grey, dark grey, black                                                                                                                                    |
@@ -2832,18 +2833,26 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   dry run), its empty components dropped, and shown as a transient overlay: the result's representations made beside the
   state tree, all built before any is added to the canvas, the components the mode replaces hidden (each restored to its
   own visibility after); taken away when the highlight moves, the menu closes, a run starts, another preview comes, or
-  the plugin goes; never a commit, no step. A representation that fails to build is disposed with what was made. Its
-  ports (the canvas, how a representation is made, the time: the clock port's) are the engine's, a test's stand-in. The
-  dry run and the draw together within `config.presets.previewBudgetMs` (200 ms): past it the preview is skipped with
-  its reason, never drawn late, and the row's count says so next time (by preset, structure and version). A draw over
-  the budget at full quality is drawn once more coarse (the representations' lowest quality) on a budget of its own, and
-  coarse at once next time ("3 components · coarse preview"); over it even coarse, "No preview: over 200 ms, even
-  coarse"; a dry run alone over it, "No preview: its dry run over 200 ms". Why not `config.themes.preview.budgetMs`:
-  that is a strip's slice per frame (4 ms), and a representation's build cannot be sliced. A change of the group's mode
-  while a row rests draws its preview again in the new mode (one session: the browse's clear still takes it away). The
-  count ("3 components") and the preview skip a structure past `config.preview.maxAtoms` and say so ("No preview:
-  1,234,567 atoms, over the 500,000 bound"): no dry run of a huge structure per hover. `models.lookMenu.preview` says
-  what is previewed, or why not. The manager's preview port is `features/look/preview-port.ts`.
+  the plugin goes; never a commit, no step. A representation that fails to build is disposed with what was made. Each
+  part is built as applying builds it: a child of the structure (its `root` the structure's, so the root's properties, a
+  cartoon's secondary structure, and the `auto` quality are the applied one's), the type's and the theme's properties
+  attached as the state's representation transform attaches them. Why: a part made a structure of its own had no
+  secondary structure, and every cartoon previewed as a coil's thin trace. Its ports (the canvas, how a representation
+  is made, the time: the clock port's) are the engine's, a test's stand-in. The dry run and the draw together within
+  `config.presets.previewBudgetMs` (200 ms), a type's first build not counted (its code, caches and pipelines, once per
+  plugin: a small structure's first preview is not coarse for coming first): past it the preview is skipped with its
+  reason, never drawn late, and the row's count says so next time (by preset, structure and version). Coarse only past
+  `config.presets.previewCoarseAtoms` (20,000, the previewed structures' atoms together: under it a build at the applied
+  quality takes milliseconds): a draw over the budget there is drawn once more coarse on a budget of its own (a few
+  quality steps down: `higher`…`medium` to `low`, `low` to `lower`, never the lowest, a cartoon's flat trace; none where
+  it applies one that low), and coarse at once next time ("3 components · coarse preview"); over it even coarse, "No
+  preview: over 200 ms, even coarse"; under the gate, "No preview: over 200 ms"; a dry run alone over it, "No preview:
+  its dry run over 200 ms". Why not `config.themes.preview.budgetMs`: that is a strip's slice per frame (4 ms), and a
+  representation's build cannot be sliced. A change of the group's mode while a row rests draws its preview again in the
+  new mode (one session: the browse's clear still takes it away). The count ("3 components") and the preview skip a
+  structure past `config.preview.maxAtoms` and say so ("No preview: 1,234,567 atoms, over the 500,000 bound"): no dry
+  run of a huge structure per hover. `models.lookMenu.preview` says what is previewed, or why not. The manager's preview
+  port is `features/look/preview-port.ts`.
 
 ### Styles
 
