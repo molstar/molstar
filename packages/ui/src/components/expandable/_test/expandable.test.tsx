@@ -11,12 +11,15 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flush, Motion, onCleanup, render } from '../../../dom/index.js';
+import { activity, flush, Motion, onCleanup, render } from '../../../dom/index.js';
 import { Expandable } from '../expandable.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
+
+/** Past the next frame (`markReveal`'s check: a rAF, or a timer where there is none). */
+const nextFrame = () => new Promise((r) => setTimeout(r, 40));
 
 function mount(node: () => Node) {
   const container = document.createElement('div');
@@ -230,7 +233,7 @@ describe('Expandable', () => {
     m.dispose();
   });
 
-  it('a read-only source the host follows: a press reveals, the source catching up does not', () => {
+  it('a read-only source the host follows: a press reveals, the source catching up does not', async () => {
     const open = new State(false);
     const m = mount(() => (
       <Expandable title="Options" open={open.asReadonly} onToggle={(o) => open.set(o)}>
@@ -240,7 +243,9 @@ describe('Expandable', () => {
     m.header().click();
     flush();
     expect(m.body().getAttribute('data-reveal')).toBe('');
+    // cancelled (hidden mid-way): nothing runs on it by the next frame, so the mark goes
     m.body().dispatchEvent(new Event('animationcancel'));
+    await nextFrame();
     expect(m.body().hasAttribute('data-reveal')).toBe(false);
     open.set(false);
     flush();

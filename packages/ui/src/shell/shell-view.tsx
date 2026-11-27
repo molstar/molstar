@@ -24,6 +24,7 @@ import {
   focusedByKeyboard,
   For,
   frameState,
+  markReveal,
   Motion,
   dragHasFiles,
   observeResize,
@@ -465,7 +466,7 @@ function focusInitial(layer: HTMLElement, content: boolean): void {
 function entering(): <T>(node: T) => T {
   let first = true;
   return (node) => {
-    if (!first && node instanceof Element) node.setAttribute('data-reveal', 'fade');
+    if (!first && node instanceof Element) markReveal(node, 'fade');
     first = false;
     return node;
   };
@@ -703,9 +704,7 @@ function DockTree(o: DockTreeOptions): HTMLElement {
       return setAttr(el, 'data-shown', shows ? false : 'false');
     if (shows) {
       setAttr(el, 'data-shown', false);
-      el.removeAttribute('data-reveal');
-      void el.offsetWidth;
-      el.setAttribute('data-reveal', 'side');
+      markReveal(el, 'side');
       return;
     }
     const anim = Motion.close?.(el, 'side');

@@ -115,11 +115,7 @@ export function Expandable(props: ExpandableProps) {
       rendered.set(true);
       shown.set(true);
       // revealed once (`markReveal`): put back or shown again later (a kept view, a tab), it does not replay
-      if (byPerson) {
-        body.removeAttribute('data-reveal');
-        void body.offsetWidth;
-        markReveal(body, '');
-      }
+      if (byPerson) markReveal(body, 'grow');
       return;
     }
     const anim = shown.value ? Motion.close?.(body, 'grow') : undefined;
