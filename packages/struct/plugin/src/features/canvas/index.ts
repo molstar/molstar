@@ -108,8 +108,14 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     coalesce: 'canvas.set',
     params: () => ({ view: optional(PD.Text(DefaultView)), look: PD.Value<CanvasLookPatch>({}) }),
     check: (args) => patchProblem((args as { look: CanvasLookPatch }).look),
-    async run(args) {
+    async run(args, _c, _s, options) {
       const id = viewId(args);
+      // a person's background edit: theirs, whatever color (plugin › Canvas › The shown background)
+      if (
+        options?.origin === 'person' &&
+        (args.look as { background?: { color?: unknown } }).background?.color !== undefined
+      )
+        model.markBackgroundSet(id, true);
       const now = model.look(id).value;
       const next = patchLook(now, args.look);
       if (sameLook(now, next)) return Unchanged('The look is already so');
@@ -152,10 +158,9 @@ export const BackgroundFollowsUi: StructBehavior<BehaviorParams<'look.behavior.b
   register(ctx, params) {
     let p = params;
     let theme: 'light' | 'dark' = 'light';
-    // a background the person set (the look's differs from the defaults') is kept: the theme's shows over the default
-    // only (plugin › Canvas › The shown background)
+    // a background the person set (`models.canvas.backgroundSet`, any color) is kept: the theme's shows over the
+    // look's otherwise (plugin › Canvas › The shown background)
     let own = false;
-    const standard = ctx.models.canvas.defaults().background.color;
     const show = () =>
       void ctx.run('canvas.set-shown-background', { color: own ? null : theme === 'dark' ? p.dark : p.light });
     ctx.state<'light' | 'dark'>(
@@ -166,11 +171,10 @@ export const BackgroundFollowsUi: StructBehavior<BehaviorParams<'look.behavior.b
         show();
       },
     );
-    ctx.state<CanvasLook>(
+    ctx.state<boolean>(
       'canvas',
-      (m) => m.canvas.look(),
-      (look) => {
-        const set = look.background.color !== standard;
+      (m) => m.canvas.backgroundSet(),
+      (set) => {
         if (set === own) return;
         own = set;
         show();
