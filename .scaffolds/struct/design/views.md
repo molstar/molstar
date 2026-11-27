@@ -86,7 +86,8 @@ desktop, something loaded                                         rail (the righ
   (`viewerSpec.hoverLabel`), the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13). The top right is one
   stacked column (the stage's `topRight`): the hover label at `top-right` first, then the preview chip and the legends
   (viewer › Looks); never overlapping. The legends show or hide by `view.legends` (the View group, the canvas menu,
-  the theme help's "Show on canvas"), kept in the settings; each folds to its title, per theme. Wherever a theme is
+  the theme help's "Show on canvas"), kept in the settings, off by default (the author, 2026-11-27: "also legends
+  should be off by default"; Show legend in Scene's "…" turns one on with the corner); each folds to its title, per theme. Wherever a theme is
   chosen its help shows its description and legend (v5's theme help). The floating stage pane opens in the first free corner (top right, then top
   left, the bottom ones): not over the legends' corner while they show.
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task

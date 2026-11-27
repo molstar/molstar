@@ -1,4 +1,4 @@
-# Lane PROGRESS: a download's pill shows its progress
+# Lane PROGRESS: a download's pill shows its progress; legends off by default
 
 **Model**: fast. **Owner**: a fresh agent (rebuild from TOOLBAR's and HIST-LOG's rows in `findings.md`). **Base**:
 `struct-viewer`, in the worktree given at launch. Branch `struct/progress`. Beside you: the lane named at launch.
@@ -19,7 +19,11 @@ the engine's download progress (the data read's runtime progress, bytes).
 2. **The pill shows progress**: a determinate part's progress (bytes, the largest or the current part) shows on its
    root's pill as a bar and words ("1.2 of 3.4 MB" where bytes are known, else "42 %"); indeterminate stays a spinner.
    The same for the overlay when a holding task runs. Proof: the test above, green; one for an indeterminate task.
-3. **Specs**: the viewer's › Status; ui's status spec where it changed.
+3. **Legends off by default** (the author, 2026-11-27: "also legends should be off by default"): `viewerSpec.legends.show`
+   false (`viewer/src/spec.ts` ~348); Show legend in Scene's "…" (LEGENDS) still turns one on with the corner. Proof:
+   a test that a fresh viewer draws no legend and one Show legend draws its legend. The design's default is the
+   orchestrator's to change (views.md); say where the viewer's spec states it.
+4. **Specs**: the viewer's › Status, › Looks › Legends; ui's status spec where it changed.
 
 **How**: headless; the layout rules (`pnpm check:layout --filter struct-viewer-viewer`, never beside a test run);
 nothing new in the plugin's minimal spec (+145.3 of +147 kB) or the app's start: measure.
