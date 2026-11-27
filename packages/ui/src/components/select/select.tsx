@@ -50,6 +50,11 @@ export interface SelectProps {
    * flow of a panel).
    */
   over?: boolean;
+  /**
+   * Where the focus goes when the list closes (a pick, Escape), in place of the button: the field a person types in
+   * while the select is its second control (the command menu's input, commands §5.3). Default: the button.
+   */
+  refocus?: () => HTMLElement | null | undefined;
 }
 
 /**
@@ -99,6 +104,7 @@ export function Select(props: SelectProps) {
               }}
               onClose={() => open.set(false)}
               anchor={button}
+              {...(props.refocus ? { refocus: props.refocus } : {})}
               floating={over}
               aria-label={props['aria-label'] ?? props.title}
             />
@@ -167,6 +173,8 @@ export function OptionList(props: {
    * of the `Floating` it is in.
    */
   anchor?: HTMLElement;
+  /** Where the focus goes on closing, in place of its button (`SelectProps.refocus`). */
+  refocus?: () => HTMLElement | null | undefined;
 }) {
   // The current value when opened: its group starts open, its option takes the focus.
   const current = props.value.value;
@@ -176,8 +184,9 @@ export function OptionList(props: {
   const buttons = new Map<string, HTMLButtonElement>();
   const anchor = () => props.anchor ?? floatingAnchor(list);
   // A pick from the list (the focus there): the focus goes back to the button, not to the page.
+  const back = () => props.refocus?.() ?? anchor();
   const pick = (value: string) => {
-    const at = anchor();
+    const at = back();
     props.onPick(value);
     refocusFrom(list, at);
   };
@@ -278,7 +287,19 @@ export function OptionList(props: {
     anchor: () => anchor(),
     tab: true,
     close: () => props.onClose(),
-    refocus: () => anchor(),
+    refocus: () => back(),
+    // With a field to give the focus back to, an Escape from that field is the list's first (a select as a typed
+    // field's second control: the list closes, the field's own surface stays open, commands §5.3)
+    ...(props.refocus
+      ? {
+          ownsKey: (e: KeyboardEvent) => {
+            const t = e.target;
+            const field = props.refocus?.();
+            const doc = list.ownerDocument;
+            return t === doc.body || t === doc.documentElement || (!!field && t instanceof Node && field.contains(t));
+          },
+        }
+      : {}),
   });
   return list;
 }

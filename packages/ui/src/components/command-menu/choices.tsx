@@ -57,22 +57,42 @@ export function FieldLine(props: {
       </Show>
       {line}
       <Show when={invocation.control}>
-        {(c) => (
-          <div class={classes.control} onMouseDown={(e: MouseEvent) => e.preventDefault()}>
-            {/* a language picked once per query: a select, the registry's every one (styles §5, when a strip fits) */}
-            <span class={classes.controlLabel}>{c.label}</span>
-            <Select
-              size="sm"
-              options={c.options}
-              value={derive(invocation.control, (x) => x?.value ?? '')}
-              onChange={(v: string) => invocation.setControl(v)}
-              aria-label={c.label}
-            />
-          </div>
-        )}
+        {(c) => {
+          let control: HTMLElement | undefined;
+          return (
+            <div
+              ref={(el: HTMLElement) => {
+                control = el;
+              }}
+              class={classes.control}
+              onMouseDown={(e: MouseEvent) => e.preventDefault()}
+            >
+              {/* a language picked once per query: a select, the registry's every one (styles §5, when a strip fits) */}
+              <span class={classes.controlLabel}>{c.label}</span>
+              <Select
+                size="sm"
+                options={c.options}
+                value={derive(invocation.control, (x) => x?.value ?? '')}
+                onChange={(v: string) => invocation.setControl(v)}
+                aria-label={c.label}
+                // closed (a pick, Escape), the focus back in the input: the menu keeps the keyboard (commands §5.3)
+                refocus={() => inputOf(control)}
+              />
+            </div>
+          );
+        }}
       </Show>
     </>
   );
+}
+
+/** The menu's input around an element of the sentence (the first ancestor holding one). */
+function inputOf(el: Element | undefined): HTMLElement | null {
+  for (let a = el?.parentElement; a; a = a.parentElement) {
+    const input = a.querySelector<HTMLElement>('input[role=combobox]');
+    if (input) return input;
+  }
+  return null;
 }
 
 /**

@@ -435,9 +435,10 @@ the footer says which.
   the accent; ↑↓ move, ↵ or a click takes (and moves on). One line above it: the field's error (an alert, with its hint;
   a `not-found` one in the warning tone), else the assistant's state or note, else the format's hint; under it the
   format's second control while it applies (a `Select` after its label: a language is picked once per query and the
-  registry grows, styles §5, when a strip fits; a press keeps the focus in the input). Under the list, the highlighted
-  choice's `explanation`, wrapped. A slider's range is a row above the list (dragging sets the value and keeps the
-  field). A press in the list keeps the focus in the input.
+  registry grows, styles §5, when a strip fits; a press keeps the focus in the input; a pick or Escape closes its list
+  and gives the focus back to the input, the sentence kept: `Select`'s `refocus`, an Escape from the input the list's
+  first). Under the list, the highlighted choice's `explanation`, wrapped. A slider's range is a row above the list
+  (dragging sets the value and keeps the field). A press in the list keeps the focus in the input.
 - **The Options fold** holds the params the sentence does not (`state.formOnly`), closed by default; its head says how
   many, or what differs from the defaults (`options.changed`). Open, a `ParamsForm` whose edits go to `set` (so the run,
   the preview and `check` see them); made again only when the command reshapes, and told of values set elsewhere.
