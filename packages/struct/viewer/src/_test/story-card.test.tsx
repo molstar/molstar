@@ -24,10 +24,13 @@ let plugin: StructPlugin;
 let viewer: StructViewer;
 let el: HTMLElement;
 let close: () => Promise<void>;
+// The kept layout's debounced write (`settings.set`, 150 ms of real time) would land in `ran` whenever the machine is
+// slow enough for it to fall inside a test: the viewer's layout timer never fires here (no write is this file's).
+const idleTimers = { setTimeout: () => 0, clearTimeout: () => {} };
 const ran: { id: string; origin: string; args: object }[] = [];
 beforeAll(async () => {
   plugin = await defaultPlugin();
-  ({ viewer, el, close } = await mountViewer(plugin));
+  ({ viewer, el, close } = await mountViewer(plugin, undefined, { timers: idleTimers }));
   plugin.on('command', (e) => {
     ran.push({ id: e.id, origin: String((e as { origin?: string }).origin ?? ''), args: e.args as object });
   });

@@ -1,0 +1,184 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A node row's "…" menu (viewer › Scene › Tree › Menus): each item runs its command as the person's, by ref (EC-33).
+
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { SceneNode } from '@molstar/struct-plugin';
+import type {} from '@molstar/struct-plugin/default';
+import type { SceneRow, SceneTreeModel } from './scene-tree.js';
+
+/** The menu of a node's row (the structure menu: views' Scene). */
+export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): ContextMenuItem[] {
+  const run = (id: string, args: object) => () => void tree.host.run(id, args);
+  const focus: ContextMenuItem = {
+    id: 'focus',
+    label: 'Focus',
+    icon: 'focus',
+    run: run('focus.set', { target: `@${n.id}` }),
+  };
+  const has = (id: string) => tree.has(id);
+  // Clip this…: a plane through what the row draws, active (its editor open in Selection's Clipping, its handles
+  // shown), the selection left as it is
+  const clip: ContextMenuItem[] = has('clipping.add')
+    ? [{ id: 'clip', label: 'Clip this…', icon: 'scissors', run: () => void tree.clipThis(n.id) }]
+    : [];
+  // Move…: the move tool on the row's model, Selection's Move open (viewer › Scene › Tree)
+  const move: ContextMenuItem[] = has('move.start')
+    ? [{ id: 'move', label: 'Move…', icon: 'move-3d', run: () => void tree.moveThis(n.id) }]
+    : [];
+  const target = tree.target(row);
+  const select: ContextMenuItem[] =
+    target && has('selection.set')
+      ? [{ id: 'select', label: 'Select', icon: 'mouse-pointer-click', run: run('selection.set', { target }) }]
+      : [];
+  switch (n.kind) {
+    case 'structure': {
+      const presets = tree.host.plugin.models.presets?.catalog.value.filter((p) => p.kind === 'representation') ?? [];
+      return [
+        ...(presets.length
+          ? [
+              {
+                id: 'preset',
+                label: 'Preset',
+                icon: 'sparkles' as const,
+                run: () => {},
+                items: presets.map(
+                  (p, i): ContextMenuItem => ({
+                    id: `preset:${p.id}`,
+                    label: p.title,
+                    separated: i > 0 && p.group !== presets[i - 1].group,
+                    run: run('structure.apply-preset', { target: `@${n.id}`, preset: p.id }),
+                  }),
+                ),
+              },
+            ]
+          : []),
+        ...(has('focus.set') ? [focus] : []),
+        ...select,
+        ...(has('selection.set')
+          ? [
+              {
+                id: 'add-component',
+                label: 'Add a component of the selection',
+                icon: 'plus' as const,
+                run: run('component.add', { target: 'selection', structures: [n.id] }),
+              },
+            ]
+          : []),
+        ...move,
+        ...(tree.volumes.density?.structureMenu(n.id) ?? []),
+        {
+          id: 'reset-transform',
+          label: 'Reset transform',
+          run: run('structure.reset-transform', { structure: n.id }),
+        },
+        {
+          id: 'remove',
+          label: 'Remove',
+          icon: 'trash-2',
+          separated: true,
+          run: run('structure.remove', { structure: n.id }),
+        },
+      ];
+    }
+    case 'component': {
+      const structure = tree.host.plugin.models.scene.structureOf(n.id);
+      const themes = tree.host.plugin.models.themes;
+      const colors = themes
+        ? themes.catalog.value.filter((t) => !structure || themes.appliesNow([structure], t.name) !== 'none')
+        : [];
+      const modify: ContextMenuItem[] = has('selection.set')
+        ? (
+            [
+              ['union', 'Include the selection', 'squares-unite'],
+              ['subtract', 'Subtract the selection', 'squares-subtract'],
+              ['intersect', 'Intersect with the selection', 'squares-intersect'],
+            ] as const
+          ).map(([by, label, icon], i) => ({
+            id: `modify:${by}`,
+            label,
+            icon,
+            separated: i === 0,
+            run: run('component.modify', { ref: n.id, by, target: 'selection' }),
+          }))
+        : [];
+      return [
+        ...(has('focus.set') ? [focus] : []),
+        ...select,
+        ...(tree.types.length
+          ? [
+              {
+                id: 'add-representation',
+                label: 'Add representation',
+                icon: 'plus' as const,
+                run: () => {},
+                items: tree.types.map((t) => ({
+                  id: `type:${t.value}`,
+                  label: t.label,
+                  run: run('representation.set', { target: `@${n.id}`, type: t.value }),
+                })),
+              },
+            ]
+          : []),
+        ...(colors.length && has('representation.color-by')
+          ? [
+              {
+                id: 'color',
+                label: 'Set coloring',
+                icon: 'palette' as const,
+                run: () => {},
+                items: colors.map((t) => ({
+                  id: `color:${t.name}`,
+                  label: t.label,
+                  run: run('representation.color-by', { target: `@${n.id}`, theme: t.name }),
+                })),
+              },
+            ]
+          : []),
+        ...modify,
+        ...clip,
+        { id: 'rename', label: 'Rename', icon: 'pencil', run: () => tree.renaming.set(n.id) },
+        {
+          id: 'remove',
+          label: 'Remove',
+          icon: 'trash-2',
+          separated: true,
+          run: run('component.remove', { ref: n.id }),
+        },
+      ];
+    }
+    case 'representation':
+      return [
+        ...select,
+        ...clip,
+        { id: 'remove', label: 'Remove', icon: 'trash-2', run: run('representation.remove', { ref: n.id }) },
+      ];
+    case 'entity':
+    case 'chain':
+    case 'residue':
+      return [...(tree.focus?.entitiesMenu(n, tree.node(n.parent ?? '').value?.label) ?? []), ...select];
+    case 'volume':
+      return [
+        ...tree.volumes.menu(row),
+        ...move,
+        ...clip,
+        ...(has('volume.remove')
+          ? [{ id: 'remove', label: 'Remove', icon: 'trash-2' as const, run: run('volume.remove', { ref: n.id }) }]
+          : []),
+      ];
+    case 'volume-representation':
+      return tree.volumes.menu(row);
+    case 'shape':
+      return move;
+    case 'measurement':
+      return has('measurement.remove')
+        ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('measurement.remove', { ref: n.id }) }]
+        : [];
+    default:
+      return [];
+  }
+}

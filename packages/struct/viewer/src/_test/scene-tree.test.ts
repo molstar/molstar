@@ -208,6 +208,8 @@ describe('the scene tree', () => {
       'select',
       'add-component',
       'move',
+      // 1CBS has a density map: its streaming is offered (viewer › Volume › Rows)
+      'stream-density',
       'reset-transform',
       'remove',
     ]);

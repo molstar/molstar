@@ -68,6 +68,13 @@ export type { AudioModel, AudioPlayState } from './features/audio/index.js';
 export type { FocusEntries, FocusOptions, StructFocusModel } from './features/focus/index.js';
 export type { FocusEntry, FocusEntryKind } from './features/focus/entries.js';
 export type {
+  StreamingChannel,
+  StreamingState,
+  VolumeInfo,
+  VolumeLevelInfo,
+  VolumeReprType,
+} from './features/volume/index.js';
+export type {
   MeasureKind,
   MeasurePoint,
   MeasureStyle,

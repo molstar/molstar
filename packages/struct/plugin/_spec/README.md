@@ -1251,6 +1251,10 @@ params are not config items (plugin › Behaviors › Layers).
   where the tests can share it.
 - **`fixtureAssets(...names)`**: reads `data/examples/<name>` for a URL whose last segment (or `fixture:<name>`) names
   one; any other URL fails at once ("Not a fixture"). Tests never reach the network.
+- **Fixtures made in code, browser-safe**: `@molstar/struct-plugin/testing-cifs` (`entitiesCif`, a 1TQN-like mmCIF) and
+  `/testing-maps` (`ccp4Map`, a Gaussian blob as a CCP4 map; `densityServerHeader` and `densityServerCif`, a density
+  server's header and answer: a recorded stream), re-exported by `/testing`. Why apart: `/testing` reads files (Node),
+  and the stories serve these to the browser's plugin.
 - **`standInCanvasHost(size)`**, **`fakeImagePass()`** (`@molstar/struct-plugin/testing-canvas`): a view with no GPU,
   its canvas keeping props and camera as Canvas3D does, its size a state a test sets; the image pass's pixels a function
   of their position with a disc of content in the middle. The plugin's and the viewer's tests attach it.
@@ -1661,9 +1665,10 @@ run and the first model shown with a canvas (plugin › Commands › Lazy).
   of their own, the volumes loaded on their own, the particle lists not read in tiles. Refused, said why
   (`struct.move.not-movable`): a kind whose transform command is not composed, a volume streamed for a structure
   (`volume.transform`'s own refusal, found by a structure or model above the volume; its structure named: "move the
-  structure"), a shape without its provider (a unit cell), a list read in tiles, a shape not drawn yet. Why the streamed
-  volume: streamed density is fetched for the structure in its frame, a region at a time; moved apart it no longer fits,
-  and what is fetched next is placed by the structure.
+  structure"; a streamed density's `density` and `density-channel` nodes alike, EC-102), a shape without its provider (a
+  unit cell), a list read in tiles, a shape not drawn yet. Why the streamed volume: streamed density is fetched for the
+  structure in its frame, a region at a time; moved apart it no longer fits, and what is fetched next is placed by the
+  structure.
 - `move.pose { ref }` (read): the pose, the center, the matrix (16 numbers, column-major: v5's).
 - `move.set { ref, position?, rotation?, matrix? }`: a pose (what is not given stays) or v5's matrix from as loaded (not
   beside a pose); `move.nudge { ref, by?, turn? }`: a move by `by` (the scene's axes) and a turn about the center as
@@ -2404,15 +2409,20 @@ runs from another, at the first run. Why: the minimal composition carries none o
 - **Commands**: `volume.add-representation` (`{ volume, type, params? }`: `isosurface`, `direct-volume`, `slice`,
   `dots`, `segments`; `params` the type's, `colorTheme` and `sizeTheme` as `{ name, params? }`; returns its ref),
   `set-representation` (a type change keeps the params both types have and the themes; the transfer function is the
-  direct volume's params), `set-isovalue` (a map: each of its representations that has a level; or one representation;
-  coalesced by id), `set-visibility`, `remove`, `color-from` (`{ ref, source }`: the representations' color theme
-  `external-volume` over `source` by ref, `null` back to `uniform`; itself is `struct.volume.color-self`), `transform`
-  (a `VolumeTransform` decorator, a column-major `Mat4` as 16 numbers; else `struct.volume.bad-matrix`; a volume under a
-  structure or model, the density streamed for it, is `struct.volume.streamed`: it is the structure's to move), `list`
-  (read). Each is desired state: the same write twice is `changed: false` (EC-9).
+  direct volume's params; `{ path, value }` sets one param as `representation.update` does, an inspector's form, a
+  type's name resetting its params; coalesced: a drag is one step), `set-isovalue` (a map: each of its representations
+  that has a level; or one representation; coalesced by id), `set-visibility`, `remove`, `color-from`
+  (`{ ref, source }`: the representations' color theme `external-volume` over `source` by ref, `null` back to `uniform`;
+  itself is `struct.volume.color-self`), `transform` (a `VolumeTransform` decorator, a column-major `Mat4` as 16
+  numbers; else `struct.volume.bad-matrix`; a volume under a structure or model, the density streamed for it, is
+  `struct.volume.streamed`: it is the structure's to move), `list` (read), `get-streaming` (read, below). Each is
+  desired state: the same write twice is `changed: false` (EC-9).
 - **`plugin.models.volumes`**: each map node with its statistics (min, max, mean, sigma), its histogram
-  (`config.volume.histogramBins` bins over min to max, computed once per map object) and its representations; read again
-  only when an engine update touches a volume's cells.
+  (`config.volume.histogramBins` bins over min to max, computed once per map object), its grid's samples and voxel size
+  (Å, the first axis), its representations and their summaries (`levels`: the engine's type, the iso level in map units
+  and whether it was set in σ, the uniform color, the eye); read again only when an engine update touches a volume's
+  cells. Why the summaries: a Scene row shows a representation's type, level and color without reading its node. The
+  summaries' code (`summaries.ts`, the engine's grid types) comes in the engine's chunk at `init`, not in the start.
 
 ### Streaming
 
@@ -2420,8 +2430,19 @@ runs from another, at the first run. Why: the minimal composition carries none o
 density streaming on a structure: off removes its streaming cells; on makes them (`InitVolumeStreaming`, the server
 `config.volume.streaming.server`; none is `struct.volume.no-server`) when the engine judges the structure has a map
 (`struct.volume.no-density` otherwise), then sets the behavior's view (`auto`, `selection`: around the focus,
-`camera-target`, `cell`), radius, detail and channel levels (σ) and the channels' eyes. A header that fails is
-`struct.volume.stream-failed`, nothing half-built; `retry: true` makes the cells again.
+`camera-target`, `cell`), radius, detail and the channels (by the engine's names: a level in σ, v5's color, opacity and
+wireframe) and their eyes. A header that fails is `struct.volume.stream-failed`, nothing half-built; `retry: true` makes
+the cells again.
+
+- **Nodes**: the streaming's info cell is its structure's `density` node in the structure's Other group, each channel's
+  visual a `density-channel` node under it (`2Fo-Fc`, `Fo-Fc(+ve)`, `Fo-Fc(−ve)`, `EM`), the behavior cell between them
+  plumbing; the kinds are registered by the feature's `init`, from a chunk, on the scene model: neither the minimal
+  composition nor the app's start carries them.
+- **`volume.get-streaming { structure }`** (a read) is what the Density row and its form show: `offered` (the engine's
+  judgement `set-streaming` uses: one model and an entry id, EC-119), on or off, `state` (`off`, `waiting` for its first
+  data, `on`, `failed` with the info cell's message), the entry's kind and id, the server, the view, radius and detail,
+  the server's detail levels' words, and each channel (its node, eye, level in σ, color, opacity, wireframe, and the
+  header's statistics of its values for a histogram's axis).
 
 - **Reads through the read policy**: the engine's own `fetch` (the server's header, the EMDB and PDBe APIs) is answered
   by its asset manager in every composition (the security feature's `routeEngineFetch`, plugin › Security › Policy), so
