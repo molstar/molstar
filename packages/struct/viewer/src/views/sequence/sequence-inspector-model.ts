@@ -55,8 +55,8 @@ export class SequenceInspectorModel {
   /** Past the size gate while the band shows this structure (EC-125): the muted "whole chains" line. */
   readonly wholeChains: ReadonlyState<boolean>;
   readonly colors: ReadonlyState<string>;
-  /** Every polymer chain of the structure, in its order. */
-  readonly chains: readonly SequenceChain[];
+  /** Every polymer chain of the structure, in its order (read again when its data arrives or is rebuilt). */
+  readonly chains: ReadonlyState<readonly SequenceChain[]>;
   readonly chainsMode: ReadonlyState<ChainsMode>;
   /** "2 of 4" while picked by hand; empty otherwise (a segment says it). */
   readonly chainsCount: ReadonlyState<string>;
@@ -84,20 +84,20 @@ export class SequenceInspectorModel {
     this.facts = sequenceFacts(host.plugin, seq, structure);
     this.wholeChains = derive([seq.wholeChains, seq.structure], (w, s) => w && s === structure);
     this.colors = derive(this.band, (b) => b.colors?.theme ?? 'default');
-    this.chains = seq.chains(structure);
-    const all = new Set(this.chains.map((c) => c.id));
-    this.shown = derive(this.band, (b) => (b.chains === 'all' ? all : new Set(b.chains)));
-    this.chainsMode = derive(this.band, (b) =>
-      b.chains === 'all' ? 'all' : b.chains.length === 0 ? 'none' : b.chains.length >= all.size ? 'all' : 'some',
+    this.chains = seq.chainsOf(structure);
+    const all = derive(this.chains, (c) => new Set(c.map((x) => x.id)));
+    this.shown = derive([this.band, all], (b, a) => (b.chains === 'all' ? a : new Set(b.chains)));
+    this.chainsMode = derive([this.band, all], (b, a) =>
+      b.chains === 'all' ? 'all' : b.chains.length === 0 ? 'none' : b.chains.length >= a.size ? 'all' : 'some',
     );
-    this.chainsCount = derive([this.chainsMode, this.shown], (m, s) =>
-      m === 'some' ? `${s.size.toLocaleString('en-US')} of ${all.size.toLocaleString('en-US')}` : '',
+    this.chainsCount = derive([this.chainsMode, this.shown, all], (m, s, a) =>
+      m === 'some' ? `${s.size.toLocaleString('en-US')} of ${a.size.toLocaleString('en-US')}` : '',
     );
     this.apart = derive(this.band, (b) => b.apart);
-    this.rows = derive(this.query, (q) => {
+    this.rows = derive([this.query, this.chains], (q, chains) => {
       const t = q.trim().toLowerCase();
-      if (!t) return this.chains;
-      return this.chains.filter((c) => c.id.toLowerCase().includes(t) || c.auth.toLowerCase().includes(t));
+      if (!t) return chains;
+      return chains.filter((c) => c.id.toLowerCase().includes(t) || c.auth.toLowerCase().includes(t));
     });
     this.tracks = derive(this.band, (b) =>
       TrackOrder.map((id) => ({ id, label: TrackLabels[id] ?? id, shown: b.tracks.includes(id) })),
@@ -131,8 +131,9 @@ export class SequenceInspectorModel {
     const shown = new Set(this.shown.value);
     if (shown.has(id)) shown.delete(id);
     else shown.add(id);
-    const list = this.chains.filter((c) => shown.has(c.id)).map((c) => c.id);
-    return this.#setChains(list.length === this.chains.length ? 'all' : list);
+    const chains = this.chains.value;
+    const list = chains.filter((c) => shown.has(c.id)).map((c) => c.id);
+    return this.#setChains(list.length === chains.length ? 'all' : list);
   }
 
   setApart(apart: boolean) {

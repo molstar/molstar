@@ -188,7 +188,11 @@ export function SequenceInspector(props: {
           <div
             class="msui-list"
             data-chain-list=""
-            style={`height: ${Math.min(ChecklistHeightPx, Math.max(1, model.chains.length) * 24)}px; display: flex; flex-direction: column; min-height: 0;`}
+            style={derive(
+              model.chains,
+              (c) =>
+                `height: ${Math.min(ChecklistHeightPx, Math.max(1, c.length) * 24)}px; display: flex; flex-direction: column; min-height: 0;`,
+            )}
           >
             <VirtualList items={model.rows} itemKey={(c) => c.id} role="group" aria-label="Chains shown in the band">
               {(c) => <ChainRow model={model} chain={c} />}

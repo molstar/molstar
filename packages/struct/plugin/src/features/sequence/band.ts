@@ -77,9 +77,11 @@ export interface SequenceChain {
 /** A structure's polymer chains, each once, in its order (cached by the structure's data: a frame keeps its list). */
 const ChainLists = new WeakMap<object, readonly SequenceChain[]>();
 
+const NoChains: readonly SequenceChain[] = [];
+
 export function polymerChainList(ctx: StructFeatureContext, ref: Ref): readonly SequenceChain[] {
   const s = ctx.models.scene.structureData(ref);
-  if (!s) return [];
+  if (!s) return NoChains;
   const cached = ChainLists.get(s);
   if (cached) return cached;
   const out: SequenceChain[] = [];

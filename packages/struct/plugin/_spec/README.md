@@ -2355,10 +2355,12 @@ and SeqViewSpec loading work with no UI (a host, a test).
   (`label_asym_id`), apart (a section a chain) or together, the tracks in order (`ruler`, `letters`: the built-in ones;
   default `letters`) and the letters' scheme (Seq\*'s, by name; `default` the alphabet's own).
   `plugin.models.sequence.chains(structure)`: its polymer chains (`label_asym_id`, author id, entity description), each
-  once in its order, what `set-chains` takes (a checklist's rows; cached by the structure's data). The band's commands
-  are the command menu's Sequence group (`sequence`). `sequence.set-chains { structure?, chains: 'all' | ids, apart? }`
-  (a chain the structure's polymers lack: `invalid`), `sequence.add-track`, `sequence.remove-track` (an unknown track:
-  `invalid`), `sequence.set-colors { structure?, theme, params? }`: each a `commit` (`plugin.models.sequence.bands`, the
+  once in its order, what `set-chains` takes (a checklist's rows; cached by the structure's data); `chainsOf(structure)`
+  the same as a state, read again at each write of the engine's data (one asked before its data waits for it; a
+  structure gone leaves none held), and `shownChains` the shown structure's. The band's commands are the command menu's
+  Sequence group (`sequence`). `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the
+  structure's polymers lack: `invalid`), `sequence.add-track`, `sequence.remove-track` (an unknown track: `invalid`),
+  `sequence.set-colors { structure?, theme, params? }`: each a `commit` (`plugin.models.sequence.bands`, the
   `sequence-bands` checkpoint level, restored before `sequences` so a description made again reads its band), the
   structure the band shows described again; `structure` defaults to it (none shown and none named:
   `struct.scene.not-found`); a band set for a structure not shown waits for it. `sequence.set-style` (`none`, `text`,

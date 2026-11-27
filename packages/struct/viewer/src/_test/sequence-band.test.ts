@@ -118,7 +118,7 @@ describe('the Sequence node', () => {
     await load1cbs(plugin);
     const s = structureOf();
     const i = new SequenceInspectorModel({ plugin, run }, s);
-    expect(i.chains.map((c) => c.id)).toEqual(['A']);
+    expect(i.chains.value.map((c) => c.id)).toEqual(['A']);
     expect(i.chainsMode.value).toBe('all');
     expect(i.tracks.value.map((t) => [t.id, t.shown])).toEqual([
       ['ruler', false],
@@ -148,7 +148,7 @@ describe('the Sequence node', () => {
   it('1,000 chains: the search by chain id keeps the matches; a pick runs one set-chains, "1 of 1,000" said', async () => {
     const s = await loadData(crowdedCif(1000));
     const i = new SequenceInspectorModel({ plugin, run }, s);
-    expect(i.chains).toHaveLength(1000);
+    expect(i.chains.value).toHaveLength(1000);
     i.search('c99');
     expect(i.rows.value.map((c) => c.id)).toEqual([
       'C99',

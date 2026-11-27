@@ -33,13 +33,17 @@ const Never = new State(false).asReadonly;
 export function sequenceBandShown(plugin: StructPlugin): ReadonlyState<boolean> {
   const seq = sequenceOf(plugin);
   if (!seq) return Never;
-  return derive([seq.style, seq.source, seq.structure, seq.bands], (style, source, structure) => {
-    if (style === 'none') return false;
-    if (source === 'svs') return true;
-    if (source !== 'structure' || structure === undefined) return false;
-    const chains = seq.band(structure).chains;
-    return seq.chains(structure).length > 0 && (chains === 'all' || chains.length > 0);
-  });
+  // the shown structure's chains as a state: a structure whose data arrives or is rebuilt is read again
+  return derive(
+    [seq.style, seq.source, seq.structure, seq.bands, seq.shownChains],
+    (style, source, structure, _b, all) => {
+      if (style === 'none') return false;
+      if (source === 'svs') return true;
+      if (source !== 'structure' || structure === undefined) return false;
+      const chains = seq.band(structure).chains;
+      return all.length > 0 && (chains === 'all' || chains.length > 0);
+    },
+  );
 }
 
 /** The band as a part (`core.top.sequence`): its chunk loaded at the first mount. */

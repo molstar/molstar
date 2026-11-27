@@ -132,6 +132,41 @@ describe('the band: chains, tracks, colors (the document)', () => {
   });
 });
 
+describe('the chains as a state', () => {
+  it('asked as the scene first tells the structure, filled with its data; read again at a rebuild; let go when the structure goes', async () => {
+    p = (await testStructPlugin({ features: [Selection, Focus, Hover, Sequence] })) as StructPluginInternals;
+    const q = p;
+    let early: { value: readonly { id: string }[] } | undefined;
+    let before = -1;
+    // the first root as the scene tells it: the inspector may be opened then
+    const off = q.models.scene.roots.listen((roots) => {
+      if (early || !roots[0]) return;
+      early = q.models.sequence.chainsOf(roots[0].id);
+      before = early.value.length;
+    });
+    const bytes = new Uint8Array(readFileSync(new URL('1tup.bcif', Examples)));
+    const r = await q.commands.run('data.load-files', { files: [{ name: '1tup.bcif', bytes }] });
+    if (!r.ok) throw new Error(r.message);
+    await q.settle();
+    off();
+    expect(before).toBeLessThanOrEqual(5);
+    expect(early!.value.map((c) => c.id)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    const ref = (r.value as LoadResult).structures[0];
+    const list = q.models.sequence.chainsOf(ref);
+    const was = list.value;
+    // a rebuild (another assembly): the list read again from the new data
+    const asm = await q.commands.run('structure.set-assembly', { structure: ref, assembly: 'model' });
+    expect(asm.ok, asm.ok ? '' : asm.message).toBe(true);
+    await q.settle();
+    expect(list.value).not.toBe(was);
+    expect(q.models.sequence.shownChains.value).toBe(list.value);
+    await q.commands.run('session.clear', { confirm: true });
+    await q.settle();
+    expect(list.value).toEqual([]);
+    expect((q.models.sequence as unknown as { chainStates: number }).chainStates).toBe(0);
+  });
+});
+
 describe('the band: style, legend, follow (the view)', () => {
   it('style and legend are view state: no step', async () => {
     const { q } = await make();
