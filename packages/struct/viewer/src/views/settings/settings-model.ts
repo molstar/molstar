@@ -254,11 +254,14 @@ export class SettingsViewModel {
     let last: BehaviorInfo | undefined;
     const info = derive(this.plugin.models.behaviors, (l) => (last = l.find((b) => b.id === id) ?? last)!);
     const b = info.value;
-    const params = { on: PD.Boolean(b.state === 'on', { label: b.label, description: b.description ?? '' }) };
-    const form = new ParamsFormModel(params, { on: b.state === 'on' } as never, {
+    // on while enabled (a behavior not registered yet is still on: its state is `off` until it is), off when it failed:
+    // its switch tries again
+    const on = (i: BehaviorInfo) => i.enabled && i.state !== 'failed';
+    const params = { on: PD.Boolean(on(b), { label: b.label, description: b.description ?? '' }) };
+    const form = new ParamsFormModel(params, { on: on(b) } as never, {
       onChange: (v) => void this.setEnabled(id, (v as { on: boolean }).on),
     });
-    this.#subs.push(info.subscribe((i) => i && form.load({ on: i.state === 'on' } as never)));
+    this.#subs.push(info.subscribe((i) => i && form.load({ on: on(i) } as never)));
     row = { id, info, switch: form, runsOn: b.triggers.map(triggerText).join(', ') };
     this.#rows.set(id, row);
     return row;

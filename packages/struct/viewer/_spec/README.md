@@ -645,9 +645,10 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   heading; no behavior shown, no section), `viewerSpec.settings.behaviorsFirst` first (default the focus's
   surroundings); each one `SwitchRow` (ui styles §8.5): its label, what it runs on (its triggers) or a failed one's
   reason (its switch tries again) as the description, Reset and Options trailing, the switch last
-  (`behavior.set-enabled`); Options folded under it (`behavior.params` at the first unfold; a failed read is not kept:
-  its reason and Try again; an edit is `behavior.update` with the changed param), Reset while it differs from the
-  composition's (`behavior.reset`). Only the generic commands.
+  (`behavior.set-enabled`; on while enabled, registered or not yet, off when it failed); Options folded under it
+  (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
+  `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
+  generic commands.
 - **The look** (`lookMatches`): a search lists the canvas card's look rows it finds (fog, outline; the device's are
   Settings' own groups) under their own heading, Canvas settings: each row's label, where it is ("Lighting and effects ›
   Fog") and Open, the card opened at its section with its search set to the row (`view.open { section }`, `lookFocus`:
