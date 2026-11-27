@@ -64,10 +64,11 @@ describe('the layout rules agree between the specs', () => {
   const styles = read('../../../../ui/src/styles/_spec/README.md');
 
   it('one switch to a Select, in the same words (viewer › Layout L3, styles §5)', () => {
-    const rule = '7 or more choices, or a name longer than two words, is a `Select`';
+    const rule = 'A strip of names fits one line or is a `Select`';
     expect(viewer).toContain(rule);
     expect(styles).toContain(rule);
     // no other count or phrasing left
-    for (const text of [viewer, styles]) expect(text).not.toMatch(/past seven|two-word names|names past two words/);
+    for (const text of [viewer, styles])
+      expect(text).not.toMatch(/past seven|two-word names|names past two words|7 or more choices/);
   });
 });

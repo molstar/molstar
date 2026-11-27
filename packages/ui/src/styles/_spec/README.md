@@ -179,11 +179,12 @@ Things that belong together visually share a column; each column is a token, so 
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
   `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);
   a strip that does not fit wraps to lines on the same columns, the last one left on them, never stretched or one choice
-  centred alone. 7 or more choices, or a name longer than two words, is a `Select`. Why: a flex row that wrapped left
-  "Plane" alone in the middle of a second line, and shares by content made segments of every width (the author: "a
-  wrapped strip looks broken"). `Segmented` is one line (`grid-auto-flow: column`) and wraps (`data-wrap`, the grid
-  above) only when its measured line is past its width: a strip whose width is its content's (in a flex row, a corner)
-  has no width for `auto-fit` to fill, and collapsed to one choice a line.
+  centred alone. A strip of names fits one line or is a `Select` (when a strip fits, above); wrapping is the narrowest
+  widths' last resort (under 180 px). Why: a flex row that wrapped left "Plane" alone in the middle of a second line,
+  and shares by content made segments of every width (the author: "a wrapped strip looks broken"). `Segmented` is one
+  line (`grid-auto-flow: column`) and wraps (`data-wrap`, the grid above) only when its measured line is past its width:
+  a strip whose width is its content's (in a flex row, a corner) has no width for `auto-fit` to fill, and collapsed to
+  one choice a line.
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
   own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one

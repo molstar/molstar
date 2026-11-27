@@ -239,7 +239,9 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
     await settle();
     const type = body('show-as').querySelector<HTMLElement>('button[aria-label="Type"]')!;
     expect(type.textContent).toContain('Ball & Stick');
-    expect(body('show-as').querySelectorAll('[role=radio]').length).toBe(2);
+    // Replace a switch, no strip (ui styles §5, when a strip fits)
+    expect(body('show-as').querySelectorAll('[role=radio]').length).toBe(0);
+    expect(body('show-as').querySelector('[role=switch]')).not.toBeNull();
   });
 
   it('a method that cannot be used is listed greyed with its reason', async () => {

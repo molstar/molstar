@@ -1288,9 +1288,9 @@ first. The rules:
   widest content's, `evenColumns`), wrapped lines on the first line's columns, the last left on them, never one segment
   centred alone. A strip of names fits one line or is a `Select` (`strip-wrap`, ui's styles §5, when a strip fits): any
   wrapped strip of names reports, however few its lines (Selection's Color | Transparency | Glow | Material wrapped
-  "Material" alone and passed the earlier cut: more than two lines, 7 or more names or a name of more than two words). A
-  row on columns it declares (`Choices`' `columns`, `data-columns`: Show as's two by two) is laid out so; swatches have
-  no names and wrap on even lines (a last line one fewer at most: five and four, never seven and two); under 180 px, the
+  "Material" alone and passed the earlier cut, which took only more than two lines, many names or a long name). A row on
+  columns it declares (`Choices`' `columns`, `data-columns`: Show as's two by two) is laid out so; swatches have no
+  names and wrap on even lines (a last line one fewer at most: five and four, never seven and two); under 180 px, the
   narrowest docked width, a strip wraps by design.
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
   never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
