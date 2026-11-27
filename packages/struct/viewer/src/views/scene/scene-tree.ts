@@ -21,8 +21,8 @@ import {
   sceneDisplayLabels,
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import { FocusKey, type FocusOffer, hasFocus, SceneFocus } from './scene-focus.js';
-import { GroupIcons, GroupLabels, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
+import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
+import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 
@@ -48,9 +48,9 @@ export interface SceneRow {
   /** Show all: the list's key and its length. */
   readonly list?: string;
   readonly count?: number;
-  /** A Focus row (viewer › Scene › Focus): what is focused, a recent focus, what can be focused. */
-  readonly focus?: 'current' | 'recent' | 'offer';
-  readonly offer?: FocusOffer;
+  /** A Focus row (viewer › Scene › Focus): what is focused, the Recent fold, a recent focus. */
+  readonly focus?: 'current' | 'recent-fold' | 'recent';
+  readonly recent?: RecentFocus;
 }
 
 export interface SceneTreeHost {
@@ -73,7 +73,7 @@ const sameRow = (a: SceneRow, b: SceneRow) =>
   a.level === b.level &&
   a.expandable === b.expandable &&
   a.count === b.count &&
-  a.offer?.key === b.offer?.key;
+  a.recent?.key === b.recent?.key;
 
 const count = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
@@ -254,12 +254,7 @@ export class SceneTreeModel {
           list(key, members, 1, (m) => node(m, 1));
         }
       }
-      this.focus?.rows({
-        row,
-        watch: (s) => this.#watch(s),
-        limit: (list) => (this.#showAll.has(list) ? Number.POSITIVE_INFINITY : this.#showAllAfter),
-        facts: (s) => this.#facts(s),
-      });
+      this.focus?.rows({ row, watch: (s) => this.#watch(s) });
     }
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
@@ -338,7 +333,8 @@ export class SceneTreeModel {
   pick(row: SceneRow, add = false) {
     if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.type === 'node') this.pickNode(row.id!);
-    else if (row.type === 'focus' && row.focus !== 'current') void this.focus?.pick(row, add);
+    else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
+    else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {
       // the focused row: its options in the inspector, the camera to it again
       this.pickNode(FocusKey);
@@ -378,6 +374,12 @@ export class SceneTreeModel {
   /** Enter or a double-click: the camera to the row's target (`focus.set`); a row with no target, its own view. */
   activate(row: SceneRow) {
     const target = this.target(row);
+    const n = row.type === 'node' ? this.#get(row.id!) : undefined;
+    if (target && n && isEntitiesRow(n.kind) && this.focus) {
+      // an Entities row focuses by its words (viewer › Scene › Focus)
+      void this.focus.focus(target, focusWords(n, this.#get(n.parent ?? '')?.label));
+      return;
+    }
     if (target && this.#has('focus.set')) {
       void this.host.run('focus.set', { target });
       return;
@@ -425,8 +427,7 @@ export class SceneTreeModel {
     const n = this.#get(row.id!);
     if (!n) return undefined;
     if (n.kind === 'representation' && n.parent) return `@${n.parent}`;
-    if (n.kind === 'structure' || n.kind === 'component' || n.kind === 'entity' || n.kind === 'chain')
-      return `@${n.id}`;
+    if (n.kind === 'structure' || n.kind === 'component' || isEntitiesRow(n.kind)) return `@${n.id}`;
     return undefined;
   }
 
@@ -525,8 +526,8 @@ export class SceneTreeModel {
     } else {
       const n = this.#get(row.id!);
       if (!n) return;
-      if (n.kind === 'entity' || n.kind === 'chain') {
-        const structure = n.id.slice(0, n.id.indexOf('/'));
+      if (isEntitiesRow(n.kind)) {
+        const structure = this.#scene.structureOf(n.id);
         void this.host.run('contents.set-visibility', { structure, target: `@${n.id}`, visible: !shown });
       } else void this.host.run('scene.set-visibility', { node: n.id, visible: !shown });
     }
@@ -551,7 +552,7 @@ export class SceneTreeModel {
 
   /** Whether the row has a "…" menu: by its kind, without making the menu (a 2,000-row list draws it per row). */
   hasMenu(row: SceneRow): boolean {
-    if (row.type === 'focus') return true;
+    if (row.type === 'focus') return row.focus !== 'recent-fold';
     if (row.type !== 'node') return false;
     switch (row.kind) {
       case 'structure':
@@ -560,6 +561,7 @@ export class SceneTreeModel {
         return true;
       case 'entity':
       case 'chain':
+      case 'residue':
         return this.#has('focus.set') || this.#has('selection.set');
       case 'volume':
         return this.#has('volume.remove') || this.#has('clipping.add') || this.#has('move.start');
@@ -723,7 +725,8 @@ export class SceneTreeModel {
         ];
       case 'entity':
       case 'chain':
-        return [...(has('focus.set') ? [focus] : []), ...select];
+      case 'residue':
+        return [...(this.focus?.entitiesMenu(n, this.#get(n.parent ?? '')?.label) ?? []), ...select];
       case 'volume':
         return [
           ...move,

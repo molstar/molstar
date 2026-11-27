@@ -12,6 +12,7 @@
 import { State } from '@molstar/core/reactive';
 import { onCleanup, Show } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { entitiesCif } from '@molstar/struct-plugin/testing-cifs';
 import { createStructViewer, DefaultStructViewerSpec, domCanvasHost, type StructViewer } from '@molstar/struct-viewer';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
@@ -29,6 +30,9 @@ interface SceneOptions {
   readonly picked?: 'representation' | 'component' | 'structure';
   /** A target focused before Scene opens, its Focus row then picked (its options in the inspector). */
   readonly focused?: string;
+  /** The 1TQN-like fixture (a protein, HEM copies, waters, glycans): Entities and each entity opened, then this
+   * Entities row focused as the person does (a double-click). */
+  readonly entities?: string;
   readonly width?: string;
   readonly height?: string;
 }
@@ -50,6 +54,27 @@ function firstOf(plugin: StructPlugin, kind: string): string | undefined {
     if (found) return found;
   }
   return undefined;
+}
+
+/** The 1TQN-like fixture loaded, Entities and each entity opened, then the row reading `focus` double-clicked. */
+async function openEntities(plugin: StructPlugin, host: HTMLElement, focus: string) {
+  await plugin.api.data.loadData({ data: entitiesCif(), format: 'mmcif', label: '1TQN-like' } as never, {
+    origin: 'host',
+  });
+  await plugin.settle();
+  const rows = () => [...host.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+  const open = async (r: HTMLElement | undefined) => {
+    if (r?.getAttribute('aria-expanded') === 'false') r.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
+    await plugin.settle();
+    await new Promise((done) => setTimeout(done, 50));
+  };
+  await open(rows().find((r) => r.textContent?.startsWith('Entities')));
+  for (const label of ['PROTOPORPHYRIN', 'water', 'Man3GlcNAc2', 'xylosylated'])
+    await open(rows().find((r) => r.textContent?.startsWith(label)));
+  rows()
+    .find((r) => r.textContent?.startsWith(focus))
+    ?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  await plugin.settle();
 }
 
 function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
@@ -84,6 +109,7 @@ function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
             await r.plugin.settle();
             host.querySelector(`[data-scene-key="${picked}"]`)?.closest<HTMLElement>('[role="treeitem"]')?.click();
           }
+          if (options.entities) await openEntities(r.plugin, host, options.entities);
           if (options.focused) {
             await viewer.run('focus.set', { target: options.focused });
             await r.plugin.settle();
@@ -119,10 +145,19 @@ export const OneStructure = sceneStory({ loaded: ['1cbs_full.bcif'], picked: 're
 /** 1CBS focused on REA: the surroundings drawn (`focus.behavior.surroundings`), the Focus group, its inspector. */
 export const Focused = sceneStory({ loaded: ['1cbs_full.bcif'], focused: 'ligand' }, [
   "check: the canvas: REA as ball and stick, the residues within 5 Å of it as thinner ball and stick, the rest as before (v5's focus look).",
-  'check: the Focus group last, open: the focused row first, named REA 200 | A, never "ligand" (its radius as facts, Keep this view and Unfocus on it), then RETINOIC ACID: REA 200 | A and Chain A, each a click that focuses it (Shift adds).',
+  'check: the Focus group last, open: the focused row only, named REA 200 | A, never "ligand" (its radius as facts, Keep this view and Unfocus on it); nothing offered there (focusing is Entities\' and the canvas\'); a Recent fold once something else was focused.',
   "check: the focused row is picked: the inspector's pinned header names the focus with Frame again, Keep this view and Unfocus; the form: Surroundings (Å), Show Interactions, Frame; a radius change redraws the surroundings, the camera stays.",
   "check: below it, the Surroundings row first (drawn, Turn off), then v5's params (Target, Surroundings, Non-covalent Int., Exclude Target, hydrogens, light, material, clip, interior, animation); Turn off removes the drawing and says so with Turn on.",
   'check: Show Interactions draws the interactions; Unfocus empties the focused row, the drawing and the inspector; Keep this view adds a "Focus" component under Components.',
+]);
+
+/** A 1TQN-like structure: Entities' leaves, the glycans' SNFG symbols, HEM focused from Entities. */
+export const Entities = sceneStory({ entities: 'HEM 508 | B [auth A]', height: '900px' }, [
+  'check: Entities open: Cytochrome P450 3A4 with its chain A; PROTOPORPHYRIN IX CONTAINING FE with a row per copy, "HEM 508 | B [auth A]" and "HEM 509 | F [auth B]" (label and author ids where they differ); water with "C [auth A]" and "G [auth B]".',
+  'check: the glycans: "Man3GlcNAc2" (no description: named by its saccharides) with NAG as blue squares, BMA and MAN as green circles; "xylosylated glycan" with XYS an orange star and ZZZ the unknown flat hexagon; each symbol\'s tooltip its name ("β-D-mannopyranose (BMA)").',
+  'check: HEM 508 focused by a double-click on its row: the Focus group holds "HEM 508 | B [auth A]" only; its "…" in Entities: Focus, Add to the focus, Select.',
+  "check: a hairline between the tree and the inspector, the inspector's header a step under it on the inset.",
+  ...common,
 ]);
 
 /** Nothing loaded. */

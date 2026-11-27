@@ -146,6 +146,19 @@
   }
 }
 
+/* Two parts of a view stacked in it (`ViewDivider`, a tree over its inspector): the footer's hairline, across the
+   view's width (through a fill view's side padding), the part under it a step below it. */
+.divider {
+  flex: none;
+  height: 0;
+  margin-inline: calc(-1 * var(--msui-view-pad));
+  border-top: 1px solid var(--msui-shell-line, var(--msui-line));
+
+  & + * {
+    padding-top: var(--msui-space-2);
+  }
+}
+
 .bodyContent {
   display: flex;
   flex-direction: column;

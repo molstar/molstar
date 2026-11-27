@@ -164,7 +164,16 @@ export type {
   StructEventKind,
   StructEventTable,
 } from './behaviors/types.js';
-export type { CellView, Ref, SceneKind, SceneModel, SceneNode, SceneNodeKind } from './models/scene-types.js';
+export type {
+  CellView,
+  Ref,
+  SceneKind,
+  SceneModel,
+  SceneNode,
+  SceneNodeKind,
+  SceneSaccharide,
+  SnfgShape,
+} from './models/scene-types.js';
 export type {
   SavedFile,
   SessionKind,

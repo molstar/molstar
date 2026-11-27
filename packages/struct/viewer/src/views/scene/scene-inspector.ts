@@ -17,6 +17,7 @@ import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import { isEntitiesRow } from './scene-labels.js';
 import { StructureSource } from './scene-source.js';
 
 export interface SceneInspectorHost {
@@ -329,8 +330,8 @@ export class NodeInspector {
   /** The eye in the header: a node's, an entity's or chain's (`contents.set-visibility`). */
   toggleVisible() {
     const n = this.node.value;
-    if (n.kind === 'entity' || n.kind === 'chain') {
-      const structure = n.id.slice(0, n.id.indexOf('/'));
+    if (isEntitiesRow(n.kind)) {
+      const structure = this.host.plugin.models.scene.structureOf(n.id);
       void this.host.run('contents.set-visibility', { structure, target: `@${n.id}`, visible: !n.visible });
     } else void this.host.run('scene.set-visibility', { node: n.id, visible: !n.visible });
   }
@@ -457,7 +458,7 @@ export class SceneInspectorModel {
 
   async #read(n: SceneNode) {
     const seq = ++this.#reads;
-    const kinds = n.kind === 'entity' || n.kind === 'chain';
+    const kinds = isEntitiesRow(n.kind);
     const r = kinds
       ? undefined
       : await (

@@ -4,34 +4,39 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Scene's Focus group (viewer › Scene › Focus), headless: what is focused (`plugin.models.focus`) as its row (Frame
-// again, Keep this view, Unfocus, Unfocus and reset the camera), the recent foci (Focus again), and what can be focused
-// in the current structures: v5's focus entries (`focus.entries`: a ligand per residue instance, a branched entity per
-// residue, a BIRD molecule per chain) and their polymer chains. A click focuses, Shift adds to the focus. The entries
-// are read only while the group is open. The focus's options are a form in Scene's inspector.
+// Scene's Focus group (viewer › Scene › Focus), headless: what is focused (`plugin.models.focus`) as its row (its
+// name; Keep this view and Unfocus on it; picked, its options in Scene's inspector) and, folded under it, a few recent
+// foci, same names told apart (Focus again). Nothing else: what is focused is picked in Entities (a row's Focus, a
+// double-click) or on the canvas (the author: "the focus menu is prolly too overcomplicated").
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { Ref, StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
-import type { FocusEntries } from '@molstar/struct-plugin/default';
+import {
+  type Ref,
+  type SceneNode,
+  type StructPlugin,
+  type StructResult,
+  sceneDisplayLabels,
+  type Target,
+} from '@molstar/struct-plugin';
 import type { SceneRow } from './scene-tree.js';
-
-type SceneFacts = Exclude<ReturnType<StructPlugin['models']['scene']['facts']>['value'], 'pending'>;
 
 /** The Focus group's picked row: what the inspector shows the focus's options for. */
 export const FocusKey = 'focus:current';
 const Section = 'section:focus';
 
-/** What can be focused (an entry, a polymer chain), or was (a recent focus, `index` in the history). */
-export interface FocusOffer {
+/** The Recent fold's key, and how many recent foci it lists. */
+const RecentKey = 'focus:recent';
+export const RecentLimit = 5;
+
+/** A recent focus: its target, its name, its place in the history (`focus.again`). */
+export interface RecentFocus {
   readonly key: string;
-  readonly kind: 'ligand' | 'branched' | 'bird' | 'chain' | 'recent';
   readonly label: string;
-  readonly facts: string;
   readonly target: Target;
-  readonly index?: number;
+  readonly index: number;
 }
 
 /** The options of `focus.set` the inspector's form edits (its other params name the target). */
@@ -42,17 +47,29 @@ export interface SceneFocusHost {
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
 }
 
-/** What the tree gives the group: its row (open or not), a state it reads, a list's length before Show all. */
+/** What the tree gives the group: its row (open or not), a state it reads. */
 export interface FocusRowsContext {
   row(r: SceneRow): boolean;
   watch(state: ReadonlyState<unknown>): void;
-  limit(list: string): number;
-  /** A structure's facts, watched (the tree's own state for them). */
-  facts(structure: Ref): SceneFacts | 'pending';
 }
 
 /** A target's key: equal targets have one (their normal form). */
 const targetKey = (plugin: StructPlugin, t: Target) => JSON.stringify(plugin.targets.normalize(t));
+
+/** A target in a structure now gone, or one that selects nothing now (a keyword's with its structure removed). */
+function gone(plugin: StructPlugin, t: Target): boolean {
+  if (Array.isArray(t.structures)) return t.structures.some((s: Ref) => !plugin.models.scene.get(s));
+  try {
+    return plugin.targets.resolve(t).count.atoms === 0;
+  } catch {
+    return true;
+  }
+}
+
+/** What an Entities row's focus is named: a residue's or an entity's label, a chain's with its entity's. */
+export function focusWords(n: SceneNode, entity: string | undefined): string {
+  return n.kind === 'chain' && entity ? `${n.label} · ${entity}` : n.label;
+}
 
 /** Whether the plugin focuses (the `focus` feature composed). */
 export function hasFocus(plugin: StructPlugin): boolean {
@@ -166,170 +183,154 @@ export class FocusSurroundingsModel {
 /** A command's optional param as the form's: a value always there (the form fills its default). */
 const unwrap = (p: PD.Any): PD.Any => ({ ...p, isOptional: false }) as PD.Any;
 
-/** The entries read for one set of structure versions; `pending` while `focus.entries` runs. */
-type Offers = { readonly key: string; readonly list: ReadonlyMap<Ref, readonly FocusOffer[]> | 'pending' };
-
 /**
- * The Focus group: its rows, their words and actions. A label a row gave is kept for its target while that target is
- * focused or recent; a focus of the same target from elsewhere shows its own words.
+ * The Focus group: its rows, their words and actions. Each focus is named once, as it is focused: by the words of the
+ * row that focused it (an Entities row's, a recent one's), else the plugin's (v5's: `REA 200 | A`); the names are
+ * kept for the recent foci, so two of them never read alike ("1 residue" twice).
  */
 export class SceneFocus {
-  /** Words of the targets the group's rows focused, by target key; pruned to the focused and recent ones. */
+  /** Each focused or recent target's name, by target key. */
   readonly #named = new Map<string, string>();
-  /** The key a row is focusing now: the next focus of another target drops its words. */
-  #expect: string | undefined;
+  /** The words of the row focusing now: the next focus takes them. */
+  #words: string | undefined;
   readonly #tick = new State(0);
-  readonly #offers = new State<Offers | undefined>(undefined);
   readonly current: ReadonlyState<{ target: Target; label: string } | undefined>;
   readonly #stop: () => void;
 
   constructor(private readonly host: SceneFocusHost) {
     const focus = host.plugin.models.focus;
-    // the words of the row that focused it, else the focus's own (v5's: `REA 200 | A`), never the target's keyword
     this.current = derive([focus.current, this.#tick], (c) =>
       c ? { target: c.target, label: this.#named.get(targetKey(host.plugin, c.target)) ?? c.label } : undefined,
     );
-    const prune = () => {
+    let last: string | undefined;
+    const name = () => {
       const c = focus.current.value;
-      const now = c ? targetKey(host.plugin, c.target) : undefined;
-      if (now !== undefined && now !== this.#expect) this.#named.delete(now);
-      this.#expect = undefined;
+      const now = c && targetKey(host.plugin, c.target);
+      // a new focus takes the row's words, else the plugin's; the same one refocused (its options) keeps its name
+      if (c && now && (this.#words !== undefined || now !== last || !this.#named.has(now)))
+        this.#named.set(now, this.#words ?? c.label);
+      last = now;
+      this.#words = undefined;
       const keep = new Set(focus.history.value.map((t) => targetKey(host.plugin, t)));
-      if (now !== undefined) keep.add(now);
+      if (now) keep.add(now);
       for (const k of this.#named.keys()) if (!keep.has(k)) this.#named.delete(k);
       this.#tick.set(this.#tick.value + 1);
     };
-    this.#stop = listen(focus.current, prune);
+    this.#stop = listen(focus.current, name);
   }
 
-  /** The group's rows: the section, and while it is open the focused row, the recent ones and the offers. */
+  /** The group's rows: shown while something is focused or was; its focused row, the Recent fold and its rows. */
   rows(c: FocusRowsContext) {
     const { scene, focus } = this.host.plugin.models;
     c.watch(this.current);
     c.watch(focus.history);
-    c.watch(scene.current);
     c.watch(scene.roots);
-    const structures = scene.current.value;
     const current = this.current.value;
-    if (!current && !structures.length) return;
-    // closed, nothing is read: no entries, no facts (a structure of thousands of ligands costs nothing)
+    const recent = this.recent();
+    if (!current && !recent.length) return;
     if (!c.row({ type: 'section', key: Section, level: 0, expandable: true, section: 'focus' })) return;
     if (current) c.row({ type: 'focus', key: FocusKey, level: 1, expandable: false, focus: 'current' });
-    for (const o of this.#recent(current?.target)) c.row(this.#row(o));
-    for (const s of structures) c.watch(scene.node(s));
-    const entries = this.#read(structures, c);
-    if (entries === 'pending') {
-      c.row({ type: 'loading', key: `${Section}:loading`, level: 1, expandable: false });
+    if (!recent.length) return;
+    if (
+      !c.row({ type: 'focus', key: RecentKey, level: 1, expandable: true, focus: 'recent-fold', count: recent.length })
+    )
       return;
-    }
-    const many = structures.length > 1;
-    const offers: FocusOffer[] = [];
-    for (const s of structures) {
-      offers.push(...(entries.get(s) ?? []));
-      const facts = c.facts(s);
-      if (facts !== 'pending') offers.push(...chainOffers(s, facts, many ? `${scene.get(s)?.label ?? s} · ` : ''));
-    }
-    const list = `${Section}/offers`;
-    const limit = c.limit(list);
-    for (let i = 0; i < offers.length && i < limit; i++) c.row(this.#row(offers[i]));
-    if (offers.length > limit)
-      c.row({ type: 'show-all', key: `${list}:all`, level: 1, expandable: false, list, count: offers.length });
+    for (const r of recent)
+      c.row({ type: 'focus', key: r.key, level: 2, expandable: false, focus: 'recent', recent: r });
   }
 
-  #row(o: FocusOffer): SceneRow {
-    return {
-      type: 'focus',
-      key: o.key,
-      level: 1,
-      expandable: false,
-      focus: o.kind === 'recent' ? 'recent' : 'offer',
-      offer: o,
-    };
-  }
-
-  /** The recent foci but the current one, newest first (`focus.again` by index); not those in a structure now gone. */
-  #recent(current: Target | undefined): FocusOffer[] {
+  /**
+   * The recent foci but the current one, newest first, each target its own row, at most `RecentLimit` (`focus.again`
+   * by index); not those in a structure now gone. Same names told apart as Scene tells copies apart
+   * (`sceneDisplayLabels`: `HEM 508 | A (2)`), the focused one counted first.
+   */
+  recent(): RecentFocus[] {
     const { plugin } = this.host;
-    const scene = plugin.models.scene;
-    const now = current && targetKey(plugin, current);
-    const out: FocusOffer[] = [];
-    plugin.models.focus.history.value.forEach((t, index) => {
-      if (Array.isArray(t.structures) && t.structures.some((s: Ref) => !scene.get(s))) return;
+    const current = this.current.value;
+    const now = current && targetKey(plugin, current.target);
+    const found: { key: string; label: string; target: Target; index: number }[] = [];
+    const history = plugin.models.focus.history.value;
+    for (let index = 0; index < history.length && found.length < RecentLimit; index++) {
+      const t = history[index];
+      if (gone(plugin, t)) continue;
       const key = targetKey(plugin, t);
-      if (key === now) return;
-      const label = focusLabel(plugin, t, this.#named);
-      out.push({ key: `focus:recent:${key}`, kind: 'recent', label, facts: 'recent', target: t, index });
-    });
-    return out;
-  }
-
-  /** The current structures' offers: read once per their versions, off the flatten (a Loading row meanwhile). */
-  #read(structures: readonly Ref[], c: FocusRowsContext): ReadonlyMap<Ref, readonly FocusOffer[]> | 'pending' {
-    const scene = this.host.plugin.models.scene;
-    c.watch(this.#offers);
-    const key = structures.map((s) => `${s}@${scene.get(s)?.version ?? ''}`).join('|');
-    const had = this.#offers.value;
-    if (had?.key === key) return had.list;
-    this.#offers.set({ key, list: 'pending' });
-    void this.host.plugin.commands.run('focus.entries', { structures }).then((r) => {
-      if (this.#offers.value?.key !== key) return;
-      const data = (r.ok ? (r.value as readonly FocusEntries[]) : []) ?? [];
-      this.#offers.set({ key, list: entryOffers(this.host.plugin, data, structures.length > 1) });
-    });
-    return 'pending';
+      if (key === now) continue;
+      found.push({ key: `focus:recent:${key}`, label: focusLabel(plugin, t, this.#named), target: t, index });
+    }
+    const named = [
+      ...(current ? [{ id: FocusKey, label: current.label }] : []),
+      ...found.map((f) => ({ id: f.key, label: f.label })),
+    ];
+    const labels = sceneDisplayLabels(named as unknown as SceneNode[]);
+    return found.map((f) => ({ ...f, label: labels.get(f.key) ?? f.label }));
   }
 
   // --- the rows' words and actions ---
 
   label(row: SceneRow): ReadonlyState<string> {
-    if (row.offer) return new State(row.offer.label);
+    if (row.recent) return new State(row.recent.label);
+    if (row.focus === 'recent-fold') return new State('Recent');
     return derive(this.current, (c) => c?.label ?? '');
   }
 
   facts(row: SceneRow): ReadonlyState<string> {
-    if (row.offer) return new State(row.offer.facts);
+    if (row.recent) return new State('');
+    if (row.focus === 'recent-fold') return new State(String(row.count ?? ''));
     if (row.type === 'section') return derive(this.current, (c) => (c ? c.label : 'nothing focused'));
     const options = this.host.plugin.models.focus.current;
-    return derive(options, (c) => (c ? `focused · ${c.options.surroundings} Å around` : ''));
+    return derive(options, (c) => (c ? `${c.options.surroundings} Å around` : ''));
   }
 
   icon(row: SceneRow): string {
-    if (row.focus === 'current') return 'focus';
-    if (row.focus === 'recent') return 'history';
-    return row.offer!.kind === 'chain' ? 'pick-chain' : 'ligand';
+    return row.focus === 'current' ? 'focus' : 'history';
   }
 
-  /** A click: an offer focuses (Shift adds it to the focus, v5's shift-click), a recent one focuses again. */
-  pick(row: SceneRow, add = false) {
-    const o = row.offer;
-    if (!o) return;
-    if (o.kind === 'recent') {
-      this.#expect = targetKey(this.host.plugin, o.target);
-      return this.host.run('focus.again', { index: o.index });
-    }
-    return this.focus(o, add);
+  /** A click on a recent focus: focused again, by its name. */
+  pick(row: SceneRow) {
+    const r = row.recent;
+    if (!r) return;
+    return this.#namedRun(r.label, 'focus.again', { index: r.index });
   }
 
-  /** Focuses an offer, its words kept for the focused row. */
-  focus(offer: FocusOffer, add = false) {
-    if (!add) {
-      const key = targetKey(this.host.plugin, offer.target);
-      this.#named.set(key, offer.label);
-      this.#expect = key;
+  /**
+   * Focuses a target named by `words` (an Entities row's: `@<row id>`), `add`: joined to the focus (v5's
+   * shift-click), the focus keeping its name.
+   */
+  focus(target: string, words: string, add = false) {
+    if (add) return this.host.run('focus.set', { target, add: true });
+    return this.#namedRun(words, 'focus.set', { target });
+  }
+
+  /** An Entities row's Focus (by its words) and, while something is focused, Add to the focus (v5's shift-click). */
+  entitiesMenu(n: SceneNode, entity: string | undefined): ContextMenuItem[] {
+    const target = `@${n.id}`;
+    const items: ContextMenuItem[] = [
+      { id: 'focus', label: 'Focus', icon: 'focus', run: () => void this.focus(target, focusWords(n, entity)) },
+    ];
+    if (this.current.value)
+      items.push({
+        id: 'add-focus',
+        label: 'Add to the focus',
+        icon: 'plus',
+        run: () => void this.focus(target, '', true),
+      });
+    return items;
+  }
+
+  async #namedRun(words: string, id: string, args: object) {
+    this.#words = words;
+    try {
+      return await this.host.run(id, args);
+    } finally {
+      // unchanged (the same focus again): no focus came to take the words
+      this.#words = undefined;
     }
-    return this.host.run('focus.set', { target: offer.target, ...(add ? { add: true } : {}) });
   }
 
   menu(row: SceneRow): ContextMenuItem[] {
     if (row.focus === 'current') return this.actions();
-    const o = row.offer;
-    if (!o) return [];
-    if (o.kind === 'recent')
-      return [{ id: 'again', label: 'Focus again', icon: 'focus', run: () => void this.pick(row) }];
-    return [
-      { id: 'focus', label: 'Focus', icon: 'focus', run: () => void this.focus(o) },
-      { id: 'add', label: 'Add to the focus', icon: 'plus', run: () => void this.focus(o, true) },
-    ];
+    if (!row.recent) return [];
+    return [{ id: 'again', label: 'Focus again', icon: 'focus', run: () => void this.pick(row) }];
   }
 
   /** The focused row's actions: Frame again, Keep this view, Unfocus, and v5's Reset (Unfocus, the camera reset). */
@@ -375,40 +376,4 @@ export class SceneFocus {
   dispose() {
     this.#stop();
   }
-}
-
-/** The entries as offers, by structure; `Name · ` first with several structures. */
-function entryOffers(plugin: StructPlugin, data: readonly FocusEntries[], many: boolean) {
-  const scene = plugin.models.scene;
-  const out = new Map<Ref, FocusOffer[]>();
-  for (const { structure: s, entries } of data) {
-    const where = many ? `${scene.get(s)?.label ?? s} · ` : '';
-    out.set(
-      s,
-      entries.map((e, i) => ({
-        key: `focus:${s}:${e.kind}:${i}`,
-        kind: e.kind,
-        label: e.label,
-        // an entity of one entry has its name in the label already
-        facts: `${where}${e.label.startsWith(`${e.category}: `) ? e.kind : e.category}`,
-        target: e.target,
-      })),
-    );
-  }
-  return out;
-}
-
-/** A structure's polymer chains, from its facts. */
-function chainOffers(s: Ref, facts: SceneFacts, where: string): FocusOffer[] {
-  const polymers = new Set(facts.entities.filter((e) => e.kind === 'polymer').map((e) => e.id));
-  const entityLabel = new Map(facts.entities.map((e) => [e.id, e.label]));
-  return facts.chains
-    .filter((c) => polymers.has(c.entity))
-    .map((c) => ({
-      key: `focus:${s}:chain:${c.label}`,
-      kind: 'chain' as const,
-      label: `Chain ${c.label}`,
-      facts: `${where}${entityLabel.get(c.entity) ?? ''}`,
-      target: { structures: [s], select: { address: c.id } },
-    }));
 }

@@ -17,6 +17,8 @@ import { StructureFocusRepresentation } from '@molstar/plugin/behavior/dynamic/s
 import { PluginSpec } from '@molstar/plugin/spec';
 import { Interactions } from '@molstar/plugin/behavior/dynamic/custom-props/computed/interactions';
 import { surroundingsChunk } from '../../features/focus/surroundings.js';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { checkArgs } from '@molstar/ui/commands/validate';
 
 // The focus's surroundings (plugin › Focus › Surroundings): `focus.behavior.surroundings` on draws the focused part
 // and what is around it with the engine's focus representation, off nothing; its params and the focus's options reach
@@ -354,5 +356,53 @@ describe("the focus's defaults are v5's", () => {
       .showTooltip.defaultValue;
     const cell = [...p.engine.state.behaviors.cells.values()].find((c) => c.transform.transformer === Interactions)!;
     expect((cell.transform.params as { showTooltip: boolean }).showTooltip).toBe(tooltip);
+  });
+});
+
+describe("the surroundings' defaults pass their own check", () => {
+  /** The behavior's defaults and its resolved params, each checked against `behavior.params`' definitions. */
+  async function problems(q: SceneTestPlugin) {
+    const defs = (await q.run<PD.Params>('behavior.params', { id: Id })).data!;
+    const info = (await q.run<readonly BehaviorInfo[]>('behavior.list')).data!.find((b) => b.id === Id)!;
+    return {
+      type: (PD.getDefaultValues(defs) as { nciParams: { type: { name: string } } }).nciParams.type.name,
+      defaults: checkArgs(defs, PD.getDefaultValues(defs)),
+      resolved: checkArgs(defs, info.params),
+    };
+  }
+
+  it('without the Interactions part: the interactions type is a valid default', async () => {
+    const q = await sessionTestPlugin({
+      features: sessionFeatures(DefaultStructPluginSpec().features as StructFeature[]),
+    });
+    try {
+      expect(q.engine.state.hasBehavior(Interactions)).toBe(false);
+      expect(await problems(q)).toEqual({ type: 'interactions', defaults: undefined, resolved: undefined });
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('with the Interactions part composed: the same, and its removal leaves the option', async () => {
+    const own: StructFeature = {
+      id: 'interactions-part',
+      title: 'The Interactions part',
+      engine: { behaviors: [PluginSpec.Behavior(Interactions)] },
+    };
+    const q = await sessionTestPlugin({
+      features: [...sessionFeatures(DefaultStructPluginSpec().features as StructFeature[]), own],
+    });
+    try {
+      expect(q.engine.state.hasBehavior(Interactions)).toBe(true);
+      expect(await problems(q)).toEqual({ type: 'interactions', defaults: undefined, resolved: undefined });
+      const b = q.engine.state.behaviors.build();
+      for (const c of q.engine.state.behaviors.cells.values())
+        if (c.transform.transformer === Interactions) b.delete(c.transform.ref);
+      await q.engine.runTask(q.engine.state.behaviors.updateTree(b));
+      expect(q.engine.representation.structure.registry.has('interactions' as never)).toBe(true);
+      expect(await problems(q)).toEqual({ type: 'interactions', defaults: undefined, resolved: undefined });
+    } finally {
+      await q.dispose();
+    }
   });
 });

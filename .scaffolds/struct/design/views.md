@@ -320,9 +320,10 @@ Shows (F-SCENE-1 to F-SCENE-9, F-STRUCT-_, F-COMP-_, F-REPR-1 to F-REPR-3, F-LOO
 field opens in the toolbar's place) and **Component options** (a gear: the look defaults of F-LOOK-1, hydrogens, visual
 quality, ignore light, solid surface, material, clip objects, non-covalent interactions, interior, animation, as a
 params form in a popover under the toolbar, `look.set`); then one virtual tree: each structure with its trajectory row
-(when it has frames), Entities (lazy), Sequence, Components (each with its representations), Other (unit cell, density
+(when it has frames), Entities (lazy; its leaves a polymer's chains, a ligand's or glycan's residues per instance,
+label and auth ids both where they differ, `HEM 508 | B [auth A]`, a saccharide with its SNFG symbol), Sequence, Components (each with its representations), Other (unit cell, density
 streaming, extension rows); then Volumes, Particles, Shapes, Measurements. A row: icon, label, its facts muted on the
-label's line (one line, fading; visual-language.md, B6), the eye, "…"; a dot when it carries its own look. Below, the inspector of the picked row at a fixed height: header (title,
+label's line (one line, fading; visual-language.md, B6), the eye, "…"; a dot when it carries its own look. Below, a hairline apart (the shell's), the inspector of the picked row at a fixed height: header (title,
 renamable for components; its kind muted; eye), facts, the quick section (the type strip at full width and the color
 swatches, each under a caption naming its value; opacity, size), the full form (a select per choice with its params
 button), contributed sections.
@@ -509,11 +510,14 @@ narrow).
 ### Focus and measurements
 
 Focus is a Scene group beside the measurements' (the author, 2026-11-26: "the focus should be part of the 'scene' ...
-to have a 'focus' category there"; it replaces "Focus has no panel"): while structures are loaded, closed until opened
-(read only then), the group lists v5's focus entries (a ligand per residue instance, branched per residue, BIRD per
-chain) and the polymer chains, each a `focus.set` (Shift adds), and the recent foci (Focus again); the focused
-part is its first row (Frame again on a click, Keep this view, Unfocus), and picked, Scene's inspector holds the
-focus's options (radius, interactions, framing: `focus.set` of the same target). Unfocus is also on the bar,
+to have a 'focus' category there"; it replaces "Focus has no panel"). It holds the focused part and nothing else by
+default (the author, 2026-11-26: "the focus menu is prolly too overcomplicated"): present while something is focused or
+was, the focused part its first row (named by what focused it; Frame again on a click, Keep this view, Unfocus), picked,
+Scene's inspector holds the focus's options (radius, interactions, framing: `focus.set` of the same target) and the
+surroundings' drawing; under it a closed **Recent** fold of a few recent foci, same names told apart as copies are (Focus again). What is
+focused is picked where it is listed (the author: "focusing should happen from the 'entities' subtree"): an Entities
+row's Focus or a double-click (an entity, a chain, a ligand's or glycan's residue; Add to the focus while focused), and
+the canvas. Unfocus is also on the bar,
 Focus again… in the palette (F-FOCUS-1 to F-FOCUS-3); the Selection panel's Focus section stays the action on the
 selection and says where the options are. Focus is transient, so the bar offers **Keep this view** while focused (`focus.keep`): the focused residue and its surroundings
 become a component with the focus look, a commit a session keeps (F-FOCUS-8; EC-186). Saving a session while focused

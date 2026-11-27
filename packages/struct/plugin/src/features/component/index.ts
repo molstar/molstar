@@ -23,7 +23,7 @@ import {
   Unchanged,
   updateCellParams,
 } from '../../models/scene-edit.js';
-import { entityRows, surveyStructure } from '../../models/scene-facts.js';
+import { entitiesRowSelect, entityRows, hiddenIdsOf, surveyStructure } from '../../models/scene-facts.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 import type { Ref, SceneFacts } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
@@ -341,7 +341,9 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
       const hidden = new Set(hiddenIn(engine, node.id).flatMap((h) => (h.id ? [h.id] : [])));
       const rows = entityRows(node, survey, hidden);
       const entities = rows.entities.map((e) => {
-        const kind = survey.facts.entities.find((x) => `${node.id}/entities/${x.id}` === e.id)?.kind ?? 'unknown';
+        const kind =
+          survey.facts.entities.find((x) => `${node.id}/entities/${encodeURIComponent(x.id)}` === e.id)?.kind ??
+          'unknown';
         const chains = (rows.chains.get(e.id) ?? []).map((c) => ({ id: c.id, label: c.label, visible: c.visible }));
         return { id: e.id, label: e.label, kind, visible: e.visible, chains };
       });
@@ -362,9 +364,12 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
       const tags = cellOf(engine, node.id).transform.tags;
       const hidden = hiddenContents(tags);
       const key = JSON.stringify(content.select);
-      const has = hidden.some((h) => JSON.stringify(h.select) === key);
+      // an Entities row is hidden by its query, or by its id in an older session's form (plugin › Scene › Entities)
+      const ids = content.id ? hiddenIdsOf(node.id, surveyStructure(scene().structureData(node.id)!), content.id) : [];
+      const same = (h: HiddenContent) => JSON.stringify(h.select) === key || (!!h.id && ids.includes(h.id));
+      const has = hidden.some(same);
       if (has !== args.visible) return Unchanged(`It is already ${args.visible ? 'shown' : 'hidden'}`);
-      const next = args.visible ? hidden.filter((h) => JSON.stringify(h.select) !== key) : [...hidden, content];
+      const next = args.visible ? hidden.filter((h) => !same(h)) : [...hidden, content];
       const b = engine.build();
       const to = b.to(node.id).untag(tags?.filter((t) => t.startsWith(HiddenContentsTag)) ?? []);
       if (next.length) to.tag(`${HiddenContentsTag}${JSON.stringify(next)}`);
@@ -394,24 +399,14 @@ function targetTags(tags: readonly string[] | undefined): string[] {
 }
 
 /**
- * What `contents.set-visibility` hides: an Entities row (`@<structure>/entities/<entity>[/<chain>]`) as a query of its
- * entity or chain, or any target a component reads.
+ * What `contents.set-visibility` hides: an Entities row (`@<structure>/entities/<entity>[/<chain>[/<residue>]]`) as a
+ * query of its atoms (plugin › Scene › Entities), or any target a component reads.
  */
 function contentOf(ctx: StructFeatureContext, structure: Ref, input: TargetInput): HiddenContent {
   const prefix = `@${structure}/entities/`;
   if (typeof input === 'string' && input.startsWith(prefix)) {
-    const [entity, chain] = input.slice(prefix.length).split('/');
-    // an expression (plain JSON): the ids compared as strings, which a query's text would read as numbers
-    const eq = (property: string, value: string) => ({
-      head: { name: 'core.rel.eq' },
-      args: [{ head: { name: `structure-query.atom-property.macromolecular.${property}` } }, value],
-    });
-    const args: Record<string, unknown> = { 'entity-test': eq('label_entity_id', entity) };
-    if (chain) args['chain-test'] = eq('auth_asym_id', chain.split(' ')[0]);
-    return {
-      id: input.slice(1),
-      select: { expression: { head: { name: 'structure-query.generator.atom-groups' }, args } },
-    };
+    const select = entitiesRowSelect(input.slice(1));
+    if (select) return { id: input.slice(1), select };
   }
   const target = readHeldTarget(ctx, input);
   if ('node' in target.select) {

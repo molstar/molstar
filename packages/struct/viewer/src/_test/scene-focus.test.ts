@@ -6,20 +6,21 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { entitiesCif } from '@molstar/struct-plugin/testing';
 import {
   FocusKey,
   FocusOptionsModel,
   FocusSurroundingsModel,
   focusLabel,
+  RecentLimit,
   SurroundingsBehavior,
 } from '../views/scene/scene-focus.js';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { defaultPlugin, ligandsCif, load1cbs } from './fixture.js';
 
-// Scene's Focus group (viewer › Scene › Focus), headless: a real plugin. F-FOCUS-*: the group while structures are
-// loaded, closed until opened (or something is focused); open, v5's entries (`focus.entries`) and the polymer chains,
-// each a `focus.set` (Shift adds), the recent foci (Focus again), the focused row (Frame again, Keep this view,
-// Unfocus, Unfocus and reset the camera), its options in the inspector (`focus.set` of the same target).
+// Scene's Focus group (viewer › Scene › Focus), headless: a real plugin. The group holds what is focused (its name,
+// Keep this view, Unfocus; picked, its options in the inspector) and a folded Recent of distinct names, nothing else;
+// what is focused is picked in Entities (a row's Focus, a double-click; Add to the focus) or on the canvas.
 
 let plugin: StructPlugin;
 beforeAll(async () => {
@@ -64,19 +65,11 @@ const section = (m: SceneTreeModel) => m.rows.value.find((r) => r.key === 'secti
 const focusRows = (m: SceneTreeModel) => {
   const rows = m.rows.value;
   const at = rows.findIndex((r) => r.key === 'section:focus');
-  return at < 0 ? [] : rows.slice(at + 1).filter((r) => r.level === 1);
+  return at < 0 ? [] : rows.slice(at + 1).filter((r) => r.type === 'focus');
 };
 const text = (m: SceneTreeModel, r: SceneRow) => m.label(r).value;
-const REA = /^RETINOIC ACID: REA/;
-/** What can be focused (the recent foci aside: the plugin's history outlives a test). */
-const offers = (m: SceneTreeModel) => focusRows(m).filter((r) => r.focus === 'offer');
-const rea = (m: SceneTreeModel) => offers(m).find((r) => REA.test(text(m, r)))!;
-
-/** The group opened, its entries read. */
-async function open(m: SceneTreeModel) {
-  m.setOpen(section(m)!, true);
-  await tick();
-}
+const fold = (m: SceneTreeModel) => focusRows(m).find((r) => r.focus === 'recent-fold');
+const recent = (m: SceneTreeModel) => focusRows(m).filter((r) => r.focus === 'recent');
 
 async function loadCif(cif: string, label: string) {
   const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif', label } as never, { origin: 'host' });
@@ -84,82 +77,132 @@ async function loadCif(cif: string, label: string) {
   await plugin.settle();
 }
 
+/** The structure's Entities opened, each entity too: its rows by label. */
+async function entities(m: SceneTreeModel) {
+  m.setOpen(m.rows.value.find((r) => r.group === 'entities')!, true);
+  await tick();
+  for (const r of m.rows.value.filter((r) => r.kind === 'entity')) m.setOpen(r, true);
+  await tick();
+  return (label: string) => m.rows.value.find((r) => r.type === 'node' && text(m, r) === label)!;
+}
+
+const menuItem = (m: SceneTreeModel, r: SceneRow, id: string) => m.menu(r).find((i) => i.id === id);
+
 describe("Scene's Focus group", () => {
-  it('nothing loaded: no Focus group', () => {
+  it('nothing loaded, or loaded with nothing focused: no Focus group (nothing to offer)', async () => {
     const m = make();
     expect(section(m)).toBeUndefined();
-  });
-
-  it("loaded: closed, nothing focused says so; open: v5's entries and the polymer chains", async () => {
-    const m = make();
     await load1cbs(plugin);
     await tick();
-    expect(m.label(section(m)!).value).toBe('Focus');
-    expect(m.facts(section(m)!).value).toBe('nothing focused');
-    expect(m.isOpen(section(m)!)).toBe(false);
-    expect(focusRows(m)).toEqual([]);
-    await open(m);
-    const labels = offers(m).map((r) => text(m, r));
-    expect(labels).toEqual([expect.stringMatching(REA), 'Chain A']);
-    expect(m.facts(rea(m)).value).toBe('ligand');
-    expect(m.menu(rea(m)).map((i) => i.id)).toEqual(['focus', 'add']);
+    expect(section(m)).toBeUndefined();
+    // focus.entries is no longer read: focusing is Entities' and the canvas'
+    const read = vi.spyOn(plugin.commands, 'run');
+    await entities(m);
+    expect(read.mock.calls.filter(([id]) => id === 'focus.entries')).toEqual([]);
+    read.mockRestore();
   });
 
-  it('an entry focuses its own atoms; the focused row comes first, named by the entry', async () => {
+  it("focused from Entities' row menu: the group holds the focused row only, named by the row", async () => {
     const m = make();
-    await load1cbs(plugin);
+    await loadCif(entitiesCif(), 'entities');
     await tick();
-    await open(m);
-    const row = rea(m);
-    m.pick(row);
+    const row = await entities(m);
+    const hem = row('HEM 508 | B [auth A]');
+    expect(hem.kind).toBe('residue');
+    menuItem(m, hem, 'focus')!.run();
     await tick();
-    expect(ran.at(-1)).toMatchObject({ id: 'focus.set', args: { target: row.offer!.target } });
-    expect(row.offer!.target.select).toHaveProperty('bundle');
-    const first = focusRows(m)[0];
-    expect(first).toMatchObject({ key: FocusKey, focus: 'current' });
-    expect(text(m, first)).toMatch(REA);
-    expect(m.facts(first).value).toMatch(/Å around/);
-    expect(m.menu(first).map((i) => i.id)).toEqual(['frame', 'keep', 'unfocus']);
+    expect(ran.at(-1)).toMatchObject({ id: 'focus.set', args: { target: `@${hem.id}` } });
+    expect(plugin.models.focus.current.value).toBeDefined();
+    expect(m.isOpen(section(m)!)).toBe(true);
+    const rows = focusRows(m);
+    expect(rows.map((r) => r.focus)).toEqual(['current']);
+    expect(rows[0].key).toBe(FocusKey);
+    expect(text(m, rows[0])).toBe('HEM 508 | B [auth A]');
+    expect(m.facts(rows[0]).value).toMatch(/^\d+ Å around$/);
+    expect(m.menu(rows[0]).map((i) => i.id)).toEqual(['frame', 'keep', 'unfocus']);
   });
 
-  it('Shift adds to the focus (one union in the structure)', async () => {
+  it('a double-click (activate) on an entity or chain row focuses it, named by its words', async () => {
     const m = make();
-    await load1cbs(plugin);
+    await loadCif(entitiesCif(), 'entities');
     await tick();
-    await open(m);
-    m.pick(rea(m));
+    const row = await entities(m);
+    m.activate(row('Cytochrome P450 3A4'));
     await tick();
-    m.pick(offers(m).find((r) => text(m, r) === 'Chain A')!, true);
+    expect(text(m, focusRows(m)[0])).toBe('Cytochrome P450 3A4');
+    expect(plugin.targets.resolve(plugin.models.focus.current.value!.target).count.residues).toBe(3);
+    m.activate(row('G [auth B]'));
+    await tick();
+    expect(text(m, focusRows(m)[0])).toBe('G [auth B] · water');
+  });
+
+  it('Add to the focus (Entities, while something is focused): one union in the structure', async () => {
+    const m = make();
+    await loadCif(entitiesCif(), 'entities');
+    await tick();
+    const row = await entities(m);
+    expect(menuItem(m, row('HEM 508 | B [auth A]'), 'add-focus')).toBeUndefined();
+    menuItem(m, row('HEM 508 | B [auth A]'), 'focus')!.run();
+    await tick();
+    menuItem(m, row('HEM 509 | F [auth B]'), 'add-focus')!.run();
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'focus.set', args: { add: true } });
     expect(plugin.models.focus.current.value?.target.select).toMatchObject({ combine: 'union' });
   });
 
-  it('the recent foci are rows: Focus again', async () => {
+  it('the recent foci: a closed Recent fold of distinct names, at most a few; Focus again', async () => {
     const m = make();
-    await load1cbs(plugin);
+    await loadCif(entitiesCif(), 'entities');
     await tick();
-    await open(m);
-    m.pick(rea(m));
+    const row = await entities(m);
+    const names = ['HEM 508 | B [auth A]', 'HEM 509 | F [auth B]', 'Man3GlcNAc2', 'xylosylated glycan'];
+    for (const n of [...names, 'Cytochrome P450 3A4', 'water', names[0]]) {
+      m.activate(row(n));
+      await tick();
+    }
+    expect(text(m, focusRows(m)[0])).toBe(names[0]);
+    const f = fold(m)!;
+    expect(text(m, f)).toBe('Recent');
+    expect(m.isOpen(f)).toBe(false);
+    expect(recent(m)).toEqual([]);
+    m.pick(f);
+    const labels = recent(m).map((r) => text(m, r));
+    expect(labels).toHaveLength(RecentLimit);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels).not.toContain(names[0]);
+    expect(labels[0]).toBe('water');
+    expect(m.facts(f).value).toBe(String(RecentLimit));
+    const water = recent(m)[0];
+    expect(m.icon(water).value).toBe('history');
+    m.pick(water);
     await tick();
-    m.pick(offers(m).find((r) => text(m, r) === 'Chain A')!);
+    expect(ran.at(-1)).toMatchObject({ id: 'focus.again' });
+    expect(text(m, focusRows(m)[0])).toBe('water');
+  });
+
+  it('two recent targets of one name: both kept, told apart as copies are ("Name (2)")', async () => {
+    const m = make();
+    await loadCif(entitiesCif(), 'entities');
     await tick();
-    // newest first: what this test focused before Chain A
-    const recent = focusRows(m).filter((r) => r.focus === 'recent');
-    expect(text(m, recent[0])).toMatch(REA);
-    expect(m.icon(recent[0]).value).toBe('history');
-    m.pick(recent[0]);
+    const row = await entities(m);
+    await m.focus!.focus(`@${row('HEM 508 | B [auth A]').id}`, 'heme');
+    await m.focus!.focus(`@${row('HEM 509 | F [auth B]').id}`, 'heme');
+    m.activate(row('Cytochrome P450 3A4'));
     await tick();
-    expect(ran.at(-1)).toMatchObject({ id: 'focus.again', args: { index: 1 } });
-    expect(text(m, focusRows(m)[0])).toMatch(REA);
+    m.pick(fold(m)!);
+    const labels = recent(m).map((r) => text(m, r));
+    expect(labels.slice(0, 2)).toEqual(['heme', 'heme (2)']);
+    // the older one stays reachable: Focus again by its own index
+    m.pick(recent(m)[1]);
+    await tick();
+    expect(plugin.targets.resolve(plugin.models.focus.current.value!.target).count.residues).toBe(1);
+    expect(plugin.models.focus.current.value!.label).toMatch(/HEM 508/);
   });
 
   it('the focused row picked: its options in the inspector, the camera to it again; Unfocus ends both', async () => {
     const m = make();
     await load1cbs(plugin);
-    await tick();
-    await open(m);
-    m.pick(rea(m));
+    await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
     m.pick(focusRows(m)[0]);
     expect(m.picked.value).toBe(FocusKey);
@@ -177,9 +220,7 @@ describe("Scene's Focus group", () => {
   it("v5's Reset with a view: Unfocus and reset the camera", async () => {
     const m = make();
     await load1cbs(plugin);
-    await tick();
-    await open(m);
-    m.pick(rea(m));
+    await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
     const describe = plugin.commands.describe.bind(plugin.commands);
     const spy = vi
@@ -198,9 +239,7 @@ describe("Scene's Focus group", () => {
   it('Keep this view runs focus.keep: the focus a component', async () => {
     const m = make();
     await load1cbs(plugin);
-    await tick();
-    await open(m);
-    m.pick(rea(m));
+    await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
     m.menu(focusRows(m)[0])
       .find((i) => i.id === 'keep')!
@@ -209,46 +248,6 @@ describe("Scene's Focus group", () => {
     expect(ran.at(-1)).toMatchObject({ id: 'focus.keep' });
     const structure = plugin.models.scene.roots.value[0].id;
     expect(plugin.models.scene.children(structure, 'components').value.some((c) => c.label === 'Focus')).toBe(true);
-  });
-
-  it('two structures: each row says whose ("Name · …")', async () => {
-    const m = make();
-    await load1cbs(plugin);
-    await loadCif(ligandsCif(2), 'heme');
-    await tick();
-    await open(m);
-    const names = plugin.models.scene.roots.value.map((n) => n.label);
-    expect(names).toHaveLength(2);
-    const facts = offers(m).map((r) => m.facts(r).value);
-    for (const name of names) expect(facts.some((f) => f.startsWith(`${name} · `))).toBe(true);
-    expect(facts.every((f) => names.some((n) => f.startsWith(`${n} · `)))).toBe(true);
-  });
-});
-
-describe("Scene's Focus group at scale", () => {
-  it('hundreds of ligands: a closed group reads nothing; open, a Loading row, then the first few and Show all', async () => {
-    await loadCif(ligandsCif(400), 'crowded');
-    const read = vi.spyOn(plugin.commands, 'run');
-    const m = make();
-    await tick();
-    expect(section(m)).toBeDefined();
-    expect(read.mock.calls.filter(([id]) => id === 'focus.entries')).toEqual([]);
-    m.setOpen(section(m)!, true);
-    const listed = () => focusRows(m).filter((r) => r.focus !== 'recent');
-    expect(listed().map((r) => r.type)).toEqual(['loading']);
-    await tick();
-    expect(read.mock.calls.filter(([id]) => id === 'focus.entries')).toHaveLength(1);
-    const rows = listed();
-    expect(rows.at(-1)).toMatchObject({ type: 'show-all', count: 401 });
-    expect(rows.filter((r) => r.focus === 'offer')).toHaveLength(8);
-    m.showAll(rows.at(-1)!.list!);
-    expect(offers(m)).toHaveLength(401);
-    // read once per structure version: closing and opening again reads nothing new
-    m.setOpen(section(m)!, false);
-    m.setOpen(section(m)!, true);
-    await tick();
-    expect(read.mock.calls.filter(([id]) => id === 'focus.entries')).toHaveLength(1);
-    read.mockRestore();
   });
 });
 
@@ -269,25 +268,36 @@ describe("Scene's Focus group's words", () => {
 
   it("a retarget: the same atoms focused from elsewhere later show their own words, not the row's", async () => {
     const m = make();
-    await load1cbs(plugin);
+    await loadCif(entitiesCif(), 'entities');
     await tick();
-    await open(m);
-    const row = rea(m);
-    m.pick(row);
+    const row = await entities(m);
+    m.activate(row('Cytochrome P450 3A4'));
     await tick();
-    expect(text(m, focusRows(m)[0])).toMatch(REA);
-    await plugin.commands.run('focus.set', { target: 'A:5' });
-    await plugin.commands.run('focus.set', { target: row.offer!.target });
+    const target = plugin.models.focus.current.value!.target;
+    await plugin.commands.run('focus.set', { target: 'A:24' });
+    await plugin.commands.run('focus.set', { target });
     await tick();
-    expect(text(m, focusRows(m)[0])).not.toMatch(REA);
+    expect(text(m, focusRows(m)[0])).not.toBe('Cytochrome P450 3A4');
   });
 
-  it('the focused structure removed: no throw, the focus gone; undone, the recent row reads again', async () => {
+  it("the options' refocus keeps the row's name", async () => {
+    const m = make();
+    await loadCif(entitiesCif(), 'entities');
+    await tick();
+    const row = await entities(m);
+    m.activate(row('HEM 508 | B [auth A]'));
+    await tick();
+    const c = plugin.models.focus.current.value!;
+    await plugin.commands.run('focus.set', { target: c.target, surroundings: 8 });
+    await tick();
+    expect(text(m, focusRows(m)[0])).toBe('HEM 508 | B [auth A]');
+  });
+
+  it('the focused structure removed: no throw, the group gone; undone, the recent one reads again', async () => {
     const m = make();
     await load1cbs(plugin);
     await tick();
-    await open(m);
-    m.pick(rea(m));
+    await plugin.commands.run('focus.set', { target: 'ligand' });
     await tick();
     const structure = plugin.models.scene.roots.value[0].id;
     const removed = await plugin.commands.run('structure.remove', { structure });
@@ -296,16 +306,13 @@ describe("Scene's Focus group's words", () => {
     expect(plugin.models.focus.current.value).toBeUndefined();
     expect(section(m)).toBeUndefined();
     // a label of a target whose structure is gone reads, never throws
-    const recent = plugin.models.focus.history.value[0];
-    expect(() => focusLabel(plugin, recent)).not.toThrow();
+    const last = plugin.models.focus.history.value[0];
+    expect(() => focusLabel(plugin, last)).not.toThrow();
     await plugin.commands.run('history.undo', {});
     await tick();
-    await open(m);
-    expect(
-      focusRows(m)
-        .filter((r) => r.focus === 'recent')
-        .map((r) => text(m, r)),
-    ).toContainEqual(expect.stringMatching(REA));
+    m.setOpen(section(m)!, true);
+    m.pick(fold(m)!);
+    expect(recent(m).map((r) => text(m, r))).toContainEqual(expect.stringMatching(/^REA 200/));
   });
 
   it("the focus's options: focus.set's own params; a change focuses the same target with it, the camera stays", async () => {
@@ -323,6 +330,20 @@ describe("Scene's Focus group's words", () => {
     await tick();
     expect(plugin.models.focus.current.value?.options).toMatchObject({ surroundings: 8, showInteractions: true });
     options.dispose();
+  });
+});
+
+describe('Entities at scale', () => {
+  it('hundreds of ligand copies: a row each under their entity, the first few and Show all', async () => {
+    const m = make();
+    await loadCif(ligandsCif(400), 'crowded');
+    await tick();
+    const row = await entities(m);
+    const heme = row('HEME');
+    const under = m.rows.value.filter((r) => r.level === heme.level + 1 && r.key.startsWith(`${heme.key}/`));
+    expect(under.filter((r) => r.kind === 'residue')).toHaveLength(8);
+    const all = m.rows.value.find((r) => r.type === 'show-all' && r.list === heme.id)!;
+    expect(all.count).toBe(400);
   });
 });
 
