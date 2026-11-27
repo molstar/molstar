@@ -17,6 +17,6 @@ import { FramesViews, needFramesViews } from './frames-bar.js';
 export function frameRowContent(plugin: StructPlugin, structure: Ref, run: RunCommand): Child | undefined {
   const timeline = framesTimeline(plugin, structure, run);
   if (!timeline) return undefined;
-  needFramesViews();
+  void needFramesViews();
   return <Show when={FramesViews}>{(m) => <m.FrameRowContent timeline={timeline} />}</Show>;
 }

@@ -31,10 +31,11 @@ export const loadFramesViews = () => import('./frames-views.js');
 /** The chunk once loaded (shared by every viewer: the chip, the bar, the frame row's content). */
 export const FramesViews = new State<Awaited<ReturnType<typeof loadFramesViews>> | undefined>(undefined);
 
-/** Loads the views' chunk unless loaded or loading. */
+/** Loads the views' chunk unless loaded or loading; resolves once it is (a test or a host may wait for it). */
 let loading: Promise<unknown> | undefined;
-export function needFramesViews() {
+export function needFramesViews(): Promise<unknown> {
   loading ??= loadFramesViews().then((m) => FramesViews.set(m));
+  return loading;
 }
 
 export interface FramesChrome {
@@ -85,7 +86,7 @@ export function framesChrome(viewer: StructViewer, storyShows: ReadonlyState<boo
   const bar = derive([playing, onScreen, storyShows], (p, on, story) => (p && !on && !story ? [p] : []));
   // the views' chunk at the first play
   const load = playing.subscribe((p) => {
-    if (p) needFramesViews();
+    if (p) void needFramesViews();
   });
   return {
     row: {

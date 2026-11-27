@@ -54,6 +54,6 @@ export function particleTimeline(plugin: StructPlugin, list: Ref, run: RunComman
 export function particleFrameRowContent(plugin: StructPlugin, list: Ref, run: RunCommand): Child | undefined {
   const timeline = particleTimeline(plugin, list, run);
   if (!timeline) return undefined;
-  needFramesViews();
+  void needFramesViews();
   return <Show when={FramesViews}>{(m) => <m.FrameRowContent timeline={timeline} word={ParticleFrameWord} />}</Show>;
 }

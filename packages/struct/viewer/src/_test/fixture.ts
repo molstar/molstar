@@ -14,6 +14,9 @@ import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { loadPaneChrome } from '../panes.js';
+import { needFramesViews } from '../views/trajectory/frames-bar.js';
+import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { createStructViewer, type StructViewer, type StructViewerOptions, type StructViewerSpec } from '../index.js';
 
 export const defaultPlugin = () => testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
@@ -28,12 +31,21 @@ export async function load1cbs(plugin: StructPlugin): Promise<void> {
   await plugin.settle();
 }
 
-/** A viewer in a fresh host element; `close` disposes it and removes the element. */
+/**
+ * The viewer's chunks a test reaches through a view (the Selection panel, the stage panes' chrome, the frames' views),
+ * loaded once a worker: a view that mounts after its chunk loads draws in the test's own settle, however busy the
+ * machine (a dynamic import is real time; a test's settle counts microtasks).
+ */
+let chunks: Promise<unknown> | undefined;
+export const viewerChunks = () => (chunks ??= Promise.all([loadSelectionPanel(), loadPaneChrome(), needFramesViews()]));
+
+/** A viewer in a fresh host element, its chunks loaded; `close` disposes it and removes the element. */
 export async function mountViewer(
   plugin: StructPlugin,
   spec?: StructViewerSpec,
   options?: StructViewerOptions,
 ): Promise<{ viewer: StructViewer; el: HTMLElement; close(): Promise<void> }> {
+  await viewerChunks();
   const el = document.createElement('div');
   document.body.append(el);
   const viewer = await createStructViewer(plugin, el, spec, options);
