@@ -8,15 +8,17 @@ right); the views are standalone.
 | ----------------- | ----------------------------------------------------------------------- |
 | `status-model.ts` | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
 | `status-line.tsx` | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
+| `task-list.tsx`   | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
 
 ## 1. The model
 
 - **DOM-free** (a `ReactiveModel`): its fade's timer is injected (`timers`, the globals by default), so Node tests and a
   headless host run it; `retire()` clears it.
 - **Messages**: `post(text, kind, { detail })` shows a message (`current`), says it (`spoken`) and writes it into its
-  log (`log`, a `LogModel`, given or its own: no source, so the log's Messages source shows them). It fades after
-  `fadeMs` (4000); **an error never fades** (it stays until `dismiss`). A newer message restarts the fade; a stale fade
-  never hides a newer message (`dismiss(id)`).
+  log (`log`, a `LogModel`, given or its own: no source, so the log's Messages source shows them); `log: false` shows
+  and says it only (what failed wrote it already, a cancel logs nothing), its id below zero, its time the log's clock.
+  It fades after `fadeMs` (4000); **an error never fades** (it stays until `dismiss`). A newer message restarts the
+  fade; a stale fade never hides a newer message (`dismiss(id)`).
 - **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
   (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
@@ -33,9 +35,13 @@ right); the views are standalone.
 - **Tasks from two writers**: `setTasks` mirrors one source whole (an app's task list); `putTask`/`removeTask` add one
   by one (an extension loading). `setTasks` never drops a put task. Overlay tasks (`overlay`) hold the whole app: in
   `tasks`, not the line's.
+- **Tasks with parts**: a task's `parent` makes it a part of that task (a load's download, parse, build): `taskIds` are
+  the roots (a task whose parent is not listed is one), `parts(id)` a task's parts' ids, `taskTree` every task depth
+  first with its level (a tasks view's rows); each told only when the ids change. Why: one source of tasks for the line
+  (the roots, their parts inside) and a view of everything running.
 - **Kept by id**: `taskIds` (the line's, told only when the ids change, not on progress) and `task(id)` (one task's
-  record, a `KeyedState` key). Why: a task's record is replaced on every progress event; a pill made anew restarted its
-  spinner and replaced its Cancel under a press.
+  record, root or part, a `KeyedState` key). Why: a task's record is replaced on every progress event; a pill made anew
+  restarted its spinner and replaced its Cancel under a press.
 - `chips` (`setChips`): what the person works on, each with `activate` and `dismiss`.
 - Guarded: a burst of n posts and n progress events grow about linearly (`_test/status.scaling.test.ts`, heavy lane).
 
@@ -57,7 +63,12 @@ right); the views are standalone.
   or the focus in it holds the time (the timer is the scope's `restartable`: paused with hidden UI, gone with the line).
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate) and whether Cancel shows (hidden by its attribute; the click reads
-  the latest `abort`).
+  the latest `abort`); its parts after its label, muted, each its label and progress (`labels.progress`), one made per
+  id.
+- **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list
+  (`taskTree`): a `ViewRow` each, its parts a level in, its label, its progress or "Running" as the description, a
+  Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part stopping with its
+  task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it (History's head).
 - **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, one prop on each (no per-string props); parametrized ones are functions. A

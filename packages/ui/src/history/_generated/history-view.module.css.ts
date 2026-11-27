@@ -15,6 +15,7 @@ export const classes = {
   'history': 'msui-history-history-view-history',
   'row': 'msui-history-history-view-row',
   'steps': 'msui-history-history-view-steps',
+  'toolbar': 'msui-history-history-view-toolbar',
   'unsafe': 'msui-history-history-view-unsafe',
 } as const;
 
@@ -28,12 +29,19 @@ defineStyles('history/history-view.module.css', `@layer msui.components {
   display: flex;
 }
 
+.msui-history-history-view-toolbar {
+  flex-wrap: wrap;
+}
+
 .msui-history-history-view-count {
+  white-space: nowrap;
+  min-width: 0;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
   text-align: end;
   flex: 1;
+  overflow: hidden;
 }
 
 .msui-history-history-view-blocked {

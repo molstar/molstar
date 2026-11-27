@@ -39,7 +39,9 @@ export function statusBridge(
     setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
     clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
   };
-  const status = new StatusModel({ timers });
+  // its messages go into the plugin's one log (reporting: one log), as Messages (no source); a run's failure is the
+  // runner's entry already (plugin › Reporting › Log), and a cancel logs nothing
+  const status = new StatusModel({ timers, log: plugin.models.log });
   const run = (id: string, args: object = {}) =>
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
@@ -78,7 +80,7 @@ export function statusBridge(
     }
     if (r.code === 'aborted') {
       // said, not logged: nothing happened
-      status.post(`Cancelled ${title.toLowerCase()} · nothing changed`, 'info');
+      status.post(`Cancelled ${title.toLowerCase()} · nothing changed`, 'info', { log: false });
       return;
     }
     const actions = [
@@ -88,10 +90,13 @@ export function statusBridge(
     status.post(r.message, r.code === 'blocked' ? 'warning' : 'error', {
       ...(r.hint ? { detail: r.hint } : {}),
       actions,
+      // a run that threw is logged by the runner with its code and source; a refusal before it ran is not
+      ...(r.code === 'failed' ? { log: false } : {}),
     });
   });
 
-  // Tasks: the roots running past the wait, with progress and Cancel.
+  // Tasks: the roots running past the wait and their parts (a run's engine work, a host task's own), each with its
+  // progress and Cancel (the root's signal: plugin › Reporting › Tasks).
   const tasks = plugin.models.tasks;
   const showAfter = plugin.config.reporting.tasks.showAfterMs;
   const seen = new Set<string>();
@@ -102,9 +107,15 @@ export function statusBridge(
     for (const id of seen) if (!live.has(id)) seen.delete(id);
     const shown: StatusTask[] = [];
     let waiting = false;
+    const byId = new Map(list.map((t) => [t.id, t]));
+    const rootOf = (t: (typeof list)[number]) => {
+      let r = t;
+      for (let up = byId.get(r.parent ?? ''); up && up !== t; up = byId.get(up.parent ?? '')) r = up;
+      return r;
+    };
     for (const t of list) {
-      if (t.parent) continue;
-      if (!seen.has(t.id)) {
+      // a root and its parts show once the root has run past the wait
+      if (!seen.has(rootOf(t).id)) {
         waiting = true;
         continue;
       }
@@ -112,6 +123,7 @@ export function statusBridge(
       shown.push({
         id: t.id,
         label: t.label,
+        ...(t.parent !== undefined && byId.has(t.parent) ? { parent: t.parent } : {}),
         ...(p && p !== 'indeterminate' && p.max > 0 ? { progress: p.current / p.max } : {}),
         ...(t.cancellable ? { abort: () => void tasks.cancel(t.id) } : {}),
       });

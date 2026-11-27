@@ -78,8 +78,29 @@ export function historyCommands(history: HistoryModel<Checkpoint>): StructComman
     title: 'Go to step',
     category: 'History',
     effect: 'history',
+    // refused up front, as undo and redo are (plugin › History): while a change runs, or with nothing to move to
+    when: () => {
+      const l = history.labels;
+      if (history.running.value > 0) return { message: l.running, code: HistoryCodeOf.running };
+      if (!history.steps.value.length && !history.redoable.value.length)
+        return { message: l.nothingToUndo, code: 'struct.history.nothing-to-undo' };
+      return true;
+    },
+    // a step that is not one to move to: not in the history, the latest already, Start with no step done
+    check: (args) => {
+      const step = (args as { step?: number }).step ?? 0;
+      const l = history.labels;
+      const steps = history.steps.value;
+      if (step === 0)
+        return steps.length ? undefined : { message: l.nothingToUndo, code: 'struct.history.nothing-to-undo' };
+      if (steps[0]?.id === step) return { message: l.latest, code: 'struct.history.latest' };
+      if (!steps.some((s) => s.id === step) && !history.redoable.value.some((s) => s.id === step))
+        return { message: l.notInHistory, code: 'struct.history.not-in-history' };
+      return undefined;
+    },
+    // a step's id (they start at 1), or 0 for Start: before every step (History's "Undo every step")
     params: () => ({ step: PD.Numeric(0, { min: 0, step: 1 }) }),
-    run: async ({ step }) => moved(history, await history.moveTo(step), 'Moved to'),
+    run: async ({ step }) => moved(history, await history.moveTo(step === 0 ? undefined : step), 'Moved to'),
   };
   return [undo, redo, go];
 }

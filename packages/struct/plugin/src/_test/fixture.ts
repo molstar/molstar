@@ -75,7 +75,7 @@ export function testFeature(options: { id?: string; depends?: string[] } = {}): 
         async run({ label }) {
           if (groupLabels(engine).includes(label)) return { changed: false, message: `${label} is there` };
           await addGroups(engine, [label]);
-          return { message: `Added ${label}`, data: { count: groupLabels(engine).length } };
+          return { message: `Added ${label}`, data: { count: groupLabels(engine).length }, target: label };
         },
       };
       const bump: StructCommand<{ by: number }> = {

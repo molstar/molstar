@@ -24,7 +24,7 @@ function log(options: Partial<ConstructorParameters<typeof StructLog>[0]> = {}) 
 }
 
 describe('the log (plugin › Reporting › Log)', () => {
-  it('an entry keeps its code, context and action beside ui’s entry', () => {
+  it('an entry keeps its code, context and action in ui’s entry (plugin.models.log shows them)', () => {
     const l = log();
     l.write({
       text: 'Could not read',
@@ -34,10 +34,11 @@ describe('the log (plugin › Reporting › Log)', () => {
       action: { label: 'Retry', command: 'test.add' },
     });
     l.model.flush();
-    expect(l.model.entries.value[0]).toMatchObject({ text: 'Could not read', kind: 'error' });
-    expect(l.entries.value[0]).toMatchObject({
+    expect(l.entries.value[0]).toBe(l.model.entries.value[0]);
+    expect(l.model.entries.value[0]).toMatchObject({
+      text: 'Could not read',
+      kind: 'error',
       code: 'struct.test.read',
-      count: 1,
       context: { command: 'test.add', run: 1 },
       action: { label: 'Retry', command: 'test.add' },
     });
@@ -52,7 +53,20 @@ describe('the log (plugin › Reporting › Log)', () => {
     l.endRun(7);
     l.write({ text: 'Skipped', kind: 'warning', code: 'struct.test.skip', context: { run: 7 } });
     l.write({ text: 'Skipped', kind: 'warning', code: 'struct.test.skip', context: { run: 8 } });
-    expect(l.entries.value.map((e) => e.count)).toEqual([3, 1, 1]);
+    // once: no count
+    expect(l.entries.value.map((e) => e.count)).toEqual([3, undefined, undefined]);
+  });
+
+  it('two issues of one code and source with different text are two entries, both in `issues`', () => {
+    const l = log();
+    l.report({ code: 'struct.test.a', severity: 'warning', message: 'Skipped residue 12', source: '1cbs' });
+    l.report({ code: 'struct.test.a', severity: 'warning', message: 'Skipped residue 40', source: '1cbs' });
+    l.report({ code: 'struct.test.a', severity: 'warning', message: 'Skipped residue 40', source: '1cbs' });
+    expect(l.entries.value.map((e) => [e.text, e.count])).toEqual([
+      ['Skipped residue 12', undefined],
+      ['Skipped residue 40', 2],
+    ]);
+    expect(l.issues.value.map((i) => i.message)).toEqual(['Skipped residue 12', 'Skipped residue 40']);
   });
 
   it('`mergeRepeats: off` keeps every entry; debug entries only with `debug`', () => {

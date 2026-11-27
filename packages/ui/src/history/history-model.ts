@@ -51,6 +51,8 @@ export interface HistoryStep {
   readonly id: number;
   /** What it did ("Change background"): History's row and the Undo button's tooltip. */
   readonly label: string;
+  /** What it changed ("Chain A", "1CBS"): History's row says it beside the label (history §4); absent: the label alone. */
+  readonly target?: string;
   readonly origin: HistoryOrigin;
   /** When it started (ms, the model's `now`). */
   readonly time: number;
@@ -209,6 +211,8 @@ export interface RunOptions<T> {
   readonly changed?: boolean | ((value: T) => boolean);
   /** Part of this run or group in progress: no lock, no step of its own. */
   readonly within?: HistoryContext;
+  /** What it changed (history §1: the step's `target`), or a function of the value; a run joining a turn's entry adds none. */
+  readonly target?: string | ((value: T) => string | undefined);
 }
 
 export interface GroupOptions<T> {
@@ -270,8 +274,9 @@ const labelOf = <T>(label: string | ((value: T) => string), value: T) =>
 type StepFields = Omit<HistoryStep, 'runs' | 'runCount' | 'droppedRuns' | 'lastRuns'>;
 
 /** A step's fields but its runs (read without copying them). */
-function fieldsOf({ id, label, origin, time, unsafe, unsafeCode }: HistoryStep): StepFields {
-  return unsafe === undefined ? { id, label, origin, time } : { id, label, origin, time, unsafe, unsafeCode };
+function fieldsOf({ id, label, target, origin, time, unsafe, unsafeCode }: HistoryStep): StepFields {
+  const base = target === undefined ? { id, label, origin, time } : { id, label, target, origin, time };
+  return unsafe === undefined ? base : { ...base, unsafe, unsafeCode };
 }
 
 /**
@@ -529,7 +534,8 @@ export class HistoryModel<C = unknown> {
         return { value, failed: false, restored: false };
       }
       const runs = [labelOf(label, value), ...active.runs];
-      const step = this.#record(group ? group.label : labelOf(label, value), origin, runs, checkpoint, key);
+      const target = typeof options.target === 'function' ? options.target(value) : options.target;
+      const step = this.#record(group ? group.label : labelOf(label, value), origin, runs, checkpoint, key, target);
       return { value, failed: false, restored: false, step };
     } finally {
       this.#end(active);
@@ -931,6 +937,7 @@ export class HistoryModel<C = unknown> {
     runs: readonly string[],
     checkpoint: Checkpoint<C>,
     key: string | undefined,
+    target?: string,
   ): HistoryStep | undefined {
     if (checkpoint.epoch < this.#clearedAt) return undefined;
     if (checkpoint.epoch !== this.#epoch) checkpoint = { value: undefined, unsafe: this.#invalid, epoch: this.#epoch };
@@ -951,6 +958,7 @@ export class HistoryModel<C = unknown> {
       {
         id: ++this.#serial,
         label,
+        ...(target ? { target } : {}),
         origin,
         time: this.#options.now(),
         ...(unsafe ? { unsafe: unsafe.text, unsafeCode: unsafe.code } : {}),

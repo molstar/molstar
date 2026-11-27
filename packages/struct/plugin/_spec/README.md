@@ -633,16 +633,19 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 
 ## History
 
-- **A `commit` run is one step** (`@molstar/ui`'s `HistoryModel.run`, labelled by the command's title) taken in one
-  engine transaction (`state.data.transaction`, its own revert on a throw) with a checkpoint; a run that throws or
-  aborts restores it (F-HIST-1); `changed: false` is no step (EC-9). A run inside a lane run or a group is part of its
-  step (`within`), never a step of its own.
+- **A `commit` run is one step** (`@molstar/ui`'s `HistoryModel.run`, labelled by the command's title or the run's
+  `label`, its `target` the run's or its text `target` argument: History's row says what it changed) taken in one engine
+  transaction (`state.data.transaction`, its own revert on a throw) with a checkpoint; a run that throws or aborts
+  restores it (F-HIST-1); `changed: false` is no step (EC-9). A run inside a lane run or a group is part of its step
+  (`within`), never a step of its own.
 - **Gestures coalesce** (EC-134): runs with the same `gesture` and the definition's `coalesce` key are one step, its
   checkpoint taken at the first (an open history group keyed by both); another run closes it.
-- **Undo is a command**: `history.undo`, `history.redo`, `history.go { step }` (the position after `step`), effect
-  `history`. Refusals are `blocked` from `when` with their code: `struct.history.nothing-to-undo`, `…nothing-to-redo`,
-  `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a change outside commands, `history.invalidate`, EC-133); a
-  move to the latest step `struct.history.latest`, to an unknown one `struct.history.not-in-history`.
+- **Undo is a command**: `history.undo`, `history.redo`, `history.go { step }` (the position after `step`; `0`, before
+  every step: History's Start), effect `history`. Refusals are `blocked` from `when` with their code:
+  `struct.history.nothing-to-undo`, `…nothing-to-redo`, `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a
+  change outside commands, `history.invalidate`, EC-133); a move to the latest step `struct.history.latest`, to an
+  unknown one `struct.history.not-in-history` (`history.go`'s `check`: `invalid`); `history.go`'s `when` refuses while a
+  change runs (`…unsafe`) or with nothing to move (`blocked`), never a failure.
 - **Bounds**: `config.history.limit` steps keep their checkpoint (the history's `checkpoints`); past
   `config.history.maxCheckpointBytes` over every kept checkpoint (each estimated as the latest's size), the window
   shrinks, the oldest "Too old to undo", said once (`struct.history.checkpoints-dropped`, EC-132), and grows back when
@@ -791,12 +794,13 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
   command right after its run turns `running` and one lane run at a time does (a queued one never is).
 - **`plugin.runTask`**: listed when asked for, its work in a chunk of its own: a core `Task` (an observed context whose
   abort the signal requests at once, its progress tree's root the task's progress) or a label and an async function
-  given `{ progress, signal }`; `options`: `signal` (the caller's, aborting it too), `cancellable` (true), `parent`
-  (default the lane run it is called in). An abort rejects with `struct.task.aborted`, never logged; a failure is logged
-  (`struct.task.failed`, at error) and rejects with its error.
+  given `{ id, progress, signal }` (`id` its task's: the `parent` of parts it starts as tasks of their own); `options`:
+  `signal` (the caller's, aborting it too), `cancellable` (true), `parent` (default the lane run it is called in). An
+  abort rejects with `struct.task.aborted`, never logged; a failure is logged (`struct.task.failed`, at error) and
+  rejects with its error.
 - **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
-  `started` (the plugin's clock); until `@molstar/ui`'s status tasks have parent and children, the status column shows
-  roots with their children's progress folded in.
+  `started` (the plugin's clock); the status column shows a root with its children as its parts (`@molstar/ui`'s status
+  tasks with `parent`).
 
 ### Codes
 
@@ -806,15 +810,15 @@ flow, and a specific code `struct.<area>.<what>` for what exactly happened, cata
 
 ### Log
 
-- **One log**: `plugin.models.log` is `@molstar/ui`'s `LogModel` (bounded, `config.reporting.log.max`); the four fields
-  reporting adds beside an entry (`code`, `context` `{ command, run, open }`, `action`, `count`) are kept by entry id
-  until ui's entry has them (`StructLog.entries` reads both). Debug entries only with `config.reporting.log.debug`.
-- **A repeated entry is one entry** (`config.reporting.log.mergeRepeats`, `per-run`): the same code, source, kind and
-  run or open raises the first one's `count` (EC-333); a run that ended starts anew.
+- **One log**: `plugin.models.log` is `@molstar/ui`'s `LogModel` (bounded, `config.reporting.log.max`); an entry carries
+  `code`, `context` `{ command, run, open }`, `action` and `count` (ui's `LogEntry`; `StructLog.entries` is the model's,
+  typed). Debug entries only with `config.reporting.log.debug`.
+- **A repeated entry is one entry** (`config.reporting.log.mergeRepeats`, `per-run`): the same code, source, kind, text
+  and run or open raises the first one's `count` (EC-333, the model's `repeat`); a run that ended starts anew.
 - **An issue is an entry of an open** (`report`): creation is open 0, `beginOpen` starts the next; `plugin.issues` lists
   the current open's issues, cleared by the next open. A feature's `report` inside a run carries the run.
-- A failed run logs its message at error with its code, command and run; engine errors arrive from the bridge as
-  `struct.engine.*` issues.
+- A failed run logs its message at error with its code, command and run, and Retry as its `action` (its command and
+  arguments: the Log's button, as the status line's); engine errors arrive from the bridge as `struct.engine.*` issues.
 
 ## Codes (the catalog)
 

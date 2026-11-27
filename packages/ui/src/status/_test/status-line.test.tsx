@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
 import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
+import { TaskList } from '../task-list.js';
 import { StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
 
@@ -140,6 +141,79 @@ describe('StatusLine', () => {
     flush();
     expect(cancel()).toHaveLength(0);
     expect(host.textContent).not.toContain('Loading');
+  });
+});
+
+describe('tasks with parts (status §1, §2)', () => {
+  function tree() {
+    const status = new StatusModel();
+    const aborted: string[] = [];
+    status.setTasks([
+      { id: 'load', label: 'Loading 4HHB', progress: 0.25, abort: () => aborted.push('load') },
+      { id: 'dl', label: 'Downloading', parent: 'load', progress: 0.5 },
+      { id: 'parse', label: 'Parsing', parent: 'load' },
+      { id: 'other', label: 'Computing interactions', abort: () => aborted.push('other') },
+    ]);
+    return { status, aborted };
+  }
+
+  it('the line shows a pill a root task, its parts in it, and its Cancel', () => {
+    const { status, aborted } = tree();
+    const host = mount(() => <StatusLine status={status} />);
+    flush();
+    const pills = [...host.querySelectorAll<HTMLElement>('[data-task]')];
+    expect(pills).toHaveLength(2);
+    expect(pills[0].textContent).toContain('Loading 4HHB');
+    expect(pills[0].textContent).toContain('Downloading 50 %');
+    expect(pills[0].textContent).toContain('Parsing');
+    // a part's progress follows its record, the pill stays
+    status.setTasks([
+      { id: 'load', label: 'Loading 4HHB', progress: 0.5, abort: () => aborted.push('load') },
+      { id: 'dl', label: 'Downloading', parent: 'load', progress: 1 },
+      { id: 'parse', label: 'Parsing', parent: 'load', progress: 0.1 },
+    ]);
+    flush();
+    const now = host.querySelector<HTMLElement>('[data-task]')!;
+    expect(now).toBe(pills[0]);
+    expect(now.textContent).toContain('Downloading 100 %');
+    expect(now.textContent).toContain('Parsing 10 %');
+    (now.querySelector('button[aria-label="Cancel Loading 4HHB"]') as HTMLButtonElement).click();
+    expect(aborted).toEqual(['load']);
+  });
+
+  it('the tasks view lists every task and its parts a level in; a part’s Cancel cancels its task', () => {
+    const { status, aborted } = tree();
+    expect(status.taskIds.value).toEqual(['load', 'other']);
+    expect(status.parts('load').value).toEqual(['dl', 'parse']);
+    expect(status.taskTree.value).toEqual([
+      { id: 'load', level: 0 },
+      { id: 'dl', level: 1 },
+      { id: 'parse', level: 1 },
+      { id: 'other', level: 0 },
+    ]);
+    const host = mount(() => <TaskList status={status} />);
+    flush();
+    const rows = [...host.querySelectorAll<HTMLElement>('[data-task-row]')];
+    expect(rows.map((r) => r.getAttribute('data-task-row'))).toEqual(['load', 'dl', 'parse', 'other']);
+    expect(rows[1].textContent).toContain('50 %');
+    expect(rows[2].textContent).toContain('Running');
+    (rows[2].querySelector('button[aria-label="Cancel Parsing"]') as HTMLButtonElement).click();
+    (rows[3].querySelector('button[aria-label="Cancel Computing interactions"]') as HTMLButtonElement).click();
+    expect(aborted).toEqual(['load', 'other']);
+    // a part's Cancel follows its task's abort: none above it, greyed; back, enabled
+    // the part's record stays the same object: only its task's changes
+    const part = { id: 'parse', label: 'Parsing', parent: 'load' };
+    status.setTasks([{ id: 'load', label: 'Loading 4HHB' }, part]);
+    flush();
+    const parse = () => host.querySelector<HTMLButtonElement>('button[aria-label="Cancel Parsing"]')!;
+    expect(parse().disabled).toBe(true);
+    status.setTasks([{ id: 'load', label: 'Loading 4HHB', abort: () => aborted.push('again') }, part]);
+    flush();
+    expect(parse().disabled).toBe(false);
+    status.setTasks([]);
+    flush();
+    expect(host.querySelectorAll('[data-task-row]')).toHaveLength(0);
+    expect(host.textContent).toContain('Nothing is running.');
   });
 });
 
