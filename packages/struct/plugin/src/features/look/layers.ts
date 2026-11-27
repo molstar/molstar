@@ -378,9 +378,6 @@ function layerTarget(
   if (live?.per)
     return { structures: live.structures!, target: live.target, per: live.per, ...(scope ? { scope } : {}) };
   const target = live?.target ?? read;
-  if ('bundle' in target.select) {
-    throw codedError('struct.layer.bad-target', 'A layer holds a query, never atoms: write an element-level query');
-  }
   if ('node' in target.select) {
     const node = scene.get(target.select.node);
     const structures = structuresOf(scene, target);

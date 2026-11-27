@@ -484,11 +484,6 @@ export const LookCodes = {
     message: 'A {kind} layer value is {what}',
     when: 'a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)',
   },
-  'struct.layer.bad-target': {
-    class: 'invalid',
-    message: 'A layer holds a query, never atoms',
-    when: "a layer over a bundle left unwritten (`asQuery` writes a target's bundles as queries first; a layer re-resolves on a change)",
-  },
   'struct.layer.not-found': {
     class: 'not-found',
     message: 'No style layer "{ref}"',

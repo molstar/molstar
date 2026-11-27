@@ -77,7 +77,7 @@ describe('a layer of the live selection', () => {
     ).toBe('Colored 1 structure');
   });
 
-  it('EC-274: scattered atoms past maxRanges color (their atoms as an expression), never bad-target', async () => {
+  it('EC-274: scattered atoms past maxRanges color (their atoms as an expression), never refused', async () => {
     const one = await load1cbs(p.engine);
     await p.settle();
     for (const a of ['A:1.CA', 'A:5.CA', 'A:9.CA']) await p.run('selection.add', { target: a, granularity: 'element' });
