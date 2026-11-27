@@ -140,7 +140,7 @@ describe('node selectors (F-TREE-2)', () => {
       ['state.set-collapsed', 'ref'],
     ] as const) {
       expect(field(id, name)).toMatchObject({ label: 'Node' });
-      expect(field(id, name).description).toMatch(/selector that matches one node/);
+      expect(field(id, name).description).toMatch(/selector of one node/);
     }
     for (const [id, name] of [
       ['state.apply', 'parent'],
@@ -446,6 +446,17 @@ describe('state.* commands (F-TREE-1)', () => {
       expect(r).toMatchObject({ ok: false, code: 'invalid', field, detail: { code: 'struct.state.bad-params' } });
     };
     const flakyArgs = { parent: 'root', transformer: 'ms-plugin.struct-test-flaky' };
+    // before the lazy part loads the run refuses them itself (failed); once loaded, the check (invalid)
+    const cold = stateCommands({
+      engine: p.engine,
+      models: p.models,
+      config: { scene: { visibilityUndoable: true } },
+    } as never).find((c) => c.id === 'state.apply')!;
+    expect(cold.check?.({ ...flakyArgs, params: { n: 'two' } }, {} as never)).toBeUndefined();
+    await expect(
+      cold.run({ ...flakyArgs, params: { n: 'two' } }, {} as never, new AbortController().signal, {}),
+    ).rejects.toMatchObject({ code: 'struct.state.bad-params' });
+    await get(one.structure);
     await bad('state.apply', { ...flakyArgs, params: { n: 'two' } }, 'params.n');
     await bad('state.apply', { ...flakyArgs, params: { nope: 1 } }, 'params.nope');
     await bad('state.apply', { ...flakyArgs, params: { nested: { depth: 'x' } } }, 'params.nested.depth');

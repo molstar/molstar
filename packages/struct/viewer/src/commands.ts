@@ -126,7 +126,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       safe: true,
       icon: 'list-tree',
-      alias: ['cells', 'raw state', 'transforms', 'state actions'],
+      alias: ['cells', 'state actions'],
       // the page is the viewer's when the plugin has the state tree (viewer › State tree)
       when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree page'),
       async run(args) {

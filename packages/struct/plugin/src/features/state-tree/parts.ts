@@ -98,6 +98,25 @@ export function stateParts(h: StatePartsHost) {
 
   return {
     actionsOf,
+    /**
+     * `params` checked against the definition the run would use (EC-246): `invalid` before anything runs; a node,
+     * transformer or action that is not there is the run's to say.
+     */
+    paramsProblem(kind: 'transformer' | 'action', where: string, id: string, params: object | undefined) {
+      if (!params) return undefined;
+      let definition: PD.Params;
+      try {
+        const at = h.parentOf(where);
+        definition =
+          kind === 'transformer'
+            ? paramsUnder(findTransformer(id), at)
+            : ((findAction(at, id).definition.params?.(cellOf(engine, at).obj!, engine) as PD.Params) ?? {});
+      } catch {
+        return undefined;
+      }
+      const problem = checkArgs(definition, params, 'params.');
+      return problem ? { message: problem.message, field: problem.field, code: 'struct.state.bad-params' } : undefined;
+    },
     /** What applies under `parent`; the actions only for an origin that may run them. */
     applicable(parent: Ref, actions: boolean) {
       return {

@@ -12,11 +12,10 @@
 // What the page needs besides: what can be put under a node (`state.applicable`), a form's definition and values
 // (`state.read-params`), a node's fold (`state.set-collapsed`, the cell's `cell:collapsed`, no step).
 
-import { StateObject, StateTransform, StateTransformer } from '@molstar/core/state';
+import { StateTransform } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand, StructRunOptions } from '../../commands/types.js';
-import { checkArgs } from '@molstar/ui/commands/validate';
 import {
   Changed,
   cellOf,
@@ -103,18 +102,9 @@ function withPath(params: unknown, path: string[], value: unknown): unknown {
  * selector, a parent by those or `root`. Their descriptions say so where a form or the command menu shows them.
  */
 const NodeField = {
-  one: () =>
-    PD.Text('', {
-      label: 'Node',
-      description: 'A ref, or a selector that matches one node (`structure > representation[label*=cartoon]`)',
-    }),
-  many: () =>
-    PD.Text('', {
-      label: 'Nodes',
-      description: 'A selector: every node it matches (`representation:hidden`, `#ref`, a list by `,`)',
-    }),
-  parent: (value = '') =>
-    PD.Text(value, { label: 'Parent', description: '`root`, a ref, or a selector that matches one node' }),
+  one: () => PD.Text('', { label: 'Node', description: 'A ref, or a selector of one node' }),
+  many: () => PD.Text('', { label: 'Nodes', description: 'A selector: every node it matches' }),
+  parent: (value = '') => PD.Text(value, { label: 'Parent', description: '`root`, a ref, or a selector of one node' }),
 };
 
 /** `load`: the lazy part's import (a test's may fail). */
@@ -155,11 +145,13 @@ export function stateCommands(
    * is not kept, so the next run tries again.
    */
   let loading: Promise<StateParts> | undefined;
+  /** The part once loaded: `check` reads its definitions (before, the run checks the params itself). */
+  let ready: StateParts | undefined;
   const parts = () =>
     (loading ??= load().then(
       (m) => {
         m.addV5Actions(engine);
-        return m.stateParts({ engine, model, parentOf });
+        return (ready = m.stateParts({ engine, model, parentOf }));
       },
       (e) => {
         loading = undefined;
@@ -180,19 +172,6 @@ export function stateCommands(
     const origin = options?.scope?.origin ?? options?.origin;
     const code = 'struct.data.origin-refused';
     throw codedError(code, codeMessage(code, { origin }), undefined, undefined, { origin });
-  };
-
-  /** Params checked against a definition the run would use (EC-246): `invalid` before anything runs, when it is known. */
-  const paramsProblem = (params: object | undefined, definition: () => PD.Params | undefined) => {
-    if (!params) return undefined;
-    let def: PD.Params | undefined;
-    try {
-      def = definition();
-    } catch {
-      return undefined; // the run says what is wrong (no such node, transformer or action)
-    }
-    const problem = def ? checkArgs(def, params, 'params.') : undefined;
-    return problem ? { message: problem.message, field: problem.field, code: 'struct.state.bad-params' } : undefined;
   };
 
   const get: StructCommand<{ ref?: string }, StateNodeInfo | { nodes: readonly StateNode[]; failed: number }> = {
@@ -307,12 +286,8 @@ export function stateCommands(
     reshapesScene: true,
     params: () => ({ parent: NodeField.parent(), transformer: PD.Text(''), params: optional(PD.Value<object>({})) }),
     check(input) {
-      const args = input as { parent: string; transformer: string; params?: object };
-      return paramsProblem(args.params, () => {
-        const t = StateTransformer.getAll().find((x) => x.id === args.transformer);
-        const obj = state().cells.get(parentOf(args.parent))?.obj;
-        return t?.definition.params?.(obj as StateObject, engine) as PD.Params | undefined;
-      });
+      const a = input as { parent: string; transformer: string; params?: object };
+      return ready?.paramsProblem('transformer', a.parent, a.transformer, a.params);
     },
     async run(args) {
       const parent = parentOf(args.parent);
@@ -344,16 +319,8 @@ export function stateCommands(
     reshapesScene: true,
     params: () => ({ ref: NodeField.parent(), action: PD.Text(''), params: optional(PD.Value<object>({})) }),
     check(input) {
-      const args = input as { ref: string; action: string; params?: object };
-      return paramsProblem(args.params, () => {
-        const cell = state().cells.get(parentOf(args.ref));
-        const action = cell?.obj
-          ? state()
-              .actions.fromCell(cell, engine)
-              .find((a) => a.definition.display.name === args.action || a.id === args.action)
-          : undefined;
-        return action?.definition.params?.(cell!.obj!, engine) as PD.Params | undefined;
-      });
+      const a = input as { ref: string; action: string; params?: object };
+      return ready?.paramsProblem('action', a.ref, a.action, a.params);
     },
     async run(args, _ctx, _signal, options) {
       refuseActions(options);
