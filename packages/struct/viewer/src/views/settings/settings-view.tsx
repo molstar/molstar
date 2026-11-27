@@ -35,31 +35,38 @@ function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormG
   const search = model.groupSearch(group);
   const hidden = derive(search, (s) => !!s && !s.any);
   const searching = derive(model.query, (q) => q.trim().length > 0);
-  const form = <ParamsForm form={group.form} search={search} />;
-  const note =
+  // the device's note in either form (one row or a section); the branch follows the rows a `hideIf` shows or hides
+  const note = () =>
     group.area === 'device' ? (
       <p class="msui-muted msui-block" data-settings-note="">
         This device: neither undone nor saved in a session.
       </p>
     ) : null;
-  // one row: no heading over it, the row's own label names it
-  if (shownRows(group.form.params, group.form.values.value as Record<string, unknown>) <= 1)
-    return (
-      <div hidden={hidden} data-settings-group={group.id}>
-        {form}
-      </div>
-    );
+  const single = derive(group.form.values, (v) => shownRows(group.form.params, v as Record<string, unknown>) <= 1);
   const o = opened(props.first, searching);
   return (
     <div hidden={hidden} data-settings-group={group.id}>
-      <Expandable title={group.title} open={o.open} onToggle={o.onToggle}>
-        {() => (
-          <ViewStack>
-            {note}
-            {form}
-          </ViewStack>
+      {/* one row: no heading over it, the row's own label names it (styles §8.4) */}
+      <Show
+        when={single}
+        fallback={() => (
+          <Expandable title={group.title} open={o.open} onToggle={o.onToggle}>
+            {() => (
+              <ViewStack>
+                {note()}
+                <ParamsForm form={group.form} search={search} />
+              </ViewStack>
+            )}
+          </Expandable>
         )}
-      </Expandable>
+      >
+        {() => (
+          <>
+            {note()}
+            <ParamsForm form={group.form} search={search} />
+          </>
+        )}
+      </Show>
     </div>
   );
 }
