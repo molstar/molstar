@@ -66,6 +66,8 @@ export function surveyStructure(structure: Structure): StructureSurvey {
   const leaves = new Map<string, EntityLeaf>();
   /** A branched entity's saccharides, for its name when it has no description. */
   const composition = new Map<string, Map<string, number> | null>();
+  /** The instance (model, chain, operator) a branched entity's composition is counted in: one, not every copy. */
+  const counted = new Map<string, string>();
 
   for (const unit of structure.units) {
     const model = unit.model;
@@ -141,7 +143,9 @@ export function surveyStructure(structure: Structure): StructureSurvey {
         if (leaves.has(id)) continue;
         const component = sugars ? (sugars.get(name) ?? UnknownSaccharideComponent) : undefined;
         const names = composition.get(entityId);
-        if (names && component) {
+        const instance = `${model.id}|${chainKey}`;
+        if (names && component && !counted.has(entityId)) counted.set(entityId, instance);
+        if (names && component && counted.get(entityId) === instance) {
           // the composition reads cleanly only when every residue is a known saccharide
           if (component === UnknownSaccharideComponent) composition.set(entityId, null);
           else names.set(component.abbr, (names.get(component.abbr) ?? 0) + 1);

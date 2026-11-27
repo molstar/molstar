@@ -165,3 +165,17 @@ describe('an Entities row as a target', () => {
     expect(rows.map((n) => n.visible)).toEqual([false, true]);
   });
 });
+
+describe("a branched entity's composition", () => {
+  it('counts one instance: two copies of the glycan still read Man3GlcNAc2', async () => {
+    const engine = p.engine;
+    const data = await engine.builders.data.rawData({ data: entitiesCif({ glycanCopy: true }), label: 'two glycans' });
+    const trajectory = await engine.builders.structure.parseTrajectory(data, 'mmcif');
+    const model = await engine.builders.structure.createModel(trajectory);
+    const structure = await engine.builders.structure.createStructure(model);
+    await p.settle();
+    const { list, leaves } = await entities(structure.ref);
+    expect(list.map((e) => e.label)).toContain('Man3GlcNAc2');
+    expect(leaves.get('Man3GlcNAc2')!).toHaveLength(10);
+  });
+});

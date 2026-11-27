@@ -1310,10 +1310,11 @@ the selection's structures (`connectCurrent`).
   branched entity's `residue` rows, one per instance (`…/<auth_seq_id><ins>`, v5's `HEM 508 | B [auth A]`). Why (the
   author): a ligand's chain told nothing, its residues are what one picks; a unit may hold several chains (the engine
   joins waters), so the pass walks chains, not units. A branched entity without a description is named by its
-  saccharides (`Man3GlcNAc2`, the most first) when each is a known one; each saccharide row carries its SNFG symbol
-  (`saccharide`: the shape and colors from the engine's carbohydrate constants by its model's component map, a divided
-  shape's second half the engine's secondary color, an unknown saccharide SNFG's flat hexagon; its name
-  `β-D-mannose (MAN)` from the chemical component). An Entities row is a node a target names (`@<row id>`, Targets).
+  saccharides (`Man3GlcNAc2`, the most first; one instance counted, never its copies or an assembly's) when each is a
+  known one; each saccharide row carries its SNFG symbol (`saccharide`: the shape and colors from the engine's
+  carbohydrate constants by its model's component map, a divided shape's second half the engine's secondary color, an
+  unknown saccharide SNFG's flat hexagon; its name `β-D-mannose (MAN)` from the chemical component). An Entities row is
+  a node a target names (`@<row id>`, Targets).
 - The model's pending lazy work is a settle source (`derived`).
 
 ### Components

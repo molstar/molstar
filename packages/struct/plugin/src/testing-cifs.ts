@@ -10,8 +10,9 @@
  * A 1TQN-like mmCIF (plugin › Testing): a protein (chain A, label and author numbers apart), two HEM copies whose
  * label and author chains differ (`B [auth A]`, `F [auth B]`), waters in two chains, and two glycans: one without a
  * description (NAG, NAG, BMA, MAN, MAN: `Man3GlcNAc2`), one described with a xylose and an unknown saccharide.
+ * `glycanCopy`: a second instance of the undescribed glycan (chain H, author C).
  */
-export function entitiesCif(): string {
+export function entitiesCif(o: { glycanCopy?: boolean } = {}): string {
   const entities = [
     "1 polymer 'Cytochrome P450 3A4'",
     "2 non-polymer 'PROTOPORPHYRIN IX CONTAINING FE'",
@@ -37,6 +38,10 @@ export function entitiesCif(): string {
     ['XYS', 'E', 5, '.', 'A', 801],
     ['ZZZ', 'E', 5, '.', 'A', 802],
   ];
+  if (o.glycanCopy) {
+    for (const [i, comp] of ['NAG', 'NAG', 'BMA', 'MAN', 'MAN'].entries())
+      residues.push([comp, 'H', 4, '.', 'C', 711 + i]);
+  }
   const lines = [
     'data_ENTITIES',
     '_entry.id ENTITIES',
