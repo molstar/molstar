@@ -786,6 +786,9 @@ had passed.
 `apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `DefaultStructPluginSpec()`; `appPorts`:
 `domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec, embedded by `?embedded=1`
 only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?pdb=` ids),
-`index.ts` the page (`window.molstar`). The app holds no feature: what it does, a host does with the same calls.
-Measured at its first build: the start (entry and its static chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own
-share 19.8 kB minified.
+`index.ts` the page (`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest:
+`build/struct-viewer.js`, one ES module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page
+imports it and calls `composeApp(element, search)`; its smoke page `smoke/browser/struct/`,
+`node smoke/run.mjs struct`). The app holds no feature: what it does, a host does with the same calls. Measured at its
+first build: the start (entry and its static chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own share 19.8 kB
+minified.
