@@ -15,7 +15,7 @@ import type { VirtualListHandle } from '../components/virtual-list/virtual-list.
 import { effect, For, frames, on, setAttr, Show } from '../dom/index.js';
 import { ViewEmpty, ViewRow, ViewToolbar } from '../shell/view-frame.js';
 import { classes } from './_generated/log-view.module.css.js';
-import { isLogAll, LogAll, type LogEntry, type LogKind, type LogModel } from './log-model.js';
+import { isLogAll, type LogAction, LogAll, type LogEntry, type LogKind, type LogModel } from './log-model.js';
 
 /** An entry's kind as an icon (the log's rows, the status line's message). */
 export const LogKindIcons: Readonly<Record<LogKind, IconName>> = {
@@ -51,8 +51,11 @@ export interface LogViewLabels {
   readonly list: string;
   readonly empty: string;
   readonly noMatch: string;
-  /** An entry's description: its detail, its source, its time (the time format and separators are the app's). */
+  /** An entry's description: its detail, its code, its source, its time (the time format and separators are the app's). */
   readonly description: (entry: LogEntry) => string;
+  /** A repeated entry's count (log §3), and its tooltip. */
+  readonly count: (count: number) => string;
+  readonly countTip: (count: number) => string;
 }
 
 export const DefaultLogViewLabels: LogViewLabels = {
@@ -75,12 +78,9 @@ export const DefaultLogViewLabels: LogViewLabels = {
   list: 'Log',
   empty: 'Nothing is logged yet.',
   noMatch: 'Nothing matches the filter.',
-  description: (e) => {
-    const at = logTime.format(e.time);
-    if (e.detail && e.source) return `${e.detail} · ${e.source} · ${at}`;
-    if (e.detail || e.source) return `${e.detail ?? e.source} · ${at}`;
-    return at;
-  },
+  description: (e) => [e.detail, e.code, e.source, logTime.format(e.time)].filter((x) => !!x).join(' · '),
+  count: (n) => `×${n}`,
+  countTip: (n) => `Written ${n} times`,
 };
 
 interface SourceChoice {
@@ -96,6 +96,8 @@ export interface LogViewProps {
   /** A source's icon in the filters (a tag when absent). */
   sourceIcons?: Readonly<Record<string, IconName>>;
   labels?: Partial<LogViewLabels>;
+  /** An entry's action was pressed ("Retry": the app runs its command); without it no action shows. */
+  onAction?(action: LogAction, entry: LogEntry): void;
   class?: string;
 }
 
@@ -220,24 +222,58 @@ export function LogView(props: LogViewProps) {
           // At the end once laid out: the newest entry shows first.
           toEnd.request();
         }}
-        slot={() => logRow(l.description)}
+        slot={() => logRow(l, props.onAction)}
       />
     </div>
   );
 }
 
-/** A recycled row of the log: made once, shown one entry, then another as the list scrolls or grows. */
-function logRow(describe: (entry: LogEntry) => string): VirtualSlot<LogEntry> {
+/**
+ * A recycled row of the log: made once, shown one entry, then another as the list scrolls or grows. What trails, a
+ * repeated entry's count and its action, is made once and hidden when the entry has none.
+ */
+function logRow(l: LogViewLabels, onAction: LogViewProps['onAction']): VirtualSlot<LogEntry> {
   const label = new State('');
   const description = new State('');
+  const countText = document.createTextNode('');
+  const count = (<span class={classes.count} hidden />) as HTMLElement;
+  count.append(countText);
+  const actionText = document.createTextNode('');
+  let shown: LogEntry | undefined;
+  const action = onAction
+    ? ((
+        <Button
+          variant="ghost"
+          size="xs"
+          rowState
+          onClick={() => {
+            if (shown?.action) onAction(shown.action, shown);
+          }}
+        >
+          {actionText}
+        </Button>
+      ) as HTMLElement)
+    : undefined;
+  if (action) action.hidden = true;
   // An icon per kind, made the first time this row shows that kind.
   const icons = new Map<LogKind, SVGSVGElement>();
   let icon = Icon({ name: LogKindIcons.info, class: classes.kind });
   icons.set('info', icon);
   const el = (
-    <ViewRow class={classes.row} icon={icon} label={label} description={description} data-kind="info" />
+    <ViewRow
+      class={classes.row}
+      icon={icon}
+      label={label}
+      description={description}
+      data-kind="info"
+      trailing={
+        <>
+          {count}
+          {action ?? null}
+        </>
+      }
+    />
   ) as HTMLElement;
-  let shown: LogEntry | undefined;
   return {
     el,
     show(e) {
@@ -251,7 +287,17 @@ function logRow(describe: (entry: LogEntry) => string): VirtualSlot<LogEntry> {
         icon = next;
       }
       label.set(e.text);
-      description.set(describe(e));
+      description.set(l.description(e));
+      const n = e.count ?? 1;
+      setAttr(count, 'hidden', n < 2);
+      if (n > 1) {
+        countText.data = l.count(n);
+        setAttr(count, 'data-tip', l.countTip(n));
+      }
+      if (action) {
+        setAttr(action, 'hidden', !e.action);
+        actionText.data = e.action?.label ?? '';
+      }
     },
   };
 }

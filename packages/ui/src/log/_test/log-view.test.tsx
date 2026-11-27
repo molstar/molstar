@@ -157,6 +157,37 @@ describe('LogView', () => {
     expect(texts(el)).toHaveLength(4);
   });
 
+  it('shows an entry’s code, a repeat’s count and its action, which the app runs (log §3)', () => {
+    const log = new LogModel();
+    const ran: string[] = [];
+    const el = document.createElement('div');
+    document.body.append(el);
+    render(() => <LogView log={log} onAction={(a, e) => ran.push(`${a.command} ${e.text}`)} />, el);
+    const e = log.write({
+      text: 'Could not load 1XYZ',
+      kind: 'error',
+      code: 'struct.data.not-found',
+      detail: 'Check the id.',
+      action: { label: 'Retry', command: 'data.load-entry' },
+    });
+    log.write({ text: 'plain' });
+    log.flush();
+    log.repeat(e.id);
+    log.repeat(e.id);
+    log.flush();
+    tick();
+    const [failed, plain] = shownInOrder(el, '[data-kind]');
+    expect(failed.textContent).toContain('Check the id. · struct.data.not-found');
+    expect(failed.textContent).toContain('×3');
+    const retry = [...failed.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!;
+    expect(retry.hidden).toBe(false);
+    retry.click();
+    expect(ran).toEqual(['data.load-entry Could not load 1XYZ']);
+    // none of it on a plain entry
+    expect(plain.textContent).not.toContain('×');
+    expect([...plain.querySelectorAll('button')].every((b) => b.hidden)).toBe(true);
+  });
+
   it('says when nothing is logged yet', () => {
     const { el } = mount(new LogModel());
     flush();

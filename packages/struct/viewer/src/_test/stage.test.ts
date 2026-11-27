@@ -9,7 +9,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { State, Subject } from '@molstar/core/reactive';
 import { domView, flush } from '@molstar/ui/dom';
-import { findView } from '@molstar/ui/shell/layout';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
@@ -78,10 +77,19 @@ describe('the stage and its chrome', () => {
     await run('view.open', { view: 'scene' });
     expect(status.current.value).toMatchObject({ kind: 'error' });
     await run('data.load-url', { url: 'fixture:missing.cif' });
-    // Show opens the Log (History's tab until the Log lands)
+    // the failure is the runner's log entry, once (the status line does not write it again)
+    plugin.models.log.flush();
+    const failures = plugin.models.log.entries.value.filter((e) => e.code === 'struct.data.load-failed');
+    expect(failures.map((e) => [e.kind, e.source])).toEqual([
+      ['error', 'data'],
+      ['error', 'data'],
+    ]);
+    // Show opens the Log, at its problems
     status.current.value!.actions![1].run();
     await microtasks();
-    expect(findView(m.viewer.shell.layout.value, 'core.tab.history')?.group.active).toBe('core.tab.history');
+    expect(m.viewer.shell.card.value?.ref).toBe('core.card.log');
+    expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
+    plugin.models.log.setFilter({});
     // a task past the wait, with Cancel aborting its signal
     let aborted = false;
     const work = plugin.runTask('Long work', ({ signal }) => {

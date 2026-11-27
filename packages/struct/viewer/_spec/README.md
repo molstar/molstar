@@ -115,10 +115,12 @@ plugin's to add.
   chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status scope comes with split
   stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
-  (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log), a refusal (a warning), a cancelled run
-  ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Running root tasks
-  past `config.reporting.tasks.showAfterMs`, with progress and Cancel (`plugin.models.tasks.cancel`). The busy overlay
-  (F-SHELL-12): the export's tiles, its Cancel the running root task's, following the task list.
+  (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
+  cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Its
+  messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
+  cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
+  tasks past `config.reporting.tasks.showAfterMs`, with progress and Cancel (`plugin.models.tasks.cancel`). The busy
+  overlay (F-SHELL-12): the export's tiles, its Cancel the running root task's, following the task list.
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
@@ -684,7 +686,12 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   file, a link, a script, you), what it changed (the step's `target`) and its time; undone steps muted after the
   position with Redo to; the unsafe ones' reason ("Too old to undo") and the large-scene note once checkpoints are off.
   Every control is a command (`history.undo`, `history.redo`, `history.go { step }`, Start `step: 0`), so the status
-  line says each result. Empty: "Nothing has happened yet.".
+  line says each result. Empty: "Nothing has happened yet.". Its header's Log button opens the Log.
+- **The Log** (`core.card.log`, a card in the panel's place, Back to where it was opened): ui's `LogView` over
+  `plugin.models.log` (ui log §3): every message with its detail and code, the filters (All, Info, Success, Warnings,
+  Errors; Messages and a source each), a text filter, a repeat one entry with its count (the plugin's merge), an entry's
+  action run as its command. Opened from History's header, the status line's message and a failure's Show (at its
+  problems: `LogProblems`).
 
 ## Ports
 

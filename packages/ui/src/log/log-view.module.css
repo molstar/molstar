@@ -57,3 +57,11 @@
 .kind {
   color: var(--msui-text-subtle);
 }
+
+/* A repeated entry's count (log §3): a quiet badge before its action. */
+.count {
+  flex: none;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  font-variant-numeric: tabular-nums;
+}

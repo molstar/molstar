@@ -15,6 +15,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
+import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
@@ -145,7 +146,11 @@ export async function createStructViewer(
     const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
       (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person', ...options });
     const bridge = statusBridge(plugin, {
-      showLog: () => void run('view.open', { view: 'core.tab.history' }),
+      // a failure's Show: the Log at its problems
+      showLog: () => {
+        plugin.models.log.setFilter(LogProblems);
+        void run('view.open', { view: 'core.card.log' });
+      },
       ...(options.timers ? { timers: options.timers } : {}),
     });
     undo.push(() => bridge.dispose());
@@ -333,7 +338,7 @@ export async function createStructViewer(
         top={m.top}
         pane={m.pane}
         splash={spec.splash !== false}
-        openLog={() => void run('view.open', { view: 'core.tab.history' })}
+        openLog={() => void run('view.open', { view: 'core.card.log' })}
         canvasRef={(el) => {
           canvasEl = el;
           chrome.attach(el);

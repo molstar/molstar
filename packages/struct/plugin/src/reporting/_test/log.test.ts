@@ -24,7 +24,7 @@ function log(options: Partial<ConstructorParameters<typeof StructLog>[0]> = {}) 
 }
 
 describe('the log (plugin › Reporting › Log)', () => {
-  it('an entry keeps its code, context and action beside ui’s entry', () => {
+  it('an entry keeps its code, context and action in ui’s entry (plugin.models.log shows them)', () => {
     const l = log();
     l.write({
       text: 'Could not read',
@@ -34,10 +34,11 @@ describe('the log (plugin › Reporting › Log)', () => {
       action: { label: 'Retry', command: 'test.add' },
     });
     l.model.flush();
-    expect(l.model.entries.value[0]).toMatchObject({ text: 'Could not read', kind: 'error' });
-    expect(l.entries.value[0]).toMatchObject({
+    expect(l.entries.value[0]).toBe(l.model.entries.value[0]);
+    expect(l.model.entries.value[0]).toMatchObject({
+      text: 'Could not read',
+      kind: 'error',
       code: 'struct.test.read',
-      count: 1,
       context: { command: 'test.add', run: 1 },
       action: { label: 'Retry', command: 'test.add' },
     });
@@ -52,7 +53,8 @@ describe('the log (plugin › Reporting › Log)', () => {
     l.endRun(7);
     l.write({ text: 'Skipped', kind: 'warning', code: 'struct.test.skip', context: { run: 7 } });
     l.write({ text: 'Skipped', kind: 'warning', code: 'struct.test.skip', context: { run: 8 } });
-    expect(l.entries.value.map((e) => e.count)).toEqual([3, 1, 1]);
+    // once: no count
+    expect(l.entries.value.map((e) => e.count)).toEqual([3, undefined, undefined]);
   });
 
   it('`mergeRepeats: off` keeps every entry; debug entries only with `debug`', () => {

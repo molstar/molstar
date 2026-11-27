@@ -9,6 +9,7 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'count': 'msui-log-log-view-count',
   'entries': 'msui-log-log-view-entries',
   'filters': 'msui-log-log-view-filters',
   'kind': 'msui-log-log-view-kind',
@@ -67,6 +68,13 @@ defineStyles('log/log-view.module.css', `@layer msui.components {
 
 .msui-log-log-view-kind {
   color: var(--msui-text-subtle);
+}
+
+.msui-log-log-view-count {
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  font-variant-numeric: tabular-nums;
+  flex: none;
 }
 }
 `);

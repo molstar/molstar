@@ -41,6 +41,11 @@ export interface StatusPostOptions {
   readonly scope?: string;
   /** What it offers to do (status §1: Retry, Show): buttons after its text; a run dismisses it unless it posts again. */
   readonly actions?: readonly StatusAction[];
+  /**
+   * Written into the log (default true); false: shown and said only (status §1: already in the log, written by what
+   * failed, or a cancel, which logs nothing).
+   */
+  readonly log?: boolean;
 }
 
 export interface StatusTask {
@@ -101,6 +106,8 @@ export class StatusModel extends ReactiveModel {
   readonly #put = new Set<string>();
   readonly #chips = new State<readonly StatusChip[]>([]);
   #fade: unknown;
+  /** The ids of messages not logged: below zero, apart from the log's. */
+  #unlogged = 0;
 
   constructor(options: StatusModelOptions = {}) {
     super();
@@ -154,7 +161,17 @@ export class StatusModel extends ReactiveModel {
    * what it offers (status §1), each run dismissing it unless the run posts again.
    */
   post(text: string, kind: StatusKind = 'info', options: StatusPostOptions = {}): StatusMessage {
-    const entry = this.log.write({ text, kind, detail: options.detail }) as StatusMessage;
+    const entry = (
+      options.log === false
+        ? {
+            id: --this.#unlogged,
+            kind,
+            text,
+            time: Date.now(),
+            ...(options.detail ? { detail: options.detail } : {}),
+          }
+        : this.log.write({ text, kind, detail: options.detail })
+    ) as StatusMessage;
     const actions = options.actions?.length
       ? options.actions.map(
           (a): StatusAction => ({

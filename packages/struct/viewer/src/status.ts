@@ -39,7 +39,9 @@ export function statusBridge(
     setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
     clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
   };
-  const status = new StatusModel({ timers });
+  // its messages go into the plugin's one log (reporting: one log), as Messages (no source); a run's failure is the
+  // runner's entry already (plugin › Reporting › Log), and a cancel logs nothing
+  const status = new StatusModel({ timers, log: plugin.models.log });
   const run = (id: string, args: object = {}) =>
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
@@ -78,7 +80,7 @@ export function statusBridge(
     }
     if (r.code === 'aborted') {
       // said, not logged: nothing happened
-      status.post(`Cancelled ${title.toLowerCase()} · nothing changed`, 'info');
+      status.post(`Cancelled ${title.toLowerCase()} · nothing changed`, 'info', { log: false });
       return;
     }
     const actions = [
@@ -88,6 +90,8 @@ export function statusBridge(
     status.post(r.message, r.code === 'blocked' ? 'warning' : 'error', {
       ...(r.hint ? { detail: r.hint } : {}),
       actions,
+      // a run that threw is logged by the runner with its code and source; a refusal before it ran is not
+      ...(r.code === 'failed' ? { log: false } : {}),
     });
   });
 

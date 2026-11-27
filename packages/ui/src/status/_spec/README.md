@@ -14,9 +14,10 @@ right); the views are standalone.
 - **DOM-free** (a `ReactiveModel`): its fade's timer is injected (`timers`, the globals by default), so Node tests and a
   headless host run it; `retire()` clears it.
 - **Messages**: `post(text, kind, { detail })` shows a message (`current`), says it (`spoken`) and writes it into its
-  log (`log`, a `LogModel`, given or its own: no source, so the log's Messages source shows them). It fades after
-  `fadeMs` (4000); **an error never fades** (it stays until `dismiss`). A newer message restarts the fade; a stale fade
-  never hides a newer message (`dismiss(id)`).
+  log (`log`, a `LogModel`, given or its own: no source, so the log's Messages source shows them); `log: false` shows
+  and says it only (what failed wrote it already, a cancel logs nothing), its id below zero. It fades after `fadeMs`
+  (4000); **an error never fades** (it stays until `dismiss`). A newer message restarts the fade; a stale fade never
+  hides a newer message (`dismiss(id)`).
 - **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
   (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still

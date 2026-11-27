@@ -9,6 +9,7 @@
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { StructViewer } from '../index.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -17,11 +18,14 @@ import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 let plugin: StructPlugin;
 let el: HTMLElement;
 let close: () => Promise<void>;
+let viewer: StructViewer;
 const ran: string[] = [];
+const opened: string[] = [];
 beforeAll(async () => {
   plugin = await defaultPlugin();
-  ({ el, close } = await mountViewer(plugin));
+  ({ el, close, viewer } = await mountViewer(plugin));
   plugin.on('command', (e) => {
+    if (e.id === 'view.open') opened.push((e.args as { view: string }).view);
     if (e.id.startsWith('history.'))
       ran.push(`${e.id}${'step' in (e.args as object) ? ` ${(e.args as { step: number }).step}` : ''}`);
   });
@@ -127,5 +131,55 @@ describe('History (viewer › History and Log)', () => {
       `history.go ${first.id}`,
       'history.go 0',
     ]);
+  });
+
+  it('the Log from History’s header: every message with its detail and code, a repeat as one entry with its count', async () => {
+    await openTab();
+    button(panel(), 'Show the log: every message, warning and error')!.click();
+    await quiet();
+    await loadHistoryPanels();
+    await quiet();
+    const log = el.querySelector<HTMLElement>('[data-log-panel]')!;
+    expect(log).toBeTruthy();
+    const w = plugin.models.log.write({
+      text: 'Skipped 3 residues',
+      kind: 'warning',
+      source: 'data',
+      code: 'struct.test.skip',
+      detail: 'They have no coordinates.',
+      action: { label: 'Show', command: 'view.open', params: { view: 'core.tab.scene' } },
+    });
+    plugin.models.log.repeat(w.id);
+    plugin.models.log.flush();
+    await quiet();
+    const row = shown('[data-log-panel] [data-kind]').find((r) => r.textContent?.includes('Skipped 3 residues'))!;
+    expect(row.textContent).toContain('They have no coordinates. · struct.test.skip · data');
+    expect(row.textContent).toContain('×2');
+    // the filters: All, the kinds, Messages and a source each, and the text filter
+    for (const name of ['All', 'Info', 'Success', 'Warnings', 'Errors', 'Messages', 'data'])
+      expect(button(log, name), name).toBeTruthy();
+    expect(log.querySelector('input[aria-label="Filter the log"]')).toBeTruthy();
+    expect(opened.at(-1)).toBe('core.card.log');
+    // its action is a command
+    [...row.querySelectorAll('button')].find((b) => b.textContent === 'Show')!.click();
+    await quiet();
+    expect(opened.at(-1)).toBe('core.tab.scene');
+  });
+
+  it('the status line’s failure opens the Log at its problems (Show), the failure logged once', async () => {
+    const before = plugin.models.log.entries.value.length;
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    await quiet();
+    plugin.models.log.flush();
+    const added = plugin.models.log.entries.value.slice(before).filter((e) => e.kind === 'error');
+    expect(added.map((e) => e.code)).toContain('struct.data.load-failed');
+    expect(added.filter((e) => e.code === 'struct.data.load-failed')).toHaveLength(1);
+    plugin.models.log.setFilter({});
+    const show = viewer.status.current.value?.actions?.find((a) => a.label === 'Show');
+    show!.run();
+    await quiet();
+    expect(opened.at(-1)).toBe('core.card.log');
+    expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
+    plugin.models.log.setFilter({});
   });
 });

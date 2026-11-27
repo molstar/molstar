@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// History's part view (viewer › History and Log): the panel is a chunk loaded at its first open, mounted into the
-// tab's host once loaded; closed before then, nothing is mounted.
+// History's and the Log's part views (viewer › History and Log): one chunk loaded at the first open of either, mounted
+// into the part's host once loaded; closed before then, nothing is mounted.
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { StructViewContext } from '../../spec.js';
@@ -31,3 +31,6 @@ function lazy(pick: (m: Awaited<ReturnType<typeof loadHistoryPanels>>) => ViewRe
 
 /** History: the running tasks, then the steps (`core.tab.history`). */
 export const HistoryTabView: ViewRenderer<StructViewContext> = lazy((m) => m.HistoryPanel);
+
+/** The Log: a card of its own, opened from History's header and from the status line (`core.card.log`). */
+export const LogCardView: ViewRenderer<StructViewContext> = lazy((m) => m.LogPanel);

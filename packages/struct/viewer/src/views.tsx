@@ -21,7 +21,7 @@ import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Granularity } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
-import { HistoryTabView } from './views/history/history-tab.js';
+import { HistoryTabView, LogCardView } from './views/history/history-tab.js';
 import { HomeView } from './views/home/home-view.js';
 import { ExportView } from './views/export/export-view.js';
 import { SettingsView } from './views/settings/settings-tab.js';
@@ -150,6 +150,14 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Canvas settings',
       icon: 'sliders-horizontal',
       view: CanvasCardView,
+    },
+    // the Log (viewer › History and Log): opened from History's header and the status line, at its problems
+    {
+      place: 'card',
+      id: 'core.card.log',
+      label: 'Log',
+      icon: 'scroll-text',
+      view: LogCardView,
     },
     // the toolbar's pill, minimal (the author, 2026-11-26): Interact | Select (the level beside it) · Reset camera ·
     // More: Spin, Measure, Expand, Canvas settings, Export, and the rest (viewer › Stage)

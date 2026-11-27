@@ -6,13 +6,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// History (viewer › History and Log): `@molstar/ui`'s `HistoryView` over `plugin.models.history`, its every control a
-// command (`history.undo`, `history.redo`, `history.go { step }`, Start `step: 0`), so a key, the command menu, an
-// agent and the panel do the same and the status line says each result.
+// History and the Log (viewer › History and Log): `@molstar/ui`'s `HistoryView` over `plugin.models.history`, its every
+// control a command (`history.undo`, `history.redo`, `history.go { step }`, Start `step: 0`), so a key, the command
+// menu, an agent and the panel do the same and the status line says each result; its header opens the Log, ui's
+// `LogView` over `plugin.models.log` (an entry's action runs its command).
 
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { domView } from '@molstar/ui/dom';
 import { DefaultHistoryOriginIcons, DefaultHistoryViewLabels, HistoryView } from '@molstar/ui/history/history-view';
+import { LogView } from '@molstar/ui/log/log-view';
 import type { StructViewContext } from '../../spec.js';
 import type { StructViewer } from '../../viewer.js';
 
@@ -48,6 +50,17 @@ export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin 
         empty: 'Nothing has happened yet.',
         origin: (kind) => OriginNames[kind] ?? DefaultHistoryViewLabels.origin(kind),
       }}
+      onOpenLog={() => void viewer.run('view.open', { view: LogCard })}
     />
+  </div>
+));
+
+/** The Log card's id. */
+export const LogCard = 'core.card.log';
+
+/** The Log: every message with its detail and code, the filters, a repeat as one entry with its count. */
+export const LogPanel = domView<StructViewContext>(({ ctx: { viewer, plugin } }) => (
+  <div data-log-panel="" style={{ display: 'flex', flexDirection: 'column', flex: '1', minHeight: '0' }}>
+    <LogView log={plugin.models.log} onAction={(a) => void viewer.run(a.command, a.params ?? {})} />
   </div>
 ));

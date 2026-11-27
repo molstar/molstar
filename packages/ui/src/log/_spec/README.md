@@ -12,9 +12,13 @@ actions), and its view. Code comments cite its sections (`log §2`).
 
 - **DOM-free** (headless): no document, no frame; a script, a test or a headless host writes and reads the same model.
   Its clock (`now`) and its scheduler (`schedule`, a microtask by default) are injected.
-- **An entry**: `{ id, kind: 'info' | 'success' | 'warning' | 'error' | 'debug', text, time, source?, detail? }`, plain
-  data (`save()` gives the entries; they survive JSON). `time` is ms since the epoch. No `source`: a message (what a
-  status line showed); a source: what wrote it (a filter each).
+- **An entry**:
+  `{ id, kind: 'info' | 'success' | 'warning' | 'error' | 'debug', text, time, source?, detail?, code?, count?, context?, action? }`,
+  plain data (`save()` gives the entries; they survive JSON). `code` is the app's code for what exactly happened;
+  `context` the app's own keys (a run, an open); `action` a command the app runs ("Retry": its label, command id and
+  params); `count` a repeat's (§2). Why here: one entry type for an app's log and its views, not fields kept beside it
+  by id. `time` is ms since the epoch. No `source`: a message (what a status line showed); a source: what wrote it (a
+  filter each).
 - **`entries` are oldest first** (newest last). Why: a log reads down, and the view keeps its end in view.
 - `sources` are the sources as first written (not sorted), told only when one is new: the filters do not move while
   entries come. A source whose last entry the bound drops is forgotten (it comes back, at the end, when written again);
@@ -33,6 +37,9 @@ actions), and its view. Code comments cite its sections (`log §2`).
 - **`write` is batched**: an entry gets its id and time at once, and lands in `entries` at the end of the task with the
   rest of its burst: one change, one copy of the list. `flush()` (and `save()`) writes what waits now. Why: a load
   writes hundreds of entries in a task; one change a burst keeps the view and every reader at one pass.
+- **`repeat(id)` raises an entry's `count`** (absent: once; `time` stays the first's, so the order holds), batched as
+  `write` is, in its place; an entry the bound dropped is none (undefined: the app writes it anew). Why: a warning a
+  hundred times is one entry with its count; which entries are repeats is the app's rule (its code and run).
 - **One bound** (`size`, 300) for every source together: past it, the oldest entries go, warnings and errors last, so a
   burst never pushes a problem out while anything else is left to drop; only when the problems alone fill it do the
   oldest problems go, and the newest entry still stays (`boundLog`, one pass). Why: a log full of problems hid every new
@@ -51,8 +58,10 @@ actions), and its view. Code comments cite its sections (`log §2`).
   source each (pressed again: every source), then the text filter (no Problems toggle: `LogProblems` is the warning and
   error toggles pressed, what a status line sets) (`TextInput search`: Escape empties it). Then the entries.
 - **The entries are a `RecycledList` of `ViewRow`s**: one line each, a kind icon (its color by kind), the text fading
-  where cut, the detail, source and time as the description, the whole in the row's side tooltip (`data-tip-row`). Why:
-  a long session's log costs a screenful of rows, and scrolling re-points them.
+  where cut, the detail, code, source and time as the description, the whole in the row's side tooltip (`data-tip-row`);
+  trailing, a repeat's count (`×3`) and, with `onAction`, the entry's action as a quiet button (the app runs its
+  command). The text filter finds the code too. Why: a long session's log costs a screenful of rows, and scrolling
+  re-points them.
 - **Kept at the bottom**: while the list ends in view, a change scrolls to its new end once a frame (`frames`, the
   scope's); scrolled up, it stays. The scroll is heard in the capture phase on the view's root (read only).
 - `role="log"` with `aria-live="off"`: a log is live by default, but each message is said once, by a status line's
