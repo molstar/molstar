@@ -368,8 +368,11 @@ export interface CommandAssistant<Ctx> {
   propose(request: AssistRequest<Ctx>, signal: AbortSignal): Promise<AssistResult>;
 }
 
-/** Keys by command id (commands §6.3): a chord replaces the command's own, `null` takes it away. */
-export type KeyBindings = Readonly<Record<string, KeyChord | null>>;
+/**
+ * Keys by command id (commands §6.3): a chord or a list of chords (several keys for one command) replaces the
+ * command's own, `null` takes it away.
+ */
+export type KeyBindings = Readonly<Record<string, KeyChord | readonly KeyChord[] | null>>;
 
 /** Where the person's remapped keys are kept (a host's preferences); a store that throws keeps nothing. */
 export interface KeymapStore {

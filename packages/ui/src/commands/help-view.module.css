@@ -127,6 +127,56 @@
   padding: var(--msui-space-1) var(--msui-inner) 0;
 }
 
+/* An area's commands (a command category in one key scope): its title a caption above its rows, at the inset. */
+.area {
+  display: grid;
+  min-width: 0;
+}
+
+.areaTitle {
+  margin: 0;
+  padding: var(--msui-space-1) var(--msui-inner) 0;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: anywhere;
+}
+
+/* Bindings by mode: the input, then a column per mode; fixed columns that wrap, never past the view. */
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--msui-text-sm);
+
+  & th,
+  & td {
+    padding: var(--msui-space-1) var(--msui-space-2);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    font-weight: normal;
+  }
+
+  & th:first-child {
+    padding-inline-start: var(--msui-inner);
+  }
+
+  & td:last-child,
+  & th:last-child {
+    padding-inline-end: var(--msui-inner);
+  }
+
+  & thead th {
+    color: var(--msui-text-muted);
+    font-size: var(--msui-text-xs);
+  }
+
+  & .keys {
+    flex-wrap: wrap;
+  }
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

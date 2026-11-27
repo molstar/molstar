@@ -482,14 +482,18 @@ run never swallows the global one.
 ### 6.3 The keymap
 
 `manager.keymap` (`Keymap`), three layers, last wins: the command's `shortcut`, the app's (`setApp`), the person's
-(`remap(id, chord | null)`, `reset`, `resetAll`), saved through the host's `KeymapStore`. `null` removes a key.
-`manager.shortcut(c)` is the key now. What a store gives back is checked (chords and `null` only); a store that throws
-keeps nothing. `chordFromEvent` records a remap (none for a modifier alone, Tab, the platform's other modifier).
+(`remap(id, chord | chords | null)`, `reset`, `resetAll`), saved through the host's `KeymapStore`. `null` removes a key.
+**Several keys per command**: a layer's entry is a chord or a list (`camera.back`'s B and alt+←); `manager.shortcuts(c)`
+is every key now, `manager.shortcut(c)` its first (what a menu's cap shows); each key runs it and indexes alone (§6.1).
+What a store gives back is checked (chords, lists of chords, and `null`); a store that throws keeps nothing.
+`chordFromEvent` records a remap (none for a modifier alone, Tab, the platform's other modifier). Why lists in the
+layers and one `shortcut` on the command: a command names its everyday key, an app or the person adds the rest.
 
 ### 6.4 Conflicts
 
-`keymap.conflicts(commands)`: commands on one key in one scope; a scoped one over a global one is not a conflict.
-`sharing(id, chord, commands)`: what a remap would collide with.
+`keymap.conflicts(commands)`: commands on one key in one scope, each key of a command apart, the one that runs first
+(registration order); a scoped one over a global one is not a conflict. `sharing(id, chord, commands)`: what a remap
+would collide with. Help names the one that runs ("only the first that can run takes it").
 
 ### 6.5 Chords
 
@@ -501,18 +505,36 @@ platform); every default `mac` reads it. Why: one detection for the whole UI, in
 
 ### 6.6 Help and changing keys
 
-`KeysModel(manager, { labels? })` (DOM-free): `listed` (commands with a key, those the person remapped or cleared, the
-one being recorded), `conflicts`, `keyless`; `setEditing`, `record(id)`, `recorded(chord)`, `cancel`, `clear`, `reset`,
-`resetAll`, each through the keymap (§6.3), and `said`: what the last change did (with what a new key now shares), in
-`KeysLabels`' words. The same text again toggles a trailing no-break space (as `StatusModel.spoken`), so a live region
-is told and says it again (Reset all twice). Why a model: an agent or a test changes keys as the view does.
-`HelpView({ keys, bindings?, global?, intro?, labels? })` renders it (one source: the model, built over the app's
-manager with its `KeysLabels`, so what a change says is relabelled where it is made) with the app's input bindings
-(`InputBindingGroup`: mouse, touch) and the keys that work everywhere: the conflicts first, a recorder that takes every
-key but Tab (no chord: it leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` in
-a polite live region. "Give a key to…" is controlled: it names the keyless command while it is recorded, its placeholder
-again after a key is taken or the recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no
-scroll of its own (a view's body is the one, styles §8.4).
+`KeysModel(manager, { labels?, edits? })` (DOM-free): `listed` (commands with a key, those the person remapped or
+cleared, the one being recorded), `areas` (the listed ones the search takes, by category and key scope, in the order of
+their first command), `query` and `matches(text)` (the search), `conflicts`, `keyless`; `setEditing`,
+`record(id, mode?)` (`change` replaces the command's keys, `add` adds one), `recorded(chord)`, `cancel`, `clear`,
+`reset`, `resetAll`, and `said`: what the last change did (with what a new key now shares), in `KeysLabels`' words. The
+same text again toggles a trailing no-break space (as `StatusModel.spoken`), so a live region is told and says it again
+(Reset all twice). Why a model: an agent or a test changes keys as the view does.
+
+- **Edits** (`KeyEdits`): where a change goes, `remapped`, `remap(id, chords | null)`, `reset`, `resetAll`, optional
+  `conflicts` (the one that runs first by the app's own rule). Default `keymapEdits(keymap)`, the person's layer. An app
+  whose keys live elsewhere (a plugin's table) gives its own and feeds the result back as the app layer, so every view's
+  keys follow; an edit may be async, and what it says is said once it holds. Why a port: one source of keys, never a
+  copy in the keymap's person layer to keep in step.
+- **The search** reads a command's title, aliases, category and keys as shown on either platform (`⌘Z`, `⌘ Z`,
+  `Ctrl+Z`), an app's bindings by their action and input, a table by its rows and modes, and the app's prose through
+  `matches`: one rule, `searchTakes` (a form's search: every word somewhere, any order, any case). Why not a third
+  matcher: what finds a setting finds a key.
+
+`HelpView({ keys, bindings?, tables?, global?, intro?, introMatches?, labels? })` renders it (one source: the model,
+built over the app's manager with its `KeysLabels`, so what a change says is relabelled where it is made): the conflicts
+first, the app's `intro` (shown while the search is blank, or as `introMatches` says), its bindings as tables by mode
+(`InputBindingTable`: an input per row, a column per mode, a dash where it does nothing; a gesture whose meaning follows
+the mode is one row) and as groups (`InputBindingGroup`), the keys that work everywhere, then the commands under their
+area's caption with its scope ("Camera · on the canvas"), each key a cap, "or" between several. Tables and groups may be
+states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear the search.
+"Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it leaves, and
+leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` in a polite live region. "Give a key to…"
+is controlled: it names the keyless command while it is recorded, its placeholder again after a key is taken or the
+recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a view's body is
+the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to `keys.query`).
 
 ## 7. Menus and buttons by command id
 

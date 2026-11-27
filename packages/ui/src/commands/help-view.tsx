@@ -11,20 +11,30 @@ import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import { Select } from '../components/select/select.js';
 import { type Child, For, Show, timeout } from '../dom/index.js';
-import { ViewHeading, ViewStack } from '../shell/view-frame.js';
+import { ViewEmpty, ViewHeading, ViewStack } from '../shell/view-frame.js';
 import { classes } from './_generated/help-view.module.css.js';
 import { chordFromEvent, chordKeys } from './keys.js';
-import type { InputBinding, InputBindingGroup, KeysModel } from './keys-model.js';
-import type { CommandDefinition } from './types.js';
+import type { InputBinding, InputBindingGroup, InputBindingTable, KeyArea, KeysModel } from './keys-model.js';
+import type { CommandDefinition, KeyChord } from './types.js';
 
-export type { InputBinding, InputBindingGroup } from './keys-model.js';
+export type { InputBinding, InputBindingGroup, InputBindingTable } from './keys-model.js';
 
 /** Help's words (commands §6.6): strings, or functions for what names a command or a key. */
 export interface HelpLabels {
   /** The conflicts' section (its accessible name). */
   readonly conflicts: string;
-  /** After a conflict's keys: the commands on them and their scope (undefined: global). */
+  /**
+   * After a conflict's keys: the commands on them, the one that runs first (commands §6.4), and their scope (undefined:
+   * global).
+   */
   readonly conflict: (commands: readonly string[], scope: string | undefined) => string;
+  /** A key scope as an area's heading says it after the area (undefined: global, nothing said). */
+  readonly scope: (scope: string) => string | undefined;
+  /** The input column's header of a bindings table. */
+  readonly input: string;
+  /** Nothing the search takes. */
+  readonly noMatch: string;
+  readonly clearSearch: string;
   readonly everywhere: string;
   readonly commands: string;
   readonly changeKeys: string;
@@ -36,6 +46,8 @@ export interface HelpLabels {
   readonly or: string;
   readonly change: string;
   readonly changeTip: (command: string) => string;
+  readonly add: string;
+  readonly addTip: (command: string) => string;
   readonly clear: string;
   readonly clearTip: (command: string) => string;
   readonly reset: string;
@@ -51,7 +63,12 @@ export interface HelpLabels {
 export const DefaultHelpLabels: HelpLabels = {
   conflicts: 'Shortcut conflicts',
   conflict: (commands, scope) =>
-    ` is used by ${commands.join(' and ')}${scope ? ` (in ${scope})` : ''}: only the first that can run takes it.`,
+    ` is used by ${commands.join(' and ')}${scope ? ` (in ${scope})` : ''}: ${commands[0]} runs, as only the first that can run takes it.`,
+  scope: (scope) =>
+    scope === 'global' ? undefined : scope === 'canvas' ? 'on the canvas' : `in ${scope.replace(/^panel:/, '')}`,
+  input: 'Input',
+  noMatch: 'No key or command matches.',
+  clearSearch: 'Clear the search',
   everywhere: 'Everywhere',
   commands: 'Commands',
   changeKeys: 'Change keys',
@@ -62,6 +79,8 @@ export const DefaultHelpLabels: HelpLabels = {
   or: 'or',
   change: 'Change',
   changeTip: (c) => `Change the key of ${c}`,
+  add: 'Add',
+  addTip: (c) => `Add another key to ${c}`,
   clear: 'Clear',
   clearTip: (c) => `Remove the key of ${c}`,
   reset: 'Reset',
@@ -78,20 +97,49 @@ const defaultGlobalKeys = (l: HelpLabels): readonly InputBinding[] => [
   { action: l.nextControl, input: ['Tab'], or: ['Shift', 'Tab'] },
 ];
 
+/** What the search reads of a binding: its action and its inputs. */
+const bindingText = (b: InputBinding) => `${b.action} ${b.input.join(' ')} ${(b.or ?? []).join(' ')}`;
+
+/** A group the search narrows: whole when its title takes the search, else its bindings that do. */
+function narrowGroup(model: KeysModel<any>, g: InputBindingGroup): InputBindingGroup | undefined {
+  if (model.matches(g.title)) return g;
+  const bindings = g.bindings.filter((b) => model.matches(bindingText(b)));
+  return bindings.length ? { title: g.title, bindings } : undefined;
+}
+
+/** A table the search narrows: whole when its title takes the search, else its rows whose input or actions do. */
+function narrowTable(model: KeysModel<any>, t: InputBindingTable): InputBindingTable | undefined {
+  if (model.matches(t.title)) return t;
+  const rows = t.rows.filter((r) =>
+    model.matches(`${r.input.join(' ')} ${r.actions.map((a, i) => (a ? `${t.modes[i]} ${a}` : '')).join(' ')}`),
+  );
+  return rows.length ? { ...t, rows } : undefined;
+}
+
+type Given<T> = readonly T[] | ReadonlyState<readonly T[]>;
+const stateOf = <T,>(v: Given<T> | undefined): ReadonlyState<readonly T[]> | undefined =>
+  v === undefined || Array.isArray(v) ? undefined : (v as ReadonlyState<readonly T[]>);
+
 /**
- * Help (commands §6.6): an app's prose (`intro`), shortcut conflicts first, the app's input bindings (mouse, touch), the
- * keys that work everywhere, then every command with a key after the keymap. "Change keys" records, clears or resets a
- * command's key, or gives one to a command without; a polite live region says what each did. The state and every
- * change, and what a change says (`KeysLabels`), are the `keys` model's (DOM-free); this renders it, in a view's body
- * (no scroll of its own, styles §8.4).
+ * Help (commands §6.6): shortcut conflicts first (naming the one that runs), an app's prose (`intro`), its bindings as
+ * tables by mode and as groups, the keys that work everywhere, then the commands with a key by area and scope. The
+ * model's search (`keys.query`, the view's toolbar sets it) narrows all of it, the intro included (the app's `intro`
+ * reads the query itself); nothing taken says so. "Change keys" records, adds, clears or resets a command's key, or
+ * gives one to a command without; a polite live region says what each did. The state and every change, and what a
+ * change says (`KeysLabels`), are the `keys` model's (DOM-free); this renders it, in a view's body (no scroll of its
+ * own, styles §8.4).
  */
 export function HelpView(props: {
   /** The keys over the app's command manager (`new KeysModel(commands, { labels })`): an agent or a test drives it. */
   keys: KeysModel<any>;
-  bindings?: readonly InputBindingGroup[];
+  bindings?: Given<InputBindingGroup>;
+  /** Bindings as tables by mode (a canvas's clicks in each mode). */
+  tables?: Given<InputBindingTable>;
   /** The keys that work everywhere (the app's command menu key, Help's own); default Esc and Tab. */
   global?: readonly InputBinding[];
   intro?: () => Child;
+  /** Whether the intro has something the search takes (default: shown only with no search). */
+  introMatches?: ReadonlyState<boolean>;
   labels?: Partial<HelpLabels>;
 }) {
   const l = { ...DefaultHelpLabels, ...props.labels };
@@ -103,9 +151,31 @@ export function HelpView(props: {
   const given = derive([model.recording, model.keyless], (id, keyless) =>
     id && keyless.some((c) => c.id === id) ? id : '',
   );
+  const tablesIn = stateOf(props.tables);
+  const groupsIn = stateOf(props.bindings);
+  const tables = derive([model.query, ...(tablesIn ? [tablesIn] : [])] as ReadonlyState<unknown>[], () =>
+    (tablesIn?.value ?? (props.tables as readonly InputBindingTable[] | undefined) ?? [])
+      .map((t) => narrowTable(model, t))
+      .filter((t): t is InputBindingTable => !!t),
+  );
+  const groups = derive([model.query, ...(groupsIn ? [groupsIn] : [])] as ReadonlyState<unknown>[], () =>
+    (groupsIn?.value ?? (props.bindings as readonly InputBindingGroup[] | undefined) ?? [])
+      .map((g) => narrowGroup(model, g))
+      .filter((g): g is InputBindingGroup => !!g),
+  );
+  const everywhere = derive(model.query, () =>
+    narrowGroup(model, { title: l.everywhere, bindings: props.global ?? defaultGlobalKeys(l) }),
+  );
+  const intro = props.introMatches ?? derive(model.query, (q) => !q.trim());
+  const searching = derive(model.query, (q) => q.trim().length > 0);
+  // the Commands section shows while searching only when an area matches (its heading and Change keys with it)
+  const commandsShown = derive([model.areas, searching, model.editing], (a, s, e) => a.length > 0 || !s || e);
+  const nothing = derive(
+    [searching, model.areas, tables, groups, everywhere, intro],
+    (s, a, t, g, e, i) => s && !a.length && !t.length && !g.length && !e && !i,
+  );
   return (
     <ViewStack class={classes.help}>
-      {props.intro?.()}
       <Show when={conflicts}>
         {(list) => (
           <section class={classes.conflicts} aria-label={l.conflicts}>
@@ -124,11 +194,28 @@ export function HelpView(props: {
           </section>
         )}
       </Show>
-      {(props.bindings ?? []).map((group) => (
-        <Group title={group.title} bindings={group.bindings} or={l.or} />
-      ))}
-      <Group title={l.everywhere} bindings={props.global ?? defaultGlobalKeys(l)} or={l.or} />
-      <section class={classes.group} aria-label={l.commands}>
+      <Show when={derive(nothing, (n) => (n ? true : undefined))}>
+        {() => (
+          <ViewEmpty
+            action={
+              <Button size="sm" onClick={() => model.query.set('')}>
+                {l.clearSearch}
+              </Button>
+            }
+          >
+            {l.noMatch}
+          </ViewEmpty>
+        )}
+      </Show>
+      {props.intro ? <div hidden={derive(intro, (i) => !i)}>{props.intro()}</div> : null}
+      <For each={tables} by={(t) => t}>
+        {(t) => <Table table={t} input={l.input} />}
+      </For>
+      <For each={groups} by={(g) => g}>
+        {(group) => <Group title={group.title} bindings={group.bindings} or={l.or} />}
+      </For>
+      <Show when={everywhere}>{(g) => <Group title={g.title} bindings={g.bindings} or={l.or} />}</Show>
+      <section class={classes.group} aria-label={l.commands} hidden={derive(commandsShown, (c) => !c)}>
         <div class={classes.headingRow}>
           <ViewHeading>{l.commands}</ViewHeading>
           <Button
@@ -140,11 +227,9 @@ export function HelpView(props: {
             {l.changeKeys}
           </Button>
         </div>
-        <dl class={classes.list}>
-          <For each={model.listed} by={(c) => c.id}>
-            {(c) => <CommandKeys model={model} command={c} recording={recording.key(c.id)} labels={l} />}
-          </For>
-        </dl>
+        <For each={model.areas} by={(a) => a.id}>
+          {(area) => <Area model={model} area={area} recording={recording} labels={l} />}
+        </For>
         <Show when={derive(model.editing, (e) => (e ? true : undefined))}>
           {() => (
             <div class={classes.editBar}>
@@ -159,7 +244,7 @@ export function HelpView(props: {
                   />
                 )}
               </Show>
-              <Button size="xs" variant="ghost" onClick={() => model.resetAll()}>
+              <Button size="xs" variant="ghost" onClick={() => void model.resetAll()}>
                 {l.resetAll}
               </Button>
             </div>
@@ -173,7 +258,31 @@ export function HelpView(props: {
   );
 }
 
-/** A command's row: its keys; while changing keys, Change (records the next keys), Clear and Reset. */
+/** An area's commands under its title and scope ("Camera · on the canvas"). */
+function Area(props: {
+  model: KeysModel<any>;
+  area: KeyArea<any>;
+  recording: KeyedSelector<string | undefined>;
+  labels: HelpLabels;
+}) {
+  const { area, labels: l } = props;
+  const scope = l.scope(area.scope);
+  return (
+    <div class={classes.area} data-help-area={area.id}>
+      <p class={classes.areaTitle}>
+        {area.title}
+        {scope ? <span class={classes.or}>{` · ${scope}`}</span> : null}
+      </p>
+      <dl class={classes.list}>
+        {area.commands.map((c) => (
+          <CommandKeys model={props.model} command={c} recording={props.recording.key(c.id)} labels={l} />
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/** A command's row: its keys (several, "or" between); while changing keys, Change, Add, Clear and Reset. */
 function CommandKeys(props: {
   model: KeysModel<any>;
   command: CommandDefinition<any>;
@@ -182,17 +291,20 @@ function CommandKeys(props: {
 }) {
   const { model, command: c, labels: l } = props;
   const keymap = model.manager.keymap;
-  const state = derive(keymap.layers, () => ({ chord: model.manager.shortcut(c), remapped: keymap.isRemapped(c.id) }));
-  const chord = derive(state, (s) => s.chord);
+  const state = derive([keymap.layers, model.remapped], (_, remapped) => ({
+    chords: model.manager.shortcuts(c),
+    remapped: remapped.has(c.id),
+  }));
+  const chords = derive(state, (s) => (s.chords.length ? s.chords : undefined));
   return (
-    <div class={`msui-row msui-row-plain ${classes.row}`}>
+    <div class={`msui-row msui-row-plain ${classes.row}`} data-help-command={c.id}>
       <dt class={classes.action}>{c.title}</dt>
       <dd class={classes.input}>
         <Show
           when={derive(props.recording, (r) => (r ? true : undefined))}
           fallback={() => (
-            <Show when={chord} fallback={() => <span class={classes.or}>{l.noKey}</span>}>
-              {(k) => <Keys input={chordKeys(k)} />}
+            <Show when={chords} fallback={() => <span class={classes.or}>{l.noKey}</span>}>
+              {(list) => <ChordList chords={list} or={l.or} />}
             </Show>
           )}
         >
@@ -204,16 +316,31 @@ function CommandKeys(props: {
               <Button size="xs" variant="ghost" title={l.changeTip(c.title)} onClick={() => model.record(c.id)}>
                 {l.change}
               </Button>
-              <Show when={derive(state, (s) => (s.chord ? true : undefined))}>
+              <Show when={derive(state, (s) => (s.chords.length ? true : undefined))}>
                 {() => (
-                  <Button size="xs" variant="ghost" title={l.clearTip(c.title)} onClick={() => model.clear(c.id)}>
-                    {l.clear}
-                  </Button>
+                  <>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      title={l.addTip(c.title)}
+                      onClick={() => model.record(c.id, 'add')}
+                    >
+                      {l.add}
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      title={l.clearTip(c.title)}
+                      onClick={() => void model.clear(c.id)}
+                    >
+                      {l.clear}
+                    </Button>
+                  </>
                 )}
               </Show>
               <Show when={derive(state, (s) => (s.remapped ? true : undefined))}>
                 {() => (
-                  <Button size="xs" variant="ghost" title={l.resetTip(c.title)} onClick={() => model.reset(c.id)}>
+                  <Button size="xs" variant="ghost" title={l.resetTip(c.title)} onClick={() => void model.reset(c.id)}>
                     {l.reset}
                   </Button>
                 )}
@@ -223,6 +350,19 @@ function CommandKeys(props: {
         </Show>
       </dd>
     </div>
+  );
+}
+
+function ChordList(props: { chords: readonly KeyChord[]; or: string }) {
+  return (
+    <>
+      {props.chords.map((k, i) => (
+        <>
+          {i > 0 ? <span class={classes.or}>{props.or}</span> : null}
+          <Keys input={chordKeys(k)} />
+        </>
+      ))}
+    </>
   );
 }
 
@@ -247,7 +387,7 @@ function Recorder(props: { model: KeysModel<any>; command: CommandDefinition<any
         e.stopPropagation();
         if (e.key === 'Escape') return model.cancel();
         const chord = chordFromEvent(e);
-        if (chord) model.recorded(chord, c.id);
+        if (chord) void model.recorded(chord, c.id);
       }}
     >
       {l.recorderText}
@@ -278,6 +418,38 @@ function Group(props: { title: string; bindings: readonly InputBinding[]; or: st
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+
+/** Bindings by mode: the input, then what it does in each mode (a dash for nothing). */
+function Table(props: { table: InputBindingTable; input: string }) {
+  const t = props.table;
+  return (
+    <section class={classes.group} aria-label={t.title}>
+      <ViewHeading>{t.title}</ViewHeading>
+      <table class={classes.table}>
+        <thead>
+          <tr>
+            <th scope="col">{props.input}</th>
+            {t.modes.map((m) => (
+              <th scope="col">{m}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {t.rows.map((r) => (
+            <tr>
+              <th scope="row">
+                <Keys input={r.input} />
+              </th>
+              {r.actions.map((a) => (
+                <td class={a ? undefined : classes.or}>{a ?? '–'}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
   );
 }

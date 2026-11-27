@@ -27,8 +27,15 @@ export {
   DefaultKeysLabels,
   type InputBinding,
   type InputBindingGroup,
+  type InputBindingTable,
+  type KeyArea,
+  type KeyEdits,
   type KeysLabels,
   KeysModel,
+  type KeysModelOptions,
+  keymapEdits,
+  keySearchText,
+  type RecordMode,
 } from './keys-model.js';
 export {
   type KeyConflict,
