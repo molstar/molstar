@@ -187,15 +187,16 @@ scene other rows (TODO).
   cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
   tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
   (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay: Busy, below.
-- **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for what a person waits on,
-  the running export's tiles (`models.export.queue.running`), only once it has run the wait: a short export never
-  flashes it, and a quiet run (the preview) never sets it. Its label and progress follow the queue, its Cancel the
-  running root task's, following the task list. Why the wait: the overlay is modal, a flash of it reads as a fault; 1 s
-  is past the status line's task wait (`config.reporting.tasks.showAfterMs`, 500), so the pill comes first. **A load
-  never holds the app**: its progress and Cancel are the status line's task pill, past the task wait; nothing dims or is
-  inert. Scene opening after a load (Home) replaces Home in place at once: the shell gives a swap no fade (ui shell
-  §3.8), as a fade from transparent stayed part-way while the load's first draw held the frames, the panels read as
-  dimmed for a second or more.
+- **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
+  holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
+  once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
+  status line's pill, past that line's shorter wait; on the overlay it leaves the pill (`StatusTask.overlay`). Its label
+  is the task's progress line ("Rendering 3 of 8 tiles"), else its title; its progress and Cancel the task's. Why the
+  wait: the overlay is modal, a flash of it reads as a fault; 1 s is past the status line's task wait
+  (`config.reporting.tasks.showAfterMs`, 500), so the pill comes first. **Every other task is the pill's**: a load never
+  holds the app (its progress and Cancel the pill's; nothing dims or is inert). Scene opening after a load (Home)
+  replaces Home in place at once: the shell gives a swap no fade (ui shell §3.8), as a fade from transparent stayed
+  part-way while the load's first draw held the frames, the panels read as dimmed for a second or more.
 - **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
   pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
   structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message

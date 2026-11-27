@@ -147,6 +147,8 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Export',
     effect: 'output',
     view: true,
+    // a person waits on a download, a copy, a tiled image: it holds the app (the viewer's overlay; the preview is quiet)
+    holds: true,
     params: () => ({
       view: optional(PD.Text(DefaultView)),
       size: PD.Value<ImageRequest['size']>('viewport'),

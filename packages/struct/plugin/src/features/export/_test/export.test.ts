@@ -266,7 +266,14 @@ describe("a quiet run (a view's preview: plugin › Reporting › Tasks)", () =>
     const args = { size: { width: 64, height: 48 }, format: 'rgba' } as const;
     expect((await p.plugin.commands.run('export.image', args, { quiet: true })).ok).toBe(true);
     expect([[...tasks], [...running], heard]).toEqual([[], [], [{ id: 'export.image', quiet: true }]]);
+    const held = new Set<boolean>();
+    const sub = p.models.tasks.list.subscribe((l) => {
+      for (const t of l) held.add(!!t.holds);
+    });
     expect((await p.plugin.commands.run('export.image', args)).ok).toBe(true);
+    sub.unsubscribe();
+    // a person waits on it: its task holds the app (the viewer's overlay; plugin › Reporting › Tasks)
+    expect([...held]).toEqual([true]);
     expect([...tasks]).toEqual(['Export image']);
     expect([...running]).toEqual(['Image 64 × 48']);
     expect(heard.at(-1)).toEqual({ id: 'export.image' });
