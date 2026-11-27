@@ -489,6 +489,11 @@ describe('Auto-crop by default (viewer › Export › Image)', () => {
     named('Reset crop')?.click();
     flush();
     expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
+    expect(named('Crop')!.getAttribute('aria-pressed')).toBe('false');
+    // which crop is on reads over the picture: the pressed one is marked (the primary wash), the other plain
+    const primary = (b: HTMLButtonElement) => b.className.includes('primary');
+    expect(primary(named('Auto-crop')!)).toBe(true);
+    expect(primary(named('Crop')!)).toBe(false);
     expect(named('Reset crop')).toBeUndefined();
     surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
     for (const [type, x] of [
@@ -499,9 +504,14 @@ describe('Auto-crop by default (viewer › Export › Image)', () => {
       surface.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
     flush();
     expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('false');
+    // a drawn box is Crop's state: Crop pressed and marked
+    expect(named('Crop')!.getAttribute('aria-pressed')).toBe('true');
+    expect(primary(named('Crop')!)).toBe(true);
+    expect(primary(named('Auto-crop')!)).toBe(false);
     named('Reset crop')!.click();
     flush();
     expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
+    expect(named('Crop')!.getAttribute('aria-pressed')).toBe('false');
     expect(named('Reset crop')).toBeUndefined();
     expect(surface.querySelector('[data-export-crop]')).toBeNull();
   });

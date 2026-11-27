@@ -8,6 +8,7 @@ import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { statusBridge } from '../status.js';
+import { contentBox } from '@molstar/struct-plugin/features/export/render';
 import { ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
@@ -79,6 +80,24 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     expect(exp().plan.value).toMatchObject({ width: 640, height: 400 });
     expect(m.output.value).toBe('640 × 400 px · WebP');
     standIn.size.set([320, 200]);
+    m.dispose();
+  });
+
+  it("Auto-crop's box keeps a margin around what is drawn (`config.export.crop.autoMargin`), inside the frame", async () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.autoCrop.set(true);
+    await m.renderPreview();
+    const box = m.autoBox.value!;
+    const img = m.previewImage.value!;
+    const background = plugin.models.canvas.look('main').value.background.color;
+    const tight = contentBox(img.data, img.width, img.height, background, false);
+    const margin = plugin.config.export.crop.autoMargin;
+    expect(margin).toBeGreaterThan(0);
+    // wider than what is drawn by the margin on each side, never past the frame
+    expect(box.x * img.width).toBeLessThan(tight.x);
+    expect(box.width * img.width).toBeGreaterThanOrEqual(tight.width * (1 + 2 * margin));
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(1);
     m.dispose();
   });
 
@@ -226,6 +245,23 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     stop();
     expect(live.size).toBe(0);
     for (const spy of spies) spy.mockRestore();
+    sub.unsubscribe();
+    m.dispose();
+  });
+
+  it('the first preview starts when the section is shown, not after the debounce', async () => {
+    // a debounce no test waits for: only the first render may come at once
+    const m = new ExportImageModel(plugin, ports, { debounceMs: 60_000 });
+    const runs: string[] = [];
+    const sub = plugin.events.command.subscribe((e) => e.id === 'export.image' && runs.push(e.id));
+    const stop = m.watch();
+    expect(m.preview.value).toBe('rendering');
+    for (let i = 0; i < 20 && m.preview.value !== 'settled'; i++) await new Promise((r) => setTimeout(r, 0));
+    await plugin.settle();
+    expect(runs).toHaveLength(1);
+    expect(m.preview.value).toBe('settled');
+    expect(m.previewImage.value).toBeDefined();
+    stop();
     sub.unsubscribe();
     m.dispose();
   });

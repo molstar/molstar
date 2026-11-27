@@ -60,6 +60,11 @@ export interface CanvasConfig {
     readonly crop: {
       /** The smallest side of a frame and of a crop. */
       readonly minPx: number;
+      /**
+       * Auto-crop's margin around what is drawn, a fraction of its box's size on each side, kept inside the frame: the
+       * box never touches the picture's edge.
+       */
+      readonly autoMargin: number;
     };
     /** A second export while one runs: `wait` for it, or `refuse`. */
     readonly queue: 'wait' | 'refuse';
@@ -83,7 +88,7 @@ export function DefaultCanvasConfig(): CanvasConfig {
         dpi: 300,
       },
       tile: { overlapPx: 64, untileable: 'off', maxTargetPx: 0 },
-      crop: { minPx: 32 },
+      crop: { minPx: 32, autoMargin: 0.05 },
       queue: 'wait',
     },
   };

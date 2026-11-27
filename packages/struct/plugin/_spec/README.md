@@ -1186,7 +1186,7 @@ whole).
 | `config.illumination.exportIterations`                                   | 128                                                                                                                                                                          |
 | `config.export.image.sizes`, `maxPixels`, `dpi`                          | HD, Full HD, UHD, 8K; 67,108,864 (8,192²); 300                                                                                                                               |
 | `config.export.tile.overlapPx`, `untileable`, `maxTargetPx`              | 64 (a floor); `'off'`; 0 (the device's)                                                                                                                                      |
-| `config.export.crop.minPx`, `config.export.queue`                        | 32; `'wait'`                                                                                                                                                                 |
+| `config.export.crop.minPx`, `autoMargin`, `config.export.queue`          | 32; 0.05 of the content box a side; `'wait'`                                                                                                                                 |
 | `config.security.host`                                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                                                                     |
 | `config.security.app`, `embedded`, `node`, `test`                        | plugin › Security › Defaults                                                                                                                                                 |
 | `config.security.base`, `root`, `dataUrlMaxBytes`                        | none; none; 16 MB                                                                                                                                                            |
@@ -2165,9 +2165,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   iterations doubled that many times, an iteration's target time as the tracer's `targetFps`). The canvas, its props,
   the scene and the camera are untouched; the export is never a step (`output`).
 - **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
-  rendered); `auto` is the render's content box (pixels not the background's, or not transparent), at least `minPx` a
-  side. PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's
-  encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`.
+  rendered); `auto` is the render's content box (pixels not the background's, or not transparent) with a margin of
+  `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame (`withMargin`), at least `minPx`
+  a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at the picture's border). PNG by
+  core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder
+  (`OffscreenCanvas`), else `struct.export.format-unsupported`.
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
   a TODO.

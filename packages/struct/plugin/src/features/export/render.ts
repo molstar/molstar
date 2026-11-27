@@ -99,6 +99,19 @@ export function contentBox(px: Uint8Array, w: number, h: number, background: num
   return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
 }
 
+/**
+ * `r` grown by `margin` of its size on each side, kept inside the frame `w` × `h` (Auto-crop's margin,
+ * `config.export.crop.autoMargin`): what is drawn never touches the picture's edge.
+ */
+export function withMargin(r: ImageRect, w: number, h: number, margin: number): ImageRect {
+  if (!(margin > 0)) return r;
+  const x0 = Math.max(0, Math.floor(r.x - r.width * margin));
+  const y0 = Math.max(0, Math.floor(r.y - r.height * margin));
+  const x1 = Math.min(w, Math.ceil(r.x + r.width + r.width * margin));
+  const y1 = Math.min(h, Math.ceil(r.y + r.height + r.height * margin));
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
 function cropPixels(px: Uint8Array, w: number, r: ImageRect): Uint8Array {
   const out = new Uint8Array(r.width * r.height * 4);
   for (let j = 0; j < r.height; ++j) {
@@ -185,7 +198,12 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
   if (req.crop === 'auto') {
     const transparent = req.transparent ?? env.look.background.transparent;
     const r = atLeast(
-      contentBox(data, width, height, env.look.background.color, transparent),
+      withMargin(
+        contentBox(data, width, height, env.look.background.color, transparent),
+        width,
+        height,
+        env.config.export.crop.autoMargin,
+      ),
       width,
       height,
       env.config.export.crop.minPx,
