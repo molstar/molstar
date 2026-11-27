@@ -9,6 +9,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { entitiesCif, framesSimularium, picksStar } from '@molstar/struct-plugin/testing';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { defaultPlugin } from './fixture.js';
+import { listLabel } from '../views/particles/particle-rows.js';
 
 // Scene's particle rows (viewer › Particles › Rows), headless over a real plugin: a list (200 picks or a 30-sphere
 // trajectory, made in code) is a root under Particles with its facts, its frame row first, each representation by its
@@ -140,6 +141,10 @@ describe('particle rows', () => {
     expect(m.visible(cell)!.value).toBe(true);
     expect(m.hasMenu(cell)).toBe(false);
     expect(m.label(frame).value).toBe('Frames');
+    // the list's own row drops the format's "(frame 0)": its frame row says which frame shows
+    expect(plugin.models.scene.get(ref)?.label).toMatch(/\(frame \d+\)$/);
+    expect(m.label(listRow(m, ref)).value).not.toMatch(/frame/);
+    expect(listLabel('Actin (frame 3)', undefined)).toBe('Actin (frame 3)');
     m.pick(frame);
     expect(m.picked.value).toBe(ref);
     m.toggleVisible(listRow(m, ref));

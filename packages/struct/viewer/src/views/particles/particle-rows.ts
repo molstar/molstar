@@ -24,6 +24,11 @@ import {
 } from './particle-words.js';
 import { particlesOf, type SceneParticlesHost } from './scene-particles.js';
 
+/** A list's name less a format's "(frame N)" while the list has frames (its frame row says which shows). */
+export function listLabel(label: string, list: ParticleListInfo | undefined): string {
+  return (list?.frames?.count ?? 0) > 1 ? label.replace(/\s*\(frame \d+\)$/, '') : label;
+}
+
 export class ParticleRows {
   readonly lists: ReadonlyState<readonly ParticleListInfo[]>;
 
@@ -45,9 +50,16 @@ export class ParticleRows {
     });
   }
 
-  /** A representation is named by its type, a cell is "Unit cell"; a list keeps its own name. */
+  /**
+   * A representation is named by its type, a cell is "Unit cell"; a list keeps its own name, less the frame a format
+   * names it by ("Actin (frame 0)") while its frame row under it says which frame shows.
+   */
   label(ref: Ref, kind: string): ReadonlyState<string> | undefined {
     if (kind === 'particles-cell') return new State('Unit cell');
+    if (kind === 'particles') {
+      const node = this.host.plugin.models.scene.node(ref);
+      return derive([this.list(ref, kind), node], (l, n) => listLabel(n?.label ?? l?.label ?? '', l));
+    }
     if (kind !== 'particles-representation') return undefined;
     const node = this.host.plugin.models.scene.node(ref);
     return derive([this.#repr(ref), node], (r, n) => (r ? (ParticleTypeWords[r.type] ?? r.type) : (n?.label ?? '')));

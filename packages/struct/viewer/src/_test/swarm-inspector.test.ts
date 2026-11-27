@@ -8,7 +8,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { entitiesCif, framesSimularium, picksStar } from '@molstar/struct-plugin/testing';
-import { ParticleCellInspector, ParticleListInspector, listFactRows } from '../views/particles/particle-inspector.js';
+import {
+  ParticleCellInspector,
+  ParticleListInspector,
+  listFactRows,
+  targetLineText,
+} from '../views/particles/particle-inspector.js';
 import { type NodeInspector, SceneInspectorModel } from '../views/scene/scene-inspector.js';
 import { defaultPlugin } from './fixture.js';
 
@@ -71,7 +76,12 @@ describe("a list's inspector", () => {
     list = new ParticleListInspector({ plugin, run }, ref);
     await settled();
     const facts = Object.fromEntries(list.facts.value.map((f) => [f.label, f.value]));
-    expect(facts).toMatchObject({ Particles: '200', Format: 'RELION STAR', Orientations: 'yes', Fibers: 'none' });
+    expect(facts).toMatchObject({ Particles: '200', Format: 'RELION STAR', Orientations: 'yes' });
+    // a kind it has none of is left out: no "Fibers: none", no "Entities: none"
+    expect(Object.keys(facts)).not.toEqual(expect.arrayContaining(['Fibers']));
+    expect(facts.Entities).toBeUndefined();
+    expect(facts.Compartments).toBeUndefined();
+    expect(Object.values(facts)).not.toContain('none');
     // picks have no cell: no Cell fact
     expect(facts.Cell).toBeUndefined();
     expect(list.targets.value).toHaveLength(1);
@@ -96,6 +106,8 @@ describe("a list's inspector", () => {
     });
     expect(list.picked.value).toMatchObject({ state: 'failed', source: { kind: 'url' } });
     expect(list.picked.value?.error?.message).toMatch(/not read from fixture:/);
+    // its line says why, not "failed"
+    expect(targetLineText(list.picked.value!)).toBe('Not read from fixture:gone.cif');
     expect(list.text.value).toBe('fixture:gone.cif');
     // a file: read, one step; back to the file's own
     const at = steps();

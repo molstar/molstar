@@ -59,16 +59,19 @@ const FormatWords: Readonly<Record<string, string>> = {
 const count = (n: number) => n.toLocaleString('en-US');
 const num = (n: number) => (Number.isInteger(n) ? count(n) : `${Number(n.toPrecision(3))}`);
 
-/** A list's facts as plain rows (F-PART-8). */
+/**
+ * A list's facts as plain rows (F-PART-8): a kind it has none of is left out (no "Fibers: none"): the facts say what
+ * the list holds, the types it cannot have say why where they are offered.
+ */
 export function listFactRows(l: ParticleListInfo): { label: string; value: string }[] {
-  const none = (n: number) => (n ? count(n) : 'none');
+  const some = (label: string, n: number) => (n ? [{ label, value: count(n) }] : []);
   return [
     { label: 'Particles', value: l.tiled ? `${count(l.count)} drawn` : count(l.count) },
     { label: 'Format', value: FormatWords[l.format] ?? l.format },
-    { label: 'Orientations', value: l.orientations ? 'yes' : 'none' },
-    { label: 'Entities', value: none(l.entities) },
-    { label: 'Compartments', value: none(l.compartments) },
-    { label: 'Fibers', value: none(l.fibers) },
+    ...(l.orientations ? [{ label: 'Orientations', value: 'yes' }] : []),
+    ...some('Entities', l.entities),
+    ...some('Compartments', l.compartments),
+    ...some('Fibers', l.fibers),
     ...l.attributes.map((a) => ({ label: a.label, value: `${num(a.min)} – ${num(a.max)}` })),
     ...(l.cell ? [{ label: 'Cell', value: `${l.cell.size.map(num).join(' × ')} Å` }] : []),
   ];
@@ -84,6 +87,15 @@ export function targetSourceText(t: ParticleTargetInfo): string {
     default:
       return t.source.label;
   }
+}
+
+/**
+ * A target's line under its name: its source, and for a failed one why ("not read from 4V4Q · PDB": the engine read
+ * nothing from that source and kept the file's own, EC-373).
+ */
+export function targetLineText(t: ParticleTargetInfo): string {
+  const source = targetSourceText(t);
+  return t.state === 'failed' ? `Not read from ${source === 'from the file' ? 'the file' : source}` : source;
 }
 
 /** What the source field holds: a PDB id (four characters, a digit first) or a URL. */

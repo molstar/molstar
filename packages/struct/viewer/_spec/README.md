@@ -565,6 +565,8 @@ code: `@molstar/struct-plugin/testing-picks`).
   this list": EC-375, `particles.add-representation`), Focus (`particles.focus`; Enter or a double-click too: a list
   addresses no atoms), Move… (the move tool), Remove (`particles.remove`). Renaming a list is not built: the engine's
   list cell has no label param to write (an open item).
+- **A list's name** is its node's, less a format's "(frame N)" (Simularium names each frame's list so) while it has
+  frames: its frame row under it says which frame shows (`listLabel`).
 - **Under it**, in order: the frame row while it has frames (a `frames` group row keyed `<list>/frames`: the frames'
   `TimelineRow` in its text column, its frames called "Frame"; a pick picks the list, whose inspector holds the
   playback), each representation named by its type (its icon, its color theme in words as its facts, its uniform color
@@ -585,17 +587,19 @@ code: `@molstar/struct-plugin/testing-picks`).
 
 - **A list's inspector** (`ParticleListInspector`, the chunk `particle-inspector.ts` and `particle-view.tsx`, loaded at
   the first open) under Scene's header (its name, "Particles", the eye): its facts as plain rows (Particles, Format in
-  words, Orientations yes or none, Entities, Compartments, Fibers, each attribute's range, Cell when it has one;
-  F-PART-8); **Targets**, the quick section: each target a row (its name, its source muted: "from the file", "4V4Q ·
-  PDB", the file's name, the URL; a spinner while it loads, the warning mark when it failed with why in its tooltip;
-  "Back to the file's" on a target given a source), picked by a click, the first eight and Show all (EC-35); under them
-  the picked target's field (a PDB id, four characters a digit first, or a URL: Set or Enter; Open file…), each one
-  `particles.set-targets`, one step; a list of one target shows that row and the field; a list read by tiles says "Set
-  by the pack" (EC-374). Then its frames' row (a list with frames) and the forms on one pair of columns: **Source** (the
-  format's read params, `particles.read-list`'s definition: a change runs `particles.set-source` with that param, the
-  list read again, one step), **Tiles** (a list read by tiles: Follow the camera, Particles per step, Draw at most,
-  Occlusion: `particles.set-tiles`), **Playback** (a list with frames: Mode, Seconds per pass: `particles.set-options`,
-  viewing). The forms are read again when the list is read again or its targets move (an undo), not at each frame.
+  words, Orientations, Entities, Compartments, Fibers, each only when it has some (a "none" row said what it lacks, not
+  what it holds), each attribute's range, Cell when it has one; F-PART-8); **Targets**, the quick section: each target a
+  row (its name, its source muted: "from the file", "4V4Q · PDB", the file's name, the URL; a spinner while it loads;
+  failed, the warning mark and its line why, "Not read from 4V4Q · PDB" (`targetLineText`; the engine reads no reason
+  from a source it skips), the issue in its tooltip; "Back to the file's" on a target given a source), picked by a
+  click, the first eight and Show all (EC-35); under them the picked target's field (a PDB id, four characters a digit
+  first, or a URL: Set or Enter; Open file…), each one `particles.set-targets`, one step; a list of one target shows
+  that row and the field; a list read by tiles says "Set by the pack" (EC-374). Then its frames' row (a list with
+  frames) and the forms on one pair of columns: **Source** (the format's read params, `particles.read-list`'s
+  definition: a change runs `particles.set-source` with that param, the list read again, one step), **Tiles** (a list
+  read by tiles: Follow the camera, Particles per step, Draw at most, Occlusion: `particles.set-tiles`), **Playback** (a
+  list with frames: Mode, Seconds per pass: `particles.set-options`, viewing). The forms are read again when the list is
+  read again or its targets move (an undo), not at each frame.
 - **A representation's inspector** is Scene's `NodeInspector` (the update command `particles.set-representation` by
   path): the title its list's name (a representation has none of its own), its kind "Particle representation"; the type
   strip the types its list can have (`particleTypes`: Orientation only with orientations; Fibers, Target and a type the
