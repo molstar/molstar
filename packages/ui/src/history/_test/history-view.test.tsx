@@ -315,6 +315,60 @@ describe('HistoryView', () => {
     expect(button(el, 'Redo').disabled).toBe(true);
   });
 
+  it('runs the app’s actions (its commands) for Undo, Redo and the go-to, not the model’s methods (history §4)', async () => {
+    const actions = { undo: vi.fn(async () => {}), redo: vi.fn(async () => {}), moveTo: vi.fn(async () => {}) };
+    const { el, s, history } = await mount(3, vi.fn(), { actions });
+    button(el, 'Undo').click();
+    (rows(el)[1].querySelector('button[data-tip="Undo to Set a to 1"]') as HTMLButtonElement).click();
+    (rows(el)[0].querySelector('button[data-tip="Undo every step"]') as HTMLButtonElement).click();
+    await settle();
+    expect(actions.undo).toHaveBeenCalledTimes(1);
+    expect(actions.moveTo.mock.calls).toEqual([[1], [undefined]]);
+    // nothing moved by itself: the app's command does it
+    expect(s.get()).toBe(3);
+    await history.undo();
+    flush();
+    button(el, 'Redo').click();
+    expect(actions.redo).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a step’s target beside its origin, and opens the log from its toolbar', async () => {
+    const s = store();
+    const history = new HistoryModel(s.port);
+    await history.run('Color', person, async () => void s.set(1), { target: 'Chain A' });
+    await history.run('Hide', person, async () => 'water', { target: (v) => v });
+    const onOpenLog = vi.fn();
+    const el = document.createElement('div');
+    document.body.append(el);
+    dispose = render(() => <HistoryView history={history} onOpenLog={onOpenLog} />, el);
+    flush();
+    expect(history.steps.value.map((x) => x.target)).toEqual(['water', 'Chain A']);
+    expect(rows(el)[1].textContent).toContain('Chain A · You · ');
+    expect(rows(el)[2].textContent).toContain('water · You · ');
+    button(el, 'Show the log: every message, warning and error').click();
+    expect(onOpenLog).toHaveBeenCalledTimes(1);
+  });
+
+  it('says once that undo now stops at the marked steps when checkpoints are off (a large scene, history §3)', async () => {
+    const s = store();
+    const history = new HistoryModel(
+      { ...s.port, size: () => 10 },
+      { budget: { ms: Number.POSITIVE_INFINITY, bytes: 5 } },
+    );
+    const el = document.createElement('div');
+    document.body.append(el);
+    dispose = render(() => <HistoryView history={history} />, el);
+    flush();
+    expect(el.querySelector('[data-large-scene]')).toBeNull();
+    await history.run('Big', person, async () => void s.set(1));
+    await history.run('Bigger', person, async () => void s.set(2));
+    flush();
+    expect(history.checkpointsOff.value).toBeDefined();
+    expect(el.querySelectorAll('[data-large-scene]')).toHaveLength(1);
+    expect(el.querySelector('[data-large-scene]')?.textContent).toContain('History marks where undo now stops');
+    expect(rows(el)[2].hasAttribute('data-unsafe')).toBe(true);
+  });
+
   it('is accessible (axe): steps done and undone', async () => {
     const { el } = await mount(3);
     button(el, 'Undo').click();

@@ -21,6 +21,7 @@ import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Granularity } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
+import { HistoryTabView } from './views/history/history-tab.js';
 import { HomeView } from './views/home/home-view.js';
 import { ExportView } from './views/export/export-view.js';
 import { SettingsView } from './views/settings/settings-tab.js';
@@ -123,7 +124,8 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'History',
       icon: 'history',
       dock: 'foot',
-      view: standIn('Nothing done yet.'),
+      fill: true,
+      view: HistoryTabView,
     },
     {
       place: 'rail-tab',

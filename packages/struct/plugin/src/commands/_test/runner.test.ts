@@ -38,6 +38,15 @@ describe('the runner', () => {
     expect(groupLabels(engine())).toEqual(['a']);
   });
 
+  it('a step says what it changed (its run’s target); history.go 0 goes before every step (History’s Start)', async () => {
+    await plugin.commands.run('test.add', { label: 'a' });
+    await plugin.commands.run('test.add', { label: 'b' });
+    expect(plugin.models.history.steps.value.map((s) => s.target)).toEqual(['b', 'a']);
+    expect(await plugin.commands.run('history.go', { step: 0 })).toMatchObject({ ok: true });
+    expect(groupLabels(engine())).toEqual([]);
+    expect(plugin.models.history.redoable.value).toHaveLength(2);
+  });
+
   it('EC-9: the same call twice changes nothing the second time and adds no step', async () => {
     await plugin.commands.run('test.add', { label: 'a' });
     const again = await plugin.commands.run('test.add', { label: 'a' });

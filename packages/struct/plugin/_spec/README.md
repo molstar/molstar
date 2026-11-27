@@ -633,16 +633,18 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 
 ## History
 
-- **A `commit` run is one step** (`@molstar/ui`'s `HistoryModel.run`, labelled by the command's title) taken in one
-  engine transaction (`state.data.transaction`, its own revert on a throw) with a checkpoint; a run that throws or
-  aborts restores it (F-HIST-1); `changed: false` is no step (EC-9). A run inside a lane run or a group is part of its
-  step (`within`), never a step of its own.
+- **A `commit` run is one step** (`@molstar/ui`'s `HistoryModel.run`, labelled by the command's title or the run's
+  `label`, its `target` the run's or its text `target` argument: History's row says what it changed) taken in one engine
+  transaction (`state.data.transaction`, its own revert on a throw) with a checkpoint; a run that throws or aborts
+  restores it (F-HIST-1); `changed: false` is no step (EC-9). A run inside a lane run or a group is part of its step
+  (`within`), never a step of its own.
 - **Gestures coalesce** (EC-134): runs with the same `gesture` and the definition's `coalesce` key are one step, its
   checkpoint taken at the first (an open history group keyed by both); another run closes it.
-- **Undo is a command**: `history.undo`, `history.redo`, `history.go { step }` (the position after `step`), effect
-  `history`. Refusals are `blocked` from `when` with their code: `struct.history.nothing-to-undo`, `…nothing-to-redo`,
-  `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a change outside commands, `history.invalidate`, EC-133); a
-  move to the latest step `struct.history.latest`, to an unknown one `struct.history.not-in-history`.
+- **Undo is a command**: `history.undo`, `history.redo`, `history.go { step }` (the position after `step`; `0`, before
+  every step: History's Start), effect `history`. Refusals are `blocked` from `when` with their code:
+  `struct.history.nothing-to-undo`, `…nothing-to-redo`, `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a
+  change outside commands, `history.invalidate`, EC-133); a move to the latest step `struct.history.latest`, to an
+  unknown one `struct.history.not-in-history`.
 - **Bounds**: `config.history.limit` steps keep their checkpoint (the history's `checkpoints`); past
   `config.history.maxCheckpointBytes` over every kept checkpoint (each estimated as the latest's size), the window
   shrinks, the oldest "Too old to undo", said once (`struct.history.checkpoints-dropped`, EC-132), and grows back when

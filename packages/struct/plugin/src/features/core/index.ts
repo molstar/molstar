@@ -78,8 +78,9 @@ export function historyCommands(history: HistoryModel<Checkpoint>): StructComman
     title: 'Go to step',
     category: 'History',
     effect: 'history',
+    // a step's id (they start at 1), or 0 for Start: before every step (History's "Undo every step")
     params: () => ({ step: PD.Numeric(0, { min: 0, step: 1 }) }),
-    run: async ({ step }) => moved(history, await history.moveTo(step), 'Moved to'),
+    run: async ({ step }) => moved(history, await history.moveTo(step === 0 ? undefined : step), 'Moved to'),
   };
   return [undo, redo, go];
 }

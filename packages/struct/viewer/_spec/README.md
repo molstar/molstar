@@ -675,6 +675,17 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   search, a reload of the list; a press while it clears does nothing); without a store that keeps
   (`models.settings.keeps`), "This viewer keeps nothing between visits".
 
+## History and Log
+
+`views/history/`: the History foot tab (`core.tab.history`), a chunk (`history-tab.ts`).
+
+- **History**: `@molstar/ui`'s `HistoryView` over `plugin.models.history` (ui history §4): Start at the top, the steps
+  oldest first, the list opened at the position; each step its origin's icon and name (the plugin's origins: the page, a
+  file, a link, a script, you), what it changed (the step's `target`) and its time; undone steps muted after the
+  position with Redo to; the unsafe ones' reason ("Too old to undo") and the large-scene note once checkpoints are off.
+  Every control is a command (`history.undo`, `history.redo`, `history.go { step }`, Start `step: 0`), so the status
+  line says each result. Empty: "Nothing has happened yet.".
+
 ## Ports
 
 `domPorts()`: the frame clock and the DOM's media port, as `createStructPlugin`'s options; the app adds its persistence

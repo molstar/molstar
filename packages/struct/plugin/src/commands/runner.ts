@@ -538,7 +538,12 @@ export class CommandRunner {
             }
           });
         },
-        { ...(within ? { within } : {}), changed: (r) => r.changed !== false },
+        {
+          ...(within ? { within } : {}),
+          changed: (r) => r.changed !== false,
+          // what it changed, History's row beside the label (plugin › History): the run's own, else its text target
+          target: (r: StructCommandReturn<unknown>) => r?.target ?? textTarget(args),
+        },
       );
     } catch (e) {
       if (!within) this.#laneDone();
@@ -636,4 +641,10 @@ export class CommandRunner {
       }
     });
   }
+}
+
+/** A run's `target` argument when it is text ("chain A", "ligand"): a step's target by default. */
+function textTarget(args: object): string | undefined {
+  const t = (args as { target?: unknown }).target;
+  return typeof t === 'string' && t ? t : undefined;
 }

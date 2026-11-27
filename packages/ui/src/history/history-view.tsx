@@ -12,8 +12,8 @@ import type { CommandManager } from '../commands/manager.js';
 import type { KeyChord } from '../commands/types.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
-import { VirtualList } from '../components/virtual-list/virtual-list.js';
-import { Show } from '../dom/index.js';
+import { VirtualList, type VirtualListHandle } from '../components/virtual-list/virtual-list.js';
+import { effect, frames, Show } from '../dom/index.js';
 import { ViewEmpty, ViewRow, ViewToolbar } from '../shell/view-frame.js';
 import { classes } from './_generated/history-view.module.css.js';
 import { HistoryCommandIds, HistoryShortcuts } from './history-commands.js';
@@ -69,8 +69,13 @@ export interface HistoryViewLabels {
   readonly showRunsName: (step: string) => string;
   /** An origin's name by its kind ("You", "The assistant"; an unknown kind: itself). */
   readonly origin: (kind: string) => string;
-  /** A step's description: its origin's name and its time (ms, the model's `now`). */
-  readonly description: (origin: string, time: number) => string;
+  /** A step's description: what it changed (its `target`, if any), its origin's name and its time (ms, the model's `now`). */
+  readonly description: (origin: string, time: number, target?: string) => string;
+  /** The Log's button in the toolbar (`onOpenLog`): its text and its tooltip. */
+  readonly log: string;
+  readonly logTip: string;
+  /** Said once checkpoints are off (a large scene, history §3): the unsafe steps' warnings mark where Undo stops. */
+  readonly largeScene: string;
 }
 
 export const DefaultHistoryViewLabels: HistoryViewLabels = {
@@ -92,8 +97,21 @@ export const DefaultHistoryViewLabels: HistoryViewLabels = {
   showRuns: 'Show all',
   showRunsName: (step) => `Show all runs of ${step}`,
   origin: (kind) => DefaultOriginNames[kind] ?? kind,
-  description: (origin, at) => `${origin} · ${time.format(at)}`,
+  description: (origin, at, target) => `${target ? `${target} · ` : ''}${origin} · ${time.format(at)}`,
+  log: 'Log',
+  logTip: 'Show the log: every message, warning and error',
+  largeScene: 'History marks where undo now stops: this scene is too large to keep a checkpoint for every step.',
 };
+
+/**
+ * What History's controls run instead of the model's methods (history §4): an app's commands (Undo, Redo, the go-to by
+ * step), so a key, the menu, an agent and the view do the same; a step's `moveTo` id, undefined for Start.
+ */
+export interface HistoryViewActions {
+  undo(): Promise<unknown>;
+  redo(): Promise<unknown>;
+  moveTo(step: number | undefined): Promise<unknown>;
+}
 
 /** A row of History (oldest first): the start, a step done or undone, a group's earlier runs, or one of its runs. */
 export type HistoryRow =
@@ -297,8 +315,12 @@ export interface HistoryViewProps {
   /** Runs listed under a group's step before "Show all" (10). */
   runs?: number;
   labels?: Partial<HistoryViewLabels>;
-  /** What an action gave back (the app says a failure: its status line). */
+  /** What its controls run (an app's commands, history §4); absent: the model's methods, their results to `onResult`. */
+  actions?: HistoryViewActions;
+  /** What a model method gave back (the app says a failure: its status line). */
   onResult?(result: UndoResult): void;
+  /** Opens the app's log: a Log button at the toolbar's end (history §4). */
+  onOpenLog?(): void;
   class?: string;
 }
 
@@ -339,6 +361,18 @@ export function HistoryView(props: HistoryViewProps) {
   );
   const count = derive(history.steps, (steps) => l.count(steps.length));
   const act = (p: Promise<UndoResult>) => void p.then((r) => props.onResult?.(r));
+  const a = props.actions;
+  const undo = () => (a ? void a.undo() : act(history.undo()));
+  const redo = () => (a ? void a.redo() : act(history.redo()));
+  const moveTo = (id: number | undefined) => (a ? void a.moveTo(id) : act(history.moveTo(id)));
+  // Opened at the position (history §4): the current row in view once the list is laid out; a move later scrolls it
+  // in again, so the position never leaves the screen when a key or the status line moved it.
+  let handle: VirtualListHandle | undefined;
+  const toCurrent = frames(() => {
+    const i = rows.value.findIndex((r) => (r.kind === 'start' || r.kind === 'step') && r.current);
+    if (i >= 0) handle?.scrollToIndex(i);
+  });
+  effect(history.lastMove, () => toCurrent.request());
 
   const row = (r: HistoryRow) => {
     if (r.kind === 'start') {
@@ -360,7 +394,7 @@ export function HistoryView(props: HistoryViewProps) {
                 icon={<Icon name="undo-2" />}
                 title={l.undoAll}
                 disabled={r.reachable ? busy : true}
-                onClick={() => act(history.moveTo(undefined))}
+                onClick={() => moveTo(undefined)}
               />
             )
           }
@@ -420,7 +454,7 @@ export function HistoryView(props: HistoryViewProps) {
             icon={<Icon name={r.undone ? 'redo-2' : 'undo-2'} />}
             title={r.undone ? l.redoTo(step.label) : l.undoTo(step.label)}
             disabled={r.reachable ? busy : true}
-            onClick={() => act(history.moveTo(step.id))}
+            onClick={() => moveTo(step.id)}
           />
         )}
       </>
@@ -431,7 +465,7 @@ export function HistoryView(props: HistoryViewProps) {
         role="listitem"
         icon={icons[step.origin.kind] ?? 'history'}
         label={step.label}
-        description={l.description(l.origin(step.origin.kind), step.time)}
+        description={l.description(l.origin(step.origin.kind), step.time, step.target)}
         data-state={r.undone ? 'undone' : r.current ? 'current' : 'done'}
         data-unsafe={step.unsafe ? '' : undefined}
         aria-current={r.current ? 'step' : undefined}
@@ -452,7 +486,7 @@ export function HistoryView(props: HistoryViewProps) {
           aria-description={derive(history.undoBlocked, (b) => b?.reason)}
           aria-keyshortcuts={derive(undoKey, (k) => k.aria)}
           disabled={derive(history.undoBlocked, (b) => !!b)}
-          onClick={() => act(history.undo())}
+          onClick={undo}
         >
           {l.undo}
         </Button>
@@ -464,12 +498,31 @@ export function HistoryView(props: HistoryViewProps) {
           aria-label={l.redo}
           aria-keyshortcuts={derive(redoKey, (k) => k.aria)}
           disabled={derive([history.canRedo, busy], (can, b) => !can || b)}
-          onClick={() => act(history.redo())}
+          onClick={redo}
         >
           {l.redo}
         </Button>
         <span class={classes.count}>{count}</span>
+        {props.onOpenLog ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="scroll-text" />}
+            title={l.logTip}
+            onClick={() => props.onOpenLog?.()}
+          >
+            {l.log}
+          </Button>
+        ) : null}
       </ViewToolbar>
+      <Show when={history.checkpointsOff}>
+        {() => (
+          <p class={classes.blocked} role="note" data-large-scene="">
+            <Icon name="triangle-alert" />
+            <span>{l.largeScene}</span>
+          </p>
+        )}
+      </Show>
       <Show when={blocked}>
         {(reason) => (
           <p class={classes.blocked} role="note">
@@ -480,7 +533,18 @@ export function HistoryView(props: HistoryViewProps) {
       </Show>
       <Show when={derive(rows, (list) => list.length > 1)} fallback={() => <ViewEmpty>{l.empty}</ViewEmpty>}>
         {() => (
-          <VirtualList items={rows} itemKey={(r) => r.key} class={classes.steps} edge role="list" aria-label={l.list}>
+          <VirtualList
+            items={rows}
+            itemKey={(r) => r.key}
+            class={classes.steps}
+            edge
+            role="list"
+            aria-label={l.list}
+            ref={(h) => {
+              handle = h;
+            }}
+            contentRef={() => toCurrent.request()}
+          >
             {row}
           </VirtualList>
         )}
