@@ -5,8 +5,8 @@
  */
 
 // The cells around a root node (plugin › Volumes, plugin › Particles): the plumbing it alone hangs from, and the
-// decorators between it and its children. Imported by the volume and particle runs only (lazy chunks): what a minimal
-// composition loads first carries none of it.
+// decorators between it and its children. Imported by the volume and particle runs (lazy chunks) and the particles
+// model (its targets' decorator): what a minimal composition loads first carries none of it.
 
 import type { PluginContext } from '@molstar/plugin/context';
 import type { Ref } from './scene-types.js';
