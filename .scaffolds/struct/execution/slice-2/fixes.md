@@ -4,6 +4,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **Esc, the toolbar's Expand and its "…"** (the author, 2026-11-27: "also make esc clear the selection too"; "include the expand viewport icon in the main toolbar"; "better icon than ... on the canvas toolbar?"). Owner: TOOLBAR (with CLEAR-FOCUS): after tools and overlays in Esc's order, Esc clears the focus and the selection; Expand (the viewport) a button on the toolbar, not only under More; More's icon one that says what it holds (view options: spin, measure, canvas settings, export), chosen against the icon set with its tooltip.
+
 - **No way to clear the focus from the canvas** (the author, 2026-11-27, with Prism's toolbar button: "should we add 'clear focus' to the toolbar. currently it's very hard to figure how how to remove the focus visuals when you click on something"). Kind: missing feature (Prism has it). Owner: CLEAR-FOCUS: a toolbar button shown only while something is focused (Prism's icon, "Clear focus" with its key in the tooltip), `focus.clear`; Esc clears the focus when no tool or overlay is open (after them in Esc's order); a click on empty canvas unchanged (INTERACT's: Interact resets the camera, Select clears the selection).
 
 - **The band's track words and space** (the orchestrator's look, 2026-11-27, `Viewer/Sequence/Band`): its track is named "letters" (a raw id); an empty row under the strip. Owner: FIX stage B.

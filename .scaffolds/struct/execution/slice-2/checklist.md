@@ -41,7 +41,7 @@
 - [x] **EXPORT**
 - [ ] **EXPORT-2** (`briefs/export-2.md`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
 - [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
-- [ ] **CLEAR-FOCUS** (fast; the author, 2026-11-27) Clear focus on the canvas toolbar while focused; Esc clears it
+- [ ] **TOOLBAR** (fast; the author, 2026-11-27) Clear focus on the toolbar while focused; Esc clears the focus and the selection; Expand on the toolbar; a telling icon for More
 - [ ] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover
 - [ ] **FORMS-2** (the author's look, 2026-11-27) a rule for segmented controls applied in every view; Settings' row hover (an unregistered icon)
 - [ ] **LEGENDS** (the author's look, 2026-11-27) legends out of the quick section, in the params form; Show legend in Scene's row menu; no empty legend
