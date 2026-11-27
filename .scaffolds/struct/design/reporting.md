@@ -64,8 +64,9 @@ interface RunTaskOptions { signal?: AbortSignal; cancellable?: boolean; parent?:
 - **Shown after a delay**: a task is drawn only once it has run `config.reporting.tasks.showAfterMs` (500), so quick runs never flicker; progress is updated at most once a frame.
 - **Cancel is the signal, only**: a task's Cancel (the status column's, a view's own, History's task pill) aborts the
   root run's signal; children are cancelled with it. There are no `*.cancel` commands; a host aborts its own call.
-- **Until `@molstar/ui`'s status tasks have parent and children** (slice 2), the status column shows root tasks
-  only, with their children's progress folded into the root's.
+- **Tasks with parts** (slice 2, `@molstar/ui`'s status tasks with `parent`): the status column shows a root task
+  with its children as its parts and the root's Cancel; History's head lists every running task, each with its Cancel
+  (the root's signal). A host task's context carries its id, the `parent` of the parts it starts.
 
 ### Two code systems, one meaning
 
@@ -167,7 +168,7 @@ What reporting draws is the default UI's, in [views.md](views.md): the status co
 failures (the latest message fading after 4 s, held while hovered, errors until dismissed; its actions as buttons, Undo,
 Retry, Show; each task past `config.reporting.tasks.showAfterMs` with progress and Cancel), and the Log view, opened from
 History's header and from the status line, with its filters and a repeated warning as one entry with its count. History
-empty says "Nothing has happened yet." **Mock**: `Mocks/History` (the status column with a task, the Log, problems).
+empty says "Nothing has happened yet." **Mock**: `Viewer/History` (the mock retired: a running task with parts, the Log with problems and a repeat).
 **Precedent**: a desktop IDE's status bar with its notifications and output log.
 
 ## Configuration

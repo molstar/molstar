@@ -131,6 +131,8 @@ export interface RealPluginOptions {
   readonly spec?: (base: StructPluginSpec) => StructPluginSpec;
   /** The storage port (a story whose viewer keeps something between visits); none: it keeps nothing. */
   readonly storage?: StructStorage;
+  /** A config patch over the stories' (a task shown at once: `reporting.tasks.showAfterMs`). */
+  readonly config?: StructPluginConfigPatch;
 }
 
 /** One command run, as `plugin.events.command` reported it. */
@@ -205,7 +207,7 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
   const base = DefaultStructPluginSpec();
   const spec: StructPluginSpec = {
     ...(options.spec ? options.spec(base) : base),
-    config: storySecurity(),
+    config: { ...storySecurity(), ...options.config },
   };
   makingPlugins++;
   let plugin: StructPlugin;

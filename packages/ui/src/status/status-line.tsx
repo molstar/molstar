@@ -23,10 +23,8 @@ import {
   setText,
   watch,
 } from '../dom/index.js';
-import { Button } from '../components/button/button.js';
 import { LogAll, LogProblems } from '../log/log-model.js';
-import { LogKindIcons } from '../log/log-view.js';
-import { ViewEmpty, ViewRow } from '../shell/view-frame.js';
+import { LogKindIcons } from '../log/log-icons.js';
 import { state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
 import type { StatusAction, StatusKind, StatusModel, StatusTask } from './status-model.js';
@@ -47,10 +45,6 @@ export interface StatusLabels {
   clearTip: string;
   /** A task's progress as a share done (0..100), and while it is indeterminate. */
   progress: (percent: number) => string;
-  running: string;
-  /** The tasks view's list: its accessible name, and what it says with nothing running. */
-  tasks: string;
-  noTasks: string;
 }
 
 export const DefaultStatusLabels: StatusLabels = {
@@ -61,9 +55,6 @@ export const DefaultStatusLabels: StatusLabels = {
   clear: (chip) => `Clear ${chip}`,
   clearTip: 'Clear',
   progress: (p) => `${p} %`,
-  running: 'Running',
-  tasks: 'Running tasks',
-  noTasks: 'Nothing is running.',
 };
 
 export interface StatusLineProps {
@@ -377,60 +368,6 @@ function TaskPart(props: { task: ReadonlyState<StatusTask | undefined>; progress
     setText(text, t.progress === undefined ? t.label : `${t.label} ${props.progress(Math.round(t.progress * 100))}`);
   });
   return el;
-}
-
-/**
- * The running tasks as a list (status §2: a view of what runs, beside the status line's pills): every task and its
- * parts, a level in, each its label, its progress and its Cancel (the model's `cancel`: its own abort, else its task's).
- * Rows are made once per id. Nothing running: `labels.noTasks`.
- */
-export function TaskList(props: { status: StatusModel; labels?: Partial<StatusLabels>; class?: string }) {
-  const { status } = props;
-  const l = { ...DefaultStatusLabels, ...props.labels };
-  return (
-    <div class={props.class ? `${classes.taskList} ${props.class}` : classes.taskList}>
-      <Show when={derive(status.taskTree, (t) => t.length === 0)}>{() => <ViewEmpty>{l.noTasks}</ViewEmpty>}</Show>
-      <div role="list" aria-label={l.tasks}>
-        <For each={status.taskTree} by={(r) => `${r.id}|${r.level}`}>
-          {(r) => <TaskRow status={status} id={r.id} level={r.level} labels={l} />}
-        </For>
-      </div>
-    </div>
-  );
-}
-
-function TaskRow(props: { status: StatusModel; id: string; level: number; labels: StatusLabels }) {
-  const { status, id, labels: l } = props;
-  const task = status.task(id);
-  const label = derive(task, (t) => t?.label ?? '');
-  const description = derive(task, (t) =>
-    t?.progress === undefined ? l.running : l.progress(Math.round(t.progress * 100)),
-  );
-  const cancelable = derive(task, (t) => {
-    for (let x = t; x; x = x.parent === undefined ? undefined : status.task(x.parent).value) if (x.abort) return true;
-    return false;
-  });
-  return (
-    <ViewRow
-      role="listitem"
-      level={props.level}
-      icon="loader-circle"
-      label={label}
-      description={description}
-      data-task-row={id}
-      trailing={
-        <Button
-          variant="ghost"
-          size="xs"
-          rowState
-          icon={<Icon name="x" />}
-          title={derive(label, (x) => l.cancel(x))}
-          disabled={derive(cancelable, (c) => !c)}
-          onClick={() => void status.cancel(id)}
-        />
-      }
-    />
-  );
 }
 
 /** What the person works on now (a selection, a focus) as chips (status §2): a click activates one, its ✕ clears it. */

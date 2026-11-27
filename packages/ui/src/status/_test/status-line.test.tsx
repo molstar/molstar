@@ -9,7 +9,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
-import { StatusChips, StatusLine, StatusPill, TaskList } from '../status-line.js';
+import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
+import { TaskList } from '../task-list.js';
 import { StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
 

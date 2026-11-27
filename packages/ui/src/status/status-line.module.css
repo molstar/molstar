@@ -137,13 +137,6 @@
   flex: none;
 }
 
-/* The tasks view (status §2): a list of rows in its parent's flow. */
-.taskList {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .action {
   flex: none;
   height: var(--msui-row);

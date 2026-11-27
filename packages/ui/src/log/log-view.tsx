@@ -15,16 +15,11 @@ import type { VirtualListHandle } from '../components/virtual-list/virtual-list.
 import { effect, For, frames, on, setAttr, Show } from '../dom/index.js';
 import { ViewEmpty, ViewRow, ViewToolbar } from '../shell/view-frame.js';
 import { classes } from './_generated/log-view.module.css.js';
+import { LogKindIcons } from './log-icons.js';
 import { isLogAll, type LogAction, LogAll, type LogEntry, type LogKind, type LogModel } from './log-model.js';
 
-/** An entry's kind as an icon (the log's rows, the status line's message). */
-export const LogKindIcons: Readonly<Record<LogKind, IconName>> = {
-  info: 'info',
-  success: 'circle-check',
-  warning: 'triangle-alert',
-  error: 'circle-alert',
-  debug: 'terminal',
-};
+// The kinds' icons live apart (`log-icons.ts`): the status line names them without loading this view.
+export { LogKindIcons } from './log-icons.js';
 
 const logTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 

@@ -476,7 +476,7 @@ export function HistoryView(props: HistoryViewProps) {
 
   return (
     <div class={props.class ? `${classes.history} ${props.class}` : classes.history}>
-      <ViewToolbar label={l.toolbar}>
+      <ViewToolbar label={l.toolbar} class={classes.toolbar}>
         <Button
           variant="ghost"
           size="sm"
@@ -509,10 +509,9 @@ export function HistoryView(props: HistoryViewProps) {
             size="sm"
             icon={<Icon name="scroll-text" />}
             title={l.logTip}
+            aria-label={l.log}
             onClick={() => props.onOpenLog?.()}
-          >
-            {l.log}
-          </Button>
+          />
         ) : null}
       </ViewToolbar>
       <Show when={history.checkpointsOff}>

@@ -345,7 +345,7 @@ describe('HistoryView', () => {
     expect(history.steps.value.map((x) => x.target)).toEqual(['water', 'Chain A']);
     expect(rows(el)[1].textContent).toContain('Chain A · You · ');
     expect(rows(el)[2].textContent).toContain('water · You · ');
-    button(el, 'Show the log: every message, warning and error').click();
+    button(el, 'Log').click();
     expect(onOpenLog).toHaveBeenCalledTimes(1);
   });
 

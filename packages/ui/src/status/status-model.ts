@@ -159,20 +159,6 @@ export class StatusModel extends ReactiveModel {
     return this.#tree.asReadonly;
   }
 
-  /**
-   * Cancels a task (status §1): its own `abort`, else its nearest ancestor's (a part that cannot stop by itself stops
-   * with its task); false when none can.
-   */
-  cancel(id: string): boolean {
-    for (let t = this.#lineTasks.get(id); t; t = t.parent === undefined ? undefined : this.#lineTasks.get(t.parent)) {
-      if (t.abort) {
-        t.abort();
-        return true;
-      }
-    }
-    return false;
-  }
-
   get chips(): ReadonlyState<readonly StatusChip[]> {
     return this.#chips.asReadonly;
   }

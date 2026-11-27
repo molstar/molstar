@@ -16,7 +16,7 @@ import type { IconName } from '@molstar/ui/components/icon/icon';
 import { domView, Show } from '@molstar/ui/dom';
 import { DefaultHistoryOriginIcons, DefaultHistoryViewLabels, HistoryView } from '@molstar/ui/history/history-view';
 import { LogView } from '@molstar/ui/log/log-view';
-import { TaskList } from '@molstar/ui/status/status-line';
+import { TaskList } from '@molstar/ui/status/task-list';
 import type { StructViewContext } from '../../spec.js';
 import type { StructViewer } from '../../viewer.js';
 

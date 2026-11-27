@@ -8,6 +8,7 @@ right); the views are standalone.
 | ----------------- | ----------------------------------------------------------------------- |
 | `status-model.ts` | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
 | `status-line.tsx` | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
+| `task-list.ts`    | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
 
 ## 1. The model
 
@@ -36,9 +37,8 @@ right); the views are standalone.
   `tasks`, not the line's.
 - **Tasks with parts**: a task's `parent` makes it a part of that task (a load's download, parse, build): `taskIds` are
   the roots (a task whose parent is not listed is one), `parts(id)` a task's parts' ids, `taskTree` every task depth
-  first with its level (a tasks view's rows); each told only when the ids change. `cancel(id)` runs the task's own
-  `abort`, else its nearest ancestor's (a part stops with its task). Why: one source of tasks for the line (the roots,
-  their parts inside) and a view of everything running.
+  first with its level (a tasks view's rows); each told only when the ids change. Why: one source of tasks for the line
+  (the roots, their parts inside) and a view of everything running.
 - **Kept by id**: `taskIds` (the line's, told only when the ids change, not on progress) and `task(id)` (one task's
   record, root or part, a `KeyedState` key). Why: a task's record is replaced on every progress event; a pill made anew
   restarted its spinner and replaced its Cancel under a press.
@@ -65,9 +65,11 @@ right); the views are standalone.
   (`role="progressbar"`, hidden when indeterminate) and whether Cancel shows (hidden by its attribute; the click reads
   the latest `abort`); its parts after its label, muted, each its label and progress (`labels.progress`), one made per
   id.
-- **`TaskList`**: the running tasks as a list (`taskTree`): a `ViewRow` each, its parts a level in, its label, its
-  progress or "Running" as the description, a Cancel named after it (the model's `cancel`; greyed when neither it nor a
-  task above it can stop); nothing running, `labels.noTasks`. An app places it (History's head).
+- **`TaskList`** (`task-list.ts`, a module of its own written with the runtime's `jsx`, so an app's start does not load
+  it): the running tasks as a list (`taskTree`): a `ViewRow` each, its parts a level in, its label, its progress or
+  "Running" as the description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest
+  ancestor's, a part stopping with its task; greyed when none can); nothing running, `labels.noTasks`
+  (`TaskListLabels`). An app places it (History's head).
 - **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, one prop on each (no per-string props); parametrized ones are functions. A

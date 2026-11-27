@@ -135,7 +135,7 @@ describe('History (viewer › History and Log)', () => {
 
   it('the Log from History’s header: every message with its detail and code, a repeat as one entry with its count', async () => {
     await openTab();
-    button(panel(), 'Show the log: every message, warning and error')!.click();
+    button(panel(), 'Log')!.click();
     await quiet();
     await loadHistoryPanels();
     await quiet();

@@ -6,7 +6,8 @@ actions), and its view. Code comments cite its sections (`log §2`).
 | File           | What                                                                               |
 | -------------- | ---------------------------------------------------------------------------------- |
 | `log-model.ts` | `LogModel`, `LogEntry`, `LogFilter`, `boundLog`, `passesLog`, `isProblem` (§1, §2) |
-| `log-view.tsx` | `LogView`, `LogKindIcons` (§3)                                                     |
+| `log-view.tsx` | `LogView` (§3)                                                                     |
+| `log-icons.ts` | `LogKindIcons` (§3: apart, so a status line names them without loading the view)   |
 
 ## 1. The model
 

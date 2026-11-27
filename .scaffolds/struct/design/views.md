@@ -172,7 +172,7 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
 playing trajectory, two tasks): the bar and the toolbar share the bottom row; the status rises above them; on a stage
 under 560 px wide (configurable: `viewerSpec.layout.cornerRowBelowPx`) the corner takes its own row. Dark: the chrome's
 ink follows the canvas's color, not the theme. **Mock**: `Struct*/Viewer/Design/Viewer/Viewer` (empty, desktop, compact,
-landscape phone, embedded) and the chrome in `Viewer/Selection` (the mock retired), `Mocks/History` (the status column with a task) and
+landscape phone, embedded) and the chrome in `Viewer/Selection` (the mock retired), `Viewer/History` (the mock retired: the status column with a task and its parts) and
 `Mocks/Sequence` (the trajectory bar).
 
 ### Playback bar (with the snapshots, trajectory or particles feature)
@@ -802,11 +802,14 @@ History (F-HIST-1 to F-HIST-5), `@molstar/ui`'s `HistoryView`: steps oldest firs
 position at the foot (the list opens scrolled there), each with its origin icon, what it targeted and changed and who
 ran it; undone steps muted after the position, each with "Redo to" on hover; "Undo to" a step (`history.go { step }`);
 Undo and Redo with what they do; "Too old to undo" and the large-scene notice ("History marks where undo now stops").
-The **Log** (F-LOG-1) is a view of its own, opened from History's header and from the status line (at its problems):
+The **Log** (F-LOG-1) is a view of its own (a card, `core.card.log`), opened from History's header and from the status
+line (at its problems):
 every message with its detail and code, filters (All, Info, Success, Warnings, Errors; Messages and a source each), a
 text filter; a repeated warning is one entry with its count. Both virtual, over `plugin.models.history`,
-`plugin.models.log`. **Defaults**: empty: "Nothing has happened yet."; the Log alone when History is left out.
-**Mock**: `Mocks/History` (History, after undo, the Log, problems, a running task).
+`plugin.models.log`. Every control a command (`history.undo`, `history.redo`, `history.go { step }`, Start
+`step: 0`; an entry's action its command); History's head lists the running tasks with their parts and Cancel.
+**Defaults**: empty: "Nothing has happened yet."; the Log alone when History is left out. **Mock**: `Viewer/History`
+(the mock retired: after work and an undo, the Log with problems and a repeat, a running task with parts, empty).
 
 ### Sequence band (optional with the sequence feature)
 

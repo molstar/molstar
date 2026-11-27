@@ -26,7 +26,6 @@ export const classes = {
   'progress': 'msui-status-status-line-progress',
   'spin': 'msui-status-status-line-spin',
   'status': 'msui-status-status-line-status',
-  'taskList': 'msui-status-status-line-taskList',
   'text': 'msui-status-status-line-text',
 } as const;
 
@@ -148,12 +147,6 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 
 .msui-status-status-line-part {
   flex: none;
-}
-
-.msui-status-status-line-taskList {
-  flex-direction: column;
-  min-width: 0;
-  display: flex;
 }
 
 .msui-status-status-line-action {

@@ -18,16 +18,19 @@
 /* The filters as icons, then the text filter: one row (a `ViewToolbar`). */
 .filters {
   flex: none;
+  /* Strips wrap (styles): on a narrow panel the sources and the text filter take the next line. */
+  flex-wrap: wrap;
 }
 
 .kinds {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
 }
 
 .search {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 8rem;
+  min-width: 8rem;
 }
 
 .entries {

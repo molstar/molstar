@@ -15,8 +15,16 @@
   min-height: 0;
 }
 
+/* The toolbar wraps on a narrow panel (styles: strips wrap) rather than run past it. */
+.toolbar {
+  flex-wrap: wrap;
+}
+
 .count {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
