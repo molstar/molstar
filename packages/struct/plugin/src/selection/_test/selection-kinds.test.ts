@@ -277,6 +277,9 @@ describe('several kinds at once; what reads them', () => {
     expect(refused.message).toBe('Select atoms first: 1 volume cell are not atoms');
     const around = await p.commands.run('selection.around', {});
     expect(around).toMatchObject({ ok: false, message: 'Select atoms first' });
+    // a named selection is atoms: Save as… says so
+    const saved = await p.commands.run('selection.save-named', { name: 'cells' });
+    expect(saved).toMatchObject({ ok: false, message: 'Select atoms first: 1 volume cell are not atoms' });
   });
 
   it('Invert and Select all over atoms and cells: one history entry each; Restore brings the selection before back', async () => {

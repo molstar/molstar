@@ -539,7 +539,9 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ name: PD.Text(''), target: optional(PD.Value<TargetInput>('selection')) }),
     check: (args) => {
       if (args.target === undefined && !model().hasAtoms) {
-        return { message: 'Select something first', code: 'struct.selection.empty', field: 'target' };
+        // a named selection is atoms: over other kinds only it says so
+        const message = model().noAtoms() ?? 'Select something first';
+        return { message, code: 'struct.selection.empty', field: 'target' };
       }
       return targetRefusal(targets, args.target as TargetInput | undefined);
     },

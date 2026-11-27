@@ -73,7 +73,8 @@ export function selectionMarks(
       selects.deselect({ loci: wholeOf((before ?? next)!) }, false);
       if (next) selects.select({ loci: next }, false);
     }
-    writtenNodes = new Map([...nodes].map(([ref, n]) => [ref, n.loci]));
+    // written only where the engine's select manager took them: without one, a later write marks them still
+    if (selects) writtenNodes = new Map([...nodes].map(([ref, n]) => [ref, n.loci]));
     for (const fn of listeners) fn();
   };
   const schedule = () => {
