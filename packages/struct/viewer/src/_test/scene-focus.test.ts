@@ -217,6 +217,21 @@ describe("Scene's Focus group", () => {
     expect(m.picked.value).toBeUndefined();
   });
 
+  it('Clear focus (Esc, the pill, Unfocus): the group goes with the focus, never "nothing focused"', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await plugin.commands.run('focus.set', { target: 'ligand' });
+    await plugin.commands.run('focus.set', { target: 'A:10' });
+    await tick();
+    // a recent focus remains, yet the group is the focus's own
+    expect(plugin.models.focus.history.value.length).toBeGreaterThan(1);
+    expect(section(m)).toBeDefined();
+    await plugin.commands.run('focus.clear', {});
+    await tick();
+    expect(section(m)).toBeUndefined();
+    expect(focusRows(m)).toEqual([]);
+  });
+
   it("v5's Reset with a view: Unfocus and reset the camera", async () => {
     const m = make();
     await load1cbs(plugin);
@@ -309,6 +324,7 @@ describe("Scene's Focus group's words", () => {
     const last = plugin.models.focus.history.value[0];
     expect(() => focusLabel(plugin, last)).not.toThrow();
     await plugin.commands.run('history.undo', {});
+    await plugin.commands.run('focus.set', { target: 'A:10' });
     await tick();
     m.setOpen(section(m)!, true);
     m.pick(fold(m)!);

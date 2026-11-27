@@ -475,11 +475,11 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
 
 The Focus group (`scene-focus.ts`, with the focus feature), the last root group, beside Measurements:
 
-- **Present** while something is focused or a recent focus remains, nothing else (the author, 2026-11-26: "the focus
-  menu is prolly too overcomplicated"); open by itself while something is focused. Its facts: what is focused, else
-  "nothing focused". Nothing is offered there: what is focused is picked in Entities (a row's Focus or a double-click;
-  Add to the focus) or on the canvas. Why: v5's entries and the chains repeated Entities, and three recent rows two of
-  which read "1 residue" said nothing.
+- **Present** while something is focused, nothing else (the author, 2026-11-26: "the focus menu is prolly too
+  overcomplicated"); open by itself. It goes with the focus (Esc, Clear focus, Unfocus): an empty group would offer
+  nothing. Its facts: what is focused. Nothing is offered there: what is focused is picked in Entities (a row's Focus or
+  a double-click; Add to the focus) or on the canvas. Why: v5's entries and the chains repeated Entities, and three
+  recent rows two of which read "1 residue" said nothing.
 - **The focused row** first: named once as it is focused, by the words of the row that focused it (an Entities row's: a
   residue's or an entity's label, a chain's with its entity's) or a recent one's, else as v5's focus named it
   (`REA 200 | A`, the model's `label`), never the keyword it was asked by; a refocus of the same target (its options)

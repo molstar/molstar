@@ -219,17 +219,17 @@ export class SceneFocus {
     this.#stop = listen(focus.current, name);
   }
 
-  /** The group's rows: shown while something is focused or was; its focused row, the Recent fold and its rows. */
+  /** The group's rows: shown while something is focused (it goes with the focus); its row, the Recent fold and its rows. */
   rows(c: FocusRowsContext) {
     const { scene, focus } = this.host.plugin.models;
     c.watch(this.current);
     c.watch(focus.history);
     c.watch(scene.roots);
     const current = this.current.value;
-    const recent = this.recent();
-    if (!current && !recent.length) return;
+    if (!current) return;
     if (!c.row({ type: 'section', key: Section, level: 0, expandable: true, section: 'focus' })) return;
-    if (current) c.row({ type: 'focus', key: FocusKey, level: 1, expandable: false, focus: 'current' });
+    c.row({ type: 'focus', key: FocusKey, level: 1, expandable: false, focus: 'current' });
+    const recent = this.recent();
     if (!recent.length) return;
     if (
       !c.row({ type: 'focus', key: RecentKey, level: 1, expandable: true, focus: 'recent-fold', count: recent.length })
@@ -276,7 +276,7 @@ export class SceneFocus {
   facts(row: SceneRow): ReadonlyState<string> {
     if (row.recent) return new State('');
     if (row.focus === 'recent-fold') return new State(String(row.count ?? ''));
-    if (row.type === 'section') return derive(this.current, (c) => (c ? c.label : 'nothing focused'));
+    if (row.type === 'section') return derive(this.current, (c) => c?.label ?? '');
     const options = this.host.plugin.models.focus.current;
     return derive(options, (c) => (c ? `${c.options.surroundings} Å around` : ''));
   }
