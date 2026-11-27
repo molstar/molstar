@@ -76,6 +76,17 @@ export function NumberInput(props: {
   'aria-labelledby'?: string;
   'data-tip'?: string;
 }): HTMLInputElement {
+  // Enter applies at once (a keydown some ancestor handles never reaches the browser's own `change`); the `change` that
+  // follows it, if any, is the same text: skipped, until the next typing
+  let applied = false;
+  const apply = (input: HTMLInputElement) => {
+    const range = typeof props.range === 'function' ? props.range() : props.range;
+    const n = parseNumber(input.value);
+    const current = props.current();
+    const v = Number.isFinite(n) ? holdNumber(n, range) : current;
+    if (v !== undefined && Number.isFinite(v) && !Object.is(v, current)) props.commit(v);
+    input.value = formatNumber(v, range?.step);
+  };
   return (
     <input
       class={props.class}
@@ -84,14 +95,20 @@ export function NumberInput(props: {
       aria-label={props['aria-label']}
       aria-labelledby={props['aria-labelledby']}
       data-tip={props['data-tip']}
+      onInput={() => {
+        applied = false;
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        applied = true;
+        apply(e.currentTarget);
+      }}
       onChange={(e) => {
-        const input = e.currentTarget;
-        const range = typeof props.range === 'function' ? props.range() : props.range;
-        const n = parseNumber(input.value);
-        const current = props.current();
-        const v = Number.isFinite(n) ? holdNumber(n, range) : current;
-        if (v !== undefined && Number.isFinite(v) && !Object.is(v, current)) props.commit(v);
-        input.value = formatNumber(v, range?.step);
+        if (applied) {
+          applied = false;
+          return;
+        }
+        apply(e.currentTarget);
       }}
     />
   ) as HTMLInputElement;
