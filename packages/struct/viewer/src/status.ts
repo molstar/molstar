@@ -39,50 +39,68 @@ export interface TaskLead {
   readonly detail?: string;
 }
 
-const Mb = 1024 * 1024;
-const size = (bytes: number, unit: number) => (bytes / unit).toFixed(unit === Mb ? 1 : 0);
+const Mb = 1e6;
+const size = (n: number, unit: number) => (n / unit).toFixed(unit === Mb ? 1 : 0);
 
-/** The engine says bytes in the data source's own words: a determinate progress whose line starts "Downloading". */
+/**
+ * What a part's engine line says its numbers count. The one place that reads the data source's own words
+ * (`@molstar/core` `util/data-source.ts`): `readResponseBody` reports bytes as "Downloading..." (unsized: "Downloading...
+ * 1.20 MB"), `fetchDataMany` its files as "Downloading files...". An engine change of those words fails
+ * `progress.test.ts`, which pins them.
+ */
+export function messageKind(message: string | undefined): 'bytes' | 'files' | undefined {
+  if (!message) return undefined;
+  if (message.startsWith('Downloading files')) return 'files';
+  return message.startsWith('Downloading') ? 'bytes' : undefined;
+}
+
+/** Bytes in decimal units, as a browser's downloads say them. */
 function bytesWords(current: number, max: number): string {
-  return max >= Mb ? `${size(current, Mb)} of ${size(max, Mb)} MB` : `${size(current, 1024)} of ${size(max, 1024)} kB`;
+  return max >= Mb ? `${size(current, Mb)} of ${size(max, Mb)} MB` : `${size(current, 1e3)} of ${size(max, 1e3)} kB`;
 }
 
 /**
- * What a root task shows of its progress (viewer › Stage › Status): its own when it reports one, else the part with
- * the largest total (a load's download: the bytes, not the parse's steps), with bytes in words when the part is a
- * download; an unsized part says its line instead ("Downloading... 1.20 MB" is a share unknown). `group` is the root and
- * its parts, in the order they started.
+ * What a root task shows of its progress (viewer › Stage › Status): its own when it reports one, else a part's: the
+ * latest-started download's bytes (so a parse part never takes the bar over, and a second download leads once it
+ * starts), else the latest download of files ("3 of 12 files"), else the latest part with a total; an unsized
+ * download says its line ("Downloading 1.20 MB": a compressed body's length is unknown). `group` is the root and its
+ * parts, in the order they started.
  */
 export function taskLead(group: readonly ListedTask[]): TaskLead {
   const sized = (t: ListedTask) => {
     const p = t.progress;
     return p && p !== 'indeterminate' && p.max > 0 ? p : undefined;
   };
-  let lead: ListedTask | undefined = sized(group[0]) ? group[0] : undefined;
-  if (!lead) {
-    let largest = 0;
-    for (let i = 1; i < group.length; i++) {
-      const p = sized(group[i]);
-      if (p && p.max > largest) {
-        largest = p.max;
-        lead = group[i];
-      }
-    }
+  const latest = (pick: (t: ListedTask) => boolean) => {
+    for (let i = group.length - 1; i >= 1; i--) if (pick(group[i])) return group[i];
+    return undefined;
+  };
+  const share = (t: ListedTask, detail?: string): TaskLead => {
+    const p = sized(t)!;
+    return { progress: p.current / p.max, ...(detail ? { detail } : {}) };
+  };
+  if (sized(group[0])) return share(group[0]);
+  const bytes = latest((t) => messageKind(t.message) === 'bytes');
+  if (bytes) {
+    const p = sized(bytes);
+    return p ? share(bytes, bytesWords(p.current, p.max)) : { detail: lineOf(bytes.message!) };
   }
-  if (lead) {
-    const p = sized(lead)!;
-    return {
-      progress: p.current / p.max,
-      ...(lead.message?.startsWith('Downloading') ? { detail: bytesWords(p.current, p.max) } : {}),
-    };
+  const files = latest((t) => messageKind(t.message) === 'files' && !!sized(t));
+  if (files) {
+    const p = sized(files)!;
+    return share(files, `${p.current} of ${p.max} files`);
   }
-  // the latest part with a line of its own (a read's "Waiting for server...", its bytes so far)
+  const part = latest((t) => !!sized(t));
+  if (part) return share(part);
+  // the latest part with a line of its own (a read's "Waiting for server...")
   for (let i = group.length - 1; i >= 0; i--) {
     const m = group[i].message;
-    if (m) return { detail: m.replace(/\.{3}/g, '').replace(/\s+/g, ' ').trim() };
+    if (m) return { detail: lineOf(m) };
   }
   return {};
 }
+
+const lineOf = (m: string) => m.replace(/\.{3}/g, '').replace(/\s+/g, ' ').trim();
 
 /** A load's result that left something out because it is loaded already (`skipped`, EC-50). */
 function loadedAlready(value: unknown): string[] {

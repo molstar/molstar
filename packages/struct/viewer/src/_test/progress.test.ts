@@ -13,7 +13,7 @@ import { Task } from '@molstar/core/task';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { statusBridge, taskLead } from '../status.js';
+import { messageKind, statusBridge, taskLead } from '../status.js';
 import { microtasks } from './fixture.js';
 
 // A download's pill shows its progress (viewer › Stage › Status): the bytes a read reports reach the task list as the
@@ -104,7 +104,7 @@ describe('a download on the pill', () => {
     const root = () => d.b.status.tasks.value.find((t) => t.id.startsWith('run:'));
     await d.gate.report(1_200_000, 3_400_000);
     await d.settled();
-    expect(root()).toMatchObject({ detail: '1.1 of 3.2 MB' });
+    expect(root()).toMatchObject({ detail: '1.2 of 3.4 MB' });
     expect(root()!.progress).toBeCloseTo(1_200_000 / 3_400_000, 5);
     await d.gate.says('Downloading... 1.20 MB');
     await d.settled();
@@ -118,20 +118,54 @@ describe('a download on the pill', () => {
     expect(
       taskLead([
         task('run:1', {}),
-        task('engine:1', { progress: { current: 20_480, max: 51_200 }, message: 'Downloading...' }),
+        task('engine:1', { progress: { current: 20_000, max: 50_000 }, message: 'Downloading...' }),
       ]),
     ).toEqual({ progress: 0.4, detail: '20 of 50 kB' });
     expect(taskLead([task('run:1', {}), task('engine:1', { progress: 'indeterminate' })])).toEqual({});
   });
 
-  it('the largest part leads, and the root’s own progress before any part', () => {
-    const task = (id: string, o: object) => ({ id, label: id, cancellable: true, started: 0, ...o }) as never;
-    const parts = [
-      task('engine:1', { progress: { current: 5, max: 10 } }),
-      task('engine:2', { progress: { current: 3_145_728, max: 4_194_304 }, message: 'Downloading...' }),
-    ];
+  const task = (id: string, o: object) => ({ id, label: id, cancellable: true, started: 0, ...o }) as never;
+  const download = (id: string, current: number, max: number) =>
+    task(id, { progress: { current, max }, message: 'Downloading...' });
+
+  it('the root’s own progress leads before any part', () => {
+    const parts = [download('engine:1', 3_000_000, 4_000_000)];
     expect(taskLead([task('run:1', {}), ...parts])).toEqual({ progress: 0.75, detail: '3.0 of 4.0 MB' });
     expect(taskLead([task('run:1', { progress: { current: 1, max: 4 } }), ...parts])).toEqual({ progress: 0.25 });
+  });
+
+  it('a download leads while it runs, never a larger parse part; the parse leads once the download is gone', () => {
+    const parse = task('engine:2', { progress: { current: 10, max: 5_000_000 }, message: 'Parsing...' });
+    expect(taskLead([task('run:1', {}), download('engine:1', 4_000_000, 4_000_000), parse])).toEqual({
+      progress: 1,
+      detail: '4.0 of 4.0 MB',
+    });
+    expect(taskLead([task('run:1', {}), parse]).progress).toBeCloseTo(10 / 5_000_000, 9);
+  });
+
+  it('two downloads: the latest started leads, so the bar does not jump when the larger one ends', () => {
+    const first = download('engine:1', 9_000_000, 9_500_000);
+    const second = download('engine:2', 100_000, 300_000);
+    expect(taskLead([task('run:1', {}), first, second])).toEqual({ progress: 100 / 300, detail: '100 of 300 kB' });
+    expect(taskLead([task('run:1', {}), second]).progress).toBeCloseTo(100 / 300, 9);
+  });
+
+  it('a download of files says counts: "3 of 12 files", not bytes', () => {
+    const files = task('engine:1', { progress: { current: 3, max: 12 }, message: 'Downloading files...' });
+    expect(taskLead([task('run:1', {}), files])).toEqual({ progress: 0.25, detail: '3 of 12 files' });
+  });
+
+  it('the data source’s own words are the ones read: bytes "Downloading...", files "Downloading files..."', () => {
+    const source = readFileSync(resolve(import.meta.dirname, '../../../../core/src/util/data-source.ts'), 'utf8');
+    expect(source).toContain("readResponseBody(ctx, 'Downloading...'");
+    expect(source).toContain("message: 'Downloading files...', current: done, max: len");
+    expect(source).toContain('`${action} ${(loaded / 1024 / 1024).toFixed(2)} MB`');
+    expect([
+      messageKind('Downloading...'),
+      messageKind('Downloading... 1.20 MB'),
+      messageKind('Downloading files...'),
+    ]).toEqual(['bytes', 'bytes', 'files']);
+    expect(messageKind('Parsing...')).toBeUndefined();
   });
 
   it('the overlay of a task that holds the app shows the same: the bytes beside its label', async () => {
@@ -151,7 +185,7 @@ describe('a download on the pill', () => {
     );
     for (let i = 0; i < 400 && !plugin.models.tasks.list.value.some((t) => t.id.startsWith('engine:')); i++)
       await new Promise((r) => setTimeout(r, 1));
-    await reads.gate.report(1_048_576, 4_194_304);
+    await reads.gate.report(1_000_000, 4_000_000);
     await microtasks(8);
     expect(b.busy.value).toMatchObject({ label: 'Download file · 1.0 of 4.0 MB', progress: 0.25 });
     reads.gate.release();

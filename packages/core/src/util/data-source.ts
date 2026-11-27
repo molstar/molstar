@@ -526,7 +526,7 @@ export async function fetchDataMany(
   const len = sources.length;
   const slots: FetchDataManyEntry[] = new Array(sources.length);
 
-  await ctx.update({ message: 'Downloading...', current: 0, max: len });
+  await ctx.update({ message: 'Downloading files...', current: 0, max: len });
   let promises: Promise<FetchDataManyEntry & { index: number }>[] = [],
     promiseKeys: number[] = [];
   let currentSrc = 0;
@@ -548,7 +548,7 @@ export async function fetchDataMany(
       throw new Error(`${src.url}: ${r.error}`);
     }
     if (ctx.shouldUpdate) {
-      await ctx.update({ message: 'Downloading...', current: done, max: len });
+      await ctx.update({ message: 'Downloading files...', current: done, max: len });
     }
     slots[r.index] = r;
     promises = promises.filter(_filterRemoveIndex, idx);
