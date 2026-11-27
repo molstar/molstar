@@ -62,6 +62,8 @@ export interface LiveSources {
   selectionLoci?(ref: Ref): StructureElement.Loci | undefined;
   focusTarget?(): Target | undefined;
   selectionTarget?(): Target;
+  /** Why the live selection has no atoms in words, when it holds parts of other kinds ("Select atoms first: …"). */
+  selectionNoAtoms?(): string | undefined;
   named?(name: string): Target | undefined;
 }
 
@@ -346,7 +348,8 @@ export class StructTargetReader implements TargetReader {
     const fix = (a: Address): Address => {
       if ('selection' in a || ('live' in a && a.live === 'selection')) {
         const t = live.selectionTarget?.();
-        if (!t || isNothing(t.select)) throw codedError('struct.selection.empty', 'Select something first');
+        if (!t || isNothing(t.select))
+          throw codedError('struct.selection.empty', live.selectionNoAtoms?.() ?? 'Select something first');
         keep(t.structures);
         return t.select;
       }

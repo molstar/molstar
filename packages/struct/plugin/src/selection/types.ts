@@ -109,6 +109,47 @@ export type Granularity =
   | 'residue-instances'
   | 'chain-instances';
 
+/** The kinds a selection holds, one part per scene node (plugin › Selection › A selection of any kind). */
+export type SelectionKind = 'structure' | 'volume' | 'shape' | 'particles';
+/** A node's kind other than a structure's: its part is a `NodePart`. */
+export type NodeKind = Exclude<SelectionKind, 'structure'>;
+/** A volume's levels: its cells, its segmentation's segments, the whole volume. */
+export type VolumeLevel = 'cell' | 'segment' | 'whole-volume';
+/** A shape's levels: its groups, every group of an instance, the whole shape. */
+export type ShapeLevel = 'group' | 'instance' | 'whole-shape';
+/** A particle list's levels: its particles, the whole list. */
+export type ParticlesLevel = 'particle' | 'whole-list';
+export type NodeLevel = VolumeLevel | ShapeLevel | ParticlesLevel;
+/** What a click selects, one level kept per kind (`selection.set-granularity { kind, level }`). */
+export interface SelectionLevels {
+  readonly structure: Granularity;
+  readonly volume: VolumeLevel;
+  readonly shape: ShapeLevel;
+  readonly particles: ParticlesLevel;
+}
+
+/** Indices as plain JSON: each an index or an inclusive range `[from, to]`. */
+export type IndexRanges = readonly (number | readonly [number, number])[];
+
+/**
+ * A part of a scene node that is not a structure (a volume's, a shape's, a particle list's), as plain JSON: what a
+ * command takes and a pick gives. Its kind is the node's; none of `cells`, `segments`, `groups`, `particles`: the whole
+ * node. A target addresses atoms only: a part is never a `Target` (plugin › Selection › A selection of any kind).
+ */
+export interface NodePart {
+  readonly node: Ref;
+  /** A volume's cells. */
+  readonly cells?: IndexRanges;
+  /** A segmented volume's segments. */
+  readonly segments?: IndexRanges;
+  /** A shape's groups. */
+  readonly groups?: IndexRanges;
+  /** A particle list's particles. */
+  readonly particles?: IndexRanges;
+  /** The instances (a volume's or a shape's copies) the indices are in; none: every one. */
+  readonly instances?: IndexRanges;
+}
+
 /** The target reader: `plugin.targets` (plugin › Targets). */
 export interface TargetReader {
   /** A text form read into a `Target`; a broken query is explained with its position, never run (EC-5). */

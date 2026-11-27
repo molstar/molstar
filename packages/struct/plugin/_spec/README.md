@@ -894,6 +894,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.target.ambiguous`                | invalid   | It selects atoms in {count} structures: name one                        | a target meant for one structure resolving in several, on its field                                                               |
 | `struct.selection.empty`                 | invalid   | Select something first                                                  | the live selection read where it is empty: named, made a component, measured (EC-70)                                              |
 | `struct.selection.no-addition`           | invalid   | No picked part {n}                                                      | `selection.move-addition` or `.remove-addition` past the additions                                                                |
+| `struct.selection.bad-level`             | invalid   | A level of another kind                                                 | `selection.set-granularity` or a part picked at a level its kind has not (a volume: cell, segment, whole volume)                  |
 | `struct.selection.no-history`            | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                               |
 | `struct.selection.no-named`              | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                                    |
 | `struct.focus.surroundings-failed`       | issue     | The focus surroundings could not be drawn: {message}                    | a focus surroundings draw failed                                                                                                  |
@@ -1489,6 +1490,48 @@ selections are the saved form.
   structure's written (what changed while detached reached no canvas; a settle source while pending); the scene's
   current structures follow the selection's and the focus's.
 
+### A selection of any kind
+
+The selection holds parts by node, one kind per node (`models.selection.nodes`, beside the structures' atoms): a
+volume's (cells, a segmentation's segments, or the whole volume: the engine's `Volume.*.Loci`), a shape's (groups per
+instance, or the whole shape) and a particle list's (`Particle.Loci`); a streamed density is its own node. Why: v5 drew
+a volume's or a shape's selected parts but kept only structures, so no action read them and a rebuild lost them.
+
+- **In**: a command takes `part` (a `NodePart`, plain JSON:
+  `{ node, cells | segments | groups | particles, instances }`, indices as numbers or inclusive `[from, to]`; none: the
+  whole node) in place of `target`, exactly one (`selection.set`, `.add`, `.remove`, `.toggle`, `.extend`; else
+  `struct.target.unreadable` on `target`; a node of no such kind `struct.scene.not-found` on `part`), at its kind's
+  level (`level`, else the model's). A `Target` stays atoms: named selections, `asTarget()`, components and layers are
+  structure parts.
+- **Levels**: one kept per kind (`models.selection.levels`, `selection.set-granularity { kind, level }`): Volume `cell`,
+  `segment`, `whole-volume`; Shape `group`, `instance`, `whole-shape`; Particles `particle`, `whole-list`; each kind's
+  default its finest, structures' `config.interaction.granularity.select` (`granularity` is structures'). A level of
+  another kind is `struct.selection.bad-level` on `level`. The engine's `Loci.Granularity` applies them (@molstar/model
+  model.md, Granularity).
+- **An adapter per kind** (`src/selection/kinds.ts`, a chunk of its own loaded at the first such part: a session that
+  selects atoms only never loads it): made from a `NodePart` at a level, union, subtract, contains, toggle, extend (the
+  span from the last pick on the node in one instance: cells, groups and particles by index), count in words ("14 volume
+  cells", "3 shape groups", "1 shape", "12 particles", "1 particle list"), the whole node, remap on a rebuild (the same
+  grid's dimensions, groups and instances that are there, the list's own remap; else dropped). Two volume parts at
+  different levels meet as cells.
+- **The same rules as atoms'**: view state; `set` replaces the whole selection (atoms and every node); `clear`, the
+  history and `previous`/`restore` cover every kind (an entry keeps both); a node removed drops its part and its history
+  entries; `select.all` and `.invert` act within the kinds selected (a node's whole or its complement; atoms when atoms
+  are selected or nothing is); `.around` and `.expand` read atoms ("Select atoms first").
+- **The summary by kind**: `label` every kind ("2 residues · 14 volume cells · 1 shape"), `atoms` and `others` apart,
+  `kinds`, `nodes`, `empty` (nothing of any kind). A structure reader over a selection of other kinds only is
+  `struct.selection.empty` saying why ("Select atoms first: 14 volume cells are not atoms", `noAtoms()`).
+- **Who reads what**: Color, Show as, a component, Superpose, Move, Measure's atoms and the sequence band read atoms;
+  `clipping.add`/`.representations` with the live selection place from every part (a node's part by its bounding sphere,
+  through its node's representations), `camera.frame` and `focus.set` frame every part (focus draws surroundings of
+  atoms only; a selection of other kinds only is framed, never focused).
+- **Picks**: a canvas click on a volume, a shape or a list carries its node's part (`partOf`: the representation drawing
+  the picked data, then its first ancestor of that kind; a measurement is no such node), finest; the selection bindings
+  run with `{ part }`, no other command does (Interact's plain click on it does nothing, v5's).
+- **Marks**: a node's part is marked through the engine's select manager (its node unmarked whole, then the part: v5's
+  mark of any loci), once a frame with the atoms', again on a new representation of the node; its color the look's (the
+  contrast is sampled on atoms).
+
 ### Marks
 
 The selection's mark keeps its contrast on any color (`src/selection/mark.ts`, `selectionMarkContrast`, a reaction in a
@@ -2007,8 +2050,9 @@ a modifier, its behavior off), `drag`; modifiers `+alt`, `+mod` (Cmd or Ctrl), `
 made canonical: `ctrl`, `cmd`, `meta` read as `mod`); the mode is the selection's (`models.selection.mode`,
 `config.interaction.clickMode` at start; `interact` without a selection). A gesture's binding is the first of: the
 surface's with the mode, the surface's, `*`'s with the mode, `*`'s. The command runs with the gesture's target
-(`{ target }`; `highlight.mark` with the surface as `owner`; a click on nothing with none). The default is the
-interaction matrix:
+(`{ target }`; `highlight.mark` with the surface as `owner`; a click on nothing with none); a pick of a volume, a shape
+or a list with its node's part (`{ part }`, Selection › A selection of any kind), and only a selection op runs on it
+(another binding runs nothing: a part is no click on nothing). The default is the interaction matrix:
 
 | Key                             | Command            |
 | ------------------------------- | ------------------ |

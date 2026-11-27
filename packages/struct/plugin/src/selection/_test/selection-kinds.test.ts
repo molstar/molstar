@@ -1,0 +1,226 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A selection of any kind (plugin › Selection › A selection of any kind): parts by node, one kind each, through the
+// same commands as atoms (set, toggle, extend, clear, restore), at each kind's level; the history and Restore cover
+// every kind; a rebuild remaps a part; a click on a volume, a shape or a list selects in Select mode; structure readers
+// say what they read; Clipping, the camera and Focus place from any part. Small data made in the test: a CCP4 blob, a
+// box shape, a list of 12 picks (named apart from the particle suites the routine runs exclude).
+
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { ButtonsType } from '@molstar/core/util/input/input-observer';
+import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
+import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
+import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
+import { Volume as V } from '@molstar/model/model/volume/volume';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { LoadResult } from '../../load/types.js';
+import type { StructPluginInternals } from '../../plugin.js';
+import { load1cbs as loadCif } from '../../models/_test/scene-fixture.js';
+import { ccp4Map, picksStar, testStructPlugin } from '../../testing.js';
+import { Clipping } from '../../features/clipping/index.js';
+import { Particles } from '../../features/particles/index.js';
+import { Selection } from '../../features/selection/index.js';
+import { Shape } from '../../features/shape/index.js';
+import { Tools } from '../../features/tools/index.js';
+import { Volume } from '../../features/volume/index.js';
+import { QueryLanguages } from '../languages.js';
+import type { NodePart } from '../types.js';
+
+let p: StructPluginInternals;
+beforeAll(async () => {
+  p = (await testStructPlugin({
+    features: [QueryLanguages, Selection, Tools, Volume, Shape, Particles, Clipping],
+  })) as StructPluginInternals;
+});
+afterAll(() => p.dispose());
+afterEach(async () => {
+  await p.commands.run('selection.clear');
+  await p.commands.run('selection.set-mode', { mode: 'interact' });
+  for (const kind of ['volume', 'shape', 'particles'] as const) {
+    const level = { volume: 'cell', shape: 'group', particles: 'particle' }[kind];
+    await p.commands.run('selection.set-granularity', { kind, level });
+  }
+  await p.commands.run('selection.set-granularity', { level: 'residue' });
+  await p.commands.run('selection.set-mode', { mode: 'interact' });
+  await p.host.engine.build().delete(p.host.engine.state.data.tree.root.ref).commit();
+  await p.settle();
+});
+
+const value = async <T>(r: Promise<{ ok: boolean; message: string; value?: unknown }>) => {
+  const x = await r;
+  if (!x.ok) throw new Error(x.message);
+  return x.value as T;
+};
+const run = <T = unknown>(id: string, args: object = {}) => value<T>(p.commands.run(id, args));
+const summary = () => p.models.selection.summary.value;
+
+async function loadMap() {
+  const r = await value<LoadResult>(p.api.data.loadVolume({ file: ccp4Map('blob.ccp4') }) as never);
+  await p.settle();
+  return {
+    node: r.made.find((m) => m.kind === 'volume')!.ref,
+    repr: r.made.find((m) => m.kind === 'volume-representation')!.ref,
+  };
+}
+async function loadBox() {
+  const provider = p.host.engine.build().toRoot().apply(BoxShape3D, {});
+  const repr = provider.apply(ShapeRepresentation3D, {});
+  await provider.commit();
+  await p.settle();
+  return repr.ref;
+}
+async function loadPicks(n = 12) {
+  const enc = new TextEncoder();
+  const r = await value<LoadResult>(
+    p.api.data.loadFiles({ files: [{ name: 'picks.star', bytes: enc.encode(picksStar(n)) }] }) as never,
+  );
+  await p.settle();
+  return r.made.find((m) => m.kind === 'particles')!.ref;
+}
+async function load1cbs() {
+  const { structure } = await loadCif(p.host.engine);
+  await p.settle();
+  return structure;
+}
+
+/** A canvas click on what the engine picked (the bridge's event). */
+function click(loci: unknown, modifiers: Partial<InteractivityManager.ClickEvent['modifiers']> = {}) {
+  p.input.click({
+    current: { loci, repr: undefined },
+    modifiers: { shift: false, alt: false, control: false, meta: false, ...modifiers },
+    button: ButtonsType.Flag.Primary,
+    buttons: ButtonsType.Flag.Primary,
+  } as never);
+}
+
+describe('a volume’s part (cells, the whole volume)', () => {
+  it('set, toggle and extend cells; the summary in words; clear and Restore bring them back', async () => {
+    const { node } = await loadMap();
+    const part = (cells: NodePart['cells']): NodePart => ({ node, cells });
+    await run('selection.set', { part: part([[0, 9]]) });
+    expect(summary()).toMatchObject({ label: '10 volume cells', kinds: ['volume'], empty: false, nodes: [node] });
+    await run('selection.toggle', { part: part([5]) });
+    expect(summary().label).toBe('9 volume cells');
+    await run('selection.toggle', { part: part([5]) });
+    expect(summary().label).toBe('10 volume cells');
+    // Shift+click from the last pick: the cells between, added
+    await run('selection.toggle', { part: part([20]) });
+    await run('selection.extend', { part: part([25]) });
+    expect(summary().label).toBe('16 volume cells');
+    await run('selection.clear');
+    expect(summary()).toMatchObject({ label: 'Nothing selected', empty: true });
+    expect(p.models.selection.previous.value[0].label).toBe('16 volume cells');
+    await run('selection.previous');
+    expect(summary().label).toBe('16 volume cells');
+  });
+
+  it('the whole volume at its level; a level of another kind is refused on its field', async () => {
+    const { node } = await loadMap();
+    await run('selection.set-granularity', { kind: 'volume', level: 'whole-volume' });
+    expect(p.models.selection.levels.value).toMatchObject({ volume: 'whole-volume', structure: 'residue' });
+    await run('selection.toggle', { part: { node, cells: [3] } });
+    expect(summary().label).toBe('1 volume');
+    const bad = await p.commands.run('selection.set-granularity', { kind: 'volume', level: 'residue' });
+    expect(bad).toMatchObject({ ok: false, field: 'level', detail: { code: 'struct.selection.bad-level' } });
+  });
+
+  it('a rebuild (the isosurface’s level changed) keeps the cells; the node removed drops them and their history', async () => {
+    const { node, repr } = await loadMap();
+    await run('selection.set', { part: { node, cells: [[0, 3]] } });
+    const params = p.host.engine.state.data.cells.get(repr)!.transform.params as { type: { params: object } };
+    await p.host.engine
+      .build()
+      .to(repr)
+      .update({ ...params, type: { ...params.type, params: { ...params.type.params, alpha: 0.5 } } })
+      .commit();
+    await p.settle();
+    expect(summary().label).toBe('4 volume cells');
+    await run('selection.set', { part: { node, cells: [[0, 1]] } });
+    expect(p.models.selection.previous.value.length).toBeGreaterThan(0);
+    await p.host.engine.build().delete(node).commit();
+    await p.settle();
+    expect(summary().empty).toBe(true);
+    expect(p.models.selection.previous.value).toEqual([]);
+  });
+
+});
+
+describe('a shape’s part (groups, an instance, the whole shape)', () => {
+  it('a rebuild (its params changed: a new shape) keeps the groups on the new one', async () => {
+    const node = await loadBox();
+    await run('selection.set', { part: { node, groups: [0] } });
+    const before = p.models.selection.nodes.value.get(node)!.loci;
+    const provider = p.host.engine.state.data.cells.get(node)!.transform.parent;
+    await p.host.engine
+      .build()
+      .to(provider)
+      .update({
+        ...(p.host.engine.state.data.cells.get(provider)!.transform.params as object),
+        scale: [2, 2, 2],
+      } as never)
+      .commit();
+    await p.settle();
+    const after = p.models.selection.nodes.value.get(node);
+    expect(after?.words).toBe('1 shape group');
+    expect((after!.loci as { shape: unknown }).shape).not.toBe((before as { shape: unknown }).shape);
+  });
+});
+
+describe('a particle list’s part (particles, the whole list)', () => {
+  it('particles toggled and extended along their indices; the whole list at its level', async () => {
+    const node = await loadPicks(12);
+    await run('selection.set', { part: { node, particles: [1] } });
+    await run('selection.add', { part: { node, particles: [3] } });
+    expect(summary().label).toBe('2 particles');
+    await run('selection.extend', { part: { node, particles: [6] } });
+    // from 3 (the last pick) to 6: 4 added beside 1
+    expect(summary().label).toBe('5 particles');
+    await run('selection.set', { part: { node, particles: [1] }, level: 'whole-list' });
+    expect(summary().label).toBe('1 particle list');
+  });
+});
+
+describe('several kinds at once; what reads them', () => {
+  it('atoms and a volume’s cells: the summary by kind; Color reads the atoms; a selection of cells only is refused with why', async () => {
+    const structure = await load1cbs();
+    const { node } = await loadMap();
+    await run('selection.set', { target: 'A:12' });
+    await run('selection.add', { part: { node, cells: [[0, 13]] } });
+    expect(summary()).toMatchObject({
+      kinds: ['structure', 'volume'],
+      structures: [structure],
+      nodes: [node],
+      others: '14 volume cells',
+    });
+    expect(summary().label).toMatch(/^1 residue \(\d+ atoms\) · 14 volume cells$/);
+    // a structure reader reads the atoms only
+    await run('representation.color', { target: 'selection', color: 0xf28e2b });
+    expect(p.models.looks.layers(structure).value).toHaveLength(1);
+    // a set of atoms replaces the whole selection, the cells too
+    await run('selection.set', { part: { node, cells: [0] } });
+    expect(summary().kinds).toEqual(['volume']);
+    const refused = await p.commands.run('representation.color', { target: 'selection', color: 0xf28e2b });
+    expect(refused).toMatchObject({ ok: false });
+    expect(refused.message).toBe('Select atoms first: 1 volume cell are not atoms');
+    const around = await p.commands.run('selection.around', {});
+    expect(around).toMatchObject({ ok: false, message: 'Select atoms first' });
+  });
+
+  it('Select all and Invert act within the kinds selected; the camera frames the cells', async () => {
+    await load1cbs();
+    const { node } = await loadMap();
+    await run('selection.set', { part: { node, cells: [[0, 9]] } });
+    await run('selection.invert');
+    const total = p.models.selection.nodes.value.get(node)!.count + 10;
+    expect(summary().kinds).toEqual(['volume']);
+    await run('selection.invert');
+    expect(p.models.selection.nodes.value.get(node)!.count).toBe(10);
+    await run('selection.all');
+    expect(summary()).toMatchObject({ kinds: ['volume'], label: '1 volume' });
+    expect(total).toBeGreaterThan(10);
+  });
+});

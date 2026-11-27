@@ -142,6 +142,18 @@ export async function probes(plugin: StructPlugin) {
   const picked = await plugin.api.selection.set({ target: 'ligand' });
   if (picked.ok) void picked.value?.count;
   void plugin.models.selection.summary.value.count.atoms;
+  // A selection of any kind (plugin › Selection › A selection of any kind): a node's part, one level kept per kind.
+  await plugin.api.selection.toggle({ part: { node: 'map', cells: [[0, 3], 9], instances: [0] } });
+  await plugin.api.selection.set({ part: { node: 'box' }, level: 'whole-shape' });
+  // @ts-expect-error: a target and a part at once
+  await plugin.api.selection.add({ target: 'ligand', part: { node: 'map' } });
+  // @ts-expect-error: a part names its node
+  await plugin.api.selection.extend({ part: { cells: [1] } });
+  await plugin.api.selection.setGranularity({ kind: 'volume', level: 'whole-volume' });
+  // @ts-expect-error: no such kind
+  await plugin.api.selection.setGranularity({ kind: 'mesh', level: 'group' });
+  void plugin.models.selection.summary.value.others;
+  void plugin.models.selection.levels.value.particles;
   // @ts-expect-error: `focus.set` needs its target
   await plugin.api.focus.set({ frame: true });
   // @ts-expect-error: a measurement's point is a target

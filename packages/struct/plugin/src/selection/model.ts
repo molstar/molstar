@@ -10,20 +10,35 @@
 // form (plugin › Selection › Named).
 
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { Interval } from '@molstar/core/data/int/interval';
-import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
 import { codedError } from '../reporting/errors.js';
+import { type Parts, Sel, sameUnits, spanBetween } from './sel.js';
 import { printAddress } from './address.js';
 import { printPartName } from './names.js';
+import { defaultLevels, KindLevels, loadKinds, partOfPick } from './node-parts.js';
+
+export { defaultLevels, KindLevels, loadKinds };
 import { applyGranularity, bundleTarget } from './pick.js';
 import type { SelectionConfig } from './config.js';
 import { addCounts, countsOf, holdsAtoms, type LociResolution, type StructTargetReader } from './reader.js';
-import type { Counts, ElementBundle, Granularity, Ref, ScriptExpression, Target } from './types.js';
+import type { Loci } from '@molstar/model/model/loci';
+import type { KindAdapter } from './kinds.js';
+import type {
+  Counts,
+  ElementBundle,
+  Granularity,
+  NodeKind,
+  NodeLevel,
+  NodePart,
+  Ref,
+  ScriptExpression,
+  SelectionKind,
+  SelectionLevels,
+  Target,
+} from './types.js';
 
-export { applyGranularity, bundleTarget };
+export { applyGranularity, bundleTarget, Sel };
 
 export type SelectionMode = 'interact' | 'select';
 export type SelectionOp = 'set' | 'add' | 'remove' | 'intersect' | 'toggle' | 'extend';
@@ -48,139 +63,35 @@ export interface NamedSelection {
 }
 
 export interface SelectionSummary {
+  /** Every kind in words: "2 residues · 14 volume cells · 1 shape"; "Nothing selected". */
   readonly label: string;
+  /** The structures' atoms, residues and chains. */
   readonly count: Counts;
   readonly structures: readonly Ref[];
+  /** The nodes of other kinds holding a part (volumes, shapes, particle lists). */
+  readonly nodes: readonly Ref[];
+  /** The kinds selected, structures first. */
+  readonly kinds: readonly SelectionKind[];
+  /** Nothing of any kind. */
+  readonly empty: boolean;
+  /** The structures' part in words ("2 residues"), none without atoms: what a structure reader names. */
+  readonly atoms?: string;
+  /** The other kinds' parts in words ("14 volume cells · 1 shape"), none without them. */
+  readonly others?: string;
 }
-
-type Parts = ReadonlyMap<Ref, StructureElement.Loci>;
 
 /**
- * A structure's selected atoms by unit, copy on write: an operation touches only the units of what it applies (a
- * toggle costs the residue, not the selection), the engine's `Loci` made when read (once a frame for the marks).
+ * A node's part that is not atoms (plugin › Selection › A selection of any kind): its kind, the engine's loci on what
+ * the node draws, its count and words ("14 volume cells", "1 shape").
  */
-export class Sel {
-  #loci?: StructureElement.Loci;
-  /** Residues and chains per unit, computed when read and kept for the units an edit did not touch. */
-  readonly #unitCounts: Map<number, { residues: number; chains: number }>;
-  private constructor(
-    readonly structure: Structure,
-    readonly units: ReadonlyMap<number, OrderedSet<UnitIndex>>,
-    readonly atoms: number,
-    unitCounts?: Map<number, { residues: number; chains: number }>,
-  ) {
-    this.#unitCounts = unitCounts ?? new Map();
-  }
-
-  static of(loci: StructureElement.Loci): Sel {
-    const units = new Map<number, OrderedSet<UnitIndex>>();
-    let atoms = 0;
-    for (const e of loci.elements) {
-      if (OrderedSet.size(e.indices) === 0) continue;
-      const cur = units.get(e.unit.id);
-      const next = cur ? OrderedSet.union(cur, e.indices) : e.indices;
-      units.set(e.unit.id, next);
-      atoms += OrderedSet.size(next) - (cur ? OrderedSet.size(cur) : 0);
-    }
-    return new Sel(loci.structure, units, atoms);
-  }
-
-  get loci(): StructureElement.Loci {
-    if (this.#loci) return this.#loci;
-    const s = this.structure;
-    const ids = [...this.units.keys()].sort((a, b) => s.unitIndexMap.get(a) - s.unitIndexMap.get(b));
-    return (this.#loci = StructureElement.Loci(
-      s,
-      ids.map((id) => ({ unit: s.unitMap.get(id), indices: this.units.get(id)! })),
-    ));
-  }
-
-  /** Atoms, residues and chains: each unit counted once and kept (a toggle counts only the units it touched). */
-  get counts(): Counts {
-    let residues = 0;
-    let chains = 0;
-    for (const [id, indices] of this.units) {
-      let c = this.#unitCounts.get(id);
-      if (!c) {
-        const unit = this.structure.unitMap.get(id);
-        const counted = countsOf(StructureElement.Loci(this.structure, [{ unit, indices }]));
-        c = { residues: counted.residues, chains: counted.chains };
-        this.#unitCounts.set(id, c);
-      }
-      residues += c.residues;
-      chains += c.chains;
-    }
-    return { atoms: this.atoms, residues, chains };
-  }
-
-  get isEmpty() {
-    return this.atoms === 0;
-  }
-
-  /** Every element group of `loci` within this selection. */
-  contains(loci: StructureElement.Loci): boolean {
-    for (const e of loci.elements) {
-      if (OrderedSet.size(e.indices) === 0) continue;
-      const cur = this.units.get(e.unit.id);
-      if (!cur || !OrderedSet.isSubset(cur, e.indices)) return false;
-    }
-    return true;
-  }
-
-  /** Exactly the atoms of `loci`. */
-  equals(loci: StructureElement.Loci): boolean {
-    return loci.structure === this.structure && StructureElement.Loci.size(loci) === this.atoms && this.contains(loci);
-  }
-
-  union(loci: StructureElement.Loci): Sel {
-    return this.#edit(loci, (cur, x) => (cur ? OrderedSet.union(cur, x) : x));
-  }
-
-  subtract(loci: StructureElement.Loci): Sel {
-    return this.#edit(loci, (cur, x) => (cur ? OrderedSet.subtract(cur, x) : undefined));
-  }
-
-  intersect(loci: StructureElement.Loci): Sel {
-    const units = new Map<number, OrderedSet<UnitIndex>>();
-    let atoms = 0;
-    for (const e of loci.elements) {
-      const cur = this.units.get(e.unit.id);
-      if (!cur) continue;
-      const next = OrderedSet.intersect(cur, e.indices);
-      const n = OrderedSet.size(next);
-      if (n) {
-        units.set(e.unit.id, next);
-        atoms += n;
-      }
-    }
-    return atoms === this.atoms ? this : new Sel(this.structure, units, atoms);
-  }
-
-  /** Only the units `loci` names change (`new Map` copies natively); nothing changed: this one. */
-  #edit(
-    loci: StructureElement.Loci,
-    f: (cur: OrderedSet<UnitIndex> | undefined, x: OrderedSet<UnitIndex>) => OrderedSet<UnitIndex> | undefined,
-  ): Sel {
-    let units: Map<number, OrderedSet<UnitIndex>> | undefined;
-    let counts: Map<number, { residues: number; chains: number }> | undefined;
-    let atoms = this.atoms;
-    for (const e of loci.elements) {
-      const cur = (units ?? this.units).get(e.unit.id);
-      const next = f(cur, e.indices);
-      const before = cur ? OrderedSet.size(cur) : 0;
-      const after = next ? OrderedSet.size(next) : 0;
-      // union only grows and subtraction only shrinks: the same size is the same set
-      if (after === before) continue;
-      units ??= new Map(this.units);
-      counts ??= new Map(this.#unitCounts);
-      if (after) units.set(e.unit.id, next!);
-      else units.delete(e.unit.id);
-      counts.delete(e.unit.id);
-      atoms += after - before;
-    }
-    return units ? new Sel(this.structure, units, atoms, counts) : this;
-  }
+export interface NodeSelected {
+  readonly kind: NodeKind;
+  readonly loci: Loci;
+  readonly count: number;
+  readonly words: string;
 }
+
+type Nodes = ReadonlyMap<Ref, NodeSelected>;
 
 type Sels = ReadonlyMap<Ref, Sel>;
 
@@ -202,6 +113,7 @@ class Entry implements SelectionEntry {
   constructor(
     readonly parts: Parts,
     private readonly write: (parts: Parts) => Target,
+    readonly nodes: Nodes = new Map(),
   ) {}
   get target() {
     return (this.#target ??= this.write(this.parts));
@@ -210,7 +122,7 @@ class Entry implements SelectionEntry {
     return (this.#count ??= sumCounts(this.parts));
   }
   get label() {
-    return countLabel(this.count);
+    return summaryLabel(this.count, this.nodes);
   }
 }
 
@@ -218,6 +130,25 @@ function sumCounts(parts: Parts): Counts {
   let c: Counts = { atoms: 0, residues: 0, chains: 0 };
   for (const l of parts.values()) c = addCounts(c, countsOf(l));
   return c;
+}
+
+/** The other kinds' words, summed by what they count: "14 volume cells · 1 shape"; none without them. */
+export function nodeWords(nodes: Nodes): string | undefined {
+  if (nodes.size === 0) return undefined;
+  const by = new Map<string, number>();
+  for (const n of nodes.values()) {
+    const m = /^(\d+) (.+?)s?$/.exec(n.words);
+    const unit = m ? m[2] : n.words;
+    by.set(unit, (by.get(unit) ?? 0) + (m ? Number(m[1]) : 1));
+  }
+  return [...by].map(([unit, n]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' · ');
+}
+
+/** Every kind in words: the atoms' ("2 residues"), then the other kinds' ("14 volume cells · 1 shape"). */
+export function summaryLabel(c: Counts, nodes: Nodes): string {
+  const others = nodeWords(nodes);
+  if (!others) return countLabel(c);
+  return c.atoms > 0 ? `${countLabel(c)} · ${others}` : others;
 }
 
 /** "Nothing selected", "1 atom", "1 residue", "12 residues". */
@@ -234,6 +165,10 @@ export interface SelectionModelOptions {
   readonly structure: (ref: Ref) => Structure | undefined;
   /** `config.component.fromSelection.maxRanges`: past it the selection is written as bundles. */
   readonly maxRanges: () => number;
+  /** What a node of another kind draws now (its volume, shape, list), if it is still there. */
+  readonly nodeData?: (ref: Ref, kind: NodeKind) => unknown;
+  /** The scene node a pick of a volume, a shape or a list is in, and its kind. */
+  readonly nodeOfPick?: (loci: Loci) => { node: Ref; kind: NodeKind } | undefined;
 }
 
 export class StructSelectionModel {
@@ -242,7 +177,12 @@ export class StructSelectionModel {
   readonly #last = new State<{ ref: Ref; loci: StructureElement.Loci; target: Target } | undefined>(undefined);
   readonly #previous = new State<readonly Entry[]>([]);
   readonly #named = new State<readonly NamedSelection[]>([]);
-  readonly #granularity: State<Granularity>;
+  readonly #nodes = new State<Nodes>(new Map());
+  /** The last pick of another kind: where Shift+click extends from on its node. */
+  #lastNode: { ref: Ref; loci: Loci } | undefined;
+  /** The kinds' chunk once loaded (a part past structures loaded it). */
+  #kinds: Readonly<Record<NodeKind, KindAdapter>> | undefined;
+  readonly #levels: State<SelectionLevels>;
   readonly #mode: State<SelectionMode>;
   readonly #options: SelectionModelOptions;
   /** Raised by every write to the named selections (the checkpoint level's). */
@@ -251,7 +191,12 @@ export class StructSelectionModel {
   readonly byStructure: ReadonlyState<ReadonlyMap<Ref, SelectedPart>>;
   readonly summary: ReadonlyState<SelectionSummary>;
   readonly additions: ReadonlyState<readonly Target[]>;
+  /** What a click selects in a structure (`levels.structure`). */
   readonly granularity: ReadonlyState<Granularity>;
+  /** One level kept per kind (plugin › Selection › A selection of any kind). */
+  readonly levels: ReadonlyState<SelectionLevels>;
+  /** The parts of other kinds by node (internal: the features'; read `summary` in a view). */
+  readonly nodes: ReadonlyState<Nodes>;
   readonly mode: ReadonlyState<SelectionMode>;
   readonly lastPicked: ReadonlyState<Target | undefined>;
   readonly previous: ReadonlyState<readonly SelectionEntry[]>;
@@ -263,7 +208,7 @@ export class StructSelectionModel {
 
   constructor(options: SelectionModelOptions) {
     this.#options = options;
-    this.#granularity = new State<Granularity>(options.config.interaction.granularity.select);
+    this.#levels = new State<SelectionLevels>(defaultLevels(options.config.interaction.granularity.select));
     this.#mode = new State<SelectionMode>(options.config.interaction.clickMode);
     this.parts = derive(this.#sels, (sels) => lociOf(sels));
     this.byStructure = derive(this.#sels, (sels) => {
@@ -271,13 +216,27 @@ export class StructSelectionModel {
       for (const [ref, sel] of sels) out.set(ref, new Part(sel));
       return out;
     });
-    this.summary = derive(this.byStructure, (by) => {
+    this.summary = derive([this.byStructure, this.#nodes], (by, nodes) => {
       let count: Counts = { atoms: 0, residues: 0, chains: 0 };
       for (const p of by.values()) count = addCounts(count, p.count);
-      return { label: countLabel(count), count, structures: [...by.keys()] };
+      const others = nodeWords(nodes);
+      const kinds: SelectionKind[] = count.atoms > 0 ? ['structure'] : [];
+      for (const n of nodes.values()) if (!kinds.includes(n.kind)) kinds.push(n.kind);
+      return {
+        label: summaryLabel(count, nodes),
+        count,
+        structures: [...by.keys()],
+        nodes: [...nodes.keys()],
+        kinds,
+        empty: count.atoms === 0 && nodes.size === 0,
+        ...(count.atoms > 0 ? { atoms: countLabel(count) } : {}),
+        ...(others ? { others } : {}),
+      };
     });
     this.additions = derive(this.#additions, (list) => list.map((a) => bundleTarget(a.ref, a.loci)));
-    this.granularity = this.#granularity.asReadonly;
+    this.levels = this.#levels.asReadonly;
+    this.granularity = derive(this.#levels, (l) => l.structure);
+    this.nodes = this.#nodes.asReadonly;
     this.mode = this.#mode.asReadonly;
     this.lastPicked = derive(this.#last, (l) => l?.target);
     this.previous = this.#previous.asReadonly;
@@ -285,13 +244,34 @@ export class StructSelectionModel {
     this.structures = derive(this.#sels, (sels) => [...sels.keys()], sameRefs);
   }
 
+  /** A pick of a volume, a shape or a list as a node part (the click path's: plain JSON), else none. */
+  partOf(loci: Loci): NodePart | undefined {
+    const at = this.#options.nodeOfPick?.(loci);
+    return at ? partOfPick(at.node, loci) : undefined;
+  }
+
   /** A structure's selected atoms, if any. */
   lociOf(ref: Ref): StructureElement.Loci | undefined {
     return this.#sels.value.get(ref)?.loci;
   }
 
+  /** Nothing of any kind. */
   get isEmpty(): boolean {
-    return this.#sels.value.size === 0;
+    return this.#sels.value.size === 0 && this.#nodes.value.size === 0;
+  }
+
+  /**
+   * Why a structure reader has nothing to read when the selection holds only other kinds ("Select atoms first: 14
+   * volume cells are not atoms"); none else (plugin › Selection › A selection of any kind, Consumers).
+   */
+  noAtoms(): string | undefined {
+    const others = this.summary.value.others;
+    return others && !this.hasAtoms ? `Select atoms first: ${others} are not atoms` : undefined;
+  }
+
+  /** No atoms (other kinds may be selected): what a structure reader needs. */
+  get hasAtoms(): boolean {
+    return this.#sels.value.size > 0;
   }
 
   /** The atoms selected now, kept per operation (never counted again). */
@@ -345,7 +325,7 @@ export class StructSelectionModel {
           : expressionOf(part);
       per.set(ref, { select: { expression } });
     }
-    if (per.size === 0) throw codedError('struct.selection.empty', 'Select something first');
+    if (per.size === 0) throw codedError('struct.selection.empty', this.noAtoms() ?? 'Select something first');
     const structures = [...per.keys()];
     return { structures, target: per.get(structures[0])!, per };
   }
@@ -396,7 +376,7 @@ export class StructSelectionModel {
 
   /** Applies a resolved target by `op` at `granularity` (the model's when not given); the atoms selected now. */
   apply(op: SelectionOp, r: LociResolution, granularity?: Granularity): { atoms: number; changed: boolean } {
-    const g = granularity ?? this.#granularity.value;
+    const g = granularity ?? this.#levels.value.structure;
     const before = this.#sels.value;
     const sels = new Map(before);
     const added: { ref: Ref; loci: StructureElement.Loci }[] = [];
@@ -458,9 +438,16 @@ export class StructSelectionModel {
     let changed = sels.size !== before.size;
     if (!changed) for (const [ref, sel] of sels) if (before.get(ref) !== sel) changed = true;
     const deselected = op === 'remove' || op === 'intersect' || removed;
+    // a set replaces the whole selection: the other kinds' parts too
+    const dropNodes = op === 'set' && this.#nodes.value.size > 0;
+    if (dropNodes) changed = true;
     batch(() => {
       if (changed) {
         if (op === 'set') this.#remember();
+        if (dropNodes) {
+          this.#nodes.set(new Map());
+          this.#lastNode = undefined;
+        }
         this.#sels.set(sels);
         if (op === 'set') this.#additions.set([]);
         // additions no longer selected leave them (a measurement never reads a deselected atom)
@@ -481,10 +468,90 @@ export class StructSelectionModel {
     batch(() => {
       this.#remember();
       this.#sels.set(new Map());
+      this.#nodes.set(new Map());
+      this.#lastNode = undefined;
       this.#additions.set([]);
       this.#last.set(undefined);
     });
     return true;
+  }
+
+  /**
+   * Applies a node's part (a volume's, a shape's, a list's: `loci` at its level already) by `op`, with its kind's
+   * adapter (the kinds' chunk); `set` replaces the whole selection. The node's count after, and whether it changed.
+   */
+  applyNode(
+    op: SelectionOp,
+    ref: Ref,
+    loci: Loci,
+    kinds: Readonly<Record<NodeKind, KindAdapter>>,
+    kind: NodeKind,
+  ): { count: number; changed: boolean } {
+    this.#kinds = kinds;
+    const k = kinds[kind];
+    const before = this.#nodes.value;
+    const current = before.get(ref);
+    let next: Loci | undefined;
+    switch (op) {
+      case 'set':
+        next = loci;
+        break;
+      case 'add':
+        next = current ? k.union(current.loci, loci) : loci;
+        break;
+      case 'remove':
+        next = current ? k.subtract(current.loci, loci) : undefined;
+        break;
+      case 'intersect':
+        next = current ? k.subtract(current.loci, k.subtract(current.loci, loci)) : undefined;
+        break;
+      case 'toggle':
+        if (!current) next = loci;
+        else next = k.contains(current.loci, loci) ? k.subtract(current.loci, loci) : k.union(current.loci, loci);
+        break;
+      case 'extend': {
+        // the span from the last pick on this node, removed when all of it is selected, else added (as atoms')
+        const last = this.#lastNode;
+        const span = last && last.ref === ref ? k.span(last.loci, loci) : loci;
+        if (!current) next = span;
+        else next = k.contains(current.loci, span) ? k.subtract(current.loci, span) : k.union(current.loci, span);
+        break;
+      }
+    }
+    const nodes = new Map(op === 'set' ? [] : before);
+    if (!next || k.isEmpty(next)) nodes.delete(ref);
+    else {
+      const c = k.count(next);
+      nodes.set(ref, { kind, loci: next, count: c.count, words: c.words });
+    }
+    const was = before.get(ref);
+    const now = nodes.get(ref);
+    const changed =
+      op === 'set'
+        ? this.#sels.value.size > 0 || before.size !== nodes.size || was?.words !== now?.words || !sameLoci(was, now, k)
+        : was?.words !== now?.words || !sameLoci(was, now, k);
+    batch(() => {
+      if (changed) {
+        if (op === 'set') {
+          this.#remember();
+          this.#sels.set(new Map());
+          this.#additions.set([]);
+          this.#last.set(undefined);
+        }
+        this.#nodes.set(nodes);
+      }
+      if (op !== 'remove' && op !== 'intersect') this.#lastNode = { ref, loci };
+    });
+    return { count: now?.count ?? 0, changed };
+  }
+
+  /** Each node's part replaced (Invert, Select all within the kinds selected), the selection before remembered. */
+  replaceNodes(nodes: Nodes): void {
+    batch(() => {
+      this.#remember();
+      this.#nodes.set(nodes);
+      this.#lastNode = undefined;
+    });
   }
 
   /** The selection replaced by `parts` (invert, expand, around), the one before remembered. */
@@ -507,9 +574,14 @@ export class StructSelectionModel {
     if (!entry) throw codedError('struct.selection.no-history', 'No earlier selection');
     const rest = list.filter((_, i) => i !== index);
     const current = this.parts.value;
+    const nodes = this.#nodes.value;
     batch(() => {
-      this.#previous.set(current.size ? this.#bounded([new Entry(current, this.#write), ...rest]) : rest);
+      this.#previous.set(
+        current.size || nodes.size ? this.#bounded([new Entry(current, this.#write, nodes), ...rest]) : rest,
+      );
       this.#sels.set(selsOf(entry.parts));
+      this.#nodes.set(entry.nodes);
+      this.#lastNode = undefined;
       this.#additions.set([]);
       this.#last.set(undefined);
     });
@@ -523,8 +595,14 @@ export class StructSelectionModel {
   }
 
   setGranularity(g: Granularity): boolean {
-    if (this.#granularity.value === g) return false;
-    this.#granularity.set(g);
+    return this.setLevel('structure', g);
+  }
+
+  /** A kind's level (what a click on it selects); false: it is that already. */
+  setLevel(kind: SelectionKind, level: Granularity | NodeLevel): boolean {
+    const now = this.#levels.value;
+    if (now[kind] === level) return false;
+    this.#levels.set({ ...now, [kind]: level });
     return true;
   }
 
@@ -575,6 +653,22 @@ export class StructSelectionModel {
       }
       return out;
     };
+    // the other kinds' parts: on what their nodes draw now (a rebuild), gone with their node
+    const fixNodes = (nodes: Nodes): Map<Ref, NodeSelected> | undefined => {
+      let out: Map<Ref, NodeSelected> | undefined;
+      for (const [ref, n] of nodes) {
+        const data = this.#options.nodeData?.(ref, n.kind);
+        const k = this.#kinds?.[n.kind];
+        const loci = data === undefined || !k ? undefined : k.remap(n.loci, data);
+        if (loci === n.loci) continue;
+        out ??= new Map(nodes);
+        if (loci) {
+          const c = k!.count(loci);
+          out.set(ref, { kind: n.kind, loci, count: c.count, words: c.words });
+        } else out.delete(ref);
+      }
+      return out;
+    };
     let sels: Map<Ref, Sel> | undefined;
     for (const [ref, sel] of this.#sels.value) {
       const next = remap(ref, sel.loci);
@@ -593,16 +687,24 @@ export class StructSelectionModel {
     let previousChanged = false;
     const previous = this.#previous.value.flatMap((e) => {
       const p = fix(e.parts);
-      if (!p) return [e];
+      const n = e.nodes.size ? fixNodes(e.nodes) : undefined;
+      if (!p && !n) return [e];
       previousChanged = true;
-      return p.size ? [new Entry(p, this.#write)] : [];
+      const parts = p ?? e.parts;
+      const ns = n ?? e.nodes;
+      return parts.size || ns.size ? [new Entry(parts, this.#write, ns)] : [];
     });
+    const nodes = this.#nodes.value.size ? fixNodes(this.#nodes.value) : undefined;
     // the anchor goes with any change made here (an undo, a session, a structure's new version): no pick made it
     const last = this.#last.value;
     const lastGone = !!last && (!!sels || this.#options.structure(last.ref) !== last.loci.structure);
-    if (!sels && !additionsChanged && !previousChanged && !lastGone) return false;
+    if (!sels && !nodes && !additionsChanged && !previousChanged && !lastGone) return false;
     batch(() => {
       if (sels) this.#sels.set(sels);
+      if (nodes) {
+        this.#nodes.set(nodes);
+        this.#lastNode = undefined;
+      }
       if (additionsChanged) this.#additions.set(additions);
       if (previousChanged) this.#previous.set(previous);
       if (lastGone) this.#last.set(undefined);
@@ -612,8 +714,9 @@ export class StructSelectionModel {
 
   #remember() {
     const current = this.parts.value;
-    if (current.size === 0 || this.#options.config.selection.historySize <= 0) return;
-    this.#previous.set(this.#bounded([new Entry(current, this.#write), ...this.#previous.value]));
+    const nodes = this.#nodes.value;
+    if ((current.size === 0 && nodes.size === 0) || this.#options.config.selection.historySize <= 0) return;
+    this.#previous.set(this.#bounded([new Entry(current, this.#write, nodes), ...this.#previous.value]));
   }
 
   #bounded(list: readonly Entry[]) {
@@ -656,15 +759,6 @@ export class StructSelectionModel {
   }
 }
 
-/** Every unit of `loci` is in `s` with the same model and invariant id (a new version of the same units). */
-function sameUnits(loci: StructureElement.Loci, s: Structure): boolean {
-  for (const e of loci.elements) {
-    const u = s.unitMap.has(e.unit.id) ? s.unitMap.get(e.unit.id) : undefined;
-    if (!u || u.model !== e.unit.model || u.invariantId !== e.unit.invariantId) return false;
-  }
-  return true;
-}
-
 function lociOf(sels: Sels): Parts {
   const out = new Map<Ref, StructureElement.Loci>();
   for (const [ref, sel] of sels) out.set(ref, sel.loci);
@@ -680,20 +774,10 @@ function selsOf(parts: Parts): Map<Ref, Sel> {
   return out;
 }
 
-/**
- * From the last pick to `to` along the structure's order, at `g` (Shift+click): in one unit, every element between
- * them; across units, `to` alone (a plain add).
- */
-function spanBetween(from: StructureElement.Loci, to: StructureElement.Loci, g: Granularity): StructureElement.Loci {
-  const a = from.elements[0];
-  const b = to.elements[0];
-  if (!a || !b || a.unit.id !== b.unit.id) return to;
-  const lo = Math.min(OrderedSet.min(a.indices), OrderedSet.min(b.indices));
-  const hi = Math.max(OrderedSet.max(a.indices), OrderedSet.max(b.indices));
-  const span = StructureElement.Loci(to.structure, [
-    { unit: b.unit, indices: Interval.ofRange(lo as UnitIndex, hi as UnitIndex) as OrderedSet<UnitIndex> },
-  ]);
-  return applyGranularity(span, g);
+function sameLoci(a: NodeSelected | undefined, b: NodeSelected | undefined, k: KindAdapter): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.loci === b.loci || (k.contains(a.loci, b.loci) && k.contains(b.loci, a.loci));
 }
 
 function sameRefs(a: readonly Ref[], b: readonly Ref[]) {

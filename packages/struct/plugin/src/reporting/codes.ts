@@ -722,6 +722,11 @@ export const SelectionCodes = {
     message: 'No picked part {n}',
     when: '`selection.move-addition` past the additions',
   },
+  'struct.selection.bad-level': {
+    class: 'invalid',
+    message: 'A level of another kind',
+    when: '`selection.set-granularity` or a part picked at a level its kind has not (a volume: cell, segment, whole volume)',
+  },
   'struct.selection.no-history': {
     class: 'invalid',
     message: 'No earlier selection',

@@ -37,17 +37,25 @@ function targetFields(def: Omit<StructCommand, 'run'>): CommandDefinition<Struct
 
 /** The need of a command that acts on a loaded structure (plugin › Commands, The adapter): read at run time. */
 export const LoadedStructure = 'loaded-structure';
+/**
+ * The need of a command that acts on anything loaded (a structure, a volume, a shape, a list: plugin › Selection › A
+ * selection of any kind): read at run time.
+ */
+export const LoadedAnything = 'loaded';
 
 /**
  * A command that needs a loaded structure (`needs: ['loaded-structure']`) cannot run while none is (EC-6): "Nothing is
  * loaded.", or "No structure is loaded." beside a volume; then its own `when`.
  */
-function structureLoaded(when: StructCommand['when']): NonNullable<CommandDefinition<StructCommandContext>['when']> {
+function structureLoaded(
+  when: StructCommand['when'],
+  any = false,
+): NonNullable<CommandDefinition<StructCommandContext>['when']> {
   const code = 'struct.command.nothing-loaded';
   return (ctx) => {
     const scene = (ctx.models as { scene?: { roots: { value: readonly { kind: string }[] } } }).scene;
     const roots = scene?.roots.value;
-    if (roots && !roots.some((n) => n.kind === 'structure'))
+    if (roots && !roots.some((n) => any || n.kind === 'structure'))
       return { message: roots.length ? 'No structure is loaded.' : codeMessage(code), code };
     return when ? when(ctx) : true;
   };
@@ -73,7 +81,7 @@ export function toDefinition(
     replacesData: _replacesData,
     ...base
   } = def;
-  const missing = needs?.filter((n) => n !== LoadedStructure && !composed(n)) ?? [];
+  const missing = needs?.filter((n) => n !== LoadedStructure && n !== LoadedAnything && !composed(n)) ?? [];
   const code = 'struct.command.needs-missing';
   // read once, when first wanted (an open, a row): building every command's params at registration costs creation
   let fields: CommandDefinition<StructCommandContext>['fields'] | null | undefined;
@@ -90,7 +98,9 @@ export function toDefinition(
         }
       : needs?.includes(LoadedStructure)
         ? { when: structureLoaded(base.when) }
-        : {}),
+        : needs?.includes(LoadedAnything)
+          ? { when: structureLoaded(base.when, true) }
+          : {}),
     run: runner.wrap(def),
     ...(dryRun
       ? { dryRun: (args, ctx, signal, options) => dryRun(args, ctx, signal, options as StructRunOptions) }
