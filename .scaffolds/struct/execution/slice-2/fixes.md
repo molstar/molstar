@@ -4,6 +4,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **A gap between Snapshots' list and its editor** (the orchestrator's look, 2026-11-27, `Viewer/Snapshots/Editor`): about 80 px empty under eight rows before the editor; the list should take its rows' height (or the editor sit at the foot on purpose, said in the spec). Owner: FIX stage B.
+
 - **Two wraps the rules let through** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): an empty band under the closed Superpose header (the foot's slot kept while closed); the Color · Transparency · Glow · Material strip wraps Material alone onto a second row (four segments pass `strip-wrap`: a lone wrapped segment is worth the rule). Owner: FIX stage B.
 
 - **Help's clicks table overlaps** (the orchestrator's look, 2026-11-27, `Viewer/Help/Conflict`): "Double click on nothing" runs into the Interact column (its cell neither wraps nor cuts); "⌘ Click on nothing" wraps the key apart from its words; the cells' words are long ("Focus; The tool's pick, while one is on"). The layout check missed a cell overlapping its neighbour: an L-rule for table cells. Owner: FIX stage B.
