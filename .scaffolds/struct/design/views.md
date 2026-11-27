@@ -514,7 +514,7 @@ to have a 'focus' category there"; it replaces "Focus has no panel"). It holds t
 default (the author, 2026-11-26: "the focus menu is prolly too overcomplicated"): present while something is focused or
 was, the focused part its first row (named by what focused it; Frame again on a click, Keep this view, Unfocus), picked,
 Scene's inspector holds the focus's options (radius, interactions, framing: `focus.set` of the same target) and the
-surroundings' drawing; under it a closed **Recent** fold of a few recent foci by distinct name (Focus again). What is
+surroundings' drawing; under it a closed **Recent** fold of a few recent foci, same names told apart as copies are (Focus again). What is
 focused is picked where it is listed (the author: "focusing should happen from the 'entities' subtree"): an Entities
 row's Focus or a double-click (an entity, a chain, a ligand's or glycan's residue; Add to the focus while focused), and
 the canvas. Unfocus is also on the bar,

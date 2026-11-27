@@ -6,21 +6,28 @@
 
 // Scene's Focus group (viewer › Scene › Focus), headless: what is focused (`plugin.models.focus`) as its row (its
 // name; Keep this view and Unfocus on it; picked, its options in Scene's inspector) and, folded under it, a few recent
-// foci with distinct names (Focus again). Nothing else: what is focused is picked in Entities (a row's Focus, a
+// foci, same names told apart (Focus again). Nothing else: what is focused is picked in Entities (a row's Focus, a
 // double-click) or on the canvas (the author: "the focus menu is prolly too overcomplicated").
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { Ref, SceneNode, StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
+import {
+  type Ref,
+  type SceneNode,
+  type StructPlugin,
+  type StructResult,
+  sceneDisplayLabels,
+  type Target,
+} from '@molstar/struct-plugin';
 import type { SceneRow } from './scene-tree.js';
 
 /** The Focus group's picked row: what the inspector shows the focus's options for. */
 export const FocusKey = 'focus:current';
 const Section = 'section:focus';
 
-/** The Recent fold's key, and how many distinct recent foci it lists. */
+/** The Recent fold's key, and how many recent foci it lists. */
 const RecentKey = 'focus:recent';
 export const RecentLimit = 5;
 
@@ -233,27 +240,29 @@ export class SceneFocus {
   }
 
   /**
-   * The recent foci but the current one, newest first, by distinct name, at most `RecentLimit` (`focus.again` by
-   * index); not those in a structure now gone.
+   * The recent foci but the current one, newest first, each target its own row, at most `RecentLimit` (`focus.again`
+   * by index); not those in a structure now gone. Same names told apart as Scene tells copies apart
+   * (`sceneDisplayLabels`: `HEM 508 | A (2)`), the focused one counted first.
    */
   recent(): RecentFocus[] {
     const { plugin } = this.host;
     const current = this.current.value;
     const now = current && targetKey(plugin, current.target);
-    const seen = new Set(current ? [current.label] : []);
-    const out: RecentFocus[] = [];
+    const found: { key: string; label: string; target: Target; index: number }[] = [];
     const history = plugin.models.focus.history.value;
-    for (let index = 0; index < history.length && out.length < RecentLimit; index++) {
+    for (let index = 0; index < history.length && found.length < RecentLimit; index++) {
       const t = history[index];
       if (gone(plugin, t)) continue;
       const key = targetKey(plugin, t);
       if (key === now) continue;
-      const label = focusLabel(plugin, t, this.#named);
-      if (seen.has(label)) continue;
-      seen.add(label);
-      out.push({ key: `focus:recent:${key}`, label, target: t, index });
+      found.push({ key: `focus:recent:${key}`, label: focusLabel(plugin, t, this.#named), target: t, index });
     }
-    return out;
+    const named = [
+      ...(current ? [{ id: FocusKey, label: current.label }] : []),
+      ...found.map((f) => ({ id: f.key, label: f.label })),
+    ];
+    const labels = sceneDisplayLabels(named as unknown as SceneNode[]);
+    return found.map((f) => ({ ...f, label: labels.get(f.key) ?? f.label }));
   }
 
   // --- the rows' words and actions ---

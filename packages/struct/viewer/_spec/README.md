@@ -332,9 +332,10 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   Keep this view (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its menu with Frame again and, with a view,
   Unfocus and reset the camera (v5's Reset: `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
 - **Recent**: a fold, closed until opened, its facts the count: the focus history but the current one
-  (`plugin.models.focus.history`), newest first, by distinct name (never "1 residue" twice; the names kept from when
-  each was focused), at most `RecentLimit` (5); a click Focus again (`focus.again { index }`); one in a structure now
-  gone, or selecting nothing now, is not shown.
+  (`plugin.models.focus.history`), newest first, each target its own row (never one hidden behind another of the same
+  name), same names told apart as Scene tells copies apart (`sceneDisplayLabels`: `heme`, `heme (2)`, the focused one
+  counted first; the names kept from when each was focused), at most `RecentLimit` (5); a click Focus again
+  (`focus.again { index }`); one in a structure now gone, or selecting nothing now, is not shown.
 - **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
   form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each change a `focus.set` of the
   same target with the other options kept; the camera stays (plugin › Focus), Frame again frames. Below it the

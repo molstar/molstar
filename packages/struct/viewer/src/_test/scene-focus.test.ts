@@ -180,6 +180,25 @@ describe("Scene's Focus group", () => {
     expect(text(m, focusRows(m)[0])).toBe('water');
   });
 
+  it('two recent targets of one name: both kept, told apart as copies are ("Name (2)")', async () => {
+    const m = make();
+    await loadCif(entitiesCif(), 'entities');
+    await tick();
+    const row = await entities(m);
+    await m.focus!.focus(`@${row('HEM 508 | B [auth A]').id}`, 'heme');
+    await m.focus!.focus(`@${row('HEM 509 | F [auth B]').id}`, 'heme');
+    m.activate(row('Cytochrome P450 3A4'));
+    await tick();
+    m.pick(fold(m)!);
+    const labels = recent(m).map((r) => text(m, r));
+    expect(labels.slice(0, 2)).toEqual(['heme', 'heme (2)']);
+    // the older one stays reachable: Focus again by its own index
+    m.pick(recent(m)[1]);
+    await tick();
+    expect(plugin.targets.resolve(plugin.models.focus.current.value!.target).count.residues).toBe(1);
+    expect(plugin.models.focus.current.value!.label).toMatch(/HEM 508/);
+  });
+
   it('the focused row picked: its options in the inspector, the camera to it again; Unfocus ends both', async () => {
     const m = make();
     await load1cbs(plugin);
