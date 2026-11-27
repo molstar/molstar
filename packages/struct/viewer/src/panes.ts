@@ -65,6 +65,9 @@ export class StagePanes {
   readonly #ids: ReadonlySet<string>;
   readonly #when = new Map<string, ReadonlyState<boolean>>();
   readonly #subs: { unsubscribe(): void }[] = [];
+  /** The panes showing at the last sync, and the pane last in the card. */
+  #shown = new Set<string>();
+  #card: string | undefined;
 
   constructor(options: StagePanesOptions) {
     this.#o = options;
@@ -89,7 +92,29 @@ export class StagePanes {
         view: id,
       });
     if (!this.open.value.includes(id)) this.open.set([...this.open.value, id]);
-    this.#o.keeper.open(id, this.#o.fallback);
+    this.#moving(() => this.#o.keeper.open(id, this.#o.fallback));
+  }
+
+  /** Floats a pane over the canvas (its close and show are one move, not a close). */
+  popOut(id: string): void {
+    this.#moving(() => this.#o.keeper.popOut(id));
+  }
+
+  /** Docks a pane in the panel's place. */
+  dock(id: string): void {
+    this.#moving(() => this.#o.keeper.dock(id));
+  }
+
+  #busy = false;
+  /** A move of the viewer's own: the shell's steps in between are not the person's closes; synced once after. */
+  #moving(move: () => void): void {
+    this.#busy = true;
+    try {
+      move();
+    } finally {
+      this.#busy = false;
+    }
+    this.sync();
   }
 
   /** Closes a pane; the list empties when none shows. */
@@ -99,12 +124,22 @@ export class StagePanes {
     this.#o.unmark(id);
   }
 
-  /** Forgets the open panes whenever none shows (✕ or Escape on the last one), and their marks. */
+  /**
+   * Follows what the shell shows (✕, Escape, a window closed): a pane that stopped showing leaves the open list with
+   * its marks, unless another open pane took its card (a switch of the strip); none showing empties the list (EC-226).
+   */
   sync(): void {
+    if (this.#busy) return;
     const open = this.open.value;
-    if (!open.length || open.some((id) => this.#o.keeper.shows(id))) return;
-    this.open.set([]);
-    for (const id of open) this.#o.unmark(id);
+    const card = this.#o.shell.card.value?.ref;
+    const now = new Set(open.filter((id) => this.#o.keeper.shows(id)));
+    const switched = (id: string) => id === this.#card && card !== undefined && card !== id && open.includes(card);
+    const gone = now.size === 0 ? open : open.filter((id) => this.#shown.has(id) && !now.has(id) && !switched(id));
+    this.#shown = now;
+    this.#card = card !== undefined && open.includes(card) ? card : this.#card;
+    if (!gone.length) return;
+    this.open.set(open.filter((id) => !gone.includes(id)));
+    for (const id of gone) this.#o.unmark(id);
   }
 
   /** The shell's views of the panes; their chrome loads at the first open. */
@@ -128,7 +163,10 @@ export class StagePanes {
     }));
   }
 
+  /** Stops following the `when`s; the open panes' marks go with the viewer. */
   dispose(): void {
     for (const s of this.#subs) s.unsubscribe();
+    for (const id of this.open.value) this.#o.unmark(id);
+    this.open.set([]);
   }
 }

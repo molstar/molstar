@@ -227,8 +227,9 @@ export async function createStructViewer(
       },
     });
     undo.push(() => panes.dispose());
-    const paneSync = derive([shell.card, shell.layout], () => undefined).subscribe(() => panes.sync());
-    undo.push(() => paneSync.unsubscribe());
+    // what the shell shows, followed (a derived constant would never tell: each state on its own)
+    const paneSyncs = [shell.card.subscribe(() => panes.sync()), shell.layout.subscribe(() => panes.sync())];
+    undo.push(() => paneSyncs.forEach((s) => s.unsubscribe()));
     // a tab's `when`, made once and guarded: one that throws leaves the tab out (viewer › Places)
     const tabWhen = new Map(
       places.tabs.map((t) => [t.id, placeState(plugin, t.id, t.when && (() => t.when!(viewer)))]),
@@ -369,8 +370,8 @@ export async function createStructViewer(
         },
         close: (id) => (panes.isPane(id) ? panes.close(id) : shell.close(id)),
         isPane: (id) => panes.isPane(id),
-        popOut: (id) => keeper.popOut(id),
-        dock: (id) => keeper.dock(id),
+        popOut: (id) => panes.popOut(id),
+        dock: (id) => panes.dock(id),
         resetLayout: () => keeper.reset(),
         async legends(show) {
           const next = show ?? !legendsOn.value;

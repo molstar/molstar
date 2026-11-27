@@ -31,7 +31,6 @@ let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
   await close?.();
   close = undefined;
-  await plugin.commands.run('highlight.unmark', { owner: 'ext.pane.pae' });
   await plugin.commands.run('storage.clear', { confirm: true });
   await plugin.settle();
 });
@@ -94,6 +93,25 @@ describe('the stage pane', () => {
     await run('view.close', { pane: 'pae' });
     await plugin.settle();
     expect(marks().has('ext.pane.pae')).toBe(false);
+  });
+
+  it("EC-226: one of two panes closed by the shell (its window's ✕) clears its marks only; the viewer's end clears the rest", async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE'), pane('ext.pane.rama', 'Ramachandran')]);
+    const marks = () => plugin.models.highlight.marks.value;
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    await run('view.open', { view: 'rama' });
+    await run('highlight.mark', { owner: 'ext.pane.pae', target: 'A:1-10' });
+    await run('highlight.mark', { owner: 'ext.pane.rama', target: 'A:20-30' });
+    // the window's ✕: the shell closes it, not a command
+    m.viewer.shell.close('ext.pane.pae');
+    await plugin.settle();
+    expect(marks().has('ext.pane.pae')).toBe(false);
+    expect(marks().has('ext.pane.rama')).toBe(true);
+    await close!();
+    close = undefined;
+    await plugin.settle();
+    expect(marks().has('ext.pane.rama')).toBe(false);
   });
 
   it('EC-359: a floating pane is kept inside the stage when the stage shrinks', async () => {
