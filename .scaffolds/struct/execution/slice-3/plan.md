@@ -1,6 +1,6 @@
 # Plan: slice-3
 
-The loop is [loop.md](../slice-2/loop.md) (slice-2's, carried); the items will be `checklist.md` (written once Gate 0 is answered).
+The loop is [loop.md](../slice-2/loop.md) (slice-2's, carried); the items are [checklist.md](checklist.md).
 
 Work id `slice-3`. The first extensions on Struct\*'s places, in full: Assembly symmetry, the command language
 (PyMOL and VMD), Model Archive (quality and the PAE), and video export, with Scene's other rows they need. The
@@ -26,7 +26,7 @@ part of slice 4".
 | [extensions.md](../../design/extensions.md) › Assembly symmetry (F-EXT-SYMM-1) | SYMMETRY |
 | [extensions.md](../../design/extensions.md) › Command language (F-EXT-CMDL-1 … 3) | CMDLANG |
 | [extensions.md](../../design/extensions.md) › Model Archive (F-EXT-MA-1 … 4) | MODEL-ARCHIVE |
-| video export (`drafts/video-export.md`, to agree at Gate 0 into extensions.md) | VIDEO |
+| [extensions.md](../../design/extensions.md) › Video export (F-EXT-VIDEO-1) | VIDEO |
 
 ## How this work runs
 
@@ -65,6 +65,11 @@ part of slice 4".
    untrusted origins until a later slice.
 4. **Slice-4's list**: carried as slice-2's `fixes.md` Open plus CLIPPING-3, HIST-LOG-2 and the gates (recommended),
    frozen until slice-4 starts except for bugs that block this slice.
+
+**Answered** (the author, 2026-11-27): "these things should be configurable, but the defaults seem reasonable. other
+ok as recommended". So: video export's design folded into extensions.md › Video export with each default a setting
+(`config.video.defaults`) and its EC lines (EC-392 … EC-401, EC-197 amended); the order as listed; the engine packages'
+reads moved onto the asset manager in each lane; slice-4's list as recommended, frozen but for blocking bugs.
 
 ## Stages and lanes
 
