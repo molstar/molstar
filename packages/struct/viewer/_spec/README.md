@@ -7,7 +7,9 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | File                | What                                                                                                                                                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `spec.ts`           | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)                                                                                                                                           |
-| `places.ts`         | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition)                                                                                                                                                 |
+| `places.ts`         | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition); `placeHolds`, `menuRows` (Places)                                                                                                              |
+| `panes.ts`          | `StagePanes`: the stage panes' open list, `when`, marks; their chrome the chunk `pane-view.tsx` (Layout)                                                                                                                |
+| `overlays.tsx`      | the canvas overlays, a corner's stack and its "N more" (Places)                                                                                                                                                         |
 | `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                                                                                                               |
 | `commands.ts`       | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                                                                                                       |
 | `layout.ts`         | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                                                                                                          |
@@ -34,11 +36,11 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 
 Every name a host writes is exported from the root (`src/index.ts`): `createStructViewer`, `StructViewer`,
 `StructViewerOptions`, `StructViewerSpec`, `DefaultStructViewerSpec`, the parts' types (`RailTabPart`, `CardPart`,
-`StagePanePart`, `ToolbarPart`, `SectionPart`, `PlaceContribution`, `PlaceOrder`, `StructViewContext`), `domPorts`, the
-playback pieces, the theme's, the menu's (`CommandMenuModel`, `StructViewerMenuSpec`, `MenuPlace`, `MenuRequest`). It
-imports the plugin's root, `/default` and `/commands/menu` (the menu's model, apart so a host without a menu loads none)
-only (plugin › Names). Why: the viewer is a host of the plugin like any other; what it needs that the root lacks is the
-plugin's to add.
+`StagePanePart`, `ToolbarPart`, `SectionPart`, `CanvasOverlayPart`, `MenuRowPart`, `PlaceContribution`, `PlaceOrder`,
+`StructViewContext`), `domPorts`, the playback pieces, the theme's, the menu's (`CommandMenuModel`,
+`StructViewerMenuSpec`, `MenuPlace`, `MenuRequest`). It imports the plugin's root, `/default` and `/commands/menu` (the
+menu's model, apart so a host without a menu loads none) only (plugin › Names). Why: the viewer is a host of the plugin
+like any other; what it needs that the root lacks is the plugin's to add.
 
 - **Imports**: `@molstar/struct-plugin` (root, `/default`), `@molstar/ui` (any module), `@molstar/core`;
   `@molstar/graphics` only for the canvas host (Ports › Canvas host); never `@molstar/plugin` (lint). Why: the engine is
@@ -49,8 +51,8 @@ plugin's to add.
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
   host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
   places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
-  `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `stateTree` (State tree). The default is a fresh
-  value.
+  `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places), `stateTree` (State tree). The
+  default is a fresh value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
   fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
   an id an override removes is skipped in a list; two parts with one id fail `struct.viewer.duplicate-part`.
@@ -80,13 +82,22 @@ plugin's to add.
   them with itself, so a headless plugin has none. A view is named by its part id or its last segment (`scene`); an
   unknown one fails `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them.
   Why: a host's rail, a key and ours do the same.
-- **Stage panes** (`stage-pane` parts, `panes.tsx`, F-SHELL-17): a card in the panel's place (persistent) or a window
-  over the canvas. `view.open` opens one where the person left it (the kept place: floating stays floating), else at
-  `stagePane.open`; `view.pop-out` floats it at its kept box, else at the stage's top right, `stagePane.floating` (420 ×
-  480, 12 px in); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out and Back to the panel
-  (docked; Back closes the pane, the panel shows), Dock (floating). One open pane shows its title only; two or more a
-  `Segmented` of their names over the body (never a second tab strip), switching keeps the others open, the list emptied
-  when none shows. Not a pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
+- **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): a card in the panel's place (persistent) or a window
+  over the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the
+  bottom sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a
+  chunk loaded at the first open (`pane-view.tsx`, `loadPaneChrome`): the start carries the list and the commands only.
+  A pane's `when(viewer)` (optional) closes it when it turns false; `view.open` of one whose `when` is false fails
+  `struct.viewer.view-unavailable`. A pane's marks are `highlight.mark`s owned by its id: cleared
+  (`highlight.unmark { owner }`) when it leaves the open list (closed, its `when` false, none showing), kept while
+  another pane's tab shows (EC-226). `view.open` opens one where the person left it (the kept place: floating stays
+  floating), else at `stagePane.open`; `view.pop-out` floats it at its kept box, else at the stage's top right,
+  `stagePane.floating` (420 × 480, 12 px in); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out
+  and Back to the panel (docked; Back closes the pane, the panel shows), Dock (floating). One open pane shows its title
+  only; two or more a `Segmented` of their names over the body (never a second tab strip), switching keeps the others
+  open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept
+  place.
+- **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
+  shown before it opens (`conditionalTabs`, EC-209); its place in a kept layout stays (EC-202).
 - **Pages** (`page` parts): the full main area, opaque, over the stage (the shell's page layer), off the rail; opened by
   a command (`view.open` names one, its `context` the shell's subject); a page whose `command` the plugin lacks is not
   made. The default is the state tree's (State tree).
@@ -99,6 +110,45 @@ plugin's to add.
   session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what waits: no write runs later
   from its timer, inside another test or after the viewer. Why: the debounce's timer outliving a settle put a
   `settings.set` into other tests' recorded runs on a slow machine.
+
+## Places
+
+The viewer's places (`spec.ts`' parts; the design's list, plugin › Extensions › Places): a part's `place` names one, its
+`id` reaches it in the order lists and the overrides (`null` removes; a patch keeps the part's `id` and `place`). A
+host's or an extension's viewer part is entries in `viewerSpec.places`, after the built-ins. `viewer.places` is the
+resolution. Built: `rail-tab` (Layout), `card`, `stage-pane` (Layout), `stage-top` (Stage), `canvas-toolbar` (Stage),
+`rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections (`home-import`,
+`selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`, `inspector-section`: a
+view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`; label lines: `labels`;
+load options: `formats`; tool modes: `tools`; sequence tracks: `sequenceTracks`, plugin › Sequence). Not built yet:
+scene other rows (TODO).
+
+- **Extensions are trusted** (plugin › Extensions › Trust): their views run in the page as the person, no sandbox; the
+  places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
+  throws leaves its entry out (`placeState`); a view whose mount throws draws nothing (`mountPlace`,
+  `struct.place.view-threw`); a menu row whose `args` throw runs nothing (`struct.place.args-threw`); each said once a
+  plugin, a warning. A lazy chunk that fails to load leaves one line in its place (`chunkView`).
+- **A `when` that throws** leaves its entry out, said once a plugin in the log (`struct.place.when-threw`, a warning,
+  `placeHolds`); `when` is asked again each time the place is drawn (a menu at its opening), so outside state changes
+  show (EC-40, EC-222).
+- **Canvas overlay** (`canvas-overlay`, `overlays.tsx`): a view in a corner (`top-left`, `top-right`, `bottom-left`,
+  `bottom-right`) while its `when(viewer)` holds, after the corner's own chrome (the story's and the frames' bar, the
+  legends, the status line, the toolbar), stacked; the first `viewerSpec.overlay.maxPerCorner` (2) shown, one on a
+  narrow stage (`StageModel.compact`), the rest behind the corner's "N more" (pressed: all, "Fewer"). Never in the image
+  export: the export draws the engine's overlays (axes, scale, legend); an extension's overlay into the image is open
+  (TODO). Why a cap: a corner never covers the structure.
+- **Scene row part** (`scene-row-part`, `views/scene/scene-places.tsx`): a view on each node row its `when(node)` holds
+  for, before the row's eye (a badge, a value, an eye of its own); its context the view's with `node`.
+- **Editor** (`editor`): a `ParamEditor` by key (`{ provider }`: `representation:<name>`, `color-theme:<name>`, …;
+  `{ format }`; `{ type }`) in the viewer's one registry, `viewer.editors`, which every form of the viewer draws with
+  (Scene's inspector, the state tree's cell form). One that throws gives the row back to its own control (EC-250), said
+  once (`struct.place.view-threw`).
+- **Sequence track** (the plugin part's `sequenceTracks`, plugin › Sequence): the Sequence row's Add track and the
+  inspector's track list read `plugin.models.sequence.tracks` (the built-ins, then the extensions').
+- **Menu rows** (`atom-menu`, `summary-menu`, `node-menu`; `menuRows`): a label, an icon, a `command` run with
+  `args(on)` as the person's, `when(on)` on the target (`{ target }`: the atom's, the selection) or the node
+  (`{ node }`); left out when its command is not composed. The atom menu's after its own rows (Copy address), the
+  selection summary's before More in Selection, a node's after its own; the first separated.
 
 ## Stage
 
@@ -601,9 +651,10 @@ code: `@molstar/struct-plugin/testing-picks`).
 ## Selection
 
 `views/selection/` (the `core.tab.selection` part, shown with the selection feature): what is selected on top, then what
-to do with it, each action on the selection as its target. `SelectionPanelModel` and `SelectionBarModel` hold
-everything, with no DOM (tested in Node); the views draw them. Every action is a command run as the person's
-(`viewer.run`): its result and failure are the status line's.
+to do with it, each action on the selection as its target. The panel (its model, its sections' models and views) is a
+chunk loaded at its first open (`selection-tab.ts`, `loadSelectionPanel`); the bar's words are `selection-words.ts`.
+`SelectionPanelModel` and `SelectionBarModel` hold everything, with no DOM (tested in Node); the views draw them. Every
+action is a command run as the person's (`viewer.run`): its result and failure are the status line's.
 
 ### Panel
 

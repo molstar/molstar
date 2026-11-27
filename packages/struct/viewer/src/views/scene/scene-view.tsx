@@ -42,6 +42,8 @@ import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
 import { ParticleSection } from '../particles/particle-section.js';
 import { ParticleTypeIcons } from '../particles/particle-words.js';
+import { menuRows } from '../../places.js';
+import { rowParts } from './scene-places.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -111,6 +113,7 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       {pending ? <Show when={pending}>{() => <Mark icon="loader-circle" tip="Loading" />}</Show> : null}
       {warning ? <Show when={warning}>{(why) => <Mark icon="triangle-alert" tip={why} />}</Show> : null}
       <Show when={own}>{() => <Mark icon="palette" tip="Has its own look" />}</Show>
+      {row.type === 'node' && node?.value ? (model.host.parts?.(node.value) ?? null) : null}
       {visible ? (
         <Eye
           visible={visible}
@@ -660,7 +663,8 @@ function Inspector(props: {
   ctx: StructViewContext;
   run: SceneFocusHost['run'];
 }) {
-  const editors = new ParamsEditors();
+  // the viewer's one registry: an extension's editors draw here too (viewer › Places, Editor)
+  const editors = props.ctx.viewer.editors;
   const elsewhere = whereItLives(props.ctx);
   const view = { ctx: props.ctx, editors, elsewhere, tree: props.tree, run: props.run };
   const nodes = () => (
@@ -700,7 +704,12 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
   // as the person's, a drag's runs one gesture (one undo step, `coalesce`)
   const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
     (ctx.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person', ...options });
-  const tree = new SceneTreeModel({ plugin: ctx.plugin, run });
+  const tree = new SceneTreeModel({
+    plugin: ctx.plugin,
+    run,
+    rows: (node) => menuRows(ctx.viewer, ctx.viewer.places.rows, 'node-menu', { node }),
+    parts: (node) => rowParts(ctx, node),
+  });
   const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run }, tree.picked, (id) => tree.node(id));
   shareScenePicked(ctx.viewer, tree.picked); // the state tree opens at its cell (viewer › State tree)
   onCleanup(() => {

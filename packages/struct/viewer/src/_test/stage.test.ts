@@ -12,6 +12,7 @@ import { domView, flush } from '@molstar/ui/dom';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
+import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -23,6 +24,8 @@ beforeAll(async () => {
   // `runTask`'s work chunk loads on first use (a dynamic import, real time): the tests that wait a few microtasks for
   // a host task's work to start need it loaded, whichever test a shuffled order runs first
   await plugin.runTask('Warm up', async () => 0);
+  // the stage panes' chrome is a chunk (viewer › Layout › Stage panes): loaded ahead, so a pane draws at its open
+  await loadPaneChrome();
 });
 afterAll(async () => {
   await plugin?.dispose();

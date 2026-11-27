@@ -12,6 +12,7 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { Child } from '@molstar/ui/dom';
 import {
   type Ref,
   type SceneNode,
@@ -67,6 +68,10 @@ export interface SceneTreeHost {
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
   /** The first children of a long list shown before Show all (default 8, EC-35). */
   readonly showAllAfter?: number;
+  /** Extensions' rows of a node's menu, after its own (viewer › Places, Menu rows). */
+  rows?(node: SceneNode): ContextMenuItem[];
+  /** Extensions' parts of a node's row, before its eye (viewer › Places, Scene row part). */
+  parts?(node: SceneNode): Child;
 }
 
 /**
@@ -685,7 +690,7 @@ export class SceneTreeModel {
       return sequenceMenu(this.host.plugin, (id, args) => this.host.run(id, args), row.structure!);
     if (row.type !== 'node') return [];
     const n = this.#get(row.id!);
-    return n ? nodeMenu(this, n, row) : [];
+    return n ? [...nodeMenu(this, n, row), ...(this.host.rows?.(n) ?? [])] : [];
   }
 
   /** Clip this…: a plane through what the node draws, made the active cut and shown in Selection's Clipping. */

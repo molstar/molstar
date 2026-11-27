@@ -20,6 +20,7 @@ import '@molstar/ui/styles/base';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
+import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import type { StatusModel } from '@molstar/ui/status/status-model';
 import {
   type CanvasHost,
@@ -30,9 +31,10 @@ import {
 } from '@molstar/struct-plugin';
 import { bindBand } from './bands.js';
 import { viewerExtension } from './commands.js';
-import { LayoutKeeper } from './layout.js';
+import { conditionalTabs, LayoutKeeper } from './layout.js';
+import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
-import { partIdsOf, resolvePlaces } from './places.js';
+import { partIdsOf, placeEditors, placeState, type ResolvedPlaces, resolvePlaces } from './places.js';
 import {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
@@ -88,6 +90,10 @@ export interface StructViewer {
   readonly view: StructView | undefined;
   /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
   readonly menu: CommandMenuModel;
+  /** The spec's places resolved (viewer › Composition): overrides applied, the order lists' order. */
+  readonly places: ResolvedPlaces;
+  /** The one editor registry every form of the viewer draws with (viewer › Places, Editor). */
+  readonly editors: ParamsEditors;
   /**
    * Runs a command by id as the person would (a part's button). `gesture`: the runs of one drag with it are one undo
    * step (a command that coalesces). A gesture's id is unique to it (a new text per press); it ends when a command
@@ -192,6 +198,8 @@ export async function createStructViewer(
       theme,
       root,
       menu,
+      places,
+      editors: placeEditors(plugin, places.editors),
       get view() {
         return view;
       },
@@ -215,9 +223,21 @@ export async function createStructViewer(
       box: spec.stagePane?.floating ?? DefaultStagePaneBox,
       run: (id, args) => void run(id, args),
       context: (ctx) => Object.assign(Object.create(ctx) as ShellViewContext, { plugin, viewer }),
+      when: (p) => placeState(plugin, p.id, p.when && (() => p.when!(viewer))),
+      // the marks a pane owns go with it (EC-226)
+      unmark: (owner) => {
+        if ('highlight' in plugin.models && plugin.models.highlight.marks.value.has(owner))
+          void run('highlight.unmark', { owner });
+      },
     });
-    const paneSync = derive([shell.card, shell.layout], () => undefined).subscribe(() => panes.sync());
-    undo.push(() => paneSync.unsubscribe());
+    undo.push(() => panes.dispose());
+    // what the shell shows, followed (a derived constant would never tell: each state on its own)
+    const paneSyncs = [shell.card.subscribe(() => panes.sync()), shell.layout.subscribe(() => panes.sync())];
+    undo.push(() => paneSyncs.forEach((s) => s.unsubscribe()));
+    // a tab's `when`, made once and guarded: one that throws leaves the tab out (viewer › Places)
+    const tabWhen = new Map(
+      places.tabs.map((t) => [t.id, placeState(plugin, t.id, t.when && (() => t.when!(viewer)))]),
+    );
     const defs: ShellViewDef[] = [
       ...places.tabs.map(
         (t, i): ShellViewDef => ({
@@ -228,7 +248,7 @@ export async function createStructViewer(
           order: i,
           place: t.dock ?? 'strip',
           compactBar: t.compactBar ?? t.dock !== 'foot',
-          ...(t.when ? { visible: t.when(viewer) } : {}),
+          ...(tabWhen.get(t.id) ? { visible: tabWhen.get(t.id)! } : {}),
           ...(t.fill ? { fill: true } : {}),
           render: wrap(t.view, viewer),
         }),
@@ -275,6 +295,13 @@ export async function createStructViewer(
       ),
     ];
     undo.push(shell.registerViews(defs));
+    // a conditional tab gone while open gives way to the one before it (EC-209)
+    undo.push(
+      conditionalTabs(
+        shell,
+        places.tabs.map((t) => ({ id: t.id, ...(tabWhen.get(t.id) ? { when: tabWhen.get(t.id)! } : {}) })),
+      ),
+    );
     // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
     for (const t of places.tops) {
       const band = { id: t.id, shown: t.shown(viewer), ...(t.heightPx ? { heightPx: t.heightPx } : {}) };
@@ -347,8 +374,8 @@ export async function createStructViewer(
         },
         close: (id) => (panes.isPane(id) ? panes.close(id) : shell.close(id)),
         isPane: (id) => panes.isPane(id),
-        popOut: (id) => keeper.popOut(id),
-        dock: (id) => keeper.dock(id),
+        popOut: (id) => panes.popOut(id),
+        dock: (id) => panes.dock(id),
         resetLayout: () => keeper.reset(),
         async legends(show) {
           const next = show ?? !legendsOn.value;
@@ -395,6 +422,8 @@ export async function createStructViewer(
     // the unknown-hosts prompt in the bottom row while an open waits for it (viewer › Stage › Hosts)
     const hosts = hostsPromptChrome(plugin, stage);
     undo.push(() => hosts.dispose());
+    // a corner's overlays before its "N more": `overlay.maxPerCorner`, one on a narrow stage (viewer › Places)
+    const overlayMax = derive(stage.compact, (narrow) => (narrow ? 1 : (spec.overlay?.maxPerCorner ?? 2)));
     const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
@@ -412,6 +441,11 @@ export async function createStructViewer(
         row={{ ...chrome.row, ...frames.row, ...hosts.row }}
         framesLead={frames.lead}
         topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
+        corners={(corner) =>
+          places.overlays.some((p) => p.corner === corner) ? (
+            <CornerOverlays viewer={viewer} parts={places.overlays} corner={corner} max={overlayMax} pane={m.pane} />
+          ) : null
+        }
         overlays={
           <>
             {chrome.overlay()}

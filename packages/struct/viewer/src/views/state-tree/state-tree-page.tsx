@@ -298,9 +298,13 @@ function CloseSheet(props: { model: StateTreePageModel; onClose(): void }) {
 }
 
 /** The cell's params as a draft: Update commits the changed ones as one step (viewer › State tree). */
-function ParamsWell(props: { draft: CellDraft; node: ReadonlyState<StateNode | undefined> }) {
+function ParamsWell(props: {
+  draft: CellDraft;
+  node: ReadonlyState<StateNode | undefined>;
+  editors: ParamsEditors | undefined;
+}) {
   const { draft, node } = props;
-  const editors = new ParamsEditors();
+  const editors = props.editors ?? new ParamsEditors();
   const failed = derive(node, (n) => !!n?.failed);
   const info = derive([draft.dirty, draft.stale], (d, s) =>
     [d.length ? `${d.length} changed` : '', s ? 'the cell changed elsewhere' : ''].filter(Boolean).join(' · '),
@@ -426,7 +430,9 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
             </div>
           )}
         </Show>
-        <Show when={model.draft}>{(draft) => <ParamsWell draft={draft} node={node} />}</Show>
+        <Show when={model.draft}>
+          {(draft) => <ParamsWell draft={draft} node={node} editors={model.host.editors} />}
+        </Show>
         <DetailsWell node={node} />
       </ViewStack>
     </PinnedHeader>
@@ -516,7 +522,11 @@ function Column(props: { model: StateTreePageModel }) {
 
 /** The page (a `page` part's view, `fill`). */
 export const StateTreePage = domView<StructViewContext>(({ ctx }) => {
-  const model = new StateTreePageModel({ plugin: ctx.plugin, run: (id, args) => ctx.viewer.run(id, args) });
+  const model = new StateTreePageModel({
+    plugin: ctx.plugin,
+    run: (id, args) => ctx.viewer.run(id, args),
+    editors: ctx.viewer.editors,
+  });
   onCleanup(() => model.dispose());
   const split = ctx.viewer.spec.stateTree?.splitBelowPx ?? DefaultStateTreeSpec.splitBelowPx;
   // opened at the node it is about (`view.open`'s context), else at the cell of Scene's picked row

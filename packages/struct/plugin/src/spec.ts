@@ -50,6 +50,7 @@ import type { LoadAction, StructFormat } from './load/types.js';
 import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
+import type { Ref } from './models/scene-types.js';
 
 /**
  * What an extension's `models`, `commands` and `init` see (plugin › Composition): the models, the composed features'
@@ -144,6 +145,8 @@ export interface StructFeatureContext extends StructExtensionContext {
   readonly input: PointerHooks;
   /** Every composed part's label lines, in the composed order (plugin › Interaction › Labels). */
   readonly labels: readonly LabelProvider[];
+  /** Every composed part's sequence tracks (eager extensions' too), in the composed order (plugin › Sequence). */
+  readonly sequenceTracks?: readonly SequenceTrackProvider[];
   /** Every composed part's tools, in the composed order (plugin › Tools › Tool mode). */
   readonly tools: readonly StructTool<any>[];
   /** Its generated commands (plugin › Commands › Generated): made on demand, their ids accepted before (EC-10). */
@@ -195,6 +198,8 @@ export interface StructFeature {
   readonly behaviors?: readonly StructBehavior<any>[];
   /** Hover label lines it adds to the one registry (plugin › Interaction › Labels). */
   readonly labels?: readonly LabelProvider[];
+  /** Tracks it adds to the sequence band, after the built-ins (plugin › Sequence › Tracks). */
+  readonly sequenceTracks?: readonly SequenceTrackProvider[];
   /** Tools it adds: modes that claim the canvas's clicks, turned on by `tool.set` (plugin › Tools › Tool mode). */
   readonly tools?: readonly StructTool<any>[];
   /** Wiring, never a reaction (a reaction is a behavior); awaited before creation resolves; returns its disposal. */
@@ -212,6 +217,17 @@ export interface StructFeature {
    * id under one is accepted before anything is made (EC-10); `ctx.generated.register` makes them.
    */
   readonly generated?: readonly GeneratedPrefix[];
+}
+
+/**
+ * A track of the sequence band (plugin › Sequence › Tracks): its id (`sequence.add-track`'s name), its label, and the
+ * Seq* layer it draws for a structure (`{ type: 'ruler' }`, a theme's layer). One that throws is left out with a
+ * warning, the band kept (EC-123).
+ */
+export interface SequenceTrackProvider {
+  readonly id: string;
+  readonly label: string;
+  layer(ctx: { readonly structure: Ref }): Readonly<Record<string, unknown>>;
 }
 
 /**

@@ -53,7 +53,12 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
  * sequence lacks an `X`), each polymer chain a unit of the complex `structure` (its chain, its author chain, its
  * operator when the chain has several copies, its observed runs), and a view of the complex with its letters.
  */
-export function describeStructure(structure: Structure, name: string, band: SequenceBand = DefaultBand): Node {
+export function describeStructure(
+  structure: Structure,
+  name: string,
+  band: SequenceBand = DefaultBand,
+  extra: TrackLayers = NoTracks,
+): Node {
   const b = createSeqSpec({ title: name });
   const shown = band.chains === 'all' ? undefined : new Set(band.chains);
   const units = polymerUnits(structure).filter((u) => !shown || shown.has(chainOf(u)));
@@ -89,10 +94,21 @@ export function describeStructure(structure: Structure, name: string, band: Sequ
     });
   });
   // the tracks in the band's order; the letters colored by the band's scheme (its alphabet's default without one)
+  // an extension's track: its layer asked once a description; one that throws is left out (EC-123)
+  const layers = new Map<string, object | undefined>();
+  const layerOf = (t: string) => {
+    if (!layers.has(t)) layers.set(t, extra.layer(t));
+    return layers.get(t);
+  };
   const tracks = (s: SectionBuilder) => {
     for (const t of band.tracks) {
-      const color = t === 'letters' && band.colors ? { color: schemeForm(band.colors) } : {};
-      s.track(t).layer(t, { type: BandTracks[t as BandTrack] ?? t, ...color } as never);
+      if (t in BandTracks) {
+        const color = t === 'letters' && band.colors ? { color: schemeForm(band.colors) } : {};
+        s.track(t).layer(t, { type: BandTracks[t as BandTrack], ...color } as never);
+        continue;
+      }
+      const layer = layerOf(t);
+      if (layer) s.track(t).layer(t, layer as never);
     }
   };
   const sections = (v: ViewBuilder) => {
@@ -108,6 +124,13 @@ export function describeStructure(structure: Structure, name: string, band: Sequ
   b.views.view('text', { layout: 'text' }, (v) => v.section('structure', { of: complex }, tracks));
   return b.build();
 }
+
+/** The extensions' tracks' layers by id (plugin › Sequence › Tracks): none for one unknown or failed. */
+export interface TrackLayers {
+  layer(track: string): object | undefined;
+}
+
+const NoTracks: TrackLayers = { layer: () => undefined };
 
 /** A Seq* theme form naming a scheme (the language's `scheme` form). */
 function schemeForm(colors: NonNullable<SequenceBand['colors']>): Node {

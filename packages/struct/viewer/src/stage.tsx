@@ -24,7 +24,7 @@ import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { playbackPlace, StoryPlaybackBar } from './playback.js';
-import type { ToolbarPart } from './spec.js';
+import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -141,7 +141,20 @@ export interface StructStageProps {
   readonly topRight?: Child;
   /** Over the whole stage (the command menu, viewer › Command menu). */
   readonly overlays?: Child;
+  /** A corner's canvas overlays (viewer › Places, Canvas overlay), after the corner's own chrome; null when none. */
+  readonly corners?: (corner: OverlayCorner) => Child;
 }
+
+/** A corner's column: its overlays stacked over the corner's own chrome (the bottom corners'). */
+const column = (overlays: Child, own: Child, end: boolean): Child =>
+  overlays === null || overlays === undefined ? (
+    own
+  ) : (
+    <div style={`display: grid; gap: var(--msui-space-2); min-width: 0; justify-items: ${end ? 'end' : 'start'};`}>
+      {overlays}
+      {own}
+    </div>
+  );
 
 /**
  * Whether the story's bar shows in the stage's corner: none for one step with no animation (EC-110), in the corner
@@ -172,6 +185,10 @@ export function StructStage(props: StructStageProps) {
   }
   // the playing frames' bar while their row is off screen and no story holds the corner (viewer › Trajectory)
   if (props.framesLead) lead = [lead, props.framesLead()];
+  const at = (c: OverlayCorner) => props.corners?.(c) ?? null;
+  const topLeft = at('top-left');
+  if (topLeft !== null) lead = [lead, topLeft];
+  const topRight = at('top-right');
   return (
     <Stage
       model={stage}
@@ -179,11 +196,15 @@ export function StructStage(props: StructStageProps) {
       top={props.top()}
       canvas={<div data-struct-canvas="" ref={props.canvasRef} />}
       lead={lead}
-      status={<StatusLine status={viewer.status} onOpenLog={() => props.openLog()} />}
-      corner={<Show when={loaded}>{() => <StageToolbar groups={props.toolbar} stage={stage} />}</Show>}
+      status={column(at('bottom-left'), <StatusLine status={viewer.status} onOpenLog={() => props.openLog()} />, false)}
+      corner={column(
+        at('bottom-right'),
+        <Show when={loaded}>{() => <StageToolbar groups={props.toolbar} stage={stage} />}</Show>,
+        true,
+      )}
       row={props.row}
       insets={props.pane.insets}
-      {...(props.topRight !== undefined ? { topRight: props.topRight } : {})}
+      {...(props.topRight !== undefined || topRight !== null ? { topRight: [props.topRight ?? null, topRight] } : {})}
       {...(props.overlays !== undefined ? { overlays: props.overlays } : {})}
     />
   );

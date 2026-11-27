@@ -7,7 +7,7 @@
  */
 
 // The real Struct* plugin in the Storybook, beside its headless twin: the default spec, fixtures read through the read
-// policy, a DOM canvas, a frame clock. The mocks swap onto it one by one (MOCKS1, MOCKS2); the fake plugin stays until then.
+// policy, a DOM canvas, a frame clock. Every story runs on it (no fake plugin).
 
 import { Button } from '@molstar/ui/components/button/button';
 import { For } from '@molstar/ui/dom';
@@ -23,7 +23,6 @@ type Story = StoryObj;
 const RealPluginNotes = [
   "check: the plugin is `createStructPlugin` over `DefaultStructPluginSpec()`; its canvas is attached to the stage by a DOM canvas host made in `support/real-plugin.ts` (the viewer's DOM ports are slice 2), its assets a fixture manager over `data/examples`, its clock the animation frame.",
   'check: every load below is the command `data.load-url` on `fixture:<name>`, origin `host`, judged by the read policy (`config.security`: the app policy, any public host, plus `fixture:`); the strip under the stage lists each run.',
-  'gap: see `FakePluginGaps` in `support/real-plugin.ts` (each member of the fake plugin the real one lacks), checked by `real-plugin.test.ts`.',
 ];
 
 /** The loaded roots and a button per fixture. */

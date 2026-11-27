@@ -11,11 +11,12 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
+import type { ParamEditor, ParamEditorKey } from '@molstar/ui/components/params/params-editors';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import type { HoverPlacement } from '@molstar/ui/stage/stage-model';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import type { SceneNode, StructPlugin, TargetInput } from '@molstar/struct-plugin';
 import type { PlaybackOptions } from './playback.js';
 import { DefaultMenuForms } from './views/menu/forms.js';
 import type { StructViewerLegendsSpec } from './views/looks/stage-looks.js';
@@ -69,10 +70,15 @@ export interface CardPart extends PartBase {
   readonly heading?: (viewer: StructViewer) => Child;
 }
 
-/** A plot beside the structure (F-SHELL-17): in the panel's place, or floating over the canvas. */
+/**
+ * A plot beside the structure (F-SHELL-17): in the panel's place, or floating over the canvas. Its marks are
+ * `highlight.mark`s owned by its id, cleared when it closes (EC-226).
+ */
 export interface StagePanePart extends PartBase {
   readonly place: 'stage-pane';
   readonly view: ViewRenderer<StructViewContext>;
+  /** Available while this holds: closed when it turns false, `view.open` refused while false. None: always. */
+  readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
 }
 
 /**
@@ -126,6 +132,69 @@ export interface RailItemPart extends PartBase {
   menu?(viewer: StructViewer): readonly ContextMenuItem[];
 }
 
+/** A corner of the stage a canvas overlay sits in. */
+export type OverlayCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+/**
+ * A small overlay in a corner of the stage (viewer › Places, Canvas overlay): a legend, a scale bar; never over the
+ * centre. Stacked with the corner's own chrome, after it; past `viewerSpec.overlay.maxPerCorner` (1 on a narrow stage)
+ * behind the corner's "N more" button. Shown while `when` holds (always without one). Never in the image export.
+ */
+export interface CanvasOverlayPart {
+  readonly place: 'canvas-overlay';
+  readonly id: string;
+  readonly label: string;
+  readonly corner: OverlayCorner;
+  readonly view: ViewRenderer<StructViewContext>;
+  readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
+}
+
+/** What a menu row is asked about: the atom menu's and the summary's target, a node menu's node. */
+export interface MenuRowContext {
+  readonly target?: TargetInput;
+  readonly node?: SceneNode;
+}
+
+/**
+ * A row of a menu (viewer › Places, Menu rows): the atom menu's (after the built-in rows), the selection summary's
+ * (before More in Selection), a scene node's (after the built-in rows). Runs `command` with `args(on)` as the person's;
+ * left out when its command is not composed, or when `when` is false; a `when` that throws leaves it out, said once
+ * (`struct.place.when-threw`, a warning).
+ */
+export interface MenuRowPart {
+  readonly place: 'atom-menu' | 'summary-menu' | 'node-menu';
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: IconName;
+  readonly command: string;
+  args?(on: MenuRowContext): object;
+  when?(on: MenuRowContext): boolean;
+}
+
+/**
+ * A part of the scene tree's node rows (viewer › Places, Scene row part): an eye, a badge, a value, drawn before the
+ * row's own eye on each node row `when(node)` holds for; its view gets the node. One whose view throws draws nothing.
+ */
+export interface SceneRowPart {
+  readonly place: 'scene-row-part';
+  readonly id: string;
+  readonly label: string;
+  when?(node: SceneNode): boolean;
+  readonly view: ViewRenderer<StructViewContext & { readonly node: SceneNode }>;
+}
+
+/**
+ * An editor (viewer › Places, Editor): a control for a param wherever a form draws it (the inspector, the state tree),
+ * by its provider (`representation:<name>`, `color-theme:<name>`, `preset:<id>`, …), its field format or its type, in
+ * the viewer's one registry (`viewer.editors`). One that throws leaves the row to its own control (EC-250), said once.
+ */
+export interface EditorPart {
+  readonly place: 'editor';
+  readonly id: string;
+  readonly key: ParamEditorKey;
+  readonly editor: ParamEditor;
+}
+
 /** The places whose parts are sections of a view (F-SHELL-16): the slot is the place's name. */
 export type SectionPlace =
   | 'home-import'
@@ -155,6 +224,10 @@ export type PlaceContribution =
   | StageTopPart
   | ToolbarPart
   | RailItemPart
+  | CanvasOverlayPart
+  | MenuRowPart
+  | EditorPart
+  | SceneRowPart
   | SectionPart;
 
 /** Ids of a place's entries in order; `'...'` every entry not named, in the places' order (at most one). */
@@ -218,6 +291,8 @@ export interface StructViewerSpec {
    * (ms, 1,000); a shorter one never flashes it. The status line's task keeps `config.reporting.tasks.showAfterMs`.
    */
   readonly busy?: { readonly showAfterMs?: number };
+  /** The canvas overlays (viewer › Places, Canvas overlay): how many a corner shows before its "N more" (2). */
+  readonly overlay?: { readonly maxPerCorner?: number };
   /** The state tree page (viewer › State tree): below this width of the page (px, 560) the cell's column is a sheet. */
   readonly stateTree?: { readonly splitBelowPx?: number };
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
@@ -272,6 +347,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     settings: { behaviorsFirst: ['focus.behavior.surroundings'] },
     legends: { show: true, max: 3 },
     hoverLabel: 'bottom-right',
+    overlay: { maxPerCorner: 2 },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
     stateTree: { ...DefaultStateTreeSpec },
   };

@@ -9,8 +9,8 @@
 
 export { viewerExtension, type ViewCommandHost } from './commands.js';
 export { LayoutKeeper, type PanePlace } from './layout.js';
-export { StagePanes, type StagePanesOptions } from './panes.js';
-export { partIdsOf, type ResolvedPlaces, resolvePlaces } from './places.js';
+export { loadPaneChrome, StagePanes, type StagePanesOptions } from './panes.js';
+export { menuRows, partIdsOf, placeHolds, type ResolvedPlaces, resolvePlaces } from './places.js';
 export {
   followReducedMotion,
   type PlaybackOptions,
@@ -22,12 +22,16 @@ export {
 export { domCanvasHost } from './dom-canvas-host.js';
 export { domMediaPort, domPorts, frameClock } from './ports.js';
 export {
+  type CanvasOverlayPart,
   type CardPart,
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
   DefaultViewerLayout,
   type HoverLabelPlace,
   hoverPlacement,
+  type MenuRowContext,
+  type MenuRowPart,
+  type OverlayCorner,
   type PlaceContribution,
   type PlaceOrder,
   type RailItemPart,
@@ -47,9 +51,12 @@ export { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js
 export { statusBridge } from './status.js';
 export { nextTheme, setTheme, themeState, ViewerCss, ViewerRoot } from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
+export { CornerOverlays, cornerOverlays } from './overlays.js';
+export { conditionalTabs } from './layout.js';
 export { DefaultParts } from './views.js';
 export { loadSequenceBand, mountSequenceBand, sequenceBandShown } from './views/sequence/sequence-band.js';
 export { loadSnapshotsPanel } from './views/snapshots/snapshots-tab.js';
+export { loadSelectionPanel } from './views/selection/selection-tab.js';
 export {
   loadStoryCard,
   openStoryOnLoad,

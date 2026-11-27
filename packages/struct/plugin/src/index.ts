@@ -100,7 +100,7 @@ export {
   type StructFeatureContext,
   type StructPluginSpec,
 } from './spec.js';
-export type { BuiltInFeatureId, StructAssetsContext, StructOverrides } from './spec.js';
+export type { BuiltInFeatureId, SequenceTrackProvider, StructAssetsContext, StructOverrides } from './spec.js';
 
 // the minimal spec and its features (the default ones are `/default`'s)
 export { MinimalStructPluginSpec } from './spec-minimal.js';
