@@ -123,8 +123,8 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | `Choices` columns by width | `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
 | `ActionFooter`: a disabled reason, a tooltip, no apply action | `Viewer/Selection` (the mock retired), `Home`, `Settings` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
 | `SettingsView` meta and footer slots | `Viewer/Settings` (the mock retired) | slice-2 (SETTINGS) |
-| Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |
-| `StepCard` slots (transition scrubber, audio bar) | views; `Mocks/Snapshots` | slice-2 (SNAPSHOTS) |
+| Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Viewer/Snapshots` (the mock retired) | built in slice-2 (SNAPSHOTS: `MarkdownLinkState`, `hoverOnly`, `maxImageHeight`) |
+| `StepCard` slots (transition scrubber, audio bar) | views; `Viewer/Snapshots` (the mock retired) | built in slice-2 (SNAPSHOTS: `step`, `footer`, `title: false`; the scrubber is the playback bar's, in `step`) |
 | `TimelineRow` actions slot | `Mocks/Sequence` | slice-2 (SEQ-BAND) |
 | a styled number field with its unit outside the form | `Mocks/Volume` | slice-2 (FORMS) |
 | several keys per command; bindings as a table by mode; Help's keys by area and scope, search | commands, Keys; `Mocks/Help` | slice-2 (HELP) |

@@ -445,7 +445,7 @@ function Editor(props: { model: SnapshotsPanelModel; host: MarkdownHost }) {
           </div>
           <Expandable title="Preview" open>
             {() => (
-              <div data-snapshots-preview="">
+              <div class="msui-block" data-snapshots-preview="">
                 <Show
                   when={derive(description, (d) => d.trim().length > 0)}
                   fallback={() => <ViewEmpty>Nothing to preview yet.</ViewEmpty>}

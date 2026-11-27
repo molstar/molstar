@@ -146,8 +146,8 @@ blocked as text with its reason), focus and tap as events and the image height b
 What a description draws is the default UI's, in [views.md](views.md), Snapshots and the Story card: the description
 rendered with its command links (hover highlights, inline swatches and palettes), the editor's preview showing links but
 never running them, a `#key` to no snapshot inert and muted, a blocked link muted with its reason in the tooltip, the
-audio bar in the Story card's footer. A link that runs nothing here stays text. **Mock**: `Mocks/Snapshots` (story card
-with links, unsafe and unknown links). **Precedent**: a story editor's linked description, read as written.
+audio bar in the Story card's footer. A link that runs nothing here stays text. **Stories**: `Viewer/Snapshots` (story
+with links, unsafe and unknown links; the mock retired). **Precedent**: a story editor's linked description, read as written.
 
 ## Configuration
 

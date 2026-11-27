@@ -213,8 +213,8 @@ JSON, a SeqViewSpec naming a local file. Each bound tested at its value and one 
 What the policy draws is the default UI's: a refused read is a toast in the status line naming the location and why,
 with Show (the Log); a link a description may not run stays text naming its command, muted, its reason in the tooltip
 ([markdown.md](markdown.md)); opening a file with unknown hosts asks once for the whole file, listing the hosts and what each serves, with Allow
-once and Cancel ([views.md](views.md)). **Mock**: `Mocks/Snapshots` (Unsafe and unknown links); the hosts prompt is not mocked, drawn
-with the status line's actions when it is built. **Precedent**: a browser's mixed-content and pop-up prompts.
+once and Cancel ([views.md](views.md)). **Stories**: `Viewer/Snapshots` (Unsafe and unknown links); the hosts prompt is the stage's
+bottom row (Allow once, Cancel), staying until answered: a toast another message replaces cannot hold a waiting open. **Precedent**: a browser's mixed-content and pop-up prompts.
 
 ## Configuration
 
