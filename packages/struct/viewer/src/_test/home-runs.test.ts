@@ -190,6 +190,8 @@ describe('the other wells', () => {
 
   it("Download: v5's example URL as the well leaves it, one data node, nothing parsed", async () => {
     const w = well('data.download');
+    // the well as a person finds it (the other Download case may have typed in it before)
+    w.form!.reset();
     const { reads, made } = await run(w);
     expect(reads).toEqual(['https://www.ebi.ac.uk/pdbe/static/entry/1cbs_updated.cif']);
     expect(made).toEqual([]);
@@ -205,6 +207,8 @@ describe('the other wells', () => {
 
   it('Download: a URL as bytes (asResponse off, isBinary on), labelled', async () => {
     const w = well('data.download');
+    // the well as a person finds it (the other Download case may have typed in it before)
+    w.form!.reset();
     w.form!.setAt('url', 'https://files.example.org/1cbs.bcif');
     w.form!.setAt('label', 'raw');
     w.form!.setAt('asResponse', false);
