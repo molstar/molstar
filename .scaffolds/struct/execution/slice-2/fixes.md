@@ -4,9 +4,13 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
-- **History's and the legends' words** (the orchestrator's look, 2026-11-27, `Viewer/History/After work`): a color step reads "Color by all" (the target where the theme should be: "Color all by secondary structure"); the Secondary Structure legend shows raw names ("alphaHelix", "threeTenHelix"), through `nameToLabel` or the theme's own labels. Owner: FIX stage B (or the next looks lane).
+- **Two wraps the rules let through** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): an empty band under the closed Superpose header (the foot's slot kept while closed); the Color · Transparency · Glow · Material strip wraps Material alone onto a second row (four segments pass `strip-wrap`: a lone wrapped segment is worth the rule). Owner: FIX stage B.
 
-- **Superpose's look** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): the five methods wrap into a column of full-width segments under a "Method" label repeating the choice (a select, or a strip that fits); the reference select has no label; a "Superpose" button shows under the closed section; the options (Pair residues by, Atoms) open above the structures (v5 folds them). The layout check caught none: a wrapped segmented control and an unlabelled field are worth L-rules. Owner: SUPERPOSE-2 (a fix round at the next free slot).
+- **An intermittent cross-file test leak**: `hover/_test/stale.test.ts` › the engine's labels failed once in an unshuffled full run (passes alone and on a rerun). Owner: the order-fix agent (a9ab199dcc295c7ad).
+
+- **Help's clicks table overlaps** (the orchestrator's look, 2026-11-27, `Viewer/Help/Conflict`): "Double click on nothing" runs into the Interact column (its cell neither wraps nor cuts); "⌘ Click on nothing" wraps the key apart from its words; the cells' words are long ("Focus; The tool's pick, while one is on"). The layout check missed a cell overlapping its neighbour: an L-rule for table cells. Owner: FIX stage B.
+
+- **History's and the legends' words** (the orchestrator's look, 2026-11-27, `Viewer/History/After work`): a color step reads "Color by all" (the target where the theme should be: "Color all by secondary structure"); the Secondary Structure legend shows raw names ("alphaHelix", "threeTenHelix"), through `nameToLabel` or the theme's own labels. Owner: FIX stage B (or the next looks lane).
 
 
 
@@ -55,6 +59,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
 
 ## Fixed
+
+SUPERPOSE-2 (`9b6da34b2`):
+
+- ✓ **Superpose's look** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): the five methods wrap into a column of full-width segments under a "Method" label repeating the choice (a select, or a strip that fits); the reference select has no label; a "Superpose" button shows under the closed section; the options (Pair residues by, Atoms) open above the structures (v5 folds them). The layout check caught none: a wrapped segmented control and an unlabelled field are worth L-rules. Owner: SUPERPOSE-2 (a fix round at the next free slot).
 
 SUPERPOSE (`d584d5fad`):
 

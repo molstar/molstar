@@ -212,8 +212,10 @@ function Targets(props: { mock: ParticlesMock; id: string }) {
       {l0.tiled ? (
         <ViewRow plain label="Set by the pack" description="read with its tiles" />
       ) : (
+        // data-layout-skip: this mock is retired by the PARTICLES lane (its source field has no label column)
         <ViewRow
           plain
+          data-layout-skip=""
           label={
             single
               ? derive(all, (ts) => (ts[0].state === 'none' ? 'Source' : ts[0].source.label.split(' · ')[0]))

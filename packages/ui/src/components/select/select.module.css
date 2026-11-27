@@ -115,6 +115,17 @@
   &[aria-selected="true"] {
     color: var(--msui-accent-strong);
   }
+
+  /* Cannot be picked now (its reason is the tooltip): greyed, no hover. */
+  &[aria-disabled="true"] {
+    color: var(--msui-text-subtle);
+    cursor: default;
+
+    &:hover {
+      background: none;
+      color: var(--msui-text-subtle);
+    }
+  }
 }
 
 .optionLabel {

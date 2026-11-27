@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The layout rules (viewer › Visual language › Layout, L1 to L7) measured in a laid out page. `analyzeLayout` runs in
+// The layout rules (viewer › Visual language › Layout, L1 to L8) measured in a laid out page. `analyzeLayout` runs in
 // the page (Playwright serializes it: it must not close over anything), and returns the breaks it finds, each with its
 // rule, a stable selector and what was measured. `markFolds` and `openFold` open the folds one by one (a section's
 // header, a `<details>`); `markPopups` marks a trigger of each kind of menu and popover, `markHoverOnly` the rows whose
@@ -373,6 +373,51 @@ export function analyzeLayout(options) {
             `"${textOf(segs[offColumn]) || segs[offColumn].getAttribute('aria-label')}" off the first row's columns`,
           );
         }
+      }
+    }
+
+    // L3: a strip that wraps to a tall block of lines is a `Select`: more than two lines, 7 or more choices, or a name
+    // longer than two words (the Superpose methods: five full-width segments, one a line). A short even grid of short
+    // names (6 one-word choices on two lines) is L3's own `strip-uneven` case, not this.
+    if (el.getAttribute('role') === 'radiogroup') {
+      const segs = [...el.querySelectorAll(':scope > [role="radio"]')].filter(visible);
+      const tops = [...new Set(segs.map((x) => Math.round(x.getBoundingClientRect().top / Math.max(tol, 2))))];
+      // the narrowest docked width (180 px, ui styles §5) wraps by design: labels are never cut; the words of a name are
+      // those with a letter ("Ball & Stick" is two), and a strip with no names (swatches) is a grid of tiles
+      const named = segs.filter((x) => textOf(x));
+      const words = (x) =>
+        textOf(x)
+          .split(' ')
+          .filter((w) => /\p{L}/u.test(w)).length;
+      if (tops.length > 1 && el.getBoundingClientRect().width >= 180) {
+        const longName = named.find((x) => words(x) > 2);
+        if (tops.length > 2 || named.length >= 7 || longName) {
+          report(
+            'strip-wrap',
+            el,
+            `${segs.length} segments on ${tops.length} lines${longName ? `, "${textOf(longName)}" longer than two words` : ''}: a select`,
+          );
+        }
+      }
+    }
+
+    // L8: a field (a select, a text input) in a row has its label in the label column: its row holds text of its own
+    // beside the control (a field named only by its `aria-label` shows only its value)
+    if (
+      el.matches(
+        'button[aria-haspopup="listbox"], select, textarea, [role="combobox"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"])',
+      ) &&
+      !el.closest('[role="listbox"], [role="menu"], [role="dialog"]')
+    ) {
+      const row = el.closest('[data-field], .msui-row, .msui-params-params-form-row');
+      if (row && !row.closest(Skip)) {
+        const controls = [
+          ...row.querySelectorAll('button, select, textarea, input, [role="combobox"], [role="listbox"]'),
+        ];
+        const label = [...row.querySelectorAll('*')].some(
+          (t) => visible(t) && !controls.some((c) => c === t || c.contains(t)) && ownText(t).length > 0,
+        );
+        if (!label) report('field-unlabelled', el, "a field with no label in its row's label column");
       }
     }
 

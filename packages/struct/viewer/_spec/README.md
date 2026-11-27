@@ -503,17 +503,21 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     the handles are on (`tool.clear`). A picked model with the handles on moves them to it. v5's matrix is
     `move.set { matrix }`'s (the command menu). Why numbers and handles together: the handles place it by eye, the
     numbers exactly (v5's transform).
-  - **Superpose** (its own model and view: `superpose-model.ts`, `superpose-view.tsx`): the method (chains by sequence
-    or TM-align, atoms, ligands, database), each greyed with why in its tooltip (fewer than two structures; by ligands,
-    fewer than two with a ligand); C-alpha trace or all atoms (`traceOnly`: chains, TM-align, database) and by chains
-    "Pair residues by" Sequence alignment or Residue order (`alignSequences`, v5's option). A row per loaded structure
-    (EC-93): the reference first, then those moved onto it, then those left out, each with its part and why; five, then
-    "Show all (N)" (EC-368). What a structure contributes is picked in a select under its row, per method: by chains and
-    TM-align, the Selection (default: "Selection · 8 residues", or "Selection (nothing selected)", which leaves it out),
-    each polymer chain, Leave out; by ligands the same over its ligand residues; the chains and ligands are the
-    structure's Entities rows (`scene.children`), read while the section is open (a survey of each structure) and sent
-    as `targets { <ref>: { structures: [ref], select: { node: <row> } } }`; the pick is kept per kind (chains, ligands).
-    By atoms the single atoms picked (the selection's additions of one atom, in the order picked: Measure's points) per
+  - **Superpose** (its own model and view: `superpose-model.ts`, `superpose-view.tsx`): on one `FormGroup` (one label
+    column), the method (chains by sequence or TM-align, atoms, ligands, database) a select labelled "Method" (five
+    names, three of them over two words: a strip wrapped to a tall column, `strip-wrap`); a method that cannot be used
+    (fewer than two structures; by ligands, fewer than two with a ligand) stays listed and gives Apply its reason; the
+    Reference select labelled; folded under "Options" (closed, after the structures, as v5 folds them) C-alpha trace or
+    all atoms (`traceOnly`: chains, TM-align, database) and by chains "Pair residues by" Sequence alignment or Residue
+    order (`alignSequences`, v5's option): selects too. Its foot shows with its body (the lazy chunk), never alone. A
+    row per loaded structure (EC-93): the reference first, then those moved onto it, then those left out, each with its
+    part and why; five, then "Show all (N)" (EC-368). What a structure contributes is picked in a select labelled
+    "Contributes" under its row, per method: by chains and TM-align, the Selection (default: "Selection · 8 residues",
+    or "Selection (nothing selected)", which leaves it out), each polymer chain, Leave out; by ligands the same over its
+    ligand residues; the chains and ligands are the structure's Entities rows (`scene.children`), read while the section
+    is open (a survey of each structure) and sent as
+    `targets { <ref>: { structures: [ref], select: { node: <row> } } }`; the pick is kept per kind (chains, ligands). By
+    atoms the single atoms picked (the selection's additions of one atom, in the order picked: Measure's points) per
     structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔ CA · ILE 10 · A", a dash where a structure has no
     partner); Apply sends them as `atoms { <ref>: targets }` (the plugin pairs them in that order, v5's one-atom history
     entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the counts differ and "3 atoms per structure are needed, 2
@@ -904,7 +908,10 @@ first. The rules:
   surroundings, a structure's source); a narrow form, its labels over its values, is its own.
 - **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
   wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
-  or a name longer than two words, is a `Select`.
+  or a name longer than two words, is a `Select` (`strip-wrap`: a strip wrapped to more than two lines, of 7 or more
+  named segments, or with a name of more than two words ("Ball & Stick" is two); swatches have no names and wrap as
+  tiles, and under 180 px, the narrowest docked width, a strip wraps by design; Superpose's five methods were a column
+  of full-width segments).
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
   never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
   characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is
@@ -916,6 +923,8 @@ first. The rules:
   may).
 - **L6 no overlap** of siblings in a row (`overlap`).
 - **L7 targets** (`small-target`): a press target at least a line of text (16 px) either way.
+- **L8 labelled fields** (`field-unlabelled`): a select or text input in a row has its label in the row's label column
+  (text of the row beside the control), never only an `aria-label` that shows the value alone.
 
 Why: the author's looks at the Selection panel ("broken UI on all (paddings, overflows, ...)"); every lane's jsdom tests
 had passed.

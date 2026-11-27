@@ -17,7 +17,7 @@ import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/co
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -27,6 +27,7 @@ import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/vi
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { ClippingBody } from './clipping-view.js';
+import { Choice, FieldRow } from './field-row.js';
 import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
 import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
@@ -188,6 +189,8 @@ function Section(props: {
   apply?: () => Promise<StructResult | undefined | void>;
   trailing?: Child;
   secondary?: { label: string; onClick(): void };
+  /** A lazy body's state: its footer shows with the body, never alone while the body loads. */
+  ready?: ReadonlyState<boolean>;
   children: () => Child;
 }) {
   const { model, id } = props;
@@ -201,15 +204,18 @@ function Section(props: {
       trailing={props.trailing}
       {...(props.apply
         ? {
-            footer: () => (
-              <ActionFooter
-                label={props.label ?? 'Apply'}
-                disabled={derive(reason, (r) => r !== undefined)}
-                reason={reason}
-                onApply={() => void props.apply?.()}
-                {...(props.secondary ? { secondary: props.secondary } : {})}
-              />
-            ),
+            footer: () => {
+              const footer = () => (
+                <ActionFooter
+                  label={props.label ?? 'Apply'}
+                  disabled={derive(reason, (r) => r !== undefined)}
+                  reason={reason}
+                  onApply={() => void props.apply?.()}
+                  {...(props.secondary ? { secondary: props.secondary } : {})}
+                />
+              );
+              return props.ready ? <Show when={props.ready}>{footer}</Show> : footer();
+            },
           }
         : {})}
     >
@@ -287,11 +293,14 @@ function LazyMove(props: { model: SelectionPanelModel }) {
 }
 
 /** Superpose's body, its model and view loaded the first time the section opens (their own chunk). */
-function LazySuperpose(props: { model: SelectionPanelModel }) {
+function LazySuperpose(props: { model: SelectionPanelModel; ready: State<boolean> }) {
   type Loaded = { model: Awaited<ReturnType<SelectionPanelModel['superposeSection']>>; Body: typeof SuperposeBodyFn };
   const loaded = new State<Loaded | undefined>(undefined);
-  void Promise.all([props.model.superposeSection(), import('./superpose-view.js')]).then(([model, { SuperposeBody }]) =>
-    loaded.set({ model, Body: SuperposeBody }),
+  void Promise.all([props.model.superposeSection(), import('./superpose-view.js')]).then(
+    ([model, { SuperposeBody }]) => {
+      loaded.set({ model, Body: SuperposeBody });
+      props.ready.set(true);
+    },
   );
   return <Show when={loaded}>{(l) => <l.Body model={l.model} />}</Show>;
 }
@@ -299,25 +308,32 @@ function LazySuperpose(props: { model: SelectionPanelModel }) {
 /** The panel's sections in order: each its form and Apply. */
 function Sections(props: { model: SelectionPanelModel }) {
   const { model } = props;
+  // Superpose's body is loaded the first time it opens: its footer waits for it
+  const superposeReady = new State(false);
   return (
     <ExpandableList>
       <ColorSection model={model} />
       <Section model={model} id="show-as" label="Apply" apply={() => model.showAs()}>
         {() => (
           <>
-            <Segmented
-              options={ShowTypes.map(([value, label]) => ({ value, label }))}
-              value={model.showType}
-              label="Type"
-            />
-            <Segmented
-              options={[
-                { value: 'add', label: 'Add' },
-                { value: 'replace', label: 'Replace' },
-              ]}
-              value={model.showMode}
-              aria-label="Beside the others or in their place"
-            />
+            <FormGroup>
+              <Choice
+                label="Type"
+                options={ShowTypes}
+                value={model.showType}
+                onChange={(v) => model.showType.set(v as typeof model.showType.value)}
+              />
+              <div class="msui-block">
+                <Segmented
+                  options={[
+                    { value: 'add', label: 'Add' },
+                    { value: 'replace', label: 'Replace' },
+                  ]}
+                  value={model.showMode}
+                  aria-label="Beside the others or in their place"
+                />
+              </div>
+            </FormGroup>
           </>
         )}
       </Section>
@@ -326,12 +342,21 @@ function Sections(props: { model: SelectionPanelModel }) {
           model.suggestName();
           return (
             <>
-              <TextInput value={model.componentName} aria-label="Name" onInput={(v) => model.componentName.set(v)} />
-              <Segmented
-                options={[{ value: 'none', label: 'None' }, ...ShowTypes.map(([value, label]) => ({ value, label }))]}
-                value={model.componentType}
-                label="Show as"
-              />
+              <FormGroup>
+                <FieldRow label="Name">
+                  <TextInput
+                    value={model.componentName}
+                    aria-label="Name"
+                    onInput={(v) => model.componentName.set(v)}
+                  />
+                </FieldRow>
+                <Choice
+                  label="Show as"
+                  options={[['none', 'None'], ...ShowTypes]}
+                  value={model.componentType}
+                  onChange={(v) => model.componentType.set(v as typeof model.componentType.value)}
+                />
+              </FormGroup>
             </>
           );
         }}
@@ -357,8 +382,9 @@ function Sections(props: { model: SelectionPanelModel }) {
         label="Superpose"
         apply={() => model.superpose()}
         trailing={count(model.superposed)}
+        ready={superposeReady}
       >
-        {() => <LazySuperpose model={model} />}
+        {() => <LazySuperpose model={model} ready={superposeReady} />}
       </Section>
       <Section
         model={model}
