@@ -42,8 +42,11 @@ function guarded<T>(fn: () => T, fallback: T): T {
 export class OtherRows {
   readonly #running = new Map<string, State<number>>();
   readonly #folds = new Map<string, State<boolean>>();
-  /** Each row's eye state, asked once a row (the row and its inspector share it). */
-  readonly #shown = new Map<string, ReadonlyState<boolean> | undefined>();
+  /**
+   * Each row's eye state, asked once a row and entry (the row and its inspector share it): a lazy part's loaded entry
+   * over its stub's placeholder, at the same key, is asked again (the placeholder has no eye).
+   */
+  readonly #shown = new Map<string, { readonly entry: unknown; readonly state: ReadonlyState<boolean> | undefined }>();
 
   constructor(private readonly host: SceneOtherHost) {}
 
@@ -121,10 +124,12 @@ export class OtherRows {
 
   /** Whether its eye shows; none without an eye. */
   shown(row: SceneRow): ReadonlyState<boolean> | undefined {
-    if (this.#shown.has(row.key)) return this.#shown.get(row.key);
+    const entry = row.place?.entry;
+    const had = this.#shown.get(row.key);
+    if (had && had.entry === entry) return had.state;
     const eye = this.eye(row);
     const state = eye && guarded(() => eye.shown(this.on(row)), undefined);
-    this.#shown.set(row.key, state);
+    this.#shown.set(row.key, { entry, state });
     return state;
   }
 

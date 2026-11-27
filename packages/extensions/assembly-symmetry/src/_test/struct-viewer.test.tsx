@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
+import { loadSceneOther } from '@molstar/struct-viewer/views/scene/scene-other';
+import { flush } from '@molstar/ui/dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AssemblySymmetry } from '../struct-plugin.js';
+import { AssemblySymmetryViews, SymmetryRowId } from '../struct-viewer.js';
+import {
+  AsymmetricSymmetry,
+  HemoglobinSymmetry,
+  heterodimerCif,
+  hemoglobinCif,
+  RcsbGraphQl,
+  rcsbAnswer,
+} from './struct-fixtures.js';
+
+// Assembly symmetry's Scene other row (the package's `_spec`, Viewer part) in jsdom: a real plugin and the real shell,
+// both parts lazy as the app composes them; RCSB PDB a recording port answering in the service's shape (or failing).
+
+let plugin: StructPlugin | undefined;
+let viewer: StructViewer | undefined;
+let el: HTMLElement | undefined;
+afterEach(async () => {
+  await viewer?.dispose();
+  await plugin?.dispose();
+  el?.remove();
+  plugin = viewer = el = undefined;
+});
+
+const microtasks = async (n: number) => {
+  for (let i = 0; i < n; i++) await Promise.resolve();
+};
+const settle = async () => {
+  await viewer!.settle();
+  await microtasks(8);
+  flush();
+};
+
+/** The plugin and viewer over `cif`, its RCSB PDB answering `answer` (none: failing); the Other group opened. */
+async function open(cif: string, answer?: readonly object[]) {
+  await loadSceneOther();
+  const assets = recordingAssets((url) => (url === RcsbGraphQl && answer ? rcsbAnswer(answer) : undefined));
+  plugin = await testStructPlugin({
+    features: DefaultStructPluginSpec().features,
+    replace: true,
+    extensions: [AssemblySymmetry],
+    assets,
+    config: { security: { host: 'app' } },
+  });
+  el = document.createElement('div');
+  document.body.append(el);
+  viewer = await createStructViewer(plugin, el, { ...DefaultStructViewerSpec(), extensions: [AssemblySymmetryViews] });
+  const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+  if (!r.ok) throw new Error(r.message);
+  await viewer.run('view.open', { view: 'scene' });
+  await settle();
+  rowOf(`${structure()}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
+  await settle();
+  return { assets };
+}
+
+const structure = () => plugin!.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+const scene = () => el!.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
+const rowOf = (key: string) =>
+  scene().querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
+const symmetryRow = () => rowOf(`${structure()}/place:${SymmetryRowId}`);
+const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
+const body = () => inspector().querySelector<HTMLElement>(`[data-struct-other-body="${SymmetryRowId}"]`);
+const button = (root: HTMLElement, name: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => b.getAttribute('aria-label') === name || b.textContent?.trim() === name,
+  );
+const click = async (b: HTMLElement | undefined) => {
+  b!.click();
+  flush();
+  await settle();
+};
+/** Picks the row: the stub's pick loads both parts (its first use), then the loaded row is picked. */
+async function pick() {
+  await click(symmetryRow());
+  expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
+  await settle();
+  await click(symmetryRow());
+}
+
+describe("assembly symmetry's Scene other row", () => {
+  it('4HHB: the stub row, then the hint and Fetch, "2 symmetries", the select (C1 left out), the eye, Color by cluster', async () => {
+    const { assets } = await open(hemoglobinCif(), HemoglobinSymmetry);
+    // the stub's row before anything loads: its label and the placeholder's line
+    expect(symmetryRow()!.textContent).toContain('Assembly symmetry');
+    expect(symmetryRow()!.textContent).toContain('Loads when opened');
+    expect(plugin!.extensions.list.value.find((e) => e.id === 'assembly-symmetry')?.state).toBe('stub');
+    await pick();
+    expect(symmetryRow()!.textContent).toContain('From RCSB PDB');
+    // the hint before the fetch: nothing fetched for the row itself
+    expect(body()!.textContent).toContain('The symmetries come from RCSB PDB');
+    expect(assets.reads).not.toContain(RcsbGraphQl);
+    // busy while fetching: the line and the body say so until the answer is in
+    button(body()!, 'Fetch')!.click();
+    await microtasks(4);
+    flush();
+    expect(symmetryRow()!.textContent).toContain('Fetching from RCSB PDB…');
+    expect(body()!.textContent).toContain('Fetching the symmetries from RCSB PDB…');
+    await settle();
+    expect(symmetryRow()!.textContent).toContain('2 symmetries');
+    const select = body()!.querySelector<HTMLButtonElement>('[aria-label="Symmetry"]')!;
+    expect(select.textContent).toContain('C2 · global · A2B2');
+    await click(select);
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim())).toEqual([
+      'C2 · global · A2B2',
+      'D2 · pseudo · A4',
+    ]);
+    await click(
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('D2')),
+    );
+    expect(body()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
+
+    // the eye: the chosen symmetry's axes, one step
+    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    expect(symmetryRow()!.textContent).toContain('D2 axes');
+    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    expect(symmetryRow()!.textContent).toContain('2 symmetries');
+
+    const color = body()!.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Color by cluster"]')!;
+    expect(color.getAttribute('aria-checked')).toBe('false');
+    await click(color);
+    expect(body()!.querySelector('[aria-label="Color by cluster"]')!.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('a failure names RCSB PDB with Retry (EC-223); an entry with only C1 says so', async () => {
+    await open(hemoglobinCif());
+    await pick();
+    await click(button(body()!, 'Fetch'));
+    expect(body()!.querySelector('[role="alert"]')!.textContent).toContain('from RCSB PDB');
+    expect(symmetryRow()!.textContent).toContain('RCSB PDB failed');
+    expect(button(body()!, 'Retry')).toBeTruthy();
+    await viewer!.dispose();
+    await plugin!.dispose();
+    el!.remove();
+
+    await open(heterodimerCif(), AsymmetricSymmetry);
+    await pick();
+    await click(button(body()!, 'Fetch'));
+    expect(body()!.textContent).toContain('RCSB PDB lists no symmetry but C1');
+    expect(symmetryRow()!.textContent).toContain('C1 only');
+  });
+
+  it('EC-222: no row for a structure of one polymer chain (1TQN-like)', async () => {
+    await open(hemeCif());
+    expect(rowOf(`${structure()}/other`)).toBeUndefined();
+    expect(symmetryRow()).toBeUndefined();
+  });
+});

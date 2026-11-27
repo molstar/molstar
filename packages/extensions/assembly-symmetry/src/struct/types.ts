@@ -15,6 +15,9 @@ import type { Ref } from '@molstar/struct-plugin';
 /** The extension's id: its commands' area, `plugin.models.ext[id]`, its viewer part's owner. */
 export const AssemblySymmetryId = 'assembly-symmetry';
 
+/** The Scene other row's id: the stub's and the loaded entry's (the loaded one takes the stub's place). */
+export const SymmetryRowId = 'assembly-symmetry.row.symmetry';
+
 export const AssemblySymmetryCommandIds = {
   fetch: 'assembly-symmetry.fetch',
   show: 'assembly-symmetry.show',
