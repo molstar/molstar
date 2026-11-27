@@ -6,10 +6,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Clipping section's body (viewer › Selection › Clipping): Through and Keep the selection whole for + Add (the
-// section's action), the cuts (a row each: its shape and name opening its editor, what it cuts, drawn in the scene,
-// remove), the active cut's editor (the shape strip, the flip, Cuts through, Kept whole, Position and size, In the
-// scene) and the Settings fold. Its model is `ClippingSectionModel`; every press runs a `clipping.*` command.
+// The Clipping section's body (viewer › Selection › Clipping): the kinds (Front away, Slab, Around it: the core tasks,
+// a press each, Measure's rows), New cuts (Through, Keep the selection whole), the cuts (a row each: its shape and name
+// opening its editor, what it cuts, drawn in the scene, remove), the active cut's editor (the shape strip, the flip,
+// its one size, Cuts through, Kept whole, Position and size, In the scene) and the Settings fold. Its model is
+// `ClippingSectionModel`; every press runs a `clipping.*` command.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
@@ -18,10 +19,11 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { type Child, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
   type ClippingSectionModel,
+  type CutKindRow,
   CutShapeIcons,
   CutShapeLabels,
   CutShapeList,
@@ -62,47 +64,84 @@ function Fold(props: { title: string; meta?: ReadonlyState<string>; children: ()
   );
 }
 
-/** Through: the types the selection is drawn as, each in or out of what + Add cuts; Keep the selection whole. */
+/** A kind: a row that adds it on a press (Enter, Space), saying what it does; greyed with why it cannot. */
+function KindRow(props: { model: ClippingSectionModel; index: number }) {
+  const { model, index } = props;
+  const row = derive(model.kinds, (k) => k[index] as CutKindRow);
+  const press = () => void model.add(row.value.kind);
+  return (
+    <ViewRow
+      role="button"
+      tabIndex={0}
+      data-kind={row.value.kind}
+      aria-disabled={derive(row, (r) => (r.disabled ? 'true' : undefined))}
+      aria-description={derive(row, (r) => r.disabled)}
+      data-tip={derive(row, (r) => (r.disabled ? `${r.label} ${r.disabled}` : r.hint))}
+      icon={row.value.icon}
+      label={row.value.label}
+      description={derive(row, (r) => r.disabled ?? r.hint)}
+      onClick={press}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        press();
+      }}
+    />
+  );
+}
+
+/** New cuts: Through (the types the selection is drawn as, each in or out of what a kind cuts); Keep the selection whole. */
 function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyState<boolean> }) {
   const { model } = props;
   return (
     <Show when={props.selected}>
       {() => (
-        <>
-          <Show when={derive(model.types, (t) => t.length > 1)}>
-            {() => (
-              <ViewToolbar label="New cuts through these representation types">
-                <span class="msui-muted">Through</span>
-                <For each={model.types}>
-                  {(t) => {
-                    const on = derive(model.chosen, (c) => c.includes(t));
-                    return (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        pressed={on}
-                        title={derive(on, (v) => (v ? `Leave the ${t} whole` : `Cut through the ${t} too`))}
-                        onClick={() => model.toggleType(t)}
-                      >
-                        {t}
-                      </Button>
-                    );
-                  }}
-                </For>
-              </ViewToolbar>
-            )}
-          </Show>
-          <Button
-            size="xs"
-            variant="ghost"
-            block
-            pressed={model.keepNew}
-            title="A cut added keeps the selected atoms whole: it goes around them"
-            onClick={() => model.keepNew.set(!model.keepNew.value)}
-          >
-            Keep the selection whole
-          </Button>
-        </>
+        <Fold
+          title="New cuts"
+          meta={derive([model.keepNew, model.types, model.chosen], (k, t, c) =>
+            [c.length < t.length ? `${c.length}/${t.length} types` : '', k ? 'selection whole' : '']
+              .filter(Boolean)
+              .join(' · '),
+          )}
+        >
+          {() => (
+            <>
+              <Show when={derive(model.types, (t) => t.length > 1)}>
+                {() => (
+                  <ViewToolbar label="New cuts through these representation types">
+                    <span class="msui-muted">Through</span>
+                    <For each={model.types}>
+                      {(t) => {
+                        const on = derive(model.chosen, (c) => c.includes(t));
+                        return (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            pressed={on}
+                            title={derive(on, (v) => (v ? `Leave the ${t} whole` : `Cut through the ${t} too`))}
+                            onClick={() => model.toggleType(t)}
+                          >
+                            {t}
+                          </Button>
+                        );
+                      }}
+                    </For>
+                  </ViewToolbar>
+                )}
+              </Show>
+              <Button
+                size="xs"
+                variant="ghost"
+                block
+                pressed={model.keepNew}
+                title="A cut added keeps the selected atoms whole: it goes around them"
+                onClick={() => model.keepNew.set(!model.keepNew.value)}
+              >
+                Keep the selection whole
+              </Button>
+            </>
+          )}
+        </Fold>
       )}
     </Show>
   );
@@ -159,6 +198,7 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
       >
         {cut.shape === 'plane' ? 'Cut away the other side' : 'Cut away the outside instead'}
       </Button>
+      <Show when={derive(model.editor, (e) => e?.size)}>{(size) => <Form model={model} form={size} />}</Show>
       <Fold
         title="Cuts through"
         meta={derive(model.representations, (rs) => `${cut.representations.length}/${rs.length}`)}
@@ -251,10 +291,14 @@ export function ClippingBody(props: { model: ClippingSectionModel; selected: Rea
   onCleanup(() => void model.setShown(false));
   return (
     <>
-      <Show when={derive([model.cuts, props.selected], (c, s) => c.length === 0 && !s)}>
-        {() => <ViewEmpty>Add cuts what the selection is drawn as; with nothing selected, everything drawn.</ViewEmpty>}
-      </Show>
+      <ViewHeading>Cut</ViewHeading>
+      <div class="msui-list" data-kinds="">
+        {model.kinds.value.map((_, index) => (
+          <KindRow model={model} index={index} />
+        ))}
+      </div>
       <AddOptions model={model} selected={props.selected} />
+      <Show when={derive(model.cuts, (c) => c.length > 0)}>{() => <ViewHeading>Cuts</ViewHeading>}</Show>
       <div class="msui-list" data-cuts="">
         {/* a row per cut, made again when the cut changes (its editor's forms are the model's, kept) */}
         <For each={model.cuts} by={(c) => JSON.stringify(c)}>

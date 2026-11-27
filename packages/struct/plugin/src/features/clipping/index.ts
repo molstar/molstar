@@ -50,13 +50,17 @@ import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.j
 import {
   type Cut,
   type CutObject,
+  type CutPlace,
+  CutPlaces,
   type CutShape,
   clippableCells,
   coneAngle,
   coneScale,
   findCuts,
   nearlyEqual,
+  PlaceShapes,
   placeCut,
+  placeKept,
   reshape,
   rotated,
   shapeAxis,
@@ -88,7 +92,8 @@ declare module '../../commands/table.js' {
   interface StructCommandTable {
     /**
      * `node`: the representations under a node (a component, a volume) in place of a target; `everything`: every one;
-     * `types`: only those types; `keepWhole`: the target's atoms kept whole against the new cut.
+     * `types`: only those types; `keepWhole`: the target's atoms kept whole against the new cut; `place`: a cut that
+     * keeps a part (`slab`: a box through the target facing the viewer; `around`: a sphere around the target).
      */
     'clipping.add': Cmd<
       {
@@ -97,6 +102,7 @@ declare module '../../commands/table.js' {
         everything?: boolean;
         types?: readonly string[];
         keepWhole?: boolean;
+        place?: CutPlace;
         params?: CutParams;
       },
       { ref: Ref }
@@ -251,6 +257,7 @@ export function clippingCommands(
     everything?: boolean;
     types?: readonly string[];
     keepWhole?: boolean;
+    place?: CutPlace;
     params?: CutParams;
   };
   const add: StructCommand<AddArgs, { ref: Ref }> = {
@@ -265,11 +272,23 @@ export function clippingCommands(
       everything: optional(PD.Boolean(false)),
       types: optional(PD.Value<readonly string[]>([])),
       keepWhole: optional(PD.Boolean(false)),
+      place: optional(PD.Select<CutPlace>('slab', PD.arrayToOptions<CutPlace>([...CutPlaces]))),
       params: optional(PD.Value<CutParams>({})),
     }),
     check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
     async run(args) {
       const p = args.params ?? {};
+      // an unknown place is refused by its params' check (`invalid`)
+      const place = args.place;
+      if (place && p.shape && p.shape !== PlaceShapes[place]) {
+        throw codedError(
+          'struct.clipping.bad-params',
+          `A ${place} cut is a ${ShapeLabels[PlaceShapes[place]].toLowerCase()}`,
+          undefined,
+          undefined,
+          { field: 'params.shape' },
+        );
+      }
       let around: Sphere3D | undefined;
       let reprs: StateObjectCell[];
       let loci: ReadonlyMap<Ref, StructureElement.Loci> | undefined;
@@ -305,10 +324,12 @@ export function clippingCommands(
       }
       around ??= drawn;
       if (!around || !drawn) throw codedError('struct.clipping.no-representation', 'There is nothing to cut');
-      const shape = p.shape ?? 'plane';
+      const shape = place ? PlaceShapes[place] : (p.shape ?? 'plane');
       checkParams(p);
       const object = changed(
-        placeCut(shape, around, toward(), drawn, placement()),
+        place
+          ? placeKept(place, around, toward(), drawn, placement())
+          : placeCut(shape, around, toward(), drawn, placement()),
         { ...p, shape: undefined },
         () => 0,
       );
@@ -327,10 +348,14 @@ export function clippingCommands(
         if (loci && (await keep(cut, loci, true))) kept = ', the target kept whole';
         else kept = ' (nothing kept whole: a node or everything has no atoms to keep)';
       }
+      const what =
+        place === 'slab'
+          ? 'a slab (a box keeping its inside)'
+          : place === 'around'
+            ? 'a sphere keeping what is around the target'
+            : `a ${ShapeLabels[shape].toLowerCase()} cut`;
       return {
-        ...Changed(
-          `Added a ${ShapeLabels[shape].toLowerCase()} cut through ${reprs.length} representation${reprs.length === 1 ? '' : 's'}${kept}`,
-        ),
+        ...Changed(`Added ${what} through ${reprs.length} representation${reprs.length === 1 ? '' : 's'}${kept}`),
         data: { ref: tagged.tag },
       };
     },

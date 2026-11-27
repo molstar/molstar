@@ -656,6 +656,9 @@ export async function eventProbes(plugin: StructPlugin) {
   if (cut.ok) void cut.value?.ref.length;
   // @ts-expect-error: a cut's shape is one of the engine's
   await plugin.api.clipping.add({ params: { shape: 'torus' } });
+  await plugin.api.clipping.add({ target: 'ligand', place: 'around', keepWhole: true });
+  // @ts-expect-error: a kept part's place is a slab or around
+  await plugin.api.clipping.add({ place: 'wedge' });
   // @ts-expect-error: `clipping.update` names its cut
   await plugin.api.clipping.update({ params: { invert: true } });
   // @ts-expect-error: `clipping.keep-whole` says on or off

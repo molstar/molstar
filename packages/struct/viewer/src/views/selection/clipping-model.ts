@@ -4,17 +4,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Selection panel's Clipping section, headless (viewer › Selection › Clipping): the cuts with + Add, one active cut
-// (its editor open, its handles shown: the clip tool on it), each row's shape, what it cuts, drawn in the scene and
-// remove; the editor (the shape, the flip, Cuts through, Kept whole, Position and size, In the scene) and the Settings.
-// Every action is a `clipping.*` command; the cuts, settings and representations are read from the plugin after each
-// step (their `list`, `settings` and `representations` reads).
+// The Selection panel's Clipping section, headless (viewer › Selection › Clipping): the core tasks as kinds (Front away,
+// Slab, Around it: each a press), what new cuts go through, one active cut (its editor open, its handles shown while the
+// section is: the clip tool on it), each row's shape, what it cuts, drawn in the scene and remove; the editor (the shape,
+// the flip, its one size, Cuts through, Kept whole, Position and size, In the scene) and the Settings. Every action is a
+// `clipping.*` command; the cuts, settings and representations are read from the plugin after each step (their `list`,
+// `settings` and `representations` reads).
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { ClippableInfo, ClipSettings, CutDrawing, CutInfo, CutShape } from '@molstar/struct-plugin/default';
 
 export interface ClippingHost {
@@ -75,7 +77,79 @@ export function cutsWhat(cut: CutInfo, names: ReadonlyMap<Ref, string>): string 
   return refs.map((r) => names.get(r) ?? r).join(', ');
 }
 
-// --- the editor's Position and size -------------------------------------------------------------------------------
+// --- the kinds: the core tasks, a press each ----------------------------------------------------------------------
+
+/** What a press adds: a plane cutting the front away, a slab (a box keeping its inside), a sphere keeping what is around. */
+export type CutKind = 'front' | 'slab' | 'around';
+
+/** A kind's row: its word, icon, what it does now (with or without a selection), why it cannot. */
+export interface CutKindRow {
+  readonly kind: CutKind;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly hint: string;
+  /** Why it cannot be added now; none: a press adds it. */
+  readonly disabled?: string;
+}
+
+/** The kinds: their words and icons, what each does through the selection and with nothing selected. */
+const CutKinds: readonly (readonly [CutKind, string, IconName, string, string | undefined])[] = [
+  [
+    'front',
+    'Front away',
+    'square',
+    'A plane through the selection facing you',
+    'A plane through the middle facing you',
+  ],
+  ['slab', 'Slab', 'layers', 'A slice through the selection facing you', 'A 12 Å slice through the middle facing you'],
+  ['around', 'Around it', 'focus', 'Only what is within 6 Å of the selection', undefined],
+];
+
+// --- the editor's one size and its Position and size ----------------------------------------------------------------
+
+/** A shape's one size, unfolded under the flip: a sphere's diameter, a box's depth, a cylinder's diameter, a cone's half-angle; a plane none. */
+export function cutSizeParams(cut: CutInfo): PD.Params | undefined {
+  const length = (label: string, value: number) =>
+    PD.Numeric(+value.toFixed(1), { min: 0.5, max: Math.max(100, Math.ceil(3 * value)), step: 0.5 }, { label });
+  switch (cut.shape) {
+    case 'plane':
+      return undefined;
+    case 'sphere':
+      return { value: length('Diameter (Å)', cut.scale[0]) };
+    case 'cube':
+      return { value: length('Depth (Å)', cut.scale[1]) };
+    case 'cylinder':
+      return { value: length('Diameter (Å)', cut.scale[0]) };
+    case 'infiniteCone':
+      return {
+        value: PD.Numeric(+(cut.angle ?? 25).toFixed(1), { min: 1, max: 89, step: 1 }, { label: 'Half-angle (°)' }),
+      };
+  }
+}
+
+/** The one size as it is now. */
+export function cutSizeValue(cut: CutInfo): number {
+  const v =
+    cut.shape === 'cube' ? cut.scale[1] : cut.shape === 'infiniteCone' ? (cut.angle ?? 25) : (cut.scale[0] ?? 0);
+  return +v.toFixed(1);
+}
+
+/** The one size set as `clipping.update`'s params: the other sizes kept in proportion (an ellipsoid stays one). */
+export function cutSizeUpdate(cut: CutInfo, value: number): Record<string, unknown> {
+  const [x, y, z] = cut.scale;
+  switch (cut.shape) {
+    case 'sphere':
+      return { scale: [value, (y * value) / x, (z * value) / x] };
+    case 'cube':
+      return { scale: [x, value, z] };
+    case 'cylinder':
+      return { scale: [value, y, (z * value) / x] };
+    case 'infiniteCone':
+      return { angle: value };
+    default:
+      return {};
+  }
+}
 
 const Position = PD.Vec3(Vec3(), {}, { description: 'Its center (Å); a plane goes through it, a cone starts at it' });
 const Direction = (description: string) => PD.Vec3(Vec3.create(0, 1, 0), {}, { description });
@@ -251,8 +325,10 @@ export class ClippingSectionModel {
   readonly selectedRepresentations = new State<readonly ClippableInfo[]>([]);
   /** Add's Through: the types new cuts leave out (a type drawn later comes in). */
   readonly excluded = new State<readonly string[]>([]);
-  /** Keep the selection whole for new cuts. */
-  readonly keepNew = new State(false);
+  /** Keep the selection whole for new cuts (on: a cut through a ligand leaves it whole, its pocket shown). */
+  readonly keepNew = new State(true);
+  /** The kinds (the core tasks), each saying what it does now; greyed with why. */
+  readonly kinds: ReadonlyState<readonly CutKindRow[]>;
   /** The active cut: the clip tool's (its editor open, its handles shown). */
   readonly active: ReadonlyState<Ref | undefined>;
   /** The types the selection is drawn as, and those Add cuts. */
@@ -267,6 +343,8 @@ export class ClippingSectionModel {
         readonly shape: CutShape;
         readonly form: ParamsFormModel<PD.Params>;
         readonly drawing: ParamsFormModel<typeof DrawingFormParams>;
+        /** Its one size (none for a plane). */
+        readonly size?: ParamsFormModel<PD.Params>;
       }
     | undefined
   >;
@@ -276,6 +354,7 @@ export class ClippingSectionModel {
         shape: CutShape;
         form: ParamsFormModel<PD.Params>;
         drawing: ParamsFormModel<typeof DrawingFormParams>;
+        size?: ParamsFormModel<PD.Params>;
         busy: () => boolean;
       }
     | undefined
@@ -298,6 +377,20 @@ export class ClippingSectionModel {
     this.types = derive(this.selectedRepresentations, (rs) => [...new Set(rs.map((r) => r.type))]);
     this.chosen = derive([this.types, this.excluded], (ts, ex) => ts.filter((t) => !ex.includes(t)));
     this.names = derive(this.representations, (rs) => new Map(rs.map((r) => [r.ref, r.label])));
+    const selection = host.plugin.models.selection.summary;
+    const canAdd = host.plugin.commands.get('clipping.add') !== undefined;
+    this.kinds = derive([selection, this.types, this.chosen, this.keepNew], (s, types, chosen, keep) => {
+      const selected = s.count.atoms > 0;
+      const none = selected && types.length > 0 && chosen.length === 0 ? 'needs a type to cut' : undefined;
+      return CutKinds.map(([kind, label, icon, through, middle]): CutKindRow => {
+        const disabled = !canAdd
+          ? 'is not part of this viewer'
+          : (none ?? (selected || middle !== undefined ? undefined : 'needs a selection'));
+        const hint = selected ? through : (middle ?? through);
+        const kept = selected && keep && kind !== 'around' ? ', the selection kept whole' : '';
+        return { kind, label, icon, hint: hint + kept, ...(disabled ? { disabled } : {}) };
+      });
+    });
     const settings = editForm(
       SettingsFormParams,
       async (v, fields) => {
@@ -446,6 +539,7 @@ export class ClippingSectionModel {
     if (now && now.cut === cut.ref && now.shape === cut.shape) {
       if (!now.busy() && !this.#gesture) {
         now.form.load(cutFormValues(cut) as never);
+        now.size?.load({ value: cutSizeValue(cut) } as never);
         if (cut.drawing) now.drawing.load(cut.drawing as never);
       }
       return;
@@ -476,13 +570,36 @@ export class ClippingSectionModel {
       },
       () => current()?.drawing as never,
     ).form;
-    this.#editor.set({ cut: cut.ref, shape, form, drawing, busy });
+    const sizeParams = cutSizeParams(cut);
+    const size = sizeParams
+      ? editForm(
+          sizeParams,
+          async (v) => {
+            const c = current();
+            if (!c) return;
+            await this.#edit('clipping.update', { ref: cut.ref, params: cutSizeUpdate(c, v.value as number) });
+            await this.refresh();
+          },
+          () => {
+            const c = current();
+            return c ? ({ value: cutSizeValue(c) } as never) : undefined;
+          },
+        )
+      : undefined;
+    const busyAny = () => busy() || (size?.busy() ?? false);
+    this.#editor.set({ cut: cut.ref, shape, form, drawing, ...(size ? { size: size.form } : {}), busy: busyAny });
   }
 
-  /** + Add: a plane through what the selection is drawn as (narrowed by Through), else through everything drawn; it becomes active. */
-  async add(): Promise<StructResult> {
+  /**
+   * A kind added (a plane cutting the front away by default): through what the selection is drawn as (narrowed by
+   * Through, the selection kept whole by New cuts' choice), else through everything drawn; it becomes active.
+   */
+  async add(kind: CutKind = 'front'): Promise<StructResult | undefined> {
+    const row = this.kinds.value.find((k) => k.kind === kind);
+    if (!row || row.disabled) return undefined;
     const selected = this.#host.plugin.models.selection.summary.value.count.atoms > 0;
     const all = this.chosen.value.length === this.types.value.length;
+    const place = kind === 'front' ? {} : { place: kind };
     const r = await this.#run(
       'clipping.add',
       selected
@@ -490,8 +607,9 @@ export class ClippingSectionModel {
             target: 'selection',
             ...(all ? {} : { types: this.chosen.value }),
             ...(this.keepNew.value ? { keepWhole: true } : {}),
+            ...place,
           }
-        : { everything: true },
+        : { everything: true, ...place },
     );
     const ref = r.ok ? (r.value as { ref?: Ref } | undefined)?.ref : undefined;
     if (ref) await this.open(ref, true);

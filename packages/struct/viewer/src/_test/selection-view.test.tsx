@@ -504,16 +504,25 @@ describe('the Selection panel (F-SEL-11)', () => {
   });
 });
 
+const kind = (id: string) => section('clipping').querySelector<HTMLElement>(`[data-kind="${id}"]`)!;
+
 describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', () => {
-  it('+ Add: a cut through the selection, active (its editor open, the clip tool’s chip), its row’s toggles', async () => {
+  it('Front away: a plane through the selection, kept whole, active (its editor open, the clip tool’s chip), its row’s toggles', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
     await settle();
-    button(section('clipping'), 'Add a cut').click();
+    // the kinds, Measure's rows; no Apply
+    expect([...section('clipping').querySelectorAll<HTMLElement>('[data-kind]')].map((k) => k.dataset.kind)).toEqual([
+      'front',
+      'slab',
+      'around',
+    ]);
+    expect(button(section('clipping'), 'Apply')).toBeUndefined();
+    kind('front').click();
     await settle();
     await settle();
-    expect(ran.find((r) => r.id === 'clipping.add')?.args).toMatchObject({ target: 'selection' });
+    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({ target: 'selection', keepWhole: true });
     const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
     expect(row.textContent).toContain('Plane 1');
     // active: its editor (the shape strip, the flip, the folds), the clip tool's chip over the canvas
@@ -540,6 +549,55 @@ describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', (
       'clipping.remove',
     ]);
     expect(plugin.models.tool.value).toBeUndefined();
+  });
+});
+
+describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection › Clipping)', () => {
+  afterEach(async () => {
+    await plugin.api.tool.clear();
+    await plugin.api.clipping.clear();
+  });
+
+  it('a slab through everything: one press, a box keeping its inside, its depth unfolded; flip', async () => {
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+    await settle();
+    // Around it needs a selection: greyed, saying so
+    expect(kind('around').getAttribute('aria-disabled')).toBe('true');
+    expect(kind('around').textContent).toContain('needs a selection');
+    kind('around').click();
+    await settle();
+    expect(ran.some((r) => r.id === 'clipping.add')).toBe(false);
+    kind('slab').click();
+    await settle();
+    await settle();
+    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({ everything: true, place: 'slab' });
+    const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
+    expect(row.textContent).toContain('Box 1');
+    expect(section('clipping').textContent).toContain('Depth (Å)');
+    expect(plugin.models.clipping.active.value).toBeDefined();
+    // flip: the box cuts its inside away instead
+    button(section('clipping'), 'Cut away the outside instead').click();
+    await settle();
+    await settle();
+    expect((await plugin.api.clipping.list()).value![0].invert).toBe(false);
+  });
+
+  it('around the selection: a sphere keeping the ligand’s pocket', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+    await settle();
+    kind('around').click();
+    await settle();
+    await settle();
+    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({
+      target: 'selection',
+      keepWhole: true,
+      place: 'around',
+    });
+    expect((await plugin.api.clipping.list()).value![0]).toMatchObject({ shape: 'sphere', invert: true });
+    expect(section('clipping').textContent).toContain('Diameter (Å)');
   });
 });
 

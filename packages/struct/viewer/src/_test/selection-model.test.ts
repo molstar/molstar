@@ -475,8 +475,9 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(reason('clipping')).toBe('Pick a type to cut');
     for (const t of c.types.value) c.toggleType(t);
     expect(reason('clipping')).toBeUndefined();
-    c.keepNew.set(true);
-    const r = await c.add();
+    // keep the selection whole is on by default
+    expect(c.keepNew.value).toBe(true);
+    const r = (await c.add())!;
     expect(r.ok, r.message).toBe(true);
     expect(runs.find((x) => x.id === 'clipping.add')?.args).toMatchObject({ target: 'selection', keepWhole: true });
     const cut = c.cuts.value[0];
@@ -516,7 +517,60 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(c.editor.value).toBeUndefined();
     await c.remove(cut.ref);
     expect(c.cuts.value).toEqual([]);
+  });
+
+  it('F-CLIP-2 Clipping: the kinds through the selection; the one size by number keeps the others in proportion', async () => {
+    const c = model.clipping;
+    await plugin.api.selection.set({ target: 'ligand' });
+    await c.refresh();
+    expect(c.kinds.value.map((k) => [k.kind, k.disabled])).toEqual([
+      ['front', undefined],
+      ['slab', undefined],
+      ['around', undefined],
+    ]);
+    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you, the selection kept whole');
     c.keepNew.set(false);
+    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you');
+    c.keepNew.set(true);
+    // a slab through the ligand: a box keeping its inside, active, its depth the editor's one size
+    await c.add('slab');
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({
+      target: 'selection',
+      keepWhole: true,
+      place: 'slab',
+    });
+    const box = c.cuts.value[0];
+    expect(box).toMatchObject({ shape: 'cube', invert: true });
+    expect(c.active.value).toBe(box.ref);
+    const size = c.editor.value!.size!;
+    expect(size.values.value.value).toBeCloseTo(box.scale[1], 1);
+    runs.length = 0;
+    size.setAt('value', 30);
+    await new Promise((r) => setTimeout(r, 0));
+    await plugin.settle();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(runs.find((x) => x.id === 'clipping.update')?.args).toMatchObject({
+      ref: box.ref,
+      params: { scale: [box.scale[0], 30, box.scale[2]] },
+    });
+    await c.refresh();
+    expect(c.cuts.value[0].scale[1]).toBeCloseTo(30, 4);
+    // the shape changed: an ellipsoid's diameter keeps its proportions
+    await c.shape(box.ref, 'sphere');
+    const sphere = c.cuts.value[0];
+    c.editor.value!.size!.setAt('value', sphere.scale[0] * 2);
+    await new Promise((r) => setTimeout(r, 0));
+    await plugin.settle();
+    await new Promise((r) => setTimeout(r, 0));
+    await c.refresh();
+    const now = c.cuts.value[0].scale;
+    expect(now[1] / now[0]).toBeCloseTo(sphere.scale[1] / sphere.scale[0], 2);
+    // a plane has no size
+    await c.shape(box.ref, 'plane');
+    expect(c.editor.value!.size).toBeUndefined();
+    await plugin.api.tool.clear();
+    await plugin.api.clipping.clear();
+    await c.refresh();
   });
 
   it('F-CLIP-3 Clipping: the handles live while the section is shown; hidden, the cut stays; Esc ends them for good', async () => {

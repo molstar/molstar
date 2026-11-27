@@ -68,6 +68,30 @@ describe('cuts (F-CLIP-1)', () => {
     await p.run('clipping.remove', { ref: flipped.data!.ref });
   });
 
+  it('a slab and around keep a part: a box through the target facing the viewer, a sphere around it', async () => {
+    const ligand = await p.run<{ ref: string }>('clipping.add', { target: 'ligand', place: 'around' });
+    const around = (await cuts()).find((c) => c.ref === ligand.data!.ref)!;
+    // inverted: what is outside is cut away; the ligand's bounds and 6 Å past them
+    expect(around).toMatchObject({ shape: 'sphere', invert: true });
+    expect(around.scale[0]).toBeGreaterThan(12);
+    expect(around.scale[0]).toBeLessThan(40);
+    const slab = await p.run<{ ref: string }>('clipping.add', { place: 'slab' });
+    const box = (await cuts()).find((c) => c.ref === slab.data!.ref)!;
+    // everything: 12 Å deep along the view (+Z without a camera), wider than what is drawn
+    expect(box).toMatchObject({ shape: 'cube', invert: true });
+    expect(box.scale[1]).toBeCloseTo(12, 6);
+    expect(box.scale[0]).toBeGreaterThan(30);
+    box.normal.forEach((x, i) => expect(x).toBeCloseTo([0, 0, 1][i], 6));
+    // a small target's slab holds it and its room
+    const thick = await p.run<{ ref: string }>('clipping.add', { target: 'ligand', place: 'slab' });
+    expect((await cuts()).find((c) => c.ref === thick.data!.ref)!.scale[1]).toBeGreaterThan(12);
+    await expect(p.run('clipping.add', { place: 'slab', params: { shape: 'sphere' } })).rejects.toMatchObject({
+      code: 'struct.clipping.bad-params',
+    });
+    await expect(p.run('clipping.add', { place: 'wedge' })).rejects.toMatchObject({ code: 'invalid' });
+    await p.run('clipping.clear');
+  });
+
   it('a shape change keeps place, direction and size; update says when nothing changes', async () => {
     const ref = (
       await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'cube', size: 20 } })

@@ -363,13 +363,8 @@ function Sections(props: { model: SelectionPanelModel }) {
       <Section model={model} id="measure" trailing={count(model.measure.added)}>
         {() => <MeasureBody model={model.measure} />}
       </Section>
-      <Section
-        model={model}
-        id="clipping"
-        label="Add a cut"
-        apply={() => model.clipping.add()}
-        trailing={count(model.clipping.cuts)}
-      >
+      {/* no Apply: its kinds are its actions (Measure's shape) */}
+      <Section model={model} id="clipping" trailing={count(model.clipping.cuts)}>
         {() => <ClippingBody model={model.clipping} selected={derive(model.summary, (s) => !s.empty)} />}
       </Section>
       <Section model={model} id="move">

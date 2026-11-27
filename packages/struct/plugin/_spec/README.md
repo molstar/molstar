@@ -1247,6 +1247,7 @@ whole).
 | `config.clipping.variant`                                                | `'pixel'` (what a cut written makes its representations cut by; or `'instance'`)                                                                                             |
 | `config.clipping.placement.minRadius`, `room`, `smallFraction`           | 12 Å; 4 Å; 0.5 of what is drawn (plugin › Tools › Clipping)                                                                                                                  |
 | `config.clipping.placement.coneAngle`, `direction`                       | 25 degrees; toward +Z when no camera is attached                                                                                                                             |
+| `config.clipping.placement.slab`, `around`                               | 12 Å: a slab's depth through a large target or everything; 6 Å: how far past the target a cut kept around it reaches                                                         |
 | `config.clipping.sameWithin`                                             | 0.5 Å (and ~2.5 degrees): the same cut again returns the existing                                                                                                            |
 | `config.superposition.minAtoms`, `sameWithin`                            | 3; 1e-4 (transforms within it are "already so")                                                                                                                              |
 
@@ -1754,7 +1755,11 @@ engine's own "clip everything" objects are no cuts.
   viewer into a large one, a plane through the center facing the camera, a cylinder a shaft along the view. The same cut
   again (within `config.clipping.sameWithin`) returns the existing, `changed: false`. `keepWhole` keeps the target's
   atoms whole against it (a node or everything: nothing kept, said). A representation at the engine's 16 clip objects is
-  `struct.clipping.full`.
+  `struct.clipping.full`. `place` makes a cut that keeps a part (inverted: what is outside is cut away): `slab` a box
+  through the target's center facing the viewer, as deep as a small target and its room (else `placement.slab`), as wide
+  as everything drawn from there; `around` a sphere on the target reaching `placement.around` past it (a ligand's
+  pocket). A `params.shape` other than the place's is `struct.clipping.bad-params`. Why one box for a slab: one cut, one
+  row, its depth one knob; two planes would be two rows that move apart.
 - `params` (`CutParams`, also `.update`'s, only what is given changes): `shape`, `invert`, `position`, `normal` (turned
   there by the shortest turn from where the axis points, so the other axes turn little; `direction` its older name),
   `rotation` (axis and degrees), `twist` (about the axis, after `normal`, measured on the local +X), `scale` (three
