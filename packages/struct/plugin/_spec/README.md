@@ -1524,9 +1524,11 @@ a volume's or a shape's selected parts but kept only structures, so no action re
   history and `previous`/`restore` cover every kind (an entry keeps both); a node removed drops its part and its history
   entries; `select.all` and `.invert` act within the kinds selected (a node's whole or its complement; atoms when atoms
   are selected or nothing is); `.around` and `.expand` read every part: Around adds the atoms of every structure in
-  scope within the radius of a node's part's bounding sphere (the part kept), Expand's `structure` makes a node's part
-  its whole node, its atom levels over other kinds only `struct.selection.bad-level` ("No residues in 4 volume cells:
-  …"; a level in its words, never its id plus an "s": `LevelWords`).
+  scope within the radius of a node's part's bounding sphere (the part kept; `selection/around.ts`: a sphere that bounds
+  nothing, an empty part's, skipped; by unit, one the grown sphere misses skipped, one it covers taken whole, else the
+  unit's own lookup), Expand's `structure` makes a node's part its whole node, its atom levels over other kinds only
+  `struct.selection.bad-level` ("No residues in 4 volume cells: …"; a level in its words, never its id plus an "s":
+  `LevelWords`).
 - **The summary by kind**: `label` every kind ("2 residues · 14 volume cells · 1 shape"), `atoms` and `others` apart,
   `kinds`, `nodes`, `empty` (nothing of any kind). A structure reader over a selection of other kinds only is
   `struct.selection.empty` saying why ("Select atoms first (the selection is 14 volume cells)", `noAtoms()`).

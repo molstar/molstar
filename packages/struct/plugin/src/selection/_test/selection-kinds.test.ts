@@ -11,7 +11,11 @@
 // box shape, a list of 12 picks (named apart from the particle suites the routine runs exclude).
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Sphere3D } from '@molstar/core/math/geometry';
+import { Shape as ShapeData, ShapeGroup } from '@molstar/model/model/shape';
+import { atomsNear } from '../around.js';
+import { loadKinds } from '../model.js';
 import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { ButtonsType } from '@molstar/core/util/input/input-observer';
@@ -336,6 +340,35 @@ describe('several kinds at once; what reads them', () => {
     const picking = await p.commands.run('selection.set-granularity', { level: 'chain-instances' });
     expect(picking.message).toBe('Picking by chain in every instance');
     await run('selection.set-granularity', { level: 'residue' });
+  });
+
+  it('Around: an empty part (its sphere radius 0 at the origin) adds nothing; a sphere over a whole structure takes it whole, no atom searched', async () => {
+    const structure = await load1cbs();
+    const node = await loadBox();
+    const data = p.models.scene.structureData(structure)!;
+    // a shape whose group bounds nothing: the engine gives a zero sphere at the origin
+    const empty = ShapeData.create(
+      'empty',
+      {},
+      {} as never,
+      () => 0 as never,
+      () => 1,
+      () => '',
+      1,
+      [Mat4.identity()],
+    );
+    (empty as { getGroupBoundingSphere?: unknown }).getGroupBoundingSphere = (_: unknown, out?: Sphere3D) =>
+      Sphere3D.copy(out ?? Sphere3D(), Sphere3D.zero());
+    const part = ShapeGroup.Loci(empty, [{ ids: OrderedSet.ofSingleton(0), instance: 0 }]);
+    p.models.selection.applyNode('set', node, part, (await loadKinds()).KindAdapters, 'shape');
+    const r = await run<{ count: number }>('selection.around', { radius: 100 });
+    expect(r.count).toBe(0);
+    expect(p.models.selection.lociOf(structure)).toBeUndefined();
+    // a sphere over the whole structure: every atom, by whole units (no per-atom search)
+    const counts = { searched: 0 };
+    const all = atomsNear(data, [Sphere3D.expand(Sphere3D(), data.boundary.sphere, 1)], 0, counts);
+    expect(StructureElement.Loci.size(all)).toBe(data.elementCount);
+    expect(counts.searched).toBe(0);
   });
 
   it('Invert and Select all over atoms and cells: one history entry each; Restore brings the selection before back', async () => {

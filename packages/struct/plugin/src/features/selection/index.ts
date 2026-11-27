@@ -9,11 +9,6 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Loci } from '@molstar/model/model/loci';
-import type { Sphere3D } from '@molstar/core/math/geometry';
-import type { OrderedSet } from '@molstar/core/data/int/ordered-set';
-import { SortedArray } from '@molstar/core/data/int/sorted-array';
-import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { Unit } from '@molstar/model/model/structure/structure/unit';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { KindAdapter } from '../../selection/kinds.js';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
@@ -31,6 +26,7 @@ import {
   type SelectionOp,
   StructSelectionModel,
 } from '../../selection/model.js';
+import { atomsNear, isBounding } from '../../selection/around.js';
 import { LevelWords } from '../../selection/kind-words.js';
 import { nodeData, nodeOfPick } from '../../selection/node-parts.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
@@ -463,7 +459,11 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       for (const [ref, loci] of model().parts.value)
         next.set(ref, whole(StructureElement.Loci.extendToRadius(loci, radius)));
       // a node's part: the atoms of every structure in scope within `radius` of its bounding sphere; the part kept
-      const spheres = [...model().nodes.value.values()].flatMap((n) => Loci.getBoundingSphere(n.loci) ?? []);
+      // an empty part's sphere (radius 0 at the origin) bounds nothing: skipped
+      const spheres = [...model().nodes.value.values()].flatMap((n) => {
+        const s = Loci.getBoundingSphere(n.loci);
+        return isBounding(s) ? [s] : [];
+      });
       if (spheres.length) {
         for (const [ref, all] of targets.resolveLoci({ select: { all: true } }).loci) {
           const near = atomsNear(all.structure, spheres, radius);
@@ -658,24 +658,6 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     applyNamed,
     removeNamed,
   ];
-}
-
-/** The atoms of `structure` within `radius` of any of `spheres` (their surface), by unit. */
-function atomsNear(structure: Structure, spheres: readonly Sphere3D[], radius: number): StructureElement.Loci {
-  const byUnit = new Map<Unit, Set<number>>();
-  for (const s of spheres) {
-    const r = structure.lookup3d.find(s.center[0], s.center[1], s.center[2], s.radius + radius);
-    for (let i = 0; i < r.count; i++) {
-      let set = byUnit.get(r.units[i]);
-      if (!set) byUnit.set(r.units[i], (set = new Set()));
-      set.add(r.indices[i]);
-    }
-  }
-  const elements = [...byUnit].map(([unit, set]) => ({
-    unit,
-    indices: SortedArray.ofUnsortedArray([...set]) as unknown as OrderedSet<StructureElement.UnitIndex>,
-  }));
-  return StructureElement.Loci(structure, elements);
 }
 
 function sameParts(a: ReadonlyMap<Ref, StructureElement.Loci>, b: ReadonlyMap<Ref, StructureElement.Loci>) {
