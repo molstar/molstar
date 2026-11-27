@@ -1124,13 +1124,13 @@ export const VolumeCodes = {
   },
   'struct.particles.targets-blocked': {
     class: 'blocked',
-    message: "{label} is read by tiles: its targets are its pack's",
-    when: '`particles.set-targets` on a tiled list (EC-374)',
+    message: "{label} is tiled: its targets are its pack's",
+    when: '`set-targets` on a tiled list (EC-374)',
   },
   'struct.particles.target-failed': {
     class: 'issue',
-    message: "Target '{name}' not read from {source}: drawn as spheres",
-    when: 'a target `particles.set-targets` gave a source not read (EC-373)',
+    message: "Target '{name}' not read from {source}",
+    when: "a target's source not read (EC-373)",
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 
