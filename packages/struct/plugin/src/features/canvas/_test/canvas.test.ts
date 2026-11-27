@@ -26,7 +26,12 @@ beforeEach(async () => {
   await p.run('session.clear', { confirm: true });
   await clearScene(p.engine);
   p.plugin.detachCanvas();
+  // what an earlier test left over the shown background: the behavior (a host's option, off), the UI theme and the
+  // person's pick (`canvas.set` of a person marks the background set, whatever its color; restoring a look recomputes it)
+  await p.plugin.behaviors.setEnabled('look.behavior.background-follows-ui', false);
+  p.models.settings.setUiTheme('light');
   await p.run('canvas.set', { look: engineLook() });
+  p.models.canvas.restore({ main: engineLook() });
   await p.run('canvas.set-shown-background', { color: null });
   p.models.settings.set('device', PD.getDefaultValues(DeviceParams));
 });
