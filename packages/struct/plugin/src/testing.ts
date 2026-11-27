@@ -243,8 +243,8 @@ export function testStructPlugin(options: TestStructPluginOptions = {}): Promise
 
 /**
  * v5's load actions' params over a plugin's engine (`DownloadStructure`, `DownloadDensity`, `OpenFiles`,
- * `DownloadFile`, `LoadTrajectory`, the root's `Download` transformer), by the command that carries each: what a test compares the loads' params and
- * Home's wells with, field by field (plugin › Loading › Params).
+ * `DownloadFile`, `LoadTrajectory`, the root's `Download` transformer), by the command that carries each: what a test
+ * compares the loads' params and Home's wells with, field by field (plugin › Loading › Params).
  */
 export async function v5LoadActionParams(plugin: StructPlugin): Promise<Record<string, PD.Params>> {
   const engine = (plugin as StructPluginInternals).host.engine;
