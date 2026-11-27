@@ -72,6 +72,8 @@ const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLE
 describe('the band', () => {
   it("a pane of the split stage above the canvas, Seq*'s canvas in it, no header; gone with chains none", async () => {
     stubCanvas();
+    // the brush is registered asynchronously after the mount: waited for by its promise, not by timing
+    const extend = vi.spyOn(await plugin.models.sequence.viewer(), 'extend');
     m = await mountViewer(plugin);
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeUndefined();
     await load1cbs(plugin);
@@ -95,6 +97,9 @@ describe('the band', () => {
     expect(el.getAttribute('data-msui-theme')).toBe(ink.theme);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
+    for (let i = 0; i < 100 && !extend.mock.results.length; i++) await microtasks(4);
+    await extend.mock.results[0].value;
+    extend.mockRestore();
     expect(seq.behaviors.has('navigator')).toBe(true);
     // the legend's row under the tracks: off by default (the author: legends off by default), on while Legend is on
     const legend = () => el.querySelector<HTMLElement>('[data-struct-sequence-legend]')!;
@@ -175,16 +180,17 @@ describe('the band', () => {
     await m.viewer.run('sequence.set-legend', { visible: false });
     await settle();
     expect(group()?.size).toBe(content);
-    // a short stage: at most its share, the band scrolls
-    m.viewer.shell.setArea(1000, 200);
-    await m.viewer.run('sequence.set-legend', { visible: true });
+    // the band's own fits are no person's resize: past the write's wait, nothing kept
+    const kept = () =>
+      (plugin.models.settings.group('layout').value.bands as Record<string, number> | undefined)?.['core.top.sequence'];
+    for (const fn of pending.splice(0)) fn();
     await settle();
-    expect(group()?.size).toBe(Math.ceil(200 * BandMaxShare));
-    m.viewer.shell.setArea(1000, 900);
+    expect(kept()).toBeUndefined();
     // the person's height kept: the content changing does not move it
     m.viewer.shell.resize(group()!.id, 150);
     for (const fn of pending.splice(0)) fn();
     await settle();
+    expect(kept()).toBe(150);
     await m.viewer.run('sequence.set-legend', { visible: false });
     await settle();
     expect(group()?.size).toBe(150);

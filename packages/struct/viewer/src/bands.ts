@@ -81,31 +81,31 @@ export function bindBand(
       { origin: 'person' },
     );
   };
+  /**
+   * The size last seen, or last asked for by the band itself: a layout reaching it is no person's resize. Compared by
+   * size, never by a flag: a resize asked in a reactive flush is delivered after it (`State.set` enqueues there).
+   */
   let last: number | undefined;
-  /** A resize of ours (the content's height followed): no person's, so nothing kept. */
-  let ours = false;
   const layoutSub = shell.layout.subscribe((layout) => {
     const size = findView(layout, id)?.group.size;
     if (size === undefined || size === last) return;
     const first = last === undefined;
     last = size;
     // the size it was shown at (the kept one, or the shell's clamp of it to the main area) is no resize
-    if (first || ours) return;
+    if (first) return;
     if (timer !== undefined) timers.clearTimeout(timer);
     timer = timers.setTimeout(() => write(size), BandHeightWriteMs);
   });
   // the content's height followed while shown, until the person drags one
-  const wantedSub = band.wanted?.subscribe(() => {
+  const follow = () => {
     const group = findView(shell.layout.value, id)?.group;
     const px = fit();
-    if (!group || px === undefined || group.size === px || dragged()) return;
-    ours = true;
-    try {
-      shell.resize(group.id, px);
-    } finally {
-      ours = false;
-    }
-  });
+    if (!group || px === undefined || group.size === px || dragged() || timer !== undefined) return;
+    shell.resize(group.id, px);
+    // what the shell made of it (its clamp): the size the layout will deliver
+    last = findView(shell.layout.value, id)?.group.size ?? px;
+  };
+  const wantedSub = band.wanted?.subscribe(follow);
   const closedSub = band.shown.subscribe((on) => {
     if (!on) last = undefined;
   });
