@@ -122,6 +122,11 @@ resolution. Built: `rail-tab` (Layout), `card`, `stage-pane` (Layout), `stage-to
 places are its parts' (palette prefixes: `menu.prefixes`; label lines: `labels`; load options: `formats`; tool modes:
 `tools`). Not built yet: scene other rows, scene row parts, sequence tracks, provider editors (TODO).
 
+- **Extensions are trusted** (plugin › Extensions › Trust): their views run in the page as the person, no sandbox; the
+  places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
+  throws leaves its entry out (`placeState`); a view whose mount throws draws nothing (`mountPlace`,
+  `struct.place.view-threw`); a menu row whose `args` throw runs nothing (`struct.place.args-threw`); each said once a
+  plugin, a warning. A lazy chunk that fails to load leaves one line in its place (`chunkView`).
 - **A `when` that throws** leaves its entry out, said once a plugin in the log (`struct.place.when-threw`, a warning,
   `placeHolds`); `when` is asked again each time the place is drawn (a menu at its opening), so outside state changes
   show (EC-40, EC-222).

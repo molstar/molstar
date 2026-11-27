@@ -3143,6 +3143,15 @@ first `mount`. Why: a composition without extensions carries only the stub check
   (`"<id>" could not load: <message>`); a coded composition error passes as it is. A removal (disposal, unmount) runs
   the same undo.
 
+### Trust
+
+- **Extensions are trusted; files are not.** An extension (eager, lazy or mounted) is code the host composed: it runs in
+  the page as the person, with the person's reach (its commands, its views in the viewer's places, its engine hook).
+  There is no sandbox: the narrow context keeps extensions off the plugin's insides, not off the page. What is judged is
+  what comes in as data (a file, a URL, a session, a link: plugin › Security), never a composed part. Why: an extension
+  is chosen by the host like any dependency; isolating it would cost every place a message boundary for no gain against
+  code the host already runs. A host that loads extensions it does not trust is outside this model.
+
 ### Engine hook
 
 - **`engine` and `engineHook` are an extension's only routes to the engine.** `engine` (registry entries, dynamic
