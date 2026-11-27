@@ -11,11 +11,14 @@
   min-width: 0;
 }
 
-/* Tiles two units apart in both directions, wrapping by whole tiles; a unit above and below, so the strip is a header
-   high (32) and a picked tile's ring (a unit out) stays inside it. */
+/* Tiles two units apart in both directions, on columns a tile wide (32), narrowed to square (24) before a line wraps;
+   the count of columns the strip's (`--msui-swatches-columns`, `swatchColumns`: one line, else even lines), so a row
+   never wraps one tile alone. A unit above and below, so the strip is a header high (32) and a picked tile's ring (a
+   unit out) stays inside it. */
 .strip {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(var(--msui-swatches-columns, auto-fill), minmax(var(--msui-row), var(--msui-header)));
+  justify-content: start;
   gap: var(--msui-space-2);
   padding-block: var(--msui-space-1);
 }
@@ -24,7 +27,8 @@
    tile of nearly the surface's color still shows (its paint is data: it keeps its colors in every theme). */
 .tile {
   flex: none;
-  width: var(--msui-header);
+  width: 100%;
+  min-width: 0;
   height: var(--msui-row);
   padding: 0;
   border: 0;

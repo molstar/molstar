@@ -706,9 +706,10 @@ action is a command run as the person's (`viewer.run`): its result and failure a
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
   composed: "… is not part of this viewer"); Measure has none (its kinds' rows are its actions):
-  - **Color, transparency, glow**: Color | Transparency | Glow | Material (`Segmented`, no caption); Color's swatches (a
-    data palette and a color the person sets in the picker); an amount (0–1) or a material (metalness, roughness,
-    bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
+  - **Color, transparency, glow**: Kind (a select: Color, Transparency, Glow, Material; four names, one long, wrapped
+    one alone as a strip, ui's styles §5), on one label column with its forms; Color's swatches (a data palette and a
+    color the person sets in the picker, one line of nine at a docked panel's width); an amount (0–1) or a material
+    (metalness, roughness, bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
     `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations":
     every registered type, read once from a representation's form by `scene.read-node`; none: All); Reset (v5's Reset
     color, Reset material) the kind's `clear`. An Apply shows at once: the status line says what was colored ("Colored 8
@@ -1242,6 +1243,7 @@ Every use in the viewer:
 | Sequence › Inspector, Style; Chains  | Tracks, Text; All, None                | strips                                                               |
 | Sequence › Inspector, Letters        | Plain, Residue classes, Hydrophobicity | select (a scheme, long names)                                        |
 | Snapshots, the list's view           | Compact, Expanded, icons               | strip                                                                |
+| Selection › Color, the kind          | Color, Transparency, Glow, Material    | select (one long name: wrapped one alone)                            |
 | Selection › Show as, Add or Replace  | a boolean                              | switch (Replace)                                                     |
 | Export › Image, Image or an output   | Image and the outputs' names           | strip while they fit, else a select                                  |
 | Export › Geometry, Format            | glTF, STL, OBJ, USDZ                   | select (a format picked once)                                        |
@@ -1282,12 +1284,14 @@ first. The rules:
 - **L2 shared columns** (`columns`): a section's labelled rows on one value column (a form's subgrid, or several forms
   in a `FormGroup`), and so are the forms of one stack outside a fold (an inspector's: the focus's options and its
   surroundings, a structure's source); a narrow form, its labels over its values, is its own.
-- **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
-  wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
-  or a name longer than two words, is a `Select` (`strip-wrap`: a strip wrapped to more than two lines, of 7 or more
-  named segments, or with a name of more than two words ("Ball & Stick" is two); swatches have no names and wrap as
-  tiles, and under 180 px, the narrowest docked width, a strip wraps by design; Superpose's five methods were a column
-  of full-width segments).
+- **L3 strips** (`strip-uneven`, `strip-wrap`): a strip that wraps is an even grid (`strip-uneven`): one width (the
+  widest content's, `evenColumns`), wrapped lines on the first line's columns, the last left on them, never one segment
+  centred alone. A strip of names fits one line or is a `Select` (`strip-wrap`, ui's styles §5, when a strip fits): any
+  wrapped strip of names reports, however few its lines (Selection's Color | Transparency | Glow | Material wrapped
+  "Material" alone and passed the earlier cut: more than two lines, 7 or more names or a name of more than two words). A
+  row on columns it declares (`Choices`' `columns`, `data-columns`: Show as's two by two) is laid out so; swatches have
+  no names and wrap on even lines (a last line one fewer at most: five and four, never seven and two); under 180 px, the
+  narrowest docked width, a strip wraps by design.
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
   never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
   characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is

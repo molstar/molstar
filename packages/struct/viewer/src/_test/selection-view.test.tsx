@@ -261,6 +261,32 @@ describe('the Selection panel (F-SEL-11)', () => {
     await plugin.api.representation.clearLayers({});
   });
 
+  it('Color: the kind a select, never a strip that wraps (ui styles §5); the swatches one line of nine columns', async () => {
+    await open();
+    const body = section('color');
+    // the one radio group is the swatches' (tiles, no names)
+    const groups = [...body.querySelectorAll<HTMLElement>('[role="radiogroup"]')];
+    expect(groups).toHaveLength(1);
+    expect(groups[0].querySelectorAll('[role="radio"]')).toHaveLength(9);
+    expect(groups[0].textContent).toBe('');
+    expect(groups[0].style.getPropertyValue('--msui-swatches-columns')).toBe('9');
+    const kind = body.querySelector<HTMLButtonElement>('button[aria-label="Kind"]')!;
+    expect(kind.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(kind.textContent).toContain('Color');
+    kind.click();
+    await settle();
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((o) => o.textContent === 'Transparency')!
+      .click();
+    await settle();
+    expect(
+      m!.el.querySelector<HTMLButtonElement>('[data-section="color"] button[aria-label="Kind"]')!.textContent,
+    ).toContain('Transparency');
+    // the amount's form in the swatches' place
+    expect(section('color').querySelector('[role="radiogroup"]')).toBeNull();
+    expect(section('color').querySelector('input[type="range"]')).not.toBeNull();
+  });
+
   it('Show as: Type a select, Replace a switch, no strip (ui styles §5, when a strip fits); Replace on, Apply replaces', async () => {
     await plugin.api.selection.set({ target: 'A:10-17' });
     await open();

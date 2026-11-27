@@ -18,7 +18,6 @@ import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/ex
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
-import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, onCleanup, Show } from '@molstar/ui/dom';
@@ -243,36 +242,42 @@ function ColorSection(props: { model: SelectionPanelModel }) {
     >
       {() => (
         <>
-          <Segmented
-            options={LayerKinds.map(([value, label]) => ({ value, label }))}
-            value={model.layerKind}
-            aria-label="What to apply"
-          />
-          <Show when={derive(model.layerKind, (k) => k)}>
-            {(kind) =>
-              kind === 'color' ? (
-                <Swatches
-                  options={[...options, { value: -1, label: 'Custom', colors: [hex(model.color.value)], dot: true }]}
-                  // the Custom tile is `@molstar/ui`'s Uniform tile: a first press picks it, a second opens its picker
-                  value={derive([model.color, model.customColor], (c, custom) =>
-                    custom || !LayerColors.some(([v]) => v === c) ? -1 : c,
-                  )}
-                  onChange={(v) => {
-                    model.customColor.set(v < 0);
-                    if (v >= 0) model.color.set(v);
-                  }}
-                  color={{ value: model.color, onChange: (c) => model.color.set(c) }}
-                  label="Color"
-                  valueLabel={derive(model.color, (c) => LayerColors.find(([v]) => v === c)?.[1] ?? hex(c))}
-                />
-              ) : kind === 'substance' ? (
-                <ParamsForm form={model.material} />
-              ) : (
-                <ParamsForm form={model.amount} />
-              )
-            }
-          </Show>
-          <Show when={model.layerOn}>{(form) => <ParamsForm form={form} />}</Show>
+          {/* one label column for the kind and its forms (L2); the kind a select: four names, one long, wrapped as a
+              strip (ui styles §5, when a strip fits) */}
+          <FormGroup>
+            <Choice
+              label="Kind"
+              options={LayerKinds}
+              value={model.layerKind}
+              onChange={(k) => model.layerKind.set(k as typeof model.layerKind.value)}
+            />
+            <Show when={derive(model.layerKind, (k) => k)}>
+              {(kind) =>
+                kind === 'color' ? (
+                  <Swatches
+                    options={[...options, { value: -1, label: 'Custom', colors: [hex(model.color.value)], dot: true }]}
+                    // the Custom tile is `@molstar/ui`'s Uniform tile: a first press picks it, a second opens its picker
+                    value={derive([model.color, model.customColor], (c, custom) =>
+                      custom || !LayerColors.some(([v]) => v === c) ? -1 : c,
+                    )}
+                    onChange={(v) => {
+                      model.customColor.set(v < 0);
+                      if (v >= 0) model.color.set(v);
+                    }}
+                    color={{ value: model.color, onChange: (c) => model.color.set(c) }}
+                    label="Color"
+                    valueLabel={derive(model.color, (c) => LayerColors.find(([v]) => v === c)?.[1] ?? hex(c))}
+                    class="msui-block"
+                  />
+                ) : kind === 'substance' ? (
+                  <ParamsForm form={model.material} />
+                ) : (
+                  <ParamsForm form={model.amount} />
+                )
+              }
+            </Show>
+            <Show when={model.layerOn}>{(form) => <ParamsForm form={form} />}</Show>
+          </FormGroup>
           <LayerList model={model.layerList} />
         </>
       )}
