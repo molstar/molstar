@@ -43,7 +43,7 @@
 - [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
 - [x] **SELECT-3** (`briefs/select-3.md`, `eb0239b2c`; the author, 2026-11-27) Select mode additive, a click toggles (v5's); the color picker's lost swatches
 - [x] **CLIPPING-2** (`briefs/clipping-2.md`, `db75b4936`; the author, 2026-11-27) the handles end with the section; the section redone from the core tasks
-- [ ] **SEQ-BAND-2** (the author, 2026-11-27) Prism's band on the canvas's ink in its own section
+- [x] **SEQ-BAND-2** (`briefs/seq-band-2.md`, `e08a04055`; the author, 2026-11-27) Prism's band on the canvas's ink in its own section
 - [x] **TOOLBAR** (`briefs/toolbar.md`, `8bc9f017d`; the author, 2026-11-27) Clear focus on the toolbar while focused; Esc clears the focus and the selection; Expand on the toolbar; a telling icon for More
 - [x] **LOOKS-3** (`briefs/looks-3.md`, `7f632c11a`; the author, 2026-11-27) preset previews at the applied quality; the tooltip off the preview
 - [ ] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover

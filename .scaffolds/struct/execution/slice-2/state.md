@@ -10,8 +10,7 @@ Plugin minimal +145.2 of +147 kB (raised at SELECT-3); the app's start about 4,8
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- SEQ-BAND-2 (strong, a569838253b881236): in its fix round. The band stays on seqx (the author, 2026-11-27: "packages/sequences
-  will be deleted. if we are missing any features in 'seqx', we will need to add them"): a gap in seqx is added there.
+- SEQ-BAND-3 (strong, SEQ-BAND-2's agent): the band's height and legend; in review.
 - SELECTION-ANY (strong, af691ecae5b5505c7): `briefs/selection-any.md`; item 0 the atom menu's Color (merged ahead).
 
 ## Next
