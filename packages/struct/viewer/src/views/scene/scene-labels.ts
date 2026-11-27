@@ -42,6 +42,10 @@ export const GroupIcons: Readonly<Record<string, string>> = {
   focus: 'focus',
 };
 
+/** An Entities row's kind (no cell: its atoms by its id, plugin › Scene › Entities). */
+export const isEntitiesRow = (kind: SceneNodeKind | undefined) =>
+  kind === 'entity' || kind === 'chain' || kind === 'residue';
+
 /** A node's kind icon (a representation's by its type, read from its label: the engine names it by its type). */
 export function nodeIcon(n: SceneNode | undefined): string {
   switch (n?.kind) {
@@ -58,6 +62,8 @@ export function nodeIcon(n: SceneNode | undefined): string {
       return 'pick-entity';
     case 'chain':
       return 'pick-chain';
+    case 'residue':
+      return 'ligand';
     case 'volume':
     case 'volume-representation':
       return 'volume';

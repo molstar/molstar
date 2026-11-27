@@ -17,6 +17,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { whereItLives } from '../views/scene/scene-view.js';
 import { crowdedCif, defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { entitiesCif } from '@molstar/struct-plugin/testing';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, a test per row: F-SCENE-1…6 (the tree, eyes,
 // lazy rows, search, the inspector, the picked row), F-LOOK-1 (Component options), F-REPR-1…3 (the quick section),
@@ -514,20 +515,24 @@ describe('Scene', () => {
     }
   });
 
-  it('F-FOCUS: the Focus group: opened, an entry focuses, the focused row with Keep this view and Unfocus, its options in the inspector', async () => {
+  it('F-FOCUS: focused from Entities (a double-click), the Focus group its row with Keep this view and Unfocus, its options in the inspector', async () => {
     await open();
     const focusKey = (k: string) =>
       scene().querySelector(`[data-scene-key="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
-    // closed until opened: its entries read then
-    expect(rows().some((r) => rowText(r).startsWith('RETINOIC ACID'))).toBe(false);
-    await click(row(/^Focus/).querySelector<HTMLElement>('[data-tree-toggle]')!);
+    // nothing focused: no Focus group, nothing offered there (focusing is Entities' and the canvas')
+    expect(rows().some((r) => rowText(r).startsWith('Focus'))).toBe(false);
+    await click(row('Entities').querySelector<HTMLElement>('[data-tree-toggle]')!);
     await settle();
-    const rea = rows().find((r) => rowText(r).startsWith('RETINOIC ACID: REA'))!;
-    await click(rea);
+    await click(row('RETINOIC ACID').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    const rea = row('REA 200 | B [auth A]');
+    rea.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    flush();
+    await settle();
     expect(ran.filter((x) => x.id === 'focus.set').at(-1)).toBeDefined();
     const focused = focusKey('focus:current');
     expect(focused).toBeDefined();
-    expect(rowText(focused)).toMatch(/^RETINOIC ACID: REA/);
+    expect(rowText(focused)).toMatch(/^REA 200 \| B \[auth A\]/);
     expect(button(focused, 'Keep this view')).toBeDefined();
     expect(button(focused, 'Unfocus')).toBeDefined();
     // picked: its options in the inspector, the radius among them
@@ -566,5 +571,37 @@ describe('Scene', () => {
     expect(plugin.models.focus.current.value).toBeUndefined();
     expect(focusKey('focus:current')).toBeFalsy();
     expect(inspector().textContent).toContain('Pick a row to see it here.');
+  });
+});
+
+describe("Scene's Entities and the inspector apart", () => {
+  it("a glycan's saccharides: each row's icon its SNFG symbol (shape, colors), its name in the tooltip", async () => {
+    const r = await plugin.api.data.loadData({ data: entitiesCif(), format: 'mmcif' } as never, { origin: 'host' });
+    expect(r.ok).toBe(true);
+    await open(false);
+    await click(row('Entities').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    await click(row('Man3GlcNAc2').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    const glyph = (text: string) => row(text).querySelector<SVGSVGElement>('svg[data-snfg]')!;
+    // SNFG's GlcNAc a blue cube, Man a green sphere (the engine's colors: the plugin's tests hold them to its map)
+    const nag = glyph('NAG 701 | D [auth A]');
+    expect(nag.dataset.snfg).toBe('cube');
+    expect(nag.querySelector('polygon')!.getAttribute('fill')).toBe('#0090bc');
+    const man = glyph('MAN 704 | D [auth A]');
+    expect(man.dataset.snfg).toBe('sphere');
+    expect(man.querySelector('circle')!.getAttribute('fill')).toBe('#00a651');
+    expect(man.closest('[data-tip]')!.getAttribute('data-tip')).toMatch(/\(MAN\)$/);
+    expect(man.getAttribute('aria-label')).toMatch(/\(MAN\)$/);
+    // a ligand's row keeps its kind icon
+    expect(row('PROTOPORPHYRIN').querySelector('svg[data-snfg]')).toBeNull();
+  });
+
+  it("a hairline between the tree and the inspector (ui's ViewDivider), the inspector after it", async () => {
+    await open();
+    const divider = scene().querySelector<HTMLElement>('[role="separator"]')!;
+    expect(divider).not.toBeNull();
+    expect(divider.nextElementSibling).toBe(inspector());
+    expect(divider.previousElementSibling!.querySelector('[role="tree"]')).not.toBeNull();
   });
 });

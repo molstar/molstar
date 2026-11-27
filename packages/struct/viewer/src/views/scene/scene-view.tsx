@@ -26,7 +26,16 @@ import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import { PinnedHeader, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import {
+  PinnedHeader,
+  ViewDivider,
+  ViewEmpty,
+  ViewHeading,
+  ViewRow,
+  ViewStack,
+  ViewToolbar,
+} from '@molstar/ui/shell/view-frame';
+import { SnfgGlyph } from '@molstar/ui/components/icon/snfg';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
@@ -161,8 +170,16 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       ) : null}
     </span>
   );
+  // a saccharide's SNFG symbol for its icon, its name in the tooltip (viewer › Scene › Tree)
+  const sugar = node?.value?.saccharide;
   return {
-    icon: <LiveIcon name={model.icon(row)} />,
+    icon: sugar ? (
+      <span data-tip={sugar.name} style="display: contents;">
+        {SnfgGlyph({ shape: sugar.shape, colors: sugar.colors, label: sugar.name })}
+      </span>
+    ) : (
+      <LiveIcon name={model.icon(row)} />
+    ),
     label,
     description: model.facts(row),
     muted: visible ? derive(visible, (v) => !v) : undefined,
@@ -736,7 +753,7 @@ function Inspector(props: {
     <section
       aria-label="Inspector"
       data-scene-inspector=""
-      style={`height: ${InspectorHeightPx}px; flex: none; display: flex; flex-direction: column; min-height: 0;`}
+      style={`height: ${InspectorHeightPx}px; box-sizing: border-box; flex: none; display: flex; flex-direction: column; min-height: 0;`}
     >
       <Show
         when={derive(props.tree.picked, (p) => p === FocusKey)}
@@ -771,6 +788,8 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;" data-scene-panel="">
       <SceneToolbar model={tree} ctx={ctx} />
       <SceneTree model={tree} ctx={ctx} />
+      {/* the tree and the inspector apart: the shell's hairline, the inspector's header a step below it */}
+      <ViewDivider />
       <Inspector model={inspector} tree={tree} ctx={ctx} run={run} />
     </div>
   );

@@ -260,10 +260,12 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
 
 - **The rows** (F-SCENE-1): each structure (its facts: "1,213 atoms · 2 chains" from `scene.facts`, nothing while
   pending) with, in order, Trajectory (when it has several models), Entities (lazy: `children(id, 'entities')` read only
-  when opened, a Loading row until its group is ready, EC-36; entity rows with their chains), Sequence (with the
-  sequence feature: its tracks; its eye `sequence.show` for this structure), Components (each component and its
-  representations), Other (when not empty); then the sections Volumes, Particles, Shapes, Measurements, each when not
-  empty. Open until closed by the person: a structure, Components, each component, a section; the rest closed.
+  when opened, a Loading row until its group is ready, EC-36; entity rows with their leaves: a polymer's or water's
+  chains, a ligand's or a glycan's residues, one per instance, label and author ids both where they differ,
+  `HEM 508 | B [auth A]`, plugin › Scene › Entities), Sequence (with the sequence feature: its tracks; its eye
+  `sequence.show` for this structure), Components (each component and its representations), Other (when not empty); then
+  the sections Volumes, Particles, Shapes, Measurements, each when not empty. Open until closed by the person: a
+  structure, Components, each component, a section; the rest closed.
 - **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
   search too). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
@@ -272,16 +274,20 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
 - **Labels** are `sceneDisplayLabels` per list (EC-32: "1CBS", "1CBS (2)"), never stored.
 - **A row**: its kind icon, label, facts on the label's line (B6), a Loading mark while pending, the own-look dot (a
   representation with its own values of the look's defaults, `looks.overrides`), the eye (`scene.set-visibility`; the
-  Components group's `<structure>/components`; an entity's or chain's `contents.set-visibility`), "…" (a node with a
-  menu). A hidden node's row dims. The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a
-  representation: its component's), leaving it `hover.clear`: one pointer listener for the tree, the row found by the
-  key its trailing part carries (no listener a row). Its kind icon follows the node (a representation's type). "…" is
-  decided by the kind, without making the menu. The actions show on hover for a fine pointer, always on a coarse one and
-  on the picked row (`@molstar/ui`'s row, styles §8.5).
+  Components group's `<structure>/components`; an Entities row's `contents.set-visibility`), "…" (a node with a menu). A
+  saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`@molstar/ui`'s `SnfgGlyph` from the
+  node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
+  (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden node's row dims.
+  The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's),
+  leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no
+  listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making
+  the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s
+  row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, Escape unpicks, a node that
   goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never replaces a
   person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation: its
-  component); a row with none, its node's `opens`. F2 renames the picked component.
+  component; an Entities row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the
+  picked component.
 - **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33; what the earlier viewer offered for these
   nodes stays reachable): a structure: Preset › (the representation presets, by group: `structure.apply-preset`), Focus,
   Select (`selection.set` of its atoms), Add a component of the selection (`component.add`), Move… (the move tool on it,
@@ -289,11 +295,13 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   Remove; a component: Focus, Select, Add representation › (the types a representation's definition lists, read once:
   `representation.set`), Set coloring › (the themes that apply: `representation.color-by`), Include, Subtract, Intersect
   the selection (`component.modify`), Rename (a field over its row, Enter runs `component.rename`), Remove; a
-  representation: Select, Remove (its params: the inspector's full form); an entity or chain: Focus, Select; a volume:
-  Move…, Clip this…, Remove; a shape: Move…; a measurement: Remove. Assembly, Crystal symmetry, the model index and the
-  hierarchy presets are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look as
-  preset are the menu's Preset group (Looks); Undo is History's.
-- **Lazy rows** (an entity, a chain) are no scene model nodes: the tree reads them from their lists (`node(id)`).
+  representation: Select, Remove (its params: the inspector's full form); an entity, chain or residue: Focus, Add to the
+  focus (while something is focused: `focus.set` with `add`, v5's shift-click), Select; a volume: Move…, Clip this…,
+  Remove; a shape: Move…; a measurement: Remove. Assembly, Crystal symmetry, the model index and the hierarchy presets
+  are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look as preset are the
+  menu's Preset group (Looks); Undo is History's.
+- **Lazy rows** (an entity, a chain, a residue) are no scene model nodes: the tree reads them from their lists
+  (`node(id)`).
 - **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
   rows a lazy group computed; none: "Nothing matches 'xyz'." with Clear. Escape on an empty field or ✕ closes it.
 - **Empty**: "Nothing loaded. Open Home or drop a file here." with Open Home.
@@ -311,23 +319,22 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
 
 The Focus group (`scene-focus.ts`, with the focus feature), the last root group, beside Measurements:
 
-- **Present** while structures are loaded or something is focused; **closed** until opened, open by itself while
-  something is focused. Its facts: what is focused, else "nothing focused". Why closed: closed, nothing is read (no
-  entries, no facts), so a structure of thousands of ligands costs nothing until the person asks.
-- **The offers**, read when the group opens (a Loading row meanwhile), once per structure version: v5's focus entries
-  (`focus.entries`: a ligand per residue instance, `HEM 201 | B`; a branched entity per residue; a BIRD molecule per
-  chain; an entity of one entry named first), then the polymer chains (from the facts). With several current structures
-  each row's facts start with the structure's name (`1cbs · …`). The first few and Show all; the tree draws only the
-  rows in view (virtualized), Show all or not. A click runs `focus.set`; Shift-click (and the row's menu's Add to the
-  focus) runs it with `add` (v5's shift-click: a union in the focused structure).
-- **Recent**: the focus history but the current one (`plugin.models.focus.history`), newest first, a click Focus again
-  (`focus.again { index }`); one in a structure now gone is not shown.
-- **The focused row** first: named by the row that focused it (kept while that target is focused or recent; a focus of
-  the same target from elsewhere names itself), else as v5's focus named it (`REA 200 | A`, the model's `label`), never
-  the keyword it was asked by; its facts the surroundings' radius. A click picks it (its options in the inspector) and
-  frames the camera on it again (`camera.frame` of the live focus); Keep this view (`focus.keep`) and Unfocus
-  (`focus.clear`) trail it and are its menu with Frame again and, with a view, Unfocus and reset the camera (v5's Reset:
-  `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
+- **Present** while something is focused or a recent focus remains, nothing else (the author, 2026-11-26: "the focus
+  menu is prolly too overcomplicated"); open by itself while something is focused. Its facts: what is focused, else
+  "nothing focused". Nothing is offered there: what is focused is picked in Entities (a row's Focus or a double-click;
+  Add to the focus) or on the canvas. Why: v5's entries and the chains repeated Entities, and three recent rows two of
+  which read "1 residue" said nothing.
+- **The focused row** first: named once as it is focused, by the words of the row that focused it (an Entities row's: a
+  residue's or an entity's label, a chain's with its entity's) or a recent one's, else as v5's focus named it
+  (`REA 200 | A`, the model's `label`), never the keyword it was asked by; a refocus of the same target (its options)
+  keeps the name, the same atoms focused anew from elsewhere name themselves. Its facts the surroundings' radius. A
+  click picks it (its options in the inspector) and frames the camera on it again (`camera.frame` of the live focus);
+  Keep this view (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its menu with Frame again and, with a view,
+  Unfocus and reset the camera (v5's Reset: `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
+- **Recent**: a fold, closed until opened, its facts the count: the focus history but the current one
+  (`plugin.models.focus.history`), newest first, by distinct name (never "1 residue" twice; the names kept from when
+  each was focused), at most `RecentLimit` (5); a click Focus again (`focus.again { index }`); one in a structure now
+  gone, or selecting nothing now, is not shown.
 - **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
   form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each change a `focus.set` of the
   same target with the other options kept; the camera stays (plugin › Focus), Frame again frames. Below it the
@@ -340,6 +347,9 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
 
 ### Inspector
 
+- **Apart from the tree**: a `ViewDivider` between them (`@molstar/ui`'s hairline across the view, styles §8.4), the
+  inspector's pinned header a step below it on the view's inset. No resizable split: the shell's splitters are its
+  layout's, not a view's (the author asked for one only "if the shell has one").
 - **Fixed height** (320 px) under the tree; the picked node's, else "Pick a row to see it here."; a node that goes
   closes it (EC-37). One `NodeInspector` per picked node, made again for another node; the node's params and definition
   read by `scene.read-node` (plugin › Scene › Read a node), again each time its version moves.
