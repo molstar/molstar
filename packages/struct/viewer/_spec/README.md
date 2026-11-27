@@ -19,6 +19,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `views/volume/`     | Volume: `volume-rows.ts` (Scene's rows), the chunk's `volume-inspector.ts` and `volume-view.tsx` (Volume)                                                                                                               |
 | `views/help/`       | Help: `help-model.ts`, `help-view.tsx`, the chunk's `help-tab.ts` (Help)                                                                                                                                                |
 | `views/sequence/`   | the band (`sequence-band.ts`, its chunk `band-view.ts`), the Sequence node's words and menu (`sequence-menu.ts`), its inspector (`sequence-inspector*`, `group-inspector.tsx`) (Sequence)                               |
+| `views/state-tree/` | the state tree page: `state-tree-model.ts` (headless), the chunk's `state-tree-page.tsx`, its loader `state-tree-view.ts` (State tree)                                                                                  |
 | `views/trajectory/` | the frames' timeline (`frames.ts`), the picked group rows and framed structures (`frame-rows.ts`), the frame row (`frame-row.tsx`), its inspector, the chip and bar (`frames-bar.tsx`, `frames-views.tsx`) (Trajectory) |
 | `stage.tsx`         | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                                                                                                     |
 | `bands.ts`          | the bands over the canvas: shown, closed, their kept height (Stage)                                                                                                                                                     |
@@ -48,7 +49,8 @@ plugin's to add.
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
   host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
   places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
-  `selection` and `restoreMs` (Selection), `playback`, `stagePane`. The default is a fresh value.
+  `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `stateTree` (State tree). The default is a fresh
+  value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
   fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
   an id an override removes is skipped in a list; two parts with one id fail `struct.viewer.duplicate-part`.
@@ -85,6 +87,9 @@ plugin's to add.
   (docked; Back closes the pane, the panel shows), Dock (floating). One open pane shows its title only; two or more a
   `Segmented` of their names over the body (never a second tab strip), switching keeps the others open, the list emptied
   when none shows. Not a pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
+- **Pages** (`page` parts): the full main area, opaque, over the stage (the shell's page layer), off the rail; opened by
+  a command (`view.open` names one, its `context` the shell's subject); a page whose `command` the plugin lacks is not
+  made. The default is the state tree's (State tree).
 - **The rail's corner** (`rail-item` parts): an item with `corner` is the rail's last button in the shell's bottom-right
   corner, kept when the rail runs short: the command menu's place (`core.rail.commands`, Command menu); other items sit
   under the foot (the Theme item's place).
@@ -880,6 +885,43 @@ Node.
   Models without reopening; the image's dry run is asked again when a view attaches or goes.
 - **Ports** (`ExportPorts`): `save(file)` (the page's download), `copyImage(png: Promise<Blob>)`, `copyText` (the
   clipboard where it takes them); a test passes its own.
+
+## State tree
+
+The plugin's cells for experts (F-TREE-1), a page (`core.page.state-tree`, a chunk loaded at its first open). Opened by
+`view.state-tree { node? }` (the command menu's State tree; Scene's "Open where it lives", `view.open` with
+`context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
+mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
+folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
+run as the person's.
+
+- **The tree** (`@molstar/ui`'s `Tree`, virtual): `plugin.models.stateTree`'s nodes, a level a step (12 px), the kind's
+  icon (a scene kind's, else the object's type class), the label, the object's description muted, no transformer id; a
+  pending mark, a failed mark (its reason in its tooltip), the eye (`state.set-visibility`), "…". Hidden and ghost cells
+  muted. **Folds** are the cells' `cell:collapsed` (`state.set-collapsed`, no step; saved with the session). Why: v5's
+  folds were the cells', and a session keeps them.
+- **The toolbar**: the filter (a plain text over label, transformer and ref, ignoring case: the matches and the cells
+  above them, shown open, the folds untouched; nothing matching says so with Clear), the failed count (shown while any
+  failed; a press picks the next failed cell), Add (what goes under the root).
+- **"…"** (a row's, the column's, a right-click; read as it opens: `state.applicable`): v5's actions that apply (each
+  `Name…`), Add (a submenu of every transformer that applies, by name), Retry when failed, Remove. Under a failed cell
+  nothing can be added (greyed with why). Choosing an action or a transformer opens its form in the column
+  (`state.read-params`, at its defaults): Apply (`state.run-action`) or Add (`state.apply`, the new cell picked),
+  Cancel. Why: v5's state actions stay usable here (the author: "details should be accessible").
+- **The cell's column**: a pinned header (the kind's icon, the label, the kind in a word, the eye, "…"), the error with
+  **Retry** (`state.update { ref, force: true }`, no step) when failed, Parameters, Details (transformer, reference,
+  tags, flags). **Parameters are a draft** (`CellDraft`, `state.read-params`): edits stay in the form; **Update** runs
+  one `state.update` with the changed top-level params (one step); Reset loads the cell's values. A change of the cell
+  from elsewhere (an undo, a command) loads into an unedited form; an edited one keeps the edit and says the cell
+  changed elsewhere; while the focus is in the form a load waits until it leaves (EC-42). A refused Update keeps the
+  draft, the reason in the status line (the plugin keeps the cell's values). A failed cell's Update is greyed with why.
+  The form is `@molstar/ui`'s `ParamsForm` with an editor registry (`ParamsEditors`; a representation's choices by
+  provider, as Scene's inspector).
+- **Narrow** (below `viewerSpec.stateTree.splitBelowPx`, 560 px of the page's own width): the column is a sheet over the
+  lower part of the tree, shown while a cell is picked or something is being added, with Close (unpicks). Why: the tree
+  cut to a strip beside a 240 px column is unreadable.
+- **A failed cell** stays only from outside a command (a session's, a run that completed): a command's failed apply or
+  update is put back (plugin › Tools › State tree).
 
 ## Settings
 

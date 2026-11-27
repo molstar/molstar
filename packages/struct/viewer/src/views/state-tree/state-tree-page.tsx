@@ -25,7 +25,7 @@ import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, observeResize, onCleanup, Show } from '@molstar/ui/dom';
 import { PinnedHeader, ViewEmpty, ViewError, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { defineStyles } from '@molstar/ui/styles/registry';
-import type { StateNode } from '@molstar/struct-plugin/features/state-tree/index';
+import type { StateNode } from '@molstar/struct-plugin/default';
 import { DefaultStateTreeSpec, type StructViewContext } from '../../spec.js';
 import { ViewerRoot } from '../../theme.js';
 import { Eye } from '../scene/scene-eye.js';

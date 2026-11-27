@@ -8,7 +8,7 @@
 // providers (drawn by the one form), and the scenes the stories open. Params are the engine's
 // `ParamDefinition`s, so the one form draws them.
 //
-// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, State tree, Volume,
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, Volume,
 // Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';

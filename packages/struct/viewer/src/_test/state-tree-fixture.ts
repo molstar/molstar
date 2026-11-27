@@ -11,7 +11,7 @@ import { State as Reactive } from '@molstar/core/reactive';
 import { StateObject, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
-import type { StateNode } from '@molstar/struct-plugin/features/state-tree/index';
+import type { StateNode } from '@molstar/struct-plugin/default';
 
 // A cell that fails on demand: `Fragile` under a `Holder`, failing while its input's `n` is past `fragile.max`.
 interface Info {

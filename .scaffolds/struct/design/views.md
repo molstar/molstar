@@ -854,9 +854,11 @@ parameters are a draft: edits commit with **Update**, one `state.update` with th
 failed Update is refused and the cell keeps its values (the reason in the status line). A failed load leaves a failed
 cell (its mark, its error in its column); **Retry** is `state.update { ref, force: true }`, not a step. A transformer
 with a custom editor gets it through the editor registry, as every form does; params no editor claims, the generic
-form. The page reads a read-only cells model (`plugin.models.cells`). Below `viewerSpec.stateTree.splitBelowPx` (560 px
-of the main area) the cell's column becomes a sheet over the tree. **Mock**: `Mocks/State tree` (the page, a cell's
-form, an update, a failed cell, a long tree).
+form. "…" holds v5's actions (each with its form at v5's defaults, Apply) and Add (every transformer that applies). The
+page reads the read-only tree model (`plugin.models.stateTree`, the one the selectors read). Below
+`viewerSpec.stateTree.splitBelowPx` (560 px of the page) the cell's column becomes a sheet over the tree. **Mock**:
+`Viewer/StateTree` (the mock retired: the page, a cell's form, an update, a failed cell with Retry, a long tree,
+narrow).
 
 ### Extensions' places
 

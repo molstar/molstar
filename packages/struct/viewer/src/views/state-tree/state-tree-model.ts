@@ -15,7 +15,7 @@ import type { ContextMenuItem } from '@molstar/ui/components/context-menu/contex
 import { flattenTree, keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
-import type { StateApplicable, StateNode, StateParams } from '@molstar/struct-plugin/features/state-tree/index';
+import type { StateApplicable, StateNode, StateParams } from '@molstar/struct-plugin/default';
 
 /** What the model runs commands with: the person's runs (the viewer's `run`: the status line says what they did). */
 export interface StateTreeHost {

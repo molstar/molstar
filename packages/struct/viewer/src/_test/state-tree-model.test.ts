@@ -8,7 +8,7 @@ import { State as Reactive } from '@molstar/core/reactive';
 import { StateObject, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
-import type { StateNode } from '@molstar/struct-plugin/features/state-tree/index';
+import type { StateNode } from '@molstar/struct-plugin/default';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { matchesOf, RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';

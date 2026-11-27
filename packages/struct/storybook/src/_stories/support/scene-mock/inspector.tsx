@@ -1,7 +1,7 @@
 /** @jsxImportSource @molstar/ui/dom */
 
 //
-// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, State tree, Volume,
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, Volume,
 // Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
