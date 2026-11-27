@@ -460,14 +460,34 @@ describe('place on a volume (plugin › Tools › Clipping, place)', () => {
   });
   afterAll(() => q.dispose());
 
-  it('a volume loaded alone: a slab or around on its node is blocked (clipping needs a loaded structure), nothing written', async () => {
+  it('a volume loaded alone: Clip this… (a plane), a slab and around on its node cut its representations', async () => {
     const r = await q.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
     if (!r.ok) throw new Error(r.message);
+    const volume = r.value!.made.find((m) => m.kind === 'volume')?.ref;
     const repr = r.value!.made.find((m) => m.kind === 'volume-representation')!.ref;
-    for (const place of ['slab', 'around'] as const) {
-      const added = await q.api.clipping.add({ node: repr, place });
-      expect(added).toMatchObject({ ok: false, code: 'blocked' });
+    for (const [node, place, shape] of [
+      [volume ?? repr, undefined, 'plane'],
+      [repr, 'slab', 'cube'],
+      [repr, 'around', 'sphere'],
+    ] as const) {
+      const added = await q.api.clipping.add({ node, ...(place ? { place } : {}) });
+      expect(added.ok, added.ok ? '' : added.message).toBe(true);
+      const cut = (await q.api.clipping.list()).value!.find((c) => c.ref === added.value!.ref)!;
+      expect(cut).toMatchObject({ shape, representations: [repr] });
+      // its handles: the clip tool on it
+      await q.api.tool.set({ tool: 'clip', args: { ref: cut.ref } });
+      expect(q.models.clipping.active.value).toBe(cut.ref);
+      await q.api.tool.clear();
+      await q.api.clipping.remove({ ref: cut.ref });
     }
-    expect((await q.api.clipping.list()).value).toEqual([]);
+  });
+
+  it('nothing loaded: refused as nothing loaded', async () => {
+    const empty = await testStructPlugin({ features: [QueryLanguages, Selection, Tools, Clipping] });
+    expect(await empty.api.clipping.add({ everything: true })).toMatchObject({
+      ok: false,
+      code: 'blocked',
+    });
+    await empty.dispose();
   });
 });

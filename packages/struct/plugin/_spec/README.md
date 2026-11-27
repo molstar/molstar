@@ -1761,9 +1761,10 @@ engine's own "clip everything" objects are no cuts.
   as everything drawn from there; `around` a sphere on the target reaching `placement.around` past it (a ligand's
   pocket). A `params.shape` other than the place's is `struct.clipping.bad-params`; the other params apply over the
   placed cut (`invert: false` makes a slab cut its slice away). `around` with `everything`, or with no target nor node,
-  is refused (`invalid`, why: it would keep everything). A volume loaded alone is `blocked` (the clipping commands need
-  a loaded structure). Why one box for a slab: one cut, one row, its depth one knob; two planes would be two rows that
-  move apart.
+  is refused (`invalid`, why: it would keep everything). The commands need something loaded, a structure or a volume
+  (their own `when`, not `loaded-structure`: a map loaded alone is cut, Clip this… on its row); nothing loaded,
+  `blocked` (`struct.command.nothing-loaded`). Why one box for a slab: one cut, one row, its depth one knob; two planes
+  would be two rows that move apart.
 - `params` (`CutParams`, also `.update`'s, only what is given changes): `shape`, `invert`, `position`, `normal` (turned
   there by the shortest turn from where the axis points, so the other axes turn little; `direction` its older name),
   `rotation` (axis and degrees), `twist` (about the axis, after `normal`, measured on the local +X), `scale` (three

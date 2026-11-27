@@ -21,6 +21,7 @@ import type { StructCommand } from '../../commands/types.js';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
+import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -127,6 +128,19 @@ declare module '../../commands/table.js' {
     /** `options`: how it is drawn (walls, edges, their colors, opacity, width, extent); given while drawn, they change. */
     'clipping.show-cut': Cmd<{ ref: Ref; on: boolean; options?: CutDrawing }>;
   }
+}
+
+/**
+ * Clipping's need: something loaded, a structure or a volume (plugin › Tools › Clipping: a cut is on representations,
+ * a volume's too). Not `loaded-structure`: a map loaded alone is cut (Clip this… on its row).
+ */
+function somethingLoaded(ctx: { models: object }): true | { message: string; code: string } {
+  const roots = (ctx.models as { scene?: { roots: { value: readonly unknown[] } } }).scene?.roots.value;
+  if (roots && !roots.length) {
+    const code = 'struct.command.nothing-loaded';
+    return { message: codeMessage(code), code };
+  }
+  return true;
 }
 
 export function clippingCommands(
@@ -262,7 +276,7 @@ export function clippingCommands(
   };
   const add: StructCommand<AddArgs, { ref: Ref }> = {
     id: 'clipping.add',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Add a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -371,7 +385,7 @@ export function clippingCommands(
 
   const apply: StructCommand<{ ref: Ref; representations: readonly Ref[]; on: boolean }> = {
     id: 'clipping.apply',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Cut representations or not',
     category: 'Clipping',
     effect: 'commit',
@@ -404,7 +418,7 @@ export function clippingCommands(
 
   const update: StructCommand<{ ref: Ref; params: CutParams }> = {
     id: 'clipping.update',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Change a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -444,7 +458,7 @@ export function clippingCommands(
 
   const remove: StructCommand<{ ref: Ref }> = {
     id: 'clipping.remove',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Remove a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -457,7 +471,7 @@ export function clippingCommands(
 
   const clear: StructCommand = {
     id: 'clipping.clear',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Remove every cut',
     category: 'Clipping',
     effect: 'commit',
@@ -567,7 +581,7 @@ export function clippingCommands(
 
   const keepWhole: StructCommand<{ ref: Ref; on: boolean; target?: TargetInput }> = {
     id: 'clipping.keep-whole',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Keep atoms whole',
     category: 'Clipping',
     effect: 'commit',
@@ -586,7 +600,7 @@ export function clippingCommands(
 
   const release: StructCommand<{ ref: Ref }> = {
     id: 'clipping.release',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Release kept atoms',
     category: 'Clipping',
     effect: 'commit',
@@ -599,7 +613,7 @@ export function clippingCommands(
 
   const showCut: StructCommand<{ ref: Ref; on: boolean; options?: CutDrawing }> = {
     id: 'clipping.show-cut',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Draw a cut',
     category: 'Clipping',
     effect: 'commit',
