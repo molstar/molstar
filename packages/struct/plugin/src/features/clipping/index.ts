@@ -21,6 +21,7 @@ import type { StructCommand } from '../../commands/types.js';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
+import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -50,13 +51,17 @@ import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.j
 import {
   type Cut,
   type CutObject,
+  type CutPlace,
+  CutPlaces,
   type CutShape,
   clippableCells,
   coneAngle,
   coneScale,
   findCuts,
   nearlyEqual,
+  PlaceShapes,
   placeCut,
+  placeKept,
   reshape,
   rotated,
   shapeAxis,
@@ -88,7 +93,8 @@ declare module '../../commands/table.js' {
   interface StructCommandTable {
     /**
      * `node`: the representations under a node (a component, a volume) in place of a target; `everything`: every one;
-     * `types`: only those types; `keepWhole`: the target's atoms kept whole against the new cut.
+     * `types`: only those types; `keepWhole`: the target's atoms kept whole against the new cut; `place`: a cut that
+     * keeps a part (`slab`: a box through the target facing the viewer; `around`: a sphere around the target).
      */
     'clipping.add': Cmd<
       {
@@ -97,6 +103,7 @@ declare module '../../commands/table.js' {
         everything?: boolean;
         types?: readonly string[];
         keepWhole?: boolean;
+        place?: CutPlace;
         params?: CutParams;
       },
       { ref: Ref }
@@ -121,6 +128,19 @@ declare module '../../commands/table.js' {
     /** `options`: how it is drawn (walls, edges, their colors, opacity, width, extent); given while drawn, they change. */
     'clipping.show-cut': Cmd<{ ref: Ref; on: boolean; options?: CutDrawing }>;
   }
+}
+
+/**
+ * Clipping's need: something loaded, a structure or a volume (plugin › Tools › Clipping: a cut is on representations,
+ * a volume's too). Not `loaded-structure`: a map loaded alone is cut (Clip this… on its row).
+ */
+function somethingLoaded(ctx: { models: object }): true | { message: string; code: string } {
+  const roots = (ctx.models as { scene?: { roots: { value: readonly unknown[] } } }).scene?.roots.value;
+  if (roots && !roots.length) {
+    const code = 'struct.command.nothing-loaded';
+    return { message: codeMessage(code), code };
+  }
+  return true;
 }
 
 export function clippingCommands(
@@ -251,11 +271,12 @@ export function clippingCommands(
     everything?: boolean;
     types?: readonly string[];
     keepWhole?: boolean;
+    place?: CutPlace;
     params?: CutParams;
   };
   const add: StructCommand<AddArgs, { ref: Ref }> = {
     id: 'clipping.add',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Add a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -265,11 +286,31 @@ export function clippingCommands(
       everything: optional(PD.Boolean(false)),
       types: optional(PD.Value<readonly string[]>([])),
       keepWhole: optional(PD.Boolean(false)),
+      place: optional(PD.Select<CutPlace>('slab', PD.arrayToOptions<CutPlace>([...CutPlaces]))),
       params: optional(PD.Value<CutParams>({})),
     }),
-    check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
+    // around keeps what is around a target: around everything would keep everything (plugin › Tools › Clipping, place)
+    check: (args) =>
+      args.place === 'around' &&
+      (args.everything ||
+        (args.target === undefined &&
+          args.node === undefined &&
+          !(args.params as CutParams | undefined)?.representations))
+        ? 'Around keeps what is around a target: name a target or a node, not everything'
+        : targetRefusal(targets, args.target as TargetInput | undefined),
     async run(args) {
       const p = args.params ?? {};
+      // an unknown place is refused by its params' check (`invalid`)
+      const place = args.place;
+      if (place && p.shape && p.shape !== PlaceShapes[place]) {
+        throw codedError(
+          'struct.clipping.bad-params',
+          `A ${place} cut is a ${ShapeLabels[PlaceShapes[place]].toLowerCase()}`,
+          undefined,
+          undefined,
+          { field: 'params.shape' },
+        );
+      }
       let around: Sphere3D | undefined;
       let reprs: StateObjectCell[];
       let loci: ReadonlyMap<Ref, StructureElement.Loci> | undefined;
@@ -305,10 +346,12 @@ export function clippingCommands(
       }
       around ??= drawn;
       if (!around || !drawn) throw codedError('struct.clipping.no-representation', 'There is nothing to cut');
-      const shape = p.shape ?? 'plane';
+      const shape = place ? PlaceShapes[place] : (p.shape ?? 'plane');
       checkParams(p);
       const object = changed(
-        placeCut(shape, around, toward(), drawn, placement()),
+        place
+          ? placeKept(place, around, toward(), drawn, placement())
+          : placeCut(shape, around, toward(), drawn, placement()),
         { ...p, shape: undefined },
         () => 0,
       );
@@ -327,10 +370,14 @@ export function clippingCommands(
         if (loci && (await keep(cut, loci, true))) kept = ', the target kept whole';
         else kept = ' (nothing kept whole: a node or everything has no atoms to keep)';
       }
+      const what =
+        place === 'slab'
+          ? 'a slab (a box keeping its inside)'
+          : place === 'around'
+            ? 'a sphere keeping what is around the target'
+            : `a ${ShapeLabels[shape].toLowerCase()} cut`;
       return {
-        ...Changed(
-          `Added a ${ShapeLabels[shape].toLowerCase()} cut through ${reprs.length} representation${reprs.length === 1 ? '' : 's'}${kept}`,
-        ),
+        ...Changed(`Added ${what} through ${reprs.length} representation${reprs.length === 1 ? '' : 's'}${kept}`),
         data: { ref: tagged.tag },
       };
     },
@@ -338,7 +385,7 @@ export function clippingCommands(
 
   const apply: StructCommand<{ ref: Ref; representations: readonly Ref[]; on: boolean }> = {
     id: 'clipping.apply',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Cut representations or not',
     category: 'Clipping',
     effect: 'commit',
@@ -371,7 +418,7 @@ export function clippingCommands(
 
   const update: StructCommand<{ ref: Ref; params: CutParams }> = {
     id: 'clipping.update',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Change a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -411,7 +458,7 @@ export function clippingCommands(
 
   const remove: StructCommand<{ ref: Ref }> = {
     id: 'clipping.remove',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Remove a cut',
     category: 'Clipping',
     effect: 'commit',
@@ -424,7 +471,7 @@ export function clippingCommands(
 
   const clear: StructCommand = {
     id: 'clipping.clear',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Remove every cut',
     category: 'Clipping',
     effect: 'commit',
@@ -534,7 +581,7 @@ export function clippingCommands(
 
   const keepWhole: StructCommand<{ ref: Ref; on: boolean; target?: TargetInput }> = {
     id: 'clipping.keep-whole',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Keep atoms whole',
     category: 'Clipping',
     effect: 'commit',
@@ -553,7 +600,7 @@ export function clippingCommands(
 
   const release: StructCommand<{ ref: Ref }> = {
     id: 'clipping.release',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Release kept atoms',
     category: 'Clipping',
     effect: 'commit',
@@ -566,7 +613,7 @@ export function clippingCommands(
 
   const showCut: StructCommand<{ ref: Ref; on: boolean; options?: CutDrawing }> = {
     id: 'clipping.show-cut',
-    needs: ['loaded-structure'],
+    when: somethingLoaded,
     title: 'Draw a cut',
     category: 'Clipping',
     effect: 'commit',

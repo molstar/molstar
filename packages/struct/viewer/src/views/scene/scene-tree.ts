@@ -693,9 +693,9 @@ export class SceneTreeModel {
     return n ? [...nodeMenu(this, n, row), ...(this.host.rows?.(n) ?? [])] : [];
   }
 
-  /** Clip this…: a plane through what the node draws, made the active cut and shown in Selection's Clipping. */
-  async clipThis(ref: Ref) {
-    const r = await this.host.run('clipping.add', { node: ref });
+  /** Clip this…: a plane through what the node draws (or a slab), made the active cut and shown in Selection's Clipping. */
+  async clipThis(ref: Ref, place?: 'slab') {
+    const r = await this.host.run('clipping.add', { node: ref, ...(place ? { place } : {}) });
     const cut = r.ok ? (r.value as { ref?: Ref } | undefined)?.ref : undefined;
     if (!cut) return;
     await this.host.run('tool.set', { tool: 'clip', args: { ref: cut } });

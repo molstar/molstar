@@ -396,15 +396,16 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   Remove; a component: Focus, Select, Add representation › (the types a representation's definition lists, read once:
   `representation.set`), Set coloring › (the themes that apply: `representation.color-by`), Include, Subtract, Intersect
   the selection (`component.modify`), Rename (a field over its row, Enter runs `component.rename`), Remove; a
-  representation: Select, Clip this…, Show legend (an on-off row, ui's `toggle`: checked while its legend is not hidden;
-  `representation.set-legend`, the view's, no undo step; shown again while the person hid every legend, `view.legends`
-  shows the corner too), Remove (its params: the inspector's full form); an entity, chain or residue: Focus, Add to the
-  focus (while something is focused: `focus.set` with `add`, v5's shift-click), Select; a volume: Add representation ›,
-  Move…, Clip this…, Remove; a volume representation: Remove; a structure's Density: Stream density, Stop streaming or
-  Retry (Volume); a particle list: Add representation ›, Focus, Move…, Remove; a particle representation: Remove
-  (Particles); a shape: Move…; a measurement: Remove. Assembly, Crystal symmetry, the model index and the hierarchy
-  presets are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look as preset are
-  the menu's Preset group (Looks); Undo is History's.
+  representation: Select, Clip this…, Slab through this…, Show legend (an on-off row, ui's `toggle`: checked while its
+  legend is not hidden; `representation.set-legend`, the view's, no undo step; shown again while the person hid every
+  legend, `view.legends` shows the corner too), Remove (its params: the inspector's full form); an entity, chain or
+  residue: Focus, Add to the focus (while something is focused: `focus.set` with `add`, v5's shift-click), Select; a
+  volume: Add representation ›, Move…, Clip this…, Slab through this… (a map loaded alone is cut too), Remove; a volume
+  representation: Remove; a structure's Density: Stream density, Stop streaming or Retry (Volume); a particle list: Add
+  representation ›, Focus, Move…, Remove; a particle representation: Remove (Particles); a shape: Move…; a measurement:
+  Remove. Assembly, Crystal symmetry, the model index and the hierarchy presets are the structure and trajectory lanes';
+  a preset's preview, the mode, thumbnails and Save look as preset are the menu's Preset group (Looks); Undo is
+  History's.
 - **Lazy rows** (an entity, a chain, a residue) are no scene model nodes: the tree reads them from their lists
   (`node(id)`).
 - **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
@@ -766,23 +767,46 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its points (v5's:
     `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance
     unit, text color: each change one `measurement.set-options`).
-  - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`): its action is + Add (a plane
-    through what the selection is drawn as, or with nothing selected through everything drawn: `clipping.add`), Through
-    (the types the selection is drawn as, each in or out; none in: "Pick a type to cut") and Keep the selection whole
-    for new cuts. One active cut: the clip tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's
-    chip), its editor open; Add and Scene's Clip this… make theirs active, a row's name toggles it. A row: the shape's
-    icon and name ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`), remove (the
-    active one's tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the other side
-    (or the outside), then folds closed at first: Cuts through (`x/N`, the representations it is on first, each
-    `clipping.apply`), Kept whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's
-    up, twist and three sizes, a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle; only
-    the fields changed sent, one update in flight, the form following the cut after), In the scene (while drawn: the
-    drawing's options). A Settings fold under the cuts: Cut by (pixel or instance; its meta "whole copies"), Solid
-    surface, Fade arrow, Ghost and its look while on (`clipping.settings`). A press on a form is a gesture until its
-    release (a slider's drag: one step); a form holds what is being edited (an update in flight, a press held) and
-    reloads from the run's result after. The panel's reads run one at a time, the latest winning; its dispose awaits the
-    one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
-    never closes a gesture).
+  - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`; no Apply: its kinds are its actions,
+    Measure's shape). Built from the core tasks (a ligand's pocket, a slab through an assembly, a volume's inside, the
+    front half off for a figure), each in the fewest presses. **Cut**: the kinds, a row each (a press, Enter or Space
+    adds it; greyed with why): Front away (a plane through the selection's center facing the viewer, or through the
+    middle with nothing selected: `clipping.add`), Slab (`place: 'slab'`: a box keeping a slice, 12 Å deep through the
+    middle or holding a small selection), Around it (`place: 'around'`: a sphere keeping what is within 6 Å of the
+    selection; needs a selection). **New cuts** (a fold while something is selected; its meta what differs): Through
+    (the types the selection is drawn as, each in or out; none in: "needs a type to cut") and Keep whole (a switch on
+    the section's value column; on by default only for a small selection, up to `config.clipping.keepWholeMaxAtoms`
+    (300: a ligand, a few residues), off for a larger one (a chain kept whole leaves the cut nothing to cut, and costs a
+    loci pass); set again when the selection changes, the switch overriding it until then; never sent for Around it,
+    which keeps its inside already; the kinds' hints say ", the selection kept whole" while on). Why kinds, not + Add
+    then edit: each core task was four to six presses (add, shape, flip, sizes); now one. One active cut: the clip
+    tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its editor open; a kind and Scene's
+    Clip this… (a plane through what the row draws) and Slab through this… (`place: 'slab'`) make theirs active, a row's
+    name toggles it. **The handles live with the section**: the clip tool is on only while the section is shown (its
+    body's activity: open, its panel showing, its tab on; `ClippingSectionModel.setShown`). Folded, another section
+    opened, another tab, the panel closed or Expand: the tool ends (`tool.clear`), the cut stays; shown again, the cut
+    active before gets its handles back unless another tool is on or the cut is gone (the cuts read again first: one
+    removed or undone while hidden never comes back). The calls run one at a time, each to the latest shown state (a
+    show arriving during a hide's clear is not lost). Esc, Done or another tool while shown is the person's end: nothing
+    comes back. The clip tool turned on while the section is hidden (a command) opens it (`view.show-section`). Why:
+    handles left over a canvas whose editor is closed claim its clicks with nothing saying why. **Cuts**: a row each,
+    the shape's icon and name ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`),
+    remove (the active one's tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the
+    other side (or the outside), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion;
+    a box's depth; a cone's half-angle; a plane none: a slider, one step a drag), then folds closed at first: Cuts
+    through (`x/N`, the representations it is on first, each `clipping.apply`), Kept whole (keep the selection, cut them
+    again), Position and size (a box's and an ellipsoid's up, twist and three sizes, a cylinder's axis, twist, two
+    diameters and height, a cone's axis and half-angle; only the fields changed sent, one update in flight, the form
+    following the cut after), In the scene (while drawn: the drawing's options). A Settings fold under the cuts: Cut by
+    (pixel or instance; its meta "whole copies"), Solid surface, Fade arrow, Ghost and its look while on
+    (`clipping.settings`; the ghost is the canvas look's: it stays with the section closed, a figure keeps it). A press
+    on a form is a gesture until its release (a slider's drag: one step); a form holds what is being edited (an update
+    in flight, a press held) and reloads from the run's result after. The panel's reads run one at a time, the latest
+    winning; its dispose awaits the one in flight. Its reads are `clipping.list`, `clipping.get-settings`,
+    `clipping.representations` (reads: a refresh never closes a gesture). v5's clipping stays reachable: its clip
+    objects' type, invert, position, rotation (as up and twist; `rotation` by command) and scale here, the variant in
+    Settings, the camera's near, far and radius in the canvas card's Clipping, an object's `transform` in the
+    representation's own params (the state tree).
   - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
     its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
     moved (`move.list`: the structures, the shapes and volumes loaded on their own, the particle lists; a row each when

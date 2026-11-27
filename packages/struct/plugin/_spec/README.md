@@ -1010,7 +1010,6 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.theme.no-representation`         | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                     |
 | `struct.theme.bad-palette`               | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                       |
 | `struct.layer.bad-value`                 | invalid   | A {kind} layer value is {what}                                          | a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)                                           |
-| `struct.layer.bad-target`                | invalid   | A layer holds a query, never atoms                                      | a layer over a bundle (a layer re-resolves on a structure change)                                                                 |
 | `struct.layer.not-found`                 | not-found | No style layer "{ref}"                                                  | a layer command naming a layer that is not there                                                                                  |
 | `struct.layer.many`                      | issue     | {count} style layers on "{label}": many layers slow updates             | past `config.themes.layers.maxPerStructure` (a warning, never a refusal)                                                          |
 | `struct.look.bad-value`                  | invalid   | {problem}                                                               | `look.set` with an unknown key or a value its param refuses (`data.field`)                                                        |
@@ -1247,6 +1246,8 @@ whole).
 | `config.clipping.variant`                                                | `'pixel'` (what a cut written makes its representations cut by; or `'instance'`)                                                                                             |
 | `config.clipping.placement.minRadius`, `room`, `smallFraction`           | 12 Å; 4 Å; 0.5 of what is drawn (plugin › Tools › Clipping)                                                                                                                  |
 | `config.clipping.placement.coneAngle`, `direction`                       | 25 degrees; toward +Z when no camera is attached                                                                                                                             |
+| `config.clipping.keepWholeMaxAtoms`                                      | 300: a view keeps a selection up to this size whole against a new cut by default (a chain: off)                                                                              |
+| `config.clipping.placement.slab`, `around`                               | 12 Å: a slab's depth through a large target or everything; 6 Å: how far past the target a cut kept around it reaches                                                         |
 | `config.clipping.sameWithin`                                             | 0.5 Å (and ~2.5 degrees): the same cut again returns the existing                                                                                                            |
 | `config.superposition.minAtoms`, `sameWithin`                            | 3; 1e-4 (transforms within it are "already so")                                                                                                                              |
 
@@ -1754,7 +1755,15 @@ engine's own "clip everything" objects are no cuts.
   viewer into a large one, a plane through the center facing the camera, a cylinder a shaft along the view. The same cut
   again (within `config.clipping.sameWithin`) returns the existing, `changed: false`. `keepWhole` keeps the target's
   atoms whole against it (a node or everything: nothing kept, said). A representation at the engine's 16 clip objects is
-  `struct.clipping.full`.
+  `struct.clipping.full`. `place` makes a cut that keeps a part (inverted: what is outside is cut away): `slab` a box
+  through the target's center facing the viewer, as deep as a small target and its room (else `placement.slab`), as wide
+  as everything drawn from there; `around` a sphere on the target reaching `placement.around` past it (a ligand's
+  pocket). A `params.shape` other than the place's is `struct.clipping.bad-params`; the other params apply over the
+  placed cut (`invert: false` makes a slab cut its slice away). `around` with `everything`, or with no target nor node,
+  is refused (`invalid`, why: it would keep everything). The commands need something loaded, a structure or a volume
+  (their own `when`, not `loaded-structure`: a map loaded alone is cut, Clip this… on its row); nothing loaded,
+  `blocked` (`struct.command.nothing-loaded`). Why one box for a slab: one cut, one row, its depth one knob; two planes
+  would be two rows that move apart.
 - `params` (`CutParams`, also `.update`'s, only what is given changes): `shape`, `invert`, `position`, `normal` (turned
   there by the shortest turn from where the axis points, so the other axes turn little; `direction` its older name),
   `rotation` (axis and degrees), `twist` (about the axis, after `normal`, measured on the local +X), `scale` (three
@@ -1807,7 +1816,9 @@ engine's own "clip everything" objects are no cuts.
   its `angle`. Without a canvas (headless) the tool is on and nothing is drawn; a canvas attached later draws them. A
   cut removed (an undo) takes its handles and the clip tool with it (`tool.clear`); a redo leaves the tool off (a tool
   coming back on its own would claim the canvas unasked). Why a tool: the handles claim the canvas's clicks the way
-  every tool does, and the active tool's chip says so.
+  every tool does, and the active tool's chip says so. The handles' body (the cut's translucent walls) and a drag's
+  ghosts are the controller's: they go with the handles. A view ends the tool when its editor hides (the viewer's
+  Clipping section: the handles live with it); the cut stays.
 
 ### Superposition
 
@@ -2938,18 +2949,20 @@ representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. 
 ### Layers
 
 - A style layer (`color`, `transparency`, `emissive`, `substance`, `clipping`, `wiggle`: v5's per-group wiggle, 0 to 1
-  or `{ uncertainty }`; no size: the engine has none) is a target (a query, never atoms: `struct.layer.bad-target`), a
-  value and an optional component scope. A live target is read when the layer is made and kept as its expression; the
-  live selection ("Color [selection] [red]", the Selection panel's and bar's sentence): each structure holds its own
-  part, never another's (its address when it reads back, else its atoms as that structure's expression; EC-274 colors),
-  one layer per structure, one step; an empty selection is `struct.selection.empty`. The conversion is the selection
-  model's (`layerTarget`), so the minimal plugin, which has no selection, never carries it. A structure's layers are
-  kept in order on its cell (`struct:layers:` tag): undo, a checkpoint and a session restore them with the tree. `types`
-  (v5's "representations") keeps a layer to representations of those types (sorted, once each; none or empty: every
-  type), part of its place. `looks.layers(structure)` lists them with their ref (`<structure>/looks/<id>`) and whether
-  the target matches anything (EC-313: one that matches nothing stays, marked) and where it is (`where`: its atoms as an
-  address of a few ranges, else their count; read when asked; the address is the selection model's `addressOf`: without
-  the selection, the count).
+  or `{ uncertainty }`; no size: the engine has none) is a target (a query, never atoms: a bundle is written as one,
+  below), a value and an optional component scope. A live target is read when the layer is made and kept as its
+  expression; the live selection ("Color [selection] [red]", the Selection panel's and bar's sentence): each structure
+  holds its own part, never another's (its address when it reads back, else its atoms as that structure's expression;
+  EC-274 colors), one layer per structure, one step; an empty selection is `struct.selection.empty`. The conversion is
+  the selection model's (`layerTarget`), so the minimal plugin, which has no selection, never carries it. Exact atoms (a
+  bundle: a pick's, `scene.pick`, the atom menu's target) are written the same way, each structure's atoms as its own
+  element-level expression (the target reader's `asQuery`, one place for every layer and `representation.hide`); a
+  bundle never reaches a layer. A structure's layers are kept in order on its cell (`struct:layers:` tag): undo, a
+  checkpoint and a session restore them with the tree. `types` (v5's "representations") keeps a layer to representations
+  of those types (sorted, once each; none or empty: every type), part of its place. `looks.layers(structure)` lists them
+  with their ref (`<structure>/looks/<id>`) and whether the target matches anything (EC-313: one that matches nothing
+  stays, marked) and where it is (`where`: its atoms as an address of a few ranges, else their count; read when asked;
+  the address is the selection model's `addressOf`: without the selection, the count).
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,

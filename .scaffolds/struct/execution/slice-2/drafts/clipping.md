@@ -39,18 +39,18 @@ Counted from a loaded structure, the section's tab closed; a step is a press (or
   them. A clip tool turned on while the section is hidden (a command, Clip this…) opens the section.
 - **Cut** (the kinds, Measure's pattern: a row each, a press adds): Front away (a plane), Slab (a box keeping its
   inside), Around it (a sphere keeping its inside; needs a selection). Through and Keep the selection whole move into
-  **New cuts** (a fold): Keep whole is a switch there, on by default.
+  **New cuts** (a fold): Keep whole is a switch there, on by default only for a small selection (up to `config.clipping.keepWholeMaxAtoms`, 300 atoms: a ligand, a few residues; a chain off), never for Around it; the hints say when it is on.
 - **The editor** gains the shape's one size as a slider, unfolded (Depth, Diameter, Half-angle): a size by number
   without opening Position and size; the drag on the canvas is the handles'.
 
 ## Departs from F-CLIP-2
 
 - No **+ Add** footer: the three kinds are the section's actions (Measure's shape). The plain plane is Front away.
-- Through and Keep whole fold into New cuts; Keep whole defaults on with a selection.
+- Through and Keep whole fold into New cuts; Keep whole defaults on for a small selection.
 - The editor's one size unfolded (F-CLIP-2: in Position and size only).
 - The handles' lifetime is the section's (F-CLIP-3 said: while the clip tool is on; the tool now follows the section).
 
-## Asks
+## Asks (the author, 2026-11-27: kept as built, provisional: "we will be iterating on this anyway with the volumes, no?")
 
 1. **Settings › Ghost** (the canvas look's clip ghost, also in the canvas card's Clipping) stays a look: saved, undone,
    exported, shown with the section closed. The brief's "the ghost look follows the same rule" is read as the handles'

@@ -178,6 +178,7 @@ describe('the scene tree', () => {
       'modify:subtract',
       'modify:intersect',
       'clip',
+      'slab',
       'rename',
       'remove',
     ]);

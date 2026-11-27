@@ -21,9 +21,18 @@ export interface ClippingConfig {
       coneAngle: number;
       /** [0, 0, 1]: the direction toward the viewer when no camera is attached. */
       direction: readonly [number, number, number];
+      /** 12 Å: a slab's depth through a large target or everything (a small target's: it and its room). */
+      slab: number;
+      /** 6 Å: how far past the target a cut kept around it reaches (a ligand's pocket). */
+      around: number;
     };
     /** 0.5 Å: positions and sizes within it (and directions within ~2.5 degrees) are the same cut ("the same cut again"). */
     sameWithin: number;
+    /**
+     * 300 atoms: a view keeps a selection whole against a new cut by default up to this size (a ligand, a few
+     * residues); a larger one (a chain) would leave the cut nothing to cut.
+     */
+    keepWholeMaxAtoms: number;
   };
 }
 
@@ -31,8 +40,17 @@ export function ClippingConfigDefaults(): ClippingConfig {
   return {
     clipping: {
       variant: 'pixel',
-      placement: { minRadius: 12, room: 4, smallFraction: 0.5, coneAngle: 25, direction: [0, 0, 1] },
+      placement: {
+        minRadius: 12,
+        room: 4,
+        smallFraction: 0.5,
+        coneAngle: 25,
+        direction: [0, 0, 1],
+        slab: 12,
+        around: 6,
+      },
       sameWithin: 0.5,
+      keepWholeMaxAtoms: 300,
     },
   };
 }

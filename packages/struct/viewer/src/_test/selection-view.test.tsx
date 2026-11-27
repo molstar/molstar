@@ -551,45 +551,6 @@ describe('the Selection panel (F-SEL-11)', () => {
   });
 });
 
-describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', () => {
-  it('+ Add: a cut through the selection, active (its editor open, the clip tool’s chip), its row’s toggles', async () => {
-    await plugin.api.selection.set({ target: 'ligand' });
-    await open();
-    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
-    await settle();
-    button(section('clipping'), 'Add a cut').click();
-    await settle();
-    await settle();
-    expect(ran.find((r) => r.id === 'clipping.add')?.args).toMatchObject({ target: 'selection' });
-    const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
-    expect(row.textContent).toContain('Plane 1');
-    // active: its editor (the shape strip, the flip, the folds), the clip tool's chip over the canvas
-    expect(section('clipping').querySelector('[aria-label="Shape"]')).not.toBeNull();
-    expect(section('clipping').textContent).toContain('Cut away the other side');
-    expect(section('clipping').textContent).toContain('Position and size');
-    const chip = m!.el.querySelector('[data-tool-chip]') as HTMLElement;
-    expect(chip.querySelector('strong')?.textContent).toBe('Clip');
-    // drawn in the scene, then removed
-    button(row, 'Draw it in the scene').click();
-    await settle();
-    await settle();
-    expect(ran.some((r) => r.id === 'clipping.show-cut')).toBe(true);
-    expect(section('clipping').textContent).toContain('Settings');
-    const again = section('clipping').querySelector('[data-cut]') as HTMLElement;
-    button(again, 'Remove the cut').click();
-    await settle();
-    await settle();
-    expect(section('clipping').querySelector('[data-cut]')).toBeNull();
-    // a press on a row's button never opens or closes its editor
-    expect(ran.map((r) => r.id).filter((id) => id.startsWith('tool') || id === 'clipping.remove')).toEqual([
-      'tool.set',
-      'tool.clear',
-      'clipping.remove',
-    ]);
-    expect(plugin.models.tool.value).toBeUndefined();
-  });
-});
-
 describe('the selection bar (F-SEL-10)', () => {
   it('shown while something is selected: its actions run their commands; Clear leaves Restore', async () => {
     await open();
@@ -729,6 +690,65 @@ describe('the atom and canvas menus (A5)', () => {
     await settle();
     expect(plugin.models.tool.value?.id).toBe('measure');
     expect(plugin.models.measureTool.value?.picks).toHaveLength(1);
+    b.dispose();
+  });
+
+  // what `scene.pick` gives the atom menu: the picked atoms exactly (a bundle), never an address
+  const picked = (address: string): Target => {
+    const [ref, part] = [...plugin.targets.resolve(address).byStructure][0];
+    return { structures: [ref], select: { bundle: part.bundle } } as Target;
+  };
+  const rowsOf = (b: SelectionBarModel, t: Target) => b.atomMenu(t, { atom: t, copy: () => {} });
+
+  it('the atom menu on a picked residue: Color… › Orange colors it (a query, never atoms), one undo step', async () => {
+    await plugin.api.representation.clearLayers({});
+    const b = model();
+    const steps = plugin.models.history.steps.value.length;
+    const color = rowsOf(b, picked('A:12')).find((i) => i.id === 'color')!;
+    color.items!.find((i) => i.label === 'Orange')!.run();
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    const structure = plugin.models.scene.roots.value[0].id;
+    const layers = plugin.models.looks.layers(structure).value;
+    expect(layers).toMatchObject([
+      { kind: 'color', value: 0xf28e2b, target: { select: { expression: expect.anything() } } },
+    ]);
+    expect(plugin.targets.resolve({ structures: [structure], select: layers[0].target.select }).count.atoms).toBe(
+      plugin.targets.resolve('A:12').count.atoms,
+    );
+    await plugin.commands.run('history.undo');
+    await settle();
+    expect(plugin.models.looks.layers(structure).value).toEqual([]);
+    b.dispose();
+  });
+
+  it('the picked residue hidden (`representation.hide` on the atom menu’s target), Show as… and Make a component: one step each', async () => {
+    await plugin.api.representation.clearLayers({});
+    const b = model();
+    const structure = plugin.models.scene.roots.value[0].id;
+    let steps = plugin.models.history.steps.value.length;
+    const hide = await plugin.commands.run('representation.hide', { target: picked('A:12') });
+    expect(hide.ok).toBe(true);
+    expect(plugin.models.history.steps.value.length).toBe(++steps);
+    expect(plugin.models.looks.layers(structure).value).toMatchObject([{ kind: 'transparency', value: 1 }]);
+    await plugin.commands.run('history.undo');
+    steps--;
+    const rows = rowsOf(b, picked('A:12'));
+    rows
+      .find((i) => i.id === 'show-as')!
+      .items!.find((i) => i.id === 'spacefill')!
+      .run();
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(++steps);
+    // a residue no earlier test made a component of
+    rowsOf(b, picked('A:77'))
+      .find((i) => i.id === 'component')!
+      .run();
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(++steps);
+    await plugin.commands.run('history.undo');
+    await plugin.commands.run('history.undo');
+    await settle();
     b.dispose();
   });
 

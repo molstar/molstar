@@ -121,22 +121,23 @@ export const Measure = selectionStory(
   ],
 );
 
-/** Clipping: a cut through the ligand's pocket, active (its handles, the clip tool's chip), the ligand kept whole. */
+/** Clipping: the front cut away through the ligand (Front away), active (its handles, the clip tool's chip), the ligand kept whole. */
 export const Clipping = selectionStory(
   {
     select: 'ligand',
     then: async (v) => {
       await v.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
-      const r = await v.run('clipping.add', { target: 'selection', keepWhole: true, params: { shape: 'sphere' } });
+      const r = await v.run('clipping.add', { target: 'selection', keepWhole: true });
       const ref = r.ok ? (r.value as { ref?: string } | undefined)?.ref : undefined;
       if (ref) await v.run('tool.set', { tool: 'clip', args: { ref } });
     },
   },
   [
-    'check: a sphere cut round the ligand’s pocket, the ligand kept whole ("Kept whole" says its atoms); the row "Sphere 1" with what it cuts, Draw in the scene and Remove; its editor open: the shape strip, Cut away the outside instead, the folds.',
+    'check: Cut lists Front away, Slab and Around it, each saying what it does; the front cut away through the ligand, the ligand kept whole (its pocket open; "Kept whole" says its atoms); the row "Plane 1" with what it cuts, Draw in the scene and Remove; its editor open: the shape strip, Cut away the other side, the folds.',
     'check: the clip tool’s chip over the canvas ("Clip", "Drag a handle to move, turn or size the cut", Esc, Done); the cut’s handles in 3D: drag an arrow (it moves; one undo step on release), a ring (it turns), a knob (it sizes); a click on a handle never selects nor focuses; Esc or Done hides them.',
-    'check: Plane on the strip, then drag its arrow through the protein; Settings › Ghost on shows what the cut removes as a faint tint; Cut by Instance says "whole copies".',
-    'check: + Add with Through narrowed to one type cuts only that type; Scene’s row menu “Clip this…” on the polymer makes a plane, active.',
+    'check: fold Clipping, open Color or switch to Scene: the handles and their translucent body go, the cut stays; open Clipping again: they come back.',
+    'check: Slab: a box keeping a slice through the ligand, its Depth slider under the flip; Around it: a sphere keeping the pocket, its Diameter; Settings › Ghost on shows what the cut removes as a faint tint; Cut by Instance says "whole copies".',
+    'check: New cuts › Through narrowed to one type cuts only that type; Scene’s row menu “Clip this…” on the polymer makes a plane, active.',
     ...gestures,
   ],
 );
