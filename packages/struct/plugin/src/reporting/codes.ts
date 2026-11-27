@@ -727,6 +727,11 @@ export const SelectionCodes = {
     message: 'A level of another kind',
     when: '`selection.set-granularity` or a part picked at a level its kind has not (a volume: cell, segment, whole volume)',
   },
+  'struct.selection.bad-part': {
+    class: 'invalid',
+    message: 'A part past its data',
+    when: 'a `NodePart` naming cells, segments, groups, particles or instances past what its node has',
+  },
   'struct.selection.no-history': {
     class: 'invalid',
     message: 'No earlier selection',

@@ -5,9 +5,12 @@
  */
 
 // The kinds' adapters (plugin › Selection › A selection of any kind): a part kept across a rebuild only on the same
-// data (a volume's cell array, a shape's source and groups), never on other data of the same size.
+// data (a volume's cell array, a shape's source and groups), never on other data of the same size; parts validated
+// against their data's size; a whole volume less a few cells kept as intervals.
 
-import { Mat4, Tensor } from '@molstar/core/math/linear-algebra';
+import { Mat4 } from '@molstar/core/math/linear-algebra';
+import { Tensor } from '@molstar/core/math/linear-algebra';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Shape } from '@molstar/model/model/shape';
 import { Volume } from '@molstar/model/model/volume/volume';
 import { describe, expect, it } from 'vitest';
@@ -58,5 +61,31 @@ describe('remap on a rebuild', () => {
     expect(S.count(S.remap(part, shape(source))!).words).toBe('1 shape group');
     expect(S.remap(part, shape({}))).toBeUndefined();
     expect(S.remap(part, shape(source, 7))).toBeUndefined();
+  });
+});
+
+describe('parts within their data', () => {
+  it('indices past the data refused; a huge range never expanded', () => {
+    const v = volume();
+    expect(() => V.fromInput({ node: 'm', cells: [[0, 1e9]] }, v, 'cell')).toThrow(
+      expect.objectContaining({ code: 'struct.selection.bad-part' }),
+    );
+    expect(() => S.fromInput({ node: 's', groups: [5] }, shape({}), 'group')).toThrow(
+      expect.objectContaining({ code: 'struct.selection.bad-part' }),
+    );
+    // a range is an interval, whatever its length
+    const all = V.fromInput({ node: 'm', cells: [[0, 62]] }, v, 'cell')!;
+    expect(V.count(all).words).toBe('63 volume cells');
+  });
+
+  it('a whole volume less one cell: intervals, not a cells-sized array', () => {
+    const v = volume(64);
+    const whole = V.whole(v);
+    const less = V.subtract(whole, V.fromInput({ node: 'm', cells: [1000] }, v, 'cell')!);
+    expect(V.count(less).words).toBe(`${64 ** 3 - 1} volume cells`);
+    // two runs, each an interval: no array of the volume's size
+    const elements = (less as Volume.Cell.Loci).elements;
+    expect(elements).toHaveLength(2);
+    for (const e of elements) expect(typeof e.indices).toBe('number');
   });
 });

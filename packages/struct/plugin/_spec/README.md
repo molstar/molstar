@@ -894,6 +894,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.target.ambiguous`                | invalid   | It selects atoms in {count} structures: name one                        | a target meant for one structure resolving in several, on its field                                                               |
 | `struct.selection.empty`                 | invalid   | Select something first                                                  | the live selection read where it is empty: named, made a component, measured (EC-70)                                              |
 | `struct.selection.no-addition`           | invalid   | No picked part {n}                                                      | `selection.move-addition` or `.remove-addition` past the additions                                                                |
+| `struct.selection.bad-part`              | invalid   | A part past its data                                                    | a `NodePart` naming cells, segments, groups, particles or instances past what its node has                                        |
 | `struct.selection.bad-level`             | invalid   | A level of another kind                                                 | `selection.set-granularity` or a part picked at a level its kind has not (a volume: cell, segment, whole volume)                  |
 | `struct.selection.no-history`            | invalid   | No earlier selection                                                    | `selection.previous` or `.restore` past the history                                                                               |
 | `struct.selection.no-named`              | not-found | No named selection "{name}"                                             | `selection.apply-named` or `.remove-named` of a name not saved                                                                    |
@@ -1509,11 +1510,14 @@ a volume's or a shape's selected parts but kept only structures, so no action re
   another kind is `struct.selection.bad-level` on `level`. The engine's `Loci.Granularity` applies them (@molstar/model
   model.md, Granularity).
 - **An adapter per kind** (`src/selection/kinds.ts`, a chunk of its own loaded at the first such part: a session that
-  selects atoms only never loads it): made from a `NodePart` at a level, union, subtract, contains, toggle, extend (the
-  span from the last pick on the node in one instance: cells, groups and particles by index), count in words ("14 volume
-  cells", "3 shape groups", "1 shape", "12 particles", "1 particle list"), the whole node, remap on a rebuild (the same
-  grid's dimensions, groups and instances that are there, the list's own remap; else dropped). Two volume parts at
-  different levels meet as cells.
+  selects atoms only never loads it), its sets per instance half-open ranges (`@molstar/core`'s `HalfOpenRanges`: a
+  whole volume less a few cells is a few intervals, never a cells-sized array), a part's indices checked against its
+  data and never expanded (past it: `struct.selection.bad-part`): made from a `NodePart` at a level, union, subtract,
+  contains, toggle, extend (the span from the last pick on the node in one instance: cells, groups and particles by
+  index), count in words ("14 volume cells", "3 shape groups", "1 shape", "12 particles", "1 particle list"), the whole
+  node, remap on a rebuild, only on the same data (a volume's cell array itself, a shape's source and group count, the
+  list's own remap; else dropped as with a removed node: other data of the same size means other cells or groups). Two
+  volume parts at different levels meet as cells.
 - **The same rules as atoms'**: view state; `set` replaces the whole selection (atoms and every node); `clear`, the
   history and `previous`/`restore` cover every kind (an entry keeps both); a node removed drops its part and its history
   entries; `select.all` and `.invert` act within the kinds selected (a node's whole or its complement; atoms when atoms
