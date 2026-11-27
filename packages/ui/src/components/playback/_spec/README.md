@@ -4,14 +4,15 @@
 only what that allows. Code comments cite its sections (`playback §2`). No app's names: what is stepped or played (a
 story's scenes, a structure's models, a spin) is the app's.
 
-| File                | What                                                                                            |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| `stepper-model.ts`  | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3) |
-| `timeline-model.ts` | `TimelineModel`, `timelineKind`, what a row shows and says, `Timeline`, `Durationless` (§1–2)   |
-| `clock.ts`          | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                 |
-| `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)       |
-| `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `TimelineRow`, `MuteButton` (§3); `PlaybackBar` (§4)  |
-| `bar-model.ts`      | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)   |
+| File                | What                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `stepper-model.ts`  | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3)  |
+| `timeline-model.ts` | `TimelineModel`, `timelineKind`, what a row shows and says, `Timeline`, `Durationless` (§1–2)    |
+| `clock.ts`          | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                  |
+| `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)        |
+| `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `MuteButton` (§3); `PlaybackBar` (§4)                  |
+| `timeline-row.tsx`  | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row |
+| `bar-model.ts`      | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)    |
 
 ## 1. Three kinds
 

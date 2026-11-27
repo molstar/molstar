@@ -11,7 +11,8 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, flushFrame, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
-import { MuteButton, PlaybackDeck, StepCard, StepperRow, TimelineRow } from '../playback.js';
+import { MuteButton, PlaybackDeck, StepCard, StepperRow } from '../playback.js';
+import { TimelineRow } from '../timeline-row.js';
 import { Stepper } from '../stepper-model.js';
 import { Durationless, Timeline, type TimelineModel } from '../timeline-model.js';
 

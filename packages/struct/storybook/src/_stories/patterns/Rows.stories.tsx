@@ -14,7 +14,7 @@ import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { TimelineRow } from '@molstar/ui/components/playback/playback';
+import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
 import { Timeline } from '@molstar/ui/components/playback/timeline-model';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ColorTile } from '@molstar/ui/components/swatches/swatches';
