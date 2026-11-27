@@ -38,6 +38,7 @@ export function standInExtension(log: StandInLog): StructExtension {
     id: 'stand',
     title: 'Stand-in',
     commands: () => [ping as unknown as StructCommand],
+    sequenceTracks: [{ id: 'stand.track', label: 'Stand-in track', layer: () => ({ type: 'ruler' }) }],
     labels: [{ id: 'ext:stand.line', priority: 1, line: () => ({ format: 'text', text: 'Stand-in line' }) }],
     menu: {
       prefixes: () => [

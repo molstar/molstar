@@ -21,6 +21,7 @@ import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
 import { DescribedComplex } from '../describe.js';
 import { Sequence } from '../index.js';
+import type { StructFeature } from '../../../spec.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 
@@ -30,8 +31,24 @@ afterEach(async () => {
   p = undefined;
 });
 
-async function make() {
-  p = (await testStructPlugin({ features: [Selection, Focus, Hover, Sequence] })) as StructPluginInternals;
+/** An extension's tracks (plugin › Sequence › Tracks): one drawing a ruler, one that throws. */
+const Tracks: StructFeature = {
+  id: 'tracks-test',
+  title: 'Tracks test',
+  sequenceTracks: [
+    { id: 'tracks_test.ruler', label: 'Test ruler', layer: () => ({ type: 'ruler' }) },
+    {
+      id: 'tracks_test.broken',
+      label: 'Broken',
+      layer: () => {
+        throw new Error('no data');
+      },
+    },
+  ],
+};
+
+async function make(extra: StructFeature[] = []) {
+  p = (await testStructPlugin({ features: [Selection, Focus, Hover, Sequence, ...extra] })) as StructPluginInternals;
   const bytes = new Uint8Array(readFileSync(new URL('1tup.bcif', Examples)));
   const r = await p.commands.run('data.load-files', { files: [{ name: '1tup.bcif', bytes }] });
   if (!r.ok) throw new Error(r.message);
@@ -107,6 +124,25 @@ describe('the band: chains, tracks, colors (the document)', () => {
     expect(nodes(q, 'track').map((n) => n.id)).toEqual(['letters', 'ruler']);
     const r = await q.commands.run('sequence.add-track', { track: 'secondary' });
     expect(r).toMatchObject({ ok: false, code: 'invalid' });
+  });
+
+  it("an extension's tracks after the built-ins: one drawn, one that throws left out with one warning, the band kept (EC-123)", async () => {
+    const { q } = await make([Tracks]);
+    expect(q.models.sequence.tracks.map((t) => t.id)).toEqual([
+      'ruler',
+      'letters',
+      'tracks_test.ruler',
+      'tracks_test.broken',
+    ]);
+    await ok(q.commands.run('sequence.add-track', { track: 'tracks_test.ruler' }));
+    expect(nodes(q, 'track').map((n) => n.id)).toEqual(['letters', 'tracks_test.ruler']);
+    expect(nodes(q, 'layer').find((n) => n.id === 'tracks_test.ruler')?.params).toMatchObject({ type: 'ruler' });
+    await ok(q.commands.run('sequence.add-track', { track: 'tracks_test.broken' }));
+    await ok(q.commands.run('sequence.remove-track', { track: 'letters' }));
+    expect(nodes(q, 'track').map((n) => n.id)).toEqual(['tracks_test.ruler']);
+    const warned = q.log.issues.value.filter((i) => i.code === 'struct.sequence.track-failed');
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toMatchObject({ severity: 'warning', source: 'tracks_test.broken' });
   });
 
   it("set-colors: the letters' scheme; default takes it back", async () => {

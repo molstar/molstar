@@ -467,6 +467,7 @@ export async function createStructPlugin(
         keyInput: (key, modifiers, scope) => input.keyInput(key, modifiers, scope),
       },
       labels: eager.flatMap((p) => p.labels ?? []),
+      sequenceTracks: eager.flatMap((p) => p.sequenceTracks ?? []),
       tools: eager.flatMap((p) => p.tools ?? []),
       engineData: host.bridge.data,
       views: host.views.views,

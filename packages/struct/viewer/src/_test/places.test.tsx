@@ -36,6 +36,7 @@ import { toolbarGroups } from '../stage.js';
 import { loadExportPanel } from '../views/export/export-view.js';
 import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { SceneTreeModel } from '../views/scene/scene-tree.js';
+import { sequenceMenu } from '../views/sequence/sequence-menu.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
@@ -273,6 +274,20 @@ describe('the scene places and the editors', () => {
     expect(draw('color-theme:bad')).toBeNull();
     plugin.models.log.flush();
     expect(plugin.models.log.entries.value.filter((e) => e.source === 'bad.editor')).toHaveLength(1);
+  });
+});
+
+describe('the sequence track', () => {
+  it("the stand-in's track in the Sequence row's Add track and the inspector's list; added, it is drawn", async () => {
+    const m = await mount();
+    const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    const add = sequenceMenu(plugin, m.viewer.run, structure).find((i) => i.id === 'add-track')!;
+    const item = add.items!.find((i) => i.id === 'track:stand.track')!;
+    expect(item.label).toBe('Stand-in track');
+    item.run();
+    await m.viewer.settle();
+    expect(plugin.models.sequence.band(structure).tracks).toContain('stand.track');
+    await m.viewer.run('sequence.remove-track', { structure, track: 'stand.track' });
   });
 });
 

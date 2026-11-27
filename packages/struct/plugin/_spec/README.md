@@ -1040,6 +1040,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.svs.invalid`                     | failed    | Not a SeqViewSpec: {message}                                            | `data.load-svs` of data neither a SeqViewSpec tree nor a readable `.seqx` archive (F-LOAD-8)                                      |
 | `struct.svs.issue`                       | issue     | {code}: {message}                                                       | a loaded SeqViewSpec's own issue, Seq\*'s code in the message: an issue of the load (F-LOAD-8)                                    |
 | `struct.sequence.unlinked`               | issue     | No loaded structure matches {names}: linked when one loads              | a SeqViewSpec whose complexes match no loaded structure by entry id and chains (EC-59)                                            |
+| `struct.sequence.track-failed`           | issue     | The track "{track}" is left out: {message}                              | an extension's sequence track whose layer threw, or a band naming a track no part provides (a warning; EC-123)                    |
 | `struct.sequence.edit-refused`           | failed    | The sequence edit was not made: {message}                               | a Seq\* edit refused by Seq\* (its step restored) or by the runner (the history busy)                                             |
 | `struct.trajectory.no-frame`             | failed    | {label} has no frame {frame}                                            | `trajectory.set-frame` past the frames                                                                                            |
 | `struct.trajectory.no-frames`            | failed    | {label} has no frames to play                                           | `trajectory.play` of a structure with one frame (EC-110)                                                                          |
@@ -2405,10 +2406,17 @@ and SeqViewSpec loading work with no UI (a host, a test).
   never a change of the spec. Why: the spec is the document (the `sequences` level); a view's run must not move it.
   `sequence.follow { on }` is `behavior.set-enabled` of `sequence.behavior.follow`. The scheme's name is not checked
   (Seq\*'s registry is not in the headless entry): an unknown one is drawn as Seq\* draws it.
-- **Not built**: secondary structure and extensions' tracks (F-SEQ-4), track order and visibility apart from removal,
-  ensembles (`config.sequence.ensemble`), `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under
-  `sequence.*`, ligands and branched units in the description, the `sequences` session level's save and open (the
-  `sequence-bands` level is saved and opened, with `sequences`: the bands of the structures loaded).
+- **Tracks** (`sequenceTracks` on a feature or an eager extension, read once at creation, as `labels`; `bandTracks`):
+  the band can show the built-ins (`ruler`, `letters`), then each composed part's tracks in the composed order
+  (`plugin.models.sequence.tracks`: id and label; `sequence.add-track` and `set-tracks` accept them). A track's id is a
+  Seq\* id (`<owner>_<name>` or `<owner>.<name>`: letters, digits, `_`, `.`, `+`, `-`); its `layer({ structure })` is
+  the Seq\* layer it draws, asked once a description. One that throws, or a track in a band no part provides (a session
+  from another composition), is left out and said once a track (`struct.sequence.track-failed`, a warning; EC-123); the
+  band and its other tracks are kept.
+- **Not built**: secondary structure (F-SEQ-4), track order and visibility apart from removal, ensembles
+  (`config.sequence.ensemble`), `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`,
+  ligands and branched units in the description, the `sequences` session level's save and open (the `sequence-bands`
+  level is saved and opened, with `sequences`: the bands of the structures loaded).
 
 ## Volumes
 

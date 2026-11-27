@@ -1009,6 +1009,11 @@ export const DataCodes = {
     message: 'No loaded structure matches {names}: linked when one loads',
     when: 'a SeqViewSpec whose complexes match no loaded structure by entry id and chains (EC-59)',
   },
+  'struct.sequence.track-failed': {
+    class: 'issue',
+    message: 'The track "{track}" is left out: {message}',
+    when: 'an extension’s sequence track whose layer threw, or a band naming a track no part provides (a warning; EC-123)',
+  },
   'struct.sequence.edit-refused': {
     class: 'failed',
     message: 'The sequence edit was not made: {message}',

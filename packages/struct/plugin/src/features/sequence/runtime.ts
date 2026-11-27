@@ -64,7 +64,9 @@ import {
   lociOfTarget,
   rebindLinkTable,
   targetOfLoci,
+  type TrackLayers,
 } from './describe.js';
+import { bandTracks } from './band.js';
 import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequenceState } from './index.js';
 
 const decoder = new TextDecoder();
@@ -306,6 +308,37 @@ export class SequenceRuntime {
 
   // ---- what the band shows ----
 
+  /**
+   * The extensions' tracks for a structure (plugin › Sequence › Tracks): a provider that throws, or a track nobody
+   * provides, is left out, said once a track (`struct.sequence.track-failed`, a warning; EC-123); the band kept.
+   */
+  #trackLayers(ref: Ref): TrackLayers {
+    const providers = new Map(bandTracks(this.#ctx).flatMap((t) => (t.provider ? [[t.id, t.provider] as const] : [])));
+    return {
+      layer: (track) => {
+        const p = providers.get(track);
+        try {
+          if (!p) throw new Error('no part provides it');
+          return { ...p.layer({ structure: ref }) };
+        } catch (e) {
+          if (!this.#trackFailed.has(track)) {
+            this.#trackFailed.add(track);
+            const code = 'struct.sequence.track-failed';
+            this.#ctx.report({
+              code,
+              severity: 'warning',
+              message: codeMessage(code, { track, message: e instanceof Error ? e.message : String(e) }),
+              source: track,
+            });
+          }
+          return undefined;
+        }
+      },
+    };
+  }
+
+  readonly #trackFailed = new Set<string>();
+
   /** `sequence.show`: a structure described to Seq* and linked, or nothing. */
   async show(ref: Ref | undefined) {
     if (!ref) return this.clear();
@@ -315,7 +348,10 @@ export class SequenceRuntime {
     this.#unlink();
     this.#setDocument(NoDocument);
     await this.#quietly(() =>
-      this.viewer.load(describeStructure(structure, name, this.#state.bands.value.get(ref)), this.#viewOptions()),
+      this.viewer.load(
+        describeStructure(structure, name, this.#state.bands.value.get(ref), this.#trackLayers(ref)),
+        this.#viewOptions(),
+      ),
     );
     this.#state.source.set('structure');
     this.#state.structure.set(ref);

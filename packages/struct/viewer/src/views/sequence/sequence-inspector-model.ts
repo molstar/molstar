@@ -13,7 +13,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SequenceBand, SequenceChain, SequenceStyle, StructSequenceModel } from '@molstar/struct-plugin/default';
-import { followsState, sequenceFacts, TrackLabels, TrackOrder } from './sequence-menu.js';
+import { bandTrackList, followsState, sequenceFacts } from './sequence-menu.js';
 
 export interface SequenceInspectorHost {
   readonly plugin: StructPlugin;
@@ -88,7 +88,7 @@ export class SequenceInspectorModel {
       return chains.filter((c) => c.id.toLowerCase().includes(t) || c.auth.toLowerCase().includes(t));
     });
     this.tracks = derive(this.band, (b) =>
-      TrackOrder.map((id) => ({ id, label: TrackLabels[id] ?? id, shown: b.tracks.includes(id) })),
+      bandTrackList(seq).map(({ id, label }) => ({ id, label, shown: b.tracks.includes(id) })),
     );
     this.hidden = derive(this.tracks, (t) => t.filter((r) => !r.shown).length);
   }

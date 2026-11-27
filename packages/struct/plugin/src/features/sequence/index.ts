@@ -29,6 +29,7 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { SequenceRuntime } from './runtime.js';
 import {
   bandCommands,
+  bandTracks,
   DefaultBand,
   polymerChainList,
   SequenceGroup,
@@ -81,6 +82,8 @@ export interface StructSequenceModel {
   readonly style: ReadonlyState<SequenceStyle>;
   /** Whether the band's legend shows (`sequence.set-legend`): the view's, never saved. */
   readonly legend: ReadonlyState<boolean>;
+  /** The tracks the band can show, in order: the built-ins, then the composed parts' (plugin › Sequence › Tracks). */
+  readonly tracks: readonly { readonly id: string; readonly label: string }[];
 }
 
 declare module '../../commands/types.js' {
@@ -226,6 +229,9 @@ class SequenceModel implements StructSequenceModel {
   readonly bands = this.state.bands.asReadonly;
   readonly style = this.state.style;
   readonly legend = new State(true);
+  get tracks(): readonly { readonly id: string; readonly label: string }[] {
+    return bandTracks(this.#ctx).map(({ id, label }) => ({ id, label }));
+  }
   /** The `sequence-bands` level's revision: raised by every band change. */
   bandsRevision = 0;
   readonly source = this.state.source.asReadonly;

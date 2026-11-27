@@ -12,18 +12,20 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
-import { BandTracks, type SequenceStyle, type StructSequenceModel } from '@molstar/struct-plugin/default';
+import type { SequenceStyle, StructSequenceModel } from '@molstar/struct-plugin/default';
 
 /** Runs a command as the person's. */
 export type SequenceRun = (id: string, args?: object) => Promise<StructResult>;
 
 export const FollowBehavior = 'sequence.behavior.follow';
 
-/** The tracks the band can show, in the composition's order (the built-ins; extensions' after them by order). */
-export const TrackOrder: readonly string[] = Object.keys(BandTracks);
-
-/** A track's name in the inspector. */
-export const TrackLabels: Readonly<Record<string, string>> = { ruler: 'Ruler', letters: 'Letters' };
+/**
+ * The tracks the band can show, in the composition's order (the built-ins, then the extensions': plugin › Sequence ›
+ * Tracks), each with its name (viewer › Places, Sequence track).
+ */
+export function bandTrackList(seq: StructSequenceModel): readonly { readonly id: string; readonly label: string }[] {
+  return seq.tracks;
+}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -89,7 +91,7 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
   const seq = plugin.models.sequence;
   const band = seq.band(structure);
   const run = (id: string, args: object) => () => void run_(id, args);
-  const hidden = TrackOrder.filter((t) => !band.tracks.includes(t));
+  const hidden = bandTrackList(seq).filter((t) => !band.tracks.includes(t.id));
   const style = seq.style.value;
   const colors = band.colors?.theme ?? 'default';
   const chains = band.chains;
@@ -101,9 +103,9 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
       run: () => {},
       ...(hidden.length ? {} : { disabled: 'Every track shows' }),
       items: hidden.map((t) => ({
-        id: `track:${t}`,
-        label: TrackLabels[t] ?? t,
-        run: run('sequence.add-track', { structure, track: t }),
+        id: `track:${t.id}`,
+        label: t.label,
+        run: run('sequence.add-track', { structure, track: t.id }),
       })),
     },
     {

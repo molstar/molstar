@@ -16,7 +16,7 @@ import type { StructCommand } from '../../commands/types.js';
 import { optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
-import type { StructFeatureContext } from '../../spec.js';
+import type { SequenceTrackProvider, StructFeatureContext } from '../../spec.js';
 /** The command menu's group of the band's commands. */
 export const SequenceGroup = { id: 'sequence', title: 'Sequence', icon: 'sequence' } as const;
 
@@ -62,7 +62,21 @@ export interface BandHost {
 }
 
 const Styles: readonly SequenceStyle[] = ['none', 'text', 'tracks'];
-const trackNames = Object.keys(BandTracks);
+/** The band's built-in tracks' words. */
+const BuiltInTrackLabels: Readonly<Record<BandTrack, string>> = { ruler: 'Ruler', letters: 'Letters' };
+
+/**
+ * The tracks the band can show (plugin › Sequence › Tracks): the built-ins, then each composed part's
+ * `sequenceTracks` (eager extensions' too) in the composed order (a provider's `layer` absent for a built-in).
+ */
+export function bandTracks(
+  ctx: Pick<StructFeatureContext, 'sequenceTracks'>,
+): readonly { readonly id: string; readonly label: string; readonly provider?: SequenceTrackProvider }[] {
+  return [
+    ...(Object.keys(BandTracks) as BandTrack[]).map((id) => ({ id, label: BuiltInTrackLabels[id] })),
+    ...(ctx.sequenceTracks ?? []).map((t) => ({ id: t.id, label: t.label, provider: t })),
+  ];
+}
 
 /** A polymer chain the band can show (`sequence.set-chains`' ids), with what a checklist names it by. */
 export interface SequenceChain {
@@ -111,6 +125,7 @@ function polymerChains(ctx: StructFeatureContext, ref: Ref): Set<string> {
 }
 
 export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): StructCommand[] {
+  const trackNames = bandTracks(ctx).map((t) => t.id);
   /** The structure a band command acts on: the one named, else the one the band shows. */
   const structureOf = (structure: Ref | undefined): Ref => {
     const ref = structure ?? host().structure.value;
