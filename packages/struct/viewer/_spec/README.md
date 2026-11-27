@@ -838,9 +838,11 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   params and run as `params` (the picked tile read back from them, `tileKey`). The theme's own params stay in the
   Options fold (v5's every param).
 - **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen (Color by's tiles, the Scene
-  inspector's Color row) the chosen theme's description, then its legend (ui's Legend, folding to its title; the fold is
-  `legendFold`, one per theme and plugin, shared with the corner), then "Show on canvas" or "Hide on canvas"
-  (`view.legends`). Uniform has no legend. The Selection panel's color takes a color, not a theme: no help there.
+  inspector's Color row) the chosen theme's description, then its legend over what is drawn (the plugin's one source,
+  `ThemeInfo.legend`: the inspector's over its representation, Color by's over the structure; plugin › Themes ›
+  Legends), as ui's Legend, folding to its title (the fold is `legendFold`, one per theme and plugin, shared with the
+  corner), then "Show on canvas" or "Hide on canvas" (`view.legends`). Uniform has no legend. The Selection panel's
+  color takes a color, not a theme: no help there.
 - **The palette** (`representation.set-palette`'s own form): Default, Standard (each theme's own: painted as the chain
   theme's list), Colorblind safe, painted from their colors, and Custom: colors typed as text (`#rrggbb`, `rgb()`, a CSS
   name, by commas or spaces), set as a list.
@@ -848,12 +850,12 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   representations are colored by (`lookMenu.legends`; uniform none), in the stage's top-right column, under the hover
   label's `top-right` place (stacked, never overlapping; a floating stage pane opens in another corner while they show,
   `layout.ts` `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
-  each table at most 12 items then "… n more", a gradient a ramp; `viewerSpec.legends.show` is the default and the
-  person's `view.legends` (the command menu's View group, the canvas menu's Hide legends) is kept over it in the
-  settings' `layout.legends`. A legend folds to its title (the ui Legend's own: its title a button), the fold kept per
-  theme for the plugin's life (`legendFold`, shared with the theme help; never saved), so a theme applied again stays
-  folded. The list is compared by value: the engine's data changing without the colors draws nothing again. Only a
-  legend's title there takes the pointer.
+  each table at most 12 items then "… n more", a gradient a ramp, one with no entries never drawn;
+  `viewerSpec.legends.show` is the default and the person's `view.legends` (the command menu's View group, the canvas
+  menu's Hide legends) is kept over it in the settings' `layout.legends`. A legend folds to its title (the ui Legend's
+  own: its title a button), the fold kept per theme for the plugin's life (`legendFold`, shared with the theme help;
+  never saved), so a theme applied again stays folded. The list is compared by value: the engine's data changing without
+  the colors draws nothing again. Only a legend's title there takes the pointer.
 
 ### Canvas settings
 

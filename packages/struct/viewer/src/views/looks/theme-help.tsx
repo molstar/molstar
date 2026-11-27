@@ -29,16 +29,21 @@ export interface ThemeHelpView {
   readonly legend?: { items: LegendItem[]; ramps: LegendRamp[] };
 }
 
-/** The help of a theme on a structure, with its params; none for an unknown theme or no structure. */
+/**
+ * The help of a theme on a structure, with its params; none for an unknown theme or no structure. Its legend is the
+ * plugin's one source (`ThemeInfo.legend`, plugin › Themes › Legends): over what `drawn` draws (a representation), else
+ * the structure; never the theme's whole table.
+ */
 export function themeHelp(
   plugin: LooksPlugin,
   theme: string | undefined,
   structure: Ref | undefined,
   params?: object,
+  drawn?: readonly Ref[],
 ): ThemeHelpView | undefined {
   const info = theme ? plugin.models.themes?.catalog.value.find((t) => t.name === theme) : undefined;
   if (!info || structure === undefined) return undefined;
-  const target = { structures: [structure] };
+  const target = { structures: [structure], ...(drawn ? { drawn } : {}) };
   const description = info.description(target, params);
   // one color has no legend worth showing (the corner's rule too)
   const legend = info.name === 'uniform' ? undefined : info.legend(target, params);

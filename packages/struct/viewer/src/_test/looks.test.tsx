@@ -35,6 +35,7 @@ import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { legendFold, ThemeHelp, themeHelp } from '../views/looks/theme-help.js';
 import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { hemeCif } from '@molstar/struct-plugin/testing';
 
 // The looks (viewer › Looks): the canvas settings card against v5's canvas params, the theme picker's painted tiles
 // (v5's theme list), the palette, the legends over the canvas, the menu's scope for the Preset and Styles rows.
@@ -598,5 +599,74 @@ describe('Preset and Styles act on the menu’s target', () => {
     flush();
     expect(host.querySelector('[data-struct-preview-chip]')).toBeNull();
     dispose();
+  });
+});
+
+describe('legends list only what is drawn, the inspector and the canvas alike (plugin › Themes › Legends)', () => {
+  /** The labels a theme's legend lists over the canvas, and in the inspector's help of each representation by it. */
+  const listed = (theme: string) => {
+    const legend = plugin.models.lookMenu.legends.value.find((l) => l.theme === theme);
+    const corner = cornerLegends(plugin)!.value.find((l) => l.theme === theme);
+    const helps = (legend?.representations ?? []).map((r) =>
+      themeHelp(plugin, theme, plugin.models.scene.structureOf(r), undefined, [r])?.legend?.items.map((i) => i.label),
+    );
+    return { canvas: corner?.items.map((i) => i.label), helps };
+  };
+  /** One fixture loaded alone, its polymer colored by `theme` (the rest uniform). */
+  const polymerBy = async (cif: string, theme: string) => {
+    await plugin.commands.run('session.clear', { confirm: true });
+    const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    await plugin.settle();
+    for (const [target, t] of [
+      ['all', 'uniform'],
+      ['polymer', theme],
+    ]) {
+      const c = await plugin.commands.run('representation.color-by', { target, theme: t });
+      if (!c.ok) throw new Error(c.message);
+    }
+    await plugin.settle();
+  };
+
+  afterAll(async () => {
+    await plugin.commands.run('session.clear', { confirm: true });
+    await load1cbs(plugin);
+  });
+
+  it('1CBS and 1TQN by Element Symbol: the elements drawn, never the periodic table', async () => {
+    await plugin.commands.run('view.legends', { show: true });
+    await polymerBy(
+      readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8'),
+      'element-symbol',
+    );
+    expect(listed('element-symbol')).toEqual({ canvas: ['C', 'N', 'O', 'S'], helps: [['C', 'N', 'O', 'S']] });
+    await polymerBy(hemeCif(), 'element-symbol');
+    expect(listed('element-symbol')).toEqual({ canvas: ['C', 'N', 'O', 'S'], helps: [['C', 'N', 'O', 'S']] });
+    // everything by element: the heme's iron too, and never an element that is not there
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    await plugin.settle();
+    expect(listed('element-symbol').canvas).toEqual(['C', 'N', 'O', 'S', 'FE']);
+    const help = themeHelp(plugin, 'element-symbol', plugin.models.scene.current.value[0]);
+    expect(help?.legend?.items.map((i) => i.label)).toEqual(['C', 'N', 'O', 'S', 'FE']);
+  });
+
+  it('1CBS and 1TQN by Chain Id: the chains drawn; a legend with no entries never drawn', async () => {
+    await polymerBy(
+      readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8'),
+      'chain-id',
+    );
+    expect(listed('chain-id')).toEqual({ canvas: ['A'], helps: [['A']] });
+    await polymerBy(hemeCif(), 'chain-id');
+    // the polymer's chain alone: the heme's and the water's chain (B) are not drawn by it
+    expect(listed('chain-id')).toEqual({ canvas: ['A'], helps: [['A']] });
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'chain-id' });
+    await plugin.settle();
+    expect(listed('chain-id').canvas).toEqual(['A', 'B']);
+    // nothing drawn by it (hidden): no card, no help's legend
+    const repr = plugin.models.lookMenu.legends.value[0].representations;
+    for (const r of repr) await plugin.commands.run('representation.set-visibility', { ref: r, visible: false });
+    await plugin.settle();
+    expect(cornerLegends(plugin)!.value).toEqual([]);
   });
 });

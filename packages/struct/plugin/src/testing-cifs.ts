@@ -65,3 +65,44 @@ export function entitiesCif(o: { glycanCopy?: boolean } = {}): string {
   });
   return `${lines.join('\n')}\n`;
 }
+
+/**
+ * 1TQN's elements in a few atoms (plugin › Testing): a methionine of chain A (N, C, O, S: author chain A), the heme's
+ * iron and a carbon (label chain B, author A), a water (label C, author B). By element: C, N, O, S, FE; by author chain:
+ * A, B; the polymer alone: A.
+ */
+export function hemeCif(): string {
+  // element, atom, comp, label_asym, entity, label_seq, auth_asym, auth_seq
+  const atoms: [string, string, string, string, number, string, string, number][] = [
+    ['N', 'N', 'MET', 'A', 1, '1', 'A', 23],
+    ['C', 'CA', 'MET', 'A', 1, '1', 'A', 23],
+    ['C', 'C', 'MET', 'A', 1, '1', 'A', 23],
+    ['O', 'O', 'MET', 'A', 1, '1', 'A', 23],
+    ['S', 'SD', 'MET', 'A', 1, '1', 'A', 23],
+    ['FE', 'FE', 'HEM', 'B', 2, '.', 'A', 508],
+    ['C', 'CHA', 'HEM', 'B', 2, '.', 'A', 508],
+    ['O', 'O', 'HOH', 'C', 3, '.', 'B', 601],
+  ];
+  const lines = [
+    'data_HEME',
+    '_entry.id HEME',
+    'loop_',
+    '_entity.id',
+    '_entity.type',
+    '_entity.pdbx_description',
+    "1 polymer 'Cytochrome P450 3A4'",
+    "2 non-polymer 'PROTOPORPHYRIN IX CONTAINING FE'",
+    '3 water water',
+    'loop_',
+    ...['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_comp_id', 'label_asym_id', 'label_entity_id']
+      .concat(['label_seq_id', 'Cartn_x', 'Cartn_y', 'Cartn_z', 'auth_asym_id', 'auth_seq_id', 'pdbx_PDB_model_num'])
+      .map((c) => `_atom_site.${c}`),
+  ];
+  atoms.forEach(([element, atom, comp, asym, entity, seq, auth, authSeq], i) => {
+    const group = entity === 1 ? 'ATOM' : 'HETATM';
+    lines.push(
+      `${group} ${i + 1} ${element} ${atom} ${comp} ${asym} ${entity} ${seq} ${(i * 1.5).toFixed(1)} 0.0 0.0 ${auth} ${authSeq} 1`,
+    );
+  });
+  return `${lines.join('\n')}\n`;
+}

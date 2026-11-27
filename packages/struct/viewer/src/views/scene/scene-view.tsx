@@ -417,7 +417,13 @@ function NodeView(props: {
       )
     : undefined;
   const help = derive([i.theme, themeParams ?? i.theme], (t, p) =>
-    themeHelp(ctx.plugin, t, scene.structureOf(n0.id), typeof p === 'object' ? p : undefined),
+    themeHelp(
+      ctx.plugin,
+      t,
+      scene.structureOf(n0.id),
+      typeof p === 'object' ? p : undefined,
+      n0.kind === 'representation' ? [n0.id] : undefined,
+    ),
   );
   const sectionCtx: ShellViewContext = Object.assign(Object.create(ctx) as ShellViewContext, { subject: node });
   const header = (

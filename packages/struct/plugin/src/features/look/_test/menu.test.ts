@@ -22,6 +22,7 @@ import type { PreviewCanvas } from '../preview.js';
 import { previewPort } from '../preview-port.js';
 import { PresetLooks, thumbnailOf } from '../thumbnails.js';
 import { uncertaintyEntries, uncertaintyRange } from '../wiggle.js';
+import { hemeCif } from '../../../testing-cifs.js';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 
 // The look's menu (plugin › Presets › Menu): the Preset group's rows with pictures, their hover preview, the mode as
@@ -330,11 +331,10 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     expect(element.structures).toEqual([one.structure]);
     // what is drawn by it, not the periodic table: the ligand's and the waters' elements
     expect(element.legend.items.map((i) => i.label)).toEqual(['C', 'O']);
-    // the theme's own legend (its params) keeps the full table
-    const full = p.models.themes.catalog.value
-      .find((t) => t.name === 'element-symbol')!
-      .legend({ structures: [one.structure] });
-    expect(full!.items.length).toBeGreaterThan(100);
+    // the theme's own legend is over what is drawn too (one source): the structure's elements, never the periodic table
+    const info = p.models.themes.catalog.value.find((t) => t.name === 'element-symbol')!;
+    expect(info.legend({ structures: [one.structure] })!.items.map((i) => i.label)).toEqual(['C', 'N', 'O', 'S']);
+    expect(info.legend({ structures: [one.structure], drawn: element.representations })).toEqual(element.legend);
     // everything by element: exactly 1CBS's elements, the common ones first
     await p.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
     expect(legends()[0].legend.items.map((i) => i.label)).toEqual(['C', 'N', 'O', 'S']);
@@ -343,6 +343,35 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     await p.run('representation.color-by', { target: 'all', theme: 'chain-id' });
     expect(legends().map((l) => l.theme)).toEqual(['chain-id']);
     expect(legends()[0].label).toBe('Chain Id');
+    expect(legends()[0].legend.items.map((i) => i.label)).toEqual(['A']);
+  });
+
+  it('1TQN: by element C N O S FE, by chain A and B; the polymer alone A; the theme help and the corner alike', async () => {
+    await clearScene(p.engine);
+    const tqn = await load1cbs(p.engine, '1tqn', hemeCif());
+    await p.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    const legends = () => p.models.lookMenu.legends.value;
+    const labels = (theme: string) => legends().find((l) => l.theme === theme)?.legend.items.map((i) => i.label);
+    const info = (theme: string) => p.models.themes.catalog.value.find((t) => t.name === theme)!;
+    await p.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    expect(labels('element-symbol')).toEqual(['C', 'N', 'O', 'S', 'FE']);
+    expect(info('element-symbol').legend({ structures: [tqn.structure] })!.items.map((i) => i.label)).toEqual([
+      'C',
+      'N',
+      'O',
+      'S',
+      'FE',
+    ]);
+    await p.run('representation.color-by', { target: 'all', theme: 'chain-id' });
+    expect(labels('chain-id')).toEqual(['A', 'B']);
+    // the polymer alone by chain: its chain only, the corner and the theme over its representation alike
+    await p.run('representation.color-by', { target: 'all', theme: 'uniform' });
+    await p.run('representation.color-by', { target: 'polymer', theme: 'chain-id' });
+    const chain = legends().find((l) => l.theme === 'chain-id')!;
+    expect(chain.legend.items.map((i) => i.label)).toEqual(['A']);
+    expect(info('chain-id').legend({ structures: [tqn.structure], drawn: chain.representations })).toEqual(
+      chain.legend,
+    );
   });
 });
 

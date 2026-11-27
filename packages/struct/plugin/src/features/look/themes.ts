@@ -24,6 +24,7 @@ import type { StructSceneModel } from '../../models/scene.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { Target } from '../component/target.js';
+import { cutsToDrawn, drawnLegend } from './drawn.js';
 import { LazyThemes, type LookRegistry } from './lazy.js';
 import { readColor, structuresOf } from './targets.js';
 
@@ -31,6 +32,11 @@ import { readColor, structuresOf } from './targets.js';
 export interface ThemeTarget {
   readonly structures: readonly Ref[];
   readonly target?: Target;
+  /**
+   * The scene nodes whose data is drawn (representations, components): a legend lists what they draw (plugin › Themes ›
+   * Legends); none, what the structures hold.
+   */
+  readonly drawn?: readonly Ref[];
 }
 
 export interface Legend {
@@ -107,7 +113,10 @@ function legendOf(theme: ColorTheme<PD.Params>): Legend | undefined {
   const l = theme.legend;
   if (!l) return undefined;
   if (l.kind === 'table-legend') {
-    return { kind: 'categorical', items: l.table.map(([label, color]) => ({ label, color })) };
+    return {
+      kind: 'categorical',
+      items: l.table.filter(Boolean).map(([label, color]) => ({ label, color })),
+    };
   }
   const colors = l.colors.map((c) => (Array.isArray(c) ? c[0] : c));
   return {
@@ -225,10 +234,14 @@ export class StructThemesModel {
       category: provider.category,
       params: (t) => provider.getParams(data(t)),
       applies: (t) => this.appliesNow(this.structuresOf(t), name) === 'all',
+      // over what is drawn (plugin › Themes › Legends): the one source of a legend's entries
       legend: (t, values) => {
         const d = data(t);
         if (!d.structure) return undefined;
-        return legendOf(this.registry.create(name, d, values ?? {}) as ColorTheme<PD.Params>);
+        const theme = this.registry.create(name, d, values ?? {}) as ColorTheme<PD.Params>;
+        const legend = legendOf(theme);
+        if (!legend || !cutsToDrawn(name)) return legend;
+        return drawnLegend(name, legend, theme.props as Record<string, unknown>, this.drawnData(t));
       },
       description: (t, values) => {
         const d = data(t);
@@ -237,6 +250,25 @@ export class StructThemesModel {
       },
       ...(provider.ensureCustomProperties ? { needs: [provider.label] } : {}),
     };
+  }
+
+  /** The data a theme target draws: its drawn nodes' (a representation's source, a component's), else its structures'. */
+  private drawnData(t: ThemeTarget): Structure[] {
+    const out: Structure[] = [];
+    const cells = this.engine.state.data.cells;
+    if (t.drawn) {
+      for (const ref of t.drawn) {
+        const d = cells.get(ref)?.obj?.data as { units?: unknown; sourceData?: { units?: unknown } } | undefined;
+        const s = d?.units ? d : d?.sourceData?.units ? d.sourceData : undefined;
+        if (s) out.push(s as Structure);
+      }
+      return out;
+    }
+    for (const ref of this.structuresOf(t)) {
+      const s = this.scene.structureData(ref);
+      if (s) out.push(s);
+    }
+    return out;
   }
 
   /** The structures a theme target touches: its target's when it names one, else its list. */

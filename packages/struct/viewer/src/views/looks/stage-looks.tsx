@@ -60,7 +60,11 @@ export function cornerLegends(plugin: StructPlugin, spec: StructViewerLegendsSpe
     [looks.legends, legendsShown(plugin, spec)],
     (list, shown) =>
       shown
-        ? list.slice(0, max).map((l) => ({ id: l.id, theme: l.theme, title: l.label, ...legendView(l.legend) }))
+        ? list
+            .map((l) => ({ id: l.id, theme: l.theme, title: l.label, ...legendView(l.legend) }))
+            // a legend with no entries is never drawn (an empty card says nothing)
+            .filter((l) => l.items.length > 0 || l.ramps.length > 0)
+            .slice(0, max)
         : [],
     // the same legends again (the engine's data changed, not the colors): nothing is drawn again
     (a, b) => JSON.stringify(a) === JSON.stringify(b),

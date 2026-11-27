@@ -2909,11 +2909,19 @@ list), `standard` (each theme's own, the earlier Mol\* one), `colorblind` (Okabe
 
 `lookMenu.legends` (the `look-menu` feature's, `features/look/legends.ts`): one legend per color theme and params the
 visible representations are colored by (a node and its scene ancestors shown), in the order first met, with the
-structures it is used on; uniform has none. Computed on read, again after the engine's data changed. Why the plugin's:
-the theme's legend needs its provider and the structure: the plugin gives colors, the view draws. A table by element
-(`element-symbol`) lists the elements drawn by its representations (their components' atoms, once per structure), the
-common ones first (C, N, O, S, P, H), then the table's order; the theme's own legend keeps the full table. Why: a legend
-over the canvas says what is drawn, not the periodic table.
+structures and the representations it is used on; uniform has none, nor a legend with no entries. Computed on read,
+again after the engine's data changed. Why the plugin's: the theme's legend needs its provider and the structure: the
+plugin gives colors, the view draws.
+
+**Only what is drawn, one source** (`features/look/drawn.ts`): `ThemeInfo.legend(target, params)` is a legend's only
+source, read by the corner (`lookMenu.legends`, with `drawn`: its representations) and by every theme help (the
+inspector's, with `drawn`: its representation; Color by's, the structure). `ThemeTarget.drawn` names the nodes whose
+data is drawn (a representation's source structure, a component's); without it, the target's structures. A table by
+element (`element-symbol`) lists the elements of that data (once per structure), the common ones first (C, N, O, S, P,
+H), then the table's order; a table by chain (`chain-id`) its chains, keyed as the theme keys them (`auth` or `label`;
+an entry naming several, a palette wrapped, keeps those drawn); other tables and gradients as the theme gives them. Why
+one source: a cut made where one view aggregated (the corner) was missed by the next view that read the theme (the help
+listed the periodic table again); a legend says what is drawn, never the periodic table.
 
 ### Previews
 
