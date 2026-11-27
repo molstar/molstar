@@ -1807,7 +1807,9 @@ engine's own "clip everything" objects are no cuts.
   its `angle`. Without a canvas (headless) the tool is on and nothing is drawn; a canvas attached later draws them. A
   cut removed (an undo) takes its handles and the clip tool with it (`tool.clear`); a redo leaves the tool off (a tool
   coming back on its own would claim the canvas unasked). Why a tool: the handles claim the canvas's clicks the way
-  every tool does, and the active tool's chip says so.
+  every tool does, and the active tool's chip says so. The handles' body (the cut's translucent walls) and a drag's
+  ghosts are the controller's: they go with the handles. A view ends the tool when its editor hides (the viewer's
+  Clipping section: the handles live with it); the cut stays.
 
 ### Superposition
 

@@ -543,6 +543,114 @@ describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', (
   });
 });
 
+describe('the handles end with the section (F-CLIP-3, viewer › Selection › Clipping)', () => {
+  // a cut through the ligand, active with the section shown: its handles on (the clip tool, `models.clipping.active`)
+  const cutShown = async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+    await settle();
+    const ref = (await plugin.api.clipping.add({ target: 'selection' })).value!.ref;
+    await plugin.api.tool.set({ tool: 'clip', args: { ref } });
+    await settle();
+    await settle();
+    expect(plugin.models.clipping.active.value).toBe(ref);
+    return ref;
+  };
+  const handles = () => plugin.models.clipping.active.value;
+  // the cut stays applied whichever way the handles went
+  const applied = async (ref: string) =>
+    expect((await plugin.api.clipping.list()).value!.map((c) => c.ref)).toContain(ref);
+  afterEach(async () => {
+    await plugin.api.tool.clear();
+    await plugin.api.clipping.clear();
+  });
+
+  it('folded: the handles go, the cut stays; opened again, they come back', async () => {
+    const ref = await cutShown();
+    section('clipping').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle();
+    await settle();
+    expect(handles()).toBeUndefined();
+    expect(plugin.models.tool.value).toBeUndefined();
+    await applied(ref);
+    section('clipping').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle();
+    await settle();
+    expect(handles()).toBe(ref);
+  });
+
+  it('another section opened (one at a time) ends them', async () => {
+    const ref = await cutShown();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'color' });
+    await settle();
+    await settle();
+    expect(handles()).toBeUndefined();
+    await applied(ref);
+  });
+
+  it('another tab ends them; back on Selection they come back', async () => {
+    const ref = await cutShown();
+    await m!.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    await settle();
+    expect(handles()).toBeUndefined();
+    await applied(ref);
+    await m!.viewer.run('view.open', { view: 'selection' });
+    await settle();
+    await settle();
+    expect(handles()).toBe(ref);
+  });
+
+  it('the panel closed (Expand) ends them', async () => {
+    const ref = await cutShown();
+    await m!.viewer.run('view.expand', { on: true });
+    await settle();
+    await settle();
+    expect(handles()).toBeUndefined();
+    await applied(ref);
+    await m!.viewer.run('view.expand', { on: false });
+    await settle();
+  });
+
+  it('another tool, Esc or Done end them for good: shown again, none come back', async () => {
+    for (const end of [
+      () => plugin.api.tool.set({ tool: 'measure' }),
+      () => plugin.api.tool.escape(),
+      () => plugin.api.tool.clear(),
+    ]) {
+      const ref = await cutShown();
+      await end();
+      await settle();
+      expect(plugin.models.tool.value?.id).not.toBe('clip');
+      await applied(ref);
+      await plugin.api.tool.clear();
+      await m!.viewer.run('view.open', { view: 'scene' });
+      await settle();
+      await m!.viewer.run('view.open', { view: 'selection' });
+      await settle();
+      await settle();
+      expect(handles()).toBeUndefined();
+      await plugin.api.clipping.clear();
+      await m!.close();
+      m = undefined;
+    }
+  });
+
+  it('the clip tool turned on while the section is hidden opens it', async () => {
+    await open();
+    const ref = (await plugin.api.clipping.add({ everything: true })).value!.ref;
+    await m!.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    await plugin.api.tool.set({ tool: 'clip', args: { ref } });
+    await settle();
+    await settle();
+    expect(m!.el.querySelector('[data-msui-view="core.tab.selection"]')).not.toBeNull();
+    expect(section('clipping').querySelector('[data-cut]')).not.toBeNull();
+    expect(handles()).toBe(ref);
+  });
+});
+
 describe('the selection bar (F-SEL-10)', () => {
   it('shown while something is selected: its actions run their commands; Clear leaves Restore', async () => {
     await open();

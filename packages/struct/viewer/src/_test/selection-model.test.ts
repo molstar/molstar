@@ -519,6 +519,38 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     c.keepNew.set(false);
   });
 
+  it('F-CLIP-3 Clipping: the handles live while the section is shown; hidden, the cut stays; Esc ends them for good', async () => {
+    const c = model.clipping;
+    const ref = (await plugin.api.clipping.add({ everything: true })).value!.ref;
+    await c.refresh();
+    await c.setShown(true);
+    await c.open(ref, true);
+    expect(plugin.models.clipping.active.value).toBe(ref);
+    // hidden (folded, another tab, the panel closed): the tool ends, the cut stays
+    await c.setShown(false);
+    expect(plugin.models.tool.value).toBeUndefined();
+    expect(plugin.models.clipping.active.value).toBeUndefined();
+    expect((await plugin.api.clipping.list()).value!.map((x) => x.ref)).toEqual([ref]);
+    // shown again: its handles back
+    await c.setShown(true);
+    expect(plugin.models.clipping.active.value).toBe(ref);
+    // Esc while shown is the person's end: hidden and shown again, none come back
+    await plugin.api.tool.escape();
+    await c.setShown(false);
+    await c.setShown(true);
+    expect(plugin.models.tool.value).toBeUndefined();
+    // another tool on while hidden is left alone when shown again
+    await c.open(ref, true);
+    await c.setShown(false);
+    await plugin.api.tool.set({ tool: 'measure' });
+    await c.setShown(true);
+    expect(plugin.models.tool.value?.id).toBe('measure');
+    await plugin.api.tool.clear();
+    await c.setShown(false);
+    await plugin.api.clipping.clear();
+    await c.refresh();
+  });
+
   it('F-CLIP-2 Clipping: a Settings slider dragged is one step; the form holds mid-edit, then follows', async () => {
     const c = model.clipping;
     await c.refresh();

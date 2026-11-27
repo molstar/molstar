@@ -753,19 +753,25 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     through what the selection is drawn as, or with nothing selected through everything drawn: `clipping.add`), Through
     (the types the selection is drawn as, each in or out; none in: "Pick a type to cut") and Keep the selection whole
     for new cuts. One active cut: the clip tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's
-    chip), its editor open; Add and Scene's Clip this… make theirs active, a row's name toggles it. A row: the shape's
-    icon and name ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`), remove (the
-    active one's tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the other side
-    (or the outside), then folds closed at first: Cuts through (`x/N`, the representations it is on first, each
-    `clipping.apply`), Kept whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's
-    up, twist and three sizes, a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle; only
-    the fields changed sent, one update in flight, the form following the cut after), In the scene (while drawn: the
-    drawing's options). A Settings fold under the cuts: Cut by (pixel or instance; its meta "whole copies"), Solid
-    surface, Fade arrow, Ghost and its look while on (`clipping.settings`). A press on a form is a gesture until its
-    release (a slider's drag: one step); a form holds what is being edited (an update in flight, a press held) and
-    reloads from the run's result after. The panel's reads run one at a time, the latest winning; its dispose awaits the
-    one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
-    never closes a gesture).
+    chip), its editor open; Add and Scene's Clip this… make theirs active, a row's name toggles it. **The handles live
+    with the section**: the clip tool is on only while the section is shown (its body's activity: open, its panel
+    showing, its tab on; `ClippingSectionModel.setShown`). Folded, another section opened, another tab, the panel closed
+    or Expand: the tool ends (`tool.clear`), the cut stays; shown again, the cut active before gets its handles back
+    unless another tool is on or the cut is gone. Esc, Done or another tool while shown is the person's end: nothing
+    comes back. The clip tool turned on while the section is hidden (a command) opens it (`view.show-section`). Why:
+    handles left over a canvas whose editor is closed claim its clicks with nothing saying why (the author's report). A
+    row: the shape's icon and name ("Plane 1"), what it cuts (a count past three), drawn in the scene
+    (`clipping.show-cut`), remove (the active one's tool ends first). The editor: the shape strip
+    (`clipping.update { shape }`), cut away the other side (or the outside), then folds closed at first: Cuts through
+    (`x/N`, the representations it is on first, each `clipping.apply`), Kept whole (keep the selection, cut them again),
+    Position and size (a box's and an ellipsoid's up, twist and three sizes, a cylinder's axis, twist, two diameters and
+    height, a cone's axis and half-angle; only the fields changed sent, one update in flight, the form following the cut
+    after), In the scene (while drawn: the drawing's options). A Settings fold under the cuts: Cut by (pixel or
+    instance; its meta "whole copies"), Solid surface, Fade arrow, Ghost and its look while on (`clipping.settings`). A
+    press on a form is a gesture until its release (a slider's drag: one step); a form holds what is being edited (an
+    update in flight, a press held) and reloads from the run's result after. The panel's reads run one at a time, the
+    latest winning; its dispose awaits the one in flight. Its reads are `clipping.list`, `clipping.get-settings`,
+    `clipping.representations` (reads: a refresh never closes a gesture).
   - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
     its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
     moved (`move.list`: the structures, the shapes and volumes loaded on their own, the particle lists; a row each when

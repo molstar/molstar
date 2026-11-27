@@ -281,6 +281,16 @@ export class ClippingSectionModel {
     | undefined
   >(undefined);
 
+  /**
+   * Whether the section is shown (open, its panel showing, its tab on): the view's to say (`setShown`). The handles
+   * show only while it is (viewer › Selection › Clipping, the handles' lifetime).
+   */
+  readonly shown = new State(false);
+  /** The cut whose handles come back when the section is shown again (the clip tool ended by its hiding, not the person). */
+  #kept: Ref | undefined;
+  /** The clip tool being ended by the section's hiding (its end is not the person's). */
+  #hiding = false;
+
   constructor(host: ClippingHost) {
     this.#host = host;
     const tool = host.plugin.models.tool;
@@ -304,7 +314,57 @@ export class ClippingSectionModel {
     this.#settingsBusy = settings.busy;
     this.editor = this.#editor;
     const follow = this.active.subscribe(() => this.#follow());
-    this.#off = () => follow.unsubscribe();
+    const track = this.active.subscribe((ref) => this.#track(ref));
+    this.#off = () => {
+      follow.unsubscribe();
+      track.unsubscribe();
+    };
+  }
+
+  /**
+   * The clip tool on a cut is the section's: on while hidden (a command, Clip this…), the section is opened; ended while
+   * shown (Esc, Done, another tool), it is the person's end and nothing comes back on the next show.
+   */
+  #track(ref: Ref | undefined) {
+    if (this.#disposed) return;
+    if (ref !== undefined) {
+      this.#kept = ref;
+      if (!this.shown.value) void this.#reveal();
+    } else if (this.shown.value && !this.#hiding) this.#kept = undefined;
+  }
+
+  /** The section opened, so the handles shown are its (viewer's `view.show-section`; a host without it shows none). */
+  async #reveal() {
+    if (!this.#host.plugin.commands.get('view.show-section')) return;
+    await this.#run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+  }
+
+  /**
+   * The section shown or hidden (its view's activity: folded, another section, another tab, the panel closed). Hidden,
+   * the clip tool ends and the cut stays; shown again, the cut active before gets its handles back unless another tool
+   * is on or the cut is gone.
+   */
+  async setShown(on: boolean): Promise<void> {
+    if (this.#disposed || this.shown.value === on) return;
+    this.shown.set(on);
+    const tool = this.#host.plugin.models.tool;
+    if (!on) {
+      if (this.active.value === undefined) return;
+      this.#hiding = true;
+      try {
+        await this.#run('tool.clear');
+      } finally {
+        this.#hiding = false;
+      }
+      return;
+    }
+    const ref = this.#kept;
+    if (ref === undefined || tool.value) return;
+    if (!this.cuts.value.some((c) => c.ref === ref)) {
+      this.#kept = undefined;
+      return;
+    }
+    await this.#run('tool.set', { tool: 'clip', args: { ref } });
   }
 
   readonly #off: () => void;

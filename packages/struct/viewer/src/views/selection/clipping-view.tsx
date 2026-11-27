@@ -17,7 +17,7 @@ import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { type Child, For, Show } from '@molstar/ui/dom';
+import { type Child, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
@@ -245,6 +245,10 @@ function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
 
 export function ClippingBody(props: { model: ClippingSectionModel; selected: ReadonlyState<boolean> }) {
   const { model } = props;
+  // the handles live while the body is shown: folded, another section, another tab, the panel closed end them (the
+  // section's activity), the cut staying; shown again, the active cut's come back
+  onActive((active) => void model.setShown(active));
+  onCleanup(() => void model.setShown(false));
   return (
     <>
       <Show when={derive([model.cuts, props.selected], (c, s) => c.length === 0 && !s)}>
