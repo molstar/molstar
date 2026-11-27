@@ -48,7 +48,13 @@ export { Sequence } from './features/sequence/index.js';
 export { Settings } from './features/settings/index.js';
 export { Shape } from './features/shape/index.js';
 export { Snapshots } from './features/snapshots/index.js';
-export { StateTree } from './features/state-tree/index.js';
+export {
+  type StateApplicable,
+  type StateNode,
+  type StateNodeInfo,
+  type StateParams,
+  StateTree,
+} from './features/state-tree/index.js';
 export { Structure } from './features/structure/index.js';
 export { Superposition } from './features/superposition/index.js';
 export {

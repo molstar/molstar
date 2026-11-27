@@ -15,6 +15,7 @@ import type { StructOrigin, StructCommand, StructCommandContext } from '../comma
 import { manualClock } from '../engine/ports.js';
 import { Mvs } from '../features/mvs/index.js';
 import { Snapshots } from '../features/snapshots/index.js';
+import { StateTree } from '../features/state-tree/index.js';
 import { Volume } from '../features/volume/index.js';
 import type { LoadResult } from '../load/types.js';
 import { createStructPlugin, type StructPluginInternals } from '../plugin.js';
@@ -130,7 +131,7 @@ beforeAll(async () => {
   const spec = MinimalStructPluginSpec();
   p = (await createStructPlugin(
     {
-      features: [...spec.features, Snapshots, Mvs, Volume, SweepFeature],
+      features: [...spec.features, Snapshots, Mvs, Volume, StateTree, SweepFeature],
       extensions: [lazySweep('lazy-url'), lazySweep('lazy-person')],
       config: {
         security: {
@@ -229,6 +230,36 @@ describe('every read path and reaction is judged with the origin of the run that
     expect(p.models.scene.resolveStructures().refs.length).toBeGreaterThan(0);
     const past = await zip(mvs(Private), {});
     expect(await judged(Private, () => run('data.load-mvs', { data: past }, 'person'))).toBe('refused');
+  });
+
+  it('a state action (v5’s): only the person, the host and a script run one; what applies and the forms hide them', async () => {
+    const args = { ref: 'root', action: 'Download File', params: { url: Private, format: 'mmcif' } };
+    for (const origin of ['url', 'file', 'link'] as const) {
+      expect(await judged(Private, () => run('state.run-action', args, origin))).toBe('none');
+      // a link runs no commit at all (its safe flag); a URL's and a file's are refused by their origin
+      const r = (await run('state.run-action', args, origin)) as { ok: boolean; detail?: { code: string } };
+      expect(r.ok).toBe(false);
+      expect(r.detail?.code).toBe(origin === 'link' ? 'struct.security.link-refused' : 'struct.data.origin-refused');
+      expect(await run('state.applicable', { parent: 'root' }, origin)).toMatchObject({
+        ok: true,
+        value: { actions: [] },
+      });
+      expect(await run('state.read-params', { ref: 'root', action: 'Download File' }, origin)).toMatchObject({
+        ok: false,
+        detail: { code: 'struct.data.origin-refused' },
+      });
+    }
+    expect(await judged(Private, () => run('state.run-action', args, 'person'))).toBe('read');
+    const offered = await run('state.applicable', { parent: 'root' }, 'script');
+    expect((offered as { value?: { actions: { name: string }[] } }).value!.actions.map((a) => a.name)).toContain(
+      'Download File',
+    );
+  });
+
+  it('a transformer added (state.apply): its read is judged by its run’s origin', async () => {
+    const args = { parent: 'root', transformer: 'ms-plugin.download', params: { url: Private } };
+    expect(await judged(Private, () => run('state.apply', args, 'person'))).toBe('read');
+    expect(await judged(Private, () => run('state.apply', args, 'url'))).toBe('refused');
   });
 
   it('a behavior’s state trigger: the run that changed the state', async () => {

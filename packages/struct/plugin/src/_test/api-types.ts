@@ -704,4 +704,12 @@ export async function eventProbes(plugin: StructPlugin) {
   void plugin.models.stateTree.select('structure > representation:hidden')[0]?.depth;
   // @ts-expect-error: the model is read-only: no `nodes` to assign
   plugin.models.stateTree.nodes = [];
+  // @ts-expect-error: `state.set-collapsed` needs whether it folds
+  await plugin.api.state.setCollapsed({ ref: 'a' });
+  const under = await plugin.api.state.applicable({ parent: 'root' });
+  if (under.ok) void under.value?.actions[0]?.name.length;
+  const form = await plugin.api.state.readParams({ ref: 'a', action: 'Download Structure' });
+  if (form.ok) void form.value?.definition;
+  // @ts-expect-error: a transformer is named by its id, a text
+  await plugin.api.state.readParams({ ref: 'a', transformer: 1 });
 }

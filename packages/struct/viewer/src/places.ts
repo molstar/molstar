@@ -16,6 +16,7 @@ import type {
   RailItemPart,
   RailTabPart,
   SectionPart,
+  PagePart,
   StagePanePart,
   StageTopPart,
   StructViewerSpec,
@@ -26,6 +27,7 @@ export interface ResolvedPlaces {
   readonly tabs: readonly RailTabPart[];
   readonly cards: readonly CardPart[];
   readonly panes: readonly StagePanePart[];
+  readonly pages: readonly PagePart[];
   readonly tops: readonly StageTopPart[];
   readonly toolbar: readonly ToolbarPart[];
   readonly items: readonly RailItemPart[];
@@ -84,6 +86,7 @@ export function resolvePlaces(spec: StructViewerSpec): ResolvedPlaces {
     cards: ordered(of('card'), spec.cards, removed, 'cards'),
     toolbar: ordered(of('canvas-toolbar'), spec.toolbar, removed, 'toolbar'),
     panes: of('stage-pane'),
+    pages: of('page'),
     tops: of('stage-top'),
     items: of('rail-item'),
     sections: places.filter(
@@ -92,6 +95,7 @@ export function resolvePlaces(spec: StructViewerSpec): ResolvedPlaces {
         p.place !== 'card' &&
         p.place !== 'canvas-toolbar' &&
         p.place !== 'stage-pane' &&
+        p.place !== 'page' &&
         p.place !== 'stage-top' &&
         p.place !== 'rail-item',
     ),

@@ -1280,6 +1280,11 @@ export const ToolsCodes = {
     message: 'No transformer "{id}" for this node',
     when: '`state.apply` of a transformer that is not registered or does not apply to the node (the data lists them)',
   },
+  'struct.state.bad-params': {
+    class: 'invalid',
+    message: '"{field}" is not what it takes',
+    when: '`state.apply` or `state.run-action` with params its definition refuses (an unknown key, a wrong type)',
+  },
   'struct.state.no-action': {
     class: 'invalid',
     message: '"{action}" does not apply to "{label}"',

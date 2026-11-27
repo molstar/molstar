@@ -918,6 +918,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.state.failed-cell`               | failed    | "{label}" failed ({reason}): retry it with force, or remove it          | `state.update` of a failed cell, or an update whose values make the cell fail (it keeps its values)                               |
 | `struct.state.no-path`                   | invalid   | "{label}" has no param "{path}"                                         | `state.update` with a `path` that leads to no param                                                                               |
 | `struct.state.no-transformer`            | invalid   | No transformer "{id}" for this node                                     | `state.apply` of a transformer that is not registered or does not apply to the node (the data lists them)                         |
+| `struct.state.bad-params`                | invalid   | "{field}" is not what it takes                                          | `state.apply` or `state.run-action` with params its definition refuses (an unknown key, a wrong type)                             |
 | `struct.state.no-action`                 | invalid   | "{action}" does not apply to "{label}"                                  | `state.run-action` of an action the node does not offer (the data lists those it does)                                            |
 | `struct.structure.no-assembly`           | invalid   | "{label}" has no assembly "{id}"                                        | `structure.set-assembly` of an id the model lacks (`data.assemblies`)                                                             |
 | `struct.structure.no-hierarchy`          | invalid   | No hierarchy preset "{id}"                                              | `structure.apply-hierarchy` with a preset the engine lacks, or a structure without a trajectory                                   |
@@ -1784,12 +1785,13 @@ structures still where a superposition put them; `.remove` puts one (or every) s
 ### State tree
 
 `plugin.models.stateTree` is the engine's whole node tree as rows in tree order (`StateNode`: ref, parent, depth, kind,
-label, transformer, tags, status, error, hidden, collapsed, ghost, children), read on demand and cached by the engine's
-write; `failed` counts failed cells. A selector selects over it: a list by `,`; a space (any ancestor) or `>` (the
-parent, decorators looked through) chain simple selectors; a simple selector is a kind (`structure`, `representation`,
-…, `cell` for plumbing), `*`, `#ref`, `[label|transformer|ref|kind|tag = *= ^= $= value]` (`=` exact, the others
-ignoring case) and `:hidden`, `:visible`, `:failed`, `:decorator`. A malformed one is `struct.state.bad-selector` naming
-where.
+label, description, typeClass, transformer, tags, status, error, hidden, collapsed, ghost, children), read on demand and
+cached by the engine's write (`get(ref)` a map read); `failed` counts failed cells. Why one model and not
+`models.cells`: the selectors and the page read the same rows. A selector selects over it: a list by `,`; a space (any
+ancestor) or `>` (the parent, decorators looked through) chain simple selectors; a simple selector is a kind
+(`structure`, `representation`, …, `cell` for plumbing), `*`, `#ref`,
+`[label|transformer|ref|kind|tag = *= ^= $= value]` (`=` exact, the others ignoring case) and `:hidden`, `:visible`,
+`:failed`, `:decorator`. A malformed one is `struct.state.bad-selector` naming where.
 
 `state.get` reads a node with its params and the actions it offers (or every node); `.update { ref, path?, params }`
 writes at the dotted `path` (the value whole there) or merges into the params, coalescing a slider by `ref` + `path`; a
@@ -1799,7 +1801,24 @@ step, and a retry is nothing the person edited; the message says whether it ran 
 from it are added again with a new version. `.apply`, `.run-action` (by the action's name), `.remove`. A `ref` is a ref
 or a selector that matches one node: none is `struct.state.not-found`, several `struct.state.ambiguous` listing them in
 `data.matches`. `.set-visibility { selector }` acts on every match as one step. `root` is the tree's root where a node
-is applied to.
+is applied to. The fields that name nodes say what they take (`Node`: a ref or a selector of one; `Nodes`: a selector;
+`Parent`: `root` too), so the command menu's forms and a program read the same rule.
+
+What the state tree page reads besides: `state.applicable { parent }` (the actions and the transformers that apply under
+a node or `root`, each `{ id, name, description? }`, by name), `state.read-params { ref, transformer? | action? }` (a
+form's `definition` and `values`: the node's own, or what applying or running under it would take, at their defaults),
+`state.set-collapsed { ref, collapsed }` (the cell's `cell:collapsed`, saved with the session; `view`, no step: a fold
+is not an edit, and a flag write keeps the tree's identity, so the runner's revision does not see it; the conformance
+suite's document leaves it out too). **Actions** are v5's (Download Structure, Download Density, Download File, Open
+Files, Load Trajectory, Custom Model and Structure Properties, the volume streaming's Init and Boxify, Assign Volume
+Colors: `v5-actions.ts`), registered on the engine's state with the lazy part (`parts.ts`: what applies, the forms, the
+lookups of `.apply` and `.run-action`), loaded at the first run that needs it; a failed load is not kept. Why: v5's
+state tree offered them, and they stay usable there. **Origins**: `.run-action` runs for the person, the host and a
+script only (`struct.data.origin-refused`, as `data.run-action`: an action reads around the read policy and
+`config.data`); for other origins `.applicable` lists no actions and `.read-params { action }` is refused.
+`state.apply`'s reads are judged by its run's origin (the engine's assets). **Params**: `.apply`'s and `.run-action`'s
+`params` are checked against the definition (`invalid`, `struct.state.bad-params`: an unknown key, a wrong type) and
+normalized over its defaults.
 
 ## Interaction
 

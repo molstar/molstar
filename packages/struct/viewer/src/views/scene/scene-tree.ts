@@ -31,6 +31,7 @@ import { SceneParticles } from '../particles/scene-particles.js';
 import { nodeMenu } from './scene-menus.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
+export { shareScenePicked } from './scene-picked.js';
 
 /** The groups under a structure, in their order; `frames`: a particle list's frame row (viewer › Particles). */
 export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other' | 'frames';

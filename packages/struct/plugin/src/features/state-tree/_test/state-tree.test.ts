@@ -18,7 +18,7 @@ import {
   sceneFeatures,
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
-import { type StateNode, StateTree } from '../index.js';
+import { type StateNode, StateTree, stateCommands } from '../index.js';
 import { parseSelector, selectNodes } from '../selector.js';
 
 // A transformer that fails while `flaky.fail`: a cell that failed and is retried.
@@ -81,6 +81,15 @@ describe('the state tree model (F-TREE-1)', () => {
     await clearScene(p.engine);
     expect(tree().nodes.length).toBe(0);
   });
+
+  it('a node says its object\u2019s type class and description, read by ref from a map', async () => {
+    expect(tree().get(one.cartoon)).toMatchObject({ typeClass: 'Representation3D' });
+    expect(tree().get(one.data)!.typeClass).toBe('Data');
+    const structure = tree().get(one.structure)!;
+    expect(structure.typeClass).toBe('Object');
+    expect(typeof structure.description).toBe('string');
+    expect(tree().get('nope')).toBeUndefined();
+  });
 });
 
 describe('node selectors (F-TREE-2)', () => {
@@ -117,6 +126,41 @@ describe('node selectors (F-TREE-2)', () => {
         .select('structure > component')
         .map((n) => n.ref),
     ).toEqual([one.polymer]);
+  });
+
+  it('the command fields that name nodes say what they take; a one-node one matching several is ambiguous', async () => {
+    const field = (id: string, name: string) =>
+      (p.command(id)!.params!() as Record<string, { label?: string; description?: string }>)[name];
+    expect(field('state.set-visibility', 'selector')).toMatchObject({ label: 'Nodes' });
+    expect(field('state.set-visibility', 'selector').description).toMatch(/every node it matches/);
+    for (const [id, name] of [
+      ['state.get', 'ref'],
+      ['state.update', 'ref'],
+      ['state.remove', 'ref'],
+      ['state.set-collapsed', 'ref'],
+    ] as const) {
+      expect(field(id, name)).toMatchObject({ label: 'Node' });
+      expect(field(id, name).description).toMatch(/selector of one node/);
+    }
+    for (const [id, name] of [
+      ['state.apply', 'parent'],
+      ['state.applicable', 'parent'],
+      ['state.run-action', 'ref'],
+      ['state.read-params', 'ref'],
+    ] as const)
+      expect(field(id, name).description).toMatch(/`root`/);
+    // every one-node command refuses a selector of several, listing them
+    for (const [id, args] of [
+      ['state.remove', { ref: 'representation, structure' }],
+      ['state.set-collapsed', { ref: 'representation, structure', collapsed: true }],
+      ['state.read-params', { ref: 'representation, structure' }],
+      ['state.applicable', { parent: 'representation, structure' }],
+    ] as const)
+      await expect(p.run(id, args)).rejects.toMatchObject({
+        code: 'struct.state.ambiguous',
+        data: { matches: [one.structure, one.cartoon] },
+      });
+    expect(tree().get(one.cartoon)).toBeDefined();
   });
 
   it('a selector that does not parse says where', () => {
@@ -348,6 +392,103 @@ describe('state.* commands (F-TREE-1)', () => {
     await expect(p.run('state.remove', { ref: 'root' })).rejects.toMatchObject({ code: 'struct.state.not-found' });
   });
 
+  it('set-collapsed folds a node (its cell:collapsed) as no step; the model follows; the same again changes nothing', async () => {
+    const before = p.models.history.steps.value.length;
+    const r = await p.run('state.set-collapsed', { ref: one.structure, collapsed: true });
+    expect(r.changed).toBe(true);
+    expect(tree().get(one.structure)!.collapsed).toBe(true);
+    expect(p.engine.state.data.cells.get(one.structure)!.state.isCollapsed).toBe(true);
+    expect((await p.run('state.set-collapsed', { ref: one.structure, collapsed: true })).changed).toBe(false);
+    await p.run('state.set-collapsed', { ref: 'structure', collapsed: false });
+    expect(tree().get(one.structure)!.collapsed).toBe(false);
+    expect(p.models.history.steps.value.length).toBe(before);
+  });
+
+  it('applicable lists the actions (v5\u2019s) and the transformers under a node and under the root, by name', async () => {
+    type Under = { actions: { id: string; name: string }[]; transformers: { id: string; name: string }[] };
+    const root = (await p.run<Under>('state.applicable', { parent: 'root' })).data!;
+    expect(root.actions.map((a) => a.name)).toEqual(expect.arrayContaining(['Download Structure', 'Open Files']));
+    expect(root.transformers.map((t) => t.id)).toContain('ms-plugin.struct-test-flaky');
+    const names = root.actions.map((a) => a.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    const structure = (await p.run<Under>('state.applicable', { parent: one.structure })).data!;
+    expect(structure.transformers.map((t) => t.id)).toContain('ms-plugin.structure-component');
+    expect(structure.transformers.map((t) => t.id)).not.toContain('ms-plugin.struct-test-flaky');
+    expect(structure.actions.map((a) => a.name)).toEqual(
+      (await get<{ actions: string[] }>(one.structure)).actions.sort((a, b) => a.localeCompare(b)),
+    );
+  });
+
+  it('read-params reads a cell\u2019s own form, a transformer\u2019s defaults under a node, an action\u2019s', async () => {
+    type Form = { definition: Record<string, { type: string }>; values: Record<string, unknown> };
+    const own = (await p.run<Form>('state.read-params', { ref: one.cartoon })).data!;
+    expect(own.definition.type.type).toBe('mapped');
+    expect(own.values).toBe(p.engine.state.data.cells.get(one.cartoon)!.transform.params);
+    const flakyForm = (
+      await p.run<Form>('state.read-params', { ref: 'root', transformer: 'ms-plugin.struct-test-flaky' })
+    ).data!;
+    expect(flakyForm.values).toEqual({ n: 1, nested: { depth: 2 } });
+    const action = (await p.run<Form>('state.read-params', { ref: 'root', action: 'Download Structure' })).data!;
+    expect(Object.keys(action.definition)).toContain('source');
+    expect(action.values).toHaveProperty('source');
+    await expect(p.run('state.read-params', { ref: 'root', action: 'nope' })).rejects.toMatchObject({
+      code: 'struct.state.no-action',
+    });
+    await expect(p.run('state.read-params', { ref: one.cartoon, transformer: 'nope' })).rejects.toMatchObject({
+      code: 'struct.state.no-transformer',
+    });
+  });
+
+  it('apply and run-action check their params against the definition: invalid before anything runs; normalized', async () => {
+    const steps = p.models.history.steps.value.length;
+    const bad = async (id: string, args: object, field: string) => {
+      const r = await p.plugin.commands.run(id as never, args as never);
+      expect(r).toMatchObject({ ok: false, code: 'invalid', field, detail: { code: 'struct.state.bad-params' } });
+    };
+    const flakyArgs = { parent: 'root', transformer: 'ms-plugin.struct-test-flaky' };
+    // before the lazy part loads the run refuses them itself (failed); once loaded, the check (invalid)
+    const cold = stateCommands({
+      engine: p.engine,
+      models: p.models,
+      config: { scene: { visibilityUndoable: true } },
+    } as never).find((c) => c.id === 'state.apply')!;
+    expect(cold.check?.({ ...flakyArgs, params: { n: 'two' } }, {} as never)).toBeUndefined();
+    await expect(
+      cold.run({ ...flakyArgs, params: { n: 'two' } }, {} as never, new AbortController().signal, {}),
+    ).rejects.toMatchObject({ code: 'struct.state.bad-params' });
+    await get(one.structure);
+    await bad('state.apply', { ...flakyArgs, params: { n: 'two' } }, 'params.n');
+    await bad('state.apply', { ...flakyArgs, params: { nope: 1 } }, 'params.nope');
+    await bad('state.apply', { ...flakyArgs, params: { nested: { depth: 'x' } } }, 'params.nested.depth');
+    const r = await p.plugin.commands.run('state.apply' as never, { ...flakyArgs, params: { nested: {} } } as never);
+    expect(r.ok).toBe(true);
+    const made = (r as { value?: { ref: string } }).value!.ref;
+    // normalized: the group's left-out param has its default
+    expect(p.engine.state.data.cells.get(made)!.transform.params).toEqual({ n: 1, nested: { depth: 2 } });
+    await get(one.structure); // v5's actions registered
+    await bad(
+      'state.run-action',
+      { ref: one.structure, action: 'Custom Structure Properties', params: { nope: true } },
+      'params.nope',
+    );
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+  });
+
+  it('a lazy part whose import failed is loaded again by the next run (not kept failed)', async () => {
+    let tries = 0;
+    const commands = stateCommands(
+      { engine: p.engine, models: p.models, config: { scene: { visibilityUndoable: true } } } as never,
+      () => (++tries === 1 ? Promise.reject(new Error('offline')) : import('../parts.js')),
+    );
+    const applicable = commands.find((c) => c.id === 'state.applicable')!;
+    const run = () => applicable.run({ parent: 'root' }, {} as never, new AbortController().signal, {});
+    await expect(run()).rejects.toThrow('offline');
+    const r = (await run()) as { data: { transformers: unknown[] } };
+    expect(r.data.transformers.length).toBeGreaterThan(0);
+    await run();
+    expect(tries).toBe(2);
+  });
+
   it('every state command conforms: params, results, effect, undo', async () => {
     const skip = Object.fromEntries(
       p.plugin.commands.commands.value.filter((c) => !c.id.startsWith('state.')).map((c) => [c.id, 'not state']),
@@ -360,6 +501,9 @@ describe('state.* commands (F-TREE-1)', () => {
         'state.apply': { parent: 'root', transformer: 'ms-plugin.struct-test-flaky' },
         'state.remove': { ref: one.cartoon },
         'state.set-visibility': { selector: 'representation', visible: false },
+        'state.set-collapsed': { ref: one.structure, collapsed: true },
+        'state.applicable': { parent: one.structure },
+        'state.read-params': { ref: one.cartoon },
       },
       skip,
     });

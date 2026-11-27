@@ -9,11 +9,13 @@
 // addressed by its ref or by a selector that matches exactly one; an operation on many nodes (`state.set-visibility`)
 // takes a selector and is one step; a one-node operation whose selector matches several fails as ambiguous listing
 // them. A failed cell is retried by `state.update { force: true }`, which is no step, and is never updated otherwise.
+// What the page needs besides: what can be put under a node (`state.applicable`), a form's definition and values
+// (`state.read-params`), a node's fold (`state.set-collapsed`, the cell's `cell:collapsed`, no step).
 
-import { StateObject, StateTransform, StateTransformer } from '@molstar/core/state';
+import { StateTransform } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
-import type { StructCommand } from '../../commands/types.js';
+import type { StructCommand, StructRunOptions } from '../../commands/types.js';
 import {
   Changed,
   cellOf,
@@ -24,12 +26,27 @@ import {
   Unchanged,
 } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
+import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { StateTreeModel, type StateNode } from './model.js';
+import type { StateParts } from './parts.js';
 
 export { StateTreeModel, type StateNode } from './model.js';
 export { parseSelector, selectNodes } from './selector.js';
+
+/** What can be put under a node: a transformer (`state.apply`) or an action (`state.run-action`), by id. */
+export interface StateApplicable {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+}
+
+/** A form of the state tree: a cell's own params, or those of what is applied or run under a node. */
+export interface StateParams {
+  readonly definition: PD.Params;
+  readonly values: Record<string, unknown>;
+}
 
 /** What `state.get` gives for one node. */
 export interface StateNodeInfo extends Omit<StateNode, 'depth'> {
@@ -55,6 +72,15 @@ declare module '../../commands/table.js' {
     'state.run-action': Cmd<{ ref: string; action: string; params?: object }>;
     'state.remove': Cmd<{ ref: string }>;
     'state.set-visibility': Cmd<{ selector: string; visible: boolean }>;
+    /** A node's fold (its `cell:collapsed`, saved with the session): a view change, no step. */
+    'state.set-collapsed': Cmd<{ ref: string; collapsed: boolean }>;
+    /** What can be put under a node (`root`: the tree's root): the actions (v5's) and the transformers that apply. */
+    'state.applicable': Cmd<
+      { parent: string },
+      { actions: readonly StateApplicable[]; transformers: readonly StateApplicable[] }
+    >;
+    /** A form's definition and values: the node's own params, or with `transformer` or `action` those it would take. */
+    'state.read-params': Cmd<{ ref: string; transformer?: string; action?: string }, StateParams>;
   }
 }
 
@@ -71,7 +97,21 @@ function withPath(params: unknown, path: string[], value: unknown): unknown {
   return out;
 }
 
-export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
+/**
+ * The command fields that name nodes (F-TREE-2): one node by a ref or a selector that matches it alone, many by a
+ * selector, a parent by those or `root`. Their descriptions say so where a form or the command menu shows them.
+ */
+const NodeField = {
+  one: () => PD.Text('', { label: 'Node', description: 'A ref, or a selector of one node' }),
+  many: () => PD.Text('', { label: 'Nodes', description: 'A selector: every node it matches' }),
+  parent: (value = '') => PD.Text(value, { label: 'Parent', description: '`root`, a ref, or a selector of one node' }),
+};
+
+/** `load`: the lazy part's import (a test's may fail). */
+export function stateCommands(
+  ctx: StructFeatureContext,
+  load: () => Promise<typeof import('./parts.js')> = () => import('./parts.js'),
+): StructCommand[] {
   const { engine } = ctx;
   const model = () => ctx.models.stateTree;
   const state = () => engine.state.data;
@@ -97,10 +137,42 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     );
   };
 
-  const actionsOf = (ref: Ref) =>
-    state()
-      .actions.fromCell(cellOf(engine, ref), engine)
-      .map((a) => a.definition.display.name);
+  /** The parent's ref, `root` allowed. */
+  const parentOf = (what: string) => (isRoot(what) ? StateTransform.RootRef : one(what));
+
+  /**
+   * The lazy part (`parts.ts`, v5's actions registered with it), loaded at the first run that needs it; a failed load
+   * is not kept, so the next run tries again.
+   */
+  let loading: Promise<StateParts> | undefined;
+  /** The part once loaded: `check` reads its definitions (before, the run checks the params itself). */
+  let ready: StateParts | undefined;
+  const parts = () =>
+    (loading ??= load().then(
+      (m) => {
+        m.addV5Actions(engine);
+        return (ready = m.stateParts({ engine, model, parentOf }));
+      },
+      (e) => {
+        loading = undefined;
+        throw e;
+      },
+    ));
+
+  /**
+   * v5's actions read around the read policy and `config.data` (a download, a file): only the person, the host and a
+   * script run them, as `data.run-action` (plugin › Security › Origins); a file's, a link's or a URL's never.
+   */
+  const mayRunActions = (options: StructRunOptions | undefined) => {
+    const origin = options?.scope?.origin ?? options?.origin ?? 'person';
+    return origin === 'person' || origin === 'host' || origin === 'script';
+  };
+  const refuseActions = (options: StructRunOptions | undefined) => {
+    if (mayRunActions(options)) return;
+    const origin = options?.scope?.origin ?? options?.origin;
+    const code = 'struct.data.origin-refused';
+    throw codedError(code, codeMessage(code, { origin }), undefined, undefined, { origin });
+  };
 
   const get: StructCommand<{ ref?: string }, StateNodeInfo | { nodes: readonly StateNode[]; failed: number }> = {
     id: 'state.get',
@@ -108,15 +180,16 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'read',
     safe: true,
-    params: () => ({ ref: optional(PD.Text('')) }),
+    params: () => ({ ref: optional(NodeField.one()) }),
     async run(args) {
       if (args.ref === undefined) {
         const nodes = model().nodes;
         return { data: { nodes, failed: model().failed }, message: `${nodes.length} nodes` };
       }
       const ref = one(args.ref);
+      const p = await parts();
       const { depth: _, ...node } = model().get(ref)!;
-      return { data: { ...node, params: cellOf(engine, ref).transform.params, actions: actionsOf(ref) } };
+      return { data: { ...node, params: cellOf(engine, ref).transform.params, actions: p.actionsOf(ref) } };
     },
   };
 
@@ -152,7 +225,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'commit',
     coalesce: 'state.update',
     params: () => ({
-      ref: PD.Text(''),
+      ref: NodeField.one(),
       path: optional(PD.Text('')),
       params: PD.Value<object>({}),
       force: optional(PD.Boolean(false)),
@@ -211,30 +284,18 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ parent: PD.Text(''), transformer: PD.Text(''), params: optional(PD.Value<object>({})) }),
+    params: () => ({ parent: NodeField.parent(), transformer: PD.Text(''), params: optional(PD.Value<object>({})) }),
+    check(input) {
+      const a = input as { parent: string; transformer: string; params?: object };
+      return ready?.paramsProblem('transformer', a.parent, a.transformer, a.params);
+    },
     async run(args) {
-      const parent = isRoot(args.parent) ? StateTransform.RootRef : one(args.parent);
-      const transformer = StateTransformer.getAll().find((t) => t.id === args.transformer);
-      if (!transformer) {
-        throw codedError('struct.state.no-transformer', `No transformer '${args.transformer}'`, undefined, undefined, {
-          transformers: StateTransformer.getAll().map((t) => t.id),
-        });
-      }
-      const parentCell = cellOf(engine, parent);
-      const from = transformer.definition.from;
-      if (parent !== StateTransform.RootRef && !from.some((f) => f.is(parentCell.obj))) {
-        throw codedError(
-          'struct.state.no-transformer',
-          `'${args.transformer}' does not apply to '${model().get(parent)?.label ?? parent}'`,
-        );
-      }
-      const defaults = PD.getDefaultValues(
-        transformer.definition.params?.(parentCell.obj as StateObject, engine) as PD.Params,
-      );
+      const parent = parentOf(args.parent);
+      const { transformer, params } = (await parts()).applyPlan(parent, args.transformer, args.params);
       const made = engine
         .build()
         .to(parent)
-        .apply(transformer, { ...defaults, ...args.params } as never);
+        .apply(transformer, params as never);
       await made.commit();
       const cell = cellOf(engine, made.ref);
       if (cell.status === 'error') {
@@ -256,25 +317,15 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ ref: PD.Text(''), action: PD.Text(''), params: optional(PD.Value<object>({})) }),
-    async run(args) {
-      const ref = one(args.ref);
-      const cell = cellOf(engine, ref);
-      const found = state()
-        .actions.fromCell(cell, engine)
-        .find((a) => a.definition.display.name === args.action || a.id === args.action);
-      if (!found) {
-        throw codedError(
-          'struct.state.no-action',
-          `'${args.action}' does not apply to '${model().get(ref)?.label ?? ref}'`,
-          undefined,
-          undefined,
-          {
-            actions: actionsOf(ref),
-          },
-        );
-      }
-      const params = { ...found.createDefaultParams(cell.obj!, engine), ...args.params };
+    params: () => ({ ref: NodeField.parent(), action: PD.Text(''), params: optional(PD.Value<object>({})) }),
+    check(input) {
+      const a = input as { ref: string; action: string; params?: object };
+      return ready?.paramsProblem('action', a.ref, a.action, a.params);
+    },
+    async run(args, _ctx, _signal, options) {
+      refuseActions(options);
+      const ref = parentOf(args.ref);
+      const { action: found, params } = (await parts()).actionPlan(ref, args.action, args.params);
       await engine.runTask(state().applyAction(found, params as never, ref));
       return Changed(`Ran '${found.definition.display.name}'`);
     },
@@ -286,7 +337,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ ref: PD.Text('') }),
+    params: () => ({ ref: NodeField.one() }),
     async run(args) {
       const ref = one(args.ref);
       const label = model().get(ref)?.label ?? ref;
@@ -301,7 +352,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: ctx.config.scene.visibilityUndoable ? 'commit' : 'view',
     coalesce: 'scene.set-visibility',
-    params: () => ({ selector: PD.Text(''), visible: PD.Boolean(true) }),
+    params: () => ({ selector: NodeField.many(), visible: PD.Boolean(true) }),
     async run(args) {
       const direct = state().cells.has(args.selector) && args.selector !== StateTransform.RootRef;
       const refs = direct
@@ -320,7 +371,57 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [get, update, apply, runAction, remove, setVisibility];
+  const setCollapsed: StructCommand<{ ref: string; collapsed: boolean }> = {
+    id: 'state.set-collapsed',
+    title: 'Fold or unfold a node',
+    category: 'State',
+    effect: 'view',
+    safe: true,
+    params: () => ({ ref: NodeField.one(), collapsed: PD.Boolean(true) }),
+    async run(args) {
+      const ref = one(args.ref);
+      const label = model().get(ref)?.label ?? ref;
+      if (!!cellOf(engine, ref).state.isCollapsed === args.collapsed)
+        return Unchanged(`'${label}' is already ${args.collapsed ? 'folded' : 'open'}`);
+      state().updateCellState(ref, { isCollapsed: args.collapsed });
+      return Changed(`${args.collapsed ? 'Folded' : 'Opened'} '${label}'`);
+    },
+  };
+
+  const applicable: StructCommand<
+    { parent: string },
+    { actions: readonly StateApplicable[]; transformers: readonly StateApplicable[] }
+  > = {
+    id: 'state.applicable',
+    title: 'What can be added under a node',
+    category: 'State',
+    effect: 'read',
+    safe: true,
+    params: () => ({ parent: NodeField.parent('root') }),
+    async run(args, _ctx, _signal, options) {
+      const parent = parentOf(args.parent);
+      const { actions, transformers } = (await parts()).applicable(parent, mayRunActions(options));
+      return {
+        data: { actions, transformers },
+        message: `${actions.length} actions, ${transformers.length} transformers`,
+      };
+    },
+  };
+
+  const readParams: StructCommand<{ ref: string; transformer?: string; action?: string }, StateParams> = {
+    id: 'state.read-params',
+    title: 'Read a node’s form',
+    category: 'State',
+    effect: 'read',
+    safe: true,
+    params: () => ({ ref: NodeField.parent(), transformer: optional(PD.Text('')), action: optional(PD.Text('')) }),
+    async run(args, _ctx, _signal, options) {
+      if (args.action !== undefined) refuseActions(options);
+      return { data: (await parts()).readParams(args, one) };
+    },
+  };
+
+  return [get, update, apply, runAction, remove, setVisibility, setCollapsed, applicable, readParams];
 }
 
 export const StateTree: StructFeature = {
@@ -335,5 +436,5 @@ export const StateTree: StructFeature = {
       (ref) => ctx.models.scene?.get(ref)?.label,
     ),
   }),
-  commands: stateCommands,
+  commands: (ctx) => stateCommands(ctx),
 };

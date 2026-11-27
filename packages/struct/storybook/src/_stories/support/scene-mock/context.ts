@@ -7,7 +7,7 @@
 // The Scene mock's plugin (the fake with the stand-in commands the Scene view runs) and the context
 // its views share: the scene's nodes, one node as a state, the picked row, the tree's view state.
 //
-// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, State tree, Volume,
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, Volume,
 // Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';

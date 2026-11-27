@@ -24,10 +24,14 @@ export interface StateNode extends SelectableNode {
   /** A step the tree hides (a parse). */
   readonly ghost: boolean;
   readonly children: readonly Ref[];
+  /** What its object says of itself beside its label (v5's row description), when it has one. */
+  readonly description?: string;
+  /** Its object's type class (`Data`, `Object`, `Representation3D`, `Behavior`, `Group`): a plumbing cell's icon. */
+  readonly typeClass: string;
 }
 
 export class StateTreeModel {
-  #cache: { revision: number; nodes: readonly StateNode[] } | undefined;
+  #cache: { revision: number; nodes: readonly StateNode[]; byRef: Map<Ref, StateNode> } | undefined;
 
   constructor(
     private readonly engine: () => PluginContext,
@@ -75,17 +79,21 @@ export class StateTreeModel {
           collapsed: !!cell.state.isCollapsed,
           ghost: !!cell.state.isGhost,
           children: kids(child),
+          ...(cell.obj?.description ? { description: cell.obj.description } : {}),
+          typeClass: cell.obj?.type.typeClass ?? 'Null',
         });
         visit(child, depth + 1);
       }
     };
     visit(state.tree.root.ref, 0);
-    this.#cache = { revision, nodes: out };
+    this.#cache = { revision, nodes: out, byRef: new Map(out.map((n) => [n.ref, n])) };
     return out;
   }
 
+  /** A node by its ref (a map read: the page asks once a row). */
   get(ref: Ref): StateNode | undefined {
-    return this.nodes.find((n) => n.ref === ref);
+    void this.nodes;
+    return this.#cache!.byRef.get(ref);
   }
 
   /** The nodes a selector matches (plugin › Tools › State tree, Selectors). */
