@@ -40,11 +40,11 @@
 - [x] **SNAPSHOTS** (`briefs/snapshots.md`, a fresh agent; with slice-1's playback bar) the list, the editor, the Story card, Save, Open, share
 - [x] **EXPORT**
 - [ ] **EXPORT-2** (`briefs/export-2.md`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
+- [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
 - [ ] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover
 - [ ] **FORMS-2** (the author's look, 2026-11-27) a rule for segmented controls applied in every view; Settings' row hover (an unregistered icon)
 - [ ] **LEGENDS** (the author's look, 2026-11-27) legends out of the quick section, in the params form; Show legend in Scene's row menu; no empty legend
-- [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open)
-- [ ] **SEQ-BAND**
+- [x] **SEQ-BAND** (`briefs/seq-band.md`, a fresh agent) the band, the Sequence node's inspector, trajectory frames
 - [ ] **VOLUME**
 - [ ] **PARTICLES**
 - [ ] **STATE-TREE**

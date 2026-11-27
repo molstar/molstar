@@ -4,6 +4,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **The band's track words and space** (the orchestrator's look, 2026-11-27, `Viewer/Sequence/Band`): its track is named "letters" (a raw id); an empty row under the strip. Owner: FIX stage B.
+
+- **`story-card.test.tsx` fails in an unshuffled full run** (on SEQ-BAND's merged tree, the Markdown host's link table): another file leaks into SNAPSHOTS' tests, beside their shuffled failures. Owner: ORDER-FIX-3, first in the queue.
+
 - **Legends in the inspector are bad** (the author, 2026-11-27, with screenshots: "the legends are really bad. i suggest we keep them in the params menu for now mostly, and maybe add 'show legend' option to the ... menu in the scene tree?"). Today a representation's quick section shows the theme's description, its legend and "Hide on canvas" under the color swatches; the canvas shows a "Chain Id" legend card with no entries. Kind: look and a bug (an empty legend drawn). Owner: LEGENDS: the legend only under Color theme in the full params form; "Show legend" (checked) in the representation row's "…" menu in Scene, toggling that representation's legend on the canvas; an empty legend never drawn.
 
 - **Segmented controls used too widely** (the author, 2026-11-27, Export › Models: "this is quite bad UI too imo. I think going with dropdowns for these is better. The 'segmented' (or whatever we call it) select should prolly be used in a more targettted way"). Kind: missing design (a rule for when a segmented control fits: few short options switched often, a mode the person flips; else a select, a boolean a switch) applied across every view. Owner: FORMS-2 (Models itself in EXPORT-2).
