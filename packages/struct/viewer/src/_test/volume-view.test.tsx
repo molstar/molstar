@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { flush } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { ccp4Map } from '@molstar/struct-plugin/testing';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+// The volume rows and inspectors as Scene draws them (viewer › Volume), over a real plugin and the real shell: the
+// rows' type, level and color mark; a representation's inspector (Show as, the swatches, Opacity, the level over the
+// histogram with its row, the full form), loaded from its chunk on the first open; a map's facts; the Density form.
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+
+type Mounted = Awaited<ReturnType<typeof mountViewer>>;
+let m: Mounted | undefined;
+afterEach(async () => {
+  await m?.close();
+  m = undefined;
+  expect(document.body.querySelectorAll('[role="dialog"]')).toHaveLength(0);
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.settle();
+});
+
+const settle = async () => {
+  await (m ? m.viewer.settle() : plugin.settle());
+  // the chunk's import, the node's read
+  for (let i = 0; i < 4; i++) {
+    await new Promise((r) => setTimeout(r, 0));
+    await microtasks(8);
+  }
+};
+const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
+const rows = () => [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')];
+const row = (text: string) => rows().find((r) => (r.textContent ?? '').startsWith(text))!;
+const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
+const click = async (el: HTMLElement) => {
+  el.click();
+  flush();
+  await settle();
+};
+
+/** The chunk loaded (its first import compiles it: a while in the test's module runner). */
+async function until(found: () => unknown) {
+  for (let i = 0; i < 200 && !found(); i++) await new Promise((r) => setTimeout(r, 10));
+  flush();
+  expect(found()).toBeTruthy();
+}
+
+async function open() {
+  m = await mountViewer(plugin);
+  await m.viewer.run('view.open', { view: 'scene' });
+  await settle();
+}
+
+describe('volume rows and inspectors', () => {
+  it("a representation's row: its type, level and color mark; its inspector from the chunk: Show as, the level", async () => {
+    const r = await plugin.api.data.loadVolume({ file: ccp4Map('blob.ccp4') }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    await open();
+    const repr = row('Isosurface');
+    expect(repr.textContent).toContain('1.50 σ');
+    expect(repr.querySelector('[role="img"][aria-label="Color of Isosurface"]')).not.toBeNull();
+    await click(repr);
+    await until(() => inspector().querySelector('[data-volume-level]'));
+    const text = inspector().textContent!;
+    // the title is its type; its kind muted
+    expect(text.startsWith('Isosurface')).toBe(true);
+    expect(text).toContain('Representation');
+    expect(text).toContain('Show as');
+    expect(inspector().querySelector('[role="radio"][aria-label="Direct Volume"]')).not.toBeNull();
+    expect(text).toContain('Opacity');
+    // the level: the histogram with its marker (a slider), its row with the color tile and the field
+    expect(inspector().querySelector('[role="slider"]')).not.toBeNull();
+    const level = inspector().querySelector<HTMLElement>('[data-volume-level]')!;
+    expect(level.querySelector('button[aria-haspopup="dialog"]')).not.toBeNull();
+    expect(level.querySelector<HTMLInputElement>('input[aria-label="Level"]')!.value).toBe('1.50');
+    // then the full form
+    expect(text).toContain('Color theme');
+    // the tile opens the color picker in place
+    await click(level.querySelector<HTMLElement>('button[aria-haspopup="dialog"]')!);
+    expect(document.body.querySelector('[role="dialog"][aria-label="Color"]')).not.toBeNull();
+    document.body
+      .querySelector<HTMLElement>('[role="dialog"][aria-label="Color"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    await settle();
+    // the map's row: its facts in its inspector
+    await click(row('blob.ccp4'));
+    await until(() => inspector().querySelector('[data-volume-facts]'));
+    expect(inspector().querySelector('[data-volume-facts]')!.textContent).toMatch(/^9 × 9 × 9 · 1\.78 Å · σ /);
+  });
+
+  it("a structure's Density: offered under Other; picked, its streaming form says it is off, with Stream density", async () => {
+    await load1cbs(plugin);
+    await open();
+    await click(row('Other').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    const density = row('Density');
+    expect(density.textContent).toContain('off');
+    await click(density);
+    await until(() => inspector().textContent?.includes('Streaming is off.'));
+    const text = inspector().textContent!;
+    expect(text).toContain('Density streaming');
+    expect(text).toContain('Streaming is off.');
+    expect([...inspector().querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Stream density')).toBe(
+      true,
+    );
+  });
+});
