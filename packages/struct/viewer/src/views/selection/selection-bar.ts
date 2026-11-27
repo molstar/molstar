@@ -41,6 +41,12 @@ export class SelectionBarModel {
   readonly state: ReadonlyState<BarState>;
   /** The tool on, as its chip says it (plugin › Tools › Tool mode): name, what to click, what it has so far. */
   readonly tool: ReadonlyState<StageTool | undefined>;
+  /**
+   * Color, Show as and Hide read atoms (plugin › Selection › A selection of any kind, Consumers): greyed with why over
+   * other kinds only (`disabled`), saying what they act on beside other kinds (`uses`: "the 1 residue; 14 volume cells
+   * are left as they are").
+   */
+  readonly atoms: ReadonlyState<{ readonly disabled?: string; readonly uses?: string }>;
 
   constructor(host: SelectionBarHost) {
     this.#host = host;
@@ -73,6 +79,13 @@ export class SelectionBarModel {
     );
     this.state = derive([summary, this.#restore], (v, restore) =>
       !v.empty ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
+    );
+    this.atoms = derive(summary, (v) =>
+      v.empty || (v.atoms && !v.others)
+        ? {}
+        : !v.atoms
+          ? { disabled: `Select atoms first: ${v.others} are not atoms` }
+          : { uses: `the ${v.atoms}; ${v.others} are left as they are` },
     );
     this.tool = derive(plugin.models.tool, (t) =>
       t

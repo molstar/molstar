@@ -107,9 +107,11 @@ export class MeasureSectionModel {
             disabled: 'Measuring is not part of this viewer',
           };
         if (need === 0) {
-          return s.count.atoms > 0
-            ? { kind, label, icon, hint: 'of the selection' }
-            : { kind, label, icon, hint: 'needs a selection', disabled: 'Select something first' };
+          // a label reads atoms: over other kinds only it says so (plugin › Selection › A selection of any kind)
+          if (s.count.atoms > 0) return { kind, label, icon, hint: 'of the selection' };
+          return s.empty
+            ? { kind, label, icon, hint: 'needs a selection', disabled: 'Select something first' }
+            : { kind, label, icon, hint: 'needs atoms', disabled: `Select atoms first: ${s.others} are not atoms` };
         }
         if (n < need) {
           return { kind, label, icon, hint: `needs ${need} points`, disabled: `needs ${need} points, ${n} picked` };

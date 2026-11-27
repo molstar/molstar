@@ -885,7 +885,9 @@ open their section in the panel, More in Selection), then Color (the panel at Co
 exception to the command-menu rule), Show as (the command menu on `representation.set` with the selection as its
 target), Hide (`representation.hide`), Clear (the focus is the toolbar's Clear focus: Stage). A clear of a selection
 leaves "Selection cleared · Restore" (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new
-selection ends it).
+selection ends it). Color, Show as and Hide read atoms: over other kinds only they are greyed "Select atoms first: 1
+volume cell are not atoms" (`SelectionBarModel.atoms`), beside other kinds their title says what they act on ("Color the
+1 residue …; 1 volume cell are left as they are").
 
 ### Tools
 

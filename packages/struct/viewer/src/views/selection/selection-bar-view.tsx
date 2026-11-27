@@ -13,7 +13,13 @@
 
 import { derive } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
-import { Toolbar, type ToolbarGroup, type ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { IconName } from '@molstar/ui/components/icon/icon';
+import {
+  Toolbar,
+  type ToolbarGroup,
+  type ToolbarItem,
+  type ToolbarMenuRow,
+} from '@molstar/ui/components/toolbar/toolbar';
 import { type Child, longPress, Show } from '@molstar/ui/dom';
 import { rightClick } from './canvas-menu.js';
 import { ToolChip } from '@molstar/ui/stage/stage';
@@ -40,6 +46,15 @@ const rowsOf = (items: readonly ContextMenuItem[]): ToolbarMenuRow[] =>
 function SelectionBar(props: { model: SelectionBarModel }) {
   const { model } = props;
   const label = derive(model.state, (s) => (s?.kind === 'bar' ? s.label : ''));
+  // what reads atoms: greyed with why over other kinds only, its title saying what it acts on beside them
+  const atomsItem = (id: string, icon: IconName, title: string, run: () => void): ToolbarItem => ({
+    id,
+    icon,
+    title,
+    face: derive(model.atoms, (a) => ({ icon, title: a.uses ? `${title} ${a.uses}` : title })),
+    disabled: derive(model.atoms, (a) => a.disabled ?? false),
+    run,
+  });
   const groups: ToolbarGroup[] = [
     {
       id: 'summary',
@@ -59,9 +74,9 @@ function SelectionBar(props: { model: SelectionBarModel }) {
       id: 'actions',
       label: 'On the selection',
       items: [
-        { id: 'color', icon: 'palette', title: 'Color', run: () => void model.color() },
-        { id: 'show-as', icon: 'shapes', title: 'Show as', run: () => void model.showAs() },
-        { id: 'hide', icon: 'eye-off', title: 'Hide', run: () => void model.hide() },
+        atomsItem('color', 'palette', 'Color', () => void model.color()),
+        atomsItem('show-as', 'shapes', 'Show as', () => void model.showAs()),
+        atomsItem('hide', 'eye-off', 'Hide', () => void model.hide()),
         { id: 'clear', icon: 'x', title: 'Clear the selection', run: () => void model.clear() },
       ],
     },
