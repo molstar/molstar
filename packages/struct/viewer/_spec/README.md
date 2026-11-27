@@ -544,8 +544,10 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
   last; each tile painted from `themes.preview` (16 colors of its strip as a gradient; a placeholder until painted, or
-  for a theme that needs data), one preview at a time; the picked theme's help under the tiles. The theme's own params
-  stay in the Options fold (v5's every param).
+  for a theme that needs data), one preview at a time; the picked theme's help under the tiles. Element symbol is a tile
+  per carbon color (v5's `carbonColor`: by chain, its default; by entity, uniform, by element), each painted with its
+  params and run as `params` (the picked tile read back from them, `tileKey`). The theme's own params stay in the
+  Options fold (v5's every param).
 - **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen (Color by's tiles, the Scene
   inspector's Color row) the chosen theme's description, then its legend (ui's Legend, folding to its title; the fold is
   `legendFold`, one per theme and plugin, shared with the corner), then "Show on canvas" or "Hide on canvas"

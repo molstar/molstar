@@ -5,10 +5,12 @@
  */
 
 // The looks' models, with no DOM (viewer › Looks): the theme picker's tiles (every theme of the engine, v5's list, by
-// category, "Applies to some" last, each painted from the colors it gives this structure, `themes.preview`, filling in
-// as they come), the palettes painted from their colors, and a legend as `@molstar/ui`'s `Legend` draws it.
+// category, "Applies to some" last, element symbol with its carbon colors as tiles of their own, each painted from the
+// colors it gives this structure, `themes.preview`, filling in as they come), the palettes painted from their colors, and a legend as `@molstar/ui`'s `Legend` draws it.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ElementSymbolColorThemeParams } from '@molstar/graphics/theme/color/element-symbol';
 import type { LegendItem, LegendRamp } from '@molstar/ui/components/legend/legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { Legend, ThemeApplies } from '@molstar/struct-plugin/features/look/themes';
@@ -30,7 +32,12 @@ export function tileColors(colors: readonly number[]): string[] {
 
 /** A theme's tile: painted from its preview, a quiet placeholder until then (or for a theme that needs data). */
 export interface ThemeTile {
+  /** The tile's own key: the theme's name, or the theme's and a variant's (`element-symbol/entity-id`). */
   readonly name: string;
+  /** The theme it colors by. */
+  readonly theme: string;
+  /** Its params, for a variant (element symbol's carbon colors); none: the theme's defaults. */
+  readonly params?: object;
   readonly label: string;
   readonly category: string;
   readonly applies: ThemeApplies;
@@ -46,6 +53,42 @@ export interface ThemeTileGroup {
 }
 
 const Placeholder = ['#c9cdd3'];
+
+/**
+ * Element symbol's carbon colors as tiles of their own (v5's `carbonColor`): the theme's default (by chain) is its
+ * tile; by entity, uniform and by element beside it. Why tiles: what a person picks element symbol for is this choice.
+ */
+const CarbonVariants: readonly (readonly [carbon: string, label: string])[] = [
+  ['entity-id', 'carbon by entity'],
+  ['uniform', 'carbon uniform'],
+  ['element-symbol', 'carbon by element'],
+];
+
+/** Element symbol's params with carbon colored by `carbon` (that case's defaults). */
+export function carbonParams(carbon: string): object {
+  const map = ElementSymbolColorThemeParams.carbonColor.map(carbon);
+  return { carbonColor: { name: carbon, params: PD.getDefaultValues((map as PD.Group<PD.Params>).params) } };
+}
+
+/** The tiles of a theme: itself, and element symbol's carbon variants after it. */
+function variantsOf(name: string, label: string): readonly { name: string; label: string; params?: object }[] {
+  if (name !== 'element-symbol') return [{ name, label }];
+  return [
+    { name, label: `${label} · carbon by chain` },
+    ...CarbonVariants.map(([carbon, l]) => ({
+      name: `${name}/${carbon}`,
+      label: `${label} · ${l}`,
+      params: carbonParams(carbon),
+    })),
+  ];
+}
+
+/** The tile's key for a theme and its params (the picked one's): a variant's when its carbon is one. */
+export function tileKey(theme: string | undefined, params: unknown): string | undefined {
+  if (theme !== 'element-symbol') return theme;
+  const carbon = (params as { carbonColor?: { name?: string } } | undefined)?.carbonColor?.name;
+  return carbon && CarbonVariants.some(([c]) => c === carbon) ? `${theme}/${carbon}` : theme;
+}
 
 /**
  * The theme picker (viewer › Looks): every color theme, grouped by category; one that applies to some structures
@@ -92,7 +135,11 @@ export class ThemeTilesModel {
         if (this.#disposed) return;
         if (this.#painted.has(t.name)) continue;
         try {
-          const p = await this.plugin.models.themes.preview(s, { kind: 'color', name: t.name });
+          const p = await this.plugin.models.themes.preview(s, {
+            kind: 'color',
+            name: t.theme,
+            ...(t.params ? { params: t.params } : {}),
+          });
           this.#painted.set(t.name, {
             colors: p.state === 'ready' ? tileColors(p.colors) : Placeholder,
             state: p.state,
@@ -112,18 +159,24 @@ export class ThemeTilesModel {
     const groups = new Map<string, ThemeTile[]>();
     const some: ThemeTile[] = [];
     for (const c of choices) {
-      const painted = this.#painted.get(c.name);
-      const tile: ThemeTile = {
-        ...c,
-        colors: painted?.colors ?? Placeholder,
-        state: painted?.state ?? 'pending',
-        ...(painted?.needs ? { needs: painted.needs } : {}),
-      };
-      if (c.applies !== 'all') some.push(tile);
-      else {
-        const list = groups.get(c.category) ?? [];
-        list.push(tile);
-        groups.set(c.category, list);
+      for (const v of variantsOf(c.name, c.label)) {
+        const painted = this.#painted.get(v.name);
+        const tile: ThemeTile = {
+          ...c,
+          name: v.name,
+          theme: c.name,
+          label: v.label,
+          ...(v.params ? { params: v.params } : {}),
+          colors: painted?.colors ?? Placeholder,
+          state: painted?.state ?? 'pending',
+          ...(painted?.needs ? { needs: painted.needs } : {}),
+        };
+        if (c.applies !== 'all') some.push(tile);
+        else {
+          const list = groups.get(c.category) ?? [];
+          list.push(tile);
+          groups.set(c.category, list);
+        }
       }
     }
     const out = [...groups].map(([title, tiles]) => ({ title: title || 'Themes', tiles }));
