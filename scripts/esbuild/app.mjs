@@ -323,7 +323,7 @@ async function buildPackage(rawPkg, variant) {
       .filter(([, budget, size]) => size > budget);
     if (over.length) {
       throw new Error(
-        `${pkg.name}: over budget: ${over.map(([f, b, s]) => `${f} ${(s / 1e6).toFixed(2)} MB > ${(b / 1e6).toFixed(2)} MB`).join(', ')}`,
+        `${pkg.name}: over budget: ${over.map(([f, b, s]) => `${f} ${s} B > ${b} B (+${s - b} B)`).join(', ')}`,
       );
     }
   }
