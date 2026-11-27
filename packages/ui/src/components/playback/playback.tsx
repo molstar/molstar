@@ -322,6 +322,8 @@ export interface TimelineRowProps {
   /** Its leading icon (default shown); off where the host's row already has one in its slot (a tree row). */
   lead?: boolean;
   labels?: Partial<PlaybackLabels>;
+  /** The host's own controls at the row's end, after the speed (a playback mode's menu, a periodic box's). */
+  actions?: () => Child;
 }
 
 /**
@@ -329,7 +331,7 @@ export interface TimelineRowProps {
  * "1.2 s of 4.0 s", "frame 3 of 10"), previous and next frame (counted), play; shown while it has a length (timed) or
  * more than a frame (counted). Durationless: no scrubber (nothing to seek, no end): play, how long or how far it ran
  * (said as "running, 12 s", "paused at step 340"), one step while paused, restart. Any kind: a speed when it has
- * choices.
+ * choices. Then the host's `actions`, last: the playback's own controls never move under the pointer.
  */
 export function TimelineRow(props: TimelineRowProps) {
   const { model } = props;
@@ -408,6 +410,7 @@ function Scrubbed(props: TimelineRowProps) {
         />
       )}
       <Speed model={model} labels={labels} />
+      {props.actions?.()}
     </div>
   );
 }
@@ -454,6 +457,7 @@ function Durationless(props: TimelineRowProps) {
         />
       ) : null}
       <Speed model={model} labels={labels} />
+      {props.actions?.()}
     </div>
   );
 }

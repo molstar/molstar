@@ -235,6 +235,20 @@ describe('the timeline row', () => {
     expect(v.button('Restart')).toBeNull();
     expect(v.container.querySelector('[aria-label="Speed"]')).toBeNull();
   });
+  it('puts the host’s actions at the row’s end, after play and the speed, for every kind', () => {
+    const counted = new Timeline({ count: 10 });
+    const a = mount(() => <TimelineRow model={counted} actions={() => <button type="button" aria-label="Mode" />} />);
+    const buttons = [...a.container.querySelectorAll('[role=group] > button, [role=group] > * button')];
+    expect(buttons.at(-1)?.getAttribute('aria-label')).toBe('Mode');
+    expect(buttons.findIndex((b) => b.getAttribute('aria-label') === 'Mode')).toBeGreaterThan(
+      buttons.findIndex((b) => b.getAttribute('title') === 'Play'),
+    );
+    const d = mount(() => (
+      <TimelineRow model={new Durationless()} actions={() => <button type="button" aria-label="Mode" />} />
+    ));
+    expect(d.container.querySelector('[role=group]')?.lastElementChild?.getAttribute('aria-label')).toBe('Mode');
+    counted.dispose();
+  });
 });
 
 describe('the rows’ names and words', () => {
