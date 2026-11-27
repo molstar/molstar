@@ -62,8 +62,8 @@ export function bindBand(
     if (size === undefined || size === last) return;
     const first = last === undefined;
     last = size;
-    // the size it was shown at is no resize
-    if (first && size === bandHeight(plugin, id, band.heightPx)) return;
+    // the size it was shown at (the kept one, or the shell's clamp of it to the main area) is no resize
+    if (first) return;
     if (timer !== undefined) timers.clearTimeout(timer);
     timer = timers.setTimeout(() => write(size), BandHeightWriteMs);
   });
