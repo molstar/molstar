@@ -26,27 +26,22 @@ import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import {
-  PinnedHeader,
-  ViewDivider,
-  ViewEmpty,
-  ViewHeading,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, ViewDivider, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { SnfgGlyph } from '@molstar/ui/components/icon/snfg';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
-import type { StructureSource } from './scene-source.js';
+import { SourceView, StructureFacts } from './scene-source-view.js';
 import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
+import { particleFrameRowContent } from '../particles/particle-frames.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
+import { ParticleSection } from '../particles/particle-section.js';
+import { ParticleTypeIcons } from '../particles/particle-words.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -61,6 +56,7 @@ const TypeIcons: Record<string, IconName> = {
   'molecular-surface': 'surface',
   'gaussian-surface': 'surface',
   ...(VolumeTypeIcons as Record<string, IconName>),
+  ...(ParticleTypeIcons as Record<string, IconName>),
 };
 
 /** The editor registry's provider kinds of the full form's choices. */
@@ -108,10 +104,12 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   const label = model.label(row);
   const pending = node ? derive(node, (n) => n?.state === 'pending') : undefined;
   const own = model.ownLook(row);
+  const warning = model.warning(row);
   const trailing = (
     <span style="display: contents;" data-scene-key={row.key}>
       <RowColor color={model.color(row)} label={label} />
       {pending ? <Show when={pending}>{() => <Mark icon="loader-circle" tip="Loading" />}</Show> : null}
+      {warning ? <Show when={warning}>{(why) => <Mark icon="triangle-alert" tip={why} />}</Show> : null}
       <Show when={own}>{() => <Mark icon="palette" tip="Has its own look" />}</Show>
       {visible ? (
         <Eye
@@ -155,10 +153,13 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
     </span>
   );
   // the frame row (viewer › Trajectory): the frames' row in place of its label, its name still the row's
+  const run = (id: string, args?: object) => model.host.run(id, args);
   const frame =
     row.type === 'group' && row.group === 'trajectory'
-      ? frameRowContent(model.host.plugin, row.structure!, (id, args) => model.host.run(id, args))
-      : undefined;
+      ? frameRowContent(model.host.plugin, row.structure!, run)
+      : row.type === 'group' && row.group === 'frames'
+        ? particleFrameRowContent(model.host.plugin, row.structure!, run)
+        : undefined;
   if (frame) return { icon: <LiveIcon name={model.icon(row)} />, label, content: frame, trailing };
   // a saccharide's SNFG symbol for its icon, its name in the tooltip (viewer › Scene › Tree)
   const sugar = node?.value?.saccharide;
@@ -381,96 +382,6 @@ function SceneToolbar(props: { model: SceneTreeModel; ctx: StructViewContext }) 
   );
 }
 
-/** A structure's facts as plain rows. */
-function StructureFacts(props: { ctx: StructViewContext; id: string }) {
-  const facts = props.ctx.plugin.models.scene.facts(props.id);
-  const n = (v: number) => v.toLocaleString('en-US');
-  return (
-    <Show when={derive(facts, (f) => (f === 'pending' ? undefined : f))}>
-      {(f) => (
-        <div class="msui-list">
-          <ViewRow plain label="Atoms" description={n(f.atoms)} />
-          <ViewRow plain label="Residues" description={n(f.residues)} />
-          <ViewRow plain label="Chains" description={n(f.chains.length)} />
-          <ViewRow plain label="Entities" description={n(f.entities.length)} />
-          {f.models > 1 ? <ViewRow plain label="Models" description={n(f.models)} /> : null}
-        </div>
-      )}
-    </Show>
-  );
-}
-
-/** The words for a custom property's state (its row's description). */
-const PropertyStates: Readonly<Record<string, string>> = {
-  absent: 'Not computed',
-  computing: 'Computing…',
-  ready: 'Computed',
-  failed: 'Failed',
-};
-
-/**
- * A structure's source (v5's Source panel, viewer › Scene › Inspector › Source): its type (the model, an assembly,
- * symmetry), the model of several, and its custom properties, each computed on a press.
- */
-function SourceView(props: { source: StructureSource }) {
-  const { source } = props;
-  return (
-    <ViewStack gap="blocks">
-      <ViewHeading>Source</ViewHeading>
-      {/* the hierarchy, the type, the model and the properties on one pair of columns (viewer › Layout L2); Apply under
-          its form */}
-      <FormGroup>
-        {source.hierarchy ? <ParamsForm form={source.hierarchy} /> : null}
-        {source.hierarchy ? (
-          <div class="msui-block" style="display: flex; justify-content: end;">
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Apply the hierarchy preset"
-              onClick={() => void source.applyHierarchy()}
-            >
-              Apply
-            </Button>
-          </div>
-        ) : null}
-        {source.type ? <ParamsForm form={source.type} /> : null}
-        <For each={derive(source.model, (m) => (m ? [m] : []))} by={(m) => m}>
-          {(m) => <ParamsForm form={m} />}
-        </For>
-        <Show when={derive(source.properties, (p) => (p.length ? p : undefined))}>
-          {(rows) => (
-            <FormGroupSection label="Custom properties">
-              {rows.map((p) => (
-                <>
-                  <ViewRow
-                    plain
-                    label={p.label}
-                    description={p.issue?.message ?? PropertyStates[p.state] ?? p.state}
-                    trailing={
-                      p.state === 'computing' ? null : (
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          rowState
-                          title={`${p.state === 'ready' ? 'Compute again' : 'Compute'} ${p.label}`}
-                          onClick={() => void source.compute(p.id)}
-                        >
-                          {p.state === 'ready' ? 'Apply' : 'Compute'}
-                        </Button>
-                      )
-                    }
-                  />
-                  {p.form ? <ParamsForm form={p.form} /> : null}
-                </>
-              ))}
-            </FormGroupSection>
-          )}
-        </Show>
-      </FormGroup>
-    </ViewStack>
-  );
-}
-
 /** One node's inspector: the header, facts, the quick section, the full form, contributed sections. */
 function NodeView(props: {
   i: NodeInspector;
@@ -489,8 +400,10 @@ function NodeView(props: {
   const scene = ctx.plugin.models.scene;
   const typeLabel = derive(i.type, (t) => i.types.find((x) => x.value === t)?.label ?? t ?? '');
   const volumeRepr = n0.kind === 'volume-representation'; // titled by its type (viewer › Volume › Inspector)
+  // a particle representation is titled by its list, as a structure's by its component (viewer › Particles)
+  const byParent = (k: string) => k === 'representation' || k === 'particles-representation';
   const title = derive([node, typeLabel], (n, t) =>
-    volumeRepr ? t : n.kind === 'representation' && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
+    volumeRepr ? t : byParent(n.kind) && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
   );
   const themes = derive(i.swatches, (s) => [s]);
   // the chosen theme's help under the Color row (v5's theme help): its description and legend, with its params
@@ -534,7 +447,12 @@ function NodeView(props: {
         <Segmented
           label={volumeRepr ? 'Show as' : 'Type'}
           valueLabel={typeLabel}
-          options={i.types.map((t) => ({ value: t.value, label: t.label, icon: TypeIcons[t.value] ?? 'shapes' }))}
+          options={i.types.map((t) => ({
+            value: t.value,
+            label: t.label,
+            icon: TypeIcons[t.value] ?? 'shapes',
+            ...(t.disabled ? { disabled: t.disabled } : {}),
+          }))}
           value={i.type}
           iconOnly
           size="lg"
@@ -609,6 +527,7 @@ function NodeView(props: {
     >
       {quick}
       <VolumeSection i={i} tree={props.tree} run={props.run} />
+      <ParticleSection i={i} plugin={ctx.plugin} run={props.run} />
       {fullHeld}
     </div>
   );

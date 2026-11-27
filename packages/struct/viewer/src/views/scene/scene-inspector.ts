@@ -16,10 +16,11 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
-import type {} from '@molstar/struct-plugin/default';
+import type { ParticleListInfo } from '@molstar/struct-plugin/default';
 import { isEntitiesRow } from './scene-labels.js';
 import { StructureSource } from './scene-source.js';
 import { hexOf } from '../volume/volume-words.js';
+import { ParticleThemes, particleTypes } from '../particles/particle-words.js';
 
 export interface SceneInspectorHost {
   readonly plugin: StructPlugin;
@@ -61,6 +62,8 @@ const KindWords: Partial<Record<string, string>> = {
   chain: 'Chain',
   shape: 'Shape',
   particles: 'Particles',
+  'particles-representation': 'Particle representation',
+  'particles-cell': 'Unit cell',
 };
 export const kindWord = (n: SceneNode) =>
   KindWords[n.kind] ?? (n.kind.startsWith('ext:') ? 'Extension' : n.kind.charAt(0).toUpperCase() + n.kind.slice(1));
@@ -69,6 +72,7 @@ export const kindWord = (n: SceneNode) =>
 const Updates: Partial<Record<string, string>> = {
   representation: 'representation.update',
   'volume-representation': 'volume.set-representation',
+  'particles-representation': 'particles.set-representation',
 };
 
 type Mapped = { name: string; params: Record<string, unknown> };
@@ -139,7 +143,8 @@ export class NodeInspector {
    * is uniform, else the theme's default.
    */
   readonly uniform: ReadonlyState<number>;
-  readonly types: readonly { value: string; label: string }[];
+  /** The strip's types; one the node's list cannot have is greyed with why (a particle representation's, EC-375). */
+  readonly types: readonly { value: string; label: string; disabled?: string }[];
   /** The node's params as last read (a view of its own kind reads them: a volume's level, a slice's plane). */
   readonly values: ReadonlyState<Readonly<Record<string, unknown>> | undefined>;
   /** A structure's source controls (v5's Source panel: type, model, custom properties); none for another kind. */
@@ -189,18 +194,30 @@ export class NodeInspector {
     });
     const typeDef = definition?.type as PD.Mapped<PD.NamedParams> | undefined;
     const common = volume ? VolumeTypes : (host.commonTypes ?? CommonTypes);
+    const has = typeDef?.type === 'mapped' ? new Set(typeDef.select.options.map(([v]) => v as string)) : undefined;
     this.types =
-      this.form && typeDef?.type === 'mapped'
-        ? typeDef.select.options
-            .filter(([v]) => common.includes(v as string))
-            .map(([value, label]) => ({ value: value as string, label: label as string }))
-        : [];
+      this.form && has && first.node.kind === 'particles-representation'
+        ? // a particle representation's: the types its list can have (viewer › Particles › Inspector)
+          particleTypes(this.#listOf(first.node)).map((t) =>
+            t.disabled || has.has(t.value) ? t : { ...t, disabled: 'Not for this list' },
+          )
+        : this.form && typeDef?.type === 'mapped'
+          ? typeDef.select.options
+              .filter(([v]) => common.includes(v as string))
+              .map(([value, label]) => ({ value: value as string, label: label as string }))
+          : [];
     this.quick = this.#quick.asReadonly;
     this.source = first.node.kind === 'structure' && first.definition ? new StructureSource(host, first) : undefined;
     if (this.form) {
       this.#quick.set(this.#quickForm(first));
       void this.#paint();
     }
+  }
+
+  /** A particle representation's list (its facts decide the types it can have). */
+  #listOf(n: SceneNode) {
+    const lists = (this.host.plugin.models as { particles?: ReadonlyState<readonly ParticleListInfo[]> }).particles;
+    return lists?.value.find((l) => l.ref === n.parent || l.representations.includes(n.id));
   }
 
   /** The opacity in percent and the size factor (when the type has one), a small form edited by path. */
@@ -236,8 +253,13 @@ export class NodeInspector {
     const colorDef = this.form?.params.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
     if (!themes || colorDef?.type !== 'mapped') return;
     const structure = this.host.plugin.models.scene.structureOf(this.node.value.id);
+    const kind = this.node.value.kind;
     const common =
-      this.node.value.kind === 'volume-representation' ? VolumeThemes : (this.host.commonThemes ?? CommonThemes);
+      kind === 'volume-representation'
+        ? VolumeThemes
+        : kind === 'particles-representation'
+          ? ParticleThemes
+          : (this.host.commonThemes ?? CommonThemes);
     const listed = colorDef.select.options.filter(([v]) => common.includes(v as string));
     const options = listed
       .filter(([v]) => !structure || themes.appliesNow([structure], v as string) !== 'none')

@@ -590,11 +590,12 @@ X-ray density, an EM map, narrow).
 A particle list is a root row of the scene tree after the volumes (scene-model.md, Particle lists): its icon, its label
 (the file's name, renamable), its facts on the label's line ("12,480 particles · 1 target"; a list drawn by tiles "1.2 M
 drawn of 48 M": the tile count is a fact in its inspector, not on the row), the eye and "…" (Add representation ›
-Spacefill, Orientation (only for a list with orientations), Fibers, Target; Focus; Move; Remove).
+Spacefill, Orientation (only for a list with orientations), Fibers, Target (greyed with why: no fibers; no targets, or
+none set yet); Focus; Move; Remove).
 Under it, in order: the frame row when it has frames (as a structure's trajectory row: "Frame 3 of 40", scrubber,
 previous, next, play: F-PART-4), each representation as a row (its type as the label, its color theme as the facts, its
 uniform color as a mark, the eye, "…" with Remove; a Target row carries the warning mark of a failed target, EC-373), and the Unit cell row when it has a cell (eye; its inspector color
-and opacity). Binds `models.particles`, `particles.*`.
+and opacity; a list without a box has none). Binds `models.particles`, `particles.*`.
 
 **The list's inspector** follows the inspector's pattern (visual-language.md, B3): identity (the list's name, its kind
 "Particles", the eye); its facts as plain rows (Particles, Format, Orientations yes or none, Entities, Compartments,
@@ -642,8 +643,9 @@ failed target (EC-373): its line says failed with a warning mark (why in the too
 representation's row carry the mark too, its particles stay spheres, and the failure is posted once to the
 status line with Retry and Show. Frames: the row and the canvas bar as a trajectory's (F-TRAJ-3: a chip while the row is
 on screen, the full bar otherwise). Narrow: the strip steps down to `md`, the target's field takes the row and its
-buttons wrap under it. **Mock**: `Mocks/Particles` (one list of ribosome picks with a PDB target, the representations,
-frames played and scrubbed, a huge list read by tiles, a failed target, narrow).
+buttons wrap under it. **Story**: `Viewer/Particles` (the mock retired) (a list of picks with its target, a failed target, a
+trajectory's frames, a list read by tiles, narrow). A target given a source has "Back to the file's" on its line. A
+list's name is not yet renamable: the engine's list has no label param to write.
 
 ### Snapshots (optional) and the Story card
 

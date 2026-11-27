@@ -172,6 +172,17 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Con
       ];
     case 'volume-representation':
       return tree.volumes.menu(row);
+    case 'particles':
+      // Add representation › and Focus (the rows'), then Move… and Remove (viewer › Particles › Rows)
+      return [
+        ...tree.particles.menu(row),
+        ...move,
+        ...(has('particles.remove')
+          ? [{ id: 'remove', label: 'Remove', icon: 'trash-2' as const, run: run('particles.remove', { ref: n.id }) }]
+          : []),
+      ];
+    case 'particles-representation':
+      return tree.particles.menu(row);
     case 'shape':
       return move;
     case 'measurement':
