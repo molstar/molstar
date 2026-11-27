@@ -159,6 +159,38 @@ export const Move = selectionStory(
   ],
 );
 
+/** Superpose: two copies of 1CBS, the second moved away, three atoms picked in the first and two in the second. */
+export const Superpose = selectionStory(
+  {
+    copies: 2,
+    mode: 'select',
+    then: async (v) => {
+      const [first, second] = v.plugin.models.scene.roots.value.filter((n) => n.kind === 'structure');
+      if (!first || !second) return;
+      await v.run('structure.transform', {
+        structure: second.id,
+        matrix: [0.8, 0, -0.6, 0, 0, 1, 0, 0, 0.6, 0, 0.8, 0, 30, -10, 5, 1],
+      });
+      const atom = (structure: string, n: number) => ({
+        target: { structures: [structure], select: { address: `A:${n}.CA` } },
+        granularity: 'element',
+      });
+      await v.run('selection.set', atom(first.id, 10));
+      await v.run('selection.add', atom(first.id, 20));
+      await v.run('selection.add', atom(first.id, 30));
+      await v.run('selection.add', atom(second.id, 10));
+      await v.run('selection.add', atom(second.id, 20));
+      await v.run('view.show-section', { view: 'core.tab.selection', section: 'superpose' });
+    },
+  },
+  [
+    'check: Superpose by chains (the default): a row a structure with a select under it ("Selection · …", the chain A, "Leave out"); the atoms picked are in the selection, so both rows take part, the second moves onto the first; the Reference select puts the second first; pick chain A in each and Superpose: the copies come together, one undo step; Put back returns the second where it was.',
+    'check: Method Atoms: Pairs lists the picked atoms by place ("CA · ILE 10 · A ↔ CA · ILE 10 · A"), the third without a partner; Apply is greyed with "3 atoms in 1CBS, 2 in 1CBS (2)" until a third atom is picked in the second (Select, click the canvas); then Superpose pairs them in order.',
+    'check: Methods that cannot run are greyed with why in their tooltip; Ligands lists each structure’s ligand residue ("REA 200 | B"), TM-align the chains; Residue order (by chains) pairs without a sequence alignment; All atoms uses every polymer atom.',
+    ...gestures,
+  ],
+);
+
 /** Narrow: the sheet and the bar. */
 export const Narrow = selectionStory({ select: 'ligand', width: '380px', height: '720px' }, [
   'check: at 380 px the panel is the sheet; the bar keeps the summary and its icons; nothing overflows.',
