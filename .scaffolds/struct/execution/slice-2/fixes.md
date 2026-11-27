@@ -4,6 +4,12 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **Export's crop: Auto-crop has no margin, and no button says which crop is on** (the orchestrator's look at EXPORT-2, 2026-11-27): the auto box touches the ribbon's edge; Auto-crop and Crop look alike whether on or off; the preview appears seconds after the section opens. Owner: LOOKS-3 or a later Export lane.
+
+- **Format sniffers log errors on a truncated BinaryCIF header** (the orchestrator's look, 2026-11-27): `looksLikeMmcifParticles` and `sniffCifVariant` decode the first bytes' msgpack and throw "truncated: no value at byte 65740", logged as errors on every load of a large bcif. A sniff should read a short header without throwing. Owner: a later data lane.
+
+- `packages/struct/plugin/src/behaviors/registry.ts` is 806 lines (`file-size`, at EXPORT-2's merge): split or say why it stays whole. Owner: the next lane in behaviors.
+
 - **The sequence band isn't the agreed one** (the author, 2026-11-27, ours beside Prism's: "the seq view isn't how we agreed to do it either (on the same 'ink' as the canvas) and this was already implemented in prism (although i do want to keep a separate section now, not the overlap we had there)"). Ours: a framed card on its own background, the whole chain squeezed into one overview strip, its track named "letters", no ruler, no secondary structure. Prism's: on the canvas's ink, a ruler with residue numbers, residue boxes, the secondary-structure track, a range brush. Kind: design not followed (views.md: "on the canvas's background"), a port missed. Owner: SEQ-BAND-2: Prism's band ported (its tracks, ruler, brush, on the canvas's ink) into the separate section above the canvas; checked in the app, not only a story.
 
 - **Select mode replaces instead of adding** (the author, 2026-11-27: "selection mode should be additive by default imo and toggle on click. this needs iteration too"). v5's Select mode toggles a click's part in and out of the selection; ours replaces it: a fidelity miss. Owner: SELECT-3: in Select mode a click toggles (adds, or removes when already selected), Shift extends a range, a click on nothing clears (as now); the toolbar's selection chip and the summary follow; tests against v5's selection mode.

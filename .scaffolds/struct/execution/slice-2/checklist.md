@@ -39,7 +39,7 @@
 - [x] **HELP** (`briefs/help.md`, a fresh agent; the slicing plan's B, 4) Help, Change keys, the canvas's bindings read
 - [x] **SNAPSHOTS** (`briefs/snapshots.md`, a fresh agent; with slice-1's playback bar) the list, the editor, the Story card, Save, Open, share
 - [x] **EXPORT**
-- [ ] **EXPORT-2** (`briefs/export-2.md`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
+- [x] **EXPORT-2** (`briefs/export-2.md`, `616ca33a7`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
 - [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
 - [ ] **SELECT-3** (the author, 2026-11-27) Select mode additive, a click toggles (v5's); the color picker's lost swatches
 - [ ] **CLIPPING-2** (the author, 2026-11-27) the handles end with the section; the section redone from the core tasks
