@@ -4,16 +4,14 @@ Branch: `struct-viewer`
 
 ## Where it stands
 
-Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are all merged; the fix stage runs. Merged in it: SELECT-3 and LEGENDS (`eb0239b2c`).
-Plugin minimal +145.1 of +147 kB (raised at SELECT-3); the app's start about 4,884,000 of 4,914,000.
+Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are all merged; the fix stage runs. Merged in it: SELECT-3, LEGENDS, LOOKS-3, TOOLBAR (`8bc9f017d`).
+Plugin minimal +145.2 of +147 kB (raised at SELECT-3); the app's start about 4,893,000 of 4,914,000.
 
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- TOOLBAR (strong, a94a924f9304d1bd8): in its fix round. The author kept both of its calls, 2026-11-27 ("yes, keep
-  both"): no fade on any view swap; a long load shows the task pill. Added: the overlay is the task's choice (the
-  author: "whether a task gets a full overlay or the pill was determined by the Task itself"; v5's `useOverlay`).
-- LOOKS-3 (strong, a7cdd4fe6bf05b647): in its fix round (swatch bands from the drawn legend, the legend cached).
+- CLIPPING-2 (strong, a9d79df1f92851548): `briefs/clipping-2.md` (its redesign draft comes to the author).
+- FORMS-2 (strong, a8dc104d2231c3d72): `briefs/forms-2.md`.
 
 ## Next
 
@@ -21,13 +19,12 @@ Order (the author, 2026-11-27: "finish initial versions of these [VOLUME, PARTIC
 start fixing"):
 1. The fix stage (PLACES-2 merged, `dc560d9e9`: the quick lane stable), two at a time, in the order of the orchestrator's walk
    (2026-11-27: load, recolor, select, color the selection; `fixes.md` › the walk), the core tasks first:
-   - TOOLBAR (Esc clears the focus and the selection, Clear focus, Expand, More's icon, the load's dim) with LOOKS-3;
    - CLIPPING-2 with FORMS-2 (segmented controls, wrapping strips and swatch rows);
    - SEQ-BAND-2 with HIST-LOG-2; then SCENE-OTHER; then `fixes.md`'s remaining Open.
 3. After the fix stage, the layout check leaves the merge checks and runs by hand at gates (loop.md › Checks).
 4. G1-6 (the heavy lane and the perf tier at a quiet moment), GATE 2, NOVICE, MEASURE, GATE 3, FINALIZE.
 
-Agents (reuse only while warm): SELECT-3 a7619704bfce52ec4, LEGENDS a3d4dc21bd9da820c, PLACES a257e36f2fbe7ff89, STATE-TREE a50a1a2c41cd5faa9, PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
+Agents (reuse only while warm): TOOLBAR a94a924f9304d1bd8, LOOKS-3 a7cdd4fe6bf05b647, SELECT-3 a7619704bfce52ec4, LEGENDS a3d4dc21bd9da820c, PLACES a257e36f2fbe7ff89, STATE-TREE a50a1a2c41cd5faa9, PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
 HELP abc081ff21a8dc22b, layout rules a5602eac5d42b8630, HIST-LOG a6abddaa646f6505a, SUPERPOSE a01aa23c267cb3f31.
 
 ## Carried from slice-1
