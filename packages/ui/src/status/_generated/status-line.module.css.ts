@@ -123,7 +123,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 .msui-status-status-line-text {
-  min-width: 0;
+  min-width: min(8ch, 100%);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
@@ -153,7 +153,10 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 .msui-status-status-line-part {
-  flex: none;
+  text-overflow: ellipsis;
+  flex: 0 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .msui-status-status-line-action {

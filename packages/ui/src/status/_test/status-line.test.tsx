@@ -158,9 +158,9 @@ describe('a task’s progress in words', () => {
     flush();
     expect(pill.textContent).toContain('42 %');
     expect(pill.textContent).not.toContain('MB');
-    status.setTasks([{ id: 'load', label: 'Download structure', detail: 'Downloading 1.20 MB' }]);
+    status.setTasks([{ id: 'load', label: 'Download structure', detail: '1.20 MB' }]);
     flush();
-    expect(pill.textContent).toContain('Downloading 1.20 MB');
+    expect(pill.textContent).toBe('Download structure1.20 MB');
     expect(pill.querySelector<HTMLElement>('[role="progressbar"]')?.style.display).toBe('none');
     status.setTasks([{ id: 'load', label: 'Download structure' }]);
     flush();

@@ -55,7 +55,7 @@ export interface StatusTask {
   readonly parent?: string;
   /** 0..1, or undefined when indeterminate. */
   readonly progress?: number;
-  /** Words for its progress ("1.2 of 3.4 MB", "Downloading 1.20 MB"): shown beside its label instead of the share. */
+  /** Words for its progress ("1.2 of 3.4 MB", "1.20 MB"): shown beside its label instead of the share. */
   readonly detail?: string;
   /**
    * A part for the tasks list only: not shown as a part in its root's pill (an engine step whose name is the app's

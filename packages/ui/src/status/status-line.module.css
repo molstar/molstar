@@ -104,7 +104,8 @@
 }
 
 .text {
-  min-width: 0;
+  /* The label keeps its first word before the words repeat what it says (the words never shrink). */
+  min-width: min(8ch, 100%);
   overflow: hidden;
   /* Cut off: it fades out (styles §2). */
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
@@ -140,7 +141,10 @@
 }
 
 .part {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .action {

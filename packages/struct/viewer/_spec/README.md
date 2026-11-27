@@ -199,14 +199,15 @@ scene other rows (TODO).
   over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest
   part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a megabyte) for bytes,
   else the share ("42 %"). The engine's words are read in one place (`messageKind`: "Downloading..." bytes, "Downloading
-  files..." files, pinned by a test); a download with no total says its line ("Downloading 1.20 MB": a compressed body's
-  length is unknown, so only its bytes so far are, in the engine task's `message`); one that says nothing is a spinner.
-  Why: the engine's download is a part of the load, and its root reports no total (the pill had no bar). The busy
-  overlay: Busy, below. The pill is the run's label and its words; an engine part is `listOnly` (the list's, never a
-  part in the pill), never the engine's own step names: the tasks list names an engine part by its line (`partLabel`:
-  "Downloading", "Parsing"; one with no line is not listed, "Update Tree" never shows). The bottom row keeps
-  `viewerSpec.bottomRow.reservePx` (160) clear at its middle (ui stage `reserve`), where the canvas draws the camera
-  helper's scale line, so a long pill is cut (its label first, its words whole) before it runs under it.
+  files..." files, pinned by a test); a download with no total says its line ("1.20 MB", the size alone: the label
+  already says it downloads; a compressed body's length is unknown, so only its bytes so far are, in the engine task's
+  `message`); one that says nothing is a spinner. Why: the engine's download is a part of the load, and its root reports
+  no total (the pill had no bar). The busy overlay: Busy, below. The pill is the run's label and its words; an engine
+  part is `listOnly` (the list's, never a part in the pill), never the engine's own step names: the tasks list names an
+  engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not listed, "Update Tree" never
+  shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle (ui stage `reserve`), where
+  the canvas draws the camera helper's scale line, so a long pill is cut (its label first, its words whole) before it
+  runs under it.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
