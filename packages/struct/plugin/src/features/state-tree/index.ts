@@ -95,6 +95,25 @@ function withPath(params: unknown, path: string[], value: unknown): unknown {
   return out;
 }
 
+/**
+ * The command fields that name nodes (F-TREE-2): one node by a ref or a selector that matches it alone, many by a
+ * selector, a parent by those or `root`. Their descriptions say so where a form or the command menu shows them.
+ */
+const NodeField = {
+  one: () =>
+    PD.Text('', {
+      label: 'Node',
+      description: 'A ref, or a selector that matches one node (`structure > representation[label*=cartoon]`)',
+    }),
+  many: () =>
+    PD.Text('', {
+      label: 'Nodes',
+      description: 'A selector: every node it matches (`representation:hidden`, `#ref`, a list by `,`)',
+    }),
+  parent: (value = '') =>
+    PD.Text(value, { label: 'Parent', description: '`root`, a ref, or a selector that matches one node' }),
+};
+
 export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
   const model = () => ctx.models.stateTree;
@@ -189,7 +208,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'read',
     safe: true,
-    params: () => ({ ref: optional(PD.Text('')) }),
+    params: () => ({ ref: optional(NodeField.one()) }),
     async run(args) {
       if (args.ref === undefined) {
         const nodes = model().nodes;
@@ -234,7 +253,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'commit',
     coalesce: 'state.update',
     params: () => ({
-      ref: PD.Text(''),
+      ref: NodeField.one(),
       path: optional(PD.Text('')),
       params: PD.Value<object>({}),
       force: optional(PD.Boolean(false)),
@@ -293,7 +312,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ parent: PD.Text(''), transformer: PD.Text(''), params: optional(PD.Value<object>({})) }),
+    params: () => ({ parent: NodeField.parent(), transformer: PD.Text(''), params: optional(PD.Value<object>({})) }),
     async run(args) {
       const parent = parentOf(args.parent);
       const transformer = findTransformer(args.transformer);
@@ -331,7 +350,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ ref: PD.Text(''), action: PD.Text(''), params: optional(PD.Value<object>({})) }),
+    params: () => ({ ref: NodeField.parent(), action: PD.Text(''), params: optional(PD.Value<object>({})) }),
     async run(args) {
       const ref = parentOf(args.ref);
       await withV5Actions();
@@ -349,7 +368,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'commit',
     reshapesScene: true,
-    params: () => ({ ref: PD.Text('') }),
+    params: () => ({ ref: NodeField.one() }),
     async run(args) {
       const ref = one(args.ref);
       const label = model().get(ref)?.label ?? ref;
@@ -364,7 +383,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: ctx.config.scene.visibilityUndoable ? 'commit' : 'view',
     coalesce: 'scene.set-visibility',
-    params: () => ({ selector: PD.Text(''), visible: PD.Boolean(true) }),
+    params: () => ({ selector: NodeField.many(), visible: PD.Boolean(true) }),
     async run(args) {
       const direct = state().cells.has(args.selector) && args.selector !== StateTransform.RootRef;
       const refs = direct
@@ -389,7 +408,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'view',
     safe: true,
-    params: () => ({ ref: PD.Text(''), collapsed: PD.Boolean(true) }),
+    params: () => ({ ref: NodeField.one(), collapsed: PD.Boolean(true) }),
     async run(args) {
       const ref = one(args.ref);
       const label = model().get(ref)?.label ?? ref;
@@ -409,7 +428,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'read',
     safe: true,
-    params: () => ({ parent: PD.Text('root') }),
+    params: () => ({ parent: NodeField.parent('root') }),
     async run(args) {
       const parent = parentOf(args.parent);
       await withV5Actions();
@@ -432,7 +451,7 @@ export function stateCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'State',
     effect: 'read',
     safe: true,
-    params: () => ({ ref: PD.Text(''), transformer: optional(PD.Text('')), action: optional(PD.Text('')) }),
+    params: () => ({ ref: NodeField.parent(), transformer: optional(PD.Text('')), action: optional(PD.Text('')) }),
     async run(args) {
       if (args.action !== undefined) {
         const ref = parentOf(args.ref);

@@ -1799,7 +1799,8 @@ step, and a retry is nothing the person edited; the message says whether it ran 
 from it are added again with a new version. `.apply`, `.run-action` (by the action's name), `.remove`. A `ref` is a ref
 or a selector that matches one node: none is `struct.state.not-found`, several `struct.state.ambiguous` listing them in
 `data.matches`. `.set-visibility { selector }` acts on every match as one step. `root` is the tree's root where a node
-is applied to.
+is applied to. The fields that name nodes say what they take (`Node`: a ref or a selector of one; `Nodes`: a selector;
+`Parent`: `root` too), so the command menu's forms and a program read the same rule.
 
 What the state tree page reads besides: `state.applicable { parent }` (the actions and the transformers that apply under
 a node or `root`, each `{ id, name, description? }`, by name), `state.read-params { ref, transformer? | action? }` (a

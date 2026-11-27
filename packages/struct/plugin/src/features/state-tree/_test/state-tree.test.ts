@@ -128,6 +128,41 @@ describe('node selectors (F-TREE-2)', () => {
     ).toEqual([one.polymer]);
   });
 
+  it('the command fields that name nodes say what they take; a one-node one matching several is ambiguous', async () => {
+    const field = (id: string, name: string) =>
+      (p.command(id)!.params!() as Record<string, { label?: string; description?: string }>)[name];
+    expect(field('state.set-visibility', 'selector')).toMatchObject({ label: 'Nodes' });
+    expect(field('state.set-visibility', 'selector').description).toMatch(/every node it matches/);
+    for (const [id, name] of [
+      ['state.get', 'ref'],
+      ['state.update', 'ref'],
+      ['state.remove', 'ref'],
+      ['state.set-collapsed', 'ref'],
+    ] as const) {
+      expect(field(id, name)).toMatchObject({ label: 'Node' });
+      expect(field(id, name).description).toMatch(/selector that matches one node/);
+    }
+    for (const [id, name] of [
+      ['state.apply', 'parent'],
+      ['state.applicable', 'parent'],
+      ['state.run-action', 'ref'],
+      ['state.read-params', 'ref'],
+    ] as const)
+      expect(field(id, name).description).toMatch(/`root`/);
+    // every one-node command refuses a selector of several, listing them
+    for (const [id, args] of [
+      ['state.remove', { ref: 'representation, structure' }],
+      ['state.set-collapsed', { ref: 'representation, structure', collapsed: true }],
+      ['state.read-params', { ref: 'representation, structure' }],
+      ['state.applicable', { parent: 'representation, structure' }],
+    ] as const)
+      await expect(p.run(id, args)).rejects.toMatchObject({
+        code: 'struct.state.ambiguous',
+        data: { matches: [one.structure, one.cartoon] },
+      });
+    expect(tree().get(one.cartoon)).toBeDefined();
+  });
+
   it('a selector that does not parse says where', () => {
     expect(() => parseSelector('structure >')).toThrowError(/a selector is expected at 11/);
     expect(() => parseSelector('structure[nope=1]')).toThrowError(/no attribute 'nope'/);
