@@ -101,9 +101,11 @@ export function describeStructure(structure: Structure, name: string, band: Sequ
     else addresses.forEach((a, i) => v.section(`u${i}`, { of: a }, tracks));
   };
   // the band's two styles are two views of one description (plugin › Sequence, Band): tracks, and lines of letters;
-  // the style shows one (`TextView`), the view's choice, so a style is never a change of the document
+  // the style shows one (`TextView`), the view's choice, so a style is never a change of the document. The text view
+  // is one section of the complex whatever `apart` says (its lines are a chain each already): one more section, never
+  // every chain's again (1,000 chains apart: 1,001 sections, not 2,000)
   b.views.view('main', sections);
-  b.views.view('text', { layout: 'text' }, sections);
+  b.views.view('text', { layout: 'text' }, (v) => v.section('structure', { of: complex }, tracks));
   return b.build();
 }
 

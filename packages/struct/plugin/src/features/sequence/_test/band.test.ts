@@ -163,6 +163,14 @@ describe('the band: style, legend, follow (the view)', () => {
     expect(steps(q)).toBe(before + 1);
   });
 
+  it("apart: the text view is one section of the complex, never every chain's again", async () => {
+    const { q } = await make();
+    await ok(q.commands.run('sequence.set-chains', { chains: 'all', apart: true }));
+    const views = nodes(q, 'view');
+    const count = (v: Node) => (v.children ?? []).filter((c) => c.kind === 'section').length;
+    expect(views.map(count)).toEqual([5, 1]);
+  });
+
   it("follow: a link may not, a host's is held for the run; only a person's is kept", async () => {
     const { q } = await make();
     const kept = () =>
