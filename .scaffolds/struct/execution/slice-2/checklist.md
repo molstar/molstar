@@ -34,7 +34,7 @@
 - [x] **SINGLE** (fast; the author's question, 2026-11-26) a single-file `struct-viewer.js` with every lazy part inlined, built with the app, a Chrome smoke check
 - [x] **LOOKS**
 - [ ] **SUPERPOSE-2** (fast; the orchestrator's look) the method strip, the reference's label, the closed section's stray button, the options folded
-- [ ] **HIST-LOG**
+- [x] **HIST-LOG** (`briefs/hist-log.md`, a fresh agent; the slicing plan's B, 3) History, the Log, tasks with parts
 - [x] **SETTINGS** (`briefs/settings.md`, LOOKS' agent) — with a Behaviors section listing every optional behavior with its toggle and params through the plugin's generic behavior commands, the focus surroundings first (the author, 2026-11-26: "add the focus behavior toggle to the settings panel too"); the canvas settings searchable, no heading over a one-item section (the author's batch, 2026-11-26: "the canvas settings sucks")
 - [ ] **HELP**
 - [ ] **SNAPSHOTS** (with slice-1's playback bar)
