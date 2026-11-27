@@ -258,7 +258,10 @@ export async function clearSession(engine: PluginContext, part: SessionPart) {
   engine.managers.snapshot.clear();
   part.setPlaceholders([]);
   // the levels a session keeps (the named views, the bands), and what it kept of an absent feature's
-  for (const l of part.levels()) if (l.session) await l.restore(l.session.value([]));
+  for (const l of part.levels()) {
+    if (l.session) await l.restore(l.session.value([]));
+    await l.reset?.();
+  }
   part.setPassthrough([]);
 }
 

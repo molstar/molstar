@@ -48,6 +48,8 @@ export interface CheckpointLevel {
   restore(saved: unknown): void | Promise<void>;
   /** How a saved session keeps it, when it does. */
   readonly session?: CheckpointSession;
+  /** A cleared session (`session.clear`) puts it back to empty: for what a level holds that is neither undone nor saved. */
+  reset?(): void | Promise<void>;
 }
 
 export interface Checkpoint {

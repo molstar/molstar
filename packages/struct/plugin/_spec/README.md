@@ -1488,6 +1488,10 @@ story step keeps the camera and a component instead).
 - `add`: the target joined to what is focused (a union of the two), when it is in the focused structure (v5's
   shift-click); in another structure it is focused alone. Why: the engine's focus is one loci, one structure.
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).
+- The history of foci (`focus.history`, `focus.again`) is forgotten by `session.clear` (a checkpoint level that only
+  resets: `CheckpointLevel.reset`), kept when a structure is removed (its undo reads them again). Why: a target written
+  as an expression has no structure ref, so one kept from the old session matched atoms of the next one's structures and
+  showed under Recent.
 - **History**: recent foci newest first, deduplicated, bounded (`config.focus.history.limit`, 10);
   `focus.again { index }`, `focus.history`.
 - **On a structure change** (EC-276): gone or switched, the focus clears (the model's), its history entry kept; a switch
