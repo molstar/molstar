@@ -13,7 +13,20 @@
 
 import { type Child, defineElements, For } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
-import type { FakeStructPlugin } from './fake-plugin.js';
+import type { ReadonlyState } from '@molstar/core/reactive';
+
+/** A run as a mock's plugin lists it. */
+interface MockRun {
+  readonly id: string;
+  readonly args: unknown;
+  readonly seq: number;
+  readonly result: { readonly ok: boolean; readonly changed?: boolean; readonly class?: string };
+}
+
+/** A mock's plugin: the runs it lists. */
+interface MockPlugin {
+  readonly models: { readonly runs: ReadonlyState<readonly MockRun[]> };
+}
 
 class MockRoot extends UiElement<() => Child> {
   static readonly tag = 'struct-mock-root';
@@ -37,7 +50,7 @@ const strip =
   'display: grid; gap: var(--msui-space-1); padding: var(--msui-space-3) var(--msui-space-4); border-top: 1px solid var(--msui-line); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); color: var(--msui-text-muted); min-width: 0; overflow-wrap: anywhere;';
 
 /** The commands a mock ran, newest last: id, args and the result's class. */
-export function RanStrip(props: { plugin: FakeStructPlugin }) {
+export function RanStrip(props: { plugin: MockPlugin }) {
   return (
     <div style={strip} data-mock="ran">
       <strong style="color: var(--msui-text);">Commands run</strong>
@@ -87,7 +100,7 @@ export function ReferenceBanner() {
 
 /** A mock in a fixed box (the viewer's size), the reference banner above, its ran strip and notes below. */
 export function MockFrame(props: {
-  plugin?: FakeStructPlugin;
+  plugin?: MockPlugin;
   width?: string;
   /** The least width the mock's layout is drawn for (a desktop page): a page narrower scrolls, its frame stays. */
   minWidth?: string;

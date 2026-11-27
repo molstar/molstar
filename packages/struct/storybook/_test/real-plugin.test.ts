@@ -9,9 +9,7 @@ import { Asset } from '@molstar/core/util/assets';
 import type { ReadOrigin } from '@molstar/struct-plugin/security/codes';
 import { appSecurityDefaults, judgeRead } from '@molstar/struct-plugin/security/policy';
 import { ccp4Map, fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
-import { FakeStructPlugin } from '../src/_stories/support/fake-plugin.js';
 import {
-  FakePluginGaps,
   FixtureNames,
   ServedFixtureAssets,
   fixtureLocation,
@@ -139,55 +137,6 @@ describe("a step's links", () => {
     } finally {
       await real.dispose();
     }
-  });
-});
-
-describe("the fake plugin's gaps", () => {
-  it("lists the fake plugin's commands the real one does not have", () => {
-    const fake = new FakeStructPlugin();
-    const ids = [
-      'scene.set-visibility',
-      'scene.pick',
-      'representation.update',
-      'representation.set',
-      'representation.color-by',
-      'selection.set',
-      'selection.clear',
-      'selection.previous',
-      'focus.set',
-      'hover.set',
-    ];
-    for (const id of ids) expect(fake.commands.has(id), `the fake has ${id}`).toBe(true);
-    const missing = ids.filter((id) => !real.surface.commands.has(id));
-    // all ten exist, with other arguments (the gap list): the fake's `scene.pick { node }` is the picked row
-    expect(missing).toEqual([]);
-  });
-
-  it("names every member of the fake plugin's surface: the real plugin's differs or lacks it", () => {
-    const fake = new FakeStructPlugin();
-    const members = [
-      ...Object.keys(fake.models).map((k) => `models.${k}`),
-      // `commands.has` is on the surface as it is
-      ...Object.keys(fake.commands)
-        .filter((k) => k !== 'has')
-        .map((k) => `commands.${k}`),
-      'children',
-      'node',
-    ];
-    const listed = FakePluginGaps.map((g) => g.member);
-    expect(new Set(listed).size).toBe(listed.length);
-    // Every member of the fake has a gap that names it (a model by its name, a helper by its call).
-    for (const m of members) {
-      const name = m.split('.').pop()!;
-      expect(
-        listed.some((l) => l.includes(m) || l.split(/[,()+ ]+/).includes(name)),
-        `no gap for ${m}`,
-      ).toBe(true);
-    }
-    // A model the real plugin does not have under the same name is a gap and nothing else (picked, runs).
-    const real_ = real.plugin.models as unknown as Record<string, unknown>;
-    const absent = Object.keys(fake.models).filter((k) => !(k in real_));
-    expect(absent.sort()).toEqual(['picked', 'runs']);
   });
 });
 

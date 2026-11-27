@@ -6,9 +6,8 @@
 
 // The real Struct* plugin in a story, beside its headless twin: `createStructPlugin` over the default spec with the
 // story's ports: a fixture asset manager over the repository's files (`data/examples`, served with the Storybook), the
-// viewer's DOM canvas attached to the stage, its clock on animation frames and its `HTMLAudioElement` media port. The same surface the
-// fake plugin gives the mocks where the plugin has it (`surface`), and the members it lacks listed in `FakePluginGaps`.
-// The twin runs `createRealPlugin` headless: the same composition, its ports the tests' (`testStructPlugin`'s fixture
+// viewer's DOM canvas attached to the stage, its clock on animation frames and its `HTMLAudioElement` media port, and a
+// story's surface over it (`surface`: its runs listed under the stage). The twin runs `createRealPlugin` headless: the same composition, its ports the tests' (`testStructPlugin`'s fixture
 // assets, a manual clock, no stage, no media).
 
 import { State, type ReadonlyState } from '@molstar/core/reactive';
@@ -147,9 +146,8 @@ export interface RealRun {
 }
 
 /**
- * The fake plugin's surface where the real one has it: `commands.run` (async: a `RunOutcome`, never a throw),
- * `commands.has`, and `runs` (every run, newest last, from `plugin.events.command`). The other members are in
- * `FakePluginGaps`.
+ * A story's surface over the plugin: `commands.run` (async: a `RunOutcome`, never a throw), `commands.has`, and `runs`
+ * (every run, newest last, from `plugin.events.command`).
  */
 export interface RealSurface {
   readonly commands: {
@@ -313,54 +311,3 @@ export async function followLink(plugin: StructPlugin, href: string): Promise<Fo
 interface UntypedLinkRun {
   run(id: string, args: object, options: { origin: 'link' }): ReturnType<StructPlugin['commands']['run']>;
 }
-
-// --- The gaps ---
-
-/** What a fake-plugin member needs that the real plugin does not give as it is (a drift note each, in the lane's report). */
-export interface Gap {
-  readonly member: string;
-  readonly gap: string;
-}
-
-/**
- * Every member of `FakeStructPlugin` the real plugin lacks or gives differently (item 3), found by `real-plugin.test.ts`
- * against both objects: a member that appears there and not here fails the test, so the list stays true.
- */
-export const FakePluginGaps: readonly Gap[] = [
-  {
-    member: 'commands.run',
-    gap: 'the real run is async and returns a `RunOutcome` (`ok`, `value`, `code`, `message`), not a sync `CommandResult` (`changed`, `class`); the surface adapts the call, not the result.',
-  },
-  {
-    member: 'models.scene',
-    gap: "the real scene is a `SceneModel` of keyed states (`roots`, `node(id)`, `children(id, group)`), not one list of nodes; its nodes have no `facts`, `repr`, `target` or `lazy` (facts are `facts(id)`, the rest the kinds' own).",
-  },
-  {
-    member: 'children(id), node(id)',
-    gap: "the fake plugin's helpers read its list; the real ones are `models.scene.children(id)` and `.node(id)`, each a state.",
-  },
-  {
-    member: 'models.selection (+ history)',
-    gap: "the real selection model is the plugin's (`StructSelectionModel`: entries, named selections), not a `SelectionSummary` with a label and a history list.",
-  },
-  {
-    member: 'models.focus, models.hover',
-    gap: 'the real models are `StructFocusModel` and `StructHoverModel` (per surface and view), not one target / one label.',
-  },
-  {
-    member: 'models.picked',
-    gap: "not a plugin model: the real viewer's Scene view keeps its picked row (`SceneTreeModel.picked`) and reads the node's params by `scene.read-node`.",
-  },
-  {
-    member: 'models.runs',
-    gap: 'not a model: the surface keeps it from `plugin.events.command` (a bounded list, oldest dropped).',
-  },
-  {
-    member: 'commands: scene.pick',
-    gap: "the real one picks what is under a point or a ray (`{ point | ray, granularity? }` → a target and its label); the fake's `{ node }` is the tree's picked row, the Scene view's own state in the real viewer (no command).",
-  },
-  {
-    member: "commands: the fake's arguments",
-    gap: 'the nine ids the real plugin has take other arguments: `representation.update` `{ ref, path, value }` (not `{ node, params }`), `representation.set` `{ target, type, params }`, `representation.color-by` `{ target, theme }`, `selection.set` and `focus.set` a `TargetInput` (not a `SelectionSummary`), `hover.set` `{ target, surface }`, `snapshot.apply`/`retake`/`remove` a `key` (not an `id`), `snapshot.move` `{ key, to }` (not `{ id, index }`).',
-  },
-];
