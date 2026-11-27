@@ -58,6 +58,7 @@ import { legendsShown, setLegendsShown, StageLooks, topRightOccupied } from './v
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
 import { openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
+import { hostsPromptChrome } from './hosts-prompt.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -336,6 +337,9 @@ export async function createStructViewer(
     // the selection bar, the tool's hint and the canvas's menus (viewer › Selection › Bar, menus)
     const chrome = selectionChrome(viewer);
     undo.push(() => chrome.dispose());
+    // the unknown-hosts prompt in the bottom row while an open waits for it (viewer › Stage › Hosts)
+    const hosts = hostsPromptChrome(plugin, stage);
+    undo.push(() => hosts.dispose());
     const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
@@ -350,7 +354,7 @@ export async function createStructViewer(
           chrome.attach(el);
         }}
         storyOpen={storyOpen}
-        row={chrome.row}
+        row={{ ...chrome.row, ...hosts.row }}
         topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
         overlays={
           <>

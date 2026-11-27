@@ -123,6 +123,10 @@ plugin's to add.
   tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
   (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay (F-SHELL-12): the export's tiles,
   its Cancel the running root task's, following the task list.
+- **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
+  pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
+  structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message
+  replaces. None without the prompt's model (headless and embedded refuse per read).
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
