@@ -644,7 +644,8 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   every step: History's Start), effect `history`. Refusals are `blocked` from `when` with their code:
   `struct.history.nothing-to-undo`, `…nothing-to-redo`, `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a
   change outside commands, `history.invalidate`, EC-133); a move to the latest step `struct.history.latest`, to an
-  unknown one `struct.history.not-in-history`.
+  unknown one `struct.history.not-in-history` (`history.go`'s `check`: `invalid`); `history.go`'s `when` refuses while a
+  change runs (`…unsafe`) or with nothing to move (`blocked`), never a failure.
 - **Bounds**: `config.history.limit` steps keep their checkpoint (the history's `checkpoints`); past
   `config.history.maxCheckpointBytes` over every kept checkpoint (each estimated as the latest's size), the window
   shrinks, the oldest "Too old to undo", said once (`struct.history.checkpoints-dropped`, EC-132), and grows back when

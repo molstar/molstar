@@ -47,6 +47,37 @@ describe('the runner', () => {
     expect(plugin.models.history.redoable.value).toHaveLength(2);
   });
 
+  it('history.go is refused up front: while a change runs (blocked), a step not to move to (invalid), no step at all', async () => {
+    expect(await plugin.commands.run('history.go', { step: 0 })).toMatchObject({
+      ok: false,
+      code: 'blocked',
+      detail: { code: 'struct.history.nothing-to-undo' },
+    });
+    await plugin.commands.run('test.add', { label: 'a' });
+    await plugin.commands.run('test.add', { label: 'b' });
+    const [latest] = plugin.models.history.steps.value;
+    expect(await plugin.commands.run('history.go', { step: 999 })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      detail: { code: 'struct.history.not-in-history' },
+    });
+    expect(await plugin.commands.run('history.go', { step: latest.id })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      detail: { code: 'struct.history.latest' },
+    });
+    // a change running: refused, not thrown
+    const ac = new AbortController();
+    const started = feature.slowStarted();
+    const running = plugin.commands.run('test.slow', { label: 's' }, { signal: ac.signal });
+    await started;
+    const go = await plugin.commands.run('history.go', { step: 0 });
+    expect(go).toMatchObject({ ok: false, code: 'blocked', detail: { code: 'struct.history.unsafe' } });
+    ac.abort();
+    await running;
+    expect(groupLabels(engine())).toEqual(['a', 'b']);
+  });
+
   it('EC-9: the same call twice changes nothing the second time and adds no step', async () => {
     await plugin.commands.run('test.add', { label: 'a' });
     const again = await plugin.commands.run('test.add', { label: 'a' });
