@@ -14,7 +14,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, ligandsCif, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
 
@@ -249,6 +249,74 @@ describe('the stage and its chrome', () => {
     sub.unsubscribe();
     b.dispose();
     quick.dispose();
+  });
+
+  it('a quiet load (viewer › Stage › Busy): a 300 ms load shows nothing, a 3 s one its pill with Cancel after the wait; never the busy overlay, nothing inert, Scene after it at once', async () => {
+    const timers = manualTimers();
+    const m = await mountViewer(plugin, undefined, { timers });
+    close = m.close;
+    const status = m.viewer.status;
+    // what would dim the panels: the busy overlay, or the shell's layout held inert under it
+    const held = () =>
+      !!m.el.querySelector('[role="alertdialog"]') || !!m.el.querySelector('[data-msui-view]')?.closest('[inert]');
+    expect(m.viewer.shell.card.value).toBeUndefined();
+    // a short load: done before the wait, nothing shown
+    let finish: (() => void) | undefined;
+    const short = plugin.runTask('Loading 1CBS', () => new Promise<void>((r) => (finish = r)));
+    for (let i = 0; i < 200 && !finish; i++) await Promise.resolve();
+    await microtasks();
+    expect(status.taskIds.value).toEqual([]);
+    expect(held()).toBe(false);
+    finish!();
+    await short;
+    timers.runAll();
+    await microtasks();
+    expect(status.taskIds.value).toEqual([]);
+    expect(held()).toBe(false);
+    // a long load: its pill with Cancel once past the wait (config.reporting.tasks.showAfterMs), never a dim
+    const long = plugin.runTask(
+      'Loading 4V6X',
+      (ctx) => new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(new Error('aborted')))),
+    );
+    for (let i = 0; i < 50 && plugin.models.tasks.list.value.length < 1; i++) await Promise.resolve();
+    await microtasks();
+    timers.runAll();
+    flush();
+    const pill = m.el.querySelector<HTMLElement>('[data-task]')!;
+    expect(pill.textContent).toContain('Loading 4V6X');
+    expect(held()).toBe(false);
+    timers.runAll();
+    flush();
+    expect(m.el.querySelector('[role="alertdialog"]')).toBeNull();
+    pill.querySelector<HTMLButtonElement>('button[aria-label="Cancel Loading 4V6X"]')!.click();
+    await expect(long).rejects.toMatchObject({ code: 'struct.task.aborted' });
+    await microtasks();
+    // a person's load from Home: Scene takes its place at once, no fade the load's first draw could hold part-way
+    await m.viewer.run('view.open', { view: 'core.tab.home' });
+    await microtasks();
+    // no polymer: no sequence band joins the layout, so Scene replaces Home in the panel's group (as when the band
+    // comes later, a large load's case)
+    const cif = ligandsCif(2)
+      .replace(/^ATOM .*\n/m, '')
+      .replace("1 polymer 'protein'\n", '');
+    // every fade a view frame was given while it loaded, marked as it is put in (the mark goes a frame later in jsdom:
+    // watched, not read after)
+    const faded: string[] = [];
+    const fades = (el: Element) => el.getAttribute('data-reveal') === 'fade' && el.matches('[data-msui-view]');
+    const watch = new MutationObserver((records) => {
+      for (const r of records) {
+        const els = r.type === 'childList' ? [...r.addedNodes].filter((n) => n instanceof Element) : [r.target];
+        for (const el of els as Element[]) if (fades(el)) faded.push(el.getAttribute('data-msui-view')!);
+      }
+    });
+    watch.observe(m.el, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-reveal'] });
+    await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'person' });
+    await plugin.settle();
+    await microtasks(8);
+    watch.disconnect();
+    expect(m.el.querySelector('[data-msui-view="core.tab.scene"]')).not.toBeNull();
+    expect(faded).toEqual([]);
+    expect(held()).toBe(false);
   });
 
   it('F-SHELL-13: the glass mark after the stage is empty and idle a while; none while loading; gone when loaded', async () => {

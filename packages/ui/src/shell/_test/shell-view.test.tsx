@@ -65,6 +65,19 @@ describe('ShellView: the rail', () => {
     m.dispose();
   });
 
+  it('a view replacing another in the group shows at once, never fading in (shell §3.8: a load holds the frames)', () => {
+    const m = mountShell(views());
+    m.railButton('Layers')!.click();
+    flush();
+    m.railButton('Inspect')!.click();
+    flush();
+    // a fade from transparent stays part-way while a load's first draw holds the frames: the panel reads as dimmed
+    expect(m.frame('inspect')).not.toBeNull();
+    expect(m.frame('inspect')!.hasAttribute('data-reveal')).toBe(false);
+    expect(m.qa('[data-group] [data-reveal="fade"]')).toEqual([]);
+    m.dispose();
+  });
+
   it('Shift+F10 and the context menu open the rail menu: Hide, Show, Reset layout', () => {
     const m = mountShell(views());
     key(m.railButton('Layers')!, 'F10', { shiftKey: true });

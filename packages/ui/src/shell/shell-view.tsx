@@ -459,19 +459,6 @@ function focusInitial(layer: HTMLElement, content: boolean): void {
   layer.focus({ preventScroll: true });
 }
 
-/**
- * Marks what a region shows anew (not its first render) to fade in (styles §7.1: a swap crossfades in place): a view
- * replacing another in a group, a window, the sheet.
- */
-function entering(): <T>(node: T) => T {
-  let first = true;
-  return (node) => {
-    if (!first && node instanceof Element) markReveal(node, 'fade');
-    first = false;
-    return node;
-  };
-}
-
 /** A frame showing `ref`'s kept body (the body taken while it renders, given back when it goes). */
 function KeptFrame(props: {
   shell: ShellModel;
@@ -1068,7 +1055,6 @@ function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBodies })
   );
   const key = derive(state, (s) => `${s.active}|${s.rail}|${s.views.join(',')}`);
   const open = derive(node, (g) => !g?.collapsed);
-  const enter = entering();
   return (
     // A row's tooltip card goes outside the group, toward the roomier side (the main area).
     <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">
@@ -1082,7 +1068,7 @@ function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBodies })
               <Tabs shell={shell} views={s.views} active={ref} menu={(r) => viewMenu(shell, r)} />
             ) : undefined;
           let header!: HTMLElement;
-          return enter(
+          return (
             <KeptFrame
               shell={shell}
               bodies={bodies}
@@ -1100,7 +1086,7 @@ function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBodies })
                 else shell.closeGroup(id);
               }}
               menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
-            />,
+            />
           );
         }}
       </Show>
@@ -1120,7 +1106,6 @@ function PaneGroupView(props: { shell: ShellModel; id: string; bodies: ViewBodie
     groupNode(shell, (l) => findGroup(l, id)?.group),
   );
   const key = derive(state, (s) => `${s.active}|${s.views.join(',')}`);
-  const enter = entering();
   return (
     <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">
       <Show when={key}>
@@ -1134,7 +1119,7 @@ function PaneGroupView(props: { shell: ShellModel; id: string; bodies: ViewBodie
               <Tabs shell={shell} views={s.views} active={ref} menu={(r) => paneMenu(shell, r)} />
             ) : undefined;
           let header!: HTMLElement;
-          return enter(
+          return (
             <KeptFrame
               shell={shell}
               bodies={bodies}
@@ -1147,7 +1132,7 @@ function PaneGroupView(props: { shell: ShellModel; id: string; bodies: ViewBodie
                 for (const v of findGroup(shell.layout.value, id)?.group.views ?? []) shell.close(v);
               }}
               menu={() => paneMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
-            />,
+            />
           );
         }}
       </Show>
@@ -1569,7 +1554,6 @@ function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: string; 
     (e, m, l) => !e && !(m && findView(l, m)?.window),
   );
   const adjusting = new State<WindowAdjust | undefined>(undefined);
-  const enterView = entering();
   const rect = frameState<Rect | undefined>(undefined);
   watch([rect], () => {
     if (rect.value) shell.setWindowRect(id, rect.value);
@@ -1742,7 +1726,7 @@ function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: string; 
               },
             });
             // Away while expanded (shell §3.9): hidden and paused; a window whose view is out (expanded) has dropped it.
-            return enterView(activity(notExpanded, () => frame) as Node);
+            return activity(notExpanded, () => frame) as Node;
           }}
         </Show>
         {grip('right')}
@@ -2097,7 +2081,6 @@ function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
     return { ref, kind: place.window ? ('window' as const) : ('docked' as const) };
   });
   const key = derive(shown, (s) => (s ? `${s.kind}:${s.ref}` : ''));
-  const enterSheet = entering();
   let moreButton!: HTMLElement;
   const bar = derive(all, (refs) => ({
     buttons: refs.filter((r) => shell.view(r)?.compactBar),
@@ -2111,7 +2094,7 @@ function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
           <Show when={key}>
             {() => {
               const s = shown.value!;
-              return enterSheet(
+              return (
                 <KeptFrame
                   shell={shell}
                   bodies={props.bodies}
@@ -2127,7 +2110,7 @@ function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
                           }
                         : () => picked.set(undefined)
                   }
-                />,
+                />
               );
             }}
           </Show>
