@@ -14,8 +14,8 @@ import type { CommandInvocation } from '../../commands/invocation.js';
 import type { FieldChoice, FieldChoices } from '../../commands/sentence.js';
 import { For, Show, setAttr, setShown, setText, watch } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
-import { Segmented } from '../segmented/segmented.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
+import { Select } from '../select/select.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
 
@@ -59,12 +59,14 @@ export function FieldLine(props: {
       <Show when={invocation.control}>
         {(c) => (
           <div class={classes.control} onMouseDown={(e: MouseEvent) => e.preventDefault()}>
-            <Segmented
+            {/* a language picked once per query: a select, the registry's every one (styles §5, when a strip fits) */}
+            <span class={classes.controlLabel}>{c.label}</span>
+            <Select
               size="sm"
-              label={c.label}
-              options={c.options.map(([value, label]) => ({ value, label }))}
-              value={derive(invocation.control, (x) => x?.value)}
+              options={c.options}
+              value={derive(invocation.control, (x) => x?.value ?? '')}
               onChange={(v: string) => invocation.setControl(v)}
+              aria-label={c.label}
             />
           </div>
         )}

@@ -196,11 +196,15 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     viewer.menu.open({ command: 'focus.set' });
     flush();
     type('ligand');
-    expect(dialog()!.querySelector('[role=radiogroup]')).toBeNull();
+    const field = () => dialog()!.querySelector<HTMLButtonElement>('button[aria-label="Language"]');
+    expect(field()).toBeNull();
     type('resn REA');
-    const group = dialog()!.querySelector('[role=radiogroup]')!;
-    expect(group.textContent).toContain('PyMOL');
-    const vmd = [...group.querySelectorAll<HTMLElement>('[role=radio]')].find((b) => b.textContent === 'VMD')!;
+    // a language picked once per query: a select (ui styles §5, when a strip fits)
+    expect(dialog()!.querySelector('[role=radiogroup]')).toBeNull();
+    expect(field()!.textContent).toContain('PyMOL');
+    field()!.click();
+    flush();
+    const vmd = [...document.querySelectorAll<HTMLElement>('[role=option]')].find((b) => b.textContent === 'VMD')!;
     vmd.click();
     flush();
     expect(viewer.menu.commands.active.value!.control.value?.value).toBe('vmd');

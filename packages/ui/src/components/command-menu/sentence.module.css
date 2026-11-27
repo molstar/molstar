@@ -188,8 +188,16 @@
 /* A format's second control (a query's language), on the text column under the line. */
 .control {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-2);
   padding: var(--msui-space-1) var(--msui-inset) 0
     calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
+}
+
+/* The control's name before its select, muted (a label of the line, as a caption's). */
+.controlLabel {
+  color: var(--msui-text-muted);
 }
 
 /* The highlighted choice's explanation: wrapped, as long as it is, under the list. */

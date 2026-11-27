@@ -98,6 +98,13 @@ const MaterialParams = {
   roughness: PD.Numeric(1, { min: 0, max: 1, step: 0.01 }),
   bumpiness: PD.Numeric(0, { min: 0, max: 1, step: 0.01 }),
 };
+/** Show as's Replace: the type in place of the representations shown, or beside them (`representation.set`'s `replace`). */
+const ShowOptionsParams = {
+  replace: PD.Boolean(false, {
+    label: 'Replace',
+    description: 'In place of the representations shown; off: beside them',
+  }),
+};
 const AmountParams = { value: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }) };
 /** Which representations a layer is on (v5's "representations"): none picked is every one; every registered type. */
 const layerOnParams = (types: readonly (readonly [string, string])[]) => ({
@@ -144,6 +151,10 @@ export class SelectionPanelModel {
   readonly showType = new State<string>('ball-and-stick');
   /** Add the type beside the others, or Replace them (`representation.set`'s `replace`). */
   readonly showMode = new State<'add' | 'replace'>('add');
+  /** Show as's options as a form: Replace a switch (a boolean, ui styles §5), writing `showMode`. */
+  readonly showOptions = new ParamsFormModel(ShowOptionsParams, PD.getDefaultValues(ShowOptionsParams), {
+    onChange: (v) => this.showMode.set(v.replace ? 'replace' : 'add'),
+  });
   readonly componentName = new State('');
   /** The type the component is shown as; `none` adds it with none. */
   readonly componentType = new State<string>('none');

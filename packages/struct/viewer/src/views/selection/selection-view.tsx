@@ -27,7 +27,7 @@ import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/vi
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { ClippingBody } from './clipping-view.js';
-import { Choice, FieldRow } from './field-row.js';
+import { Choice, FieldRow } from '../field-row.js';
 import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
 import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
@@ -322,16 +322,8 @@ function Sections(props: { model: SelectionPanelModel }) {
                 value={model.showType}
                 onChange={(v) => model.showType.set(v as typeof model.showType.value)}
               />
-              <div class="msui-block">
-                <Segmented
-                  options={[
-                    { value: 'add', label: 'Add' },
-                    { value: 'replace', label: 'Replace' },
-                  ]}
-                  value={model.showMode}
-                  aria-label="Beside the others or in their place"
-                />
-              </div>
+              {/* Replace: a boolean, a switch (ui styles §5, when a strip fits) */}
+              <ParamsForm form={model.showOptions} />
             </FormGroup>
           </>
         )}

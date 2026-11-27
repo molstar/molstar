@@ -22,5 +22,5 @@ row's help is here; layout is the styles spec's (styles §5), the rest the code'
 - **A choice is a select, a boolean a switch** (styles §5, when a strip fits): `PD.Select` and a mapped param's choice a
   select in the value column (`SelectRow`), whatever their count; `PD.Boolean` a switch (`Toggle`); a mapped param of
   exactly `on` and `off` a switch with its settings behind a sliders button (`OnOffControl`). Never a strip: a form's
-  field is set, not flipped, and a strip of long names wraps where a select stays one line. A host wanting a strip for
-  a mode draws it itself, outside the form, by the rule (`segmentedFits`), or as an editor (`ParamsEditors`).
+  field is set, not flipped, and a strip of long names wraps where a select stays one line. A host wanting a strip for a
+  mode draws it itself, outside the form, by the rule (`segmentedFits`), or as an editor (`ParamsEditors`).

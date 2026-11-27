@@ -66,11 +66,16 @@ function sentence() {
 describe('the sentence’s rows', () => {
   it("a format's second control shows while it applies, and picking a value reads the text by it", () => {
     const { m, t } = sentence();
-    expect(t.container.querySelector('[role=radiogroup]')).toBeNull();
+    const field = () => t.container.querySelector<HTMLButtonElement>('button[aria-label="Language"]');
+    expect(field()).toBeNull();
     t.type('resn REA');
-    const group = t.container.querySelector('[role=radiogroup]')!;
-    expect(group.textContent).toContain('PyMOL');
-    const vmd = [...group.querySelectorAll<HTMLElement>('[role=radio]')].find((b) => b.textContent === 'VMD')!;
+    // a language picked once per query: a select, never a strip (styles §5, when a strip fits)
+    expect(t.container.querySelector('[role=radiogroup]')).toBeNull();
+    expect(field()!.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(field()!.textContent).toContain('PyMOL');
+    field()!.click();
+    flush();
+    const vmd = [...document.querySelectorAll<HTMLElement>('[role=option]')].find((b) => b.textContent === 'VMD')!;
     vmd.click();
     flush();
     expect(m.active.value?.control.value?.value).toBe('vmd');

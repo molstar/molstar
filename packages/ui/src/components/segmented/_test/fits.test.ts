@@ -10,13 +10,14 @@ import { segmentedFits } from '../fits.js';
 const named = (...labels: string[]) => labels.map((label) => ({ label }));
 
 describe('segmentedFits (styles §5, when a strip fits)', () => {
-  it('takes two to four one-word names', () => {
+  it('takes two to four one-word names, their count times the longest 32 characters at most', () => {
     expect(segmentedFits(named('Tracks', 'Text'))).toBe(true);
+    expect(segmentedFits(named('PAE', 'Ramachandran'))).toBe(true);
     expect(segmentedFits(named('X', 'Y', 'Z'))).toBe(true);
     expect(segmentedFits(named('Distance', 'Angle', 'Dihedral', 'Label'))).toBe(true);
   });
 
-  it('refuses one option, five names, a long name or a name of two words', () => {
+  it('refuses one option, five names, a line too long or a name of two words', () => {
     expect(segmentedFits(named('Image'))).toBe(false);
     expect(segmentedFits(named('A', 'B', 'C', 'D', 'E'))).toBe(false);
     // Selection's kinds: "Transparency" left "Material" alone on a second line
