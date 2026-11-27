@@ -90,7 +90,7 @@ describe("v5's settings → the Settings view's groups (each run)", () => {
     });
 
   it("v5's behavior tree → Behaviors: each behavior a switch, its options, Reset", () => {
-    const ids = m.behaviors.value.flatMap((g) => g.rows.map((r) => r.id));
+    const ids = m.behaviors.value.flatMap((g) => g.rows.value.map((r) => r.id));
     expect(ids).toEqual(expect.arrayContaining(plugin.models.behaviors.value.map((b) => b.id)));
   });
 });
@@ -98,16 +98,16 @@ describe("v5's settings → the Settings view's groups (each run)", () => {
 describe('Behaviors (the generic commands)', () => {
   it('every behavior, grouped by category, the focus’s surroundings first; what each runs on', () => {
     const groups = m.behaviors.value;
-    expect(groups[0].rows[0].id).toBe('focus.behavior.surroundings');
+    expect(groups[0].rows.value[0].id).toBe('focus.behavior.surroundings');
     // one group a category, whatever its case
     expect(groups.filter((g) => g.id === 'focus')).toHaveLength(1);
     expect(
-      groups.find((g) => g.id === 'camera')!.rows.find((r) => r.id === 'camera.behavior.frame-on-load')!.runsOn,
+      groups.find((g) => g.id === 'camera')!.rows.value.find((r) => r.id === 'camera.behavior.frame-on-load')!.runsOn,
     ).toBe('a load');
   });
 
   it('a switch is `behavior.set-enabled`; Reset is `behavior.reset` (back to the composition’s)', async () => {
-    const row = m.behaviors.value[0].rows[0];
+    const row = m.behaviors.value[0].rows.value[0];
     const was = row.info.value.enabled;
     row.switch.set('on', !was);
     await settle();
@@ -157,7 +157,7 @@ describe('Behaviors (the generic commands)', () => {
         },
       },
     });
-    const row = m.behaviors.value.flatMap((g) => g.rows).find((r) => r.id === 'test.behavior.bad')!;
+    const row = m.behaviors.value.flatMap((g) => g.rows.value).find((r) => r.id === 'test.behavior.bad')!;
     await m.setEnabled(row.id, true);
     await settle();
     expect(row.info.value.state).toBe('failed');
@@ -167,6 +167,29 @@ describe('Behaviors (the generic commands)', () => {
     await settle();
     expect(row.info.value.state).toBe('on');
     await plugin.commands.run('behavior.unregister', { id: row.id });
+  });
+});
+
+describe('Behaviors as they come and go', () => {
+  const bad = (id: string, category = 'camera') => ({
+    id,
+    label: `Probe ${id}`,
+    category,
+    params: {},
+    enabled: false,
+    triggers: [],
+    register: () => ({ update() {}, dispose() {} }),
+  });
+
+  it('one registered later into a shown category joins it; one removed leaves it', async () => {
+    const camera = m.behaviors.value.find((g) => g.id === 'camera')!;
+    const before = camera.rows.value.length;
+    await plugin.commands.run('behavior.register', { behavior: bad('test.behavior.late') });
+    // the same group object (a view keyed by it keeps it), its rows grown
+    expect(m.behaviors.value.find((g) => g.id === 'camera')).toBe(camera);
+    expect(camera.rows.value.map((r) => r.id)).toContain('test.behavior.late');
+    await plugin.commands.run('behavior.unregister', { id: 'test.behavior.late' });
+    expect(camera.rows.value).toHaveLength(before);
   });
 });
 

@@ -74,7 +74,8 @@ export interface BehaviorRow {
 export interface BehaviorGroup {
   readonly id: string;
   readonly title: string;
-  readonly rows: readonly BehaviorRow[];
+  /** Its behaviors now: one registered later into the category joins, one removed goes. */
+  readonly rows: ReadonlyState<readonly BehaviorRow[]>;
 }
 
 export interface SettingsViewOptions {
@@ -103,7 +104,8 @@ export class SettingsViewModel {
   /** The search text: every group, behavior and stored row filtered by it. */
   readonly query = new State('');
   readonly groups: readonly SettingsFormGroup[];
-  readonly behaviors: ReadonlyState<readonly BehaviorGroup[]>;
+  readonly #behaviors = new State<readonly BehaviorGroup[]>([]);
+  readonly behaviors: ReadonlyState<readonly BehaviorGroup[]> = this.#behaviors.asReadonly;
   /** What this viewer keeps (`storage.list`); `none`: it keeps nothing between visits. */
   readonly storage = new State<readonly StoredRow[] | 'none' | undefined>(undefined);
   /** Forget everything asks once, inline: true while it asks. */
@@ -157,30 +159,43 @@ export class SettingsViewModel {
       const i = first.indexOf(id);
       return i < 0 ? first.length : i;
     };
-    this.behaviors = derive(plugin.models.behaviors, (list) => {
-      const groups = new Map<string, { id: string; title: string; ids: string[]; rank: number }>();
+    // a category's group is made once and kept, its rows a state of its own (a view keyed by group keeps it)
+    const made = new Map<string, BehaviorGroup & { readonly rows: State<readonly BehaviorRow[]> }>();
+    const groupsOf = (list: readonly BehaviorInfo[]) => {
+      const byKey = new Map<string, { title: string; ids: string[]; rank: number }>();
       for (const b of list) {
         const key = b.category.toLowerCase();
-        let g = groups.get(key);
-        if (!g) groups.set(key, (g = { id: key, title: titleCase(b.category), ids: [], rank: first.length }));
+        let g = byKey.get(key);
+        if (!g) byKey.set(key, (g = { title: titleCase(b.category), ids: [], rank: first.length }));
         g.ids.push(b.id);
         g.rank = Math.min(g.rank, rank(b.id));
       }
-      return [...groups.values()]
-        .sort((a, b) => a.rank - b.rank)
-        .map((g) => ({
-          id: g.id,
-          title: g.title,
-          rows: g.ids.sort((a, b) => rank(a) - rank(b)).map((id) => this.#row(id)),
-        }));
-    });
+      // a behavior gone: its row goes too (made again if it comes back)
+      const live = new Set(list.map((b) => b.id));
+      for (const id of [...this.#rows.keys()]) if (!live.has(id)) this.#rows.delete(id);
+      return [...byKey.entries()]
+        .sort((a, b) => a[1].rank - b[1].rank)
+        .map(([key, g]) => {
+          const rows = g.ids.sort((a, b) => rank(a) - rank(b)).map((id) => this.#row(id));
+          let group = made.get(key);
+          if (!group)
+            made.set(key, (group = { id: key, title: g.title, rows: new State<readonly BehaviorRow[]>(rows) }));
+          else if (rows.length !== group.rows.value.length || rows.some((r, k) => r !== group!.rows.value[k]))
+            group.rows.set(rows);
+          return group!;
+        });
+    };
+    // a subscription, not a derive: the groups' rows are states set as the list changes
+    this.#subs.push(plugin.models.behaviors.subscribe((list) => this.#behaviors.set(groupsOf(list))));
   }
 
   /** A behavior's row, made once and kept (its switch follows the list). */
   #row(id: string): BehaviorRow {
     let row = this.#rows.get(id);
     if (row) return row;
-    const info = derive(this.plugin.models.behaviors, (l) => l.find((b) => b.id === id)!);
+    // its last info while it is gone (a view still holding the row reads no undefined)
+    let last: BehaviorInfo | undefined;
+    const info = derive(this.plugin.models.behaviors, (l) => (last = l.find((b) => b.id === id) ?? last)!);
     const b = info.value;
     const params = { on: PD.Boolean(b.state === 'on', { label: b.label, description: b.description ?? '' }) };
     const form = new ParamsFormModel(params, { on: b.state === 'on' } as never, {

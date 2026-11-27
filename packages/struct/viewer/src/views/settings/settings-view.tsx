@@ -134,10 +134,12 @@ function Behaviors(props: { model: SettingsViewModel; say(t: string): void }) {
               {(group) => (
                 <>
                   {/* a category of one behavior: no heading, the row names itself */}
-                  {group.rows.length > 1 ? <ViewHeading>{group.title}</ViewHeading> : null}
-                  {group.rows.map((row) => (
-                    <Behavior model={model} group={group} row={row} say={props.say} />
-                  ))}
+                  <Show when={derive(group.rows, (r) => r.length > 1)}>
+                    {() => <ViewHeading>{group.title}</ViewHeading>}
+                  </Show>
+                  <For each={group.rows} by={(r) => r.id}>
+                    {(row) => <Behavior model={model} group={group} row={row} say={props.say} />}
+                  </For>
                 </>
               )}
             </For>
