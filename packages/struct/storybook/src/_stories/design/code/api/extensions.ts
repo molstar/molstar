@@ -8,6 +8,7 @@
 // the default UI draws, its lifecycle); the one editor registry. Follows the extensions design (The places), the
 // composition design (The viewer spec, closed places) and the commands design (Parameter UI everywhere).
 
+import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { CommandFieldView, CommandFormView } from '@molstar/ui/components/command-menu/types';
 import type { IconName } from '@molstar/ui/components/icon/icon';
@@ -18,19 +19,28 @@ export interface PlaceContext {
   readonly plugin: StructPlugin;
 }
 
-/** A row of a structure's "Other" group; `opens` names the view it has elsewhere (an async command allowed). */
+/**
+ * A row of a structure's "Other" group; `opens` names the view it has elsewhere by its open command (an async one
+ * allowed). `when` may be a state, followed (EC-40).
+ */
 export interface SceneOtherRowPlace<M = Readonly<Record<string, unknown>>> {
   place: 'scene-other-row';
   id: string;
-  when(ctx: PlaceContext & { structure: Ref; models: M }): boolean;
+  when?(ctx: PlaceContext & { structure: Ref; models: M }): boolean | ReadonlyState<boolean>;
   label: string;
+  icon?: IconName;
   /** A reactive description line. */
-  line?: ViewRenderer<PlaceContext & { structure: Ref }>;
-  /** The eye: a command. */
-  eye?: string;
-  opens?: string;
-  /** The folded body. */
-  view?: ViewRenderer<PlaceContext & { structure: Ref }>;
+  line?(ctx: PlaceContext & { structure: Ref }): ReadonlyState<string>;
+  /** The eye: its state and the command a press runs. */
+  eye?: {
+    shown(ctx: PlaceContext & { structure: Ref }): ReadonlyState<boolean>;
+    command: string;
+    args?(ctx: PlaceContext & { structure: Ref }, visible: boolean): object;
+  };
+  /** Its open command, the Open button's and the inspector's primary action's title ("Open the PAE plot"). */
+  opens?: { command: string; title: string; args?(ctx: PlaceContext & { structure: Ref }): object };
+  /** The folded body; `edit` a debounced command run, cancelled when the body unmounts (EC-224). */
+  view?: ViewRenderer<PlaceContext & { structure: Ref; edit(command: string, args: object, ms?: number): void }>;
 }
 
 export interface InspectorSectionPlace {
@@ -284,5 +294,7 @@ export interface StructViewerExtension {
 /** A viewer part loaded when its UI first shows. */
 export interface LazyStructViewerExtension {
   id: string;
+  /** Its Scene other rows declared before its code loads: drawn as their label, a placeholder and Retry. */
+  stub: { places: Pick<SceneOtherRowPlace, 'place' | 'id' | 'label' | 'icon' | 'when'>[] };
   load(): Promise<StructViewerExtension>;
 }

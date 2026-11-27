@@ -3398,16 +3398,20 @@ first `mount`. Why: a composition without extensions carries only the stub check
 The places' contracts as a headless model (`PlacesModel`, `src/extensions/places.ts`; the viewer draws them): the one
 list (`PlaceNames`, the design's places in kebab case) and each place's rules (`PlaceContracts`).
 
-- **What a place shows** (`shown(place, ctx)`): its entries in the order added (the viewer's built-ins first, then each
-  extension's as composed), each whose `when` holds for the context, asked again for each (EC-40, EC-222). A `when` that
-  throws leaves the entry out, said once (`struct.place.when-threw`, a warning; EC-123, EC-321).
+- **What a place shows** (`shown(place, ctx, watch?)`): its entries in the order added (the viewer's built-ins first,
+  then each extension's as composed), each whose `when` holds for the context, asked again for each (EC-40, EC-222). A
+  `when` may return a state: read now and given to `watch` with the entries' `version` and the owners' list, so a view
+  that follows them asks again when outside state changes (EC-40). A `when` that throws leaves the entry out, said once
+  (`struct.place.when-threw`, a warning; EC-123, EC-321).
 - **A lazy owner's entry** (added as a stub) shows as a placeholder (its label, the owner's state, its error, `retry()`:
   `plugin.extensions.load`) until the owner loads; then only its loaded entries show (EC-220). A loaded entry with the
   stub's id (`<owner>.<kind>.<name>`) takes the stub's place in the order, and a place open on the id stays open on it.
-- The viewer keeps these contracts for its own places itself (viewer › Places: the order and overrides by id, `when`
-  asked each time and one that throws said once with this code, a corner's cap, one card at a time, a conditional tab
-  giving way, EC-209); the model is not wired to it, and a lazy viewer part's stub places (`when`, label, a
-  placeholder's Retry) are not built: TODO (before slice 3).
+- **The viewer holds its places here** (viewer › Places): every entry, the spec's then each viewer part's by its id; a
+  per-context place is read with `shown`, a lazy viewer part's Scene other rows are its stubs. The order lists and the
+  overrides stay the viewer's (`resolvePlaces`), and so do the rules its shell keeps (one card at a time, a corner's
+  cap, a conditional tab giving way, EC-209): `open`, `close`, `active` and `grouped` are the contracts' model, not
+  wired to the shell yet (TODO). The owners' list it reads is the viewer's: a lazy part reads `loading` until its viewer
+  part's rows are in too.
 - **Exclusive places** (a card, a tool mode, an export output, the rail's tabs): `open` closes the one before; `close`
   ends it. A conditional tab whose `when` turns false while open gives way to the one opened before it (EC-209).
 - **Grouped places** (a canvas overlay by its corner): each group's first `maxPerGroup`
