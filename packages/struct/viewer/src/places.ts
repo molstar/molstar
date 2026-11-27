@@ -13,6 +13,7 @@
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ViewRenderer, ViewScope } from '@molstar/ui/dom';
 import { codedError } from '@molstar/struct-plugin';
+import type { ExtensionLoadResult } from '@molstar/struct-plugin/extensions/types';
 import { type PlaceEntry, PlacesModel } from '@molstar/struct-plugin/extensions/places';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { ParamsEditors } from '@molstar/ui/components/params/params-editors';
@@ -170,14 +171,85 @@ export function composePlaces(
       fail('struct.viewer.unknown-extension', `The viewer part '${e.id}' has no plugin part: compose '${e.id}'.`, e.id);
   const resolved = resolvePlaces(spec);
   const lazy = (spec.extensions ?? []).filter(isLazy);
-  // a lazy part's owner reads `loading` until its viewer part's rows are in too: its stub stays drawn till then
-  const pending = new State<ReadonlySet<string>>(new Set(lazy.map((e) => e.id)));
-  const done = (id: string) => pending.set(new Set([...pending.value].filter((x) => x !== id)));
-  const owners = derive([plugin.extensions.list, pending], (list, p) =>
-    list.map((e) => (e.state === 'loaded' && p.has(e.id) ? { ...e, state: 'loading' as const } : e)),
+  // a lazy viewer part not in yet (its error, once its chunk or its rows failed): its owner reads `loading` while its
+  // plugin part is loaded, `failed` once it failed, so its stub stays drawn with what happened and Retry
+  const parts = new State<ReadonlyMap<string, { readonly error?: string }>>(new Map(lazy.map((e) => [e.id, {}])));
+  const setPart = (id: string, v: { readonly error?: string } | undefined) => {
+    const m = new Map(parts.value);
+    if (v) m.set(id, v);
+    else m.delete(id);
+    parts.set(m);
+  };
+  const owners = derive([plugin.extensions.list, parts], (list, p) =>
+    list.map((e) => {
+      const part = p.get(e.id);
+      if (!part || e.state !== 'loaded') return e;
+      return part.error !== undefined
+        ? { ...e, state: 'failed' as const, error: { code: 'struct.place.view-threw', message: part.error } }
+        : { ...e, state: 'loading' as const };
+    }),
   );
+  const overrides = spec.overrides ?? {};
+  const rows = (list: readonly SceneOtherRowPart[]) =>
+    list.flatMap((p) => overridden(p, overrides) ?? []) as unknown as PlaceEntry[];
+  let gone = false;
+  const undo: (() => void)[] = [];
+  // each lazy part's chunk, asked as its plugin part starts loading (both load at once), forgotten when it fails (a
+  // Retry asks again); its rows added once the plugin part is loaded
+  const chunks = new Map<string, Promise<readonly SceneOtherRowPart[]>>();
+  const adding = new Map<string, Promise<ExtensionLoadResult>>();
+  const chunkOf = (e: LazyStructViewerExtension) => {
+    let c = chunks.get(e.id);
+    if (!c) {
+      chunks.set(e.id, (c = e.load().then((part) => part.places)));
+      c.catch(() => {}); // its failure is the add's to say
+    }
+    return c;
+  };
+  const add = (e: LazyStructViewerExtension): Promise<ExtensionLoadResult> => {
+    let a = adding.get(e.id);
+    if (a) return a;
+    a = chunkOf(e)
+      .then((places) => {
+        if (gone) return { ok: true } as const;
+        undo.push(model.add(e.id, rows(places)));
+        setPart(e.id, undefined);
+        return { ok: true } as const;
+      })
+      .catch((err: unknown) => {
+        // a chunk that failed, or rows the model refused (an id taken): the stub stays, failed, with Retry
+        chunks.delete(e.id);
+        const message = err instanceof Error ? err.message : String(err);
+        if (!gone) {
+          warnOnce(plugin, e.id, 'view', err);
+          setPart(e.id, { error: message });
+        }
+        return {
+          ok: false,
+          code: 'struct.place.view-threw' as Extract<ExtensionLoadResult, { ok: false }>['code'],
+          message,
+        };
+      });
+    adding.set(e.id, a);
+    return a;
+  };
   const model = new PlacesModel({
-    extensions: { list: owners, load: (id) => plugin.extensions.load(id) },
+    extensions: {
+      list: owners,
+      // Retry: the plugin part's load, then the viewer part's again when it failed
+      async load(id) {
+        // failed before this ask: the viewer part is asked again (a failure of this ask's own is its answer)
+        const retry = parts.value.get(id)?.error !== undefined;
+        const r = await plugin.extensions.load(id);
+        const e = lazy.find((x) => x.id === id);
+        if (!r.ok || !e || !parts.value.has(id)) return r;
+        if (retry) {
+          adding.delete(id);
+          setPart(id, {});
+        }
+        return add(e);
+      },
+    },
     report: (i) => plugin.models.log.write({ text: i.message, kind: 'warning', code: i.code, source: i.source }),
   });
   for (let i = 0; i < resolved.owned.length; ) {
@@ -190,43 +262,17 @@ export function composePlaces(
     );
     i = j;
   }
-  const overrides = spec.overrides ?? {};
-  const rows = (list: readonly SceneOtherRowPart[]) =>
-    list.flatMap((p) => overridden(p, overrides) ?? []) as unknown as PlaceEntry[];
   for (const e of lazy) model.add(e.id, rows(e.stub.places as SceneOtherRowPart[]), true);
   return {
     places: { ...resolved, model },
     follow() {
-      const undo: (() => void)[] = [];
-      let gone = false;
-      // each lazy part's chunk, asked as its plugin part starts loading (both load at once); its rows added once the
-      // plugin part is loaded (a failed plugin load adds none: the stub's Retry stays)
-      const chunks = new Map<string, Promise<readonly SceneOtherRowPart[] | undefined>>();
-      const added = new Set<string>();
       const check = () => {
         for (const e of lazy) {
+          const part = parts.value.get(e.id);
+          if (!part || part.error !== undefined) continue;
           const state = plugin.extensions.list.value.find((x) => x.id === e.id)?.state;
-          if (state !== 'loading' && state !== 'loaded') continue;
-          let chunk = chunks.get(e.id);
-          if (!chunk)
-            chunks.set(
-              e.id,
-              (chunk = e.load().then(
-                (part) => part.places,
-                (err) => {
-                  warnOnce(plugin, e.id, 'view', err);
-                  done(e.id);
-                  return undefined;
-                },
-              )),
-            );
-          if (state !== 'loaded' || added.has(e.id)) continue;
-          added.add(e.id);
-          void chunk.then((places) => {
-            if (gone || !places) return;
-            undo.push(model.add(e.id, rows(places)));
-            done(e.id);
-          });
+          if (state === 'loading') chunkOf(e);
+          if (state === 'loaded') void add(e);
         }
       };
       const stop = listen(plugin.extensions.list, check);

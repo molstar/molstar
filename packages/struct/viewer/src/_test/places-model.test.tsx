@@ -29,12 +29,16 @@ import {
 
 const log: StandInLog = { pings: [] };
 const marker = lazyMarker();
+/** A lazy extension whose viewer part's chunk fails while `broken`, and one whose rows take an id already taken. */
+let broken = true;
+const lazyPart = (id: string) => ({ id, title: id, stub: {}, load: async () => ({ id, title: id }) });
+const stubRow = (id: string) => ({ place: 'scene-other-row', id: `${id}.row.main`, label: id }) as const;
 let plugin: StructPlugin;
 beforeAll(async () => {
   plugin = await testStructPlugin({
     features: DefaultStructPluginSpec().features,
     replace: true,
-    extensions: [standInExtension(log), marker.plugin],
+    extensions: [standInExtension(log), marker.plugin, lazyPart('flaky'), lazyPart('clash')],
   });
   await load1cbs(plugin);
 });
@@ -103,5 +107,48 @@ describe('one places model', () => {
     const [row] = model.shown('scene-other-row', at);
     expect(row).toMatchObject({ kind: 'entry', owner: 'marker', entry: { id: 'marker.row.main' } });
     expect((row.entry as { view?: unknown }).view).toBeDefined();
+  });
+
+  it('a lazy viewer part whose chunk fails: its stub stays, failed with its error; Retry asks the chunk again', async () => {
+    let asked = 0;
+    const flaky = {
+      id: 'flaky',
+      stub: { places: [stubRow('flaky')] },
+      async load() {
+        asked++;
+        if (broken) throw new Error('offline');
+        return { id: 'flaky', places: [{ ...stubRow('flaky'), line: undefined }] };
+      },
+    };
+    const m = await mount({ extensions: [flaky] });
+    const { model } = m.viewer.places;
+    const at = { plugin, structure: structure() };
+    const [stub] = model.shown('scene-other-row', at);
+    if (stub.kind !== 'placeholder') throw new Error('a placeholder');
+    expect(await stub.retry()).toMatchObject({ ok: false, message: 'offline' });
+    await microtasks(8);
+    const [failed] = model.shown('scene-other-row', at);
+    expect(failed).toMatchObject({ kind: 'placeholder', state: 'failed', error: 'offline' });
+    broken = false;
+    if (failed.kind !== 'placeholder') throw new Error('a placeholder');
+    expect(await failed.retry()).toEqual({ ok: true });
+    expect(asked).toBe(2);
+    expect(model.shown('scene-other-row', at)).toMatchObject([{ kind: 'entry', entry: { id: 'flaky.row.main' } }]);
+  });
+
+  it('a lazy viewer part whose rows take an id already taken: failed the same way, never "Loading…" for ever', async () => {
+    const clash = {
+      id: 'clash',
+      stub: { places: [stubRow('clash')] },
+      load: async () => ({ id: 'clash', places: [stubRow('clash'), { ...stubRow('clash'), id: 'core.tab.home' }] }),
+    };
+    const m = await mount({ extensions: [clash] });
+    const { model } = m.viewer.places;
+    const at = { plugin, structure: structure() };
+    const [stub] = model.shown('scene-other-row', at);
+    if (stub.kind !== 'placeholder') throw new Error('a placeholder');
+    expect(await stub.retry()).toMatchObject({ ok: false });
+    await microtasks(8);
+    expect(model.shown('scene-other-row', at)).toMatchObject([{ kind: 'placeholder', state: 'failed' }]);
   });
 });
