@@ -98,13 +98,33 @@ export function describeStructure(
       });
     });
   });
-  // the secondary structure, a ranges node a chain on its unit, made only when its track is shown
-  const secondary = band.tracks.includes('secondary')
-    ? units.flatMap((u, i) => {
-        const rows = secondaryRows(structure, u);
-        return rows ? [b.data.ranges(`ss-u${i}`, { target: addresses[i], rows })] : [];
-      })
-    : [];
+  // the secondary structure (made only when its track is shown), computed once a chain's copies (its entity and
+  // invariant id: an assembly's copies have one assignment): one ranges node on the molecule when all its chains share
+  // one (every block of it draws it), else a node a chain on its unit, the copies sharing their rows
+  const secondary: ReturnType<typeof b.data.ranges>[] = [];
+  if (band.tracks.includes('secondary')) {
+    const rowsOf = new Map<string, SecondaryRows | undefined>();
+    const groups = new Map<number, Set<number>>();
+    for (const u of units) {
+      const e = entityOf(u);
+      const key = `${e}:${u.invariantId}`;
+      if (!rowsOf.has(key)) rowsOf.set(key, secondaryRows(structure, u));
+      const g = groups.get(e);
+      if (g) g.add(u.invariantId);
+      else groups.set(e, new Set([u.invariantId]));
+    }
+    const onMolecule = new Set<number>();
+    units.forEach((u, i) => {
+      const e = entityOf(u);
+      const rows = rowsOf.get(`${e}:${u.invariantId}`);
+      if (!rows) return;
+      if (groups.get(e)!.size > 1) secondary.push(b.data.ranges(`ss-u${i}`, { target: addresses[i], rows }));
+      else if (!onMolecule.has(e)) {
+        onMolecule.add(e);
+        secondary.push(b.data.ranges(`ss-e${e}`, { target: entities.get(e)!, rows }));
+      }
+    });
+  }
   // the tracks in the band's order, each named as the band's track list names it; the letters colored by the band's
   // scheme (its alphabet's default without one); an extension's track: its layer asked once a description, one that
   // throws left out (EC-123)
@@ -145,7 +165,10 @@ export function describeStructure(
 }
 
 /** A residue's class from Mol*'s flags: a helix (any), a strand, a turn (a bend too when the file lists it); else coil. */
-function secondaryCategory(type: SecondaryStructureType, bends: boolean): 'helix' | 'strand' | 'turn' | undefined {
+export function secondaryCategory(
+  type: SecondaryStructureType,
+  bends: boolean,
+): 'helix' | 'strand' | 'turn' | undefined {
   const is = (f: SecondaryStructureType.Flag) => SecondaryStructureType.is(type, f);
   if (is(SecondaryStructureType.Flag.Helix) || is(SecondaryStructureType.Flag.DoubleHelix)) return 'helix';
   if (is(SecondaryStructureType.Flag.Beta)) return 'strand';
@@ -158,10 +181,9 @@ function secondaryCategory(type: SecondaryStructureType, bends: boolean): 'helix
  * assignment the 3D view draws: Mol*'s computed one where the structure has it (a cartoon computed it), else the
  * model's own (mmCIF's `struct_conf`, `struct_sheet_range`). Undefined: no assignment, or no element (all coil).
  */
-function secondaryRows(
-  structure: Structure,
-  u: Unit.Atomic,
-): { start: number[]; end: number[]; category: string[] } | undefined {
+type SecondaryRows = { readonly start: number[]; readonly end: number[]; readonly category: string[] };
+
+function secondaryRows(structure: Structure, u: Unit.Atomic): SecondaryRows | undefined {
   const own = ModelSecondaryStructure.Provider.get(u.model);
   const computed = ComputedSecondaryStructure.get(structure.root).value?.get(u.invariantId);
   const ss: SecondaryStructure | undefined = computed ?? own;

@@ -9,7 +9,10 @@
 // history on the plugin's stack, and SeqViewSpec loading. Loaded at the first use of the feature.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { Asset, type AssetManager } from '@molstar/core/util/assets';
+import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { parseJson } from '@molstar/core/repr/codecs/json';
 import type { StructureElement } from '@molstar/model/model/structure/structure/element';
@@ -66,7 +69,7 @@ import {
   targetOfLoci,
   type TrackLayers,
 } from './describe.js';
-import { bandTracks } from './band.js';
+import { bandTracks, DefaultBand } from './band.js';
 import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequenceState } from './index.js';
 
 const decoder = new TextDecoder();
@@ -357,6 +360,33 @@ export class SequenceRuntime {
     this.#state.structure.set(ref);
     this.#state.unlinked.set([]);
     this.#relink();
+    this.#secondaryLater(ref, structure);
+  }
+
+  /**
+   * The secondary structure the 3D view draws, when the structure has none computed yet (plugin › Sequence, Band): Mol*'s
+   * computed assignment attached (the cartoon's own computation, made once; the file's where it has one, else DSSP),
+   * then the band described again with it, if it still shows that structure. A settle waits for it.
+   */
+  #secondaryLater(ref: Ref, structure: Structure): void {
+    const band = this.#state.bands.value.get(ref) ?? DefaultBand;
+    const root = structure.root;
+    if (!band.tracks.includes('secondary') || ComputedSecondaryStructure.get(root).value) return;
+    this.#loading++;
+    void ComputedSecondaryStructure.attach(
+      { runtime: SyncRuntimeContext, assetManager: new DefaultAssetManager() },
+      root,
+    )
+      .then(
+        () => {
+          const now = this.#ctx.models.scene.structureData(ref);
+          if (this.#disposed || this.#state.structure.value !== ref || now?.root !== root) return;
+          if (ComputedSecondaryStructure.get(root).value) return this.show(ref);
+        },
+        // an assignment that cannot be computed: the model's own stays
+        () => undefined,
+      )
+      .finally(() => this.#loading--);
   }
 
   /** The band's style as the view a described structure shows (`text`: the text view; else the first). */
