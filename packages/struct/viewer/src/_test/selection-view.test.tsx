@@ -90,7 +90,7 @@ describe('the Selection panel (F-SEL-11)', () => {
     button(panel(), 'Switch to Select').click();
     await settle();
     expect(plugin.models.selection.mode.value).toBe('select');
-    expect(panel().textContent).toContain('Click atoms or residues, or type a target');
+    expect(panel().textContent).toContain('Click to add, click again to remove, Shift+click a range');
   });
 
   it('the sections in order; nothing selected, each Apply greyed with its reason (EC-70)', async () => {
@@ -557,6 +557,36 @@ describe('the selection bar (F-SEL-10)', () => {
     await settle();
     expect(plugin.models.selection.summary.value.count.atoms).toBeGreaterThan(0);
     await plugin.api.representation.show({ target: 'ligand' });
+  });
+
+  it("Select mode's canvas clicks add and toggle (v5's): the bar and the panel's summary follow", async () => {
+    await open();
+    await plugin.api.selection.setMode({ mode: 'select' });
+    const ref = plugin.models.scene.roots.value[0]?.ref as string;
+    // each a first click (`count: 1`): the same residue again is a toggle, not a double click
+    const clickAt = async (address: string, shift = false) => {
+      plugin.input.gesture({
+        surface: 'canvas',
+        gesture: 'click',
+        count: 1,
+        target: { structures: [ref], select: { address } },
+        ...(shift ? { modifiers: { shift: true, alt: false, control: false, meta: false } } : {}),
+      });
+      await settle();
+    };
+    const summary = () => panel().querySelector('[data-selection-summary]')?.textContent ?? '';
+    await clickAt('A:10');
+    await clickAt('A:20');
+    await clickAt('A:30');
+    expect(bar()?.textContent).toContain('3 residues');
+    expect(summary()).toContain('3 residues');
+    await clickAt('A:20');
+    expect(bar()?.textContent).toContain('2 residues');
+    expect(summary()).toContain('2 residues');
+    // Shift: the range from the last pick (A 20) to A 25, added
+    await clickAt('A:25', true);
+    expect(bar()?.textContent).toContain('8 residues');
+    expect(summary()).toContain('8 residues');
   });
 
   it('Restore goes after `restoreMs`', async () => {

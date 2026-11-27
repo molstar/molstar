@@ -204,7 +204,7 @@ describe('the canvas’s bindings, read (viewer › Help)', () => {
     const title = (id: string) => plugin.commands.get(id)!.title;
     expect(row('Click')).toEqual([
       expect.stringContaining(title('focus.set')),
-      expect.stringContaining(title('selection.set')),
+      expect.stringContaining(title('selection.toggle')),
     ]);
     expect(row('⇧ Click')).toEqual([title('selection.extend'), title('selection.extend')]);
     expect(row('Click on nothing')).toEqual([title('camera.reset'), title('selection.clear')]);

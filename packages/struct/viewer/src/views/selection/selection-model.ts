@@ -203,7 +203,10 @@ export class SelectionPanelModel {
               text: 'Clicks on the canvas focus now. Switch to Select to pick atoms and residues, or pick residues in the sequence.',
               selectOnCanvas: true,
             }
-          : { text: 'Click atoms or residues, or type a target (⌘K).', selectOnCanvas: false },
+          : {
+              text: 'Click to add, click again to remove, Shift+click a range; or type a target (⌘K).',
+              selectOnCanvas: false,
+            },
     );
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
     this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));

@@ -57,7 +57,7 @@ const focused = () => p.models.focus.current.value;
 const selectedAtoms = () => p.models.selection.summary.value.count.atoms;
 
 describe('pointer bindings', () => {
-  it('a click in Interact focuses, in Select selects', async () => {
+  it('a click in Interact focuses, in Select toggles', async () => {
     click(p.engine, atomLoci(p.structure, 30));
     await p.settle();
     expect(clicks.at(-1)).toMatchObject({ surface: 'canvas', count: 1, command: 'focus.set' });
@@ -68,7 +68,7 @@ describe('pointer bindings', () => {
     await p.run('selection.set-mode', { mode: 'select' });
     click(p.engine, atomLoci(p.structure, 200));
     await p.settle();
-    expect(clicks.at(-1)).toMatchObject({ command: 'selection.set' });
+    expect(clicks.at(-1)).toMatchObject({ command: 'selection.toggle' });
     // a residue, the select level
     expect(p.models.selection.summary.value.count.residues).toBe(1);
     expect(selectedAtoms()).toBeGreaterThan(1);
@@ -88,6 +88,39 @@ describe('pointer bindings', () => {
     await p.settle();
     expect(clicks.at(-1)).toMatchObject({ command: 'selection.clear', target: undefined });
     expect(selectedAtoms()).toBe(0);
+  });
+
+  it("Select mode is v5's: a click adds, a click on a selected part removes it, Shift toggles a range, nothing clears", async () => {
+    // v5's `representation-select-loci`: click → toggle, Shift+click → toggle-extend, click on nothing → deselect all
+    await p.run('selection.set-mode', { mode: 'select' });
+    const residues = () => p.models.selection.summary.value.count.residues;
+    const at = async (atom: number, mods?: { shift?: boolean }) => {
+      click(p.engine, atomLoci(p.structure, atom), mods);
+      await p.settle();
+      return clicks.at(-1)?.command;
+    };
+    // three residues far apart (no two within a double click: each a first click)
+    expect(await at(40)).toBe('selection.toggle');
+    expect(await at(240)).toBe('selection.toggle');
+    expect(await at(440)).toBe('selection.toggle');
+    expect(residues()).toBe(3);
+    // the second again: removed, the others kept
+    await at(242);
+    expect(residues()).toBe(2);
+    const two = p.models.selection.summary.value.count.atoms;
+    // Shift: from the last pick (the one removed) to a later residue, added as a range
+    expect(await at(600, { shift: true })).toBe('selection.extend');
+    const range = residues();
+    expect(range).toBeGreaterThan(3);
+    // Shift on the range's end again: the span (the end alone, the last pick) removed
+    await at(602, { shift: true });
+    expect(residues()).toBe(range - 1);
+    expect(p.models.selection.summary.value.count.atoms).toBeGreaterThan(two);
+    // a click on nothing clears
+    click(p.engine, undefined);
+    await p.settle();
+    expect(clicks.at(-1)?.command).toBe('selection.clear');
+    expect(residues()).toBe(0);
   });
 
   it('a gesture bound to `null` does nothing', async () => {
@@ -125,7 +158,7 @@ describe('pointer bindings', () => {
     click(p.engine, atomLoci(p.structure, 400));
     await p.settle();
     off();
-    expect(runs).toEqual(['selection.set']);
+    expect(runs).toEqual(['selection.toggle']);
     expect(p.models.selection.summary.value.count.residues).toBe(1);
   });
 
@@ -154,10 +187,12 @@ describe('pointer bindings', () => {
     click(p.engine, loci);
     await p.settle();
     expect(clicks.map((c) => [c.count, c.command])).toEqual([
-      [1, 'selection.set'],
-      [2, 'selection.set'],
+      [1, 'selection.toggle'],
+      [2, 'selection.toggle'],
     ]);
     expect(focused()).toBeDefined();
+    // v5's: the two clicks toggle in and out, so a double click focuses and leaves the selection as it was
+    expect(selectedAtoms()).toBe(0);
   });
 
   it('EC-390: a default binding whose command is not composed is skipped silently; a host’s is said once', async () => {

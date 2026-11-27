@@ -46,7 +46,7 @@ declare module '../../commands/table.js' {
     'selection.remove': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
     /** Cmd/Ctrl+click: removed when all selected, else added. */
     'selection.toggle': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
-    /** Shift+click: from the last pick along the structure's order; a plain add with none. */
+    /** Shift+click: the span from the last pick along the structure's order (the target alone with none), removed when all selected, else added. */
     'selection.extend': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
     'selection.all': Cmd<Record<never, never>, { count: number }>;
     'selection.clear': Cmd<Record<never, never>>;

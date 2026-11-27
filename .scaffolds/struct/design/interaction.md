@@ -49,7 +49,8 @@ scene row / band / summary / command ──► Target ────────�
   target, then `plugin.events.click` fires with the command it ran. A host's own gesture behavior runs after it, in
   registration order; a host that wants a click to do only its own thing patches the table or replaces the behavior.
   The bindings read the click mode (`models.selection.mode`): in Interact a plain click focuses and a modifier
-  selects; in Select a plain click selects and a double click focuses (ux-principles.md, 2). Shift+click extends and
+  selects; in Select a plain click toggles (adds, or removes what is all selected: v5's; the author, 2026-11-27) and a double
+  click focuses (ux-principles.md, 2). Shift+click extends and
   Cmd/Ctrl+click toggles in both modes and on every surface.
 - **A tool** (`tool.set`, G1-1, SELECTION, 2026-11-26) claims the canvas's clicks while it is on: the bindings yield the
   canvas to it (`core.behavior.tool`), each click on something is its pick (`tool.pick`, at its level, any modifier,

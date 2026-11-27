@@ -671,8 +671,9 @@ action is a command run as the person's (`viewer.run`): its result and failure a
   Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's Select group (its shared mode, a
   query or an address list in the target field).
 - **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Switch to Select**
-  (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click atoms or residues, or type
-  a target (⌘K)." with the menu.
+  (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click to add, click again to
+  remove, Shift+click a range; or type a target (⌘K)." with the menu (the Select mode's clicks, plugin › Events ›
+  Bindings).
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
   composed: "… is not part of this viewer"); Measure has none (its kinds' rows are its actions):

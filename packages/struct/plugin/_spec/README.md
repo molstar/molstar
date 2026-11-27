@@ -1449,8 +1449,10 @@ selections are the saved form.
   mode on (F-SEL-2) and takes the `select` gesture only: another gesture joins when its pick reads a level at run time
   (hover with the toolbar's level sets), its level `config.interaction.granularity.*` until then; `selection.set-mode`
   is the canvas's click mode (`config.interaction.clickMode`, `interact`).
-- **Extend** goes from the last pick to the target along the structure's order in one unit, at the granularity; across
-  units, or with no pick, it is a plain add. Every pick sets `lastPicked`; a clear unsets it.
+- **Toggle** removes the target when all of it is selected, else adds it. **Extend** takes the span from the last pick
+  to the target along the structure's order in one unit, at the granularity (across units, or with no pick, the target
+  alone), and toggles it: removed when all of it is selected, else added (v5's toggle-extend). Every pick and toggle
+  sets `lastPicked`, a removal too (v5's reference); a clear unsets it.
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
   bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
   toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
@@ -1962,7 +1964,7 @@ interaction matrix:
 | Key                             | Command            |
 | ------------------------------- | ------------------ |
 | `canvas.click@interact`         | `focus.set`        |
-| `canvas.click@select`           | `selection.set`    |
+| `canvas.click@select`           | `selection.toggle` |
 | `canvas.click-empty@interact`   | `camera.reset`     |
 | `canvas.click-empty@select`     | `selection.clear`  |
 | `canvas.click-empty+mod@select` | `camera.reset`     |
@@ -1976,6 +1978,10 @@ interaction matrix:
 | `pae.click`                     | `selection.set`    |
 | `pae.drag`                      | `highlight.mark`   |
 
+- **Select mode's click is v5's** (its select behavior's toggle): a click adds what it picks, a click on what is all
+  selected removes it, Shift toggles the range from the last pick; a double click's two clicks toggle in and out, so it
+  focuses and leaves the selection as it was. Why: picking several parts one by one is what Select mode is for (the
+  author, 2026-11-27); a replace made each click undo the one before. Selection stays view state: no undo step a click.
 - **A click on nothing is v5's** (its focus behavior's reset on empty): Interact resets the camera, Select clears the
   selection (Cmd/Ctrl resets the camera there), a double click resets the camera in both modes. Why: a click on empty
   canvas never runs a command that needs a target (it said "'selection' selects nothing").

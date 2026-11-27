@@ -400,6 +400,8 @@ export class StructSelectionModel {
     const sels = new Map(before);
     const added: { ref: Ref; loci: StructureElement.Loci }[] = [];
     let picked: { ref: Ref; loci: StructureElement.Loci } | undefined;
+    // a toggle or an extend that took atoms away
+    let removed = false;
     if (op === 'set' || op === 'intersect') {
       // structures in scope the target misses lose their part (set: replaced; intersect: nothing in common)
       for (const ref of r.loci.keys()) sels.delete(ref);
@@ -427,16 +429,23 @@ export class StructSelectionModel {
         case 'toggle':
           if (current?.contains(loci)) {
             next = current.subtract(loci);
+            removed = true;
           } else {
             next = current ? current.union(loci) : Sel.of(loci);
             added.push({ ref, loci });
           }
           break;
         case 'extend': {
+          // v5's toggle-extend: the span from the last pick, removed when all of it is selected, else added
           const last = this.#last.value;
           const span = last && last.ref === ref ? spanBetween(last.loci, loci, g) : loci;
-          next = current ? current.union(span) : Sel.of(span);
-          added.push({ ref, loci });
+          if (current?.contains(span)) {
+            next = current.subtract(span);
+            removed = true;
+          } else {
+            next = current ? current.union(span) : Sel.of(span);
+            added.push({ ref, loci });
+          }
           break;
         }
       }
@@ -447,7 +456,7 @@ export class StructSelectionModel {
     // compared by identity: an operation that changed nothing returns the same parts
     let changed = sels.size !== before.size;
     if (!changed) for (const [ref, sel] of sels) if (before.get(ref) !== sel) changed = true;
-    const deselected = op === 'remove' || op === 'intersect' || op === 'toggle';
+    const deselected = op === 'remove' || op === 'intersect' || removed;
     batch(() => {
       if (changed) {
         if (op === 'set') this.#remember();
