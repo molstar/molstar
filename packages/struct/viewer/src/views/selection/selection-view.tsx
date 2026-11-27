@@ -21,7 +21,7 @@ import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { type Child, domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, domView, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { StructResult } from '@molstar/struct-plugin';
@@ -29,6 +29,7 @@ import type { StructViewContext } from '../../spec.js';
 import { ClippingBody } from './clipping-view.js';
 import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
+import { SuperposeBody } from './superpose-view.js';
 import {
   LayerColors,
   LayerKinds,
@@ -37,8 +38,6 @@ import {
   SelectionPanelModel as Model,
   type SelectionSectionId,
   ShowTypes,
-  SuperposeListed,
-  SuperposeMethods,
 } from './selection-model.js';
 
 /** Selection's own place in the rail. */
@@ -346,10 +345,10 @@ function Sections(props: { model: SelectionPanelModel }) {
         model={model}
         id="superpose"
         label="Superpose"
-        apply={() => model.superpose()}
-        trailing={count(model.superposed)}
+        apply={() => model.superposeSection.superpose()}
+        trailing={count(model.superposeSection.superposed)}
       >
-        {() => <Superpose model={model} />}
+        {() => <SuperposeBody model={model.superposeSection} />}
       </Section>
       <Section
         model={model}
@@ -371,80 +370,6 @@ function Sections(props: { model: SelectionPanelModel }) {
         )}
       </Section>
     </ExpandableList>
-  );
-}
-
-/** Superpose: the method, each structure's contribution (the reference first, a press makes one the reference). */
-function Superpose(props: { model: SelectionPanelModel }) {
-  const { model } = props;
-  return (
-    <>
-      <Segmented
-        options={SuperposeMethods.map(([value, label]) => ({ value, label }))}
-        value={model.method}
-        label="Method"
-      />
-      <Show when={derive(model.method, (m) => m === 'by-chains' || m === 'by-tm-align' || m === 'by-database')}>
-        {() => (
-          <Segmented
-            options={[
-              { value: true, label: 'C-alpha trace' },
-              { value: false, label: 'All atoms' },
-            ]}
-            value={model.traceOnly}
-            label="Atoms"
-          />
-        )}
-      </Show>
-      <div class="msui-list" data-superpose="">
-        <For
-          each={derive([model.superposeRows, model.showAllStructures], (rows, all) =>
-            all ? rows : rows.slice(0, SuperposeListed),
-          )}
-          by={(r) => `${r.ref}:${r.role}:${r.why}`}
-        >
-          {(row) => (
-            <ViewRow
-              icon="box"
-              label={row.label}
-              description={`${row.role === 'reference' ? 'reference' : row.role === 'moves' ? 'moves onto it' : 'left out'} · ${row.why}`}
-              trailing={
-                row.role === 'moves' ? (
-                  <Button variant="ghost" size="xs" rowState onClick={() => model.reference.set(row.ref)}>
-                    Reference
-                  </Button>
-                ) : undefined
-              }
-            />
-          )}
-        </For>
-        <Show
-          when={derive([model.superposeRows, model.showAllStructures], (rows, all) =>
-            !all && rows.length > SuperposeListed ? rows.length : undefined,
-          )}
-        >
-          {(n) => (
-            <Button variant="ghost" size="xs" onClick={() => model.showAllStructures.set(true)}>
-              {`Show all (${n})`}
-            </Button>
-          )}
-        </Show>
-        <For each={model.superposed} by={(s) => s.structure}>
-          {(s) => (
-            <ViewRow
-              icon="superpose"
-              label={model.label(s.structure)}
-              description={`RMSD ${s.rmsd.toFixed(2)} Å`}
-              trailing={
-                <Button variant="ghost" size="xs" onClick={() => void model.unsuperpose(s.structure)}>
-                  Put back
-                </Button>
-              }
-            />
-          )}
-        </For>
-      </div>
-    </>
   );
 }
 

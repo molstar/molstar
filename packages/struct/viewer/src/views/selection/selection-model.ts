@@ -26,6 +26,9 @@ import { StructLayerList } from '../looks/layer-list.js';
 import { ClippingSectionModel, latestWins } from './clipping-model.js';
 import { MeasureSectionModel } from './measure-model.js';
 import type { MoveSectionModel } from './move-model.js';
+import { SuperposeSectionModel, type SuperposeOptions } from './superpose-model.js';
+
+export { SuperposeListed, SuperposeMethods, type SuperposeMethod } from './superpose-model.js';
 
 /** The action sections, in their order (viewer › Selection). */
 export type SelectionSectionId =
@@ -58,19 +61,7 @@ export interface SelectionPanelOptions {
   /** One action section open at a time (on); off: each opens and folds on its own. */
   readonly oneOpen?: boolean;
   /** Superpose's reference until one is picked: the first of the selection's structures, or the one with most atoms. */
-  readonly superposeReference?: 'first' | 'most-atoms';
-}
-
-/** Superpose lists this many structures, then "Show all (N)" (EC-368). */
-export const SuperposeListed = 5;
-
-/** A structure's row in Superpose (EC-93): its part (the reference, moved onto it, or out) and why. */
-export interface SuperposeRow {
-  readonly ref: Ref;
-  readonly label: string;
-  readonly role: 'reference' | 'moves' | 'out';
-  /** Its contribution ("8 residues", "its SIFTS mapping") or why it gives none ("nothing selected in it"). */
-  readonly why: string;
+  readonly superposeReference?: SuperposeOptions['reference'];
 }
 
 export interface SelectionHost {
@@ -98,16 +89,6 @@ export const LayerKinds: readonly (readonly [LayerKind, string])[] = [
   ['emissive', 'Glow'],
   ['substance', 'Material'],
 ];
-
-/** The superposition methods (plugin › Tools › Superposition), each its command. */
-export const SuperposeMethods = [
-  ['by-chains', 'Chains (sequence alignment)'],
-  ['by-tm-align', 'Chains (TM-align)'],
-  ['by-atoms', 'Atoms'],
-  ['by-ligands', 'Ligands'],
-  ['by-database', 'Database (SIFTS)'],
-] as const;
-export type SuperposeMethod = (typeof SuperposeMethods)[number][0];
 
 /** The common representation types (the type strip's, Scene's), each with its word. */
 export const ShowTypes = [
@@ -146,12 +127,6 @@ const layerOnParams = (types: readonly (readonly [string, string])[]) => ({
     } as never,
   ),
 });
-/** Superposition results as `superposition.list` answers. */
-export interface Superposed {
-  readonly structure: Ref;
-  readonly rmsd: number;
-}
-
 const Empty = 'Select something first';
 
 export class SelectionPanelModel {
@@ -202,16 +177,12 @@ export class SelectionPanelModel {
   #move: Promise<MoveSectionModel> | undefined;
   /** The Move section made, else none. */
   #moveMade: MoveSectionModel | undefined;
-  readonly method = new State<SuperposeMethod>('by-chains');
-  /** C-alpha (trace) atoms only (v5's "Trace only"; chains, TM-align, database). */
-  readonly traceOnly = new State(true);
-  /** The reference structure picked; none: the first of the selection's (`viewerSpec.selection.superposeReference`). */
-  readonly reference = new State<Ref | undefined>(undefined);
-  readonly superposed = new State<readonly Superposed[]>([]);
-  /** Every current structure's row, the reference first (EC-93). */
-  readonly superposeRows: ReadonlyState<readonly SuperposeRow[]>;
-  /** Past `SuperposeListed` rows, all shown (EC-368). */
-  readonly showAllStructures = new State(false);
+  /** The Superpose section (its own model: viewer › Selection › Superpose). */
+  readonly superposeSection: SuperposeSectionModel;
+  /** The section's method, reference and rows (the panel's aliases for them). */
+  readonly method: SuperposeSectionModel['method'];
+  readonly reference: SuperposeSectionModel['reference'];
+  readonly superposeRows: SuperposeSectionModel['rows'];
 
   /** "Save as…" open with its name. */
   readonly saving = new State<string | undefined>(undefined);
@@ -227,7 +198,6 @@ export class SelectionPanelModel {
     const scene = plugin.models.scene;
     const named = options.summary?.namedStructures ?? 3;
     this.#oneOpen = options.oneOpen ?? true;
-    const byAtomsFirst = options.superposeReference === 'most-atoms';
     // EC-32: two of one name told apart ("1CBS", "1CBS (2)")
     const labels = derive(scene.roots, (roots) => sceneDisplayLabels(roots));
     const label = (ref: Ref) => labels.value.get(ref) ?? scene.get(ref)?.label ?? ref;
@@ -254,8 +224,13 @@ export class SelectionPanelModel {
     );
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
     this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
-    // every structure loaded (`scene.current` narrows to the selection's while there is one)
-    const loaded = derive(scene.roots, (roots) => roots.filter((n) => n.kind === 'structure').map((n) => n.id));
+    this.superposeSection = new SuperposeSectionModel(
+      { plugin, run: (id, args, o) => host.run(id, args, o), label },
+      { reference: options.superposeReference },
+    );
+    this.method = this.superposeSection.method;
+    this.reference = this.superposeSection.reference;
+    this.superposeRows = this.superposeSection.rows;
     const has = (id: string) => plugin.commands.get(id) !== undefined;
     const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
     const ifEmpty = (id: string, what: string) => derive(empty, (e) => missing(id, what) ?? (e ? Empty : undefined));
@@ -277,13 +252,8 @@ export class SelectionPanelModel {
       ),
       // no Apply: its numbers and handles are its actions
       move: derive(empty, () => missing('move.set', 'Moving')),
-      superpose: derive([this.structures, this.method, loaded], (refs, method, current) => {
-        const off = missing(`superposition.${method}`, 'Superposing');
-        if (off) return off;
-        if (method === 'by-database')
-          return current.length < 2 ? `Superposing needs 2 structures, ${current.length} loaded` : undefined;
-        return refs.length < 2 ? `Needs 2 structures with a selection, ${refs.length} has one` : undefined;
-      }),
+      // its own model's: why it cannot superpose now
+      superpose: this.superposeSection.reason,
       focus: focus ? ifEmpty('focus.set', 'Focus') : derive(empty, () => 'Focus is not part of this viewer'),
     };
     // the layers of the selection's structures, else of every current one (one list model for every view, viewer › Looks)
@@ -295,28 +265,6 @@ export class SelectionPanelModel {
     this.#off.push(() => layers.dispose());
     this.layers = layers.layers;
     this.layerList = layers.model;
-    this.superposeRows = derive(
-      [selection.byStructure, loaded, this.method, this.reference],
-      (by, current, method, picked) => {
-        const database = method === 'by-database';
-        const counts = (ref: Ref) => by.get(ref)?.count;
-        const taking = current.filter((r) => database || (counts(r)?.atoms ?? 0) > 0);
-        const first =
-          picked && taking.includes(picked)
-            ? picked
-            : byAtomsFirst
-              ? [...taking].sort((a, b) => (counts(b)?.atoms ?? 0) - (counts(a)?.atoms ?? 0))[0]
-              : taking[0];
-        const rows = current.map((ref): SuperposeRow => {
-          const c = counts(ref);
-          const why = database ? 'its SIFTS mapping' : c?.atoms ? words(c) : 'nothing selected in it';
-          const role = !taking.includes(ref) ? 'out' : ref === first ? 'reference' : 'moves';
-          return { ref, label: label(ref), role, why };
-        });
-        const order = { reference: 0, moves: 1, out: 2 } as const;
-        return rows.sort((a, b) => order[a.role] - order[b.role]);
-      },
-    );
     // the cuts and superpositions are read by their `list` commands: again after each step (an undo too)
     const reread = () => void this.refresh();
     this.#off.push(plugin.on('history', reread));
@@ -332,15 +280,12 @@ export class SelectionPanelModel {
   #disposed = false;
 
   async #reread(): Promise<void> {
-    const { plugin } = this.#host;
-    const read = async <T>(id: string): Promise<T | undefined> => {
-      if (!plugin.commands.get(id)) return undefined;
-      const r = await (plugin.commands as unknown as Untyped).run(id, {});
-      return r.ok ? (r.value as T) : undefined;
-    };
-    await Promise.all([this.clipping.refresh(), this.measure.refresh(), this.#moveMade?.refresh()]);
-    const sup = await read<readonly Superposed[]>('superposition.list');
-    if (sup && !this.#disposed) this.superposed.set(sup);
+    await Promise.all([
+      this.clipping.refresh(),
+      this.measure.refresh(),
+      this.superposeSection.refresh(),
+      this.#moveMade?.refresh(),
+    ]);
   }
 
   /** The Move section's model, loaded and made once (the start bundle carries none of it). */
@@ -627,28 +572,8 @@ export class SelectionPanelModel {
     if (!this.componentName.value.trim()) this.componentName.set(this.summary.value.label);
   }
 
-  /** The structures that take part, the reference first: the selection's (by database: every current one). */
-  superposeStructures(): Ref[] {
-    return this.superposeRows.value.filter((r) => r.role !== 'out').map((r) => r.ref);
-  }
-
-  async superpose(): Promise<StructResult> {
-    const structures = this.superposeStructures();
-    const method = this.method.value;
-    const trace = method === 'by-chains' || method === 'by-tm-align' || method === 'by-database';
-    const args =
-      method === 'by-atoms'
-        ? { reference: structures[0], target: 'selection' }
-        : { structures, reference: structures[0], ...(trace ? { traceOnly: this.traceOnly.value } : {}) };
-    const r = await this.#run(`superposition.${method}`, args);
-    await this.refresh();
-    return r;
-  }
-
-  unsuperpose = async (structure?: Ref) => {
-    await this.#run('superposition.remove', structure ? { structure } : {});
-    await this.refresh();
-  };
+  /** The structures that take part in Superpose, the reference first. */
+  superposeStructures = () => this.superposeSection.structures();
 
   keepView = () => this.#run('focus.keep');
   /** Where the focus's options live: Scene's Focus group (viewer › Scene › Focus). */
@@ -662,6 +587,7 @@ export class SelectionPanelModel {
     await this.#refresh.idle();
     await this.clipping.dispose();
     await this.measure.dispose();
+    await this.superposeSection.dispose();
     await (this.#moveMade ?? (await this.#move))?.dispose();
   }
 }
