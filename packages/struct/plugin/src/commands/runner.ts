@@ -53,6 +53,8 @@ export interface RunFrame {
   readonly run: number;
   readonly command: string;
   readonly scope: RunScope;
+  /** A quiet run (`StructRunOptions.quiet`): no task, its occurrence marked. */
+  readonly quiet?: true;
 }
 
 /**
@@ -323,9 +325,10 @@ export class CommandRunner {
       if (parent) options = { ...options, origin: parent.scope.origin, scope: parent.scope };
       // Its own scope, never the lane's: a run beside the lane reads as who asked for it.
       const scope: RunScope = options.scope ?? { origin: options.origin ?? 'person' };
-      const frame: RunFrame = { run, command: def.id, scope };
-      // its task (plugin › Reporting › Tasks): a child of the run it is part of, or of the open group it runs in
-      const tasks = this.tasks;
+      const frame: RunFrame = { run, command: def.id, scope, ...(options.quiet ? { quiet: true as const } : {}) };
+      // its task (plugin › Reporting › Tasks): a child of the run it is part of, or of the open group it runs in; a
+      // quiet run is none
+      const tasks = options.quiet ? undefined : this.tasks;
       if (tasks) {
         const within = parent?.run ?? (this.#groupScope && scope === this.#groupScope ? this.#groupRun : undefined);
         tasks.begin(frame, def.title, within, def.cancellable !== false, def.id);
@@ -442,6 +445,7 @@ export class CommandRunner {
       id: def.id,
       args,
       origin: frame.scope.origin,
+      ...(frame.quiet ? { quiet: true as const } : {}),
       result: result(),
       durationMs: performance.now() - started,
     };

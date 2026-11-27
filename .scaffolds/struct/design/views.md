@@ -688,11 +688,14 @@ accessible via the 'export' tab on the left like it is in prism and the export t
 toolbar's export button, the canvas menu's Screenshot and mod+E run `view.export`. Its sections, Prism's, as wells:
 
 1. **Image & animation**, open first: a two-tab segmented control at full width, icon and word, **Image | Animation**
-   (Animation only when an exporter for it is composed, the video export extension's viewer part). The choice is kept.
+   (Animation only when an exporter for it is composed, the video export extension's viewer part: an `export-output`
+   part; with none the section is Image, no switch). The choice is kept.
 2. **The frame**, shared by both, **previewed in the section**: the picture on its surface at the panel's width (the
    same path, small, again after the view rests), a dashed crop box over it with the outside dimmed, and an "Auto-crop"
-   button at its corner (the render's own content box). A drag on the preview with no crop starts a box, a drag on the
-   box moves it, arrows move it (shift: further), Delete clears it. A size change keeps the crop as fractions of the
+   button at its corner (the render's own content box), on for a new export; Crop gives a box to edit, Reset crop
+   returns to Auto-crop. A drag on the preview outside the box draws one, inside moves it, on a handle (each edge and
+   corner) resizes it; arrows move it (shift: further), Delete clears it. The preview's renders are quiet: no status
+   message, no task, no busy overlay (only Copy, Download and a long export report; the overlay after a wait). A size change keeps the crop as fractions of the
    frame.
 3. **The output's options**, one form: Resolution (Viewport, HD, Full HD, 4K, 8K, Custom, Print; Custom shows width ×
    height in px, Print width × height in mm or in at a DPI; switching mm and in converts the numbers), Format (PNG,
@@ -703,17 +706,18 @@ toolbar's export button, the canvas menu's Screenshot and mod+E run `view.export
    cannot run disables Download with the reason in its tooltip, checked by the command itself (`export.image`'s rules,
    and its dry run where a view is attached). Copy and Download say what they did in the status line (B9).
 5. **Camera**: information, never a setting: position, its FoV-normalized position, target, direction, up, distance,
-   radius, field of view as read-only facts, live (v5's); Copy MVS camera (MolViewSpec's), Save viewport and Load
-   viewport (the camera as a file: `camera.snapshot`, `camera.set`) (F-EXPORT-8, F-EXPORT-9).
+   radius, field of view as read-only facts, live (v5's); Copy MVS camera (MolViewSpec's) (F-EXPORT-8). No Save or
+   Load viewport (the author, 2026-11-27: "we don't need load/save viewport for the camera").
 6. **Session & state**: Name, Include (v5's Save options: the session's levels), Save session (an archive with its
    data, `.molsx`) and Save state (a tree, `.molsj`): `session.save`. Its keys stay: Save (mod+S), Open (mod+O) in the
    command menu and on their keys (F-SESS-2, EC-144, EC-145).
 7. **Upload to the state server**: Name, Description, Upload (`session.upload`, v5's remote states), greyed with the
    reason when no server is set.
 8. **Geometry**: v5's geometry export (glTF, STL, OBJ) when the geo-export extension is composed; else it says so.
-9. **Models**: mmCIF or BinaryCIF, the structures or the selection (`export.models`, v5's model export).
+9. **Models**: a Format select (mmCIF, BinaryCIF) and a Selection switch (the selection only), Prism's
+   (`export.models`, v5's model export; the author: "going with dropdowns for these is better").
 
-Extensions add sections after (the `export` slot).
+Extensions add sections after (the `export-section` slot).
 
 ```
 ┌ Export ─────────────────────────── ✕ ┐

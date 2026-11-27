@@ -6,7 +6,8 @@
 
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { statusBridge } from '../status.js';
 import { ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
@@ -70,6 +71,7 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
 
   it('an edit is `models.export.edit`; the plan follows a resize of the view', async () => {
     const m = new ExportImageModel(plugin, ports);
+    m.autoCrop.set(false);
     m.form.set('format', 'webp');
     expect(exp().request.value).toMatchObject({ size: 'viewport', format: 'webp', output: 'image' });
     expect(m.output.value).toBe('320 × 200 px · WebP');
@@ -128,6 +130,127 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     expect(await quick.settled()).toBe(true);
     m.dispose();
     quick.dispose();
+  });
+});
+
+describe('a quiet preview: an option’s change is no person’s task (viewer › Export › Image)', () => {
+  it('toggling Transparent three times posts nothing, lists no task, holds nothing; Download reports', async () => {
+    const due: (() => void)[] = [];
+    const timers = { setTimeout: (f: () => void) => due.push(f), clearTimeout: () => {} };
+    const bridge = statusBridge(plugin, { timers });
+    const m = new ExportImageModel(plugin, ports);
+    const tasks: unknown[] = [];
+    const busy: unknown[] = [];
+    const subs = [
+      plugin.models.tasks.list.subscribe((l) => l.length && tasks.push(...l)),
+      bridge.busy.subscribe((b) => b && busy.push(b)),
+    ];
+    for (const on of [true, false, true]) {
+      m.form.set('transparent', on);
+      await m.renderPreview();
+      // past every wait: a task would show now
+      for (const f of due.splice(0)) f();
+      expect(m.preview.value).toBe('settled');
+    }
+    expect(bridge.status.current.value).toBeUndefined();
+    expect(bridge.status.tasks.value).toEqual([]);
+    expect(tasks).toEqual([]);
+    expect(busy).toEqual([]);
+    // Download is the person's: its run reports
+    m.autoCrop.set(false);
+    expect(await m.download()).toBe('Saved molstar-image.png');
+    expect(bridge.status.current.value?.text).toBe('320 × 200');
+    expect(tasks.length).toBeGreaterThan(0);
+    for (const s of subs) s.unsubscribe();
+    m.dispose();
+    bridge.dispose();
+  });
+});
+
+describe('the preview lives only while Export › Image is shown (viewer › Export › Image)', () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  it('watched: one render; paused: a color, a look, a camera change run no `export.image`; resumed: one render', async () => {
+    const m = new ExportImageModel(plugin, ports, { debounceMs: 5 });
+    const runs: string[] = [];
+    const sub = plugin.events.command.subscribe((e) => e.id === 'export.image' && runs.push(e.id));
+    // what the preview follows while watched: the look, the camera, the plan; each subscription seen and its release
+    const followed = [
+      plugin.models.canvas.look('main'),
+      (plugin.models as unknown as { camera: { view(id: string): object } }).camera.view('main'),
+      plugin.models.export.plan,
+    ] as unknown as { subscribe(f: (v: unknown) => void): { unsubscribe(): void } }[];
+    const live = new Set<object>();
+    const spies = followed.map((state) => {
+      const original = state.subscribe.bind(state);
+      return vi.spyOn(state, 'subscribe').mockImplementation((f) => {
+        const s = original(f);
+        const token = {};
+        live.add(token);
+        return {
+          unsubscribe: () => {
+            live.delete(token);
+            s.unsubscribe();
+          },
+        };
+      });
+    });
+    let stop = m.watch();
+    expect(live.size).toBe(3);
+    await wait(40);
+    await plugin.settle();
+    expect(runs).toHaveLength(1);
+    stop();
+    // released: nothing of the preview's still follows them
+    expect(live.size).toBe(0);
+    runs.length = 0;
+    const calls = fake.calls.length;
+    const shown = m.previewImage.value;
+    expect(
+      (await plugin.commands.run('representation.color', { target: 'polymer', color: '#ff8800' } as never)).ok,
+    ).toBe(true);
+    await plugin.commands.run('canvas.set', { look: { background: { color: 0x203040 } } } as never);
+    await plugin.commands.run('camera.reset', {} as never);
+    await wait(40);
+    await plugin.settle();
+    expect(runs).toEqual([]);
+    // nothing rendered while hidden: no pass call, the picture the same, no render in flight
+    expect(fake.calls.length).toBe(calls);
+    expect(m.previewImage.value).toBe(shown);
+    expect(m.preview.value).not.toBe('rendering');
+    // shown again: what changed meanwhile, once
+    stop = m.watch();
+    await wait(40);
+    await plugin.settle();
+    expect(runs).toHaveLength(1);
+    expect(m.preview.value).toBe('settled');
+    stop();
+    expect(live.size).toBe(0);
+    for (const spy of spies) spy.mockRestore();
+    sub.unsubscribe();
+    m.dispose();
+  });
+
+  it('a failing quiet preview is logged (the runner’s entry), never posted on the status line', async () => {
+    const due: (() => void)[] = [];
+    const bridge = statusBridge(plugin, {
+      timers: { setTimeout: (f: () => void) => due.push(f), clearTimeout: () => {} },
+    });
+    plugin.models.log.flush();
+    const before = plugin.models.log.entries.value.length;
+    // JPEG has no encoder in Node: the run fails
+    const r = await plugin.commands.run(
+      'export.image',
+      { size: { width: 64, height: 48 }, format: 'jpeg' },
+      { origin: 'person', quiet: true },
+    );
+    expect(r.ok).toBe(false);
+    for (const f of due.splice(0)) f();
+    plugin.models.log.flush();
+    const added = plugin.models.log.entries.value.slice(before);
+    expect(added.map((e) => [e.kind, e.code])).toEqual([['error', 'struct.export.format-unsupported']]);
+    expect(bridge.status.current.value).toBeUndefined();
+    expect(bridge.status.tasks.value).toEqual([]);
+    bridge.dispose();
   });
 });
 

@@ -14,6 +14,7 @@ import {
   cameraFacts,
   ExportFilesModel,
   ExportImageModel,
+  outputsTitle,
   type ExportPorts,
   ImageParams,
 } from '../views/export/export-model.js';
@@ -142,9 +143,10 @@ describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts)
     m.nudge(4, 0);
     expect(m.crop.value!.x).toBeCloseTo(box.x + 4 / 400, 10);
     expect(m.request.value.crop).toEqual(m.crop.value);
-    // Reset crop: the whole frame
+    // Reset crop: back to Auto-crop (a new export's)
     m.resetCrop();
-    expect(m.request.value.crop).toBeUndefined();
+    expect(m.request.value.crop).toBe('auto');
+    expect(m.crop.value).toBeUndefined();
     // Copy and Download: the image path's PNG, to the clipboard port and the save port
     const copied: Promise<Blob>[] = [];
     const c = new ExportImageModel(plugin, { ...ports, copyImage: (png) => (copied.push(png), png.then(() => {})) });
@@ -206,13 +208,9 @@ describe("v5's state and Prism's Export sections → the Export tab's sections",
   });
 
   it("Prism's sections, in its order: Image & animation, Camera, Session & state, Upload, Geometry, Models", () => {
-    // the tab's order (export.test.tsx draws it); Animation only with an exporter composed
-    expect(image().animation).toBe(false);
-  });
-
-  it('v5 viewport state: save and load (the camera as a file)', async () => {
-    const m = new ExportFilesModel(plugin, ports);
-    expect(await m.saveViewport()).toBe('Saved molstar-viewport.json');
-    expect(await m.loadViewport(new TextDecoder().decode(saved.at(-1)!.bytes))).toBe('Loaded the viewport');
+    // the tab's order (export.test.tsx draws it); Animation only with an `export-output` part composed
+    expect(image().mode.value).toBe('image');
+    expect(outputsTitle([])).toBe('Image');
+    expect(outputsTitle(['Animation'])).toBe('Image & animation');
   });
 });

@@ -9,7 +9,7 @@
 // `models.export`) and run through it; the camera's facts; the session, the state, the upload and the models as
 // their commands. What saves a file and what copies are ports (the view's: a download, the clipboard).
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { fovNormalizedCameraPosition } from '@molstar/core/util/camera';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -20,6 +20,22 @@ import type { ExportPreview } from '@molstar/struct-plugin/features/export/index
 import type { ExportPlan, ImageRequest } from '@molstar/struct-plugin/features/export/plan';
 import { contentBox } from '@molstar/struct-plugin/features/export/render';
 import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
+import {
+  clampCrop,
+  type CropBox,
+  type CropHandle,
+  convertPrint,
+  dragCrop,
+  Formats,
+  type ImageFormat,
+  ImageParams,
+  type ImageValues,
+  imageParams,
+  type PrintSize,
+  type PrintUnit,
+  type Resolution,
+  shownPrint,
+} from './image-options.js';
 
 /** What the view lends the models: saving a file, copying an image or text. */
 export interface ExportPorts {
@@ -42,144 +58,25 @@ const cleared: Pick<ImageRequest, 'crop' | 'transparent' | 'overlays' | 'quality
   illumination: undefined,
 };
 
-export type Resolution = 'viewport' | 'hd' | 'full-hd' | 'uhd' | '8k' | 'custom' | 'print';
-export const Resolutions: readonly (readonly [Resolution, string])[] = [
-  ['viewport', 'Viewport'],
-  ['hd', 'HD'],
-  ['full-hd', 'Full HD'],
-  ['uhd', '4K'],
-  ['8k', '8K'],
-  ['custom', 'Custom'],
-  ['print', 'Print'],
-];
-
-export type ImageFormat = 'png' | 'jpeg' | 'webp';
-export const Formats: readonly (readonly [ImageFormat, string])[] = [
-  ['png', 'PNG'],
-  ['jpeg', 'JPEG'],
-  ['webp', 'WebP'],
-];
-
-export type PrintUnit = 'mm' | 'in';
-export interface PrintSize {
-  readonly width: number;
-  readonly height: number;
-  readonly unit: PrintUnit;
-  readonly dpi: number;
-}
-
-/** A crop as fractions of the frame. */
-export interface CropBox {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-const MmPerIn = 25.4;
-const round = (v: number, step: number) => Math.round(v / step) * step;
-
-/** A print size in the other unit: the same paper, exact (rounded only where shown, `shownPrint`). */
-export function convertPrint(p: PrintSize, unit: PrintUnit): PrintSize {
-  if (p.unit === unit) return p;
-  const k = unit === 'in' ? 1 / MmPerIn : MmPerIn;
-  return { ...p, unit, width: p.width * k, height: p.height * k };
-}
-
-/** A print size as the form shows it: mm to a tenth, inches to a hundredth. */
-export function shownPrint(p: PrintSize): PrintSize {
-  const step = p.unit === 'in' ? 0.01 : 0.1;
-  return { ...p, width: +round(p.width, step).toFixed(2), height: +round(p.height, step).toFixed(2) };
-}
-
-/** A crop kept inside the frame, at least `min` of it a side (a fraction, or one an axis: `minPx` of the frame). */
-export function clampCrop(c: CropBox, min: number | { readonly x: number; readonly y: number } = 0.02): CropBox {
-  const mx = typeof min === 'number' ? min : min.x;
-  const my = typeof min === 'number' ? min : min.y;
-  const width = Math.min(1, Math.max(mx, c.width));
-  const height = Math.min(1, Math.max(my, c.height));
-  return {
-    x: Math.min(1 - width, Math.max(0, c.x)),
-    y: Math.min(1 - height, Math.max(0, c.y)),
-    width,
-    height,
-  };
-}
-
-/**
- * The image's options as one form (v5's screenshot params, the design's order): Resolution with its Custom and Print
- * rows shown for their case, Format and its quality, Transparent, Axes, Scale, Legend, Name.
- */
-export function imageParams(formats: readonly ImageFormat[] = ['png', 'jpeg', 'webp']) {
-  return {
-    resolution: PD.Select<Resolution>('viewport', Resolutions as [Resolution, string][], { label: 'Resolution' }),
-    width: PD.Numeric(
-      1920,
-      // v5's minimum
-      { min: 128, max: 16384, step: 1 },
-      { label: 'Width (px)', hideIf: (v: any) => v.resolution !== 'custom' },
-    ),
-    height: PD.Numeric(
-      1080,
-      { min: 128, max: 16384, step: 1 },
-      { label: 'Height (px)', hideIf: (v: any) => v.resolution !== 'custom' },
-    ),
-    printWidth: PD.Numeric(
-      180,
-      { min: 1, max: 2000, step: 0.1 },
-      { label: 'Width', hideIf: (v: any) => v.resolution !== 'print' },
-    ),
-    printHeight: PD.Numeric(
-      120,
-      { min: 1, max: 2000, step: 0.1 },
-      { label: 'Height', hideIf: (v: any) => v.resolution !== 'print' },
-    ),
-    unit: PD.Select<PrintUnit>(
-      'mm',
-      [
-        ['mm', 'mm'],
-        ['in', 'in'],
-      ],
-      { label: 'Unit', hideIf: (v: any) => v.resolution !== 'print' },
-    ),
-    dpi: PD.Numeric(
-      300,
-      { min: 36, max: 2400, step: 1 },
-      { label: 'DPI', hideIf: (v: any) => v.resolution !== 'print' },
-    ),
-    // only the formats the platform encodes (WebP where the browser writes it)
-    format: PD.Select<ImageFormat>('png', Formats.filter(([f]) => formats.includes(f)) as [ImageFormat, string][], {
-      label: 'Format',
-    }),
-    quality: PD.Numeric(
-      0.9,
-      { min: 0, max: 1, step: 0.01 },
-      { label: 'Quality', hideIf: (v: any) => v.format === 'png' },
-    ),
-    transparent: PD.Boolean(false, { label: 'Transparent', hideIf: (v: any) => v.format === 'jpeg' }),
-    axes: PD.Boolean(false, { label: 'Axes' }),
-    scale: PD.Boolean(false, { label: 'Scale' }),
-    legend: PD.Boolean(false, { label: 'Legend', description: 'The color themes in use' }),
-    name: PD.Text('', { label: 'Name', placeholder: 'molstar-image' }),
-    // v5's path tracer options, for an image with the look's illumination on
-    extraIterations: PD.Numeric(
-      1,
-      { min: 0, max: 5, step: 1 },
-      {
-        label: 'Extra iterations',
-        description: "The path tracer's iterations doubled this many times (with the look's illumination on)",
-      },
-    ),
-    targetIterationTimeMs: PD.Numeric(
-      300,
-      { min: 100, max: 3000, step: 10 },
-      { label: 'Iteration time (ms)', description: 'How long an iteration of the path tracer may take' },
-    ),
-  };
-}
-/** The image's options with every format (the platform's are `imageParams(formats)`). */
-export const ImageParams = imageParams();
-export type ImageValues = PD.Values<typeof ImageParams>;
+// the image's options, from their own module (`image-options.ts`)
+export {
+  type Resolution,
+  Resolutions,
+  type ImageFormat,
+  Formats,
+  type PrintUnit,
+  type PrintSize,
+  type CropBox,
+  convertPrint,
+  shownPrint,
+  clampCrop,
+  type CropHandle,
+  CropHandles,
+  dragCrop,
+  imageParams,
+  ImageParams,
+  type ImageValues,
+} from './image-options.js';
 
 /** The Image section's options (the viewer spec's `export`). */
 export interface ExportImageOptions {
@@ -191,6 +88,14 @@ export interface ExportImageOptions {
   readonly debounceMs?: number;
   /** The formats the platform encodes (`imageFormats()` in a page); default all three. */
   readonly formats?: readonly ImageFormat[];
+}
+
+/**
+ * The Image section's title with its outputs (the `export-output` parts' labels after the image's): "Image", "Image &
+ * animation".
+ */
+export function outputsTitle(labels: readonly string[]): string {
+  return ['Image', ...labels.map((l) => l.toLowerCase())].join(' & ');
 }
 
 /** A preview's picture: raw RGBA. */
@@ -221,7 +126,8 @@ const isPlan = (p: unknown): p is ExportPlan => !!p && typeof p === 'object' && 
 
 /** The Image section (viewer › Export › Image & animation). */
 export class ExportImageModel {
-  readonly mode = new State<'image' | 'animation'>('image');
+  /** The section's output: `image`, or an `export-output` part's id (the Image | Animation switch). */
+  readonly mode = new State<string>('image');
   readonly resolution = new State<Resolution>('viewport');
   readonly custom = new State({ width: 1920, height: 1080 });
   readonly print = new State<PrintSize>({ width: 180, height: 120, unit: 'mm', dpi: 300 });
@@ -234,12 +140,10 @@ export class ExportImageModel {
   readonly name = new State('');
   /** v5's path tracer options, sent with the look's illumination on. */
   readonly illumination = new State({ extraIterations: 1, targetIterationTimeMs: 300 });
-  /** v5's Auto-crop: the render's own content box. */
-  readonly autoCrop = new State(false);
+  /** v5's Auto-crop: the render's own content box; on for a new export (the author's default, viewer › Export). */
+  readonly autoCrop = new State(true);
   /** A box drawn on the preview; none: the whole frame. */
   readonly crop = new State<CropBox | undefined>(undefined);
-  /** Animation offered only with an exporter for it composed (the video export's `video.export`). */
-  readonly animation: boolean;
 
   readonly request: ReadonlyState<ImageRequest>;
   /** The request resolved (`export.image`'s rules): the plan, or the refusal's words. */
@@ -280,7 +184,6 @@ export class ExportImageModel {
       debounceMs: options.debounceMs ?? 300,
       formats: options.formats ?? ['png', 'jpeg', 'webp'],
     };
-    this.animation = plugin.commands.get('video.export') !== undefined;
     // the look's illumination on: the path tracer's options go with the request
     const lookState = (plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
       'main',
@@ -335,18 +238,25 @@ export class ExportImageModel {
     this.#exp = exp;
     // the request is whole and `edit` merges: an option the request leaves out (a crop reset, Transparent off) is
     // cleared, never the last view's left in the plugin's request
-    const whole = (r: ImageRequest) => ({ ...cleared, ...r, output: this.mode.value });
+    // the plugin's output: the image, or another output's (an `export-output` part's: its animation)
+    const whole = (r: ImageRequest) => ({
+      ...cleared,
+      ...r,
+      output: this.mode.value === 'image' ? ('image' as const) : ('animation' as const),
+    });
     exp.edit(whole(this.request.value));
     this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit(whole(r)))));
+    // the output picked is the plugin's request's too
+    this.#subs.push(changes(this.mode, () => exp.edit({ output: whole(this.request.value).output })));
     this.plan = derive(exp.plan, (p) => {
       const q = p ?? exp.resolve(this.request.value);
       return 'refused' in q ? { refused: q.refused } : q;
     });
     this.preview = exp.preview;
-    // what the preview shows changes with the look and the camera too: a settled preview goes stale (EC-195)
+    // what the preview shows changes with the look and the camera too: followed while watched (EC-195)
     const look = (plugin.models as { canvas?: { look(view: string): ReadonlyState<unknown> } }).canvas?.look('main');
     const camera = (plugin.models as { camera?: { view(id: string): ReadonlyState<unknown> } }).camera?.view('main');
-    for (const s of [look, camera, exp.plan]) if (s) this.#subs.push(changes(s, () => this.#edited()));
+    this.#shows = [look, camera, exp.plan].filter((s): s is ReadonlyState<unknown> => !!s);
     // the image's block (no view, the lane busy) asked again when a view attaches or goes, and with the context
     this.#subs.push(changes(plugin.views, () => void this.check()));
     // Auto-crop claims a box only from a settled preview (EC-195): the render's own content box, as the preview shows it
@@ -374,16 +284,36 @@ export class ExportImageModel {
   }
 
   #watching = false;
+  /** What the preview shows besides the request: the look, the camera, the plan (followed only while watched). */
+  readonly #shows: readonly ReadonlyState<unknown>[];
+  #following: { unsubscribe(): void }[] = [];
 
-  /** The preview kept current: again `debounceMs` after what it shows changed (the view's while it is shown). */
+  /**
+   * The preview kept current while the section is shown: the look, the camera and the plan followed, again `debounceMs`
+   * after what it shows changed. Starting renders once (what changed while paused); the returned stop pauses it: no
+   * subscription, no render, no run while Export › Image is hidden (viewer › Export › Image).
+   */
   watch(): () => void {
+    if (this.#watching) return () => {};
     this.#watching = true;
-    this.#schedule();
-    return () => {
-      this.#watching = false;
-      if (this.#timer) clearTimeout(this.#timer);
-      this.#timer = undefined;
-    };
+    this.#following = this.#shows.map((s) => changes(s, () => this.#edited()));
+    this.#edited();
+    return () => this.#pause();
+  }
+
+  /**
+   * The outputs offered besides the image (the `export-output` parts' ids): a picked one no longer offered goes back to
+   * the image, so no request goes out as an output that is not there.
+   */
+  offerOutputs(ids: readonly string[]) {
+    if (this.mode.value !== 'image' && !ids.includes(this.mode.value)) this.mode.set('image');
+  }
+
+  #pause() {
+    this.#watching = false;
+    for (const s of this.#following.splice(0)) s.unsubscribe();
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = undefined;
   }
 
   #schedule() {
@@ -431,7 +361,8 @@ export class ExportImageModel {
     const r = await this.plugin.commands.run(
       'export.image',
       { size: { width, height }, format: 'rgba', ...(transparent ? { transparent } : {}) },
-      { origin: 'person' },
+      // not a person's task (viewer › Export › Image): no status message, no task, nothing held
+      { origin: 'person', quiet: true },
     );
     if (r.ok) this.previewImage.set({ data: r.value as Uint8Array, width, height, transparent: !!transparent });
     this.#exp.setPreview(r.ok && version === this.#version ? 'settled' : 'stale');
@@ -469,8 +400,7 @@ export class ExportImageModel {
   }
 
   dispose() {
-    if (this.#timer) clearTimeout(this.#timer);
-    this.#watching = false;
+    this.#pause();
     for (const s of this.#subs.splice(0)) s.unsubscribe();
   }
 
@@ -520,13 +450,22 @@ export class ExportImageModel {
   }
 
   setCrop(box: CropBox | undefined) {
-    this.autoCrop.set(false);
-    this.crop.set(box && clampCrop(box, this.#minCrop()));
+    const c = box && clampCrop(box, this.#minCrop());
+    batch(() => {
+      this.autoCrop.set(false);
+      this.crop.set(c);
+    });
   }
 
-  /** v5's Reset crop: the whole frame, Auto-crop off. */
+  /**
+   * Reset crop: back to Auto-crop, a new export's default (the whole frame is Auto-crop off, its own toggle); a drawn box
+   * dropped.
+   */
   resetCrop() {
-    this.setCrop(undefined);
+    batch(() => {
+      this.crop.set(undefined);
+      this.autoCrop.set(true);
+    });
   }
 
   /**
@@ -553,10 +492,27 @@ export class ExportImageModel {
     const c = this.crop.value;
     if (!c) return;
     const f = this.#frame();
-    const min = this.#minCrop();
-    const width = Math.min(1 - c.x, Math.max(min.x, c.width + dwPx / f.width));
-    const height = Math.min(1 - c.y, Math.max(min.y, c.height + dhPx / f.height));
-    this.crop.set({ ...c, width, height });
+    this.crop.set(dragCrop(c, 'se', dwPx / f.width, dhPx / f.height, this.#minCrop()));
+  }
+
+  /**
+   * The box shown on the preview: Auto-crop's once claimed (a settled preview's), else the drawn one; none while Auto
+   * waits for its preview, nor with the whole frame.
+   */
+  shownCrop(): CropBox | undefined {
+    return this.autoCrop.value ? this.autoBox.value : this.crop.value;
+  }
+
+  /**
+   * A drag on the preview from `from` (the box shown when it started) by a handle, `dx`, `dy` fractions of the frame:
+   * an edge or a corner resizes, `move` moves. The box is then a drawn one: Auto-crop off (one state for the crop).
+   */
+  dragCrop(from: CropBox, handle: CropHandle, dx: number, dy: number) {
+    const box = dragCrop(from, handle, dx, dy, this.#minCrop());
+    batch(() => {
+      this.autoCrop.set(false);
+      this.crop.set(box);
+    });
   }
 
   /** Asks the command (its dry run) whether it can run now: what the footer greys Download with. */
@@ -650,36 +606,6 @@ export function cameraFacts(c: Cam): CameraFacts {
   };
 }
 
-const Vec3Keys = ['position', 'target', 'up'] as const;
-
-/**
- * A viewport file's camera, checked before `camera.set` (a file is untrusted): position, target and up three finite
- * numbers each; fov, radius, near and far finite numbers; the projection perspective or orthographic; nothing else
- * taken. Else why not.
- */
-export function viewportOf(json: unknown): Record<string, unknown> | string {
-  if (!json || typeof json !== 'object' || Array.isArray(json)) return 'not a camera';
-  const o = json as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const k of Vec3Keys) {
-    const v = o[k];
-    if (!Array.isArray(v) || v.length !== 3 || !v.every((x) => typeof x === 'number' && Number.isFinite(x)))
-      return `${k} is not three numbers`;
-    out[k] = [v[0], v[1], v[2]];
-  }
-  for (const k of ['fov', 'radius', 'near', 'far'] as const) {
-    if (o[k] === undefined) continue;
-    if (typeof o[k] !== 'number' || !Number.isFinite(o[k])) return `${k} is not a number`;
-    out[k] = o[k];
-  }
-  if (o.projection !== undefined) {
-    if (o.projection !== 'perspective' && o.projection !== 'orthographic') return 'an unknown projection';
-    out.projection = o.projection;
-  }
-  return out;
-}
-
-/** The other sections' actions: each a command, its file to the save port. */
 /**
  * What a saved session holds (v5's Save options, `session.save`'s `include` and its root): the levels, all by default
  * (v5's canvas3d and interactivity are the scene's, its camera the camera's); v5's image (a thumbnail of the view) and
@@ -706,6 +632,19 @@ export const SessionParams = {
   ),
 };
 
+/** The Models section's options (Prism's): the format, and the selection only or every structure. */
+export const ModelsParams = {
+  format: PD.Select<'mmcif' | 'bcif'>(
+    'mmcif',
+    [
+      ['mmcif', 'mmCIF'],
+      ['bcif', 'BinaryCIF'],
+    ],
+    { label: 'Format' },
+  ),
+  selection: PD.Boolean(false, { label: 'Selection', description: 'Only what is selected; off: every structure' }),
+};
+
 export class ExportFilesModel {
   readonly sessionName = new State('');
   readonly session = new ParamsFormModel(SessionParams, PD.getDefaultValues(SessionParams));
@@ -713,6 +652,13 @@ export class ExportFilesModel {
   readonly uploadDescription = new State('');
   readonly modelFormat = new State<'mmcif' | 'bcif'>('mmcif');
   readonly modelSelection = new State(false);
+  /** Models' options as one form (a labelled Format select, a Selection switch): its edits write the two above. */
+  readonly models = new ParamsFormModel(ModelsParams, PD.getDefaultValues(ModelsParams), {
+    onChange: (v) => {
+      this.modelFormat.set(v.format);
+      this.modelSelection.set(v.selection);
+    },
+  });
   /** Geometry's format (the geo-export extension's `export.geometry`, where composed). */
   readonly geometryFormat = new State<'glb' | 'stl' | 'obj' | 'usdz'>('glb');
 
@@ -774,10 +720,14 @@ export class ExportFilesModel {
     if (!view || !this.plugin.commands.get('export.image')) return undefined;
     const [w, h] = view.size.value;
     const k = 256 / Math.max(w, h, 1);
-    const r = await this.plugin.commands.run('export.image', {
-      size: { width: Math.max(32, Math.round(w * k)), height: Math.max(32, Math.round(h * k)) },
-      format: 'png',
-    });
+    const r = await this.plugin.commands.run(
+      'export.image',
+      {
+        size: { width: Math.max(32, Math.round(w * k)), height: Math.max(32, Math.round(h * k)) },
+        format: 'png',
+      },
+      { quiet: true },
+    );
     if (!r.ok || !(r.value instanceof Uint8Array)) return undefined;
     return pngDataUrl(r.value);
   }
@@ -810,32 +760,6 @@ export class ExportFilesModel {
         { origin: 'person' },
       ),
     );
-  }
-
-  /** The viewport's camera as a file (v5's Save viewport state), and back. */
-  async saveViewport(): Promise<string> {
-    const r = await this.plugin.commands.run('camera.snapshot', {});
-    if (!r.ok) return r.message;
-    const name = 'molstar-viewport.json';
-    await this.ports.save({
-      name,
-      bytes: new TextEncoder().encode(JSON.stringify(r.value, null, 2)),
-      type: 'application/json',
-    });
-    return `Saved ${name}`;
-  }
-
-  async loadViewport(text: string): Promise<string> {
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      return 'Not a viewport file (JSON)';
-    }
-    const camera = viewportOf(json);
-    if (typeof camera === 'string') return `Not a viewport file: ${camera}`;
-    const r = await this.plugin.commands.run('camera.set', { camera: camera as never }, { origin: 'person' });
-    return r.ok ? 'Loaded the viewport' : r.message;
   }
 
   async copyCamera(mvs: string): Promise<string> {
