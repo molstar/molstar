@@ -103,8 +103,12 @@ pnpm format:check
 pnpm check:workspace
 node packages/ui/_measure/sizes.mjs
 node packages/struct/_measure/sizes.mjs
-# the layout gate (QA-LAYOUT, from 2026-11-26): every Struct* story in Chrome, two widths, both themes, RTL (~7 min);
-# run it alone, not beside the quick lane (they compete for the CPU)
+# the layout gate (QA-LAYOUT, from 2026-11-26): every Struct* story in Chrome, two widths, both themes, RTL (10-14 min);
+# run it alone, not beside the quick lane (they compete for the CPU). Lanes run only their own stories
+# (`pnpm check:layout --filter <story id prefix>`, about a minute); the full run is the orchestrator's, once at the merge
+# (the author, 2026-11-27: "the layout checks seems to be taking a lot of time as well. once the UI stabilizes, we
+# should prolly just drop or disable them (and only run them by hand)": after the fix stage it leaves the merge checks
+# and runs by hand at gates)
 pnpm check:layout
 # the scaffold's, after `git add .scaffolds packages/struct` on the merged tree
 node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/struct
