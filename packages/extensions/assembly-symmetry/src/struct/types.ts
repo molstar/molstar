@@ -109,22 +109,3 @@ export interface AssemblySymmetryModel {
   applies(structure: Ref): ReadonlyState<boolean>;
   row(structure: Ref): ReadonlyState<SymmetryRow>;
 }
-
-/** The select's text of a symmetry: its point group, its kind's first word, its stoichiometry (`D3 · global · A3B3`). */
-export function symmetryLabel(s: Pick<SymmetryInfo, 'symbol' | 'kind' | 'stoichiometry'>): string {
-  const kind = s.kind.split(' ')[0]?.toLowerCase() ?? '';
-  return [s.symbol, kind, s.stoichiometry.join('')].filter((x) => x).join(' · ');
-}
-
-/** The row's line: the axes shown, the count fetched, the empty answer, the failure, the service before a fetch. */
-export function rowLine(r: SymmetryRow): string {
-  if (r.fetching) return `Fetching from ${r.service}…`;
-  if (r.error) return `${r.service} failed`;
-  const chosen = r.symmetries?.find((s) => s.index === r.chosen);
-  if (r.shown && chosen) return `${chosen.symbol} axes`;
-  if (r.symmetries) {
-    const n = r.symmetries.filter((s) => s.symbol !== 'C1').length;
-    return n === 0 ? 'C1 only' : n === 1 ? '1 symmetry' : `${n} symmetries`;
-  }
-  return `From ${r.service}`;
-}

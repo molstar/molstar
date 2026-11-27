@@ -11,7 +11,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { createStructPlugin } from '@molstar/struct-plugin';
-import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
+import { fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
 import { createStructViewer, type SceneOtherRowPart } from '@molstar/struct-viewer';
 import { appPluginSpec, appPorts, appViewerSpec, composeApp } from '../compose.js';
 import { readUrlOptions, runUrlLoads } from '../url.js';
@@ -184,6 +184,86 @@ describe('the app', () => {
       probe.querySelector<HTMLButtonElement>('button[aria-label="Open the probe"]')!.click();
       await viewer.settle();
       expect(opened).toEqual([{ structure }]);
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+});
+
+describe("the app's assembly symmetry (lazy)", () => {
+  // RCSB PDB answering 1GRM's assembly 1 in the service's shape (a recording port: never the network)
+  const answer = JSON.stringify({
+    data: {
+      assembly: {
+        rcsb_struct_symmetry: [
+          {
+            kind: 'Global Symmetry',
+            oligomeric_state: 'Homo 2-mer',
+            stoichiometry: ['A2'],
+            symbol: 'C2',
+            type: 'Cyclic',
+            clusters: [{ members: [{ asym_id: 'A', pdbx_struct_oper_list_ids: ['1'] }, { asym_id: 'B' }] }],
+            rotation_axes: [{ order: 2, start: [0, 0, -16], end: [0, 0, 16] }],
+          },
+        ],
+      },
+    },
+  });
+  const example = (name: string) =>
+    readFileSync(resolve(import.meta.dirname, `../../../../data/examples/${name}`), 'utf8');
+
+  it("composes both parts as stubs; 1GRM's assembly gets the row, its eye the C2 axes; 1CBS none", async () => {
+    expect(appPluginSpec().extensions?.map((e) => e.id)).toContain('assembly-symmetry');
+    expect(appViewerSpec(readUrlOptions('')).extensions?.map((e) => e.id)).toContain('assembly-symmetry');
+    const el = document.createElement('div');
+    document.body.append(el);
+    const assets = recordingAssets((url) => (url === 'https://data.rcsb.org/graphql' ? answer : undefined));
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets, clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    try {
+      const { flush } = await import('@molstar/ui/dom');
+      const { loadSceneOther } = await import('@molstar/struct-viewer/views/scene/scene-other');
+      await loadSceneOther();
+      const state = () => plugin.extensions.list.value.find((e) => e.id === 'assembly-symmetry')?.state;
+      // lazy: nothing of it loaded at the start
+      expect(state()).toBe('stub');
+      const settle = async () => {
+        await viewer.settle();
+        for (let i = 0; i < 8; i++) await Promise.resolve();
+        flush();
+      };
+      const rowOf = (key: string) =>
+        el.querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
+      const open = async (name: string) => {
+        await plugin.commands.run('session.clear', { confirm: true });
+        expect((await plugin.api.data.loadData({ data: example(name), format: 'mmcif' }, { origin: 'host' })).ok).toBe(
+          true,
+        );
+        await viewer.run('view.open', { view: 'scene' });
+        await settle();
+        const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+        rowOf(`${structure}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
+        await settle();
+        return () => rowOf(`${structure}/place:assembly-symmetry.row.symmetry`);
+      };
+      const row = await open('1grm_updated.cif');
+      expect(row()!.textContent).toContain('Loads when opened');
+      row()!.click();
+      await settle();
+      expect(await plugin.extensions.load('assembly-symmetry')).toEqual({ ok: true });
+      await settle();
+      expect(row()!.textContent).toContain('From RCSB PDB');
+      row()!.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]')!.click();
+      await settle();
+      expect(row()!.textContent).toContain('C2 axes');
+      expect(assets.reads).toEqual(['https://data.rcsb.org/graphql']);
+      // a monomer: no row (EC-222)
+      const none = await open('1cbs_updated.cif');
+      expect(none()).toBeUndefined();
     } finally {
       await viewer.dispose();
       await plugin.dispose();

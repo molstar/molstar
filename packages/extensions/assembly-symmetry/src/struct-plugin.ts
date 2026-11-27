@@ -18,11 +18,9 @@ export {
   AssemblySymmetryParams,
   type FetchArgs,
   type HideArgs,
-  rowLine,
   type SetArgs,
   type ShowArgs,
   type SymmetryInfo,
-  symmetryLabel,
   type SymmetryRow,
 } from './struct/types.js';
 

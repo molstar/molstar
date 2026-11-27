@@ -23,10 +23,10 @@ import {
   type AssemblySymmetryModel,
   AssemblySymmetryCommandIds as Ids,
   AssemblySymmetryId,
-  rowLine,
   type SymmetryRow,
   SymmetryRowId,
 } from './types.js';
+import { rowLine } from './labels.js';
 
 /** The plugin part's model (the viewer part loads after it). */
 function modelOf(plugin: StructPlugin): AssemblySymmetryModel {

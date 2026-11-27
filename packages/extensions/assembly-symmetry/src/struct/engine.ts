@@ -15,7 +15,8 @@ import type { Structure } from '@molstar/model/model/structure';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
 import { AssemblySymmetryData, AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../prop.js';
 import { AssemblySymmetry3D, getAssemblySymmetryConfig } from '../transforms.js';
-import { type SymmetryInfo, symmetryLabel } from './types.js';
+import { symmetryLabel } from './labels.js';
+import type { SymmetryInfo } from './types.js';
 
 export type Engine = StructEngineContext['engine'];
 type Tree = State['tree'];
