@@ -8,8 +8,8 @@
 
 import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import { clamp } from '@molstar/core/math/interpolate';
-import { type Child, drag, effect, frameState, setAttr, watch } from '../../dom/index.js';
-import { state } from '../../state.js';
+import { type Child, drag, effect, frameState, type MaybeReactive, setAttr, watch } from '../../dom/index.js';
+import { held, state } from '../../state.js';
 import { classes } from './_generated/histogram.module.css.js';
 
 // What the controls over a map's values share (the iso level, the transfer function): the values' statistics and
@@ -23,6 +23,22 @@ export interface ValueStats {
   readonly mean: number;
   /** The standard deviation (0: σ is not defined, steps fall back to a part of the range). */
   readonly sigma: number;
+}
+
+/** The same statistics: each number alike (a copy is the same). */
+export function sameStats(a: ValueStats | undefined, b: ValueStats | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.min === b.min && a.max === b.max && a.mean === b.mean && a.sigma === b.sigma;
+}
+
+/**
+ * The statistics a control is drawn for, moving only when they differ (`sameStats`): a caller that hands a copy of the
+ * same ones (a map read again after each step of a drag) never redraws the control under the pointer, so the drag goes
+ * on. Within the current scope (a stream is held with it).
+ */
+export function statsState(stats: MaybeReactive<ValueStats | undefined>): ReadonlyState<ValueStats | undefined> {
+  return derive(held<ValueStats | undefined>(stats, undefined), (s) => s, sameStats);
 }
 
 /** Counts per bin over [min, max], equal bins. Its range need not be the axis': the bins are placed by value. */

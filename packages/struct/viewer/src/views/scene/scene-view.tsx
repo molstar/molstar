@@ -22,7 +22,7 @@ import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
-import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { domView, For, on, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
@@ -507,20 +507,21 @@ function NodeView(props: {
       {full}
     </div>
   ) : null;
+  // the gesture begins before the press reaches its control (capture: a histogram's drag runs at the press itself); its
+  // end is heard on capture too (a control that stops the release still ends it) and taken after the release's own
+  // handlers, a task later (the drag's last run, where it was let go, is the gesture's)
+  const begin = () => {
+    i.beginGesture();
+    const end = () => {
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+      setTimeout(() => i.endGesture(), 0);
+    };
+    window.addEventListener('pointerup', end, true);
+    window.addEventListener('pointercancel', end, true);
+  };
   const edits = (
-    <div
-      style="display: grid;"
-      onPointerDown={() => {
-        i.beginGesture();
-        const end = () => {
-          window.removeEventListener('pointerup', end, true);
-          window.removeEventListener('pointercancel', end, true);
-          i.endGesture();
-        };
-        window.addEventListener('pointerup', end, true);
-        window.addEventListener('pointercancel', end, true);
-      }}
-    >
+    <div style="display: grid;" ref={(el: HTMLElement) => on(el, 'pointerdown', begin, { capture: true })}>
       {quick}
       <VolumeSection i={i} tree={props.tree} run={props.run} />
       <ParticleSection i={i} plugin={ctx.plugin} run={props.run} />

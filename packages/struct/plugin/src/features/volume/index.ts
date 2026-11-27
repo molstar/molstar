@@ -23,7 +23,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
 import { type IsoLevel, volumeSourceId } from './config.js';
-import { type VolumeInfo, VolumesModel } from './model.js';
+import { DensityRegionsModel, type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
 import type { StructSceneModel } from '../../models/scene.js';
 import { securityPartOf } from '../security/index.js';
@@ -69,6 +69,11 @@ export interface StreamingChannel {
   readonly wireframe: boolean;
   /** The server's statistics of its values (the header's), for its histogram's axis. */
   readonly stats?: { readonly min: number; readonly max: number; readonly mean: number; readonly sigma: number };
+  /**
+   * The region read now: its values' counts in `config.volume.histogramBins` bins over `stats`' min to max (the axis);
+   * none before the first region arrives. A new region, a new histogram (`plugin.models.densityRegions` moves).
+   */
+  readonly histogram?: readonly number[];
 }
 
 /** `volume.get-streaming`: a structure's density streaming, on or off, and whether it is offered (EC-119). */
@@ -154,6 +159,11 @@ declare module '../../commands/types.js' {
   interface StructModels {
     /** Each map with its statistics and histogram (plugin › Volumes). */
     readonly volumes: ReadonlyState<readonly VolumeInfo[]>;
+    /**
+     * By structure, the regions its density stream has read (a count that moves as each arrives, plugin › Volumes ›
+     * Streaming): what a Density view reads `volume.get-streaming` again on, for the region's histogram.
+     */
+    readonly densityRegions: ReadonlyState<ReadonlyMap<Ref, number>>;
   }
 }
 
@@ -476,7 +486,7 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
   ];
 }
 
-const Parts = new WeakMap<object, { model: VolumesModel; streams: StreamingScopes }>();
+const Parts = new WeakMap<object, { model: VolumesModel; streams: StreamingScopes; regions: DensityRegionsModel }>();
 
 /** The streams' read scopes of the plugin whose config this is (the runs bind and read them). */
 export function streamsOf(config: object): StreamingScopes | undefined {
@@ -490,14 +500,16 @@ export const Volume: StructFeature = {
   models(ctx) {
     const model = new VolumesModel(ctx.engine, ctx.config.volume.histogramBins);
     const streams = new StreamingScopes(ctx.engine, () => securityPartOf(ctx.config)?.assets);
-    Parts.set(ctx.config, { model, streams });
-    return { volumes: model.state };
+    const regions = new DensityRegionsModel(ctx.engine);
+    Parts.set(ctx.config, { model, streams, regions });
+    return { volumes: model.state, densityRegions: regions.state };
   },
   commands: volumeCommands,
   async init(ctx) {
-    const { model, streams } = Parts.get(ctx.config)!;
+    const { model, streams, regions } = Parts.get(ctx.config)!;
     // streamed density's nodes (plugin › Volumes › Streaming), their kinds from a chunk (none in the app's start)
-    const { DensityChannelKind, DensityKind } = await import('./kinds.js');
+    const { DensityChannelKind, DensityKind, StreamingTransformers } = await import('./kinds.js');
+    regions.behavior = StreamingTransformers.behavior;
     const scene = ctx.models.scene as StructSceneModel;
     const kinds = [scene.registerKind(DensityKind), scene.registerKind(DensityChannelKind)];
     // the readers, representations, themes and transforms from their own chunk; the format list read again
@@ -514,6 +526,7 @@ export const Volume: StructFeature = {
     const sub = ctx.engineData.subscribe((change) => {
       model.update(change);
       streams.update(change);
+      regions.update(change);
     });
     return () => {
       sub.unsubscribe();
@@ -523,6 +536,7 @@ export const Volume: StructFeature = {
       for (const u of unregister) u();
       formatsOf(ctx.config)?.refresh();
       model.dispose();
+      regions.dispose();
       for (const off of kinds) off();
       Parts.delete(ctx.config);
     };

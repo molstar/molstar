@@ -2597,8 +2597,15 @@ the cells again.
 - **`volume.get-streaming { structure }`** (a read) is what the Density row and its form show: `offered` (the engine's
   judgement `set-streaming` uses: one model and an entry id, EC-119), on or off, `state` (`off`, `waiting` for its first
   data, `on`, `failed` with the info cell's message), the entry's kind and id, the server, the view, radius and detail,
-  the server's detail levels' words, and each channel (its node, eye, level in σ, color, opacity, wireframe, and the
-  header's statistics of its values for a histogram's axis).
+  the server's detail levels' words, and each channel (its node, eye, level in σ, color, opacity, wireframe, the
+  header's statistics of its values for a histogram's axis, and the histogram of the region read now:
+  `config.volume.histogramBins` bins over the header's range, computed once a region, none before the first). A region
+  is read for a new view, box, radius or detail only: a level, color or eye edit updates the behavior cell, whose query
+  is answered by the engine's cache (25 entries) for the same box and detail, the visuals made again locally.
+- **`plugin.models.densityRegions`**: by structure, a count of the regions its stream has read, moving as each arrives
+  (a new data object on the stream's behavior: a level, color or eye edit keeps its data and counts none), its entry
+  gone with the stream. Why: a new region changes no node (the cells keep their objects), so a view that shows the
+  region's histogram reads `get-streaming` again on it.
 
 - **Reads through the read policy**: the engine's own `fetch` (the server's header, the EMDB and PDBe APIs) is answered
   by its asset manager in every composition (the security feature's `routeEngineFetch`, plugin › Security › Policy), so

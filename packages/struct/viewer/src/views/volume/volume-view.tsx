@@ -17,6 +17,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
 import { ColorPicker } from '@molstar/ui/components/color/color-picker';
 import { Icon } from '@molstar/ui/components/icon/icon';
+import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
 import { IsoLevelControl } from '@molstar/ui/components/iso-level/iso-level';
 import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
@@ -25,7 +26,7 @@ import { Skeleton } from '@molstar/ui/components/skeleton/skeleton';
 import { ColorTile } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TransferFunction, type TransferPalette } from '@molstar/ui/components/transfer-function/transfer-function';
-import { For, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { type Child, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader, ViewEmpty, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
@@ -34,6 +35,7 @@ import type { NodeInspector } from '../scene/scene-inspector.js';
 import { type Axis, DensityModel, type DensityGroup, VolumeReprModel, volumeFacts } from './volume-inspector.js';
 import type { DensityRows } from './density-rows.js';
 import type { VolumeRows } from './volume-rows.js';
+import { hexOf } from './volume-words.js';
 
 type Run = (id: string, args?: object, options?: { gesture?: string }) => Promise<StructResult>;
 
@@ -121,18 +123,63 @@ function SlicePlane(props: { m: VolumeReprModel }) {
   );
 }
 
+/**
+ * A level's row under its histogram (a map's, each streamed channel's): its color tile, its name, its value in the other
+ * unit, and a field in the unit shown that moves with the marker (a drag shown at once); a typed value one step, text
+ * that is no number put back.
+ */
+function LevelRow(props: {
+  icon: Child;
+  label: ReadonlyState<string> | string;
+  /** The field's accessible name. */
+  field: string;
+  text: ReadonlyState<string>;
+  other: ReadonlyState<string>;
+  unit: ReadonlyState<ValueUnit>;
+  setText(raw: string): boolean;
+  /** A streamed channel's name (`data-density-level`). */
+  channel?: string;
+}) {
+  const text = new State(props.text.value);
+  watch([props.text], () => text.set(props.text.value));
+  const commit = (raw: string) => {
+    if (!props.setText(raw)) {
+      // text that is no number: the field shows the level again
+      text.set('');
+      text.set(props.text.value);
+    }
+  };
+  return (
+    <ViewRow
+      icon={props.icon}
+      label={props.label}
+      description={props.other}
+      data-density-level={props.channel}
+      trailing={
+        <>
+          <span
+            style="display: grid; width: calc(14 * var(--msui-unit));"
+            onFocusOut={(e: FocusEvent) => commit((e.target as HTMLInputElement).value)}
+          >
+            <TextInput size="sm" value={text} onSubmit={commit} aria-label={props.field} />
+          </span>
+          {/* the unit keeps its place in either unit, so the field never moves */}
+          <span
+            class="msui-label"
+            aria-hidden={derive(props.unit, (u) => (u === 'sigma' ? undefined : 'true'))}
+            style={derive(props.unit, (u) => (u === 'sigma' ? '' : 'visibility: hidden;'))}
+          >
+            σ
+          </span>
+        </>
+      }
+    />
+  );
+}
+
 /** The level: the histogram with its marker (the volume's other levels quiet), then its row. */
 function Level(props: { m: VolumeReprModel }) {
   const { m } = props;
-  const text = new State(m.levelText.value);
-  watch([m.levelText], () => text.set(m.levelText.value));
-  const commit = (raw: string) => {
-    if (!m.setLevelText(raw)) {
-      // text that is no number: the field shows the level again
-      text.set('');
-      text.set(m.levelText.value);
-    }
-  };
   return (
     <Show when={derive(m.level, (l) => l !== undefined)}>
       {() => (
@@ -147,7 +194,7 @@ function Level(props: { m: VolumeReprModel }) {
             onChange={(id, value) => m.moveLevel(id, value)}
           />
           <div class="msui-list" data-volume-level="">
-            <ViewRow
+            <LevelRow
               icon={
                 <PickedColor
                   colors={m.tile}
@@ -157,25 +204,11 @@ function Level(props: { m: VolumeReprModel }) {
                 />
               }
               label={derive(m.i.type, (t) => m.i.types.find((x) => x.value === t)?.label ?? t ?? '')}
-              description={m.otherUnit}
-              trailing={
-                <>
-                  <span
-                    style="display: grid; width: calc(14 * var(--msui-unit));"
-                    onFocusOut={(e: FocusEvent) => commit((e.target as HTMLInputElement).value)}
-                  >
-                    <TextInput size="sm" value={text} onSubmit={commit} aria-label="Level" />
-                  </span>
-                  {/* the unit keeps its place in either unit, so the field never moves */}
-                  <span
-                    class="msui-label"
-                    aria-hidden={derive(m.unit, (u) => (u === 'sigma' ? undefined : 'true'))}
-                    style={derive(m.unit, (u) => (u === 'sigma' ? '' : 'visibility: hidden;'))}
-                  >
-                    σ
-                  </span>
-                </>
-              }
+              field="Level"
+              text={m.levelText}
+              other={m.otherUnit}
+              unit={m.unit}
+              setText={(raw) => m.setLevelText(raw)}
             />
           </div>
         </ViewStack>
@@ -251,18 +284,48 @@ export function ChannelFacts(props: { structure: Ref | undefined; rows: DensityR
   );
 }
 
-/** A group's levels over its values' axis: the channels' markers, a drag one run at its release. */
+/**
+ * A group's levels over its values' axis (the region's histogram in the well): the channels' markers, a drag one run at
+ * its release; then a row per channel with its level's field (a map's level row's).
+ */
 function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
   const { m, group } = props;
   return (
-    <IsoLevelControl
-      title={group.label}
-      stats={group.stats}
-      levels={m.levelsOf(group)}
-      unit={m.unit}
-      onChange={(id, value) => m.moveLevel(id, value)}
-      onCommit={() => void m.commitLevels(group)}
-    />
+    <ViewStack gap="blocks">
+      <IsoLevelControl
+        title={group.label}
+        stats={group.stats}
+        histogram={m.histogramOf(group)}
+        levels={m.levelsOf(group)}
+        unit={m.unit}
+        onChange={(id, value) => m.moveLevel(id, value)}
+        onCommit={() => void m.commitLevels(group)}
+      />
+      <div class="msui-list" data-volume-level="">
+        {group.channels.map((c) => {
+          const color = m.colorOf(c.name);
+          return (
+            <LevelRow
+              icon={
+                <PickedColor
+                  colors={derive(color, (x) => (x === undefined ? [] : [hexOf(x)]))}
+                  label={`Color of ${c.label}`}
+                  value={() => color.value ?? 0}
+                  onChange={(x) => m.setColor(c.name, x)}
+                />
+              }
+              label={c.label}
+              field={`${c.label} level`}
+              text={m.levelText(c.name)}
+              other={m.otherUnit(c.name)}
+              unit={m.unit}
+              setText={(raw) => m.setLevelText(c.name, raw)}
+              channel={c.name}
+            />
+          );
+        })}
+      </div>
+    </ViewStack>
   );
 }
 
