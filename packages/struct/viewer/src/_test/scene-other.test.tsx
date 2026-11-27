@@ -242,4 +242,36 @@ describe("Scene's other rows", () => {
     await click(row);
     expect(inspector().querySelector('[data-marker="body"]')).toBeTruthy();
   });
+
+  it('a button whose command is not composed is not drawn; the eye asked once a row; an edit after unmount arms nothing', async () => {
+    const row = standInOtherRow(standInSwitches());
+    let asked = 0;
+    const stray = {
+      ...row,
+      id: 'stand.row.stray',
+      label: 'Stray',
+      opens: { command: 'nobody.open', title: 'Open nobody' },
+      eye: { ...row.eye!, shown: (o: never) => (asked++, row.eye!.shown(o)) },
+    };
+    await open(plugin, { extensions: [{ id: 'stand', places: [stray] }] });
+    const r = placeRow('stand.row.stray');
+    expect(button(r, 'Open nobody')).toBeUndefined();
+    expect(button(r, 'Show or hide Stray')).toBeTruthy();
+    await click(r);
+    // the row and its inspector share one eye state
+    expect(asked).toBe(1);
+    expect(inspector().textContent).not.toContain('Open nobody');
+    // the body's `edit` kept past its unmount (its button pressed once detached) arms nothing
+    const b = inspector().querySelector<HTMLButtonElement>('[data-stand] button')!;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      inspector().querySelector<HTMLButtonElement>('button[aria-expanded="true"]')!.click();
+      flush();
+      b.click();
+      vi.advanceTimersByTime(1000);
+      expect(pings()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

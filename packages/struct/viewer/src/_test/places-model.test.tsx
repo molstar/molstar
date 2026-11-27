@@ -151,4 +151,14 @@ describe('one places model', () => {
     await microtasks(8);
     expect(model.shown('scene-other-row', at)).toMatchObject([{ kind: 'placeholder', state: 'failed' }]);
   });
+
+  it("a mounted extension removed from the plugin: its viewer part's entries go with it", async () => {
+    const remove = await plugin.extensions.mount({ id: 'mounted', title: 'Mounted' });
+    const m = await mount({ extensions: [{ id: 'mounted', places: [{ ...stubRow('mounted') }] }] });
+    const at = { plugin, structure: structure() };
+    expect(owned(m.viewer.places.model.shown('scene-other-row', at))).toEqual(['mounted:entry:mounted.row.main']);
+    await remove();
+    await microtasks(4);
+    expect(m.viewer.places.model.shown('scene-other-row', at)).toEqual([]);
+  });
 });

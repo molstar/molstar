@@ -42,6 +42,8 @@ function guarded<T>(fn: () => T, fallback: T): T {
 export class OtherRows {
   readonly #running = new Map<string, State<number>>();
   readonly #folds = new Map<string, State<boolean>>();
+  /** Each row's eye state, asked once a row (the row and its inspector share it). */
+  readonly #shown = new Map<string, ReadonlyState<boolean> | undefined>();
 
   constructor(private readonly host: SceneOtherHost) {}
 
@@ -66,14 +68,39 @@ export class OtherRows {
     return derive(this.#count(row), (n) => n > 0);
   }
 
+  /** Runs the row's work, busy meanwhile; one that throws is said in the log (a warning), never unhandled. */
   async #track(row: SceneRow, work: () => Promise<unknown>) {
     const n = this.#count(row);
     n.set(n.value + 1);
     try {
       await work();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      const id = row.place?.entry.id ?? row.key;
+      this.host.plugin.models.log.write({
+        text: `The place entry "${id}" failed: ${message}`,
+        kind: 'warning',
+        code: 'struct.place.run-failed',
+        source: id,
+      });
     } finally {
       n.set(n.value - 1);
     }
+  }
+
+  /** A command the row runs, when the plugin has it (as a menu row's): none, its button is not drawn. */
+  #composed<C extends { readonly command: string }>(c: C | undefined): C | undefined {
+    return c && this.host.plugin.commands.get(c.command) ? c : undefined;
+  }
+
+  /** Its `opens`, when its command is composed. */
+  opens(row: SceneRow) {
+    return this.#composed(this.part(row)?.opens);
+  }
+
+  /** Its eye, when its command is composed. */
+  eye(row: SceneRow) {
+    return this.#composed(this.part(row)?.eye);
   }
 
   /** The line after its label: the extension's, a placeholder's state. */
@@ -94,13 +121,16 @@ export class OtherRows {
 
   /** Whether its eye shows; none without an eye. */
   shown(row: SceneRow): ReadonlyState<boolean> | undefined {
-    const eye = this.part(row)?.eye;
-    return eye && guarded(() => eye.shown(this.on(row)), undefined);
+    if (this.#shown.has(row.key)) return this.#shown.get(row.key);
+    const eye = this.eye(row);
+    const state = eye && guarded(() => eye.shown(this.on(row)), undefined);
+    this.#shown.set(row.key, state);
+    return state;
   }
 
   /** The eye's press: its command with `{ structure, visible }` (or its own `args`), busy until it settles. */
   toggle(row: SceneRow) {
-    const eye = this.part(row)?.eye;
+    const eye = this.eye(row);
     const visible = !this.shown(row)?.value;
     if (!eye) return;
     const on = this.on(row);
@@ -111,7 +141,7 @@ export class OtherRows {
   /** Enter, a double-click, Open and the primary action: its `opens` command, busy until it settles; a placeholder loads. */
   open(row: SceneRow) {
     if (row.place?.kind === 'placeholder') return this.load(row);
-    const opens = this.part(row)?.opens;
+    const opens = this.opens(row);
     if (!opens) return;
     const on = this.on(row);
     const args = guarded(() => opens.args?.(on), undefined) ?? { structure: on.structure };
@@ -147,23 +177,31 @@ export class OtherRows {
     return <OtherInspector rows={this} row={row} ctx={ctx} />;
   }
 
+  /** The rows shown now (`keys`): what is kept for the others goes (a row gone), but a run still busy. */
+  keep(keys: ReadonlySet<string>) {
+    for (const map of [this.#folds, this.#shown, this.#running] as Map<string, unknown>[])
+      for (const k of map.keys())
+        if (!keys.has(k) && !((this.#running.get(k)?.value ?? 0) > 0 && map === this.#running)) map.delete(k);
+  }
+
   dispose() {
     this.#running.clear();
     this.#folds.clear();
+    this.#shown.clear();
   }
 }
 
 /** A button in a row: its click picks nothing (the row's own). */
-const quiet = (fn: () => unknown) => (e: MouseEvent) => {
+const quiet = (fn: () => Promise<unknown> | undefined) => (e: MouseEvent) => {
   e.stopPropagation();
-  void fn();
+  void fn(); // the rows' actions catch and say their own failures (`#track`)
 };
 
 /** What an other row's trailing part holds: busy, Retry, Open, the eye. */
 function trailing(rows: OtherRows, row: SceneRow): Child {
   const item = row.place!;
   const busy = rows.busy(row);
-  const opens = rows.part(row)?.opens;
+  const opens = rows.opens(row);
   const shown = rows.shown(row);
   return (
     <span style="display: contents;" data-scene-key={row.key} data-struct-other-row={item.entry.id}>
@@ -215,12 +253,17 @@ function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
 function Body(props: { rows: OtherRows; row: SceneRow; part: SceneOtherRowPart; ctx: StructViewContext }) {
   const { part, ctx } = props;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
+  let gone = false;
+  onCleanup(() => {
+    gone = true;
+    clearTimeout(timer);
+  });
   const host = document.createElement('div');
   host.setAttribute('data-struct-other-body', part.id);
   const body: SceneOtherRowContext = Object.assign(Object.create(ctx) as StructViewContext, {
     structure: props.row.structure!,
     edit(command: string, args: object, ms = EditMs) {
+      if (gone) return; // unmounted: nothing armed
       clearTimeout(timer);
       timer = setTimeout(() => {
         timer = undefined;
@@ -261,7 +304,9 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
           {() => <Show when={open}>{() => <Body rows={rows} row={row} part={part} ctx={props.ctx} />}</Show>}
         </Expandable>
       ) : null}
-      {part.opens ? <ActionFooter label={part.opens.title} busy={busy} onApply={() => void rows.open(row)} /> : null}
+      {rows.opens(row) ? (
+        <ActionFooter label={part.opens!.title} busy={busy} onApply={() => void rows.open(row)} />
+      ) : null}
     </PinnedHeader>
   );
 }

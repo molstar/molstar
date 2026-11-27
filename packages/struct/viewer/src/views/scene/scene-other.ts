@@ -80,11 +80,24 @@ export class SceneOther {
   #load() {
     if (this.#asked) return;
     this.#asked = true;
-    this.loaded = loadSceneOther().then((m) => {
-      if (this.#disposed) return;
-      this.rows ??= new m.OtherRows(this.host);
-      this.arrived();
-    });
+    this.loaded = loadSceneOther().then(
+      (m) => {
+        if (this.#disposed) return;
+        this.rows ??= new m.OtherRows(this.host);
+        this.arrived();
+      },
+      (e) => {
+        // a later ask tries again (a chunk that 404s after a deploy, a flaky network)
+        chunk = undefined;
+        this.#asked = false;
+        this.host.plugin.models.log.write({
+          text: `Scene's other rows could not load: ${e instanceof Error ? e.message : String(e)}`,
+          kind: 'warning',
+          code: 'struct.place.view-threw',
+          source: 'scene-other-row',
+        });
+      },
+    );
   }
 
   dispose() {

@@ -63,7 +63,9 @@ like any other; what it needs that the root lacks is the plugin's to add.
   `{ id, stub: { places }, load }`) declares its Scene other rows (`place`, `id`, `label`, `icon`, `when`), drawn as
   placeholders; its chunk loads as its plugin part starts loading, and its rows replace the stubs (same id) once both
   are in: until then the owner reads `loading`, so a picked stub stays. Its other places are not lazy yet (TODO). A
-  failed chunk is said once (`struct.place.view-threw`).
+  chunk that fails, or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub says so
+  with Retry, which asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed from the
+  plugin takes its viewer part's entries with it.
 - **A part's view** is a `ViewRenderer<StructViewContext>`: the shell's context with `plugin` and `viewer`. Every view
   reads the plugin's models and runs its commands; none reaches the engine.
 - **Creation** (`createStructViewer(plugin, element, spec?, options?)`, after the plugin is made): resolve the places;
@@ -185,7 +187,9 @@ load options: `formats`; tool modes: `tools`; sequence tracks: `sequenceTracks`,
   handled: Escape's one order (Command menu) skips a prevented key, so the viewer's later rungs (the tool, the menu, the
   focus and the selection) never run on the same press. Why: one press, one rung.
 - **Scene row part** (`scene-row-part`, `views/scene/scene-places.tsx`): a view on each node row its `when(node)` holds
-  for, before the row's eye (a badge, a value, an eye of its own); its context the view's with `node`.
+  for, before the row's eye (a badge, a value, an eye of its own); its context the view's with `node`. A `when` that
+  returns a state is followed: the row's parts are asked again when it changes (EC-40); a menu row's is read at each
+  opening.
 - **Editor** (`editor`): a `ParamEditor` by key (`{ provider }`: `representation:<name>`, `color-theme:<name>`, …;
   `{ format }`; `{ type }`) in the viewer's one registry, `viewer.editors`, which every form of the viewer draws with
   (Scene's inspector, the state tree's cell form). One that throws gives the row back to its own control (EC-250), said
@@ -529,7 +533,9 @@ one look, and a row's buttons are where every row has them.
   muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
   load runs (Open greyed meanwhile), Open (`panel-right`, the `opens.title` its name) and the eye (`eye.shown`; a press
   runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click
-  runs `opens`. Its key `<structure>/place:<id>`.
+  runs `opens`. Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is
+  said in the log (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with
+  the row. Its key `<structure>/place:<id>`.
 - **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
   lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and `opens.title` as
   the primary action (`ActionFooter`). The body is mounted only while picked and unfolded;
@@ -627,30 +633,6 @@ person's.
   density while it is offered and off. Why off keeps the row: the eye toggles streaming, and a row that vanished would
   leave nothing to toggle.
 
-### Other rows
-
-A structure's Other group holds its other nodes, its Density, then the extensions' rows (`scene-other-row`,
-`SceneOtherRowPart`; `scene-other.ts`, drawn by the chunk `scene-other-rows.tsx`, loaded at the first such row: an app
-with none never loads it). The extension owns the row's content; the viewer draws its chrome. Why: the extensions get
-one look, and a row's buttons are where every row has them.
-
-- **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
-  state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
-- **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
-  muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
-  load runs (Open greyed meanwhile), Open (`panel-right`, the `opens.title` its name) and the eye (`eye.shown`; a press
-  runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click
-  runs `opens`. Its key `<structure>/place:<id>`.
-- **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
-  lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and `opens.title` as
-  the primary action (`ActionFooter`). The body is mounted only while picked and unfolded;
-  `edit(command, args, ms = 300)` runs once after the last call, and a pending one is cancelled as the body unmounts:
-  folded, unpicked, the structure gone (EC-224). A row gone (`when` false, its structure removed) is unpicked. Why the
-  body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where
-  the picked row's details do.
-- **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
-  Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
-
 ### Inspector
 
 - **A representation's inspector** is Scene's `NodeInspector` (the update command `volume.set-representation` by path):
@@ -726,30 +708,6 @@ code: `@molstar/struct-plugin/testing-picks`).
   `particles.set-frame`, one request in flight, the latest wins, EC-111; play and pause `particles.play`, `stop`) are a
   structure's (Trajectory): the frame row, the row in its inspector, the chip and the bar over the canvas (F-PART-4),
   its frames called "Frame". The frame is viewing, never a step.
-
-### Other rows
-
-A structure's Other group holds its other nodes, its Density, then the extensions' rows (`scene-other-row`,
-`SceneOtherRowPart`; `scene-other.ts`, drawn by the chunk `scene-other-rows.tsx`, loaded at the first such row: an app
-with none never loads it). The extension owns the row's content; the viewer draws its chrome. Why: the extensions get
-one look, and a row's buttons are where every row has them.
-
-- **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
-  state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
-- **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
-  muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
-  load runs (Open greyed meanwhile), Open (`panel-right`, the `opens.title` its name) and the eye (`eye.shown`; a press
-  runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click
-  runs `opens`. Its key `<structure>/place:<id>`.
-- **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
-  lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and `opens.title` as
-  the primary action (`ActionFooter`). The body is mounted only while picked and unfolded;
-  `edit(command, args, ms = 300)` runs once after the last call, and a pending one is cancelled as the body unmounts:
-  folded, unpicked, the structure gone (EC-224). A row gone (`when` false, its structure removed) is unpicked. Why the
-  body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where
-  the picked row's details do.
-- **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
-  Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 
 ### Inspector
 

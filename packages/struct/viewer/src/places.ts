@@ -252,21 +252,34 @@ export function composePlaces(
     },
     report: (i) => plugin.models.log.write({ text: i.message, kind: 'warning', code: i.code, source: i.source }),
   });
+  // each owner's removal: an extension's entries go when it is removed from the plugin
+  const removals = new Map<string, () => void>();
   for (let i = 0; i < resolved.owned.length; ) {
     const owner = resolved.owned[i][0];
     let j = i;
     while (j < resolved.owned.length && resolved.owned[j][0] === owner) j++;
-    model.add(
+    const remove = model.add(
       owner,
       resolved.owned.slice(i, j).map(([, p]) => p as unknown as PlaceEntry),
     );
+    if (owner !== 'viewer') removals.set(owner, remove);
     i = j;
   }
   for (const e of lazy) model.add(e.id, rows(e.stub.places as SceneOtherRowPart[]), true);
   return {
     places: { ...resolved, model },
     follow() {
+      // a mounted extension seen in the plugin's list, then gone (its removal): its viewer part's entries go
+      const seen = new Set<string>();
       const check = () => {
+        const listed = new Set(plugin.extensions.list.value.map((x) => x.id));
+        for (const [owner, remove] of removals) {
+          if (listed.has(owner)) seen.add(owner);
+          else if (seen.has(owner)) {
+            remove();
+            removals.delete(owner);
+          }
+        }
         for (const e of lazy) {
           const part = parts.value.get(e.id);
           if (!part || part.error !== undefined) continue;
