@@ -15,6 +15,7 @@ import type { StructPlugin, Target } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
+import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { defaultPlugin, fakeFont, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -61,6 +62,8 @@ async function open(options?: Parameters<typeof mountViewer>[2]) {
       ran.push({ id: e.id, args: e.args });
   });
   stop = () => sub.unsubscribe();
+  // the panel is a chunk (viewer › Selection): loaded ahead, so it mounts at the open
+  await loadSelectionPanel();
   await m.viewer.run('view.open', { view: 'selection' });
   await settle();
   return m;

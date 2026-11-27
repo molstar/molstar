@@ -25,6 +25,7 @@ import type {} from '@molstar/struct-plugin/default';
 import { StructLayerList } from '../looks/layer-list.js';
 import { ClippingSectionModel, latestWins } from './clipping-model.js';
 import { MeasureSectionModel } from './measure-model.js';
+import { LayerColors, ShowTypes } from './selection-words.js';
 import type { MoveSectionModel } from './move-model.js';
 import type { SuperposeOptions, SuperposeSectionModel } from './superpose-model.js';
 
@@ -90,26 +91,7 @@ export const LayerKinds: readonly (readonly [LayerKind, string])[] = [
   ['substance', 'Material'],
 ];
 
-/** The common representation types (the type strip's, Scene's), each with its word. */
-export const ShowTypes = [
-  ['cartoon', 'Cartoon'],
-  ['ball-and-stick', 'Ball & Stick'],
-  ['spacefill', 'Spacefill'],
-  ['molecular-surface', 'Molecular surface'],
-  ['gaussian-surface', 'Gaussian surface'],
-] as const;
-
-/** The Color section's swatches: data colors (`0xRRGGBB`), the last a color the person sets. */
-export const LayerColors: readonly (readonly [number, string])[] = [
-  [0xe15759, 'Red'],
-  [0xf28e2b, 'Orange'],
-  [0xedc948, 'Yellow'],
-  [0x59a14f, 'Green'],
-  [0x4e79a7, 'Blue'],
-  [0xb07aa1, 'Purple'],
-  [0x9c755f, 'Brown'],
-  [0xbab0ac, 'Grey'],
-];
+export { LayerColors, ShowTypes };
 
 const MaterialParams = {
   metalness: PD.Numeric(0, { min: 0, max: 1, step: 0.01 }),

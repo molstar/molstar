@@ -13,7 +13,7 @@ import type { ContextMenuItem } from '@molstar/ui/components/context-menu/contex
 import type { StageTool } from '@molstar/ui/stage/stage';
 import type { StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import { LayerColors, ShowTypes } from './selection-model.js';
+import { LayerColors, ShowTypes } from './selection-words.js';
 
 /** What the bar shows: the selection's actions, Restore after a clear, or nothing. */
 export type BarState = { readonly kind: 'bar'; readonly label: string } | { readonly kind: 'restore' } | undefined;
