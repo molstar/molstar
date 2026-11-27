@@ -86,10 +86,10 @@ const matrixParams = (matrix: Mat4) => ({
   transform: { name: 'matrix' as const, params: { data: matrix, transpose: false } },
 });
 
-/** The shape's matrix now (identity without a move). */
 /** A shape's own provider (none: it cannot be moved, a unit cell). */
 export const shapeProviderOf = (engine: PluginContext, ref: Ref) => providerOf(engine, ref);
 
+/** The shape's matrix now (identity without a move). */
 export function shapeMatrix(engine: PluginContext, ref: Ref): Mat4 {
   const provider = providerOf(engine, ref);
   const decorator = provider && decoratorOf(engine, provider);
