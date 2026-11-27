@@ -126,9 +126,17 @@ export function loadedUrl(engine: PluginContext, url: string): Ref | undefined {
 
 /** The read policy's answer for a URL by the run's origin, before reading (plugin › Security › Policy). */
 function refusalOf(ctx: LoadContext, url: string) {
-  const policy = securityPartOf(ctx.config)?.assets;
+  return readRefusal(ctx.config, ctx.options, url);
+}
+
+/**
+ * The read policy's refusal of a URL by a run's origin, its own code and reason (undefined: allowed): what a load and
+ * any command that reads a URL it was given (a particle target's) ask before reading.
+ */
+export function readRefusal(config: StructPluginConfig, options: StructRunOptions, url: string) {
+  const policy = securityPartOf(config)?.assets;
   if (!policy) return undefined;
-  const origin = ctx.options.scope?.origin ?? ctx.options.origin ?? 'person';
+  const origin = options.scope?.origin ?? options.origin ?? 'person';
   const j = policy.check(url, origin === 'script' ? 'person' : origin);
   if (j.allowed) return undefined;
   return codedError(j.code, `${redactLocation(url)}: ${j.reason}`, undefined, undefined, { reason: j.reason });

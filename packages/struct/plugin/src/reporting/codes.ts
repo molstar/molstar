@@ -1127,11 +1127,6 @@ export const VolumeCodes = {
     message: "{label} is tiled: its targets are its pack's",
     when: '`set-targets` on a tiled list (EC-374)',
   },
-  'struct.particles.target-failed': {
-    class: 'issue',
-    message: "Target '{name}' not read from {source}",
-    when: "a target's source not read (EC-373)",
-  },
 } as const satisfies Record<StructCode, CodeEntry>;
 
 /** The command menu, keys and tasks (plugin › Commands › Menu, plugin › Keys, plugin › Reporting › Tasks). */

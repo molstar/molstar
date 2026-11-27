@@ -13,7 +13,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd, NoArgs } from '../../commands/table.js';
-import type { StructCommand } from '../../commands/types.js';
+import type { StructCommand, StructRunOptions } from '../../commands/types.js';
 import { lazyChunk } from '../../load/made.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
@@ -134,9 +134,14 @@ const Parts = new WeakMap<object, { model: ParticlesModel; playback: ParticlePla
 function lazily<A extends object, R>(
   h: () => ParticlesHost,
   def: Omit<StructCommand<A, R>, 'run'>,
-  pick: (m: ParticleRuns) => (h: ParticlesHost, args: A, signal: AbortSignal) => Promise<object>,
+  pick: (
+    m: ParticleRuns,
+  ) => (h: ParticlesHost, args: A, signal: AbortSignal, options: StructRunOptions) => Promise<object>,
 ): StructCommand<A, R> {
-  return { ...def, run: async (args, _c, signal) => (await pick(await runs())(h(), args, signal)) as never };
+  return {
+    ...def,
+    run: async (args, _c, signal, options) => (await pick(await runs())(h(), args, signal, options)) as never,
+  };
 }
 
 const commit = { category: 'Particles', effect: 'commit' as const };
@@ -208,6 +213,8 @@ export function particleCommands(ctx: StructFeatureContext): StructCommand[] {
       {
         ...commit,
         id: 'particles.set-source',
+        // a slider's drag (a gesture) is one step
+        coalesce: 'particles.set-source',
         title: 'Read the list again',
         params: () => ({ ...refParam(), params: PD.Value<object>({}) }),
       },
@@ -254,6 +261,8 @@ export function particleCommands(ctx: StructFeatureContext): StructCommand[] {
       {
         ...commit,
         id: 'particles.set-unit-cell',
+        // a slider's drag (a gesture) is one step
+        coalesce: 'particles.set-unit-cell',
         title: "Set the list's cell",
         params: () => ({
           ...refParam(),
@@ -269,6 +278,8 @@ export function particleCommands(ctx: StructFeatureContext): StructCommand[] {
       {
         ...commit,
         id: 'particles.set-tiles',
+        // a slider's drag (a gesture) is one step
+        coalesce: 'particles.set-tiles',
         title: 'Set tile streaming',
         params: () => ({
           ...refParam(),
@@ -361,7 +372,12 @@ export const Particles: StructFeature = {
   models(ctx) {
     const { playback: defaults } = ctx.config.particles;
     const playback = new ParticlePlayback(ctx.engine, ctx.clock, defaults, () => ctx.runs.scope() !== undefined);
-    const model = new ParticlesModel(ctx.engine, () => playback.state.value.playing, pdbTemplate(ctx.config));
+    const model = new ParticlesModel(
+      ctx.engine,
+      () => playback.state.value.playing,
+      pdbTemplate(ctx.config),
+      (i) => ctx.report(i),
+    );
     Parts.set(ctx.config, { model, playback });
     return { particles: model.state };
   },

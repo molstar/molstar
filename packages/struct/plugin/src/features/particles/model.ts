@@ -21,6 +21,7 @@ import { EngineObjectTypes, EngineTransformers, isParticlesNodeCell } from '../.
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructIssue } from '../../reporting/log.js';
+import { redactLocation } from '../../security/text.js';
 
 /** A target of a list: what stands for its particles (plugin › Particles). */
 export interface ParticleTargetInfo {
@@ -146,7 +147,12 @@ export class ParticlesModel {
     private readonly playing: () => Ref | undefined,
     /** The PDB source's URL template: a target set by its PDB id named again by it. */
     private readonly pdbTemplate?: string,
+    /** The log: a target said once each time it turns failed (EC-373), whatever turned it (a run, an undo, a session). */
+    private readonly report?: (issue: StructIssue) => void,
   ) {}
+
+  /** The failed targets last read (list, target, source): a new one is said once. */
+  #failed = new Set<string>();
 
   get state(): ReadonlyState<readonly ParticleListInfo[]> {
     return this.#state.asReadonly;
@@ -166,7 +172,18 @@ export class ParticlesModel {
 
   /** Read again (the playing state changed). */
   refresh() {
-    this.#state.set(this.read());
+    const lists = this.read();
+    const failed = new Set<string>();
+    for (const l of lists) {
+      for (const t of l.targets) {
+        if (t.state !== 'failed' || !t.error) continue;
+        const key = `${l.ref}\0${t.id}\0${t.source.label}`;
+        failed.add(key);
+        if (!this.#failed.has(key)) this.report?.(t.error);
+      }
+    }
+    this.#failed = failed;
+    this.#state.set(lists);
   }
 
   read(): ParticleListInfo[] {
@@ -275,12 +292,18 @@ export function targetsOf(
     if (busy) return { ...rest, source, state: 'loading' };
     const mine = tip?.get(t.id);
     if (cell.status === 'error' || !mine || mine === list.targetMapping?.get(t.id)) {
-      const code = 'struct.particles.target-failed';
-      const label = source.kind === 'pdb' ? `${source.label} (PDB)` : source.label;
+      // a load that failed (its catalog's code): the URL without credentials, query or fragment (the row keeps it whole)
+      const code = 'struct.data.load-failed';
+      const label =
+        source.kind === 'pdb'
+          ? `${source.label} (PDB)`
+          : source.kind === 'url'
+            ? redactLocation(source.label)
+            : source.label;
       const error: StructIssue = {
         code,
         severity: 'warning',
-        message: codeMessage(code, { name: t.name, source: label }),
+        message: codeMessage(code, { message: `target '${t.name}' not read from ${label}` }),
         source: ref,
       };
       return { ...rest, source, state: 'failed', error };

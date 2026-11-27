@@ -1057,7 +1057,6 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.particles.no-tiles`              | failed    | {label} is not read by tiles                                            | `particles.set-tiles` on a list loaded whole                                                                                      |
 | `struct.particles.no-particle`           | failed    | {label} has no particle {particle}                                      | `particles.focus` with a particle index past the list                                                                             |
 | `struct.particles.targets-blocked`       | blocked   | {label} is tiled: its targets are its pack's                            | `set-targets` on a tiled list (EC-374)                                                                                            |
-| `struct.particles.target-failed`         | issue     | Target '{name}' not read from {source}                                  | a target's source not read (EC-373)                                                                                               |
 | `struct.canvas.unknown-item`             | invalid   | No look item "{item}"                                                   | `canvas.set` naming a section or item the look lacks (`data.allowed`)                                                             |
 | `struct.export.bad-size`                 | invalid   | No image size "{size}"                                                  | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                                |
 | `struct.export.too-large`                | invalid   | {width} × {height} is past the bound of {maxPixels} pixels              | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                        |
@@ -2510,15 +2509,17 @@ list loads like any file through `data.load-*`.
 - **A list's targets** (F-PART-2): `particles.set-targets { ref, targets: [{ target, source }] }`, each target by its id
   or its name (a target without one by its id as text; else `struct.scene.not-found`), its source a PDB entry
   (`{ pdb }`: read from the PDB's source `config.data` reads, `config.data.providers.pdb`; an id that would change its
-  URL `struct.data.bad-id`, one the PDB lacks a failed target), a URL (`{ url, format? }`, through the asset manager:
-  the read policy) or a file (`{ file: { name, bytes }, format? }`), or `null` for the format's own; one step, on the
-  engine's targets decorator (`ParticleListWithTargets`: made, updated, removed when none is left), so the node, its
-  representations and its eye stay. A target now drawn on a list that draws none gets a Target representation, its
-  spheres then drawing the rest (`excludeTargets`). Refused for a list read by tiles
+  URL `struct.data.bad-id`, one the PDB lacks a failed target), a URL (`{ url, format? }`: asked of the read policy
+  before anything is read, as a load's, refused with its code and reason; a PDB entry's URL too) or a file
+  (`{ file: { name, bytes }, format? }`, its size bound by `config.security.bounds.dataFileBytes`), or `null` for the
+  format's own; one step, on the engine's targets decorator (`ParticleListWithTargets`: made, updated, removed when none
+  is left), so the node, its representations and its eye stay. A target now drawn on a list that draws none gets a
+  Target representation, its spheres then drawing the rest (`excludeTargets`). Refused for a list read by tiles
   (`struct.particles.targets-blocked`: its pack's, EC-374). A source not read leaves the list `ok` and that target
-  `failed` with its issue (`struct.particles.target-failed`, a warning said once by the run): the engine skips a source
-  it cannot read, so the target keeps the format's object or none, and its particles stay spheres (EC-373). Why a
-  decorator: a target is a fact of the list, never a node.
+  `failed` with its issue (`struct.data.load-failed`, its URL redacted: a warning `models.particles` says once each time
+  the target turns failed, by a run, an undo or a session alike): the engine skips a source it cannot read, so the
+  target keeps the format's object or none, and its particles stay spheres (EC-373). Why a decorator: a target is a fact
+  of the list, never a node.
 - **`plugin.models.particles`**: each list's facts (the format, the count in the shown frame, orientations, fibers,
   entities, compartments, the attributes with the list's own ranges, its cell), its targets (id, name; the source:
   `format` with nothing given, else the given file's name, PDB id (read back from the decorator's URL by the PDB

@@ -5,7 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LoadResult } from '../load/types.js';
 import { entitiesCif, framesSimularium, picksStar, recordingAssets, testStructPlugin } from '../testing.js';
 import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/plugin/state/transforms/particles/tiles';
@@ -68,10 +68,11 @@ describe("a list's targets", () => {
     const ref = await loadPicks();
     const before = steps();
     const bytes = enc.encode(entitiesCif());
-    const r = await value<unknown>(
-      p.api.particles.setTargets({ ref, targets: [{ target: 0, source: { file: { name: 'p450.cif', bytes } } }] }),
-    );
-    expect(r).toBeUndefined();
+    const r = await p.api.particles.setTargets({
+      ref,
+      targets: [{ target: 0, source: { file: { name: 'p450.cif', bytes } } }],
+    });
+    expect(r).toMatchObject({ ok: true, result: { changed: true } });
     await p.settle();
     expect(steps()).toBe(before + 1);
     expect(target(ref)).toMatchObject({ source: { kind: 'file', label: 'p450.cif' }, state: 'ok', kind: 'structure' });
@@ -92,7 +93,8 @@ describe("a list's targets", () => {
     expect(assets.reads.at(-1)).toMatch(/1cbs\.bcif$/);
     expect(target(ref)).toMatchObject({ source: { kind: 'pdb', label: '1CBS' }, state: 'ok' });
     const same = await p.api.particles.setTargets({ ref, targets: [{ target: 0, source: { pdb: '1CBS' } }] });
-    expect(same.ok).toBe(true);
+    // the same entry again: nothing changes, no step
+    expect(same).toMatchObject({ ok: true, result: { changed: false } });
     await value(p.api.particles.setTargets({ ref, targets: [{ target: 0, source: null }] }));
     await p.settle();
     expect(target(ref)).toMatchObject({ source: { kind: 'format' }, state: 'none' });
@@ -111,7 +113,7 @@ describe("a list's targets", () => {
     await p.settle();
     const t = target(ref);
     expect(t).toMatchObject({ source: { kind: 'url', label: 'https://example.org/gone.cif' }, state: 'failed' });
-    expect(t.error?.code).toBe('struct.particles.target-failed');
+    expect(t.error?.code).toBe('struct.data.load-failed');
     expect(p.models.scene.get(ref)?.state).not.toBe('error');
     expect(typesOf(ref)).toEqual(['spacefill']);
     const said = p.models.log.entries.value.slice(issues).filter((e) => e.text === t.error?.message);
@@ -138,6 +140,145 @@ describe("a list's targets", () => {
       maxParticles: expect.any(Number),
       occlusion: expect.any(Boolean),
     });
+  });
+});
+
+describe('reads and their failures (the review)', () => {
+  const loadFailed = () => p.models.log.entries.value.filter((e) => e.code === 'struct.data.load-failed');
+  /** How many times a failure was said (the log merges a repeat into its entry's count). */
+  const said = () => loadFailed().reduce((n, e) => n + ((e as { count?: number }).count ?? 1), 0);
+
+  it('a URL the read policy refuses: refused before any read, with its own code and reason', async () => {
+    const ref = await loadPicks();
+    const reads = assets.reads.length;
+    // the private network: read for a person or the host, never for a URL's own origin
+    const r = await p.api.particles.setTargets(
+      { ref, targets: [{ target: 0, source: { url: 'https://10.0.0.1/t.cif' } }] },
+      { origin: 'url' },
+    );
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.security.location-refused' } });
+    expect((r as { detail?: { data?: { reason?: string } } }).detail?.data?.reason).toBeTruthy();
+    expect(assets.reads.length).toBe(reads);
+    expect(target(ref).source.kind).toBe('format');
+  });
+
+  it("a failed URL's credentials never reach the message or the log; the row keeps it as typed", async () => {
+    const ref = await loadPicks();
+    const url = 'https://example.org/t.cif?token=SECRET';
+    await value(p.api.particles.setTargets({ ref, targets: [{ target: 0, source: { url } }] }));
+    await p.settle();
+    expect(target(ref)).toMatchObject({ state: 'failed', source: { label: url } });
+    expect(target(ref).error?.message).not.toContain('SECRET');
+    expect(target(ref).error?.message).toContain('https://example.org/t.cif');
+    expect(JSON.stringify(loadFailed().map((e) => e.text))).not.toContain('SECRET');
+  });
+
+  it('a failure is said once each time a target turns failed: by the run, by an undo; not again on a re-read', async () => {
+    const ref = await loadPicks();
+    const before = said();
+    await value(
+      p.api.particles.setTargets({ ref, targets: [{ target: 0, source: { url: 'https://example.org/gone.cif' } }] }),
+    );
+    await p.settle();
+    expect(said()).toBe(before + 1);
+    // the list read again, the target still failed: said already
+    await value(p.api.particles.setSource({ ref, params: { particleRadius: 30 } }));
+    await p.settle();
+    expect(target(ref).state).toBe('failed');
+    expect(said()).toBe(before + 1);
+    // a file read; an undo turns it failed again: said again
+    const bytes = enc.encode(entitiesCif());
+    await value(
+      p.api.particles.setTargets({ ref, targets: [{ target: 0, source: { file: { name: 'p.cif', bytes } } }] }),
+    );
+    await p.settle();
+    expect(target(ref).state).toBe('ok');
+    await p.commands.run('history.undo');
+    await p.settle();
+    expect(target(ref).state).toBe('failed');
+    expect(said()).toBe(before + 2);
+  });
+
+  it('back to back: a source then null, a source then another; the second wins', async () => {
+    const ref = await loadPicks();
+    const bytes = enc.encode(entitiesCif());
+    const file = { file: { name: 'p.cif', bytes } };
+    const a = p.api.particles.setTargets({ ref, targets: [{ target: 0, source: file }] });
+    const b = p.api.particles.setTargets({ ref, targets: [{ target: 0, source: null }] });
+    await Promise.all([a, b]);
+    await p.settle();
+    expect(target(ref)).toMatchObject({ source: { kind: 'format' }, state: 'none' });
+    const c = p.api.particles.setTargets({
+      ref,
+      targets: [{ target: 0, source: { url: 'https://example.org/gone.cif' } }],
+    });
+    const d = p.api.particles.setTargets({ ref, targets: [{ target: 0, source: file }] });
+    await Promise.all([c, d]);
+    await p.settle();
+    expect(target(ref)).toMatchObject({ source: { kind: 'file', label: 'p.cif' }, state: 'ok' });
+  });
+
+  it('the Target representation not made: the run fails whole, no half step (the decorator gone too)', async () => {
+    const ref = await loadPicks();
+    const before = steps();
+    const engine = (p as StructPluginInternals).host.engine;
+    const build = engine.build.bind(engine);
+    const spy = vi.spyOn(engine, 'build').mockImplementation(() => {
+      const b = build();
+      const commit = b.commit.bind(b);
+      b.commit = (async (...a: Parameters<typeof commit>) => {
+        const actions = (
+          b as unknown as { state: { actions: { kind: string; transform?: { transformer: { id: string } } }[] } }
+        ).state.actions;
+        if (actions.some((x) => x.transform?.transformer.id === 'ms-plugin.particles-representation-3d'))
+          throw new Error('no representation');
+        return commit(...a);
+      }) as typeof b.commit;
+      return b;
+    });
+    const bytes = enc.encode(entitiesCif());
+    const r = await p.api.particles.setTargets({
+      ref,
+      targets: [{ target: 0, source: { file: { name: 'p.cif', bytes } } }],
+    });
+    spy.mockRestore();
+    await p.settle();
+    expect(r.ok).toBe(false);
+    expect(steps()).toBe(before);
+    expect(target(ref)).toMatchObject({ source: { kind: 'format' }, state: 'none' });
+    expect(typesOf(ref)).toEqual(['spacefill']);
+  });
+
+  it("a target read stays ok when the list is read again (its mapping its own, never the format's)", async () => {
+    const ref = await loadPicks();
+    const bytes = enc.encode(entitiesCif());
+    await value(
+      p.api.particles.setTargets({ ref, targets: [{ target: 0, source: { file: { name: 'p.cif', bytes } } }] }),
+    );
+    await value(p.api.particles.setSource({ ref, params: { particleRadius: 30 } }));
+    await p.settle();
+    expect(target(ref).state).toBe('ok');
+  });
+});
+
+describe('a file past the data bound', () => {
+  it('is refused before it is read (`config.security.bounds.dataFileBytes`)', async () => {
+    const small = await testStructPlugin({
+      features: [Particles],
+      config: { security: { host: 'app', bounds: { dataFileBytes: 64 * 1024 } } },
+    });
+    try {
+      const r = await small.api.data.loadFiles({ files: [{ name: 'picks.star', bytes: enc.encode(picksStar(20)) }] });
+      const ref = (r.value as LoadResult).made.find((m) => m.kind === 'particles')!.ref;
+      const big = new Uint8Array(64 * 1024 + 1);
+      const refused = await small.api.particles.setTargets({
+        ref,
+        targets: [{ target: 0, source: { file: { name: 'big.cif', bytes: big } } }],
+      });
+      expect(refused).toMatchObject({ ok: false, detail: { code: 'struct.security.bound-exceeded' } });
+    } finally {
+      await small.dispose();
+    }
   });
 });
 

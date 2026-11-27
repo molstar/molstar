@@ -44,7 +44,9 @@ import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { PlaybackMode } from '../trajectory/index.js';
+import type { StructRunOptions } from '../../commands/types.js';
 import { entryLocation } from '../../load/entries.js';
+import { checkFileSize, readRefusal } from '../../load/pipeline.js';
 import { setPath } from '../representation/index.js';
 import type {
   ColorInput,
@@ -195,16 +197,26 @@ function targetId(label: string, list: ParticleList, target: number | string): n
   throw notFound(`target of '${label}'`, String(target));
 }
 
-/** A source in the decorator's param: a PDB entry by the URL of the PDB's source `config.data` reads (its provider). */
-function sourceParam(h: ParticlesHost, source: ParticleTargetSource): TargetSourceParam {
+/**
+ * A source in the decorator's param: a PDB entry by the URL of the PDB's source `config.data` reads (its provider). A
+ * URL is asked of the read policy first, as a load's (its own code and reason, nothing read); a file's size is bound
+ * by `config.security.bounds.dataFileBytes` (plugin › Security › Bounds).
+ */
+function sourceParam(h: ParticlesHost, source: ParticleTargetSource, options: StructRunOptions): TargetSourceParam {
+  const allowed = (url: string) => {
+    const refused = readRefusal(h.ctx.config, options, url);
+    if (refused) throw refused;
+    return url;
+  };
   if ('pdb' in source) {
     const pdb = h.ctx.config.data.entries.pdb;
     // the PDB's own URL for it (an id that would change its path refused: `struct.data.bad-id`)
     const at = pdb ? entryLocation(pdb, source.pdb.trim(), {}, h.ctx.config.data.providers.pdb) : undefined;
     if (!at) throw notFound('PDB source for', source.pdb);
-    return { name: 'url', params: { url: at.url, format: pdb!.format ?? 'auto', isBinary: at.binary } };
+    return { name: 'url', params: { url: allowed(at.url), format: pdb!.format ?? 'auto', isBinary: at.binary } };
   }
-  if ('url' in source) return { name: 'url', params: { url: source.url, format: source.format ?? 'auto' } };
+  if ('url' in source) return { name: 'url', params: { url: allowed(source.url), format: source.format ?? 'auto' } };
+  checkFileSize(source.file.name, source.file.bytes.length, h.ctx.config.security.bounds.dataFileBytes);
   const file = Asset.File(new File([source.file.bytes as BlobPart], source.file.name));
   return { name: 'file', params: { file, format: source.format ?? 'auto' } };
 }
@@ -229,6 +241,8 @@ function representationsOfType(engine: PluginContext, tip: Ref, type: string): {
 export async function setTargets(
   h: ParticlesHost,
   args: { ref: Ref; targets: readonly { target: number | string; source: ParticleTargetSource | null }[] },
+  _signal: AbortSignal,
+  options: StructRunOptions,
 ): Return {
   const { engine } = h.ctx;
   const node = listNode(h, args.ref);
@@ -244,7 +258,7 @@ export async function setTargets(
   for (const t of args.targets) {
     const id = targetId(node.label, list, t.target);
     if (t.source === null) next.delete(id);
-    else next.set(id, { targetId: id, source: sourceParam(h, t.source) });
+    else next.set(id, { targetId: id, source: sourceParam(h, t.source, options) });
   }
   const params: TargetsParams = { files: [], targets: [...next.values()], includeParent: true };
   if (deco && !next.size) await removeCell(engine, deco);
@@ -273,8 +287,8 @@ export async function setTargets(
     }
     await b.commit();
   }
-  const failed = targets.filter((t) => t.state === 'failed' && t.error);
-  for (const t of failed) h.ctx.report(t.error!);
+  // a failed target is said by `models.particles` once it turns failed (here, an undo's, a session's alike)
+  const failed = targets.filter((t) => t.state === 'failed');
   const n = args.targets.length;
   return Changed(
     failed.length
