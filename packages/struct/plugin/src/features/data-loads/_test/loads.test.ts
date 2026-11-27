@@ -141,6 +141,21 @@ describe("data.download: v5's Download, the data node only", () => {
   });
 });
 
+describe('a URL read is bounded by the read policy, in the asset manager every load reads through', () => {
+  it("`data.download` and `data.load-url` past the policy's maxBytes are refused, nothing made", async () => {
+    const base = testSecurityDefaults({ hosts: ['files.test'] });
+    const small = { ...base.person, maxBytes: 100 };
+    const q = await make({ config: { security: { test: { ...base, person: small } } } });
+    const url = 'https://files.test/data/1crn.cif';
+    for (const r of [await q.api.data.download({ url }), await q.api.data.loadUrl({ url })]) {
+      // the manager stopped the read at its bound (the same URL loads under the default 1 GB: the tests above)
+      expect(r.ok).toBe(false);
+    }
+    expect((q as StructPluginInternals).host.engine.state.data.cells.size).toBe(1);
+    expect(q.models.history.steps.value).toHaveLength(0);
+  });
+});
+
 describe('data.load-url', () => {
   it('reads through the read policy with its run’s origin: a host a person may read, a URL parameter may not', async () => {
     // the person's policy lists files.test, the URL parameters' lists nothing

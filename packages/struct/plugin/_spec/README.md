@@ -2918,7 +2918,10 @@ sees a refusal is told where to change it, without reading the code.
   session's JSON 256 MB, depth 512 (queries 64), 2,000,000 nodes, 1 MB a string, 10,000 snapshots, 100 issues a node and
   the first 10 places a code, archives 1,000 entries, 256 MB together (a session's: `config.session .maxHeldBytes`), 64
   MB an entry (a data file's 1 GB), ratio 200 above 64 KB, names of 256. A session's raw bytes (`checkRawSize`) are
-  checked before decoding.
+  checked before decoding. A URL's read is bounded by the read policy's `maxBytes` for its origin (1 GB a person's, as
+  `dataFileBytes`), in the asset manager every read goes through (a body past it stops there,
+  `struct.security.bound-exceeded`): `data.download` and every load's URL need no bound of their own; `dataFileBytes`
+  bounds what is handed in (a file, data, base64), which the manager never reads.
 - Refused before allocating, `struct.security.bound-exceeded` naming what, the bound and the size; a size equal to the
   bound passes. A JSON text is scanned (size, depth, strings) before it is parsed; a decoded tree is walked without
   recursion; an archive's central directory is read before any entry is inflated (core's `readArchiveListing`).
