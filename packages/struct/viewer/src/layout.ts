@@ -195,10 +195,15 @@ export function conditionalTabs(
     .map((t) =>
       t.when!.subscribe((on) => {
         const g = railGroup(shell.layout.value);
-        if (on || g?.active !== t.id || g.collapsed) return;
+        if (on || g?.active !== t.id) return;
         const absent = shell.absent.value;
-        const before = [...shown].reverse().find((id) => id !== t.id && !absent.has(id));
-        if (before) shell.show(before);
+        const present = (id: string) => id !== t.id && !absent.has(id);
+        // the newest shown before it, else the rail's first present tab (nothing recorded yet)
+        const before = [...shown].reverse().find(present) ?? tabs.find((x) => present(x.id))?.id;
+        if (!before) return;
+        shell.show(before);
+        // a folded rail stays folded: the tab it opens to is the one before
+        if (g.collapsed) shell.collapse(g.id, true);
       }),
     );
   return () => {

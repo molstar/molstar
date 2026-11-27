@@ -238,3 +238,33 @@ export function menuRows(
   }
   return out;
 }
+
+/**
+ * A view whose code is a chunk (viewer › Places): mounted once loaded, nothing when unmounted before; a chunk that
+ * fails to load leaves one line in its place (`what` could not load, reload) instead of the content.
+ */
+export function chunkView<C>(load: () => Promise<ViewRenderer<C>>, what: string): ViewRenderer<C> {
+  return {
+    mount(host, ctx, scope) {
+      let gone = false;
+      let unmount: (() => void) | undefined;
+      load().then(
+        (r) => {
+          if (!gone) unmount = r.mount(host, ctx, scope);
+        },
+        (e) => {
+          if (gone) return;
+          const line = host.ownerDocument.createElement('p');
+          line.className = 'msui-block msui-muted';
+          line.setAttribute('role', 'status');
+          line.textContent = `${what} could not load (${e instanceof Error ? e.message : String(e)}): reload the page.`;
+          host.replaceChildren(line);
+        },
+      );
+      return () => {
+        gone = true;
+        unmount?.();
+      };
+    },
+  };
+}

@@ -25,13 +25,18 @@ export function cornerOverlays(
   corner: OverlayCorner,
   max: ReadonlyState<number>,
   expanded: ReadonlyState<boolean>,
-): ReadonlyState<{ readonly shown: readonly CanvasOverlayPart[]; readonly more: number }> {
+): ReadonlyState<{ readonly shown: readonly CanvasOverlayPart[]; readonly more: number; readonly fewer: boolean }> {
   const mine = parts.filter((p) => p.corner === corner);
   const whens = mine.map((p) => placeState(viewer.plugin, p.id, p.when && (() => p.when!(viewer))) ?? new State(true));
   return derive([max, expanded, ...whens] as ReadonlyState<unknown>[], (m, open, ...on) => {
     const live = mine.filter((_, i) => on[i] === true);
     const n = open ? live.length : Math.max(0, m as number);
-    return { shown: live.slice(0, n), more: live.length - Math.min(n, live.length) };
+    // "Fewer" only while more than the cap show
+    return {
+      shown: live.slice(0, n),
+      more: live.length - Math.min(n, live.length),
+      fewer: !!open && live.length > (m as number),
+    };
   });
 }
 
@@ -71,7 +76,7 @@ export function CornerOverlays(props: {
           return el;
         }}
       </For>
-      <Show when={derive(now, (n) => (n.more > 0 ? n.more : expanded.value ? -1 : 0))}>
+      <Show when={derive(now, (n) => (n.more > 0 ? n.more : n.fewer ? -1 : 0))}>
         {(more) => (
           <Button variant="ghost" size="sm" pressed={expanded} onClick={() => expanded.set(!expanded.value)}>
             {more > 0 ? `${more} more` : 'Fewer'}

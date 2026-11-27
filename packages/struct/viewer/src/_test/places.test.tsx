@@ -27,7 +27,11 @@ import {
   type ToolbarPart,
 } from '../index.js';
 import { loadPaneChrome } from '../panes.js';
-import { menuRows } from '../places.js';
+import { chunkView, menuRows } from '../places.js';
+import { conditionalTabs } from '../layout.js';
+import { State } from '@molstar/core/reactive';
+import { railGroup } from '@molstar/ui/shell/layout';
+import { ShellModel } from '@molstar/ui/shell/shell-model';
 import { toolbarGroups } from '../stage.js';
 import { loadExportPanel } from '../views/export/export-view.js';
 import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
@@ -236,6 +240,71 @@ describe('the stand-in in every place', () => {
     const row = r.rows.find((x) => x.id === 'stand.atom-menu.ping')!;
     expect(row).toMatchObject({ label: 'Ping it', place: 'atom-menu' });
     expect(r.sections.find((s) => s.id === 'stand.home-import.main')?.place).toBe('home-import');
+  });
+});
+
+describe('the places, their edges', () => {
+  it('"Fewer" goes once the corner holds no more than its cap', async () => {
+    const m = await mount();
+    const corner = () => m.el.querySelector('[data-struct-overlays="top-left"]')!;
+    const button = () => [...corner().querySelectorAll('button')].find((b) => /more|Fewer/.test(b.textContent ?? ''));
+    button()!.click();
+    flush();
+    expect(button()?.textContent?.trim()).toBe('Fewer');
+    m.on.overlay.set(false);
+    flush();
+    expect(corner().querySelectorAll('[data-struct-overlay]')).toHaveLength(2);
+    expect(button()).toBeUndefined();
+  });
+
+  it('EC-209 on a folded rail: the tab before it is picked, the rail stays folded', async () => {
+    const m = await mount();
+    const { shell } = m.viewer;
+    await m.open('core.tab.scene');
+    await m.open('stand.tab.main');
+    const rail = () => railGroup(shell.layout.value)!;
+    shell.collapse(rail().id, true);
+    m.on.tab.set(false);
+    flush();
+    expect(rail().active).toBe('core.tab.scene');
+    expect(rail().collapsed).toBe(true);
+  });
+
+  it("EC-209 with no tab recorded before it: the rail's first present tab", () => {
+    const shell = new ShellModel();
+    const on = new State(true);
+    const tab = (id: string) => ({
+      id,
+      title: id,
+      icon: 'layout-grid' as const,
+      place: 'strip',
+      render: domView(() => null),
+    });
+    shell.registerViews([tab('a'), { ...tab('b'), visible: on }]);
+    shell.show('b');
+    const stop = conditionalTabs(shell, [{ id: 'a' }, { id: 'b', when: on }]);
+    on.set(false);
+    expect(railGroup(shell.layout.value)?.active).toBe('a');
+    stop();
+  });
+
+  it("never in the image export: the request names only the engine's overlays, the preview none of the corners'", async () => {
+    const m = await mount();
+    await m.open('core.tab.export');
+    const request = plugin.models.export.request.value;
+    expect(Object.keys(request.overlays ?? {}).filter((k) => !['axes', 'scale', 'legend'].includes(k))).toEqual([]);
+    const preview = m.el.querySelector('[data-msui-view="core.tab.export"]')!;
+    expect(preview.querySelector('[data-struct-overlay]')).toBeNull();
+    expect(m.el.querySelectorAll('[data-struct-overlays] [data-struct-overlay]').length).toBeGreaterThan(0);
+  });
+
+  it('a chunk that fails to load leaves one line in its place', async () => {
+    const host = document.createElement('div');
+    const view = chunkView<object>(() => Promise.reject(new Error('gone')), 'The Selection panel');
+    const stop = view.mount(host, {}, undefined as never);
+    await microtasks();
+    expect(host.textContent).toBe('The Selection panel could not load (gone): reload the page.');
+    stop();
   });
 });
 
