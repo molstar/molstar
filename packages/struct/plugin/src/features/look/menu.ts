@@ -325,6 +325,7 @@ function legendCommand(ctx: StructFeatureContext): StructCommand<{ ref: Ref; sho
     params: () => ({ ref: PD.Text(''), show: optional(PD.Boolean(true)) }),
     async run(args) {
       nodeOf(ctx.models.scene, args.ref, ['representation'], 'representation');
+      // never pruned (plugin › Themes › Legends): an undone Remove comes back with its legend hidden
       const hidden = Previews.get(ctx.config)!.hidden;
       const show = args.show ?? hidden.value.has(args.ref);
       if (show !== hidden.value.has(args.ref))

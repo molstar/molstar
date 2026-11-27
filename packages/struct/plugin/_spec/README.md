@@ -2929,10 +2929,11 @@ label, else as every form names it (ui's `nameToLabel`: "Alpha helix", "DNA"); k
 stay. Why: a legend speaks as the form that edits those colors.
 
 **A representation's legend** (`representation.set-legend { ref, show? }`, toggled without `show`): its legend shown or
-hidden on the canvas; effect `view` (no undo step), held in `lookMenu.hiddenLegends` for the plugin's life, never saved.
-A hidden representation adds nothing to `lookMenu.legends` (its theme's legend over the others' data, or none). Why a
-view setting, not the scene's: what the canvas shows beside the picture, like `view.legends` (all of them, the viewer's)
-and `sequence.set-legend`.
+hidden on the canvas; effect `view` (no undo step), held in `lookMenu.hiddenLegends` for the plugin's life, never saved,
+never pruned: a removed representation's entry stays, so an undone Remove brings it back with its legend hidden (a ref
+never names another node, and the set holds only what the person hid). A hidden representation adds nothing to
+`lookMenu.legends` (its theme's legend over the others' data, or none). Why a view setting, not the scene's: what the
+canvas shows beside the picture, like `view.legends` (all of them, the viewer's) and `sequence.set-legend`.
 
 ### Previews
 

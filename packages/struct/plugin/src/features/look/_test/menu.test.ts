@@ -406,8 +406,24 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     expect(legends().map((l) => l.theme)).toEqual(['element-symbol']);
     expect(p.models.history.steps.value.length).toBe(steps);
     expect(p.command('representation.set-legend')?.effect).toBe('view');
-    // a representation's only: a component is refused
+    // a representation's only: a component is refused, and a ref nothing has
     await expect(p.run('representation.set-legend', { ref: one.polymer, show: false })).rejects.toThrow();
+    await expect(p.run('representation.set-legend', { ref: 'no-such-node', show: false })).rejects.toMatchObject({
+      code: 'struct.scene.not-found',
+    });
+  });
+
+  it('a hidden legend is kept across a Remove and its undo: the representation comes back with it hidden', async () => {
+    await p.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    await p.run('representation.set-legend', { ref: one.cartoon, show: false });
+    await p.run('representation.remove', { ref: one.cartoon });
+    // kept, not pruned: a ref never names another node
+    expect(p.models.lookMenu.hiddenLegends.value.has(one.cartoon)).toBe(true);
+    await p.run('history.undo');
+    expect(p.models.scene.get(one.cartoon)).toBeDefined();
+    expect(p.models.lookMenu.legends.value).toEqual([]);
+    await p.run('representation.set-legend', { ref: one.cartoon, show: true });
+    expect(p.models.lookMenu.legends.value.map((l) => l.theme)).toEqual(['element-symbol']);
   });
 });
 

@@ -123,6 +123,8 @@ export function themeLabels(params: PD.Params): ReadonlyMap<string, string> {
     if (depth > 3) return;
     for (const [k, p] of Object.entries(ps)) {
       if (p.type === 'color') {
+        // keyed by the param's name across every group the theme has: two color maps with one key (a lower case one,
+        // `water` in two maps) take the first one's label; their tables' keys are the same word, so the label is too
         if (/[a-z]/.test(k) && !out.has(k)) out.set(k, p.label || nameToLabel(k));
       } else if (p.type === 'group') walk(p.params, depth + 1);
       else if (p.type === 'mapped') {
