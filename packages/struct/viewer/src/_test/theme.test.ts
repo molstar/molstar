@@ -53,8 +53,47 @@ describe('UI themes', () => {
     await n.close();
   });
 
-  it('a dark UI leaves the canvas unchanged: its color and the chrome on it follow the canvas, not the theme', async () => {
-    const m = await mountViewer(plugin);
+  it('the theme’s light or dark is the plugin’s `uiTheme` (what the background behavior follows); blue and contrast are dark', async () => {
+    const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'light' });
+    try {
+      expect(plugin.models.settings.uiTheme.value).toBe('light');
+      for (const [t, kind] of [
+        ['dark', 'dark'],
+        ['blue', 'dark'],
+        ['contrast', 'dark'],
+        ['light', 'light'],
+      ] as const) {
+        await plugin.commands.run('settings.set', { area: 'layout', values: { theme: t } });
+        expect(plugin.models.settings.uiTheme.value, t).toBe(kind);
+      }
+    } finally {
+      await m.close();
+    }
+  });
+
+  it('the background follows the theme by the spec’s default: light white, dark black; a person’s background stays', async () => {
+    const follows = 'look.behavior.background-follows-ui';
+    expect(DefaultStructViewerSpec().backgroundFollowsTheme).toBe(true);
+    const fresh = await defaultPlugin();
+    const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'light' });
+    try {
+      await fresh.settle();
+      expect(fresh.behaviors.list().find((b) => b.id === follows)?.enabled).toBe(true);
+      expect(fresh.models.canvas.shownBackground().value).toBe(0xffffff);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'dark' } });
+      await fresh.settle();
+      expect(fresh.models.canvas.shownBackground().value).toBe(0x000000);
+      await fresh.commands.run('canvas.set', { look: { background: { color: 0x336699 } } }, { origin: 'person' });
+      await fresh.settle();
+      expect(fresh.models.canvas.shownBackground().value).toBeUndefined();
+    } finally {
+      await m.close();
+      await fresh.dispose();
+    }
+  });
+
+  it('a dark UI leaves the canvas unchanged where the spec turns the following off: the chrome follows the canvas', async () => {
+    const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), backgroundFollowsTheme: false });
     try {
       await plugin.commands.run('canvas.set', { look: { background: { color: 0xffffff } } });
       const look = plugin.models.canvas.look().value;

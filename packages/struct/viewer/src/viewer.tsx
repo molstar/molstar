@@ -43,7 +43,15 @@ import {
 } from './spec.js';
 import { bindStage, StructStage, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
-import { defineViewerStyles, nextTheme, setTheme, themeState, ViewerRoot, viewerStylesElement } from './theme.js';
+import {
+  defineViewerStyles,
+  nextTheme,
+  setTheme,
+  themeKind,
+  themeState,
+  ViewerRoot,
+  viewerStylesElement,
+} from './theme.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
 import { legendsShown, setLegendsShown, StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
@@ -341,8 +349,22 @@ export async function createStructViewer(
         }
       />
     );
-    const themeSub = theme.subscribe((t) => root.setAttribute('data-msui-theme', t));
-    undo.push(() => themeSub.unsubscribe());
+    // the theme's light or dark is the plugin's `uiTheme` (viewer › Themes): what the background behavior follows
+    const platform = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : undefined;
+    const kind = () => plugin.models.settings.setUiTheme(themeKind(theme.value, !!platform?.matches));
+    const themeSub = theme.subscribe((t) => {
+      root.setAttribute('data-msui-theme', t);
+      kind();
+    });
+    platform?.addEventListener('change', kind);
+    // the background follows the theme as the spec says (default on): the host's layer, under the person's kept choice
+    const follows = 'look.behavior.background-follows-ui';
+    if (plugin.behaviors.list().some((b) => b.id === follows))
+      void plugin.behaviors.setEnabled(follows, spec.backgroundFollowsTheme !== false);
+    undo.push(() => {
+      themeSub.unsubscribe();
+      platform?.removeEventListener('change', kind);
+    });
     // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
     // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
     // clipboard). While the menu is open its keys are its own, but the menu's key closes it.

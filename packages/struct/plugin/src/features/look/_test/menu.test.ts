@@ -17,7 +17,7 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import { Look } from '../index.js';
 import { setMenuValues } from '../../../commands/menu-values.js';
-import { LookMenu, presetPreviewOf } from '../menu.js';
+import { LookMenu, loadThumbnails, presetPreviewOf } from '../menu.js';
 import type { PreviewCanvas } from '../preview.js';
 import { previewPort } from '../preview-port.js';
 import { PresetLooks, thumbnailOf } from '../thumbnails.js';
@@ -78,8 +78,29 @@ async function rest(id: string) {
   return { preview: p.models.lookMenu.preview.value, count: commands().browsing.value?.count };
 }
 
+describe('the quick rows first (plugin › Presets › Menu)', () => {
+  it('Preset opens on the presets, Styles on the quick styles; the other rows below', () => {
+    const ids = (g: string) =>
+      commands()
+        .children(g)
+        .commands.map((m) => m.command.id);
+    const preset = ids('preset');
+    const firstOther = preset.findIndex((id) => !id.startsWith('structure.apply-preset.'));
+    expect(firstOther).toBeGreaterThan(0);
+    expect(preset.slice(firstOther).some((id) => id.startsWith('structure.apply-preset.'))).toBe(false);
+    const styles = ids('styles');
+    const quick = styles.filter((id) => id.startsWith('structure.apply-style.'));
+    expect(quick.length).toBeGreaterThan(1);
+    expect(styles.slice(0, quick.length)).toEqual(quick);
+  });
+});
+
 describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
-  it('a row per representation preset, in the Preset group, with its thumbnail and description', () => {
+  it('a row per representation preset, in the Preset group, with its thumbnail and description', async () => {
+    // the painter is a chunk of its own: a row's picture is read when drawn, the same row object once it is in
+    const before = row('polymer-and-ligand');
+    await loadThumbnails();
+    expect(row('polymer-and-ligand')).toBe(before);
     const group = commands().groups.value.find((g) => g.id === 'preset');
     expect(group?.shared).toMatchObject({ name: 'mode', default: 'keep-mine' });
     const ids = p.models.presets.catalog.value.filter((x) => x.kind === 'representation').map((x) => x.id);
@@ -444,7 +465,37 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
     }
   });
 
-  it('over its budget (the dry run and the draw, the clock port), skipped with the reason, never drawn late', async () => {
+  it('over its budget at full quality: drawn coarse (the lowest quality) on a budget of its own; the row says so', async () => {
+    let t = 0;
+    const budget = p.plugin.config.presets.previewBudgetMs;
+    const qualities: unknown[] = [];
+    preview().ports = {
+      ...preview().ports,
+      now: () => t,
+      make: async (...a) => {
+        const quality = (a[2] as { type: { params: { quality?: string } } }).type.params.quality;
+        qualities.push(quality);
+        // the full quality is slow, the coarse one fits
+        if (quality !== 'lowest') t += budget + 1;
+        return ports.make(...a);
+      },
+    };
+    preview().show({ preset: 'polymer-cartoon' });
+    // the full drawing taken away, then the coarse one drawn
+    await drawn();
+    await drawn();
+    expect(qualities).toContain('lowest');
+    expect(canvas.shown.size).toBeGreaterThan(0);
+    expect(p.models.lookMenu.preview.value).toMatchObject({ coarse: true });
+    expect(p.models.lookMenu.preview.value?.skipped).toBeUndefined();
+    preview().hide();
+    // the row says so, and the next rest draws coarse at once
+    expect((await rest('structure.apply-preset.polymer-cartoon')).count).toMatch(/· coarse preview$/);
+    expect(p.models.lookMenu.preview.value?.coarse).toBe(true);
+    commands().browse(undefined);
+  });
+
+  it('over its budget (the dry run and the draw, the clock port) even coarse: skipped with the reason, never drawn late', async () => {
     let t = 0;
     const budget = p.plugin.config.presets.previewBudgetMs;
     preview().ports = {
@@ -459,7 +510,7 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
     await drawn();
     expect(canvas.shown.size).toBe(0);
     const reason = p.models.lookMenu.preview.value?.skipped;
-    expect(reason).toBe(`No preview: over ${budget} ms`);
+    expect(reason).toBe(`No preview: over ${budget} ms, even coarse`);
     // the row says why, and the next rest skips at once
     expect((await rest('structure.apply-preset.polymer-and-ligand')).count).toBe(reason);
     expect(p.models.lookMenu.preview.value?.skipped).toBe(reason);
@@ -477,7 +528,7 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
 });
 
 describe('count under config.preview.maxAtoms', () => {
-  it('a structure past the bound is not built per hover: no count, no preview', async () => {
+  it('a structure past the bound is not built per hover: the count and the preview say why', async () => {
     const small = await sceneTestPlugin({
       features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look, LookMenu],
       config: { preview: { maxAtoms: 100 } },
@@ -493,8 +544,9 @@ describe('count under config.preview.maxAtoms', () => {
       } finally {
         vi.useRealTimers();
       }
-      expect(small.plugin.commands.browsing.value?.count).toBeUndefined();
-      expect(small.models.lookMenu.preview.value).toBeUndefined();
+      const why = /^No preview: [\d,]+ atoms, over the 100 bound$/;
+      expect(small.plugin.commands.browsing.value?.count).toMatch(why);
+      expect(small.models.lookMenu.preview.value?.skipped).toMatch(why);
       expect(resolve).not.toHaveBeenCalled();
       small.plugin.commands.browse(undefined);
     } finally {

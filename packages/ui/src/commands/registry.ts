@@ -206,7 +206,10 @@ export class CommandRegistry<Ctx> {
     const groups = this.#groups.value
       .filter((g) => parentOf(g.parent) === id)
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    const commands = this.#commands.value.filter((c) => parentOf(c.group) === id);
+    // a stable sort: equal orders keep their registration order
+    const commands = this.#commands.value
+      .filter((c) => parentOf(c.group) === id)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     return { groups, commands };
   }
 

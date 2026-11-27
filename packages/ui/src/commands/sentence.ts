@@ -9,7 +9,7 @@
 // them.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { camelCaseToWords } from '@molstar/core/util/string';
+import { nameToLabel } from '../forms/labels.js';
 import {
   type FieldKind,
   type FieldValue,
@@ -56,7 +56,7 @@ export function readNumber(text: string): number | undefined {
 }
 
 export function paramLabel(params: PD.Params, name: string): string {
-  return params[name]?.label || camelCaseToWords(name);
+  return params[name]?.label || nameToLabel(name);
 }
 
 /** Required fields still empty, in order. */

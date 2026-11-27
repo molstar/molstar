@@ -94,7 +94,9 @@ why), `params?(ctx, values)`, `fields?`, `action?`, `reshapes?`, `presets?`, `de
 ### 2.3 Groups and shared arguments
 
 - **Groups** (`CommandGroup`: `id`, `title`, `icon?`, `parent?`, `order?`, `shared?`) nest commands for browsing only: a
-  search from the top finds every command at any depth.
+  search from the top finds every command at any depth. Browsing a group lists its subgroups by `order`, then its
+  commands by their own `order` (lower first, registration order otherwise). Why: a group's everyday rows (quick styles,
+  presets) lead whenever they were registered (a lazy source registers late).
 - **A shared argument** (`shared`: `name`, `title`, `options`, `default`) is set once for a group (`setShared`,
   `sharedValue`) and goes to whichever command in it runs, at any depth: in the args of one without params, as the start
   of an invocation whose params have that name. Why: a few mode buttons, not a copy of the list per mode.

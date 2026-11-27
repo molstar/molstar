@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Mol* Struct* single-file smoke</title>
+<div id="app" style="position:relative;width:900px;height:650px"></div>
+<script type="module">
+  // The single-file viewer (viewer › The app): one module, no build step, no other script request.
+  window.smokeReady = (async () => {
+    const { composeApp } = await import('/struct/struct-viewer.js');
+    const { plugin } = await composeApp(document.getElementById('app'), '');
+    const pdb = await (await fetch('/fixtures/tiny.pdb')).text();
+    const loaded = await plugin.api.data.loadData({ data: pdb, format: 'pdb' });
+    // A lazy part, inlined (the geometry exporter's chunk, loaded at the first export): it loads with no request.
+    let exported = { ok: false };
+    for (let i = 0; i < 50 && !exported.ok; i++) {
+      exported = await plugin.commands.run('export.geometry', { format: 'glb' });
+      if (!exported.ok) await new Promise((r) => setTimeout(r, 200));
+    }
+    const scripts = performance.getEntriesByType('resource').filter((e) => /\.m?js(\?|$)/.test(e.name)).map((e) => new URL(e.name).pathname);
+    const result = {
+      loaded: loaded.ok,
+      structures: loaded.ok ? loaded.value.structures.length : 0,
+      exported: exported.ok,
+      exportDetail: exported.ok ? undefined : JSON.stringify(exported).slice(0, 300),
+      scripts,
+    };
+    window.smokeResult = result;
+    const pass = result.loaded && result.structures === 1 && result.exported && scripts.length === 1 && scripts[0] === '/struct/struct-viewer.js';
+    document.documentElement.dataset.smoke = pass ? 'pass' : 'fail';
+  })();
+</script>

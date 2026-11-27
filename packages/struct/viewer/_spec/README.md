@@ -567,16 +567,20 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 - **Preset and Styles**: the command menu at the `preset` and `styles` groups (Scene's toolbar, Command menu). Preset's
   rows are the plugin's (`structure.apply-preset.<id>`): the presets' groups as captions, each row's painted thumbnail
   and description in ui's row, the mode as the group's toggle in the menu's head; a pure row's rest previews it on the
-  canvas, and the stage's corner says "Preview: <title>" while it shows. Styles: Color by, Color, the palette, a style
-  layer, Wiggle (v5's Dynamics, Uncertainty, Clear), the quick styles' rows (Default, Illustrative, Stylized). Save look
-  as preset is `preset.save-current`'s sentence. A style layer (`representation.add-layer`) lists the layers the current
-  structures already have under its sentence, as ui's layer list (`views/looks/layer-list.ts`, `StructLayerList`: the
-  Selection panel's model too; edited in place, dragged, removed, cleared through the four layer commands).
+  canvas, and the stage's corner says "Preview: <title>" while it shows; while it is drawn the menu steps aside (dimmed
+  to 0.3, `CommandMenuModel.previewing`, `ViewerCss`) so the structure under it shows. Preset opens on the presets,
+  Styles on the quick styles' rows (Default, Illustrative, Stylized), then Color by, Color, the palette, a style layer,
+  Wiggle (v5's Dynamics, Uncertainty, Clear). Save look as preset is `preset.save-current`'s sentence. A style layer
+  (`representation.add-layer`) lists the layers the current structures already have under its sentence, as ui's layer
+  list (`views/looks/layer-list.ts`, `StructLayerList`: the Selection panel's model too; edited in place, dragged,
+  removed, cleared through the four layer commands).
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
   last; each tile painted from `themes.preview` (16 colors of its strip as a gradient; a placeholder until painted, or
-  for a theme that needs data), one preview at a time; the picked theme's help under the tiles. The theme's own params
-  stay in the Options fold (v5's every param).
+  for a theme that needs data), one preview at a time; the picked theme's help under the tiles. Element symbol is a tile
+  per carbon color (v5's `carbonColor`: by chain, its default; by entity, uniform, by element), each painted with its
+  params and run as `params` (the picked tile read back from them, `tileKey`). The theme's own params stay in the
+  Options fold (v5's every param).
 - **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen (Color by's tiles, the Scene
   inspector's Color row) the chosen theme's description, then its legend (ui's Legend, folding to its title; the fold is
   `legendFold`, one per theme and plugin, shared with the corner), then "Show on canvas" or "Hide on canvas"
@@ -668,12 +672,19 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one row shown
   (derived from its values: a `hideIf` moves it) draws no heading (styles §8): the row stands alone.
 - **Behaviors**: every behavior of `models.behaviors`, as it comes and goes (a category's rows a state, keyed by id),
-  grouped by category (case-insensitive, capitalized; a category of one behavior draws no heading),
-  `viewerSpec.settings.behaviorsFirst` first (default the focus's surroundings); each its switch (a one-row form: label,
-  description; `behavior.set-enabled`), what it runs on (its triggers), a failed one's reason (its switch tries again),
-  Options folded (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
+  grouped by category (case-insensitive, capitalized; a category of one behavior, or of none the search shows, draws no
+  heading; no behavior shown, no section), `viewerSpec.settings.behaviorsFirst` first (default the focus's
+  surroundings); each one `SwitchRow` (ui styles §8.5): its label, what it runs on (its triggers) or a failed one's
+  reason (its switch tries again) as the description, Reset and Options trailing, the switch last
+  (`behavior.set-enabled`; on while enabled, registered or not yet, off when it failed); Options folded under it
+  (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
   `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
   generic commands.
+- **The look** (`lookMatches`): a search lists the canvas card's look rows it finds (fog, outline; the device's are
+  Settings' own groups) under their own heading, Canvas settings: each row's label, where it is ("Lighting and effects ›
+  Fog") and Open, the card opened at its section with its search set to the row (`view.open { section }`, `lookFocus`:
+  `<section>|<words>`). The card's own search (`formSearch`, its scopes) finds them, so the card shows the same rows. No
+  match, no heading.
 - Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
   Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
   search, a reload of the list; a press while it clears does nothing); without a store that keeps
@@ -701,7 +712,11 @@ only for it (Names).
 
 - **The UI theme** (F-THEME-1): `auto`, `light`, `dark`, `blue`, `contrast` (`@molstar/ui`'s tokens) on the root's
   `data-msui-theme`; the spec's until the person picks one (the rail's Theme menu, `view.next-theme`), then kept in the
-  `layout` store (`theme`). The canvas is not themed: its chrome follows its own color (F-SHELL-14).
+  `layout` store (`theme`). Its light or dark (blue and contrast dark, auto the platform's) is the plugin's
+  `models.settings.uiTheme`: the canvas's background follows it while `look.behavior.background-follows-ui` is on
+  (`StructViewerSpec.backgroundFollowsTheme`, default on: the viewer sets the host's layer as its spec says, so the
+  person's switch in Settings wins), never over one the person set; the chrome over the canvas follows the canvas's own
+  color (F-SHELL-14).
 - **Isolation** (F-THEME-2): the viewer's CSS (`ViewerCss`) is in `@molstar/ui`'s cascade layers (`msui.components`),
   every rule under `[data-struct-viewer]`; registered with the UI's styles and adopted by the document or shadow root
   the viewer is connected in, when it is (a hidden `struct-viewer-styles` element), never as a `<style>` in the host's
@@ -766,10 +781,12 @@ first. The rules:
 - **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
   wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
   or a name longer than two words, is a `Select`.
-- **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`): a control's own label never cut;
-  variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; no text past its box. A
-  well's header (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against the
-  chevron, never under it, cut with an ellipsis and whole in its tooltip (ui styles §5).
+- **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
+  never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
+  characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is
+  the wrong one; a description shrinks first, a narrow row may cut a name); no text past its box. A well's header
+  (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against the chevron, never
+  under it, cut with an ellipsis and whole in its tooltip (ui styles §5).
 - **L5 nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest surface or
   clipping box; no panel, card, menu or overlay scrolls sideways (a table or code in text, a sequence (`data-scroll-x`)
   may).
@@ -784,6 +801,9 @@ had passed.
 `apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `DefaultStructPluginSpec()`; `appPorts`:
 `domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec, embedded by `?embedded=1`
 only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?pdb=` ids),
-`index.ts` the page (`window.molstar`). The app holds no feature: what it does, a host does with the same calls.
-Measured at its first build: the start (entry and its static chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own
-share 19.8 kB minified.
+`index.ts` the page (`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest:
+`build/struct-viewer.js`, one ES module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page
+imports it and calls `composeApp(element, search)`; its smoke page `smoke/browser/struct/`,
+`node smoke/run.mjs struct`). The app holds no feature: what it does, a host does with the same calls. Measured at its
+first build: the start (entry and its static chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own share 19.8 kB
+minified.

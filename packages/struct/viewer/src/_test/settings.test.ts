@@ -114,6 +114,20 @@ describe('Behaviors (the generic commands)', () => {
     ).toBe('a load');
   });
 
+  it('a switch is on while its behavior is enabled, registered or not yet (a fresh plugin’s surroundings)', async () => {
+    const fresh = await defaultPlugin();
+    const mm = new SettingsViewModel(fresh, { behaviorsFirst: ['focus.behavior.surroundings'] });
+    try {
+      const row = mm.behaviors.value[0].rows.value[0];
+      expect(row.id).toBe('focus.behavior.surroundings');
+      expect(row.info.value.enabled).toBe(true);
+      expect(row.switch.values.value.on).toBe(true);
+    } finally {
+      mm.dispose();
+      await fresh.dispose();
+    }
+  });
+
   it('a switch is `behavior.set-enabled`; Reset is `behavior.reset` (back to the composition’s)', async () => {
     const row = m.behaviors.value[0].rows.value[0];
     const was = row.info.value.enabled;
@@ -125,7 +139,8 @@ describe('Behaviors (the generic commands)', () => {
     await settle();
     expect(row.info.value.enabled).toBe(row.info.value.defaults.enabled);
     expect(m.changed(row.info.value)).toBe(false);
-    expect(row.switch.values.value.on).toBe(row.info.value.state === 'on');
+    // the switch is on while the behavior is enabled (registered or not yet), off when it failed
+    expect(row.switch.values.value.on).toBe(row.info.value.enabled && row.info.value.state !== 'failed');
   });
 
   it('its options are asked at the first unfold (`behavior.params`); an edit is one `behavior.update` (the changed param)', async () => {

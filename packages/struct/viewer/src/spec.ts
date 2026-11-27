@@ -138,6 +138,12 @@ export interface StructViewerSpec {
   readonly layout?: StructViewerLayoutSpec;
   /** The UI's theme until the person picks one (kept in the `layout` store); default `auto`. */
   readonly theme?: UiTheme;
+  /**
+   * The canvas's background follows the theme's light or dark unless the person set one (viewer › Themes): the
+   * plugin's `look.behavior.background-follows-ui` turned on as the host's layer at creation, so the person's switch in
+   * Settings still wins; default on.
+   */
+  readonly backgroundFollowsTheme?: boolean;
   /** The glass empty mark (the only splash); default on. */
   readonly splash?: boolean;
   /** The one list of contributions: the built-ins' parts and extensions'. */
@@ -193,6 +199,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
   return {
     layout: { mode: 'auto', ...DefaultViewerLayout },
     theme: 'auto',
+    backgroundFollowsTheme: true,
     splash: true,
     places: DefaultParts(),
     tabs: [

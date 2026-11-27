@@ -14,6 +14,8 @@ import type { CanvasLook } from './look.js';
 interface ViewLook {
   readonly look: State<CanvasLook>;
   readonly shown: State<number | undefined>;
+  /** A person set the look's background (any color: white chosen on purpose too). */
+  readonly backgroundSet: State<boolean>;
 }
 
 export class CanvasModel {
@@ -32,10 +34,16 @@ export class CanvasModel {
       v = {
         look: new State(first ? first.look.value : this.initial()),
         shown: new State<number | undefined>(undefined),
+        backgroundSet: new State(first ? first.backgroundSet.value : false),
       };
       this.views.set(id, v);
     }
     return v;
+  }
+
+  /** The look a view starts with (`config.canvas.lookDefaults`): what a person's change differs from. */
+  defaults(): CanvasLook {
+    return this.initial();
   }
 
   /** The look of view `id` (default the main one): `StructView.canvas`. */
@@ -46,6 +54,19 @@ export class CanvasModel {
   /** The background drawn over the look's own (`canvas.set-shown-background`), none when the look's shows. */
   shownBackground(id?: string): ReadonlyState<number | undefined> {
     return this.of(id).shown.asReadonly;
+  }
+
+  /**
+   * Whether a person set view `id`'s background (`canvas.set` of origin `person` with a background color): what the
+   * background behavior keeps; a look restored (undo, redo, a session) says it by its color (the defaults' is unset).
+   */
+  backgroundSet(id?: string): ReadonlyState<boolean> {
+    return this.of(id).backgroundSet.asReadonly;
+  }
+
+  /** @internal `canvas.set`'s: a person's background edit. */
+  markBackgroundSet(id: string | undefined, set: boolean) {
+    this.of(id).backgroundSet.set(set);
   }
 
   /** Raised by every change of a look: the checkpoint's level (plugin › History › Checkpoint). */
@@ -73,6 +94,10 @@ export class CanvasModel {
   }
 
   restore(looks: Readonly<Record<string, CanvasLook>>) {
-    for (const [id, look] of Object.entries(looks)) this.setLook(id, look);
+    const standard = this.initial().background.color;
+    for (const [id, look] of Object.entries(looks)) {
+      this.setLook(id, look);
+      this.markBackgroundSet(id, look.background.color !== standard);
+    }
   }
 }

@@ -12,7 +12,7 @@ const root = resolve(here, '..');
 const rootRequire = createRequire(import.meta.url);
 const args = new Set(process.argv.slice(2));
 const mode = [...args].find((arg) => !arg.startsWith('--')) ?? 'all';
-const validModes = ['node', 'types', 'browser', 'source', 'slim', 'cli', 'headless', 'all'];
+const validModes = ['node', 'types', 'browser', 'struct', 'source', 'slim', 'cli', 'headless', 'all'];
 if (args.has('--serve') && mode !== 'browser') throw new Error('--serve requires browser mode.');
 if (!validModes.includes(mode)) throw new Error(`Unknown smoke mode '${mode}'. Choose ${validModes.join(', ')}.`);
 const run = (command, commandArgs, options = {}) =>
@@ -558,32 +558,52 @@ async function launchBrowser() {
   });
 }
 
+// Struct*'s single file (viewer › The app): served from the app's build, as `/struct/struct-viewer.js`.
+const structSingle = join(root, 'apps/struct-viewer/build/struct-viewer.js');
+
+/** `struct` mode: only the Struct* single-file page (no distribution to pack). */
+const structOnly = () => mode === 'struct';
+const browserPages = () =>
+  structOnly()
+    ? ['/struct/']
+    : ['/viewer/', '/library/', '/prism/', '/struct/', '/classic/viewer.html', '/classic/mvs-stories.html'];
+
 async function browserCheck() {
-  const packedDistribution = await unpackDistribution();
-  const dist = join(packedDistribution, 'build/esm');
-  for (const artifact of ['viewer.js', 'viewer.css', 'import-map.json'])
+  if (!(await exists(structSingle)))
+    fail('Browser smoke prerequisite missing: apps/struct-viewer/build/struct-viewer.js (build the app, production)');
+  const packedDistribution = structOnly() ? undefined : await unpackDistribution();
+  const dist = structOnly() ? '' : join(packedDistribution, 'build/esm');
+  for (const artifact of structOnly() ? [] : ['viewer.js', 'viewer.css', 'import-map.json'])
     if (!(await exists(join(dist, artifact))))
       fail(`Browser smoke prerequisite missing: ${relative(root, join(dist, artifact))}`);
-  for (const artifact of [
-    'viewer/molstar.js',
-    'viewer/molstar.css',
-    'mvs-stories/mvs-stories.js',
-    'mvs-stories/mvs-stories.css',
-    'prism-viewer/prism-viewer.js',
-  ]) {
+  for (const artifact of structOnly()
+    ? []
+    : [
+        'viewer/molstar.js',
+        'viewer/molstar.css',
+        'mvs-stories/mvs-stories.js',
+        'mvs-stories/mvs-stories.css',
+        'prism-viewer/prism-viewer.js',
+      ]) {
     if (!(await exists(join(packedDistribution, 'build', artifact))))
       fail(`Classic browser smoke prerequisite missing in the packed tarball: build/${artifact}`);
   }
-  const importMap = await readFile(join(dist, 'import-map.json'), 'utf8');
+  const importMap = structOnly() ? '' : await readFile(join(dist, 'import-map.json'), 'utf8');
   const server = createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
       let file;
-      if (pathname === '/favicon.ico') file = join(packedDistribution, 'build/viewer/favicon.ico');
+      if (pathname === '/favicon.ico' && !packedDistribution) {
+        res.writeHead(204);
+        res.end();
+        return;
+      } else if (pathname === '/favicon.ico') file = join(packedDistribution, 'build/viewer/favicon.ico');
       else if (pathname === '/fixtures/tiny.pdb') file = join(here, 'fixtures/tiny.pdb');
       else if (pathname === '/fixtures/tiny.mvsj') file = join(here, 'fixtures/tiny.mvsj');
       else if (pathname === '/viewer/') file = join(here, 'browser/viewer/index.html');
       else if (pathname === '/library/') file = join(here, 'browser/library/index.html');
+      else if (pathname === '/struct/') file = join(here, 'browser/struct/index.html');
+      else if (pathname === '/struct/struct-viewer.js') file = structSingle;
       else if (pathname === '/prism/') file = join(here, 'browser/prism/index.html');
       else if (pathname === '/prism/prism-viewer.js')
         file = join(packedDistribution, 'build/prism-viewer/prism-viewer.js');
@@ -636,7 +656,7 @@ async function browserCheck() {
   const address = server.address();
   if (serve) {
     console.log('Packed browser smoke pages (Ctrl+C to stop):');
-    for (const page of ['/viewer/', '/library/', '/prism/', '/classic/viewer.html', '/classic/mvs-stories.html']) {
+    for (const page of browserPages()) {
       console.log(`  http://127.0.0.1:${address.port}${page}`);
     }
     try {
@@ -658,7 +678,7 @@ async function browserCheck() {
   let browser;
   try {
     browser = await launchBrowser();
-    for (const pagePath of ['/viewer/', '/library/', '/prism/', '/classic/viewer.html', '/classic/mvs-stories.html']) {
+    for (const pagePath of browserPages()) {
       const page = await browser.newPage();
       page.on('pageerror', (error) => browserErrors.push(`${pagePath}: ${error.stack ?? error.message}`));
       page.on('requestfailed', (request) =>
@@ -816,6 +836,7 @@ const checks =
             slim: slimCheck,
             cli: cliCheck,
             browser: browserCheck,
+            struct: browserCheck,
             headless: headlessCheck,
           }[mode],
         ],

@@ -92,6 +92,20 @@ export const CanvasCardLayout: readonly {
   { id: 'clipping', title: 'Clipping', open: false, parts: [['clipping', 'Clipping']] },
 ];
 
+/**
+ * The card's focus (`view.open { section }`): a section's id, and the words of its search after a `|` (Settings' way
+ * to a row it found: the card opens that section and shows the row, the same search).
+ */
+export function lookFocus(section: string, words?: string): string {
+  return words ? `${section}|${words}` : section;
+}
+
+/** `lookFocus` read back. */
+export function readLookFocus(focus: string): { section: string; words?: string } {
+  const at = focus.indexOf('|');
+  return at < 0 ? { section: focus } : { section: focus.slice(0, at), words: focus.slice(at + 1) };
+}
+
 interface PersonRun {
   run(id: string, args: object, options: { origin: 'person'; gesture?: string }): Promise<StructResult>;
 }

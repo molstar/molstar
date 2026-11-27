@@ -246,6 +246,37 @@ describe('the shown background: a view effect over the look', () => {
   });
 });
 
+describe('the background follows the theme unless the person set one (plugin › Canvas › The shown background)', () => {
+  it('a background a person set shows in either theme, white chosen on purpose too; undone, the theme’s again', async () => {
+    const id = 'look.behavior.background-follows-ui';
+    const person = { origin: 'person' as const };
+    await p.plugin.behaviors.setEnabled(id, true);
+    p.models.settings.setUiTheme('dark');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0x000000);
+    // a host's edit is not the person's: the theme's still shows over it
+    await p.plugin.commands.run('canvas.set', { look: { background: { color: 0x336699 } } });
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0x000000);
+    // the person picks white, the defaults' color: theirs all the same
+    await p.plugin.commands.run('canvas.set', { look: { background: { color: 0xffffff } } }, person);
+    await p.settle();
+    expect(p.models.canvas.backgroundSet().value).toBe(true);
+    expect(p.models.canvas.shownBackground().value).toBeUndefined();
+    p.models.settings.setUiTheme('light');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBeUndefined();
+    // undone to the host's color, then to the defaults': unset there, the theme's shows again
+    await p.run('history.undo');
+    await p.run('history.undo');
+    await p.settle();
+    expect(p.models.canvas.backgroundSet().value).toBe(false);
+    expect(p.models.canvas.shownBackground().value).toBe(0xffffff);
+    await p.plugin.behaviors.setEnabled(id, false);
+    await p.settle();
+  });
+});
+
 describe('stereo and the settings areas', () => {
   it("stereo is the device's: a device setting the view takes, not in the look", async () => {
     const standIn = standInCanvasHost();

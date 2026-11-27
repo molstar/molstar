@@ -18,11 +18,18 @@ import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { SwitchRow, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import type { StructViewContext } from '../../spec.js';
-import { type BehaviorGroup, type BehaviorRow, type SettingsFormGroup, SettingsViewModel } from './settings-model.js';
+import { lookFocus } from '../looks/canvas-card-model.js';
+import {
+  type BehaviorGroup,
+  type BehaviorRow,
+  type LookMatch,
+  type SettingsFormGroup,
+  SettingsViewModel,
+} from './settings-model.js';
 
 /** A section open by the person, and while searching. */
 function opened(own: boolean, searching: ReadonlyState<boolean>) {
@@ -90,28 +97,45 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
       hidden={derive(shown, (s) => !s)}
       data={{ 'settings-behavior': row.id }}
     >
-      <ParamsForm form={row.switch} />
-      <div class="msui-muted msui-block" data-settings-behavior-meta="">
-        {row.runsOn ? `Runs on ${row.runsOn}.` : 'Runs when asked.'}
-        <Show when={derive(row.info, (i) => (i.state === 'failed' ? (i.issue?.message ?? 'It failed') : undefined))}>
-          {(why) => <span data-settings-behavior-failed="">{` Failed: ${why}; switch it on to try again.`}</span>}
-        </Show>
-      </div>
-      <div class="msui-block" data-settings-behavior-actions="">
-        <Button size="xs" pressed={unfolded} onClick={unfold}>
-          Options
-        </Button>
-        <Show when={derive(row.info, (i) => model.changed(i))}>
-          {() => (
+      {/* one row (styles §8.5): the label the row's width, what it runs on after it, Reset and Options, the switch last */}
+      <SwitchRow
+        data-settings-behavior-row=""
+        label={derive(row.info, (i) => i.label)}
+        description={derive(row.info, (i) =>
+          i.state === 'failed'
+            ? `Failed: ${i.issue?.message ?? 'it failed'}; switch it on to try again`
+            : row.runsOn
+              ? `Runs on ${row.runsOn}`
+              : 'Runs when asked',
+        )}
+        on={derive(row.switch.values, (v) => !!(v as { on?: boolean }).on)}
+        onChange={(on) => row.switch.set('on', on)}
+        trailing={
+          <>
+            <Show when={derive(row.info, (i) => model.changed(i))}>
+              {() => (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  icon="rotate-ccw"
+                  title="Reset"
+                  rowState={true}
+                  onClick={() => void model.reset(row.id).then((r) => props.say(r.ok ? 'Reset' : r.message))}
+                />
+              )}
+            </Show>
             <Button
               size="xs"
-              onClick={() => void model.reset(row.id).then((r) => props.say(r.ok ? 'Reset' : r.message))}
-            >
-              Reset
-            </Button>
-          )}
-        </Show>
-      </div>
+              variant="ghost"
+              icon="sliders-horizontal"
+              title="Options"
+              pressed={unfolded}
+              rowState={unfolded}
+              onClick={unfold}
+            />
+          </>
+        }
+      />
       <Show when={unfolded}>
         {() => (
           <Show when={params} fallback={() => <p class="msui-muted msui-block">Reading its options…</p>}>
@@ -143,7 +167,7 @@ function Behaviors(props: { model: SettingsViewModel; say(t: string): void }) {
   const searching = derive(model.query, (q) => q.trim().length > 0);
   const o = opened(false, searching);
   return (
-    <div data-settings-group="behaviors">
+    <div hidden={derive(model.behaviorsShown, (s) => !s)} data-settings-group="behaviors">
       <Expandable title="Behaviors" open={o.open} onToggle={o.onToggle}>
         {() => (
           // one grid for every behavior's forms (their switches and options share one value column, L2)
@@ -152,7 +176,8 @@ function Behaviors(props: { model: SettingsViewModel; say(t: string): void }) {
               {(group) => (
                 <>
                   {/* a category of one behavior: no heading, the row names itself */}
-                  <Show when={derive(group.rows, (r) => r.length > 1)}>
+                  {/* a category with nothing the search shows: no heading either */}
+                  <Show when={derive([group.rows, model.groupShown(group)], (r, n) => r.length > 1 && n > 0)}>
                     {() => <ViewHeading>{group.title}</ViewHeading>}
                   </Show>
                   <For each={group.rows} by={(r) => r.id}>
@@ -236,6 +261,34 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
   );
 }
 
+/**
+ * The canvas card's rows a search finds (viewer › Settings › The look): under their own heading, each with where it is
+ * and Open, the card opened at its section with its search set to the row (the same search: the card shows that row).
+ */
+function LookRows(props: { model: SettingsViewModel; open(m: LookMatch): void }) {
+  const { model } = props;
+  return (
+    <div hidden={derive(model.lookMatches, (m) => !m.length)} data-settings-group="look">
+      <ViewHeading>Canvas settings</ViewHeading>
+      <For each={model.lookMatches} by={(m) => `${m.form}/${m.label}`}>
+        {(m) => (
+          <ViewRow
+            plain
+            data-settings-look={`${m.form}/${m.label}`}
+            label={m.label}
+            description={m.where}
+            trailing={
+              <Button size="xs" variant="ghost" rowState={true} onClick={() => props.open(m)}>
+                Open
+              </Button>
+            }
+          />
+        )}
+      </For>
+    </div>
+  );
+}
+
 export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
   const { plugin, viewer } = ctx;
   const first = viewer.spec.settings?.behaviorsFirst;
@@ -257,6 +310,12 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
         {model.groups.map((g, i) => (
           <SettingsSection model={model} group={g} first={i === 0} />
         ))}
+        <LookRows
+          model={model}
+          open={(m) =>
+            void viewer.run('view.open', { view: 'core.card.canvas', section: lookFocus(m.section, m.label) })
+          }
+        />
         <Behaviors model={model} say={say} />
         <SectionList shell={ctx.shell} slot="settings-section" ctx={ctx} collapsed />
         <Storage model={model} say={say} />

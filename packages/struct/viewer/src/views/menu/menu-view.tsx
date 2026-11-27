@@ -43,24 +43,27 @@ export function CommandMenuLayer(props: { model: CommandMenuModel }) {
   return (
     <Show when={shown}>
       {({ at, View }) => {
+        // a preset's preview drawn: the menu steps aside (dimmed, `ViewerCss`), the structure under it shows
         return (
-          <View
-            manager={model.manager}
-            onClose={() => model.close()}
-            prefixes={model.prefixes}
-            forms={model.forms()}
-            openIn={(c) => model.placeOf(c)}
-            // centred on the stage's own rect, its narrow rule (viewer › Command menu): the scrim fills the stage's
-            // overlays, so its rect is the stage's
-            within={(scrim) => scrim}
-            narrowBelow={model.narrowBelow}
-            // the canvas behind stays usable (a drag turns it); the viewer closes the menu on a press outside it
-            passThrough
-            {...(at.group !== undefined ? { group: at.group } : {})}
-            {...(at.initial ? { initial: at.initial } : {})}
-            {...(at.direct ? { direct: true } : {})}
-            {...(model.placement === 'anchored' && at.anchor ? { placement: 'anchored', anchor: at.anchor } : {})}
-          />
+          <div data-struct-menu-layer="" data-previewing={derive(model.previewing, (p) => (p ? '' : undefined))}>
+            <View
+              manager={model.manager}
+              onClose={() => model.close()}
+              prefixes={model.prefixes}
+              forms={model.forms()}
+              openIn={(c) => model.placeOf(c)}
+              // centred on the stage's own rect, its narrow rule (viewer › Command menu): the scrim fills the stage's
+              // overlays, so its rect is the stage's
+              within={(scrim) => scrim}
+              narrowBelow={model.narrowBelow}
+              // the canvas behind stays usable (a drag turns it); the viewer closes the menu on a press outside it
+              passThrough
+              {...(at.group !== undefined ? { group: at.group } : {})}
+              {...(at.initial ? { initial: at.initial } : {})}
+              {...(at.direct ? { direct: true } : {})}
+              {...(model.placement === 'anchored' && at.anchor ? { placement: 'anchored', anchor: at.anchor } : {})}
+            />
+          </div>
         );
       }}
     </Show>
