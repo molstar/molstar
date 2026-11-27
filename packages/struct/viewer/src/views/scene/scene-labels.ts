@@ -23,6 +23,7 @@ export const GroupLabels: Readonly<Record<SceneGroup, string>> = {
   sequence: 'Sequence',
   components: 'Components',
   other: 'Other',
+  frames: 'Frames',
 };
 export const SectionLabels: Readonly<Record<SceneSection, string>> = {
   ...(Object.fromEntries(Sections.map(([s, label]) => [s, label])) as Record<SceneSection, string>),
@@ -35,6 +36,7 @@ export const GroupIcons: Readonly<Record<string, string>> = {
   sequence: 'sequence',
   components: 'layers',
   other: 'folder-open',
+  frames: 'trajectory',
   volumes: 'volume',
   particles: 'hexagon',
   shapes: 'shapes',
@@ -75,6 +77,12 @@ export function nodeIcon(n: SceneNode | undefined): string {
       return 'measure-distance';
     case 'shape':
       return 'shapes';
+    case 'particles':
+      return 'grip-vertical';
+    case 'particles-representation':
+      return 'spacefill';
+    case 'particles-cell':
+      return 'periodic-box';
     default:
       return 'box';
   }

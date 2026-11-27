@@ -45,6 +45,7 @@ import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
+import { particleFrameRowContent } from '../particles/particle-frames.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
 
@@ -108,10 +109,12 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   const label = model.label(row);
   const pending = node ? derive(node, (n) => n?.state === 'pending') : undefined;
   const own = model.ownLook(row);
+  const warning = model.warning(row);
   const trailing = (
     <span style="display: contents;" data-scene-key={row.key}>
       <RowColor color={model.color(row)} label={label} />
       {pending ? <Show when={pending}>{() => <Mark icon="loader-circle" tip="Loading" />}</Show> : null}
+      {warning ? <Show when={warning}>{(why) => <Mark icon="triangle-alert" tip={why} />}</Show> : null}
       <Show when={own}>{() => <Mark icon="palette" tip="Has its own look" />}</Show>
       {visible ? (
         <Eye
@@ -155,10 +158,13 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
     </span>
   );
   // the frame row (viewer › Trajectory): the frames' row in place of its label, its name still the row's
+  const run = (id: string, args?: object) => model.host.run(id, args);
   const frame =
     row.type === 'group' && row.group === 'trajectory'
-      ? frameRowContent(model.host.plugin, row.structure!, (id, args) => model.host.run(id, args))
-      : undefined;
+      ? frameRowContent(model.host.plugin, row.structure!, run)
+      : row.type === 'group' && row.group === 'frames'
+        ? particleFrameRowContent(model.host.plugin, row.structure!, run)
+        : undefined;
   if (frame) return { icon: <LiveIcon name={model.icon(row)} />, label, content: frame, trailing };
   // a saccharide's SNFG symbol for its icon, its name in the tooltip (viewer › Scene › Tree)
   const sugar = node?.value?.saccharide;

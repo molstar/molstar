@@ -122,7 +122,7 @@ export function FramesBar(props: { viewer: StructViewer; structure: Ref }) {
   );
 }
 
-/** The frame row's content in Scene: the frames' row, its name the tree row's. */
-export function FrameRowContent(props: { timeline: TimelineModel }) {
-  return <TimelineRow model={props.timeline} lead={false} labels={{ frames: FrameWord }} />;
+/** The frame row's content in Scene: the frames' row, its name the tree row's; a list's frames called `word`. */
+export function FrameRowContent(props: { timeline: TimelineModel; word?: string }) {
+  return <TimelineRow model={props.timeline} lead={false} labels={{ frames: props.word ?? FrameWord }} />;
 }

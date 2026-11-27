@@ -75,6 +75,14 @@ export type {
   VolumeReprType,
 } from './features/volume/index.js';
 export type {
+  ParticleListForms,
+  ParticleListInfo,
+  ParticleRepresentationInfo,
+  ParticleReprType,
+  ParticleTargetInfo,
+  ParticleTargetSource,
+} from './features/particles/index.js';
+export type {
   MeasureKind,
   MeasurePoint,
   MeasureStyle,

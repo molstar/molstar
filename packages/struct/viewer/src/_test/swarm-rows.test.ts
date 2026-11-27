@@ -1,0 +1,167 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { entitiesCif, framesSimularium, picksStar } from '@molstar/struct-plugin/testing';
+import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
+import { defaultPlugin } from './fixture.js';
+
+// Scene's particle rows (viewer › Particles › Rows), headless over a real plugin: a list (200 picks or a 30-sphere
+// trajectory, made in code) is a root under Particles with its facts, its frame row first, each representation by its
+// type with its theme, the eye and "…"; a failed target marks the list (EC-373). Named apart from the particle suites
+// (their memory rule): small lists, the quick lane.
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+
+let model: SceneTreeModel | undefined;
+let ran: { id: string; args: Record<string, unknown> }[] = [];
+afterEach(async () => {
+  model?.dispose();
+  model = undefined;
+  ran = [];
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.settle();
+});
+
+const tick = async () => {
+  await plugin.settle();
+  await model?.particles.loaded;
+  await plugin.settle();
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+};
+
+function make() {
+  model = new SceneTreeModel({
+    plugin,
+    run: (id, args = {}) => {
+      ran.push({ id, args: args as Record<string, unknown> });
+      return (plugin.commands as unknown as { run(id: string, args: object, o: object): Promise<never> }).run(
+        id,
+        args,
+        { origin: 'person' },
+      );
+    },
+  });
+  return model;
+}
+
+const lines = (m: SceneTreeModel) =>
+  m.rows.value.map((r) => {
+    const facts = m.facts(r).value;
+    return `${'  '.repeat(r.level)}${m.label(r).value}${facts ? ` · ${facts}` : ''}`;
+  });
+const find = (m: SceneTreeModel, label: string) => m.rows.value.find((r) => m.label(r).value === label) as SceneRow;
+const enc = new TextEncoder();
+
+async function load(name: string, text: string) {
+  const r = await plugin.api.data.loadFiles({ files: [{ name, bytes: enc.encode(text) }] }, { origin: 'host' });
+  if (!r.ok) throw new Error(r.message);
+  await plugin.settle();
+  return r.value!.made.find((m) => m.kind === 'particles')!.ref;
+}
+const listRow = (m: SceneTreeModel, ref: string) => m.rows.value.find((r) => r.id === ref)!;
+
+describe('particle rows', () => {
+  it('a list is a root under Particles, open: its facts; each representation by its type and theme, its icon', async () => {
+    const m = make();
+    const ref = await load('picks.star', picksStar(200));
+    await tick();
+    const label = plugin.models.scene.get(ref)!.label;
+    expect(lines(m)).toEqual([
+      'Particles · 1',
+      `  ${label} · 200 particles · 1 target`,
+      '    Spacefill · Particle Index',
+      '    Unit cell',
+    ]);
+    const cell = find(m, 'Unit cell');
+    expect(m.icon(cell).value).toBe('periodic-box');
+    expect(m.visible(cell)!.value).toBe(true);
+    expect(m.hasMenu(cell)).toBe(false);
+    const list = listRow(m, ref);
+    expect(m.icon(list).value).toBe('grip-vertical');
+    expect(m.visible(list)!.value).toBe(true);
+    const repr = find(m, 'Spacefill');
+    expect(m.icon(repr).value).toBe('spacefill');
+    expect(m.color(repr)?.value).toBeUndefined();
+    expect(m.warning(list)?.value).toBeUndefined();
+  });
+
+  it('a list\'s "…": Add representation › (Orientation with orientations, Fibers greyed with why), Focus, Remove', async () => {
+    const m = make();
+    const ref = await load('picks.star', picksStar(200));
+    await tick();
+    const list = listRow(m, ref);
+    expect(m.hasMenu(list)).toBe(true);
+    const items = m.menu(list);
+    expect(items.map((i) => i.id)).toEqual(['add-representation', 'focus', 'move', 'remove']);
+    const adds = items[0].items!;
+    expect(adds.map((i) => [i.label, i.disabled])).toEqual([
+      ['Spacefill', undefined],
+      ['Orientation', undefined],
+      ['Fibers', 'No fibers in this list'],
+      ['Target', undefined],
+    ]);
+    adds[1].run();
+    await tick();
+    expect(ran.at(-1)).toEqual({ id: 'particles.add-representation', args: { list: ref, type: 'orientation' } });
+    const orientation = find(m, 'Orientation');
+    expect(m.icon(orientation).value).toBe('axis-3d');
+    // a representation's "…": Remove; uniform: its color as a mark
+    await plugin.api.particles.setRepresentation({ ref: orientation.id!, path: 'colorTheme.name', value: 'uniform' });
+    await tick();
+    expect(m.color(find(m, 'Orientation'))?.value).toMatch(/^#[0-9a-f]{6}$/);
+    m.menu(find(m, 'Orientation'))[0].run();
+    await tick();
+    expect(ran.at(-1)?.id).toBe('particles.remove');
+    expect(find(m, 'Orientation')).toBeUndefined();
+    // Enter on a list: the camera on it
+    m.activate(listRow(m, ref));
+    expect(ran.at(-1)).toEqual({ id: 'particles.focus', args: { ref } });
+  });
+
+  it('a list with frames: its frame row first, picking it picks the list; the eye hides the list', async () => {
+    const m = make();
+    const ref = await load('actin.simularium', framesSimularium(30, 4));
+    await tick();
+    const rows = m.rows.value;
+    const at = rows.findIndex((r) => r.id === ref);
+    const frame = rows[at + 1];
+    expect(frame).toMatchObject({ type: 'group', group: 'frames', structure: ref, level: rows[at].level + 1 });
+    expect(m.label(frame).value).toBe('Frames');
+    m.pick(frame);
+    expect(m.picked.value).toBe(ref);
+    m.toggleVisible(listRow(m, ref));
+    await tick();
+    expect(ran.at(-1)).toEqual({ id: 'scene.set-visibility', args: { node: ref, visible: false } });
+    expect(m.visible(listRow(m, ref))!.value).toBe(false);
+  });
+
+  it("a failed target marks the list's row with why (EC-373); a target read adds its Target row", async () => {
+    const m = make();
+    const ref = await load('picks.star', picksStar(200));
+    await tick();
+    await plugin.api.particles.setTargets({ ref, targets: [{ target: 0, source: { url: 'fixture:gone.cif' } }] });
+    await tick();
+    expect(m.warning(listRow(m, ref))?.value).toMatch(/not read from fixture:gone\.cif/);
+    const bytes = enc.encode(entitiesCif());
+    await plugin.api.particles.setTargets({
+      ref,
+      targets: [{ target: 0, source: { file: { name: 'p450.cif', bytes } } }],
+    });
+    await tick();
+    expect(m.warning(listRow(m, ref))?.value).toBeUndefined();
+    const target = find(m, 'Target');
+    expect(m.icon(target).value).toBe('structure');
+    expect(m.warning(target)?.value).toBeUndefined();
+  });
+});

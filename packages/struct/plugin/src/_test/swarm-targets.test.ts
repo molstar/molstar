@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { LoadResult } from '../load/types.js';
-import { entitiesCif, recordingAssets, testStructPlugin } from '../testing.js';
+import { entitiesCif, framesSimularium, picksStar, recordingAssets, testStructPlugin } from '../testing.js';
 import { ParticleTileSetFromList, ParticleTilesView } from '@molstar/plugin/state/transforms/particles/tiles';
 import type { StructPlugin, StructPluginInternals } from '../plugin.js';
 import { Particles } from '../features/particles/index.js';
@@ -18,35 +18,6 @@ import { DataConfigDefaults } from '../load/config.js';
 // PDB entry (a recorded read) or a URL, by id or name, back to the format's own; a failed one (EC-373); one step each;
 // a list's forms read; a representation edited by path. Named apart from the particle suites (the memory rule: those
 // run by path), this file is small and runs in the quick lane.
-
-/** A RELION STAR of `n` picks in one tomogram, made in code. */
-export function picksStar(n: number): string {
-  const lines = [
-    'data_optics',
-    'loop_',
-    '_rlnOpticsGroup #1',
-    '_rlnTomoTiltSeriesPixelSize #2',
-    '0 10.000000',
-    '',
-    'data_particles',
-    'loop_',
-    '_rlnCoordinateX #1',
-    '_rlnCoordinateY #2',
-    '_rlnCoordinateZ #3',
-    '_rlnAngleRot #4',
-    '_rlnAngleTilt #5',
-    '_rlnAnglePsi #6',
-    '_rlnMicrographName #7',
-    '_rlnOpticsGroup #8',
-  ];
-  for (let i = 0; i < n; i++) {
-    const x = 20 + (i % 10) * 8;
-    const y = 20 + (Math.floor(i / 10) % 10) * 8;
-    const z = 20 + Math.floor(i / 100) * 8;
-    lines.push(`${x} ${y} ${z} ${(i * 37) % 360} ${(i * 11) % 180} ${(i * 53) % 360} TS_01.mrc 0`);
-  }
-  return `${lines.join('\n')}\n`;
-}
 
 const Bcif = new URL('../../../../../data/examples/1cbs_full.bcif', import.meta.url);
 const assets = recordingAssets((url) => (url.endsWith('/1cbs.bcif') ? new Uint8Array(readFileSync(Bcif)) : undefined));
@@ -194,6 +165,16 @@ describe("a list's forms and a representation by path", () => {
     expect(row(ref).representationInfo[0].color).toBeTypeOf('number');
     const same = await p.api.particles.setRepresentation({ ref: repr, path: 'colorTheme.name', value: 'uniform' });
     expect(same).toMatchObject({ ok: true, result: { changed: false } });
+  });
+
+  it('a Simularium trajectory made in code: a list with frames, its playback in its forms', async () => {
+    const r = await value<LoadResult>(
+      p.api.data.loadFiles({ files: [{ name: 'fibers.simularium', bytes: enc.encode(framesSimularium(30, 4)) }] }),
+    );
+    await p.settle();
+    const ref = r.made.find((m) => m.kind === 'particles')!.ref;
+    expect(row(ref)).toMatchObject({ format: 'simularium', count: 30, frames: { index: 0, count: 4 } });
+    expect(row(ref).entities).toBe(3);
   });
 
   it("the PDB source's URLs read back as entries, by the provider's template", () => {

@@ -6,7 +6,7 @@
 
 // Scene's tree as data (viewer › Scene › Tree), headless: the rows of `plugin.models.scene` flattened by what is open
 // (each structure with its trajectory row, Entities (lazy), Sequence, Components with their representations, Other;
-// then Volumes, Particles, Shapes, Measurements, Focus), the first few of a long list and "Show all (N)", a Loading row in a
+// then Volumes, Particles (each list with its frame row), Shapes, Measurements, Focus), the first few of a long list and "Show all (N)", a Loading row in a
 // lazy group, the search's matches; each row's label, facts, eye, own-look dot and menu, every action a command run as
 // the person's. The view draws it (`scene-view.tsx`).
 
@@ -27,12 +27,13 @@ import { FramedStructures, isPickedGroup, pickedGroup } from '../trajectory/fram
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
 import { densityKey, densityOf } from '../volume/volume-words.js';
 import { SceneVolumes } from './scene-density.js';
+import { SceneParticles } from '../particles/scene-particles.js';
 import { nodeMenu } from './scene-menus.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 
-/** The groups under a structure, in their order. */
-export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other';
+/** The groups under a structure, in their order; `frames`: a particle list's frame row (viewer › Particles). */
+export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other' | 'frames';
 /** The root sections after the structures, in their order. */
 export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' | 'focus';
 
@@ -68,13 +69,14 @@ export interface SceneTreeHost {
 }
 
 /**
- * Rows open until the person closes them: a structure, its Components, each component, a section, a volume, a Density.
+ * Rows open until the person closes them: a structure, its Components, each component, a section, a volume, a particle
+ * list, a Density.
  */
 const OpenByDefault = (r: SceneRow) =>
   (r.type === 'section' && r.section !== 'focus') ||
   (r.type === 'group' && r.group === 'components') ||
   (r.type === 'node' && r.level === 0) ||
-  (r.type === 'node' && (r.kind === 'component' || r.kind === 'volume')) ||
+  (r.type === 'node' && (r.kind === 'component' || r.kind === 'volume' || r.kind === 'particles')) ||
   r.type === 'density';
 
 const sameRow = (a: SceneRow, b: SceneRow) =>
@@ -137,15 +139,19 @@ export class SceneTreeModel {
   readonly focus: SceneFocus | undefined;
   /** The volume and Density rows, from their chunks (viewer › Volume › Rows). */
   readonly volumes: SceneVolumes;
+  /** The particle rows, from their chunk, and the lists' frame rows (viewer › Particles › Rows). */
+  readonly particles: SceneParticles;
 
   constructor(readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
     this.focus = hasFocus(host.plugin) ? new SceneFocus(host) : undefined;
     // a chunk arrived: every row drawn anew (its words, facts and marks are the chunk's from now on)
-    this.volumes = new SceneVolumes(host, () => {
+    const arrived = () => {
       this.#kept.clear();
       this.#invalidate();
-    });
+    };
+    this.volumes = new SceneVolumes(host, arrived);
+    this.particles = new SceneParticles(host, arrived);
     this.framed = new FramedStructures(host.plugin);
     this.picked = this.#picked.asReadonly;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
@@ -209,6 +215,7 @@ export class SceneTreeModel {
     this.#watch(scene.roots);
     const roots = scene.roots.value;
     this.volumes.need(roots);
+    this.particles.need(roots);
     const q = this.query.value.trim().toLowerCase();
     const row = (r: SceneRow) => {
       const old = this.#kept.get(r.key);
@@ -231,8 +238,11 @@ export class SceneTreeModel {
     const node = (n: SceneNode, level: number) => {
       if (n.kind === 'representation') this.#askTypes(n.id);
       const kids = n.kind === 'structure' ? [] : this.#children(n.id);
-      const expandable = n.kind === 'structure' || kids.length > 0;
+      // a particle list's frame row first under it, while it has frames (viewer › Particles › Rows)
+      const framed = n.kind === 'particles' && this.particles.hasFrames(n.id, (st) => this.#watch(st));
+      const expandable = n.kind === 'structure' || kids.length > 0 || framed;
       if (!row({ type: 'node', key: n.id, id: n.id, kind: n.kind, level, expandable })) return;
+      if (framed) group(n.id, 'frames', level + 1, false);
       if (n.kind === 'structure') structure(n, level + 1);
       else list(n.id, kids, level + 1, (c) => node(c, level + 1));
     };
@@ -301,6 +311,7 @@ export class SceneTreeModel {
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
     this.framed.keep(roots.map((n) => n.id));
+    this.particles.keep(roots);
     // what this pass did not read (a closed group, a removed node) is let go
     for (const [state, stop] of this.#watched) {
       if (this.#touched.has(state)) continue;
@@ -378,6 +389,8 @@ export class SceneTreeModel {
     else if (row.type === 'node') this.pickNode(row.id!);
     else if (row.type === 'density') this.pickNode(row.key);
     else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
+    // a list's frame row: its list (the playback is in the list's inspector)
+    else if (row.type === 'group' && row.group === 'frames') this.pickNode(row.structure);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {
@@ -435,6 +448,11 @@ export class SceneTreeModel {
     }
     if (target && this.#has('focus.set')) {
       void this.host.run('focus.set', { target });
+      return;
+    }
+    // a particle list: the camera on it (it addresses no atoms)
+    if (row.kind === 'particles' && this.#has('particles.focus')) {
+      void this.host.run('particles.focus', { ref: row.id });
       return;
     }
     const opens = row.id ? this.#scene.get(row.id)?.opens : undefined;
@@ -524,6 +542,7 @@ export class SceneTreeModel {
     if (row.type === 'density') return new State('Density');
     const node = this.node(row.id!);
     return (
+      this.particles.label(row) ??
       this.volumes.label(row, node) ??
       derive([this.#labels, node], (labels, n) => labels.get(row.id!) ?? n?.label ?? '')
     );
@@ -542,7 +561,7 @@ export class SceneTreeModel {
     if (row.type === 'group' && row.group === 'sequence') {
       return sequenceFacts(this.host.plugin, this.host.plugin.models.sequence, row.structure!);
     }
-    const own = this.volumes.facts(row);
+    const own = this.particles.facts(row) ?? this.volumes.facts(row);
     if (own || row.type !== 'node') return own ?? new State('');
     const node = this.#scene.node(row.id!);
     if (node.value?.kind === 'structure') {
@@ -581,7 +600,12 @@ export class SceneTreeModel {
 
   /** A row's color mark (a volume representation's, a density channel's): none for the rest. */
   color(row: SceneRow): ReadonlyState<string | undefined> | undefined {
-    return this.volumes.color(row);
+    return this.particles.color(row) ?? this.volumes.color(row);
+  }
+
+  /** A row's warning mark, its why the tooltip: a particle list with a failed target, its Target row (EC-373). */
+  warning(row: SceneRow): ReadonlyState<string | undefined> | undefined {
+    return this.particles.warning(row);
   }
 
   /** The eye: a node's (`scene.set-visibility`; an Entities row's, `contents.set-visibility`), a group's. */
@@ -613,7 +637,7 @@ export class SceneTreeModel {
   /** The row's kind icon, following its node (a representation's type: its label after a type change). */
   icon(row: SceneRow): ReadonlyState<string> {
     if (row.type === 'focus') return new State(this.focus!.icon(row));
-    const own = this.volumes.icon(row);
+    const own = this.particles.icon(row) ?? this.volumes.icon(row);
     if (own || row.type !== 'node') return own ?? new State(GroupIcons[row.group ?? row.section ?? ''] ?? 'box');
     return derive(this.node(row.id!), nodeIcon);
   }
@@ -639,6 +663,10 @@ export class SceneTreeModel {
         return this.#has('volume.remove') || this.#has('clipping.add') || this.#has('move.start');
       case 'volume-representation':
         return this.#has('volume.remove');
+      case 'particles':
+        return this.#has('particles.remove') || this.#has('particles.focus') || this.#has('move.start');
+      case 'particles-representation':
+        return this.#has('particles.remove');
       case 'shape':
         return this.#has('move.start');
       case 'measurement':
@@ -686,6 +714,7 @@ export class SceneTreeModel {
     this.#disposed = true;
     this.focus?.dispose();
     this.volumes.dispose();
+    this.particles.dispose();
     this.#stopPicked?.();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();

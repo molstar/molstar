@@ -284,8 +284,9 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   water's chains, a ligand's or a glycan's residues, one per instance, label and author ids both where they differ,
   `HEM 508 | B [auth A]`, plugin › Scene › Entities), Sequence (with the sequence feature, while the structure has a
   polymer: Sequence), Components (each component and its representations), Other (when not empty); then the sections
-  Volumes, Particles, Shapes, Measurements, each when not empty. Open until closed by the person: a structure,
-  Components, each component, a section; the rest closed.
+  Volumes, Particles (each list with its frame row, representations and cell: Particles), Shapes, Measurements, each
+  when not empty. Open until closed by the person: a structure, Components, each component, a section, a volume, a
+  particle list; the rest closed.
 - **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
   search too). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
@@ -318,7 +319,8 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   representation: Select, Remove (its params: the inspector's full form); an entity, chain or residue: Focus, Add to the
   focus (while something is focused: `focus.set` with `add`, v5's shift-click), Select; a volume: Add representation ›,
   Move…, Clip this…, Remove; a volume representation: Remove; a structure's Density: Stream density, Stop streaming or
-  Retry (Volume); a shape: Move…; a measurement: Remove. Assembly, Crystal symmetry, the model index and the hierarchy
+  Retry (Volume); a particle list: Add representation ›, Focus, Move…, Remove; a particle representation: Remove
+  (Particles); a shape: Move…; a measurement: Remove. Assembly, Crystal symmetry, the model index and the hierarchy
   presets are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look as preset are
   the menu's Preset group (Looks); Undo is History's.
 - **Lazy rows** (an entity, a chain, a residue) are no scene model nodes: the tree reads them from their lists
@@ -477,6 +479,30 @@ person's.
   over its values' axis (2Fo-Fc; Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: each
   run is a request), and each channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Its defaults are the
   plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
+
+## Particles
+
+`views/particles/`: Scene's particle rows (`particle-rows.ts`, a chunk loaded at the first list), their words, the types
+a list can have and the warning's why (`particle-words.ts`), a list's frames as a timeline (`particle-frames.tsx`).
+Scene asks them through `scene-particles.ts` (`SceneParticles`: the chunk, which lists have frames, and the tree's
+questions of a row); every row is drawn anew when the chunk arrives. Why a chunk: the app's start carries none of it.
+Headless like Scene's models; every action a `particles.*` command run as the person's.
+
+### Rows
+
+- **A list** is a node under Particles, open by default: its icon (`grip-vertical`: the set has no particles icon), its
+  label (the list's), its facts from `plugin.models.particles` ("200 particles · 1 target"; a list read by tiles "48,000
+  drawn": the tile count is its inspector's), the eye (`scene.set-visibility`), "…": Add representation › (Spacefill,
+  Orientation only for a list with orientations, Fibers greyed "No fibers in this list", Target greyed "No targets in
+  this list": EC-375, `particles.add-representation`), Focus (`particles.focus`; Enter or a double-click too: a list
+  addresses no atoms), Move… (the move tool), Remove (`particles.remove`). Renaming a list is not built: the engine's
+  list cell has no label param to write (an open item).
+- **Under it**, in order: the frame row while it has frames (a `frames` group row keyed `<list>/frames`: the frames'
+  `TimelineRow` in its text column, its frames called "Frame"; a pick picks the list, whose inspector holds the
+  playback), each representation named by its type (its icon, its color theme in words as its facts, its uniform color
+  as a mark, the eye, "…" Remove), the Unit cell (its eye).
+- **A failed target** (EC-373): the list's row and its Target representation's carry the warning mark, why in its
+  tooltip (the target's issue; several: "2 targets failed").
 
 ## Sequence
 
