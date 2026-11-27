@@ -8,7 +8,7 @@
 
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { StructViewer } from '../index.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -29,6 +29,16 @@ beforeAll(async () => {
     if (e.id.startsWith('history.'))
       ran.push(`${e.id}${'step' in (e.args as object) ? ` ${(e.args as { step: number }).step}` : ''}`);
   });
+});
+// each test starts from an empty session, history and an unfiltered Log, in whatever order the file runs
+beforeEach(async () => {
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.settle();
+  plugin.models.history.clear();
+  plugin.models.log.setFilter({});
+  ran.length = 0;
+  opened.length = 0;
+  await quiet();
 });
 afterAll(async () => {
   await close();
@@ -67,6 +77,15 @@ async function quiet() {
   flush();
 }
 
+/** The history cleared, then three Color by steps on the loaded structure. */
+async function threeColorSteps() {
+  plugin.models.history.clear();
+  await run('representation.color-by', { target: 'all', theme: 'chain-id' });
+  await run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+  await run('representation.color-by', { target: 'all', theme: 'secondary-structure' });
+  await quiet();
+}
+
 async function openTab() {
   await loadHistoryPanels();
   expect((await plugin.commands.run('view.open', { view: 'core.tab.history' })).ok).toBe(true);
@@ -85,16 +104,13 @@ describe('History (viewer › History and Log)', () => {
   });
 
   it('three steps oldest first under Start, the latest current, each with who ran it and its target', async () => {
+    await openTab();
     await load1cbs(plugin);
     // the load is a step of its own, with its runs (the preset) under it
     await quiet();
     expect(states()).toEqual(['done', 'current', 'run', 'run']);
     expect(rows()[1].textContent).toContain('The page');
-    plugin.models.history.clear();
-    await run('representation.color-by', { target: 'all', theme: 'chain-id' });
-    await run('representation.color-by', { target: 'all', theme: 'element-symbol' });
-    await run('representation.color-by', { target: 'all', theme: 'secondary-structure' });
-    await quiet();
+    await threeColorSteps();
     expect(labels()).toEqual(['Start', 'Color by', 'Color by', 'Color by']);
     expect(states()).toEqual(['done', 'done', 'done', 'current']);
     // what each changed and who ran it
@@ -103,6 +119,9 @@ describe('History (viewer › History and Log)', () => {
   });
 
   it('Undo twice through history.undo, the undone steps muted with Redo to; Undo to the first through history.go', async () => {
+    await load1cbs(plugin);
+    await threeColorSteps();
+    await openTab();
     ran.length = 0;
     button(panel(), 'Undo')!.click();
     await quiet();
