@@ -9,7 +9,6 @@
 // import this module only, so the app's start carries no engine code of the extension.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Ref } from '@molstar/struct-plugin';
 
 /** The extension's id: its commands' area, `plugin.models.ext[id]`, its viewer part's owner. */
@@ -49,22 +48,6 @@ export interface SetArgs {
   readonly symmetry?: number;
   readonly colorByCluster?: boolean;
 }
-
-/** The commands' params (the stub declares them: the menu's forms, args checked before the extension loads). */
-export const AssemblySymmetryParams = {
-  fetch: () => ({ structure: PD.Text('') }),
-  show: () => ({
-    structure: PD.Text(''),
-    symmetry: PD.Numeric(0, { min: 0, step: 1 }, { description: 'A symmetry by its number (1, 2, …); 0: the chosen' }),
-    visible: PD.Boolean(true),
-  }),
-  hide: () => ({ structure: PD.Text('') }),
-  set: () => ({
-    structure: PD.Text(''),
-    symmetry: PD.Numeric(0, { min: 0, step: 1 }, { description: 'A symmetry by its number (1, 2, …); 0: unchanged' }),
-    colorByCluster: PD.Boolean(false),
-  }),
-} as const;
 
 /** One symmetry of an assembly, as the service lists it. */
 export interface SymmetryInfo {

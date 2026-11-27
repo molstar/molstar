@@ -23,6 +23,7 @@ import {
 import { AssemblySymmetryClusterColorThemeProvider } from '../color.js';
 import { AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../prop.js';
 import { AssemblySymmetry3D, AssemblySymmetryPreset, InitAssemblySymmetry3D } from '../transforms.js';
+import { AssemblySymmetryParams as Params } from './params.js';
 import {
   appliesTo,
   axesRef,
@@ -44,7 +45,6 @@ import {
   type AssemblySymmetryModel,
   AssemblySymmetryCommandIds as Ids,
   AssemblySymmetryId,
-  AssemblySymmetryParams as Params,
   type FetchArgs,
   type HideArgs,
   type SetArgs,

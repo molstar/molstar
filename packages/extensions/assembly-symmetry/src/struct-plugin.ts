@@ -9,13 +9,12 @@
 // part (the fetch, the property, the axes, the cluster theme, the model) is a chunk loaded at the first use.
 
 import type { LazyStructExtension } from '@molstar/struct-plugin';
-import { AssemblySymmetryCommandIds as Ids, AssemblySymmetryId, AssemblySymmetryParams } from './struct/types.js';
+import { AssemblySymmetryCommandIds as Ids, AssemblySymmetryId } from './struct/types.js';
 
 export {
   type AssemblySymmetryModel,
   AssemblySymmetryCommandIds,
   AssemblySymmetryId,
-  AssemblySymmetryParams,
   type FetchArgs,
   type HideArgs,
   type SetArgs,
@@ -39,28 +38,24 @@ export const AssemblySymmetry: LazyStructExtension = {
         id: Ids.fetch,
         title: 'Fetch the assembly symmetry',
         category,
-        params: AssemblySymmetryParams.fetch,
         effect: 'read',
       },
       {
         id: Ids.show,
         title: 'Show the symmetry axes',
         category,
-        params: AssemblySymmetryParams.show,
         effect: 'commit',
       },
       {
         id: Ids.hide,
         title: 'Hide the symmetry axes',
         category,
-        params: AssemblySymmetryParams.hide,
         effect: 'commit',
       },
       {
         id: Ids.set,
         title: 'Set the assembly symmetry',
         category,
-        params: AssemblySymmetryParams.set,
         effect: 'commit',
       },
     ],

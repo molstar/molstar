@@ -11,7 +11,7 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 - `./struct-plugin` exports `AssemblySymmetry` (a `LazyStructExtension`, plugin › Extensions › Lazy) and the shapes
   (`src/struct/types.ts`: ids, params, the row's model); `./struct-viewer` exports `AssemblySymmetryViews` (a
   `LazyStructViewerExtension`). The stubs import `types.ts` only; the loaded parts are `src/struct/plugin.ts` (with
-  `engine.ts`) and `src/struct/viewer.ts` (with `labels.ts`). Why: the app's start carries the stubs only (2.9 kB), the
+  `engine.ts`) and `src/struct/viewer.ts` (with `labels.ts`). Why: the app's start carries the stubs only (+2.4 kB with the chunk graph's exports), the
   engine part loads at the first use (a command, the row picked).
 - The viewer part imports the plugin part's shapes and command ids, never the engine. Biome holds both entries and
   `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no `@molstar/plugin`): the engine
