@@ -61,6 +61,9 @@ export function commandLanguageModels(models: StructModels): CommandLanguageMode
 /** The engine's tree per plugin (its models are the key): set by the engine hook. */
 const Engines = new WeakMap<object, EngineTree>();
 
+/** What may follow an image in a script (it saves the scene the commands leave): reads, prints, other images. */
+const Trailing = new Set(['export.image', 'read', 'print']);
+
 const sceneOf = (ctx: StructExtensionContext) => (ctx.models as unknown as { scene: StructSceneModel }).scene;
 
 /** A camera model's main view, if composed. */
@@ -109,6 +112,16 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
           data: { diagnostics: compiled.diagnostics },
         };
       }
+      // an image saves the scene the commands leave, after the step commits (an output is not undone): so it comes last
+      const image = compiled.commands.findIndex((c) => c.kind === 'export.image');
+      const after = image < 0 ? undefined : compiled.commands.slice(image + 1).find((c) => !Trailing.has(c.kind));
+      if (after) {
+        return {
+          message: `An image is saved once the commands are done, so it shows the scene they leave: put ${compiled.commands[image].source ?? 'it'} last.`,
+          code: 'command-language.invalid',
+          field: 'source',
+        };
+      }
       const lone = compiled.commands.length === 1 ? compiled.commands[0] : undefined;
       if (lone?.kind === 'history') {
         return {
@@ -125,11 +138,13 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
       const m = models();
       let failed: ScriptResult | undefined;
       let result: ScriptResult | undefined;
+      let outputs: StructScriptHost['outputs'] = [];
       const r = await ctx.commands.group(
         labelOf(args),
         async (group) => {
           const ops = new Ops(engine, scene(), m.names, group.run, cameraNow(ctx), ctx.config);
           const host = new StructScriptHost(ops, filesOf(args), scriptTexts(args.files ?? []));
+          outputs = host.outputs;
           keepObjects(scene(), m.names);
           result = await runScript(host, args.source, args.dialect, {
             session: m.session,
@@ -165,14 +180,30 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
         } satisfies ScriptRunValue);
       }
       const done = result!;
-      const did = done.outputs.filter((o) => o.kind === 'did' || o.kind === 'value').map((o) => o.text);
+      // the images, now the step is made (an output is not undone): the scene the commands left
+      const saved: ScriptOutput[] = [];
+      for (const o of outputs) {
+        const out = await ctx.commands.run(o.id, o.args, {
+          quiet: true,
+          ...(options.origin ? { origin: options.origin } : {}),
+          ...(options.signal ? { signal: options.signal } : {}),
+        });
+        const where = { at: o.at, source: o.source };
+        saved.push(
+          out.ok
+            ? { ...where, kind: 'did', text: out.message || 'Saved the image.' }
+            : { ...where, kind: 'warning', text: `The image was not saved: ${out.message}` },
+        );
+      }
+      const said = saved.length ? [...done.outputs, ...saved] : done.outputs;
+      const did = said.filter((o) => o.kind === 'did' || o.kind === 'value').map((o) => o.text);
       const changes = done.commands.some((c) => c.kind !== 'read' && c.kind !== 'print');
       const line = did.join(' ') || `Ran ${done.ran} command${done.ran === 1 ? '' : 's'}.`;
       return {
         changed: changes,
         message: line,
         label: labelOf(args),
-        data: { outputs: done.outputs, ran: done.ran, diagnostics: done.diagnostics },
+        data: { outputs: said, ran: done.ran, diagnostics: done.diagnostics },
       };
     },
   };

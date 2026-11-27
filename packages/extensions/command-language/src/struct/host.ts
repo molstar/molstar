@@ -58,6 +58,14 @@ export class StructScriptHost implements ScriptHost {
     readonly scripts: ReadonlyMap<string, string> = new Map(),
   ) {}
 
+  /** The images asked for, saved once the step commits (_spec §11.1: an output is not undone, so it waits). */
+  readonly outputs: {
+    readonly id: 'export.image';
+    readonly args: object;
+    readonly at: Command['at'];
+    readonly source: string;
+  }[] = [];
+
   env(): ScriptEnv {
     return { ...envOf(this.ops.scene, this.ops.names.value, [...this.files.keys()]), scripts: this.scripts };
   }
@@ -206,11 +214,16 @@ export class StructScriptHost implements ScriptHost {
         return `Showed frame ${cmd.frame === -1 ? 'last' : cmd.frame}.`;
       }
       case 'export.image': {
-        const r = await ops.run('export.image', {
-          size: cmd.width && cmd.height ? { width: cmd.width, height: cmd.height } : 'viewport',
-          ...(cmd.transparent ? { transparent: true } : {}),
+        this.outputs.push({
+          at: cmd.at,
+          source: cmd.source,
+          id: 'export.image',
+          args: {
+            size: cmd.width && cmd.height ? { width: cmd.width, height: cmd.height } : 'viewport',
+            ...(cmd.transparent ? { transparent: true } : {}),
+          },
         });
-        return r.message || 'Saved the image.';
+        return { ok: true };
       }
       case 'history':
         throw new HostFailure(`${cmd.action} runs alone, not inside a script.`, `Type ${cmd.action} on its own.`);

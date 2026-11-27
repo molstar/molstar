@@ -281,6 +281,10 @@ Struct\* packages (Biome). The Prism entries stay until Prism goes.
   (one step, labelled `PyMOL: <first line>`); a runtime failure throws inside it, the group restores what ran, and the
   failure names its line and says the lines before were undone (`failed`, `command-language.failed`, `data`: the
   outputs, the count run, the diagnostics). Its inner runs are quiet: the submission says what it did.
+- **Images wait for the step** (`png`, `render`): the host collects them and `script.run` runs `export.image` once the
+  group committed, so a picture is never of a scene a failure undid; one a changing command follows is refused in the
+  `check` ("put png out.png last"). A save that fails is a warning of the run, the step kept. Why: an output is not
+  undone, and a deferred one taken mid-script would show the wrong scene.
 - **What names mean** (`src/struct/names.ts`, `plugin.models.ext['command-language'].names`): object names, molecule
   ids, named selections, the top molecule, VMD's rep defaults, the console's components: the checkpoint level
   `command-language.names` (added at the loaded part's `init`), so a step's Undo and a failed run put them back with the

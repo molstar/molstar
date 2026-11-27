@@ -269,6 +269,26 @@ describe('the command language on Struct*: one step, all or nothing (_spec §11.
     expect(Object.keys(namesOf(p).names)).toEqual(['site']);
   });
 
+  it('an image is saved once the step is made, so it shows the scene the commands leave; one before other commands is refused', async () => {
+    const p = await with1cbs();
+    const steps = p.models.history.steps.value.length;
+    const refused = await run(p, 'pymol', 'png out.png\ncolor red, chain A');
+    expect(refused.ok).toBe(false);
+    expect(refused.code).toBe('invalid');
+    expect(refused.message).toMatch(/put png out\.png last/);
+    expect(p.models.history.steps.value.length).toBe(steps);
+    // last, it runs after the step: headless it cannot render, which the run says without undoing the step
+    const r = await run(p, 'pymol', 'color red, chain A\npng out.png');
+    expect(r.ok, r.message).toBe(true);
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    const outputs = (r.value as { outputs: { kind: string; text: string; source: string }[] }).outputs;
+    expect(outputs.map((o) => [o.source, o.kind])).toEqual([
+      ['color red, chain A', 'did'],
+      ['png out.png', 'warning'],
+    ]);
+    expect(outputs[1].text).toMatch(/^The image was not saved: /);
+  });
+
   it("a URL-origin run: its inner reads are judged by its scope (a file it opened: the file's hosts)", async () => {
     const assets = recordingAssets((url) => (url.endsWith('/1cbs.cif') ? fixture('1cbs_updated.cif') : undefined));
     const p = await testStructPlugin({
