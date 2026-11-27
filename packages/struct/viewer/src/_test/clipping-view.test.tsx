@@ -161,11 +161,8 @@ describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection �
     kind('around').click();
     await settle();
     await settle();
-    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({
-      target: 'selection',
-      keepWhole: true,
-      place: 'around',
-    });
+    // around keeps its inside already: never kept whole on top
+    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({ target: 'selection', place: 'around' });
     expect((await plugin.api.clipping.list()).value![0]).toMatchObject({ shape: 'sphere', invert: true });
     expect(section('clipping').textContent).toContain('Diameter (Å)');
   });

@@ -757,32 +757,37 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     middle or holding a small selection), Around it (`place: 'around'`: a sphere keeping what is within 6 Å of the
     selection; needs a selection). **New cuts** (a fold while something is selected; its meta what differs): Through
     (the types the selection is drawn as, each in or out; none in: "needs a type to cut") and Keep whole (a switch on
-    the section's value column, on by default: a cut through a ligand leaves it whole, its pocket open). Why kinds,
-    not + Add then edit: each core task was four to six presses (add, shape, flip, sizes); now one. One active cut: the
-    clip tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its editor open; a kind and
-    Scene's Clip this… make theirs active, a row's name toggles it. **The handles live with the section**: the clip tool
-    is on only while the section is shown (its body's activity: open, its panel showing, its tab on;
+    the section's value column; on by default only for a small selection, up to `config.clipping.keepWholeMaxAtoms`
+    (300: a ligand, a few residues), off for a larger one (a chain kept whole leaves the cut nothing to cut, and costs a
+    loci pass); set again when the selection changes, the switch overriding it until then; never sent for Around it,
+    which keeps its inside already; the kinds' hints say ", the selection kept whole" while on). Why kinds, not + Add
+    then edit: each core task was four to six presses (add, shape, flip, sizes); now one. One active cut: the clip
+    tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its editor open; a kind and Scene's
+    Clip this… make theirs active, a row's name toggles it. **The handles live with the section**: the clip tool is on
+    only while the section is shown (its body's activity: open, its panel showing, its tab on;
     `ClippingSectionModel.setShown`). Folded, another section opened, another tab, the panel closed or Expand: the tool
     ends (`tool.clear`), the cut stays; shown again, the cut active before gets its handles back unless another tool is
-    on or the cut is gone. Esc, Done or another tool while shown is the person's end: nothing comes back. The clip tool
-    turned on while the section is hidden (a command) opens it (`view.show-section`). Why: handles left over a canvas
-    whose editor is closed claim its clicks with nothing saying why. **Cuts**: a row each, the shape's icon and name
-    ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`), remove (the active one's
-    tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the other side (or the
-    outside), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion; a box's depth; a
-    cone's half-angle; a plane none: a slider, one step a drag), then folds closed at first: Cuts through (`x/N`, the
-    representations it is on first, each `clipping.apply`), Kept whole (keep the selection, cut them again), Position
-    and size (a box's and an ellipsoid's up, twist and three sizes, a cylinder's axis, twist, two diameters and height,
-    a cone's axis and half-angle; only the fields changed sent, one update in flight, the form following the cut after),
-    In the scene (while drawn: the drawing's options). A Settings fold under the cuts: Cut by (pixel or instance; its
-    meta "whole copies"), Solid surface, Fade arrow, Ghost and its look while on (`clipping.settings`; the ghost is the
-    canvas look's: it stays with the section closed, a figure keeps it). A press on a form is a gesture until its
-    release (a slider's drag: one step); a form holds what is being edited (an update in flight, a press held) and
-    reloads from the run's result after. The panel's reads run one at a time, the latest winning; its dispose awaits the
-    one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
-    never closes a gesture). v5's clipping stays reachable: its clip objects' type, invert, position, rotation (as up
-    and twist; `rotation` by command) and scale here, the variant in Settings, the camera's near, far and radius in the
-    canvas card's Clipping, an object's `transform` in the representation's own params (the state tree).
+    on or the cut is gone (the cuts read again first: one removed or undone while hidden never comes back). The calls
+    run one at a time, each to the latest shown state (a show arriving during a hide's clear is not lost). Esc, Done or
+    another tool while shown is the person's end: nothing comes back. The clip tool turned on while the section is
+    hidden (a command) opens it (`view.show-section`). Why: handles left over a canvas whose editor is closed claim its
+    clicks with nothing saying why. **Cuts**: a row each, the shape's icon and name ("Plane 1"), what it cuts (a count
+    past three), drawn in the scene (`clipping.show-cut`), remove (the active one's tool ends first). The editor: the
+    shape strip (`clipping.update { shape }`), cut away the other side (or the outside), its one size unfolded (a
+    sphere's and a cylinder's diameter, the others in proportion; a box's depth; a cone's half-angle; a plane none: a
+    slider, one step a drag), then folds closed at first: Cuts through (`x/N`, the representations it is on first, each
+    `clipping.apply`), Kept whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's
+    up, twist and three sizes, a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle; only
+    the fields changed sent, one update in flight, the form following the cut after), In the scene (while drawn: the
+    drawing's options). A Settings fold under the cuts: Cut by (pixel or instance; its meta "whole copies"), Solid
+    surface, Fade arrow, Ghost and its look while on (`clipping.settings`; the ghost is the canvas look's: it stays with
+    the section closed, a figure keeps it). A press on a form is a gesture until its release (a slider's drag: one
+    step); a form holds what is being edited (an update in flight, a press held) and reloads from the run's result
+    after. The panel's reads run one at a time, the latest winning; its dispose awaits the one in flight. Its reads are
+    `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh never closes a gesture). v5's
+    clipping stays reachable: its clip objects' type, invert, position, rotation (as up and twist; `rotation` by
+    command) and scale here, the variant in Settings, the camera's near, far and radius in the canvas card's Clipping,
+    an object's `transform` in the representation's own params (the state tree).
   - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
     its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
     moved (`move.list`: the structures, the shapes and volumes loaded on their own, the particle lists; a row each when

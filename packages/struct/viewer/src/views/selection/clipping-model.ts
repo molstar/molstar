@@ -332,8 +332,12 @@ export class ClippingSectionModel {
   readonly selectedRepresentations = new State<readonly ClippableInfo[]>([]);
   /** Add's Through: the types new cuts leave out (a type drawn later comes in). */
   readonly excluded = new State<readonly string[]>([]);
-  /** Keep the selection whole for new cuts (on: a cut through a ligand leaves it whole, its pocket shown). */
-  readonly keepNew = new State(true);
+  /**
+   * Keep the selection whole for new cuts: on by default for a small selection (a ligand, a few residues: up to
+   * `config.clipping.keepWholeMaxAtoms`), its pocket open; off for a larger one (a chain kept whole leaves a cut
+   * nothing to cut). Set again from the selection when it changes; the switch overrides it until then.
+   */
+  readonly keepNew = new State(false);
   /** New cuts' Keep whole as a field (a switch on the section's value column). */
   readonly newCutsForm = new ParamsFormModel(NewCutsParams, undefined, {
     onChange: (v) => this.keepNew.set(v.keepWhole),
@@ -417,12 +421,16 @@ export class ClippingSectionModel {
     this.settingsForm = settings.form;
     this.#settingsBusy = settings.busy;
     this.editor = this.#editor;
+    const max =
+      (host.plugin.config as { clipping?: { keepWholeMaxAtoms?: number } }).clipping?.keepWholeMaxAtoms ?? 300;
+    const small = selection.subscribe((s) => this.keepNew.set(s.count.atoms > 0 && s.count.atoms <= max));
     const keep = this.keepNew.subscribe((k) => {
       if (this.newCutsForm.values.value.keepWhole !== k) this.newCutsForm.load({ keepWhole: k });
     });
     const follow = this.active.subscribe(() => this.#follow());
     const track = this.active.subscribe((ref) => this.#track(ref));
     this.#off = () => {
+      small.unsubscribe();
       keep.unsubscribe();
       follow.unsubscribe();
       track.unsubscribe();
@@ -450,13 +458,22 @@ export class ClippingSectionModel {
   /**
    * The section shown or hidden (its view's activity: folded, another section, another tab, the panel closed). Hidden,
    * the clip tool ends and the cut stays; shown again, the cut active before gets its handles back unless another tool
-   * is on or the cut is gone.
+   * is on or the cut is gone (read again first: one removed or undone while hidden never comes back). The calls run one
+   * at a time, each to the latest `shown` (a show arriving while a hide's clear is in flight is not lost).
    */
-  async setShown(on: boolean): Promise<void> {
-    if (this.#disposed || this.shown.value === on) return;
+  setShown(on: boolean): Promise<void> {
+    if (this.#disposed || this.shown.value === on) return this.#shownRun;
     this.shown.set(on);
-    const tool = this.#host.plugin.models.tool;
-    if (!on) {
+    this.#shownRun = this.#shownRun.then(() => this.#reconcile()).catch(() => {});
+    return this.#shownRun;
+  }
+
+  #shownRun: Promise<void> = Promise.resolve();
+
+  /** The clip tool made what `shown` says: off while hidden, the kept cut's back while shown. */
+  async #reconcile(): Promise<void> {
+    if (this.#disposed) return;
+    if (!this.shown.value) {
       if (this.active.value === undefined) return;
       this.#hiding = true;
       try {
@@ -467,8 +484,10 @@ export class ClippingSectionModel {
       return;
     }
     const ref = this.#kept;
-    if (ref === undefined || tool.value) return;
-    if (!this.cuts.value.some((c) => c.ref === ref)) {
+    if (ref === undefined || this.#host.plugin.models.tool.value) return;
+    const cuts = await this.#read<readonly CutInfo[]>('clipping.list');
+    if (this.#disposed || !this.shown.value || this.#host.plugin.models.tool.value) return;
+    if (!cuts?.some((c) => c.ref === ref)) {
       this.#kept = undefined;
       return;
     }
@@ -621,7 +640,8 @@ export class ClippingSectionModel {
         ? {
             target: 'selection',
             ...(all ? {} : { types: this.chosen.value }),
-            ...(this.keepNew.value ? { keepWhole: true } : {}),
+            // around keeps its inside already: never kept whole on top
+            ...(this.keepNew.value && kind !== 'around' ? { keepWhole: true } : {}),
             ...place,
           }
         : { everything: true, ...place },
