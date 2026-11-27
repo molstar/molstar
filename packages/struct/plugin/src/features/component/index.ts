@@ -23,7 +23,7 @@ import {
   Unchanged,
   updateCellParams,
 } from '../../models/scene-edit.js';
-import { entitiesRowSelect, entityRows, surveyStructure } from '../../models/scene-facts.js';
+import { entitiesRowSelect, entityRows, hiddenIdsOf, surveyStructure } from '../../models/scene-facts.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 import type { Ref, SceneFacts } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
@@ -362,9 +362,12 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
       const tags = cellOf(engine, node.id).transform.tags;
       const hidden = hiddenContents(tags);
       const key = JSON.stringify(content.select);
-      const has = hidden.some((h) => JSON.stringify(h.select) === key);
+      // an Entities row is hidden by its query, or by its id in an older session's form (plugin › Scene › Entities)
+      const ids = content.id ? hiddenIdsOf(node.id, surveyStructure(scene().structureData(node.id)!), content.id) : [];
+      const same = (h: HiddenContent) => JSON.stringify(h.select) === key || (!!h.id && ids.includes(h.id));
+      const has = hidden.some(same);
       if (has !== args.visible) return Unchanged(`It is already ${args.visible ? 'shown' : 'hidden'}`);
-      const next = args.visible ? hidden.filter((h) => JSON.stringify(h.select) !== key) : [...hidden, content];
+      const next = args.visible ? hidden.filter((h) => !same(h)) : [...hidden, content];
       const b = engine.build();
       const to = b.to(node.id).untag(tags?.filter((t) => t.startsWith(HiddenContentsTag)) ?? []);
       if (next.length) to.tag(`${HiddenContentsTag}${JSON.stringify(next)}`);

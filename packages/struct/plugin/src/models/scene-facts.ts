@@ -41,6 +41,8 @@ export interface EntityLeaf {
   readonly kind: 'chain' | 'residue';
   readonly label: string;
   readonly saccharide?: SceneSaccharide;
+  /** Its chain's id segment before the label ids (`<auth_asym_id>[ <operator>]`): a session's older hidden rows. */
+  readonly legacy: string;
 }
 
 /** What one pass over a structure's units collects: the facts, the chains' counts, the Entities group's leaves. */
@@ -120,7 +122,7 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       if (!perResidue) {
         const id = `${entityId}/${chainKey}`;
         if (!leaves.has(id))
-          leaves.set(id, { entity: entityId, key: chainKey, kind: 'chain', label: chainText + opText });
+          leaves.set(id, { entity: entityId, key: chainKey, kind: 'chain', label: chainText + opText, legacy: label });
       }
 
       const residueIt = Segmentation.transientSegments(residueAtomSegments, elements, chainSegment);
@@ -155,6 +157,7 @@ export function surveyStructure(structure: Structure): StructureSurvey {
           entity: entityId,
           key: leafKey,
           kind: 'residue',
+          legacy: label,
           label: `${residueWords(name, seq, auth, ins)} | ${chainText}${opText}`,
           ...(component ? { saccharide: saccharideSymbol(component, name, chemName) } : {}),
         });
@@ -225,6 +228,19 @@ export function saccharideSymbol(component: SaccharideComponent, compId: string,
   return { shape, colors, abbr: component.abbr, name: `${name} (${compId})` };
 }
 
+/**
+ * The ids an Entities row may be hidden under: its own, and for a chain or a residue its chain's older author form
+ * (`<structure>/entities/<entity>/<auth_asym_id>[ <operator>]`, a session saved before the label ids).
+ */
+export function hiddenIdsOf(structure: string, survey: StructureSurvey, id: string): string[] {
+  const prefix = `${structure}/entities/`;
+  if (!id.startsWith(prefix)) return [id];
+  const [entity, chain] = id.slice(prefix.length).split('/');
+  if (!chain) return [id];
+  const leaf = survey.leaves.find((l) => l.entity === entity && l.key.split('/')[0] === chain);
+  return leaf ? [id, `${prefix}${entity}/${leaf.legacy}`] : [id];
+}
+
 /** The structure of an Entities row's id (`<structure>/entities/…`), undefined for any other id. */
 export function entitiesRowStructure(id: string): string | undefined {
   const at = id.indexOf('/entities/');
@@ -290,7 +306,9 @@ export function entityRows(
     if (!list) continue;
     const id = `${parent}/${leaf.key}`;
     const chainId = leaf.kind === 'residue' ? id.slice(0, id.lastIndexOf('/')) : id;
-    const shown = !hidden.has(id) && !hidden.has(chainId) && !hidden.has(parent);
+    // a session saved before the label ids hid a chain as `<entity>/<auth_asym_id>[ <operator>]`: read as its chain
+    const shown =
+      !hidden.has(id) && !hidden.has(chainId) && !hidden.has(parent) && !hidden.has(`${parent}/${leaf.legacy}`);
     const node = row(id, leaf.kind, structure, parent, leaf.label, shown);
     list.push(leaf.saccharide ? { ...node, saccharide: leaf.saccharide } : node);
   }

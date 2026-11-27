@@ -1377,7 +1377,9 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 - **Hidden contents** (F-COMP-5): `contents.set-visibility` hides an entity, chain or residue (an Entities row,
   `@<structure>/entities/<entity>[/<chain>[/<residue>]]`) or any target from every component of the structure, kept on
   the structure cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes
-  back when shown. An Entities row's `visible` says whether it is hidden.
+  back when shown. An Entities row's `visible` says whether it is hidden. A session saved before the label ids hid a
+  chain as `<entity>/<auth_asym_id>[ <operator>]`: its chain's and residues' rows read hidden by it, and showing one
+  removes it (each leaf keeps its chain's author form). Why: a saved session's hidden chains must stay hidden.
 - **Hide and show** (`representation.hide`, `representation.show`: the representation feature's lazy commands, their
   code `hide.ts`): hide adds a transparency layer of 1 over the target (the looks' `representation.add-layer`; live
   parts read now, held compiled as a one-part union `expression`: a place of its own, so it never replaces a person's

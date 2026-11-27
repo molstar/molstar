@@ -14,6 +14,7 @@ import {
 import { Color } from '@molstar/core/util/color';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import type { SceneNode } from '../../models/scene-types.js';
+import { HiddenContentsTag, hiddenContents } from '../../models/scene.js';
 import type { StructFeature } from '../../spec.js';
 import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { entitiesCif } from '../../testing.js';
@@ -177,5 +178,37 @@ describe("a branched entity's composition", () => {
     const { list, leaves } = await entities(structure.ref);
     expect(list.map((e) => e.label)).toContain('Man3GlcNAc2');
     expect(leaves.get('Man3GlcNAc2')!).toHaveLength(10);
+  });
+});
+
+describe("an older session's hidden chains", () => {
+  it('a chain hidden in the author form (`<entity>/<auth>`) reads hidden, and shows again from its row', async () => {
+    const s = await loadEntities();
+    const eq = (property: string, value: string) => ({
+      head: { name: 'core.rel.eq' },
+      args: [{ head: { name: `structure-query.atom-property.macromolecular.${property}` } }, value],
+    });
+    const old = {
+      id: `${s}/entities/3/A`,
+      select: {
+        expression: {
+          head: { name: 'structure-query.generator.atom-groups' },
+          args: { 'entity-test': eq('label_entity_id', '3'), 'chain-test': eq('auth_asym_id', 'A') },
+        },
+      },
+    };
+    const b = p.engine.build();
+    b.to(s).tag(`${HiddenContentsTag}${JSON.stringify([old])}`);
+    await b.commit();
+    await p.settle();
+    const { leaves } = await entities(s);
+    expect(leaves.get('water')!.map((n) => [n.label, n.visible])).toEqual([
+      ['C [auth A]', false],
+      ['G [auth B]', true],
+    ]);
+    const water = leaves.get('water')![0];
+    await p.run('contents.set-visibility', { structure: s, target: `@${water.id}`, visible: true });
+    expect(hiddenContents(p.engine.state.data.cells.get(s)!.transform.tags)).toEqual([]);
+    expect((await entities(s)).leaves.get('water')!.every((n) => n.visible)).toBe(true);
   });
 });
