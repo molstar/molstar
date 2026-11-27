@@ -808,9 +808,10 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
   abort rejects with `struct.task.aborted`, never logged; a failure is logged (`struct.task.failed`, at error) and
   rejects with its error.
 - **A quiet run is no task** (`StructRunOptions.quiet`): not listed, and its `command` occurrence carries `quiet`
-  (`export.image` holds no queue for it: no busy overlay). Why: a view's own work after an option changes (the Export
-  view's preview) is nobody's task, so a status line says nothing of it; marked at the source, not filtered by its
-  message. Its failure is still logged.
+  (`export.image` neither sets nor ends the queue's `running` for it: no busy overlay, a person's export beside it keeps
+  its own; under `config.export.queue: 'refuse'` it never makes a person's export busy, which waits its turn). Why: a
+  view's own work after an option changes (the Export view's preview) is nobody's task, so a status line says nothing of
+  it; marked at the source, not filtered by its message. Its failure is still logged.
 - **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
   `started` (the plugin's clock); the status column shows a root with its children as its parts (`@molstar/ui`'s status
   tasks with `parent`).

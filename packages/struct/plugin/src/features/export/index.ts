@@ -137,6 +137,9 @@ const exportRuns = (ctx: StructFeatureContext) =>
 export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
   const model = Models.get(ctx.config)!;
   const busy = { message: 'An image is being exported', code: 'struct.export.busy' };
+  // the person's or host's exports inside their run now (not a quiet one: a view's preview, a thumbnail, never what
+  // makes another busy); a run waiting its turn is asked again then, and is not inside yet
+  let active = 0;
 
   const image: StructCommand<ImageRequest, ImageResult> = {
     id: 'export.image',
@@ -159,7 +162,7 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
     when: () =>
       !ctx.engine.canvas3d
         ? { message: 'No view is attached', code: 'struct.view.none' }
-        : ctx.config.export.queue === 'refuse' && exportRuns(ctx).length
+        : ctx.config.export.queue === 'refuse' && active > 0
           ? busy
           : true,
     check: (args) => {
@@ -180,8 +183,9 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
       const plan = resolvePlan(args, planEnv(ctx));
       if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
       const label = `Image ${plan.width} × ${plan.height}`;
-      const { renderImage } = await import('./render.js');
+      if (!options.quiet) active++;
       try {
+        const { renderImage } = await import('./render.js');
         const r = await renderImage(
           args,
           plan,
@@ -208,7 +212,11 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
           message: `${r.width} × ${r.height}${r.tiles > 1 ? `, ${r.tiles} tiles` : ''}`,
         };
       } finally {
-        model.setQueue({ waiting: model.queue.value.waiting });
+        // a quiet run never set `running`: a person's export running beside it keeps its own (the busy overlay)
+        if (!options.quiet) {
+          active--;
+          model.setQueue({ waiting: model.queue.value.waiting });
+        }
       }
     },
   };

@@ -370,6 +370,55 @@ describe('the queue', () => {
     }
   });
 
+  it('`refuse`: a quiet run in flight (a preview) never makes a person’s export busy: it waits its turn', async () => {
+    const q = await sceneTestPlugin({ config: { export: { queue: 'refuse' } } });
+    const gates: (() => void)[] = [];
+    try {
+      let release!: () => void;
+      const hold = new Promise<void>((r) => (release = r));
+      gates.push(release);
+      await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass({ hold })).host);
+      const args = { size: { width: 64, height: 48 }, format: 'rgba' } as const;
+      const preview = q.plugin.commands.run('export.image', args, { quiet: true });
+      for (let i = 0; i < 100 && !q.plugin.commands.runs.value.some((r) => r.status === 'running'); i++)
+        await new Promise((r) => setTimeout(r, 5));
+      // the person's Download while the preview renders
+      const person = q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
+      release();
+      expect((await preview).ok).toBe(true);
+      expect(await person).toMatchObject({ ok: true });
+      // a person's in flight still makes another person's busy
+      const both = [
+        q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' }),
+        q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' }),
+      ];
+      expect((await Promise.all(both)).filter((o) => !o.ok)).toHaveLength(1);
+    } finally {
+      for (const g of gates) g();
+      await q.dispose();
+    }
+  });
+
+  it('a quiet run never ends the `running` export it did not start (the busy overlay stays)', async () => {
+    const q = await sceneTestPlugin();
+    try {
+      await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
+      // a person's export holding the app, as its tiles report
+      const running = { label: 'Image 7680 × 4320', done: 3, of: 9, unit: 'tiles' } as const;
+      q.models.export.setQueue({ running, waiting: [] });
+      const r = await q.plugin.commands.run(
+        'export.image',
+        { size: { width: 64, height: 48 }, format: 'rgba' },
+        { quiet: true },
+      );
+      expect(r.ok).toBe(true);
+      expect(q.models.export.queue.value.running).toEqual(running);
+      q.models.export.setQueue({ waiting: [] });
+    } finally {
+      await q.dispose();
+    }
+  });
+
   it('`refuse`: two dispatches at once never both run', async () => {
     const q = await sceneTestPlugin({ config: { export: { queue: 'refuse' } } });
     try {
