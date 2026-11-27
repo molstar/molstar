@@ -194,17 +194,24 @@ scene other rows (TODO).
   messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
   cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
   tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
-  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay: Busy, below.
+  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
+  (`taskLead`: its own when it reports one, else the part with the largest total: a load's download, not the parse): the
+  bar, and words beside the label: "1.2 of 3.4 MB" (kB under a megabyte) for bytes (a determinate part whose engine line
+  starts "Downloading", the data source's own), else the share ("42 %"); a part with no total says its line
+  ("Downloading 1.20 MB": a compressed body's length is unknown, so only its bytes so far are, in the engine task's
+  `message`); one that says nothing is a spinner. Why: the engine's download is a part of the load, and its root reports
+  no total (the pill had no bar). The busy overlay: Busy, below.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
   status line's pill, past that line's shorter wait; on the overlay it leaves the pill (`StatusTask.overlay`). Its label
-  is the task's progress line ("Rendering 3 of 8 tiles"), else its title; its progress and Cancel the task's. Why the
-  wait: the overlay is modal, a flash of it reads as a fault; 1 s is past the status line's task wait
-  (`config.reporting.tasks.showAfterMs`, 500), so the pill comes first. **Every other task is the pill's**: a load never
-  holds the app (its progress and Cancel the pill's; nothing dims or is inert). Scene opening after a load (Home)
-  replaces Home in place at once: the shell gives a swap no fade (ui shell §3.8), as a fade from transparent stayed
-  part-way while the load's first draw held the frames, the panels read as dimmed for a second or more.
+  is the task's progress line ("Rendering 3 of 8 tiles"), else its title, then the lead's words (`taskLead`: "· 1.0 of
+  4.0 MB"); its progress and Cancel the task's. Why the wait: the overlay is modal, a flash of it reads as a fault; 1 s
+  is past the status line's task wait (`config.reporting.tasks.showAfterMs`, 500), so the pill comes first. **Every
+  other task is the pill's**: a load never holds the app (its progress and Cancel the pill's; nothing dims or is inert).
+  Scene opening after a load (Home) replaces Home in place at once: the shell gives a swap no fade (ui shell §3.8), as a
+  fade from transparent stayed part-way while the load's first draw held the frames, the panels read as dimmed for a
+  second or more.
 - **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
   pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
   structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message
@@ -954,10 +961,10 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   person's `view.legends` (the command menu's View group, the canvas menu's Hide legends) is kept over it in the
   settings' `layout.legends`; the views given no spec (the Scene menu's Show legend) read the viewer's default through
   `setLegendsDefault` (per plugin, undone with the viewer). Show legend (Scene's "…", Show on canvas) turns the corner
-  on with its own legend: its row is checked only while that legend is on the canvas. A legend folds to its title (the ui Legend's
-  own: its title a button, a chevron after it, right folded and down open: a folded legend never reads as an empty
-  card), the fold kept per theme for the plugin's life (`legendFold`, shared with the theme help; never saved), so a
-  theme applied again stays folded. The list is compared by value: the engine's data changing without the colors draws
+  on with its own legend: its row is checked only while that legend is on the canvas. A legend folds to its title (the
+  ui Legend's own: its title a button, a chevron after it, right folded and down open: a folded legend never reads as an
+  empty card), the fold kept per theme for the plugin's life (`legendFold`, shared with the theme help; never saved), so
+  a theme applied again stays folded. The list is compared by value: the engine's data changing without the colors draws
   nothing again. Only a legend's title there takes the pointer. A representation whose legend is hidden
   (`representation.set-legend`: Scene's Show legend, its full form's Hide on canvas) adds nothing to the corner.
 
@@ -1243,10 +1250,13 @@ allows either; at creation the first load draws with no attach after it). `creat
 makes the graphics context on the first of the default backends (its own asset manager reads only the graphics layer's
 files; every location a person or a file names goes through the plugin's assets port and its read policy), then
 `Canvas3D`; it resizes with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the
-current ratio, made again at each change). A create that fails half way disposes what it made (the context, the canvas)
-before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the listener, disposes `Canvas3D`
-and the context and removes the canvas. Why in the viewer: it is the page's, and `@molstar/graphics` is the viewer's
-only for it (Names).
+current ratio, made again at each change). **A resize is sized and drawn in the observer's callback** (`handleResize`,
+then a `tick`: the callback runs after layout and before paint), and a size the canvas has (the container's, the ratio,
+the pixel scale) sets nothing: sizing a canvas clears it, so a draw a frame later (`requestResize`) showed a blank frame
+at each step of a drag, the panels' blink. The sequence band's canvas (Seq*'s surface) does the same on its own. A
+create that fails half way disposes what it made (the context, the canvas) before it rejects; `dispose` (the plugin's
+detach) disconnects the observer, removes the listener, disposes `Canvas3D` and the context and removes the canvas. Why
+in the viewer: it is the page's, and `@molstar/graphics` is the viewer's only for it (Names).
 
 ## Themes
 
