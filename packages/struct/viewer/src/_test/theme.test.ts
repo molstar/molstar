@@ -53,6 +53,24 @@ describe('UI themes', () => {
     await n.close();
   });
 
+  it('the theme’s light or dark is the plugin’s `uiTheme` (what the background behavior follows); blue and contrast are dark', async () => {
+    const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'light' });
+    try {
+      expect(plugin.models.settings.uiTheme.value).toBe('light');
+      for (const [t, kind] of [
+        ['dark', 'dark'],
+        ['blue', 'dark'],
+        ['contrast', 'dark'],
+        ['light', 'light'],
+      ] as const) {
+        await plugin.commands.run('settings.set', { area: 'layout', values: { theme: t } });
+        expect(plugin.models.settings.uiTheme.value, t).toBe(kind);
+      }
+    } finally {
+      await m.close();
+    }
+  });
+
   it('a dark UI leaves the canvas unchanged: its color and the chrome on it follow the canvas, not the theme', async () => {
     const m = await mountViewer(plugin);
     try {

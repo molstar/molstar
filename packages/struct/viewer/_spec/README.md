@@ -671,7 +671,10 @@ only for it (Names).
 
 - **The UI theme** (F-THEME-1): `auto`, `light`, `dark`, `blue`, `contrast` (`@molstar/ui`'s tokens) on the root's
   `data-msui-theme`; the spec's until the person picks one (the rail's Theme menu, `view.next-theme`), then kept in the
-  `layout` store (`theme`). The canvas is not themed: its chrome follows its own color (F-SHELL-14).
+  `layout` store (`theme`). Its light or dark (blue and contrast dark, auto the platform's) is the plugin's
+  `models.settings.uiTheme`: the canvas's background follows it where the host turns on
+  `look.behavior.background-follows-ui` (the app does), never over one the person set; the chrome over the canvas
+  follows the canvas's own color (F-SHELL-14).
 - **Isolation** (F-THEME-2): the viewer's CSS (`ViewerCss`) is in `@molstar/ui`'s cascade layers (`msui.components`),
   every rule under `[data-struct-viewer]`; registered with the UI's styles and adopted by the document or shadow root
   the viewer is connected in, when it is (a hidden `struct-viewer-styles` element), never as a `<style>` in the host's

@@ -38,6 +38,11 @@ export class CanvasModel {
     return v;
   }
 
+  /** The look a view starts with (`config.canvas.lookDefaults`): what a person's change differs from. */
+  defaults(): CanvasLook {
+    return this.initial();
+  }
+
   /** The look of view `id` (default the main one): `StructView.canvas`. */
   look(id?: string): ReadonlyState<CanvasLook> {
     return this.of(id).look.asReadonly;

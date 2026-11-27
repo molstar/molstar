@@ -28,6 +28,8 @@ describe('the app', () => {
     expect(appPluginSpec().features.map((f) => f.id)).toContain('snapshots');
     // the app's read policy: any public host for every origin (plugin › Security › Defaults)
     expect(appPluginSpec().config).toMatchObject({ security: { host: 'app' } });
+    // the canvas's background follows the UI theme (viewer › Themes)
+    expect(appPluginSpec().overrides).toMatchObject({ 'look.behavior.background-follows-ui': { enabled: true } });
     expect(appPorts()).toMatchObject({ persistKey: 'struct-viewer' });
     expect(appViewerSpec(readUrlOptions('')).layout?.mode).toBe('auto');
     expect(appViewerSpec(readUrlOptions('?embedded=1')).layout?.mode).toBe('embedded');

@@ -246,6 +246,29 @@ describe('the shown background: a view effect over the look', () => {
   });
 });
 
+describe('the background follows the theme unless the person set one (plugin › Canvas › The shown background)', () => {
+  it('a background set in the look shows in either theme; set back to the default, the theme’s shows again', async () => {
+    const id = 'look.behavior.background-follows-ui';
+    await p.plugin.behaviors.setEnabled(id, true);
+    p.models.settings.setUiTheme('dark');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0x000000);
+    const standard = p.models.canvas.defaults().background.color;
+    await p.run('canvas.set', { look: { background: { color: 0x336699 } } });
+    await p.settle();
+    // the person's: the look's own shows
+    expect(p.models.canvas.shownBackground().value).toBeUndefined();
+    p.models.settings.setUiTheme('light');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBeUndefined();
+    await p.run('canvas.set', { look: { background: { color: standard } } });
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0xffffff);
+    await p.plugin.behaviors.setEnabled(id, false);
+    await p.settle();
+  });
+});
+
 describe('stereo and the settings areas', () => {
   it("stereo is the device's: a device setting the view takes, not in the look", async () => {
     const standIn = standInCanvasHost();

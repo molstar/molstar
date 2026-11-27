@@ -1986,8 +1986,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   restores its look through the model. Without the canvas feature nothing of the canvas is saved.
 - **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
-  `light` (white) or `dark` (black) by `models.settings.uiTheme`; switched off, the look's shows again. An image is
-  always of the look's background.
+  `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless the look's background differs from the
+  defaults' (the person set one: the look's shows); switched off, the look's shows again. An image is always of the
+  look's background.
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
   and on each change: pixel scale, resolution mode, pick scale and transparency (the canvas context), multi-sampling

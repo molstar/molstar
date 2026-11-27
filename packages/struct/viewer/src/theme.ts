@@ -6,8 +6,9 @@
 
 // The UI's theme (F-THEME-1) and the viewer's styles (F-THEME-2; viewer › Themes). The theme is `@molstar/ui`'s tokens
 // on the viewer's root (`data-msui-theme`), the spec's until the person picks one, then kept in the plugin's `layout`
-// store (`settings.set`, never in a session). The canvas is not themed: the chrome over it follows the canvas's own
-// color (F-SHELL-14). The viewer's own styles are in `@molstar/ui`'s cascade layers and scoped to its root, so a host's
+// store (`settings.set`, never in a session). Its light or dark is the plugin's `uiTheme`: the canvas's background
+// follows it where the host turns on `look.behavior.background-follows-ui` (the app does), never over a background the
+// person set; the chrome over the canvas follows the canvas's own color (F-SHELL-14). The viewer's own styles are in `@molstar/ui`'s cascade layers and scoped to its root, so a host's
 // unlayered styles win and another Mol* UI on the page is untouched.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
@@ -28,6 +29,14 @@ const isTheme = (v: unknown): v is UiTheme => typeof v === 'string' && (UiThemes
 export function themeState(plugin: StructPlugin, fallback: UiTheme = 'auto'): ReadonlyState<UiTheme> {
   const layout = plugin.models.settings.group('layout');
   return derive(layout, (v) => (isTheme(v.theme) ? v.theme : fallback));
+}
+
+/**
+ * Light or dark: what the plugin's `models.settings.uiTheme` takes (the background behavior follows it, viewer › Themes).
+ * Blue and contrast are dark; auto is the platform's (`prefers-color-scheme`).
+ */
+export function themeKind(theme: UiTheme, platformDark: boolean): 'light' | 'dark' {
+  return theme === 'light' ? 'light' : theme === 'auto' ? (platformDark ? 'dark' : 'light') : 'dark';
 }
 
 /** Keeps the person's theme (a command, so a host's picker does the same). */
