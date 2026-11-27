@@ -125,6 +125,10 @@ plugin's to add.
   tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
   (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay (F-SHELL-12): the export's tiles,
   its Cancel the running root task's, following the task list.
+- **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
+  pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
+  structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message
+  replaces. None without the prompt's model (headless and embedded refuse per read).
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. The
@@ -679,6 +683,74 @@ device when they change elsewhere (an undo), never mid-edit (EC-42). Every v5 ca
 engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
 Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
 
+## Snapshots
+
+`views/snapshots/`: the Snapshots tab (`core.tab.snapshots`, `fill`), a chunk (`snapshots-tab.ts`); its model is
+DOM-free (`snapshots-model.ts`, tested in Node). Every action is a `snapshot.*` command as the person's; the list's
+edits are saved, never undone (plugin › Session › Snapshots).
+
+- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied, so its editor shows),
+  what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include` until the
+  person picks), Play (from two steps; none with none: EC-180), the Story card, the list's view (an icon-only
+  `Segmented`, compact or expanded). The view and what Add includes are kept per viewer in the `layout` store
+  (`snapshots.view`, `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only
+  (`snapshot.clear`).
+- **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line with the grip
+  in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), the grip where it has
+  none (the names on one column). Click or Enter applies (`snapshot.apply`); Retake and "…" on hover ("…": Retake, Move
+  up, Move down greyed at the ends with why, Remove); drag (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves
+  (`snapshot.move`), the focus kept on the row. The view switches in place: no row is made again.
+- **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
+  (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
+- **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
+- **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
+  its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
+  `.molsx`, `.molsj`: `session.open { file }`), each with its story; Share a link: `session.upload` (greyed with its
+  `when`: no state server, not https, nothing loaded), then the page with `?snapshot-url=` (the app opens it first),
+  copied where the page has a clipboard and shown under the toolbar (Copy, Close). While one runs, More is greyed with
+  what runs.
+- **Editor** (the current step's, under the list at a fixed height, its header the step and "n of N"): Name
+  (`snapshot.rename`), Key (`snapshot.set-key`: the `#key` and `apply-snapshot=` links to it renamed in every
+  description in the same edit), Show for in seconds (`snapshot.set-duration`; the list's delay is `null`), Description
+  in Markdown (`snapshot.set-description`) and its Preview, whose links are drawn and run nothing (no click, no
+  highlight). The key is checked as it is typed (EC-181: empty, not a key, another step's), said at the field, never
+  set; the form follows the step unless a refused key is being typed.
+
+## Story
+
+`views/story/`: the Story card (`core.card.story`, a persistent `fill` card in the panel's place), a chunk
+(`story-card-view.tsx` loads `story-card.tsx`). Opened by `view.open`, the Snapshots toolbar, and on its own after a
+load that brought a story (EC-58, `openStoryOnLoad`: the step list at the load's `loaded` differs from the list when the
+first load in flight started, so an edit or an undo before it never counts, and two steps or one with a description).
+
+- **Its header is the current step's title** (the part's `heading`: one title, never "Story" over it); "Story" with no
+  step, or when the description's first heading repeats the title (`headingRepeatsTitle`): the heading stays.
+- **The body** is ui's `StepCard` (`bare`, `title: false`) over a stepper on `plugin.models.snapshots` (every move a
+  command): its step row the playback bar (`StoryPlaybackBar`, `inline`) while `viewerSpec.playback.place` puts it in
+  the card (`auto`, `card`; then the stage's corner has none), none for `stage` and `off`; the description with the
+  Markdown host, images at most `viewerSpec.markdown.maxImageHeight` (320); its footer the narration's bar
+  (`plugin.models.audio`: play or pause, the time, stop, close) while a link opened audio. Closing the card closes the
+  narration (`audio.close`).
+- **Empty** (EC-180): "There is no story. Add snapshots to tell one." with a way to the Snapshots tab.
+
+## Markdown
+
+`markdown.ts` (`@molstar/struct-viewer/markdown`, a subpath: only lazy views use it, so the start carries none):
+`createMarkdownHost(plugin, { inert? })`, the host every description is shown with (the Story card, the editor's
+preview; a custom UI's). Each link read by the plugin's `readLink` against its commands and
+`config.security.linkCommands` (plugin › Markdown):
+
+- **A command link** runs its events' commands in order as `link` (`enter`, `leave`, `click`; a failure stops the rest);
+  one with no click is `hoverOnly` (a tap shows its highlight: ui markdown §3). Focus and blur are enter and leave
+  (ui's).
+- **`#key`** applies its step (`snapshot.apply`, as `link`); one to no step is inert: muted, "No snapshot "key"".
+- **Blocked and unknown links** are muted text with the reason (not safe for links; not a link this viewer runs).
+  **`https:`** is the renderer's own (a new tab).
+- **`inert`** (a preview): command and step links drawn, nothing run.
+- **Inline renderers** (an image whose `src` is a link): `color-swatch` (a tile of the text's size, a hairline edge),
+  `color-palette-colors` (a bar, `-discrete` in steps); a color is a hex or a name, never an expression. Another engine
+  renderer is its alt text (EC-365). Refs that resolve to nothing (EC-362) are not yet marked inert.
+
 ## Export
 
 `views/export/`: the Export tab (`core.tab.export`, the rail's Export after Snapshots, the panels' width), opened by
@@ -918,7 +990,8 @@ had passed.
 
 `apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `DefaultStructPluginSpec()`; `appPorts`:
 `domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec, embedded by `?embedded=1`
-only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?pdb=` ids),
+only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?snapshot-url=`,
+a saved state opened first with `session.open { url }`: the Snapshots tab's share link, v5's; then `?pdb=` ids),
 `index.ts` the page (`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest:
 `build/struct-viewer.js`, one ES module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page
 imports it and calls `composeApp(element, search)`; its smoke page `smoke/browser/struct/`,

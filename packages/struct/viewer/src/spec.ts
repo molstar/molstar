@@ -63,6 +63,10 @@ export interface CardPart extends PartBase {
   readonly persistent?: boolean;
   /** Its own width (px): at least the panel's, at most half the viewer. */
   readonly widthPx?: number;
+  /** Its content takes the body's height and scrolls its own parts. */
+  readonly fill?: boolean;
+  /** Its header when it differs from its label: a view (the Story card's current step). */
+  readonly heading?: (viewer: StructViewer) => Child;
 }
 
 /** A plot beside the structure (F-SHELL-17): in the panel's place, or floating over the canvas. */
@@ -177,8 +181,10 @@ export interface StructViewerSpec {
   readonly menu?: StructViewerMenuSpec;
   /** The Selection panel (viewer › Selection): names in the summary, one section open, Superpose's reference. */
   readonly selection?: SelectionPanelOptions;
-  /** How long every Restore stays (ms, 8,000): a cleared selection's in the bar. */
+  /** How long every Restore stays (ms, 8,000): a cleared selection's in the bar, a removed snapshot's. */
   readonly restoreMs?: number;
+  /** The descriptions' Markdown (viewer › Markdown): an image's height at most (px, 320; a click shows it whole). */
+  readonly markdown?: { readonly maxImageHeight?: number };
   /** The legends of the themes in use over the canvas (viewer › Looks › Legends): shown (default), and how many. */
   readonly legends?: StructViewerLegendsSpec;
   /**
@@ -238,6 +244,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },
     selection: { summary: { namedStructures: 3 }, oneOpen: true, superposeReference: 'first' },
     restoreMs: 8000,
+    markdown: { maxImageHeight: 320 },
     settings: { behaviorsFirst: ['focus.behavior.surroundings'] },
     legends: { show: true, max: 3 },
     hoverLabel: 'bottom-right',

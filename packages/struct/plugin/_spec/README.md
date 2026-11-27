@@ -2564,7 +2564,8 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   (`steps`, `current`, `playing`, `transitionPlaying`, `lastRemoved`; the current step's transition read only for a
   playback bar: `transitionTime`, `transitionDuration`, `transitionFrameMs` in ms, 0 without one, `transitionLoop`)
   reads it again after each engine update (`followEngineList`) and after each of its commands; an entry without a key
-  gets `step-<n>`.
+  gets `step-<n>`. A step's picture is read on demand (`image(key)`: its asset's file, none without one), never kept in
+  a step's row.
 - **A step** keeps its key, title, Markdown description, duration, picture, the levels it includes
   (`config.snapshot.include` on Add) and its content: a patch over the session's `data` level, or a full state past
   `config.session.fullRatio` of the base (`config.session.stepForm`); the rest of the engine's snapshot in its `engine`

@@ -9,8 +9,26 @@ import { decodeHtmlEntities } from '@molstar/core/util/html-entities';
 import { bind, getScope, onCleanup } from '../../dom/index.js';
 import { classes } from './_generated/markdown.module.css.js';
 
-/** What a host's link does, per event: a click, and the pointer entering and leaving it (a highlight). */
+/**
+ * What a host's link does, per event (markdown §3): a click (Enter, a tap), and the pointer or the focus entering and
+ * leaving it (a highlight).
+ */
 export type MarkdownLinkEvent = 'click' | 'enter' | 'leave';
+
+/**
+ * A host's handler for one of its links. `hoverOnly`: it does nothing on a click (a highlight), so a tap on touch shows
+ * its `enter` until the next press elsewhere (`leave`).
+ */
+export type MarkdownLinkHandler = ((event: MarkdownLinkEvent) => void) & { readonly hoverOnly?: boolean };
+
+/**
+ * A link that runs nothing here, drawn muted with its reason in its tooltip (markdown §3): `inert` (it names nothing
+ * in this document: a step that is not there) or `blocked` (refused: not safe for a link, unknown).
+ */
+export interface MarkdownLinkState {
+  readonly state: 'inert' | 'blocked';
+  readonly reason: string;
+}
 
 /**
  * What the page that shows the markdown adds to it (an application's markdown extensions), so the renderer itself
@@ -18,8 +36,11 @@ export type MarkdownLinkEvent = 'click' | 'enter' | 'leave';
  * color swatch), and media to show above the text (the audio player a command made).
  */
 export interface MarkdownHost {
-  /** The host's handler for a link, when it is one of its own (a command); otherwise the renderer's own handling. */
-  link?(href: string): ((event: MarkdownLinkEvent) => void) | undefined;
+  /**
+   * The host's handler for a link, when it is one of its own (a command); a link's state when it runs nothing here
+   * (muted, its reason in its tooltip); otherwise (undefined) the renderer's own handling.
+   */
+  link?(href: string): MarkdownLinkHandler | MarkdownLinkState | undefined;
   /**
    * An image: its URL (or a promise of one, for a file read from an archive), an element to show in its place (an
    * inline command), or undefined for the renderer's own handling of `src` (`MarkdownProps.remoteImages`). A URL the
@@ -45,6 +66,11 @@ export interface MarkdownProps {
    * (relative URLs) load; another's is shown as a link to it, under its alt text.
    */
   remoteImages?: boolean;
+  /**
+   * An image's height at most (px; none: the text's width only): a taller one is shown that high at its aspect, a
+   * click (or Enter) shows it whole and again bounded (markdown §4).
+   */
+  maxImageHeight?: number;
 }
 
 /**
@@ -58,7 +84,12 @@ export function Markdown(props: MarkdownProps): HTMLElement {
   const root = document.createElement('div');
   root.className = classes.markdown;
   root.dataset.size = props.size ?? 'sm';
-  const ctx: InlineContext = { onLink: props.onLink, host: props.host, remoteImages: !!props.remoteImages };
+  const ctx: InlineContext = {
+    onLink: props.onLink,
+    host: props.host,
+    remoteImages: !!props.remoteImages,
+    ...(props.maxImageHeight ? { maxImageHeight: props.maxImageHeight } : {}),
+  };
   const media = props.host?.media;
   if (media) {
     const slot = document.createElement('div');
@@ -128,6 +159,7 @@ interface InlineContext {
   onLink?: (href: string) => void;
   host?: MarkdownHost;
   remoteImages: boolean;
+  maxImageHeight?: number;
 }
 
 // GFM tables: a header row, a delimiter row (`|---|:-:|`: dashes per cell, at least one pipe, as many cells as the
@@ -228,28 +260,14 @@ function inline(parent: Node, text: string, ctx: InlineContext) {
   if (last < text.length) parent.appendChild(document.createTextNode(decodeHtmlEntities(text.slice(last))));
 }
 
-function link(href: string, text: string, ctx: InlineContext, button = false): HTMLAnchorElement {
+function link(href: string, text: string, ctx: InlineContext, button = false): HTMLElement {
+  const own = ctx.host?.link?.(href);
+  if (own && typeof own !== 'function') return mutedLink(text, own, ctx);
   const a = document.createElement('a');
   if (button) a.className = classes.button;
   inline(a, text, ctx);
-  const own = ctx.host?.link?.(href);
   if (own) {
-    a.href = '#';
-    a.addEventListener('click', (e) => {
-      e.preventDefault();
-      own('click');
-    });
-    let over = false;
-    a.addEventListener('pointerenter', () => {
-      over = true;
-      own('enter');
-    });
-    a.addEventListener('pointerleave', () => {
-      over = false;
-      own('leave');
-    });
-    // A link removed under the pointer (the next snapshot's description) gets no pointerleave: its highlight would stay.
-    if (getScope()) onCleanup(() => over && own('leave'));
+    hostLink(a, own);
     return a;
   }
   const web = /^https?:/i.test(href);
@@ -266,12 +284,76 @@ function link(href: string, text: string, ctx: InlineContext, button = false): H
   return a;
 }
 
+/**
+ * A host's link: a click (Enter on a link is one), the pointer's enter and leave, the focus's too (markdown §3); on
+ * touch a tap is the click only, and a link that only highlights shows its enter until the next press elsewhere.
+ */
+function hostLink(a: HTMLAnchorElement, own: MarkdownLinkHandler) {
+  a.href = '#';
+  let over = false;
+  let touch = false;
+  const enter = () => {
+    if (over) return;
+    over = true;
+    own('enter');
+  };
+  const leave = () => {
+    if (!over) return;
+    over = false;
+    own('leave');
+  };
+  a.addEventListener('pointerdown', (e) => {
+    touch = e.pointerType === 'touch';
+  });
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (touch && own.hoverOnly) {
+      touch = false;
+      enter();
+      // shown until the next press anywhere else
+      const doc = a.ownerDocument;
+      const away = (ev: Event) => {
+        if (a.contains(ev.target as Node)) return;
+        doc.removeEventListener('pointerdown', away, true);
+        leave();
+      };
+      doc.addEventListener('pointerdown', away, true);
+      return;
+    }
+    touch = false;
+    own('click');
+  });
+  a.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'touch') enter();
+  });
+  a.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'touch') leave();
+  });
+  a.addEventListener('focus', enter);
+  a.addEventListener('blur', leave);
+  // A link removed under the pointer (the next snapshot's description) gets no pointerleave: its highlight would stay.
+  if (getScope()) onCleanup(leave);
+}
+
+/** A link that runs nothing here: its text muted, focusable, its reason its tooltip and description. */
+function mutedLink(text: string, state: MarkdownLinkState, ctx: InlineContext): HTMLElement {
+  const el = document.createElement('span');
+  el.className = classes.muted;
+  el.dataset.linkState = state.state;
+  el.dataset.tip = state.reason;
+  el.tabIndex = 0;
+  el.setAttribute('aria-description', state.reason);
+  inline(el, text, ctx);
+  return el;
+}
+
 function image(src: string, alt: string, ctx: InlineContext): Node {
   const resolved = ctx.host?.image?.(src, alt);
   if (resolved instanceof Node) return resolved;
   if (resolved === undefined && !ctx.remoteImages && !isLocalImage(src)) return imageLink(src, alt);
   const img = document.createElement('img');
   img.alt = alt;
+  if (ctx.maxImageHeight) bound(img, ctx.maxImageHeight);
   if (typeof resolved === 'string') img.src = resolved;
   else if (resolved) {
     // An archive's file: shown once it is read; nothing when it cannot be.
@@ -286,6 +368,25 @@ function image(src: string, alt: string, ctx: InlineContext): Node {
     );
   } else img.src = src;
   return img;
+}
+
+/** An image at most `max` px high; a click or Enter shows it whole, and again bounded. */
+function bound(img: HTMLImageElement, max: number) {
+  img.style.setProperty('--md-image-max', `${max}px`);
+  img.dataset.bounded = '';
+  img.tabIndex = 0;
+  img.setAttribute('role', 'button');
+  img.setAttribute('aria-expanded', 'false');
+  const toggle = () => {
+    const whole = img.getAttribute('aria-expanded') !== 'true';
+    img.setAttribute('aria-expanded', String(whole));
+  };
+  img.addEventListener('click', toggle);
+  img.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    toggle();
+  });
 }
 
 /** A `data:` image, or one from the page's own origin (a relative URL): loaded without the host's opt-in. */

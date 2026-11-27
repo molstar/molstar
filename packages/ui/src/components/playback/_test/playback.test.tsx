@@ -151,6 +151,39 @@ describe('the step card', () => {
   });
 });
 
+describe("the step card's slots (playback §4)", () => {
+  it('a step row in place of its controls, a footer under the description, the title left to the frame', () => {
+    const s = new Stepper({ steps: steps(3) });
+    const m = mount(() => (
+      <StepCard
+        model={s}
+        title={false}
+        step={() => <span data-mine="bar">bar</span>}
+        footer={() => <span data-mine="audio">audio</span>}
+      />
+    ));
+    const section = m.container.querySelector('section')!;
+    expect(section.querySelector('[data-step-row] [data-mine="bar"]')).not.toBeNull();
+    expect(section.querySelector('[data-step-footer] [data-mine="audio"]')).not.toBeNull();
+    // the host's row replaces the card's controls
+    expect(m.button('Next')).toBeNull();
+    expect(section.lastElementChild?.hasAttribute('data-step-footer')).toBe(true);
+    // no title of its own: the heading of the description is the only "Step 1"
+    expect(m.container.textContent?.match(/Step 1/g)).toHaveLength(1);
+  });
+
+  it('with its title, the step row is under it; a heading that repeats it still drops it', () => {
+    const s = new Stepper({ steps: [{ title: 'Ligand', description: 'About it.' }, ...steps(1)] });
+    const m = mount(() => <StepCard model={s} step={() => <span data-mine="bar" />} />);
+    const section = m.container.querySelector('section')!;
+    expect(section.firstElementChild?.textContent).toBe('Ligand');
+    expect(section.children[1].hasAttribute('data-step-row')).toBe(true);
+    s.next();
+    flush();
+    expect(section.firstElementChild?.textContent).toBe('');
+  });
+});
+
 describe('the timeline row', () => {
   it('timed: scrubs once a frame, says the time, plays', () => {
     const t = new Timeline({ duration: 4, fps: 10 });

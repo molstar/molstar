@@ -167,6 +167,12 @@ export class SnapshotsModel {
     };
   }
 
+  /** A step's picture (its image asset's file: a session's or a story's), none without one. */
+  image(key: string): Blob | undefined {
+    const e = this.#manager.state.entries.find((x) => x.key === key);
+    return e?.image ? this.engine.managers.asset.get(e.image)?.file : undefined;
+  }
+
   entry(key: string): Entry {
     const e = this.#manager.state.entries.find((x) => x.key === key);
     if (!e) throw codedError('struct.snapshot.not-found', `No step "${key}"`, undefined, undefined, { key });

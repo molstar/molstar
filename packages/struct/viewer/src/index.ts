@@ -47,6 +47,14 @@ export { statusBridge } from './status.js';
 export { nextTheme, setTheme, themeState, ViewerCss, ViewerRoot } from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
 export { DefaultParts } from './views.js';
+export { loadSnapshotsPanel } from './views/snapshots/snapshots-tab.js';
+export {
+  loadStoryCard,
+  openStoryOnLoad,
+  StoryCardId,
+  storyHeading,
+  tellsAStory,
+} from './views/story/story-card-view.js';
 export {
   CommandMenuModel,
   DefaultMenuPlaces,

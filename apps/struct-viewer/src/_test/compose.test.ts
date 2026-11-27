@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
 import { appPluginSpec, appPorts, appViewerSpec, composeApp } from '../compose.js';
-import { readUrlOptions } from '../url.js';
+import { readUrlOptions, runUrlLoads } from '../url.js';
 
 // The app's composition (viewer › The app; F-URL-1): the default plugin and viewer specs, the page's ports with
 // the app's persistence key, `?pdb=` loaded after ready as origin `url`; created headless (jsdom), the tests' ports.
@@ -22,6 +22,24 @@ describe('the app', () => {
     });
     expect(readUrlOptions('?embedded=1').embedded).toBe(true);
     expect(readUrlOptions('').pdb).toEqual([]);
+  });
+
+  it('reads ?snapshot-url= (a share link) and opens it first, as origin url', async () => {
+    const url = 'https://state.test/get/abc';
+    expect(readUrlOptions(`?snapshot-url=${encodeURIComponent(url)}&pdb=1cbs`).snapshotUrl).toBe(url);
+    expect(readUrlOptions('?pdb=1cbs').snapshotUrl).toBeUndefined();
+    const calls: unknown[][] = [];
+    const plugin = {
+      commands: { run: async (...a: unknown[]) => void calls.push(['run', ...a]) },
+      api: { data: { loadEntry: async (...a: unknown[]) => void calls.push(['loadEntry', ...a]) } },
+    };
+    expect(
+      await runUrlLoads(plugin as never, readUrlOptions(`?snapshot-url=${encodeURIComponent(url)}&pdb=1cbs`)),
+    ).toBe(true);
+    expect(calls).toEqual([
+      ['run', 'session.open', { url }, { origin: 'url' }],
+      ['loadEntry', { source: 'pdb', ids: ['1cbs'] }, { origin: 'url' }],
+    ]);
   });
 
   it('composes the default plugin, the page ports and the default viewer; embedded by the URL only', () => {

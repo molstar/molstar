@@ -59,7 +59,11 @@ story's scenes, a structure's models, a spin) is the app's.
   other) keeps its place and the title goes (its place kept empty). Why: the heading is the author's words in their own
   type; one of the two is enough; `bare` inside a surface: in a view's body it pads a block's inset (`--msui-inner`),
   not a card's, so its text starts on the view's text column and its last button ends where the header's ✕ does (styles
-  §8.3).
+  §8.3). **Its slots**: `step`, the host's row in place of the controls under the title (a playback bar, `inline`), at
+  the card's inset; `footer`, the host's row under the description (an audio bar), a hairline above it, never in the
+  text; `title: false` leaves the title to the frame around it (a shell card's header says the step) and the heading
+  rule then is the frame's. `maxImageHeight` bounds the description's images (Markdown §4). Why slots: a story card
+  holds the app's bar and player, and the card keeps its order (title, step row, text, footer) for every host.
 - **`TimelineRow`**: timed and counted: where it is ("0.4 / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2 s
   of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
   (counted: more than one frame). The scrubber offers its value to a frame state that seeks once a frame (dom §3; never

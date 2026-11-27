@@ -28,12 +28,12 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructViewContext } from '../../spec.js';
 import { ViewerRoot } from '../../theme.js';
+import { browserPorts } from './browser-ports.js';
 import {
   type CropBox,
   cameraFacts,
   ExportFilesModel,
   ExportImageModel,
-  type ExportPorts,
   type ImageFormat,
   pngDataUrl,
 } from './export-model.js';
@@ -119,31 +119,6 @@ defineStyles(
   }
 }`,
 );
-
-/** The page's ports: a download, the clipboard (where it takes images). */
-export function browserPorts(): ExportPorts {
-  const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-  const ClipItem = (globalThis as { ClipboardItem?: typeof ClipboardItem }).ClipboardItem;
-  return {
-    save(file) {
-      const url = URL.createObjectURL(
-        new Blob([file.bytes as BlobPart], { type: file.type ?? 'application/octet-stream' }),
-      );
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    },
-    ...(clip && ClipItem
-      ? {
-          // the item made now, in the gesture; its data a promise (Safari)
-          copyImage: (png: Promise<Blob>) => clip.write([new ClipItem({ 'image/png': png })]),
-        }
-      : {}),
-    ...(clip ? { copyText: (text: string) => clip.writeText(text) } : {}),
-  };
-}
 
 /** The formats this page encodes: PNG and JPEG everywhere, WebP where the browser writes it (Safari before 14 did not). */
 export function imageFormats(doc: Document | undefined = globalThis.document): ImageFormat[] {
