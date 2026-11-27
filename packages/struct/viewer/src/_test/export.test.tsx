@@ -7,6 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { flush } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
 import type { StructCommand, StructExtension, StructFile, StructPlugin } from '@molstar/struct-plugin';
@@ -662,11 +663,22 @@ describe('Geometry with an exporter composed: a labelled Format select (ui style
         title: 'Export geometry',
         category: 'Export',
         effect: 'output',
-        params: () => ({}),
-        run: async () => ({ data: { name: 'x.glb', bytes: new Uint8Array(), type: 'model/gltf-binary' } }),
+        params: () => ({
+          format: PD.Select('glb', [
+            ['glb', 'glTF'],
+            ['stl', 'STL'],
+            ['obj', 'OBJ'],
+            ['usdz', 'USDZ'],
+          ]),
+        }),
+        run: async (args: object) => {
+          runs.push(args);
+          return { data: { name: 'x.stl', bytes: new Uint8Array(), type: 'model/stl' } };
+        },
       } as StructCommand<object, StructFile>,
     ],
   };
+  const runs: object[] = [];
   let other: StructPlugin;
   let mounted: Awaited<ReturnType<typeof mountViewer>>;
   beforeAll(async () => {
@@ -697,5 +709,13 @@ describe('Geometry with an exporter composed: a labelled Format select (ui style
     [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === 'STL')!.click();
     flush();
     expect(field.textContent).toContain('STL');
+    // Export runs the extension's command with the format picked
+    const exportButton = [...section.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Export',
+    )!;
+    exportButton.click();
+    await other.settle();
+    await microtasks();
+    expect(runs).toEqual([expect.objectContaining({ format: 'stl' })]);
   });
 });

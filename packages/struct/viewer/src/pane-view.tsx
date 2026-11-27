@@ -9,7 +9,7 @@
 // The stage panes' chrome (viewer › Layout › Stage panes), a chunk loaded at the first pane's open: the title bar's
 // Pop out or Dock and Back to the panel, and the body (the open panes' names from two on, then the part's own view).
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { FormGroup } from '@molstar/ui/components/params/params-form';
@@ -86,7 +86,9 @@ export function paneBody(host: PaneChromeHost, p: StagePanePart): ViewRenderer<S
                   <Choice
                     label="Plot"
                     options={options.map((o) => [o.value, o.label] as const)}
-                    value={new State<string | undefined>(p.id)}
+                    // read-only: this body's own pane while it is open; a pick runs `view.open`, whose body shows
+                    // the other pane (never a local value that could say a pane is shown when the run failed)
+                    value={derive(host.open, (ids) => (ids.includes(p.id) ? p.id : undefined))}
                     onChange={open}
                   />
                 </FormGroup>
