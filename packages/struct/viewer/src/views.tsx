@@ -23,6 +23,7 @@ import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
 import { HomeView } from './views/home/home-view.js';
 import { ExportView } from './views/export/export-view.js';
+import { HelpView } from './views/help/help-tab.js';
 import { SettingsView } from './views/settings/settings-tab.js';
 import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
@@ -139,7 +140,9 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Help',
       icon: 'circle-help',
       dock: 'foot',
-      view: standIn('Help.'),
+      // a fill view: its search stays over the scroll (viewer › Help)
+      fill: true,
+      view: HelpView,
     },
     // cards, in the panel's place
     {

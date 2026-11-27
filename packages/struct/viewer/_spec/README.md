@@ -16,6 +16,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `views/scene/`     | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                           |
 | `views/menu/`      | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                  |
 | `views/selection/` | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection) |
+| `views/help/`      | Help: `help-model.ts`, `help-view.tsx`, the chunk's `help-tab.ts` (Help)                                                           |
 | `stage.tsx`        | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                |
 | `status.ts`        | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                         |
 | `playback.tsx`     | the playback bar's host pieces (Stage › Playback)                                                                                  |
@@ -689,6 +690,34 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
   search, a reload of the list; a press while it clears does nothing); without a store that keeps
   (`models.settings.keeps`), "This viewer keeps nothing between visits".
+
+## Help
+
+`views/help/`: the Help foot tab (`core.tab.help`, `fill`), a chunk (`help-tab.ts`) loaded at its first open; its model
+is DOM-free (`help-model.ts`, tested in Node). `help.show` (the `viewer` extension's, `?` from the plugin's defaults)
+opens it. The body is `@molstar/ui`'s `HelpView` (ui commands §6.6) over a `KeysModel` on the plugin's command manager;
+its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays while the keys scroll).
+
+- **Basics** (`HelpBasics`): load, select, focus, commands, undo; each a sentence, the keys of its commands as the
+  keymap has them now (a remap shows), and a button that runs its command as the person's (`view.open` Home,
+  `selection.set-mode`, `view.open-commands`, `history.undo`).
+- **The keys** by area (a command's category) and scope (the plugin's keymap's: a default's scope too, so the canvas's
+  keys are told apart, "on the canvas"), several keys per command with "or" between, conflicts first, naming the one
+  that runs (plugin › Keys › Conflicts: the table's over a command's own over a default, then the order).
+- **Change keys** (`pluginKeyEdits`): Change, Add (one more key), Clear, Reset, Give a key to…, Reset all; each one
+  `behavior.update` of `core.behavior.keys`'s table as the person's (`remapUpdate`; Reset the entry as `undefined`, so
+  the host's or the command's own shows again), so a remap is kept like any preference and the keymap follows. What a
+  change said goes to the status line too. Without the keys feature (the minimal spec) the edits are ui's keymap's
+  person layer, for the visit.
+- **The canvas's bindings, read and never written here**: the camera's gestures from the engine's trackball bindings
+  (`cameraBindings`: v5's "Moving in 3D"); what a click does by mode (`clickTable`, Interact and Select) from the active
+  gesture behaviors' `explain` (plugin › Behaviors: `BehaviorInfo.explain`), never from the bindings' table alone: a
+  host's replacement shows its own lines, a host's own gesture behavior its lines beside them, a tool's claim too; in
+  one behavior the canvas's line over every surface's and a mode's over none (the bindings' order). None is remappable
+  here: a click is a host's (the bindings' params), a camera gesture the engine's.
+- **The search** (`keys.query`): one rule (ui's `searchTakes`, a form's search) over the keys (title, aliases, area,
+  keys as shown), the Basics (title, sentence, words, keys), the tables and the camera's bindings; nothing taken: "No
+  key or command matches." with Clear the search.
 
 ## Ports
 
