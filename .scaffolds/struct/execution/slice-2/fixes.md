@@ -4,6 +4,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **No way to clear the focus from the canvas** (the author, 2026-11-27, with Prism's toolbar button: "should we add 'clear focus' to the toolbar. currently it's very hard to figure how how to remove the focus visuals when you click on something"). Kind: missing feature (Prism has it). Owner: CLEAR-FOCUS: a toolbar button shown only while something is focused (Prism's icon, "Clear focus" with its key in the tooltip), `focus.clear`; Esc clears the focus when no tool or overlay is open (after them in Esc's order); a click on empty canvas unchanged (INTERACT's: Interact resets the camera, Select clears the selection).
+
 - **The band's track words and space** (the orchestrator's look, 2026-11-27, `Viewer/Sequence/Band`): its track is named "letters" (a raw id); an empty row under the strip. Owner: FIX stage B.
 
 - **`story-card.test.tsx` fails in an unshuffled full run** (on SEQ-BAND's merged tree, the Markdown host's link table): another file leaks into SNAPSHOTS' tests, beside their shuffled failures. Owner: ORDER-FIX-3, first in the queue.
