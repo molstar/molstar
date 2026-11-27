@@ -7,6 +7,10 @@
 // The Struct* entries' fixtures: PDB assemblies made in code (no file read: the stories load them too) and RCSB PDB's
 // answers in the service's shape (`rcsb_struct_symmetry` of data.rcsb.org's GraphQL), served by a recording port.
 
+import { Task } from '@molstar/core/task';
+import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
+import type { DataType } from '@molstar/core/util/data-source';
+
 /** A chain of the assembly: its label asym id, its entity (1, 2, …). */
 type Chain = readonly [asym: string, entity: number];
 
@@ -145,3 +149,30 @@ export const RcsbGraphQl = 'https://data.rcsb.org/graphql';
 /** The service's answer: the symmetries of the assembly asked for. */
 export const rcsbAnswer = (symmetries: readonly object[]) =>
   JSON.stringify({ data: { assembly: { rcsb_struct_symmetry: symmetries } } });
+
+/**
+ * An assets port whose RCSB PDB answers `answer` only once released (`release()`), each read recorded (`reads`): what a
+ * test removes or replaces a structure under, or asks twice meanwhile. Never the network.
+ */
+export function gatedAssets(answer: readonly object[]) {
+  const reads: string[] = [];
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  class GatedAssetManager extends DefaultAssetManager {
+    override resolve<T extends DataType>(
+      asset: Asset,
+      type: T,
+      options?: boolean | AssetManager.ResolveOptions,
+    ): Task<Asset.Wrapper<T>> {
+      if (!Asset.isUrl(asset)) return super.resolve(asset, type, options);
+      reads.push(asset.url);
+      const url = asset.url;
+      return Task.create(`Read ${url}`, async (rt) => {
+        await gate;
+        if (url !== RcsbGraphQl) throw new Error(`Not served: ${url}`);
+        return super.resolve(Asset.File(new File([rcsbAnswer(answer)], 'graphql')), type, options).runInContext(rt);
+      });
+    }
+  }
+  return Object.assign(() => ({ manager: new GatedAssetManager() }), { reads, release: () => open() });
+}

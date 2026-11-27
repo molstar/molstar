@@ -10,6 +10,8 @@
 
 import { type State, StateTransformer, type StateTransform } from '@molstar/core/state';
 import { State as Reactive } from '@molstar/core/reactive';
+import { Task } from '@molstar/core/task';
+import type { AssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
@@ -145,7 +147,9 @@ const colorOf = (t: StateTransform) =>
 /**
  * Chooses a symmetry and, as asked, shows its axes and colors by its clusters, in one engine update: the choice in the
  * structure's custom-properties node (inserted when it has none), so undo and sessions carry it; the axes under that
- * node, so a new choice updates them.
+ * node, so a new choice updates them. The property is never auto-attached by the node (the `_spec`, Plugin part:
+ * nothing reads outside a command's scoped assets): the choice is computed here, through the run's assets, from the
+ * symmetries fetched already.
  */
 export async function choose(
   part: EnginePart,
@@ -153,16 +157,22 @@ export async function choose(
   s: Structure,
   index: number,
   o: { axes?: boolean; color?: boolean },
+  assets: AssetManager,
 ): Promise<void> {
   const engine = part.engine;
-  const b = engine.state.data.build();
   const values = { ...serviceParams(engine), symmetryIndex: index };
+  await engine.runTask(
+    Task.create('Assembly symmetry', (runtime) =>
+      AssemblySymmetryProvider.attach({ runtime, assetManager: assets, errorContext: engine.errorContext }, s, values),
+    ),
+  );
+  const b = engine.state.data.build();
   const node = propertiesNode(engine, ref);
   let holder: ReturnType<typeof b.to>;
   if (node) {
     const p = node.params as PropertiesParams;
     b.to(node.ref).update({
-      autoAttach: p.autoAttach.includes(PropName) ? p.autoAttach : [...p.autoAttach, PropName],
+      autoAttach: p.autoAttach.filter((n) => n !== PropName),
       properties: { ...p.properties, [PropName]: values },
     } as never);
     holder = b.to(node.ref);
@@ -171,7 +181,7 @@ export async function choose(
     holder = b.to(ref).apply(
       StateTransformer.get(PropertiesTransformer) as never,
       {
-        autoAttach: [...defaults.autoAttach.filter((n) => n !== PropName), PropName],
+        autoAttach: defaults.autoAttach.filter((n) => n !== PropName),
         properties: { ...defaults.properties, [PropName]: values },
       } as never,
     ) as never;

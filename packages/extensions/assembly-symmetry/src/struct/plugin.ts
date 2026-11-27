@@ -12,6 +12,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Task } from '@molstar/core/task';
 import type { AssetManager } from '@molstar/core/util/assets';
+import type { Structure } from '@molstar/model/model/structure';
 import {
   codedError,
   type Ref,
@@ -124,16 +125,24 @@ class SymmetryModel implements AssemblySymmetryModel {
     };
   }
 
+  /** A structure's status, written only while it is there: a fetch ending after its removal leaves no entry. */
   setStatus(ref: Ref, f: (s: Status) => Status) {
+    if (!this.part.engine.state.data.cells.has(ref)) return;
     const m = new Map(this.status.value);
     m.set(ref, f(m.get(ref) ?? { fetching: 0 }));
     this.status.set(m);
   }
 
-  /** Forgets the rows of structures gone (an engine update). */
+  /** Each structure's fetch in flight (one query however many ask), by the structure object it was asked for. */
+  readonly inflight = new Map<
+    Ref,
+    { readonly s: Structure; readonly done: Promise<void>; waiters: number; abort(): void }
+  >();
+
+  /** Forgets what is kept for structures and representations gone (an engine update). */
   prune() {
     const cells = this.part.engine.state.data.cells;
-    for (const map of [this.#rows, this.#applies] as Map<Ref, unknown>[])
+    for (const map of [this.#rows, this.#applies, this.part.colors] as Map<Ref, unknown>[])
       for (const ref of map.keys()) if (!cells.has(ref)) map.delete(ref);
     if ([...this.status.value.keys()].some((ref) => !cells.has(ref)))
       this.status.set(new Map([...this.status.value].filter(([ref]) => cells.has(ref))));
@@ -164,32 +173,74 @@ function commands(models: StructModels): StructCommand[] {
     return { m, s, name };
   };
 
-  /** The symmetries the service has for the structure, fetched once through the run's assets (judged by its scope). */
+  /**
+   * The symmetries the service has for the structure, fetched once through the run's assets (judged by its scope; none:
+   * refused, never the engine's unscoped manager). Concurrent asks share one query; a result for a structure removed or
+   * replaced meanwhile is dropped (the ask fails, nothing is chosen on it).
+   */
   const fetched = async (ref: Ref, assets: AssetManager | undefined, signal: AbortSignal) => {
     const { m, s, name } = structureOf(ref);
     const have = infosOf(s);
     if (have) return { m, s, name, list: have };
     const engine = m.part.engine;
     const service = serviceName(engine);
-    m.setStatus(ref, (x) => ({ fetching: x.fetching + 1 }));
-    try {
-      const assetManager = assets ?? engine.managers.asset;
-      await engine.runTask(
-        Task.create('Assembly symmetry', (runtime) =>
-          AssemblySymmetryDataProvider.attach(
-            { runtime, assetManager, errorContext: engine.errorContext },
-            s,
-            serviceParams(engine),
-          ),
+    if (!assets)
+      throw codedError(
+        'struct.properties.failed',
+        `No read policy to fetch from ${service}: compose the security feature`,
+      );
+    let f = m.inflight.get(ref);
+    if (!f || f.s !== s) {
+      const task = Task.create('Assembly symmetry', (runtime) =>
+        AssemblySymmetryDataProvider.attach(
+          { runtime, assetManager: assets, errorContext: engine.errorContext },
+          s,
+          serviceParams(engine),
         ),
       );
-      m.setStatus(ref, (x) => ({ fetching: x.fetching - 1 }));
-    } catch (e) {
-      const text = `Could not get the symmetry of "${name}" from ${service}: ${message(e)}`;
-      m.setStatus(ref, (x) => ({ fetching: x.fetching - 1, error: text }));
-      throw codedError('struct.properties.failed', text, undefined, e);
+      const current = () => structureAt(engine, ref) === s;
+      m.setStatus(ref, (x) => ({ fetching: x.fetching + 1 }));
+      const entry = {
+        s,
+        waiters: 0,
+        abort: () => engine.managers.task.requestAbort(task.id, 'Cancelled'),
+        done: engine.runTask(task).then(
+          () => m.setStatus(ref, (x) => ({ fetching: x.fetching - 1 })),
+          (e: unknown) => {
+            const text = `Could not get the symmetry of "${name}" from ${service}: ${message(e)}`;
+            // a failure for a structure replaced meanwhile is not the new one's
+            m.setStatus(ref, (x) => ({ fetching: x.fetching - 1, ...(current() ? { error: text } : {}) }));
+            throw codedError('struct.properties.failed', text, undefined, e);
+          },
+        ),
+      };
+      entry.done.then(
+        () => m.inflight.get(ref) === entry && m.inflight.delete(ref),
+        () => m.inflight.get(ref) === entry && m.inflight.delete(ref),
+      );
+      m.inflight.set(ref, entry);
+      f = entry;
+    }
+    const mine = f;
+    mine.waiters++;
+    // the last waiter to cancel cancels the query
+    const onAbort = () => --mine.waiters === 0 && mine.abort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      await mine.done;
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+      if (!signal.aborted) mine.waiters--;
     }
     if (signal.aborted) throw signal.reason ?? new Error('Aborted');
+    if (structureAt(engine, ref) !== s)
+      throw codedError(
+        'struct.scene.not-found',
+        `"${name}" changed while its symmetry was fetched`,
+        undefined,
+        undefined,
+        { ref },
+      );
     return { m, s, name, list: infosOf(s) ?? [] };
   };
 
@@ -259,7 +310,7 @@ function commands(models: StructModels): StructCommand[] {
       const x = pick(list, args.symmetry, chosen, name, serviceName(engine));
       if (axesRef(engine, args.structure) && chosen === x.index - 1)
         return { data: x, changed: false, message: `"${name}" already shows its ${x.symbol} axes` };
-      await choose(m.part, args.structure, s, x.index - 1, { axes: true });
+      await choose(m.part, args.structure, s, x.index - 1, { axes: true }, ctx.assets!);
       return { data: x, changed: true, message: `Showed the ${x.symbol} axes of "${name}"` };
     },
   };
@@ -294,7 +345,7 @@ function commands(models: StructModels): StructCommand[] {
       if (chosen === x.index - 1 && color === undefined)
         return { data: x, changed: false, message: `"${name}" already has its ${x.symbol} symmetry so` };
       // a new choice recolors what is colored by the clusters (the theme reads the chosen symmetry)
-      await choose(m.part, ref, s, x.index - 1, color === undefined ? {} : { color });
+      await choose(m.part, ref, s, x.index - 1, color === undefined ? {} : { color }, ctx.assets!);
       const said = color === undefined ? '' : color ? ', colored by cluster' : ', no longer colored by cluster';
       return { data: x, changed: true, message: `"${name}": the ${x.symbol} symmetry${said}` };
     },

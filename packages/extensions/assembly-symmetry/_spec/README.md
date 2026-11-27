@@ -11,7 +11,7 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 - `./struct-plugin` exports `AssemblySymmetry` (a `LazyStructExtension`, plugin › Extensions › Lazy) and the shapes
   (`src/struct/types.ts`: ids, params, the row's model); `./struct-viewer` exports `AssemblySymmetryViews` (a
   `LazyStructViewerExtension`). The stubs import `types.ts` only; the loaded parts are `src/struct/plugin.ts` (with
-  `engine.ts`) and `src/struct/viewer.tsx` (with `labels.ts`). Why: the app's start carries the stubs only (2.9 kB), the
+  `engine.ts`) and `src/struct/viewer.ts` (with `labels.ts`). Why: the app's start carries the stubs only (2.9 kB), the
   engine part loads at the first use (a command, the row picked).
 - The viewer part imports the plugin part's shapes and command ids, never the engine. Biome holds both entries and
   `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no `@molstar/plugin`): the engine
@@ -40,13 +40,20 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
     fetch `struct.properties.failed` ("Could not get the symmetry of "4HHB" from RCSB PDB: …"); C1 only or a number
     without axes `struct.structure.no-symmetry`.
 - **The choice is state**: the structure's custom-properties node holds `symmetryIndex` (inserted when the structure has
-  none), the axes hang under it. Why: undo, redo and sessions carry the choice, and a new choice updates the axes in
-  place (the node is their parent).
-- **Reads** (EC-344 lifted): the fetch reads through the run's asset manager (`ctx.assets`), so the read policy judges
-  it by the run's origin; the engine's later attaches (the properties node, the axes) find the property attached and
-  read nothing. The service is the engine's config (`assembly-symmetry.server-type`, `.server-url`): a host sets them
-  through the spec's `finalize` or an engine hook's `registrar.config`. A GraphQL query is a POST: refused for `url`,
-  `file` and `link` origins (plugin › Security › Policy), so a session or a link cannot fetch it.
+  none), the axes hang under it; the property is never in its `autoAttach`, and the command computes the choice itself
+  through its run's assets. Why: undo, redo and sessions carry the choice, a new choice updates the axes in place (the
+  node is their parent), and nothing re-attaches the property outside a command (an auto-attach would read through the
+  engine's manager, unscoped).
+- **Reads** (EC-344 lifted): the fetch reads through the run's asset manager (`ctx.assets`) only, so the read policy
+  judges it by the run's origin; without one (no security feature) it is refused, never read through the engine's
+  manager. The engine's later work (the axes, the properties node) finds the property attached and reads nothing; a
+  restored state whose structure has no symmetries shows the row asking to fetch. The service is the engine's config
+  (`assembly-symmetry.server-type`, `.server-url`): a host sets them through the spec's `finalize` or an engine hook's
+  `registrar.config`. A GraphQL query is a POST: refused for `url` and `file` origins (plugin › Security › Policy), and
+  `link` runs only safe commands, so a session, a URL parameter or a link cannot send it.
+- **One fetch a structure**: concurrent asks (a double Fetch, a Retry while one runs) join the one in flight, by the
+  structure object; the query is cancelled when its last asker is. A result for a structure removed or replaced
+  meanwhile is dropped (the ask fails `struct.scene.not-found`); no status is kept for a structure gone.
 - **Sessions**: the axes' transformer is the stub's session kind (`ms-plugin:assembly-symmetry-3d`): a session holding
   axes loads the extension first.
 
