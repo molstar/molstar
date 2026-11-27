@@ -50,7 +50,8 @@
 - [ ] **FORMS-2** (the author's look, 2026-11-27) a rule for segmented controls applied in every view; Settings' row hover (an unregistered icon)
 - [ ] **LEGENDS** (the author's look, 2026-11-27) legends out of the quick section, in the params form; Show legend in Scene's row menu; no empty legend
 - [x] **SEQ-BAND** (`briefs/seq-band.md`, a fresh agent) the band, the Sequence node's inspector, trajectory frames
-- [ ] **VOLUME**
+- [x] **VOLUME** (`briefs/volume.md`, a fresh agent; `f3966d5c5`) volumes and their representations in Scene, the inspectors, Density's streaming form
+- [x] **ORDER-FIX-3** (fast; `1e9f7d3c1`) story-card's layout timer idle, volume-view waits for the level
 - [ ] **PARTICLES**
 - [ ] **STATE-TREE**
 - [ ] **PLACES** (the fake plugin deleted with the last view)
