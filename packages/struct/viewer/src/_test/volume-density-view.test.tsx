@@ -40,16 +40,18 @@ const header = JSON.stringify({
   availablePrecisions: [{ precision: 0, maxVoxels: 1_000_000 }],
   isAvailable: true,
 });
-/** The first region a 9³ blob, every later one a 5³ blob: a new region draws another histogram. */
+/** The regions a 9³ blob and a 5³ blob in turn: a new region draws another histogram. */
 let regions = 0;
 const recorded = recordingAssets((url) => {
   if (url === 'fixture:ds/x-ray/1cbs') return header;
-  if (url.startsWith('fixture:ds/x-ray/1cbs/')) return densityServerCif({ n: regions++ === 0 ? 9 : 5 });
+  if (url.startsWith('fixture:ds/x-ray/1cbs/')) return densityServerCif({ n: regions++ % 2 === 0 ? 9 : 5 });
   return undefined;
 });
 
 let plugin: StructPlugin;
 let m: Awaited<ReturnType<typeof mountViewer>>;
+/** The channels' fields as the stream opened (each test leaves its own levels: the tests run in any order). */
+let defaults: string[];
 beforeAll(async () => {
   plugin = await testStructPlugin({
     features: DefaultStructPluginSpec().features,
@@ -61,6 +63,16 @@ beforeAll(async () => {
   m = await mountViewer(plugin);
   await m.viewer.run('view.open', { view: 'scene' });
   await settle();
+  // the Density row picked, streaming turned on from its inspector
+  await until(() => row('Other'));
+  await click(row('Other').querySelector<HTMLElement>('[data-tree-toggle]')!);
+  await until(() => row('Density'));
+  await click(row('Density'));
+  await until(() => inspector().textContent?.includes('Streaming is off.'));
+  const on = [...inspector().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Stream density')!;
+  await click(on);
+  await until(() => field('fo-fc(-ve)'));
+  defaults = ['2fo-fc', 'fo-fc(+ve)', 'fo-fc(-ve)'].map((c) => field(c).value);
 });
 afterAll(async () => {
   await m?.close();
@@ -114,29 +126,21 @@ const type = async (input: HTMLInputElement, text: string) => {
 
 describe('Density streaming in Scene', () => {
   it('streamed: each channel a level row under its histogram, its value in the unit, typed one step', async () => {
-    await until(() => row('Other'));
-    await click(row('Other').querySelector<HTMLElement>('[data-tree-toggle]')!);
-    await until(() => row('Density'));
-    await click(row('Density'));
-    await until(() => inspector().textContent?.includes('Streaming is off.'));
-    const on = [...inspector().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Stream density')!;
-    await click(on);
-    await until(() => field('fo-fc(-ve)'));
-
     // every channel's level in σ beside its histogram: 2Fo-Fc's, Fo-Fc's two (the negative one too)
-    expect(['2fo-fc', 'fo-fc(+ve)', 'fo-fc(-ve)'].map((c) => field(c).value)).toEqual(['1.5', '3', '−3']);
-    const negative = inspector().querySelector<HTMLElement>('[data-density-level="fo-fc(-ve)"]')!;
+    expect(defaults).toEqual(['1.5', '3', '−3']);
+    // typed: one step, the stream's level, the marker moved with it
+    const negative = () => inspector().querySelector<HTMLElement>('[data-density-level="fo-fc(-ve)"]')!;
+    await type(field('fo-fc(-ve)'), '-3');
     // the other unit as its description (σ 0.25 about 0: −3 σ is −0.75)
-    expect(negative.textContent).toContain('−0.75');
+    expect(negative().textContent).toContain('−0.75');
     // in map units: the fields and the markers in the unit chosen
     section('Fo-Fc').querySelector<HTMLElement>('[role="radio"][aria-label="Absolute values"]')!.click();
     flush();
     expect(field('fo-fc(-ve)').value).toBe('−0.75');
-    expect(negative.textContent).toContain('−3.00 σ');
+    expect(negative().textContent).toContain('−3.00 σ');
     section('Fo-Fc').querySelector<HTMLElement>('[role="radio"][aria-label="σ from the mean"]')!.click();
     flush();
 
-    // typed: one step, the stream's level, the marker moved with it
     const before = steps();
     await type(field('fo-fc(-ve)'), '-2.5');
     await until(() => field('fo-fc(-ve)').value === '−2.5');
@@ -157,8 +161,9 @@ describe('Density streaming in Scene', () => {
     // the focus moves (not the Density's run): the stream reads a new region, the well follows it
     const structure = plugin.models.scene.roots.value[0].id;
     const component = plugin.models.scene.children(structure, 'components').value[0];
+    const read = regions;
     await plugin.commands.run('focus.set', { target: `@${component.id}` } as never);
-    await until(() => regions > 1);
+    await until(() => regions > read);
     await settle();
     await until(() => path('2Fo-Fc') !== first);
   });
