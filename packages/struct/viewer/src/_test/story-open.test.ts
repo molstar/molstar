@@ -43,15 +43,45 @@ const tree = {
     },
   ],
 };
-const mvs = (keys: readonly string[]) =>
+/** Another document's tree (a cartoon over the polymer): steps of its own, never the first story's. */
+const cartoon = {
+  kind: 'root',
+  children: [
+    {
+      kind: 'download',
+      params: { url: 'fixture:1cbs_full.bcif' },
+      children: [
+        {
+          kind: 'parse',
+          params: { format: 'bcif' },
+          children: [
+            {
+              kind: 'structure',
+              params: { type: 'model' },
+              children: [
+                {
+                  kind: 'component',
+                  params: { selector: 'polymer' },
+                  children: [{ kind: 'representation', params: { type: 'cartoon' } }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+/** A story of these steps, undescribed; none: a single view (no snapshots). */
+const mvs = (keys?: readonly string[], root: object = tree) =>
   JSON.stringify(
-    keys.length === 1
-      ? { metadata: Metadata, root: tree }
-      : {
+    keys
+      ? {
           kind: 'multiple',
           metadata: Metadata,
-          snapshots: keys.map((key) => ({ root: tree, metadata: { key, title: key.toUpperCase() } })),
-        },
+          snapshots: keys.map((key) => ({ root, metadata: { key, title: key.toUpperCase() } })),
+        }
+      : { metadata: Metadata, root },
   );
 
 describe('the Story card opens on its own after a story loads (EC-58)', () => {
@@ -70,15 +100,25 @@ describe('the Story card opens on its own after a story loads (EC-58)', () => {
     expect(opened).toBe(1);
   });
 
-  it('a single undescribed view does not; nor a load that leaves the list', async () => {
-    const r = await plugin.api.data.loadMvs({ data: mvs(['only']) });
+  it('a story of one undescribed step does not, nor a single view (one undescribed step)', async () => {
+    const r = await plugin.api.data.loadMvs({ data: mvs(['only'], cartoon) });
     expect(r.ok).toBe(true);
     await plugin.settle();
-    expect(plugin.models.snapshots.steps.value.length < 2 || plugin.models.snapshots.steps.value[0].key === 'a').toBe(
-      true,
-    );
+    expect(plugin.models.snapshots.steps.value.map((s) => [s.key, s.description])).toEqual([['only', '']]);
     expect(opened).toBe(1);
-    await plugin.api.data.loadEntry({ source: 'pdb', ids: ['1cbs'] }).catch(() => undefined);
+    expect((await plugin.api.data.loadMvs({ data: mvs() })).ok).toBe(true);
+    await plugin.settle();
+    // a single view is one undescribed step of its own
+    expect(plugin.models.snapshots.steps.value.map((s) => [s.key, s.description])).toEqual([['step-1', '']]);
+    expect(opened).toBe(1);
+  });
+
+  it('a list changed outside a load (an undo, a host), then a load that leaves it: no card', async () => {
+    // the list changed by no snapshot.* run, as an undo or a host's own write does
+    plugin.models.snapshots.add({ title: 'Undone back', description: 'A story' });
+    plugin.models.snapshots.add({ title: 'Two' });
+    const r = await plugin.api.data.loadUrl({ url: 'fixture:1cbs_full.bcif', copy: true });
+    expect(r.ok ? 'ok' : r.message).toBe('ok');
     await plugin.settle();
     expect(opened).toBe(1);
   });

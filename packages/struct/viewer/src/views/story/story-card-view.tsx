@@ -54,29 +54,34 @@ export function storyHeading(plugin: StructPlugin): Child {
 export const tellsAStory = (steps: readonly { readonly description: string }[]) =>
   steps.length > 1 || steps.some((s) => s.description.trim().length > 0);
 
+/** A step list as text: what a load may change of it (keys, titles, descriptions, in order). */
+const listOf = (steps: readonly { readonly key: string; readonly title: string; readonly description: string }[]) =>
+  steps.map((s) => `${s.key}\u0000${s.title}\u0000${s.description}`).join('\u0001');
+
+/** A run that loads (a file, a URL, an entry, a story, a session). */
+const isLoad = (id: string) => id.startsWith('data.load') || id === 'session.open';
+
 /**
  * After a load that brought a story (a MolViewSpec with snapshots, a session with them), the Story card opens on its
- * own (EC-58): the list changed since the person's last edit of it and the load's `loaded`; their own edits (any
- * `snapshot.*` run) never open it. Returns the stop.
+ * own (EC-58): the step list at the load's `loaded` differs from the list when the load started, and tells a story.
+ * Whatever changed the list before (the person's edits, an undo) never opens it. Returns the stop.
  */
 export function openStoryOnLoad(plugin: StructPlugin, open: () => void): () => void {
   const snaps = plugin.models.snapshots;
-  let changed = false;
-  const subs = [
-    snaps.steps.subscribe(() => {
-      changed = true;
-    }),
-    plugin.events.command.subscribe((e) => {
-      if (e.id.startsWith('snapshot.')) changed = false;
-    }),
-  ];
-  changed = false;
+  // the list when the first load in flight started; none while no load runs
+  let before: string | undefined;
+  const sub = plugin.commands.runs.subscribe((runs) => {
+    const loading = runs.some((r) => isLoad(r.command.id));
+    if (loading && before === undefined) before = listOf(snaps.steps.value);
+    else if (!loading) before = undefined;
+  });
   const off = plugin.on('loaded', () => {
-    if (changed && tellsAStory(snaps.steps.value)) open();
-    changed = false;
+    const steps = snaps.steps.value;
+    if (before !== undefined && listOf(steps) !== before && tellsAStory(steps)) open();
+    before = before === undefined ? undefined : listOf(steps);
   });
   return () => {
-    for (const s of subs) s.unsubscribe();
+    sub.unsubscribe();
     off();
   };
 }

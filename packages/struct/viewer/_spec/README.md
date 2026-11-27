@@ -664,8 +664,8 @@ edits are saved, never undone (plugin › Session › Snapshots).
 
 `views/story/`: the Story card (`core.card.story`, a persistent `fill` card in the panel's place), a chunk
 (`story-card-view.tsx` loads `story-card.tsx`). Opened by `view.open`, the Snapshots toolbar, and on its own after a
-load that brought a story (EC-58, `openStoryOnLoad`: the list changed by the load, not by the person's `snapshot.*`
-runs, and two steps or one with a description).
+load that brought a story (EC-58, `openStoryOnLoad`: the step list at the load's `loaded` differs from the list when the
+first load in flight started, so an edit or an undo before it never counts, and two steps or one with a description).
 
 - **Its header is the current step's title** (the part's `heading`: one title, never "Story" over it); "Story" with no
   step, or when the description's first heading repeats the title (`headingRepeatsTitle`): the heading stays.
