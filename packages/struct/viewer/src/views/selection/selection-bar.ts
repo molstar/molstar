@@ -14,6 +14,7 @@ import type { StageTool } from '@molstar/ui/stage/stage';
 import type { StructPlugin, StructResult, Target, TargetInput } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { LayerColors, ShowTypes } from './selection-words.js';
+import { hexOf as hex } from '../volume/volume-words.js';
 
 /** What the bar shows: the selection's actions, Restore after a clear, or nothing. */
 export type BarState = { readonly kind: 'bar'; readonly label: string } | { readonly kind: 'restore' } | undefined;
@@ -31,7 +32,6 @@ export interface SelectionBarHost {
 }
 
 const SelectionView = 'core.tab.selection';
-const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 export class SelectionBarModel {
   readonly #host: SelectionBarHost;
