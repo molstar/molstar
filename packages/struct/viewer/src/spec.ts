@@ -69,10 +69,15 @@ export interface CardPart extends PartBase {
   readonly heading?: (viewer: StructViewer) => Child;
 }
 
-/** A plot beside the structure (F-SHELL-17): in the panel's place, or floating over the canvas. */
+/**
+ * A plot beside the structure (F-SHELL-17): in the panel's place, or floating over the canvas. Its marks are
+ * `highlight.mark`s owned by its id, cleared when it closes (EC-226).
+ */
 export interface StagePanePart extends PartBase {
   readonly place: 'stage-pane';
   readonly view: ViewRenderer<StructViewContext>;
+  /** Available while this holds: closed when it turns false, `view.open` refused while false. None: always. */
+  readonly when?: (viewer: StructViewer) => ReadonlyState<boolean>;
 }
 
 /**

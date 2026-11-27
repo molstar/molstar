@@ -214,7 +214,14 @@ export async function createStructViewer(
       box: spec.stagePane?.floating ?? DefaultStagePaneBox,
       run: (id, args) => void run(id, args),
       context: (ctx) => Object.assign(Object.create(ctx) as ShellViewContext, { plugin, viewer }),
+      when: (p) => p.when?.(viewer),
+      // the marks a pane owns go with it (EC-226)
+      unmark: (owner) => {
+        if ('highlight' in plugin.models && plugin.models.highlight.marks.value.has(owner))
+          void run('highlight.unmark', { owner });
+      },
     });
+    undo.push(() => panes.dispose());
     const paneSync = derive([shell.card, shell.layout], () => undefined).subscribe(() => panes.sync());
     undo.push(() => paneSync.unsubscribe());
     const defs: ShellViewDef[] = [
