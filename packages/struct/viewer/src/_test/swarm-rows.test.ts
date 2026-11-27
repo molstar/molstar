@@ -81,12 +81,7 @@ describe('particle rows', () => {
       'Particles · 1',
       `  ${label} · 200 particles · 1 target`,
       '    Spacefill · Particle Index',
-      '    Unit cell',
     ]);
-    const cell = find(m, 'Unit cell');
-    expect(m.icon(cell).value).toBe('periodic-box');
-    expect(m.visible(cell)!.value).toBe(true);
-    expect(m.hasMenu(cell)).toBe(false);
     const list = listRow(m, ref);
     expect(m.icon(list).value).toBe('grip-vertical');
     expect(m.visible(list)!.value).toBe(true);
@@ -109,7 +104,7 @@ describe('particle rows', () => {
       ['Spacefill', undefined],
       ['Orientation', undefined],
       ['Fibers', 'No fibers in this list'],
-      ['Target', undefined],
+      ['Target', 'Set its target first'],
     ]);
     adds[1].run();
     await tick();
@@ -137,6 +132,11 @@ describe('particle rows', () => {
     const at = rows.findIndex((r) => r.id === ref);
     const frame = rows[at + 1];
     expect(frame).toMatchObject({ type: 'group', group: 'frames', structure: ref, level: rows[at].level + 1 });
+    // its box: the Unit cell row, its eye (a list without a cell, the picks, has none)
+    const cell = find(m, 'Unit cell');
+    expect(m.icon(cell).value).toBe('periodic-box');
+    expect(m.visible(cell)!.value).toBe(true);
+    expect(m.hasMenu(cell)).toBe(false);
     expect(m.label(frame).value).toBe('Frames');
     m.pick(frame);
     expect(m.picked.value).toBe(ref);

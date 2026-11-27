@@ -48,6 +48,8 @@ import { frameRowContent } from '../trajectory/frame-row.js';
 import { particleFrameRowContent } from '../particles/particle-frames.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
+import { ParticleSection } from '../particles/particle-section.js';
+import { ParticleTypeIcons } from '../particles/particle-words.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -62,6 +64,7 @@ const TypeIcons: Record<string, IconName> = {
   'molecular-surface': 'surface',
   'gaussian-surface': 'surface',
   ...(VolumeTypeIcons as Record<string, IconName>),
+  ...(ParticleTypeIcons as Record<string, IconName>),
 };
 
 /** The editor registry's provider kinds of the full form's choices. */
@@ -495,8 +498,10 @@ function NodeView(props: {
   const scene = ctx.plugin.models.scene;
   const typeLabel = derive(i.type, (t) => i.types.find((x) => x.value === t)?.label ?? t ?? '');
   const volumeRepr = n0.kind === 'volume-representation'; // titled by its type (viewer › Volume › Inspector)
+  // a particle representation is titled by its list, as a structure's by its component (viewer › Particles)
+  const byParent = (k: string) => k === 'representation' || k === 'particles-representation';
   const title = derive([node, typeLabel], (n, t) =>
-    volumeRepr ? t : n.kind === 'representation' && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
+    volumeRepr ? t : byParent(n.kind) && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
   );
   const themes = derive(i.swatches, (s) => [s]);
   // the chosen theme's help under the Color row (v5's theme help): its description and legend, with its params
@@ -540,7 +545,12 @@ function NodeView(props: {
         <Segmented
           label={volumeRepr ? 'Show as' : 'Type'}
           valueLabel={typeLabel}
-          options={i.types.map((t) => ({ value: t.value, label: t.label, icon: TypeIcons[t.value] ?? 'shapes' }))}
+          options={i.types.map((t) => ({
+            value: t.value,
+            label: t.label,
+            icon: TypeIcons[t.value] ?? 'shapes',
+            ...(t.disabled ? { disabled: t.disabled } : {}),
+          }))}
           value={i.type}
           iconOnly
           size="lg"
@@ -615,6 +625,7 @@ function NodeView(props: {
     >
       {quick}
       <VolumeSection i={i} tree={props.tree} run={props.run} />
+      <ParticleSection i={i} plugin={ctx.plugin} run={props.run} />
       {fullHeld}
     </div>
   );

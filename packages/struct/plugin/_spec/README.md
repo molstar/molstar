@@ -2483,7 +2483,8 @@ list loads like any file through `data.load-*`.
   trajectory's for a list of frames): the list is read in place, its node, representations and eye kept.
 - **One node per list**: the reader's list cell is the `particles` node; its decorators (targets, a transform) are
   plumbing; its representations are `particles-representation` nodes, its cell (`ParticleListUnitcell3D`) a
-  `particles-cell` node under it. Its data, parse and trajectory cells are hidden.
+  `particles-cell` node under it while drawn (a list without a box gets the engine's `Null`: no node). Its data, parse
+  and trajectory cells are hidden.
 - **Commands**: `add-representation` (`{ list, type, params? }`: `spacefill`, `orientation`, `fibers`, `target`),
   `set-representation` (a type change keeps what carries over; `params` hold `colorTheme`, `sizeTheme`; or one param by
   `{ path, value }`, as `representation.update`, a drag's runs coalesced: an inspector's form), `set-targets` (Targets,

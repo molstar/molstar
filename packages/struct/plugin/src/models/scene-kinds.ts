@@ -138,10 +138,13 @@ export const ParticlesRepresentationKind: SceneKind = {
   label: (c) => c.objectLabel,
 };
 
-/** A list's cell (its box: eye, color, opacity), under the list; a shape otherwise, so matched before shapes. */
+/**
+ * A list's cell (its box: eye, color, opacity), under the list; a shape otherwise, so matched before shapes. A list
+ * without a cell (its cell's object the engine's `Null`: a load applies it to any list) has none: no row.
+ */
 export const ParticlesCellKind: SceneKind = {
   kind: 'particles-cell',
-  match: (c) => c.transformer === EngineTransformers.particlesUnitCell,
+  match: (c) => c.transformer === EngineTransformers.particlesUnitCell && c.objectType !== 'Null',
   parent: () => 'skip-to-parent',
   label: (c) => c.objectLabel,
 };

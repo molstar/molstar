@@ -503,6 +503,30 @@ Headless like Scene's models; every action a `particles.*` command run as the pe
   as a mark, the eye, "…" Remove), the Unit cell (its eye).
 - **A failed target** (EC-373): the list's row and its Target representation's carry the warning mark, why in its
   tooltip (the target's issue; several: "2 targets failed").
+- **A list without a cell** has no Unit cell row: the load applies the engine's cell to any list, and a list without a
+  box gets its `Null` object (plugin › Scene: `particles-cell` matches only a drawn cell).
+
+### Inspector
+
+- **A list's inspector** (`ParticleListInspector`, the chunk `particle-inspector.ts` and `particle-view.tsx`, loaded at
+  the first open) under Scene's header (its name, "Particles", the eye): its facts as plain rows (Particles, Format in
+  words, Orientations yes or none, Entities, Compartments, Fibers, each attribute's range, Cell when it has one;
+  F-PART-8); **Targets**, the quick section: each target a row (its name, its source muted: "from the file", "4V4Q ·
+  PDB", the file's name, the URL; a spinner while it loads, the warning mark when it failed with why in its tooltip;
+  "Back to the file's" on a target given a source), picked by a click, the first eight and Show all (EC-35); under them
+  the picked target's field (a PDB id, four characters a digit first, or a URL: Set or Enter; Open file…), each one
+  `particles.set-targets`, one step; a list of one target shows that row and the field; a list read by tiles says "Set
+  by the pack" (EC-374). Then its frames' row (a list with frames) and the forms on one pair of columns: **Source** (the
+  format's read params, `particles.read-list`'s definition: a change runs `particles.set-source` with that param, the
+  list read again, one step), **Tiles** (a list read by tiles: Follow the camera, Particles per step, Draw at most,
+  Occlusion: `particles.set-tiles`), **Playback** (a list with frames: Mode, Seconds per pass: `particles.set-options`,
+  viewing). The forms are read again when the list is read again or its targets move (an undo), not at each frame.
+- **A representation's inspector** is Scene's `NodeInspector` (the update command `particles.set-representation` by
+  path): the title its list's name (a representation has none of its own), its kind "Particle representation"; the type
+  strip the types its list can have (`particleTypes`: Orientation only with orientations; Fibers, Target and a type the
+  engine does not list for it greyed with why: EC-375), the swatches the common particle themes its definition lists
+  (`particle-index`, `-entity`, `-compartment`, `-hierarchy`, Uniform), Opacity and Size; then the full form.
+- **A cell's inspector**: its kind "Unit cell", Color and Opacity (`particles.set-unit-cell` on its list, a step).
 
 ## Sequence
 

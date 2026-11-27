@@ -46,7 +46,10 @@ export interface ParticleTypeChoice {
   readonly disabled?: string;
 }
 
-/** The types a list can be drawn as: Orientation only with orientations, Fibers and Target greyed with why. */
+/**
+ * The types a list can be drawn as: Orientation only with orientations, Fibers and Target greyed with why (Target until
+ * a target stands for its particles).
+ */
 export function particleTypes(list: ParticleListInfo | undefined): ParticleTypeChoice[] {
   const out: ParticleTypeChoice[] = [];
   for (const [value, label] of Object.entries(ParticleTypeWords)) {
@@ -56,7 +59,9 @@ export function particleTypes(list: ParticleListInfo | undefined): ParticleTypeC
         ? 'No fibers in this list'
         : value === 'target' && !list?.targets.length
           ? 'No targets in this list'
-          : undefined;
+          : value === 'target' && !list?.targets.some((t) => t.state === 'ok')
+            ? 'Set its target first'
+            : undefined;
     out.push({ value, label, icon: ParticleTypeIcons[value], ...(disabled ? { disabled } : {}) });
   }
   return out;
