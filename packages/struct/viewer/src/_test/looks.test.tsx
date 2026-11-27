@@ -299,6 +299,20 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     await plugin.commands.run('representation.color-by', { target: 'all', theme: 'chain-id' });
   });
 
+  it('the tiles are painted again while open when the palette changes', async () => {
+    const tiles = new ThemeTilesModel(plugin);
+    await tiles.loadAll();
+    const chain = () => tiles.groups.value.flatMap((g) => g.tiles).find((t) => t.name === 'chain-id')!;
+    const before = chain().colors;
+    expect(chain().state).toBe('ready');
+    await plugin.commands.run('representation.set-palette', { palette: 'colorblind' } as never);
+    for (let i = 0; i < 50 && chain().colors === before; i++) await new Promise((r) => setTimeout(r, 0));
+    await tiles.paint();
+    expect(chain().colors).not.toEqual(before);
+    tiles.dispose();
+    await plugin.commands.run('representation.set-palette', { palette: 'default' } as never);
+  });
+
   it('Color by and the palette are the Styles group’s own forms', () => {
     const forms = DefaultMenuForms();
     expect(forms['representation.color-by']?.fields).toEqual(['theme']);

@@ -97,15 +97,44 @@ export class ThemeTilesModel {
   >();
   #disposed = false;
   #painting: Promise<void> | undefined;
-  readonly #sub: { unsubscribe(): void };
+  /** Bumped when what the tiles paint changed (the palette, the structure): a paint in flight keeps nothing older. */
+  #generation = 0;
+  #again = false;
+  readonly #subs: { unsubscribe(): void }[];
 
   constructor(
     private readonly plugin: Pick<StructPlugin, 'models' | 'commands'>,
     /** The structure the tiles are painted on: the first current one by default. */
     readonly structure: string | undefined = plugin.models.scene.current.value[0],
   ) {
-    this.#sub = plugin.models.themes.catalog.subscribe(() => this.#make());
+    // painted again while open when what they paint changes: the palette, the structure (its version)
+    const palette = (plugin.models as { looks?: { palette: ReadonlyState<unknown> } }).looks?.palette;
+    const node = structure === undefined ? undefined : plugin.models.scene.node(structure);
+    let version = node?.value?.version;
+    this.#subs = [
+      plugin.models.themes.catalog.subscribe(() => this.#make()),
+      ...(palette ? [skipFirst(palette, () => this.#invalidate())] : []),
+      ...(node
+        ? [
+            node.subscribe((n) => {
+              if (n?.version === version) return;
+              version = n?.version;
+              this.#invalidate();
+            }),
+          ]
+        : []),
+    ];
     this.#make();
+  }
+
+  /** What is painted is stale: painted again, in order. */
+  #invalidate() {
+    if (this.#disposed) return;
+    this.#generation++;
+    this.#painted.clear();
+    this.#make();
+    if (this.#painting) this.#again = true;
+    else void this.paint();
   }
 
   /** Every theme of the engine listed (`look.load-themes`, v5's list), then the tiles painted. */
@@ -120,6 +149,10 @@ export class ThemeTilesModel {
     if (!this.#painting)
       this.#painting = this.#paintAll().finally(() => {
         this.#painting = undefined;
+        if (this.#again && !this.#disposed) {
+          this.#again = false;
+          void this.paint();
+        }
       });
     return this.#painting;
   }
@@ -127,12 +160,14 @@ export class ThemeTilesModel {
   async #paintAll() {
     const s = this.structure;
     if (s === undefined) return;
+    const generation = this.#generation;
     for (const g of this.#groups.value) {
       for (const t of g.tiles) {
         if (this.#disposed) return;
         if (this.#painted.has(t.name)) continue;
         try {
           const p = await themeSwatch(this.plugin, s, t.theme, t.params ? { params: t.params } : {});
+          if (generation !== this.#generation) return;
           this.#painted.set(t.name, {
             colors: p.state === 'ready' ? p.colors : Placeholder,
             ...(p.bands ? { bands: true } : {}),
@@ -140,6 +175,7 @@ export class ThemeTilesModel {
             ...(p.needs ? { needs: p.needs } : {}),
           });
         } catch {
+          if (generation !== this.#generation) return;
           this.#painted.set(t.name, { colors: Placeholder, state: 'placeholder' });
         }
         this.#make();
@@ -189,7 +225,7 @@ export class ThemeTilesModel {
 
   dispose() {
     this.#disposed = true;
-    this.#sub.unsubscribe();
+    for (const sub of this.#subs) sub.unsubscribe();
   }
 }
 
@@ -236,4 +272,13 @@ export function readPalette(text: string): string[] {
     .split(/[,\s]+(?![^(]*\))/)
     .map((t) => t.trim())
     .filter((t) => t.length > 0);
+}
+
+/** `f` on each change of `s` after its current value. */
+function skipFirst<T>(s: ReadonlyState<T>, f: (v: T) => void): { unsubscribe(): void } {
+  let first = true;
+  return s.subscribe((v) => {
+    if (first) first = false;
+    else f(v);
+  });
 }
