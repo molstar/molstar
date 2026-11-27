@@ -89,6 +89,11 @@ async function mount(extra: Partial<StructViewerSpec> = {}) {
 
 const text = (el: Element | null | undefined) => el?.textContent ?? '';
 const drawnNothing = domView(() => null);
+const flipEl = () => {
+  const el = document.createElement('span');
+  el.setAttribute('data-flip', '');
+  return el;
+};
 
 describe('the stand-in in every place', () => {
   it("the rail's tab, a card, a stage pane, the toolbar's pill and More, the plugin's label line and prefix", async () => {
@@ -251,6 +256,35 @@ describe('the scene places and the editors', () => {
     const row = m.el.querySelector(`[data-scene-key="${structure.id}"]`)!;
     expect(row.querySelector('[data-struct-row-part="stand.row-part.badge"] [data-stand]')).toBeTruthy();
     expect(m.el.querySelectorAll('[data-struct-row-part]')).toHaveLength(1);
+  });
+
+  it('EC-40: a row part and a menu row whose `when` is a state: the row part follows it, the menu at its next opening', async () => {
+    const shown = new State(false);
+    const m = await mount({
+      places: [
+        {
+          place: 'scene-row-part',
+          id: 'flip.row-part.badge',
+          label: 'Flip',
+          when: (n) => (n.kind === 'structure' ? shown : false),
+          view: domView(flipEl),
+        },
+        { place: 'atom-menu', id: 'flip.atom-menu.ping', label: 'Flip', command: 'stand.ping', when: () => shown },
+      ],
+    });
+    await m.open('core.tab.scene');
+    const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!;
+    const row = () => m.el.querySelector(`[data-scene-key="${structure.id}"]`)!;
+    const atom = () => menuRows(m.viewer, 'atom-menu', { target: 'A:1' }).map((r) => r.id);
+    expect(row().querySelector('[data-flip]')).toBeNull();
+    expect(atom()).not.toContain('flip.atom-menu.ping');
+    shown.set(true);
+    flush();
+    expect(row().querySelector('[data-flip]')).toBeTruthy();
+    expect(atom()).toContain('flip.atom-menu.ping');
+    shown.set(false);
+    flush();
+    expect(row().querySelector('[data-flip]')).toBeNull();
   });
 
   it("an editor in the viewer's one registry (the inspector's and the state tree's forms draw with it); one that throws gives the row back", async () => {

@@ -176,8 +176,8 @@ export class PlacesModel {
   /**
    * What `place` shows for `ctx`, in order: each entry whose `when` holds (one that throws left out, said once); a stub
    * entry whose owner is not loaded as a placeholder, and none once it is (its loaded entries replace it). `watch` is
-   * given what the answer depends on (the entries, the owners' states, each `when` that is a state): a view that
-   * follows them asks again when one changes (EC-40).
+   * given what the answer depends on, in this order: the entries' `version`, the owners' list, then each `when` that is
+   * a state; a view that follows them asks again when one changes (EC-40).
    */
   shown<C, V>(place: PlaceName, ctx: C, watch?: (state: ReadonlyState<unknown>) => void): PlaceItem<C, V>[] {
     watch?.(this.version);
