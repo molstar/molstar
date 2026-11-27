@@ -349,7 +349,7 @@ export class DensityModel {
   readonly state: ReadonlyState<StreamingState | undefined>;
   readonly failure: ReadonlyState<string | undefined>;
   readonly unit: State<ValueUnit>;
-  /** A level dragged, by channel: shown at once, run once at the release (each run is a new request). */
+  /** A level dragged, by channel: shown at once, run once at the release (one step; the region is not read again). */
   readonly #drag = new State<ReadonlyMap<string, number>>(new Map());
 
   constructor(
@@ -499,7 +499,7 @@ export class DensityModel {
     this.#drag.set(next);
   }
 
-  /** The release: the dragged levels in σ, one run (one step, one request). */
+  /** The release: the dragged levels in σ, one run (one step). */
   async commitLevels(group: DensityGroup): Promise<void> {
     const drag = this.#drag.value;
     const channels: Record<string, { on: boolean; level: number }> = {};

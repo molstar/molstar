@@ -570,13 +570,15 @@ person's.
 - **Density's inspector** (`DensityModel`): its eye in the pinned header; off, "Streaming is off." with Stream density;
   failed, why with Retry; waiting for its first data, "Waiting for density" in the histograms' place (EC-116); on, the
   form (View, Radius in Å for Auto and Around the focus only, Detail by the server's words), each channel group's levels
-  over its values' axis (2Fo-Fc; Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: each
-  run is a request) with the region's histogram in the well (`volume.get-streaming`'s, the region read now: the stream
-  is read again when `plugin.models.densityRegions` moves, as no node does), then a level row per channel (the map's:
-  its color tile, name, level in the other unit, a field in the unit shown that moves with its marker; a typed value one
-  run, written in σ), and each channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Why a row per
-  channel: a level is read by its number, not its marker's place. Its defaults are the plugin's
-  (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
+  over its values' axis (2Fo-Fc; Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: one
+  step) with the region's histogram in the well (`volume.get-streaming`'s, the region read now: the stream is read again
+  when `plugin.models.densityRegions` moves, as no node does), then a level row per channel (the map's: its color tile,
+  name, level in the other unit, a field in the unit shown that moves with its marker; a typed value one run, written in
+  σ), and each channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is
+  read by its number, not its marker's place. A level, color or eye edit asks the server nothing: the behavior's query
+  cache answers the same box and detail and the visuals are made again locally (v5's); only a new view, box, radius or
+  detail reads a region. Its defaults are the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5
+  σ, Fo-Fc at ±3 σ).
 
 ## Particles
 
