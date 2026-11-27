@@ -4,6 +4,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **Particles' inspector words** (the orchestrator's look at PARTICLES, 2026-11-27): a failed target's line says "failed" without its reason; a list's facts list every kind with "none" (Entities, Compartments, Fibers); the list's row label repeats "(frame 0)" beside its frame row. Owner: the fix stage (FORMS-2 or LOOKS-3).
+
+- An export test failed once in a shuffled run (PARTICLES' fix round, 2026-11-27; the in-file shuffle, where Snapshots' chained tests fail by design): check it file-shuffled. Owner: the next ORDER-FIX.
+
 - **Export's crop: Auto-crop has no margin, and no button says which crop is on** (the orchestrator's look at EXPORT-2, 2026-11-27): the auto box touches the ribbon's edge; Auto-crop and Crop look alike whether on or off; the preview appears seconds after the section opens. Owner: LOOKS-3 or a later Export lane.
 
 - **Format sniffers log errors on a truncated BinaryCIF header** (the orchestrator's look, 2026-11-27): `looksLikeMmcifParticles` and `sniffCifVariant` decode the first bytes' msgpack and throw "truncated: no value at byte 65740", logged as errors on every load of a large bcif. A sniff should read a short header without throwing. Owner: a later data lane.
