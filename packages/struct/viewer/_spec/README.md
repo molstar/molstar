@@ -164,12 +164,17 @@ scene other rows (TODO).
 - **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
   More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
   width. The default pill, minimal (the author, 2026-11-26: "maybe we just need the interact / select mode, reset camera
-  and then rest under the 'more' menu"): Interact | Select, a switch (each sets its mode, the one on pressed; Select's
-  level as a badge and menu: Atom to Structure, then the heading All instances with Atom, Residue, Chain, each its own
-  icon), Reset camera (Orient), then More: Spin (pressed while it spins), Measure (a submenu of its kinds: Distance,
-  Angle, Dihedral, Label, each the tool on in that kind; pressed while on; Selection › Tools), Expand (a submenu: Expand
-  viewport, Fullscreen, greyed with the page's reason), Canvas settings, Export, Sequence (the command menu at its
-  group, with the sequence feature). A More row keeps its toggle's check and its menu as a submenu.
+  and then rest under the 'more' menu"): Clear focus while something is focused (`focus.clear`, `locate-off`, "Clear
+  focus (Esc)"; leftmost, so the pill grows away from the corner), Interact | Select, a switch (each sets its mode, the
+  one on pressed; Select's level as a badge and menu: Atom to Structure, then the heading All instances with Atom,
+  Residue, Chain, each its own icon), Reset camera (Orient), Expand (pressed while expanded; its menu: Expand viewport,
+  Fullscreen, greyed with the page's reason), then More. Why Clear focus there: a click focuses, and its visuals had no
+  way off on the canvas (the selection bar shows only with a selection); the bar has no Unfocus of its own since. Why
+  Expand on the pill: the author's ask (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`,
+  icon `monitor-cog`; its menu's heading the same, a button with a menu having no tooltip): Spin (pressed while it
+  spins), Measure (a submenu of its kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind; pressed
+  while on; Selection › Tools), Canvas settings, Export, Sequence (the command menu at its group, with the sequence
+  feature). A More row keeps its toggle's check and its menu as a submenu.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the
   playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not
   used: the stage's chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status
@@ -186,7 +191,11 @@ scene other rows (TODO).
   the running export's tiles (`models.export.queue.running`), only once it has run the wait: a short export never
   flashes it, and a quiet run (the preview) never sets it. Its label and progress follow the queue, its Cancel the
   running root task's, following the task list. Why the wait: the overlay is modal, a flash of it reads as a fault; 1 s
-  is past the status line's task wait (`config.reporting.tasks.showAfterMs`, 500), so the pill comes first.
+  is past the status line's task wait (`config.reporting.tasks.showAfterMs`, 500), so the pill comes first. **A load
+  never holds the app**: its progress and Cancel are the status line's task pill, past the task wait; nothing dims or is
+  inert. Scene opening after a load (Home) replaces Home in place at once: the shell gives a swap no fade (ui shell
+  §3.8), as a fade from transparent stayed part-way while the load's first draw held the frames, the panels read as
+  dimmed for a second or more.
 - **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
   pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
   structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message
@@ -248,12 +257,17 @@ only (the view measured 42 kB minified).
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
   what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it), then the
   tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the topmost overlay (the
-  command menu), then the keymap; on the page's body too, one press one rung (taken there, the engine's window listener,
-  the canvas's keys, never sees it). **A press outside it** closes it and does nothing else: on the page's chrome (a
-  panel, the toolbar, the rail, its own corner item) the press and its click are held; on the canvas a click is taken by
-  the plugin's `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns the camera and
-  leaves the menu. **Not modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's
-  key goes back into its input; closing gives the focus back to what opened it.
+  command menu), then the keymap, whose Escape is the last rung: the focus cleared, else the selection (`focus.escape`,
+  plugin › Focus › Escape); on the page's body too, one press one rung (taken there, the engine's window listener, the
+  canvas's keys, never sees it; with the menu closed and the pointer over the canvas, its keys run the same keymap).
+  Never in a text field (the key input's rule). Why the focus and the selection on two presses: one press is one rung
+  everywhere in the order, and the focus (what a click made) goes before the selection (what the person built, which
+  Escape should not lose with it); the cleared selection's Restore stays in the bar's place. **A press outside it**
+  closes it and does nothing else: on the page's chrome (a panel, the toolbar, the rail, its own corner item) the press
+  and its click are held; on the canvas a click is taken by the plugin's `canvasClicks` port (the viewer extension's),
+  no binding run; a drag is no click: it turns the camera and leaves the menu. **Not modal** (no `aria-modal`, no Tab
+  trap): with the focus on the page's body, Tab or the menu's key goes back into its input; closing gives the focus back
+  to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.
@@ -793,9 +807,9 @@ The stage's `selection` slot (F-SEL-10): while something is selected, an elevate
 id, its caption, title and menu followed in place: a new pick keeps the focus and an open menu): the summary as a menu
 button (its caption the count: Focus, Make a component…, Measure…, Clip… open their section in the panel, More in
 Selection), then Color (the panel at Color: `view.show-section`, the one exception to the command-menu rule), Show as
-(the command menu on `representation.set` with the selection as its target), Hide (`representation.hide`), Unfocus
-(while focused), Clear. A clear of a selection leaves "Selection cleared · Restore" (`selection.previous`) in its place
-for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it).
+(the command menu on `representation.set` with the selection as its target), Hide (`representation.hide`), Clear (the
+focus is the toolbar's Clear focus: Stage). A clear of a selection leaves "Selection cleared · Restore"
+(`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it).
 
 ### Tools
 
@@ -808,7 +822,7 @@ one). The pill's Measure, and M (the viewer's key after the keymap's, never in a
 at its last kind (`tool.set { tool: 'measure' }`), pressed while on; a press on the button ends it. The canvas's clicks
 are the tool's (the plugin's: the bindings yield). **Escape** ends a tool wherever the focus is in the viewer: a rung of
 the ladder after the inner layers (a menu, a card, the shell's Expand: each prevents the key it took), before the keymap
-(EC-345).
+and its focus and selection rung (EC-345; Command menu › Escape's one order).
 
 ### Menus
 

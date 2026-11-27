@@ -90,10 +90,13 @@ desktop, something loaded                                         rail (the righ
   chosen its help shows its description and legend (v5's theme help). The floating stage pane opens in the first free corner (top right, then top
   left, the bottom ones): not over the legends' corner while they show.
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
-  (F-SHELL-12).
+  (F-SHELL-12), a person's export past its delay only: a load is the status line's task pill, never a dim over the
+  panels (TOOLBAR, 2026-11-27: the panels dimmed a second or more while a load ran, a panel swap's fade held part-way
+  by the load's first draw; swaps no longer fade).
 - **Closing an overlay** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't have focus"):
   Escape closes the topmost open overlay wherever the focus is in the viewer, in one order: what has the focus (a text
-  field's own Escape), the tool's drag, the tool, the topmost overlay, a panel; a press outside it closes it without
+  field's own Escape), the tool's drag, the tool, the topmost overlay, a panel, then the focus, then the selection (the
+  author, 2026-11-27: "also make esc clear the selection too"; one a press); a press outside it closes it without
   acting on what was pressed, except a drag on the canvas, which turns the camera and leaves it.
 
 **Views are entries.** `StructViewerSpec` lists every part in its one list of places (the panels' rail tabs, the
@@ -128,10 +131,12 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
   compact floating pill at the canvas's bottom right, icon buttons only (32 px, 16 px icons, tooltips), its groups told
   apart by hairlines, minimal (the author, 2026-11-26: "the 'canvas settings', and spin i would probably hide behind
   the ... menu; maybe measure too? to keep it minimal? maybe we just need the interact / select mode, reset camera and
-  then rest under the 'more' menu?"): [Interact | Select, a switch, the picking level as a small badge on Select's
-  corner (a hexagon for Residue)] | [Camera: Reset, menu: Reset, Orient, Align axes] | [More: Spin, Measure, Expand
-  (Expand viewport, Fullscreen), Canvas settings, Export, XR (where present), features' and extensions' items:
-  Animation, Story, Sequence style]. A button with a menu has a small corner triangle: a press runs it, a
+  then rest under the 'more' menu?"): [Clear focus, while something is focused (the author, 2026-11-27, with Prism's
+  button: "should we add 'clear focus' to the toolbar")] | [Interact | Select, a switch, the picking level as a small
+  badge on Select's corner (a hexagon for Residue)] | [Camera: Reset, menu: Reset, Orient, Align axes; Expand (Expand
+  viewport, Fullscreen; the author, 2026-11-27: "include the expand viewport icon in the main toolbar")] | [View
+  options, an icon that says so, not "…" (the author, 2026-11-27): Spin, Measure, Canvas settings, Export, XR (where
+  present), features' and extensions' items: Animation, Story, Sequence style]. A button with a menu has a small corner triangle: a press runs it, a
   press-and-hold or the triangle opens the menu. The picking level's menu (from the Interact / Select button): Atom,
   Residue, Chain, Entity, Model, Operator, Structure, each with its icon, the current one in the picked state (the
   accent), then the muted heading "All instances" with Atom, Residue, Chain. The pill floats over the canvas, so it is
