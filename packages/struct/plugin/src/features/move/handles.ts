@@ -32,6 +32,7 @@ import type { Handle } from '@molstar/graphics/util/gizmo/handle';
 import { transformHandles } from '@molstar/graphics/util/gizmo/transform';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { shapeProviderOf } from '../shape/index.js';
 import type { MoveKind } from './area.js';
 import { type Placement, placementPose, withPose } from './pose.js';
 
@@ -185,8 +186,13 @@ export class MoveBinding implements GizmoBinding<Placement> {
     this.engine.canvas3d?.update(repr);
   }
 
-  /** The model's cell and every cell under it (its transform, components, representations). */
+  /**
+   * The model's cell and every cell under it (its transform, components, representations). A shape's transform is its
+   * provider's, so its siblings (the other representations of the provider) are drawn moved too: a shape's cells are
+   * the provider's.
+   */
   #cellsUnder(ref: string): StateObjectCell[] {
+    if (this.#kinds.get(ref) === 'shape') ref = shapeProviderOf(this.engine, ref) ?? ref;
     const state = this.engine.state.data;
     const out: StateObjectCell[] = [];
     const walk = (r: string) => {

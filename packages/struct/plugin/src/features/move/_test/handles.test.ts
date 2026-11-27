@@ -19,6 +19,8 @@ import {
   sceneFeatures,
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
+import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
+import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
 import { Shape } from '../../shape/index.js';
 import { Tools } from '../../tools/index.js';
 import { applyToPlacement, HandleScreenSize, handlesFrame, MoveBinding } from '../handles.js';
@@ -139,6 +141,35 @@ describe('the binding and the move tool (plugin › Tools › Move, Handles)', (
     binding.changed();
     expect(keys).toEqual([one.structure]);
     binding.cancel();
+    binding.dispose();
+  });
+
+  it('a shape’s sibling representation (the same provider) is previewed and moves on the commit', async () => {
+    const provider = p.engine.build().toRoot().apply(BoxShape3D, {});
+    const a = provider.apply(ShapeRepresentation3D, {});
+    const b = provider.apply(ShapeRepresentation3D, {});
+    await provider.commit();
+    await p.settle();
+    const reprOf = (ref: string) =>
+      (p.engine.state.data.cells.get(ref)!.obj!.data as { repr: Representation.Any }).repr;
+    const pose = async (ref: string) => (await p.run<MovePlacement>('move.pose', { ref })).data!;
+    const r = await pose(a.ref);
+    const from: Placement = {
+      matrix: Mat4.fromArray(Mat4(), r.matrix as number[], 0),
+      center: Vec3.create(...r.center),
+    };
+    const binding = new MoveBinding(p.engine, p.models.move.commit);
+    binding.show([{ key: a.ref, value: from, label: 'box', kind: 'shape' }]);
+    binding.begin(a.ref);
+    const next = binding.apply(from, { kind: 'move' }, frame, 8, 0);
+    await binding.preview(a.ref, from, next);
+    expect(Mat4.isIdentity(reprOf(a.ref).state.previewTransform)).toBe(false);
+    expect(Mat4.isIdentity(reprOf(b.ref).state.previewTransform)).toBe(false);
+    expect(await binding.commit(a.ref, from, next)).toBe(true);
+    await p.settle();
+    expect(Mat4.isIdentity(reprOf(b.ref).state.previewTransform)).toBe(true);
+    const moved = await pose(b.ref);
+    expect(Mat4.areEqual(Mat4.fromArray(Mat4(), moved.matrix as number[], 0), next.matrix, 1e-6)).toBe(true);
     binding.dispose();
   });
 

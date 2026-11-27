@@ -20,6 +20,8 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
+import { sessionFeatures, sessionTestPlugin } from '../../../session/_test/fixture.js';
+import type { SavedFile } from '../../../session/types.js';
 import { Shape } from '../../shape/index.js';
 import { Tools } from '../../tools/index.js';
 import { Volume } from '../../volume/index.js';
@@ -68,6 +70,10 @@ describe('move.set (a pose or v5’s matrix)', () => {
     expect((await p.run('move.set', { ref: one.structure, position: to })).changed).toBe(false);
     await p.run('history.undo');
     close((await pose()).position, center);
+    // redo puts the move back, the same step
+    await p.run('history.redo');
+    close((await pose()).position, to);
+    expect(steps()).toBe(before + 1);
   });
 
   it('a turn (axis, degrees): about the center, which stays', async () => {
@@ -142,6 +148,26 @@ describe('move.nudge and move.reset', () => {
     await p.run('move.nudge', { ref: repr.ref, by: [0, 2, 0] });
     close((await pose(repr.ref)).position, [center[0], center[1] + 2, center[2]]);
     close((await pose(repr.ref)).center, center);
+  });
+});
+
+describe('a session saved after a move (plugin › Session)', () => {
+  it('opened again, the pose is where it was left', async () => {
+    const { center } = await pose();
+    const to = [center[0] + 7, center[1] - 3, center[2]];
+    await p.run('move.set', { ref: one.structure, position: to, rotation: { axis: [0, 1, 0], angle: 40 } });
+    const turned = (await pose()).rotation;
+    const saved = await p.run<SavedFile>('session.save', { form: 'archive' });
+    const q = await sessionTestPlugin({ features: sessionFeatures([...sceneFeatures(), Shape, Tools, Move]) });
+    await q.run('session.open', { file: { name: saved.data!.name, bytes: saved.data!.bytes }, confirm: true });
+    await q.settle();
+    const list = (await q.run<readonly MoveInfo[]>('move.list')).data!;
+    expect(list.map((m) => m.kind)).toEqual(['structure']);
+    const back = (await q.run<MovePlacement>('move.pose', { ref: list[0].ref })).data!;
+    close(back.position, to);
+    close(back.rotation.axis, turned.axis);
+    expect(back.rotation.angle).toBeCloseTo(turned.angle, 3);
+    await q.dispose();
   });
 });
 
