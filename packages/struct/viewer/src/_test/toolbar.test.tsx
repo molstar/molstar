@@ -11,10 +11,12 @@ import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
-import { defaultPlugin, mountViewer } from './fixture.js';
+import { flush } from '@molstar/ui/dom';
+import { defaultPlugin, key, load1cbs, mountViewer } from './fixture.js';
 
-// The canvas toolbar (viewer › Stage › The toolbar): minimal (the author, 2026-11-26): Interact | Select with the
-// level beside it, Reset camera, then More; the picking level's menu with its All instances group.
+// The canvas toolbar (viewer › Stage › The toolbar): minimal: Clear focus while something is focused, Interact | Select
+// with the level beside it, Reset camera, Expand, then View options; the picking level's menu with its All instances
+// group. Escape's order (viewer › Escape): a tool, an overlay, then the focus, then the selection.
 let plugin: StructPlugin;
 let viewer: StructViewer;
 let close: () => Promise<void>;
@@ -67,31 +69,37 @@ describe('the pill, minimal', () => {
       viewer.spec.places.filter((p): p is ToolbarPart => p.place === 'canvas-toolbar'),
     );
 
-  it('is Interact | Select, Reset camera, then More: Spin, Measure, Expand, Canvas settings, Export, Sequence', () => {
+  it('is Clear focus, Interact | Select, Reset camera, Expand, then View options: Spin, Measure, Canvas settings, Export, Sequence', () => {
     const g = groups();
     expect(g.map((x) => [x.id, x.items.map((i) => i.id)])).toEqual([
+      ['focus', ['core.toolbar.clear-focus']],
       ['mode', ['core.toolbar.interact', 'core.toolbar.mode']],
-      ['camera', ['core.toolbar.camera']],
+      ['camera', ['core.toolbar.camera', 'core.toolbar.expand']],
       ['more', ['core.toolbar.more']],
     ]);
-    const more = g.at(-1)!.items[0].menu as readonly ToolbarMenuRow[];
-    expect(more.map((r) => r.label)).toEqual([
-      'Spin',
-      'Measure (M)',
-      'Expand the viewport',
-      'Canvas settings',
-      'Export image',
-      'Sequence',
+    // Expand on the pill: its own action, Fullscreen in its menu
+    const expand = g[2].items[1];
+    expect(expand.title).toBe('Expand the viewport');
+    const expandRows = expand.menu as readonly ToolbarMenuRow[];
+    expect(expandRows.map((r) => r.label)).toEqual(['Expand viewport', 'Fullscreen']);
+    // More says what it holds: the view's options, by its icon, its name and its menu's heading
+    const moreButton = g.at(-1)!.items[0];
+    expect([moreButton.icon, moreButton.title, g.at(-1)!.label]).toEqual([
+      'monitor-cog',
+      'View options',
+      'View options',
     ]);
+    const more = moreButton.menu as readonly ToolbarMenuRow[];
+    expect(more.map((r) => r.label)).toEqual(['Spin', 'Measure (M)', 'Canvas settings', 'Export image', 'Sequence']);
+    expect(more[0].heading).toBe('View options');
     // toggles keep their check; a button with a menu is a submenu of its rows
     expect(more[0].pressed).toBeDefined();
-    expect(more[2].items?.map((r) => r.label)).toEqual(['Expand viewport', 'Fullscreen']);
     // Measure holds its kinds (CLIPPING's menu), each the tool on in that kind
     expect(more[1].items?.map((r) => r.label)).toEqual(['Distance', 'Angle', 'Dihedral', 'Label']);
   });
 
   it('Interact and Select are a switch: each sets its mode, one pressed at a time; the level badge beside Select', async () => {
-    const [interact, select] = groups()[0].items;
+    const [interact, select] = groups().find((g) => g.id === 'mode')!.items;
     select.run!(document.body);
     await plugin.settle();
     expect(plugin.models.selection.mode.value).toBe('select');
@@ -104,5 +112,83 @@ describe('the pill, minimal', () => {
     await plugin.settle();
     expect([interact.pressed!.value, select.pressed!.value]).toEqual([true, false]);
     expect(select.badge).toBeDefined();
+  });
+});
+
+describe('Clear focus and Escape', () => {
+  beforeAll(async () => {
+    await load1cbs(plugin);
+    flush();
+  });
+
+  const settle = async () => {
+    await plugin.settle();
+    flush();
+  };
+  const clearFocus = () => viewer.root.querySelector<HTMLButtonElement>('button[aria-label="Clear focus (Esc)"]')!;
+  const focused = () => plugin.models.focus.current.value !== undefined;
+  const selected = () => plugin.models.selection.summary.value.count.atoms;
+  const escape = async (target: EventTarget = viewer.root) => {
+    const e = key(target, 'Escape');
+    await settle();
+    return e;
+  };
+
+  it('Clear focus shows only while something is focused, says its key, and runs focus.clear', async () => {
+    expect(clearFocus()).not.toBeNull();
+    expect(clearFocus().hidden).toBe(true);
+    await viewer.run('focus.set', { target: 'ligand' });
+    await settle();
+    expect(clearFocus().hidden).toBe(false);
+    expect(clearFocus().getAttribute('data-tip')).toBe('Clear focus (Esc)');
+    clearFocus().click();
+    await settle();
+    expect(focused()).toBe(false);
+    expect(clearFocus().hidden).toBe(true);
+  });
+
+  it('Escape: a tool first, then the command menu, then the focus, then the selection; then nothing', async () => {
+    await viewer.run('selection.set', { target: 'ligand' });
+    await viewer.run('focus.set', { target: 'ligand' });
+    await viewer.run('tool.set', { tool: 'measure' });
+    await settle();
+    expect((await escape()).defaultPrevented).toBe(true);
+    expect(plugin.models.tool.value).toBeUndefined();
+    expect(focused()).toBe(true);
+    await viewer.run('view.open-commands');
+    await settle();
+    expect(viewer.menu.opened.value).toBeTruthy();
+    await escape();
+    expect(viewer.menu.opened.value).toBeFalsy();
+    expect(focused()).toBe(true);
+    // the focus, the selection kept
+    expect((await escape()).defaultPrevented).toBe(true);
+    expect(focused()).toBe(false);
+    expect(selected()).toBeGreaterThan(0);
+    // then the selection (Restore in the bar's place)
+    expect((await escape()).defaultPrevented).toBe(true);
+    expect(selected()).toBe(0);
+    // nothing left: nothing said
+    const before = viewer.status.current.value;
+    await escape();
+    expect(viewer.status.current.value).toBe(before);
+    expect(plugin.models.log.entries.value.at(-1)?.text ?? '').not.toMatch(/Nothing is focused/);
+  });
+
+  it('never while typing in a field: the field keeps Escape', async () => {
+    await viewer.run('selection.set', { target: 'ligand' });
+    await viewer.run('focus.set', { target: 'ligand' });
+    await settle();
+    const field = document.createElement('input');
+    viewer.root.append(field);
+    try {
+      await escape(field);
+      expect(focused()).toBe(true);
+      expect(selected()).toBeGreaterThan(0);
+    } finally {
+      field.remove();
+      await viewer.run('focus.clear');
+      await viewer.run('selection.clear');
+    }
   });
 });

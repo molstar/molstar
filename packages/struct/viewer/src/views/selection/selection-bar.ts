@@ -5,7 +5,7 @@
  */
 
 // The selection's chrome over the canvas, with no DOM (viewer › Selection › Bar, menus): the selection bar (the
-// summary as a menu, Color, Show as, Hide, Unfocus, Clear), "Selection cleared · Restore" in its place after a clear,
+// summary as a menu, Color, Show as, Hide, Clear), "Selection cleared · Restore" in its place after a clear,
 // the tool's hint while a tool is on, the atom menu and the canvas menu. Every entry runs its command; the views draw.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
@@ -39,7 +39,6 @@ export class SelectionBarModel {
   readonly #off: (() => void)[] = [];
   #timer: unknown;
   readonly state: ReadonlyState<BarState>;
-  readonly focused: ReadonlyState<boolean>;
   /** The tool on, as its chip says it (plugin › Tools › Tool mode): name, what to click, what it has so far. */
   readonly tool: ReadonlyState<StageTool | undefined>;
 
@@ -74,7 +73,6 @@ export class SelectionBarModel {
     this.state = derive([summary, this.#restore], (v, restore) =>
       v.count.atoms > 0 ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
     );
-    this.focused = derive(plugin.models.focus.current, (f) => f !== undefined);
     this.tool = derive(plugin.models.tool, (t) =>
       t
         ? {
@@ -103,7 +101,6 @@ export class SelectionBarModel {
   /** Show as: the command menu on `representation.set`, the selection its target. */
   showAs = () => this.#run('view.open-commands', { command: 'representation.set', values: { target: 'selection' } });
   hide = () => this.#run('representation.hide', { target: 'selection' });
-  unfocus = () => this.#run('focus.clear');
   clear = () => this.#run('selection.clear');
   restore = () => this.#run('selection.previous');
   endTool = () => this.#run('tool.clear');

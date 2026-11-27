@@ -77,6 +77,9 @@ function itemOf(v: StructViewer, part: ToolbarPart): ToolbarItem {
   };
 }
 
+/** The More button's name and tooltip (viewer › Stage › The toolbar). */
+export const MoreLabel = 'View options';
+
 /** The pill's blocks by `group`, in the parts' order; `more` (and `where: 'more'`) under one More button. */
 export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): ToolbarGroup[] {
   const groups = new Map<string, ToolbarItem[]>();
@@ -111,11 +114,14 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
     g.push(itemOf(v, p));
   }
   const out: ToolbarGroup[] = [...groups].map(([id, items]) => ({ id, label: id, items }));
+  // its icon and name say what it holds, the view's options (Spin, Measure, Canvas settings, Export), not "…"; a
+  // button with a menu has no tooltip (the menu opens in its place), so the menu's heading names it
   if (more.length) {
+    more[0] = { ...more[0], heading: MoreLabel };
     out.push({
       id: 'more',
-      label: 'More',
-      items: [{ id: 'core.toolbar.more', icon: 'ellipsis', title: 'More', menu: more }],
+      label: MoreLabel,
+      items: [{ id: 'core.toolbar.more', icon: 'monitor-cog', title: MoreLabel, menu: more }],
     });
   }
   return out;

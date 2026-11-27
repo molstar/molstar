@@ -34,8 +34,8 @@ const rowsOf = (items: readonly ContextMenuItem[]): ToolbarMenuRow[] =>
   }));
 
 /**
- * The bar: the summary as a menu, then Color, Show as, Hide, Unfocus (while focused), Clear. Made once: its items keyed
- * by id, its caption and title followed in place, so a new pick keeps the focus and an open menu.
+ * The bar: the summary as a menu, then Color, Show as, Hide, Clear (the focus is the toolbar's Clear focus). Made once:
+ * its items keyed by id, its caption and title followed in place, so a new pick keeps the focus and an open menu.
  */
 function SelectionBar(props: { model: SelectionBarModel }) {
   const { model } = props;
@@ -62,13 +62,6 @@ function SelectionBar(props: { model: SelectionBarModel }) {
         { id: 'color', icon: 'palette', title: 'Color', run: () => void model.color() },
         { id: 'show-as', icon: 'shapes', title: 'Show as', run: () => void model.showAs() },
         { id: 'hide', icon: 'eye-off', title: 'Hide', run: () => void model.hide() },
-        {
-          id: 'unfocus',
-          icon: 'locate-off',
-          title: 'Unfocus',
-          visible: model.focused,
-          run: () => void model.unfocus(),
-        },
         { id: 'clear', icon: 'x', title: 'Clear the selection', run: () => void model.clear() },
       ],
     },
