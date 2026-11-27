@@ -1811,9 +1811,14 @@ form's `definition` and `values`: the node's own, or what applying or running un
 is not an edit, and a flag write keeps the tree's identity, so the runner's revision does not see it; the conformance
 suite's document leaves it out too). **Actions** are v5's (Download Structure, Download Density, Download File, Open
 Files, Load Trajectory, Custom Model and Structure Properties, the volume streaming's Init and Boxify, Assign Volume
-Colors: `v5-actions.ts`), registered on the engine's state the first time `state.get` of a node, `.applicable`,
-`.read-params { action }` or `.run-action` runs (a chunk: the plugin's start carries none of it). Why: v5's state tree
-offered them, and they stay usable there.
+Colors: `v5-actions.ts`), registered on the engine's state with the lazy part (`parts.ts`: what applies, the forms, the
+lookups of `.apply` and `.run-action`), loaded at the first run that needs it; a failed load is not kept. Why: v5's
+state tree offered them, and they stay usable there. **Origins**: `.run-action` runs for the person, the host and a
+script only (`struct.data.origin-refused`, as `data.run-action`: an action reads around the read policy and
+`config.data`); for other origins `.applicable` lists no actions and `.read-params { action }` is refused.
+`state.apply`'s reads are judged by its run's origin (the engine's assets). **Params**: `.apply`'s and `.run-action`'s
+`params` are checked against the definition (`invalid`, `struct.state.bad-params`: an unknown key, a wrong type) and
+normalized over its defaults.
 
 ## Interaction
 

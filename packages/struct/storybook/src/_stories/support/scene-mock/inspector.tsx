@@ -1,13 +1,13 @@
 /** @jsxImportSource @molstar/ui/dom */
 
-//
-// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, Volume,
-// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
+
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, Volume,
+// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 
 // The inspector of the picked row (viewer › Scene › Inspector), below
 // the tree at a fixed height, a view frame: the node's title and kind, the eye; the quick section (a captioned type

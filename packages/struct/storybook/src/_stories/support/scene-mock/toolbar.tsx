@@ -1,13 +1,13 @@
 /** @jsxImportSource @molstar/ui/dom */
 
-//
-// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, Volume,
-// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
+
+// The retired Scene mock's parts that the mocks not yet replaced still use (Particles, Sequence, Volume,
+// Model Archive); they go with the last of them. The built view is `Viewer/Scene`.
 
 // The Scene toolbar (viewer › Scene › Toolbar: a family of commands opens the command menu at its group;
 // F-LOOK-1): Preset and Styles open `@molstar/ui`'s command menu filtered to their group, Search shows the
