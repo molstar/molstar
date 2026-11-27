@@ -254,4 +254,29 @@ describe('Expandable', () => {
     expect(m.body().hasAttribute('data-reveal')).toBe(false);
     m.dispose();
   });
+
+  it('a press while its scope is paused is not kept: a later open from the host is not revealed', () => {
+    const active = new State(true);
+    const open = new State(false);
+    const m = mount(() =>
+      activity(active, () => (
+        <Expandable title="Options" open={open}>
+          {() => <p>body</p>}
+        </Expandable>
+      )),
+    );
+    active.set(false);
+    flush();
+    // pressed while paused: its change waits for the scope; the host closes and opens it again meanwhile
+    m.header().click();
+    flush();
+    open.set(false);
+    open.set(true);
+    // resumed, it follows the host's open: not the person's press
+    active.set(true);
+    flush();
+    expect(m.body().hidden).toBe(false);
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    m.dispose();
+  });
 });

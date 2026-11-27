@@ -139,9 +139,11 @@ export function Expandable(props: ExpandableProps) {
 
   const toggle = () => {
     const next = !expanded.value;
+    // consumed here: the press is applied now (or its scope is paused and it is not), never kept for a later change
     pressed = true;
     if (own) own.set(next);
     else apply(next);
+    pressed = false;
     props.onToggle?.(next);
   };
 
