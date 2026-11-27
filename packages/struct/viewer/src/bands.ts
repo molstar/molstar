@@ -96,7 +96,7 @@ export function bindBand(
     if (timer !== undefined) timers.clearTimeout(timer);
     timer = timers.setTimeout(() => write(size), BandHeightWriteMs);
   });
-  // the content's height followed while shown, until the person drags one
+  // the content's height followed while shown, and the stage's share as the stage changes, until the person drags one
   const follow = () => {
     const group = findView(shell.layout.value, id)?.group;
     const px = fit();
@@ -106,6 +106,7 @@ export function bindBand(
     last = findView(shell.layout.value, id)?.group.size ?? px;
   };
   const wantedSub = band.wanted?.subscribe(follow);
+  const areaSub = band.wanted ? shell.area.subscribe(follow) : undefined;
   const closedSub = band.shown.subscribe((on) => {
     if (!on) last = undefined;
   });
@@ -113,6 +114,7 @@ export function bindBand(
     shownSub.unsubscribe();
     layoutSub.unsubscribe();
     wantedSub?.unsubscribe();
+    areaSub?.unsubscribe();
     closedSub.unsubscribe();
     if (timer !== undefined) {
       timers.clearTimeout(timer);

@@ -215,11 +215,11 @@ scene other rows (TODO).
   structure; shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept
   layout never brings back a band that should not show); shown at its last height, kept in the plugin's `layout` store
   (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else at what its content wants (`contentHeight`,
-  followed while shown, at most `maxShare` of the stage, default `BandMaxShare` 0.4: past it the band scrolls), else
-  `heightPx` (a band hidden and shown again, a reload). Why its content's height: a fixed one cut the band's tracks (the
-  orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a share: many tracks never take the canvas.
-  Why a split, not the stage's overlaid band: the structure keeps all of its canvas (the author: never over the
-  structure).
+  followed while shown and as the stage's size changes, at most `maxShare` of the stage, default `BandMaxShare` 0.4:
+  past it the band scrolls), else `heightPx` (a band hidden and shown again, a reload). Why its content's height: a
+  fixed one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a
+  share: many tracks never take the canvas. Why a split, not the stage's overlaid band: the structure keeps all of its
+  canvas (the author: never over the structure).
 
 ## Command menu
 

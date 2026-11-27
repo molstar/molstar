@@ -186,6 +186,16 @@ describe('the band', () => {
     for (const fn of pending.splice(0)) fn();
     await settle();
     expect(kept()).toBeUndefined();
+    // a stage shrinking (nothing else changing): at most its share, the band scrolls; growing: its content again
+    m.viewer.shell.setArea(1000, 200);
+    await settle();
+    expect(group()?.size).toBe(Math.ceil(200 * BandMaxShare));
+    m.viewer.shell.setArea(1000, 900);
+    await settle();
+    expect(group()?.size).toBe(content);
+    for (const fn of pending.splice(0)) fn();
+    await settle();
+    expect(kept()).toBeUndefined();
     // the person's height kept: the content changing does not move it
     m.viewer.shell.resize(group()!.id, 150);
     for (const fn of pending.splice(0)) fn();
