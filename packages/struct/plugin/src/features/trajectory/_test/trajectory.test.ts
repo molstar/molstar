@@ -128,6 +128,13 @@ describe('frames and playback', () => {
     expect(frame.value.frame).toBe((await value<{ frame: number }>(q.api.trajectory.get({ structure: s }))).frame);
     expect(frame.value.frame).not.toBe(3);
     expect(q.models.frames.of('nothing').value).toEqual({ frame: 0, frames: 1 });
+    // a structure gone: one frame, and let go
+    const model = q.models.frames as unknown as { size: number };
+    expect(model.size).toBe(1);
+    await value(q.commands.run('session.clear', { confirm: true }));
+    await q.settle();
+    expect(frame.value).toEqual({ frame: 0, frames: 1 });
+    expect(model.size).toBe(0);
   });
 
   it('plays on the clock port, a frame per share of a pass; stop ends it; options change how', async () => {

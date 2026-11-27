@@ -228,6 +228,8 @@ export class FramesModel implements TrajectoryFrames {
     let state = this.#states.get(structure);
     if (!state) {
       state = new State(this.#read(structure));
+      // a structure not there is never followed (nothing would let it go)
+      if (!this.engine.state.data.cells.has(structure)) return state.asReadonly;
       this.#states.set(structure, state);
       this.#off ??= this.data.listen(() => this.#refresh());
     }
@@ -236,10 +238,21 @@ export class FramesModel implements TrajectoryFrames {
 
   #refresh() {
     for (const [ref, state] of this.#states) {
+      // a structure gone: its state says one frame, and the model lets it go
+      if (!this.engine.state.data.cells.has(ref)) {
+        if (state.value !== OneFrame) state.set(OneFrame);
+        this.#states.delete(ref);
+        continue;
+      }
       const next = this.#read(ref);
       const now = state.value;
       if (next.frame !== now.frame || next.frames !== now.frames || next.periodic !== now.periodic) state.set(next);
     }
+  }
+
+  /** The structures followed (tests: a structure gone is let go). */
+  get size(): number {
+    return this.#states.size;
   }
 
   dispose() {

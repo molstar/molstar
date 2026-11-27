@@ -191,6 +191,11 @@ export class SceneTreeModel {
     return this.#open.get(row.key) ?? (focused || OpenByDefault(row));
   }
 
+  /** Structures whose frames the tree follows (tests: a structure gone is let go). */
+  get framedCount(): number {
+    return this.#framed.size;
+  }
+
   /** The rows again, now (the view and the tests call it after a change they made). */
   #flatten() {
     this.#touched = new Set();
@@ -276,6 +281,9 @@ export class SceneTreeModel {
     }
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
+    // a structure gone: its frames' state let go
+    const structures = new Set(roots.map((n) => n.id));
+    for (const ref of this.#framed.keys()) if (!structures.has(ref)) this.#framed.delete(ref);
     // what this pass did not read (a closed group, a removed node) is let go
     for (const [state, stop] of this.#watched) {
       if (this.#touched.has(state)) continue;
