@@ -29,10 +29,72 @@ export const BusyAfterMs = 1000;
 
 const Recorded = new Set(['commit', 'output']);
 
+type ListedTask = StructPlugin['models']['tasks']['list']['value'][number];
+
+/** What a root task says of its work for its pill and the overlay: a share done and the words beside it. */
+export interface TaskLead {
+  /** 0..1; undefined: indeterminate. */
+  readonly progress?: number;
+  /** "1.2 of 3.4 MB" for bytes, a line of the work ("Downloading 1.20 MB") for an unsized one; none: the share says it. */
+  readonly detail?: string;
+}
+
+const Mb = 1024 * 1024;
+const size = (bytes: number, unit: number) => (bytes / unit).toFixed(unit === Mb ? 1 : 0);
+
+/** The engine says bytes in the data source's own words: a determinate progress whose line starts "Downloading". */
+function bytesWords(current: number, max: number): string {
+  return max >= Mb ? `${size(current, Mb)} of ${size(max, Mb)} MB` : `${size(current, 1024)} of ${size(max, 1024)} kB`;
+}
+
+/**
+ * What a root task shows of its progress (viewer › Stage › Status): its own when it reports one, else the part with
+ * the largest total (a load's download: the bytes, not the parse's steps), with bytes in words when the part is a
+ * download; an unsized part says its line instead ("Downloading... 1.20 MB" is a share unknown). `group` is the root and
+ * its parts, in the order they started.
+ */
+export function taskLead(group: readonly ListedTask[]): TaskLead {
+  const sized = (t: ListedTask) => {
+    const p = t.progress;
+    return p && p !== 'indeterminate' && p.max > 0 ? p : undefined;
+  };
+  let lead: ListedTask | undefined = sized(group[0]) ? group[0] : undefined;
+  if (!lead) {
+    let largest = 0;
+    for (let i = 1; i < group.length; i++) {
+      const p = sized(group[i]);
+      if (p && p.max > largest) {
+        largest = p.max;
+        lead = group[i];
+      }
+    }
+  }
+  if (lead) {
+    const p = sized(lead)!;
+    return {
+      progress: p.current / p.max,
+      ...(lead.message?.startsWith('Downloading') ? { detail: bytesWords(p.current, p.max) } : {}),
+    };
+  }
+  // the latest part with a line of its own (a read's "Waiting for server...", its bytes so far)
+  for (let i = group.length - 1; i >= 0; i--) {
+    const m = group[i].message;
+    if (m) return { detail: m.replace(/\.{3}/g, '').replace(/\s+/g, ' ').trim() };
+  }
+  return {};
+}
+
 /** A load's result that left something out because it is loaded already (`skipped`, EC-50). */
 function loadedAlready(value: unknown): string[] {
   const skipped = (value as { skipped?: readonly { what: string; reason?: string }[] } | undefined)?.skipped;
   return (skipped ?? []).filter((s) => s.reason === 'loaded already').map((s) => s.what);
+}
+
+/** `x` is `rootId`'s task or a part of it, at any depth (the list is in start order: the root first). */
+function within(list: readonly ListedTask[], x: ListedTask, rootId: string): boolean {
+  for (let up: ListedTask | undefined = x; up; up = list.find((t) => t.id === up!.parent))
+    if (up.id === rootId) return true;
+  return false;
 }
 
 /** The status model over the plugin; `dispose` stops listening. */
@@ -122,6 +184,14 @@ export function statusBridge(
       for (let up = byId.get(r.parent ?? ''); up && up !== t; up = byId.get(up.parent ?? '')) r = up;
       return r;
     };
+    // each root with its parts, in the order they started: what a root's pill shows of its work (`taskLead`)
+    const groups = new Map<string, ListedTask[]>();
+    for (const t of list) {
+      const r = rootOf(t).id;
+      const g = groups.get(r);
+      if (g) g.push(t);
+      else groups.set(r, [t]);
+    }
     for (const t of list) {
       // a root and its parts show once the root has run past the wait
       if (!seen.has(rootOf(t).id)) {
@@ -129,11 +199,20 @@ export function statusBridge(
         continue;
       }
       const p = t.progress;
+      // a root takes the lead part's share and words, so a download's bytes are on its pill and not only on its part
+      const lead = rootOf(t) === t ? taskLead(groups.get(t.id)!) : undefined;
       shown.push({
         id: t.id,
         label: t.label,
         ...(t.parent !== undefined && byId.has(t.parent) ? { parent: t.parent } : {}),
-        ...(p && p !== 'indeterminate' && p.max > 0 ? { progress: p.current / p.max } : {}),
+        ...(lead
+          ? lead.progress !== undefined
+            ? { progress: lead.progress }
+            : {}
+          : p && p !== 'indeterminate' && p.max > 0
+            ? { progress: p.current / p.max }
+            : {}),
+        ...(lead?.detail ? { detail: lead.detail } : {}),
         ...(t.cancellable ? { abort: () => void tasks.cancel(t.id) } : {}),
         // one that holds the app is the pill's until the overlay takes it (Busy, below)
         ...(held.value !== undefined && rootOf(t).id === held.value ? { overlay: true } : {}),
@@ -182,9 +261,12 @@ export function statusBridge(
     const t = list.find((x) => x.id === id) ?? list.find((x) => x.holds && !x.parent);
     if (!t) return undefined;
     const p = t.progress;
+    // the same lead as its pill: the largest part's share, its words after the label
+    const lead = taskLead(list.filter((x) => within(list, x, t.id)));
+    const label = p && p !== 'indeterminate' && p.label ? p.label : t.label;
     return {
-      label: p && p !== 'indeterminate' && p.label ? p.label : t.label,
-      ...(p && p !== 'indeterminate' && p.max > 0 ? { progress: p.current / p.max } : {}),
+      label: lead.detail ? `${label} · ${lead.detail}` : label,
+      ...(lead.progress !== undefined ? { progress: lead.progress } : {}),
       ...(t.cancellable ? { cancel: () => void tasks.cancel(t.id) } : {}),
     };
   });

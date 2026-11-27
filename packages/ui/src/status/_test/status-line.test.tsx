@@ -144,6 +144,30 @@ describe('StatusLine', () => {
   });
 });
 
+describe('a task’s progress in words', () => {
+  it('its detail beside the label, else the share done; nothing while indeterminate; a spinner and a bar follow it', () => {
+    const status = new StatusModel();
+    status.setTasks([{ id: 'load', label: 'Download structure', progress: 0.35, detail: '1.2 of 3.4 MB' }]);
+    const host = mount(() => <StatusLine status={status} />);
+    flush();
+    const pill = host.querySelector<HTMLElement>('[data-task]')!;
+    expect(pill.textContent).toContain('Download structure');
+    expect(pill.textContent).toContain('1.2 of 3.4 MB');
+    expect(pill.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('35');
+    status.setTasks([{ id: 'load', label: 'Download structure', progress: 0.42 }]);
+    flush();
+    expect(pill.textContent).toContain('42 %');
+    expect(pill.textContent).not.toContain('MB');
+    status.setTasks([{ id: 'load', label: 'Download structure', detail: 'Downloading 1.20 MB' }]);
+    flush();
+    expect(pill.textContent).toContain('Downloading 1.20 MB');
+    expect(pill.querySelector<HTMLElement>('[role="progressbar"]')?.style.display).toBe('none');
+    status.setTasks([{ id: 'load', label: 'Download structure' }]);
+    flush();
+    expect(pill.textContent).toBe('Download structure');
+  });
+});
+
 describe('tasks with parts (status §1, §2)', () => {
   function tree() {
     const status = new StatusModel();

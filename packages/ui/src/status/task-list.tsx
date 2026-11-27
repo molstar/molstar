@@ -70,8 +70,9 @@ function TaskRow(props: { status: StatusModel; id: string; level: number; labels
   const { status, id, labels: l } = props;
   const task = status.task(id);
   const label = derive(task, (t) => t?.label ?? '');
-  const description = derive(task, (t) =>
-    t?.progress === undefined ? l.running : l.progress(Math.round(t.progress * 100)),
+  const description = derive(
+    task,
+    (t) => t?.detail ?? (t?.progress === undefined ? l.running : l.progress(Math.round(t.progress * 100))),
   );
   // its own abort or an ancestor's: the whole list, so a task above gaining or losing its abort is told
   const cancelable = derive(status.tasks, () => !!abortOf(status, id));
