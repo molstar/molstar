@@ -35,7 +35,7 @@ const part = (r: SuperposeRow) =>
  */
 function FieldRow(props: { label: string; children: Child }) {
   const el = (<Row head={props.label}>{props.children}</Row>) as HTMLElement;
-  el.style.paddingInline = 'var(--msui-inner)';
+  el.classList.add('msui-block');
   return el;
 }
 
