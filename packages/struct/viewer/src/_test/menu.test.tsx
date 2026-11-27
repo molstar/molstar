@@ -305,6 +305,43 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     }
   });
 
+  it('opened while a field has the focus and its view still loading: what is typed lands in the menu, not the field', async () => {
+    const model = new CommandMenuModel(plugin);
+    const host = document.createElement('div');
+    const field = document.createElement('textarea');
+    document.body.append(field, host);
+    let done!: () => void;
+    const gate = new Promise<void>((r) => (done = r));
+    const dispose = render(() => <CommandMenuLayer model={model} load={() => gate.then(loadCommandMenu)} />, host);
+    try {
+      field.focus();
+      // a press on a button that takes no focus (Safari's): the field keeps it as the menu opens
+      model.toggle();
+      flush();
+      await microtasks();
+      const typing = document.activeElement as HTMLInputElement;
+      expect(typing).not.toBe(field);
+      typing.value = 'col';
+      typing.dispatchEvent(new Event('input', { bubbles: true }));
+      done();
+      await microtasks();
+      flush();
+      await microtasks();
+      const menuInput = host.querySelector<HTMLInputElement>('[role=dialog] input[role=combobox]')!;
+      expect(field.value).toBe('');
+      expect(menuInput.value).toBe('col');
+      expect(document.activeElement).toBe(menuInput);
+      // closing gives the focus back to the field
+      key(menuInput, 'Escape');
+      expect(document.activeElement).toBe(field);
+    } finally {
+      dispose();
+      model.dispose();
+      host.remove();
+      field.remove();
+    }
+  });
+
   describe('two structures', () => {
     beforeAll(async () => {
       await loadCopy(plugin);

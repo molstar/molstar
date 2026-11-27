@@ -289,7 +289,9 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 `views/menu/`: `@molstar/ui`'s `CommandMenu` (commands §5) over `plugin.commands`. `CommandMenuModel` holds everything,
 with no DOM; `CommandMenuLayer` draws it in the stage's overlays, the menu's view a chunk loaded at the first open
 (`loadCommandMenu`; a failed load closes the menu, the next open tries again). Why: the app's start carries the model
-only (the view measured 42 kB minified).
+only (the view measured 42 kB minified). While it loads, a stand-in field takes the focus and what is typed, the menu
+starts with that text, and the focus goes back to what had it before the menu draws (so closing returns it there). Why:
+a press on a button that takes no focus (Safari) left it in the field that had it, and the line went there.
 
 - **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
   opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, its key as caption),
