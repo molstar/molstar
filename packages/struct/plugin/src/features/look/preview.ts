@@ -36,10 +36,6 @@ export function shownComponents(ctx: StructFeatureContext, structure: Structure,
   );
 }
 
-/** Why a structure past `config.preview.maxAtoms` has no preview (the row's count and the preview say it). */
-export const tooLarge = (atoms: number, bound: number) =>
-  `No preview: ${atoms.toLocaleString('en-US')} atoms, over the ${bound.toLocaleString('en-US')} bound`;
-
 /** What a preview shows: the preset, its structures, what it would make and what it hides meanwhile. */
 export interface PresetPreview {
   readonly preset: string;
@@ -168,13 +164,13 @@ export class PresetPreviewModel {
     let title = args.preset;
     let skipped: string | undefined;
     let coarse = false;
-    let large: { structure: Ref; atoms: number } | undefined;
+    let tooLarge: { structure: Ref; atoms: number } | undefined;
     for (const s of structuresFor(ctx, args.target)) {
       const data = ctx.models.scene.structureData(s);
       if (!data) continue;
       // no dry run of a huge structure per hover: said, not silent
       if (data.elementCount > ctx.config.preview.maxAtoms) {
-        large ??= { structure: s, atoms: data.elementCount };
+        tooLarge ??= { structure: s, atoms: data.elementCount };
         continue;
       }
       if (this.presets.appliesNow(s, args.preset) !== true) continue;
@@ -193,9 +189,10 @@ export class PresetPreviewModel {
       hides.push(...replaced(ctx, s, preset.adds ? 'add' : mode).components);
     }
     if (structures.length === 0) {
-      if (!large) return false;
-      structures.push(large.structure);
-      skipped = tooLarge(large.atoms, ctx.config.preview.maxAtoms);
+      if (!tooLarge) return false;
+      const bound = ctx.config.preview.maxAtoms.toLocaleString('en-US');
+      structures.push(tooLarge.structure);
+      skipped = `No preview: ${tooLarge.atoms.toLocaleString('en-US')} atoms, over the ${bound} bound`;
     }
     const ms = this.ports.now() - t0;
     // the dry run alone over the budget: a coarse drawing would not help

@@ -17,7 +17,7 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import { Look } from '../index.js';
 import { setMenuValues } from '../../../commands/menu-values.js';
-import { LookMenu, loadThumbnails, presetPreviewOf } from '../menu.js';
+import { LookMenu, presetPreviewOf } from '../menu.js';
 import type { PreviewCanvas } from '../preview.js';
 import { previewPort } from '../preview-port.js';
 import { PresetLooks, thumbnailOf } from '../thumbnails.js';
@@ -96,11 +96,7 @@ describe('the quick rows first (plugin › Presets › Menu)', () => {
 });
 
 describe('the Preset group (F-STRUCT-5, plugin › Presets › Menu)', () => {
-  it('a row per representation preset, in the Preset group, with its thumbnail and description', async () => {
-    // the painter is a chunk of its own: the rows come again with their pictures once it is loaded
-    commands().children('preset');
-    await loadThumbnails();
-    await Promise.resolve();
+  it('a row per representation preset, in the Preset group, with its thumbnail and description', () => {
     const group = commands().groups.value.find((g) => g.id === 'preset');
     expect(group?.shared).toMatchObject({ name: 'mode', default: 'keep-mine' });
     const ids = p.models.presets.catalog.value.filter((x) => x.kind === 'representation').map((x) => x.id);
