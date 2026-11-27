@@ -195,4 +195,58 @@ describe('Expandable', () => {
     expect(/\n\.trailing \{[^}]*color: var\(--msui-text-muted\)/.test(css)).toBe(true);
     m.dispose();
   });
+
+  it("only a person's opening is revealed, once: never a mount open, a restored open state, or a view shown again", () => {
+    // a well kept open, its view mounted again (Home left and back): open at once, still
+    const kept = new State(true);
+    const m = mount(() => (
+      <Expandable title="Download file" open={kept}>
+        {() => <p>body</p>}
+      </Expandable>
+    ));
+    expect(m.body().hidden).toBe(false);
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    // the host restores a state (closed, then open again): no reveal either
+    kept.set(false);
+    flush();
+    kept.set(true);
+    flush();
+    expect(m.body().hidden).toBe(false);
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    // a person's toggle: closed, then opened by the header, revealed
+    m.header().click();
+    flush();
+    m.header().click();
+    flush();
+    expect(m.body().hidden).toBe(false);
+    expect(m.body().getAttribute('data-reveal')).toBe('');
+    // its animation ends: the mark goes, so the body put back or shown again (a kept view, a tab) does not replay it
+    m.body().dispatchEvent(new Event('animationend'));
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    const parent = m.container.parentElement!;
+    m.container.remove();
+    parent.append(m.container);
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    m.dispose();
+  });
+
+  it('a read-only source the host follows: a press reveals, the source catching up does not', () => {
+    const open = new State(false);
+    const m = mount(() => (
+      <Expandable title="Options" open={open.asReadonly} onToggle={(o) => open.set(o)}>
+        {() => <p>body</p>}
+      </Expandable>
+    ));
+    m.header().click();
+    flush();
+    expect(m.body().getAttribute('data-reveal')).toBe('');
+    m.body().dispatchEvent(new Event('animationcancel'));
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    open.set(false);
+    flush();
+    open.set(true);
+    flush();
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    m.dispose();
+  });
 });

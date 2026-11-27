@@ -10,7 +10,7 @@ import { Scheduler } from '@molstar/core/task/util/scheduler';
 import { sameShallow } from '@molstar/core/util/object';
 import { DomHost } from './host.js';
 import type { Child, Component } from './jsx-types.js';
-import { playClose, swapIn } from './motion.js';
+import { markReveal, playClose, swapIn } from './motion.js';
 import { insert, Passthrough, regionWriter, removeBetween, renderIn } from './render.js';
 import { type MaybeReactive, onCleanup, requireScope, runInScope, toStream, type ViewScope } from './scope.js';
 import { bind, follow } from './watch.js';
@@ -56,8 +56,7 @@ export function Show<T>(props: {
   const content = (v: NonNullable<T>, reveal: boolean) => () => {
     const child = props.children(v);
     tops = topElements(child);
-    if (reveal)
-      for (const el of tops) el.setAttribute('data-reveal', props.reveal === true ? '' : String(props.reveal));
+    if (reveal) for (const el of tops) markReveal(el, props.reveal === true ? '' : (props.reveal as 'side' | 'fade'));
     return child;
   };
   const { node, write } = region();

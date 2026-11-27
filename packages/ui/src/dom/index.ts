@@ -60,7 +60,7 @@ export type {
   EventProps,
   SVGProps,
 } from './jsx-types.js';
-export { Motion, type RevealKind } from './motion.js';
+export { Motion, markReveal, type RevealKind } from './motion.js';
 export { DomCounts, DomProbe } from './probe.js';
 export {
   createElement,

@@ -88,6 +88,31 @@ describe('Show', () => {
     expect(host.textContent).toBe('');
   });
 
+  it('a reveal plays once: its mark goes when its animation ends, so content shown again does not replay it', () => {
+    const when = new State(false);
+    const { host } = mount(() => (
+      <Show when={when} reveal>
+        {() => (
+          <p>
+            <span>x</span>
+          </p>
+        )}
+      </Show>
+    ));
+    when.set(true);
+    const p = host.querySelector('p')!;
+    expect(p.getAttribute('data-reveal')).toBe('');
+    // a child's animation is not the reveal's
+    p.querySelector('span')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+    expect(p.hasAttribute('data-reveal')).toBe(true);
+    p.dispatchEvent(new Event('animationend', { bubbles: true }));
+    expect(p.hasAttribute('data-reveal')).toBe(false);
+    // hidden and shown again (a kept view put back): no mark, nothing replays
+    host.style.display = 'none';
+    host.style.display = '';
+    expect(p.hasAttribute('data-reveal')).toBe(false);
+  });
+
   it('reveal marks opening content; a closing plays through Motion.close before it goes', async () => {
     let finish!: () => void;
     const finished = new Promise<void>((r) => (finish = r));
