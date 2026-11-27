@@ -4,6 +4,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **The plugin's minimal bundle has no headroom** (the orchestrator, 2026-11-27, at SELECT-3's merge): +145.1 kB on LEGENDS' and SELECT-3's eager wiring, the bound raised to +147 kB. The next trim: the reporting catalog (`reporting/codes.ts`, 1,397 lines, all eager: its messages could load with the first report), and `behaviors/registry.ts` (806 lines). Owner: a TRIM lane after the fix stage, or the next lane in reporting.
+
 - **The orchestrator's walk of the core tasks in `apps/struct-viewer`** (2026-11-27: load 1TQN, recolor, select, color the selection), what it found beyond the author's look:
   - Escape leaves the focus (its Scene group and visuals stay). Owner: TOOLBAR.
   - The inspector's legend for Element Symbol lists the whole periodic table (H, D, T, HE, LI …); the canvas legend lists the elements present. Owner: LEGENDS.
