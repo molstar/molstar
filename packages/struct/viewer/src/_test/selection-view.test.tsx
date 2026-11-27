@@ -693,6 +693,65 @@ describe('the atom and canvas menus (A5)', () => {
     b.dispose();
   });
 
+  // what `scene.pick` gives the atom menu: the picked atoms exactly (a bundle), never an address
+  const picked = (address: string): Target => {
+    const [ref, part] = [...plugin.targets.resolve(address).byStructure][0];
+    return { structures: [ref], select: { bundle: part.bundle } } as Target;
+  };
+  const rowsOf = (b: SelectionBarModel, t: Target) => b.atomMenu(t, { atom: t, copy: () => {} });
+
+  it('the atom menu on a picked residue: Color… › Orange colors it (a query, never atoms), one undo step', async () => {
+    await plugin.api.representation.clearLayers({});
+    const b = model();
+    const steps = plugin.models.history.steps.value.length;
+    const color = rowsOf(b, picked('A:12')).find((i) => i.id === 'color')!;
+    color.items!.find((i) => i.label === 'Orange')!.run();
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    const structure = plugin.models.scene.roots.value[0].id;
+    const layers = plugin.models.looks.layers(structure).value;
+    expect(layers).toMatchObject([
+      { kind: 'color', value: 0xf28e2b, target: { select: { expression: expect.anything() } } },
+    ]);
+    expect(plugin.targets.resolve({ structures: [structure], select: layers[0].target.select }).count.atoms).toBe(
+      plugin.targets.resolve('A:12').count.atoms,
+    );
+    await plugin.commands.run('history.undo');
+    await settle();
+    expect(plugin.models.looks.layers(structure).value).toEqual([]);
+    b.dispose();
+  });
+
+  it('the picked residue hidden (`representation.hide` on the atom menu’s target), Show as… and Make a component: one step each', async () => {
+    await plugin.api.representation.clearLayers({});
+    const b = model();
+    const structure = plugin.models.scene.roots.value[0].id;
+    let steps = plugin.models.history.steps.value.length;
+    const hide = await plugin.commands.run('representation.hide', { target: picked('A:12') });
+    expect(hide.ok).toBe(true);
+    expect(plugin.models.history.steps.value.length).toBe(++steps);
+    expect(plugin.models.looks.layers(structure).value).toMatchObject([{ kind: 'transparency', value: 1 }]);
+    await plugin.commands.run('history.undo');
+    steps--;
+    const rows = rowsOf(b, picked('A:12'));
+    rows
+      .find((i) => i.id === 'show-as')!
+      .items!.find((i) => i.id === 'spacefill')!
+      .run();
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(++steps);
+    // a residue no earlier test made a component of
+    rowsOf(b, picked('A:77'))
+      .find((i) => i.id === 'component')!
+      .run();
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(++steps);
+    await plugin.commands.run('history.undo');
+    await plugin.commands.run('history.undo');
+    await settle();
+    b.dispose();
+  });
+
   it('the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Screenshot', async () => {
     // the viewer's `view.open` takes Screenshot to the export card
     await open();

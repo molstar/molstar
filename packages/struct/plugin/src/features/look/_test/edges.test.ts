@@ -136,14 +136,15 @@ describe("a host's presets", () => {
 });
 
 describe('style layers refuse', () => {
-  it('an unknown kind (no size layers: the engine has none) and a target of atoms', async () => {
+  it('an unknown kind (no size layers: the engine has none); atoms that are none (a bundle is written as a query)', async () => {
     await expect(
       p.run('representation.add-layer', { target: 'polymer', kind: 'size', value: 1 }),
     ).rejects.toMatchObject({ code: 'invalid', field: 'kind' });
+    // a bundle is each structure's element-level query (plugin › Themes › Layers): an empty one selects nothing
     const bundle = StructureElement.Bundle.Empty;
     await expect(
       p.run('representation.add-layer', { target: { select: { bundle } }, kind: 'color', value: 'red' }),
-    ).rejects.toMatchObject({ code: 'struct.layer.bad-target' });
+    ).rejects.toMatchObject({ code: 'struct.target.not-found' });
   });
 });
 

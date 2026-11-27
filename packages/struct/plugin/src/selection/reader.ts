@@ -376,6 +376,25 @@ export class StructTargetReader implements TargetReader {
     return { ...(structures ? { structures } : {}), select };
   }
 
+  /**
+   * The target as a query (plugin › Themes › Layers: a layer holds a query, never atoms): its live parts read now
+   * (`snapshot`); exact atoms (a bundle: a pick's, `scene.pick`) written per structure as their element-level
+   * expression (the engine's loci → expression), as the live selection's parts are. `per`: each structure's own query,
+   * so one structure's atoms never select another's.
+   */
+  asQuery(target: Target): { target: Target; structures?: readonly Ref[]; per?: ReadonlyMap<Ref, Target> } {
+    const held = this.snapshot(target);
+    if (!holdsAtoms(held.select)) return { target: held };
+    const per = new Map<Ref, Target>();
+    for (const [ref, loci] of this.resolveLoci(held).loci) {
+      if (StructureElement.Loci.isEmpty(loci)) continue;
+      per.set(ref, { select: { expression: StructureElement.Loci.toExpression(loci) as ScriptExpression } });
+    }
+    if (per.size === 0) throw codedError('struct.target.not-found', 'The target selects nothing');
+    const structures = [...per.keys()];
+    return { target: per.get(structures[0])!, structures, per };
+  }
+
   normalize(target: Target): Target {
     return { ...(target.structures ? { structures: target.structures } : {}), select: this.#normal(target.select) };
   }
@@ -554,6 +573,14 @@ function hasLive(a: Address): boolean {
   if ('selection' in a || 'live' in a || 'node' in a || 'bundle' in a) return true;
   if ('combine' in a) return a.of.some(hasLive);
   if ('around' in a) return hasLive(a.around);
+  return false;
+}
+
+/** The address holds exact atoms somewhere (a bundle): a layer writes it as a query first (`asQuery`). */
+export function holdsAtoms(a: Address): boolean {
+  if ('bundle' in a) return true;
+  if ('combine' in a) return a.of.some(holdsAtoms);
+  if ('around' in a) return holdsAtoms(a.around);
   return false;
 }
 

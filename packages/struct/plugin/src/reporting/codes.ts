@@ -487,7 +487,7 @@ export const LookCodes = {
   'struct.layer.bad-target': {
     class: 'invalid',
     message: 'A layer holds a query, never atoms',
-    when: 'a layer over a bundle (a layer re-resolves on a structure change)',
+    when: "a layer over a bundle left unwritten (`asQuery` writes a target's bundles as queries first; a layer re-resolves on a change)",
   },
   'struct.layer.not-found': {
     class: 'not-found',

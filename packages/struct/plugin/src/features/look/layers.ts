@@ -49,6 +49,7 @@ import {
   type TargetInput,
   toExpression,
 } from '../component/target.js';
+import { holdsAtoms } from '../../selection/reader.js';
 import { readColor, structuresOf } from './targets.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 
@@ -368,9 +369,12 @@ function layerTarget(
 ): { structures: readonly Ref[]; target: Target; scope?: Ref; per?: ReadonlyMap<Ref, Target> } {
   const scene = ctx.models.scene;
   const read = ctx.targets.readInput(input);
-  const live = (ctx.models as { selection?: SelectionParts }).selection?.layerTarget(read, (t) =>
+  const selected = (ctx.models as { selection?: SelectionParts }).selection?.layerTarget(read, (t) =>
     toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
   );
+  // exact atoms (a pick's bundle, the atom menu's): each structure's own element-level query (the reader's `asQuery`)
+  const held = selected?.target ?? read;
+  const live = !selected?.per && holdsAtoms(held.select) ? ctx.targets.asQuery(held) : selected;
   if (live?.per)
     return { structures: live.structures!, target: live.target, per: live.per, ...(scope ? { scope } : {}) };
   const target = live?.target ?? read;
