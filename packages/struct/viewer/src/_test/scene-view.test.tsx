@@ -597,6 +597,38 @@ describe("Scene's Entities and the inspector apart", () => {
     expect(row('PROTOPORPHYRIN').querySelector('svg[data-snfg]')).toBeNull();
   });
 
+  it('a focus from Entities keeps every row open as it was (the Focus group added below)', async () => {
+    const r = await plugin.api.data.loadData({ data: entitiesCif(), format: 'mmcif' } as never, { origin: 'host' });
+    expect(r.ok).toBe(true);
+    await open(false);
+    await click(row('Entities').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    await click(row('PROTOPORPHYRIN').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    const hem = row('HEM 508 | B [auth A]');
+    hem.click();
+    hem.click();
+    hem.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    flush();
+    await settle();
+    expect(plugin.models.focus.current.value).toBeDefined();
+    expect(row('Entities').getAttribute('aria-expanded')).toBe('true');
+    expect(row('PROTOPORPHYRIN').getAttribute('aria-expanded')).toBe('true');
+    expect(row('HEM 508 | B [auth A]')).toBeDefined();
+  });
+
+  it('Scene shown again (another tab, then Scene): its rows open and shown in full as the person left them', async () => {
+    await open();
+    await click(row('Entities').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    expect(row('Entities').getAttribute('aria-expanded')).toBe('true');
+    await m!.viewer.run('view.open', { view: 'home' });
+    await settle();
+    await m!.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    expect(row('Entities').getAttribute('aria-expanded')).toBe('true');
+  });
+
   it("a hairline between the tree and the inspector (ui's ViewDivider), the inspector after it", async () => {
     await open();
     const divider = scene().querySelector<HTMLElement>('[role="separator"]')!;
