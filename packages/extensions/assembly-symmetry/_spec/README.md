@@ -1,0 +1,79 @@
+# Assembly symmetry: the Struct\* entries
+
+`@molstar/assembly-symmetry-extension`'s Struct\* entries: RCSB PDB's symmetry annotation of a PDB assembly (BioJava's,
+from data.rcsb.org; PDBe's when the engine is configured so), its axes in 3D and the coloring by its clusters. The
+engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5's; the v5 (`behavior.ts`, `ui.tsx`) and
+Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on the Struct\* code
+(`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
+
+## Two entries, both lazy
+
+- `./struct-plugin` exports `AssemblySymmetry` (a `LazyStructExtension`, plugin › Extensions › Lazy) and the shapes
+  (`src/struct/types.ts`: ids, params, the row's model); `./struct-viewer` exports `AssemblySymmetryViews` (a
+  `LazyStructViewerExtension`). The stubs import `types.ts` only; the loaded parts are `src/struct/plugin.ts` (with
+  `engine.ts`) and `src/struct/viewer.tsx` (with `labels.ts`). Why: the app's start carries the stubs only (2.9 kB), the
+  engine part loads at the first use (a command, the row picked).
+- The viewer part imports the plugin part's shapes and command ids, never the engine. Biome holds both entries and
+  `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no `@molstar/plugin`): the engine
+  is reached through the hook's handle and the package's own engine modules (relative imports).
+
+## Plugin part
+
+- **The engine hook** (plugin › Extensions › Engine hook) registers the cluster theme (`assembly-symmetry-cluster`,
+  wrapped so it never fetches: it colors by what a command fetched), v5's preset and state action, and the property
+  (`molstar_struct_symmetry`, auto-attach off); it keeps the engine and a revision per plugin (`engine.ts`), the
+  revision moved by each engine update. Everything is undone with the extension.
+- **The model** (`plugin.models.ext['assembly-symmetry'].symmetry`): `applies(structure)` and `row(structure)`, states
+  read from the engine at each update and fetch. `applies`: v5's `isApplicable` (a PDB entry's biological assembly, or
+  integrative) and two polymer units or more. Why the second: one chain has no symmetry but C1, so the row would only
+  ever say so (EC-222). The row: `service`, `fetching`, `error`, `symmetries` (all, C1 too), `chosen`, `shown`,
+  `colorByCluster`.
+- **Commands** (each `assembly-symmetry.<verb>`, declared by the stub with its params and effect):
+  - `fetch { structure }`: a read (no step). The symmetries the service has, attached once per structure.
+  - `show { structure, symmetry?, visible? }`: a step. Fetches if needed, chooses the symmetry (its number from 1; none:
+    the chosen one, else the first not C1) and adds its axes. `visible: false` hides (the row's eye passes it).
+  - `hide { structure }`: a step; the axes removed, the choice kept.
+  - `set { structure, symmetry?, colorByCluster? }`: a step. The choice (the axes follow when shown) and the coloring of
+    the structure's representations by the chosen symmetry's clusters; off puts back each representation's color from
+    before, else its type's default.
+  - Failures by code: no structure `struct.scene.not-found`; not applicable `struct.properties.not-applicable`; the
+    fetch `struct.properties.failed` ("Could not get the symmetry of "4HHB" from RCSB PDB: …"); C1 only or a number
+    without axes `struct.structure.no-symmetry`.
+- **The choice is state**: the structure's custom-properties node holds `symmetryIndex` (inserted when the structure has
+  none), the axes hang under it. Why: undo, redo and sessions carry the choice, and a new choice updates the axes in
+  place (the node is their parent).
+- **Reads** (EC-344 lifted): the fetch reads through the run's asset manager (`ctx.assets`), so the read policy judges
+  it by the run's origin; the engine's later attaches (the properties node, the axes) find the property attached and
+  read nothing. The service is the engine's config (`assembly-symmetry.server-type`, `.server-url`): a host sets them
+  through the spec's `finalize` or an engine hook's `registrar.config`. A GraphQL query is a POST: refused for `url`,
+  `file` and `link` origins (plugin › Security › Policy), so a session or a link cannot fetch it.
+- **Sessions**: the axes' transformer is the stub's session kind (`ms-plugin:assembly-symmetry-3d`): a session holding
+  axes loads the extension first.
+
+## Viewer part
+
+- **The row** (viewer › Places, Scene other row; `assembly-symmetry.row.symmetry`, icon `axis-3d`): the stub's `when`
+  reads the plugin's facts only (two polymer chain instances or more: no extension code), the loaded one is the model's
+  `applies`. Why coarse then refined: the stub runs before the chunk (extensions' Tensions, Lazy loading vs. `when`).
+- **The line**: "Fetching from RCSB PDB…", "RCSB PDB failed", "C2 axes" (shown), "2 symmetries" / "1 symmetry" / "C1
+  only" (fetched), "From RCSB PDB" (before a fetch).
+- **The eye**: the axes (`show` with `visible`).
+- **The body**: before a fetch, a hint and Fetch (nothing is fetched for the row itself); fetching, a line; a failure
+  naming the service with Retry (EC-223); C1 only, "RCSB PDB lists no symmetry but C1"; then the Symmetry select (C1
+  left out; `D3 · global · A3B3`: point group, kind, stoichiometry) and the Color by cluster switch. Each control a
+  command.
+
+## v5's options
+
+| v5                                                                      | Struct\*                                                                                                    |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| the symmetry select (non-C1, `i: symbol kind`), first non-C1 by default | the body's Symmetry select (`D3 · global · A3B3`), the same default (`show`, `set`)                         |
+| its Off                                                                 | the eye (`hide`) and Color by cluster off                                                                   |
+| No Symmetries for Assembly                                              | the empty state                                                                                             |
+| hidden unless one applicable structure is picked                        | the row's `when` (EC-222)                                                                                   |
+| `serverType`, `serverUrl` (hidden params; config items)                 | the engine's config items, set by a host; the row and errors name the service                               |
+| the property's params (custom properties)                               | `structure.list-properties` (the Source panel's properties)                                                 |
+| the axes' params (visuals, scale, axes and cage colors, mesh)           | the axes' node (a shape) in Scene, its inspector (`scene.read-node`)                                        |
+| the cluster theme and its palette                                       | Color by cluster; the theme in Color by once loaded                                                         |
+| Enable (the preset), `ApplyColors`                                      | the eye and Color by cluster; the preset is registered with the engine but not in Struct\*'s catalog (TODO) |
+| the behavior's `autoAttach`                                             | off; `structure.compute-properties` attaches on demand                                                      |
