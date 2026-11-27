@@ -17,7 +17,7 @@ import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Row } from '@molstar/ui/components/params/extra-controls';
 import { FormGroup } from '@molstar/ui/components/params/params-form';
 import { Select } from '@molstar/ui/components/select/select';
-import { For, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
 import {
   SuperposeListed,
@@ -29,6 +29,16 @@ import {
 const part = (r: SuperposeRow) =>
   `${r.role === 'reference' ? 'reference' : r.role === 'moves' ? 'moves onto it' : 'left out'} · ${r.why}`;
 
+/**
+ * A labelled row of the form's columns, on the section's inset: a bare `FormGroup` row has no padding of its own (a
+ * `ParamsForm` pads its rows, the group's other children, the `ViewRow`s, pad themselves).
+ */
+function FieldRow(props: { label: string; children: Child }) {
+  const el = (<Row head={props.label}>{props.children}</Row>) as HTMLElement;
+  el.style.paddingInline = 'var(--msui-inner)';
+  return el;
+}
+
 /** A structure's row, and under it the pick of what it contributes (chains, ligands), labelled on the form's column. */
 function StructureRow(props: { model: SuperposeSectionModel; row: SuperposeRow }) {
   const { model, row } = props;
@@ -37,7 +47,7 @@ function StructureRow(props: { model: SuperposeSectionModel; row: SuperposeRow }
       <ViewRow icon="box" label={row.label} description={part(row)} data-superpose="" />
       <Show when={row.options.length ? row : undefined}>
         {(r) => (
-          <Row head="Contributes">
+          <FieldRow label="Contributes">
             <Select
               size="sm"
               options={r.options.map(([value, label]) => [value, label] as [string, string])}
@@ -45,7 +55,7 @@ function StructureRow(props: { model: SuperposeSectionModel; row: SuperposeRow }
               onChange={(v) => model.choose(r.ref, v)}
               aria-label={`What ${r.label} contributes`}
             />
-          </Row>
+          </FieldRow>
         )}
       </Show>
     </>
@@ -61,7 +71,7 @@ function Choice(props: {
   title?: string;
 }) {
   return (
-    <Row head={props.label}>
+    <FieldRow label={props.label}>
       <Select
         size="sm"
         options={props.options.map(([value, label]) => [value, label] as [string, string])}
@@ -70,7 +80,7 @@ function Choice(props: {
         aria-label={props.label}
         {...(props.title ? { title: props.title } : {})}
       />
-    </Row>
+    </FieldRow>
   );
 }
 
