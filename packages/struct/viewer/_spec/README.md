@@ -195,12 +195,14 @@ scene other rows (TODO).
   cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
   tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
   (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
-  (`taskLead`: its own when it reports one, else the part with the largest total: a load's download, not the parse): the
-  bar, and words beside the label: "1.2 of 3.4 MB" (kB under a megabyte) for bytes (a determinate part whose engine line
-  starts "Downloading", the data source's own), else the share ("42 %"); a part with no total says its line
-  ("Downloading 1.20 MB": a compressed body's length is unknown, so only its bytes so far are, in the engine task's
-  `message`); one that says nothing is a spinner. Why: the engine's download is a part of the load, and its root reports
-  no total (the pill had no bar). The busy overlay: Busy, below.
+  (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never takes the bar
+  over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest
+  part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a megabyte) for bytes,
+  else the share ("42 %"). The engine's words are read in one place (`messageKind`: "Downloading..." bytes, "Downloading
+  files..." files, pinned by a test); a download with no total says its line ("Downloading 1.20 MB": a compressed body's
+  length is unknown, so only its bytes so far are, in the engine task's `message`); one that says nothing is a spinner.
+  Why: the engine's download is a part of the load, and its root reports no total (the pill had no bar). The busy
+  overlay: Busy, below.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
@@ -1251,12 +1253,13 @@ makes the graphics context on the first of the default backends (its own asset m
 files; every location a person or a file names goes through the plugin's assets port and its read policy), then
 `Canvas3D`; it resizes with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the
 current ratio, made again at each change). **A resize is sized and drawn in the observer's callback** (`handleResize`,
-then a `tick`: the callback runs after layout and before paint), and a size the canvas has (the container's, the ratio,
-the pixel scale) sets nothing: sizing a canvas clears it, so a draw a frame later (`requestResize`) showed a blank frame
-at each step of a drag, the panels' blink. The sequence band's canvas (Seq*'s surface) does the same on its own. A
-create that fails half way disposes what it made (the context, the canvas) before it rejects; `dispose` (the plugin's
-detach) disconnects the observer, removes the listener, disposes `Canvas3D` and the context and removes the canvas. Why
-in the viewer: it is the page's, and `@molstar/graphics` is the viewer's only for it (Names).
+then a `tick`: the callback runs after layout and before paint), and a size the canvas has (the container's fractional
+box in device pixels: ratio and pixel scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing
+a canvas clears it, so a draw a frame later (`requestResize`) showed a blank frame at each step of a drag, the panels'
+blink. The sequence band's canvas (Seq*'s surface) does the same on its own. A create that fails half way disposes what
+it made (the context, the canvas) before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes
+the listener, disposes `Canvas3D` and the context and removes the canvas. Why in the viewer: it is the page's, and
+`@molstar/graphics` is the viewer's only for it (Names).
 
 ## Themes
 

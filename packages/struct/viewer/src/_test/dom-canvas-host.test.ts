@@ -111,8 +111,10 @@ describe('domCanvasHost', () => {
     vi.spyOn(Canvas3D, 'create').mockReturnValue(c3d as unknown as Canvas3D);
     const container = document.createElement('div');
     let w = 400;
-    Object.defineProperty(container, 'offsetWidth', { get: () => w });
-    Object.defineProperty(container, 'offsetHeight', { value: 300 });
+    let h = 300;
+    Object.defineProperty(container, 'offsetWidth', { get: () => Math.round(w) });
+    Object.defineProperty(container, 'offsetHeight', { get: () => Math.round(h) });
+    container.getBoundingClientRect = () => ({ width: w, height: h }) as DOMRect;
     document.body.append(container);
     const made = await domCanvasHost(container).create();
     const canvas = container.querySelector('canvas')!;
@@ -141,6 +143,26 @@ describe('domCanvasHost', () => {
     observers[0].fire();
     expect(order).toEqual(['resize@420', 'draw']);
     expect(widths).toEqual([420]);
+    // a hidden container (0 × 0): nothing sized or drawn, the last size kept; shown again at the same size: nothing
+    const before = c3d.handleResize.mock.calls.length;
+    w = 0;
+    h = 0;
+    observers[0].fire();
+    expect(c3d.handleResize.mock.calls.length).toBe(before);
+    expect(canvas.width).toBe(420);
+    w = 420;
+    h = 300;
+    observers[0].fire();
+    expect(c3d.handleResize.mock.calls.length).toBe(before);
+    // a fractional change that moves the device pixels (the integer offset size is the same) is not skipped
+    vi.stubGlobal('devicePixelRatio', 2);
+    observers[0].fire();
+    const atTwo = c3d.handleResize.mock.calls.length;
+    expect(atTwo).toBe(before + 1);
+    w = 420.3;
+    expect(container.offsetWidth).toBe(420);
+    observers[0].fire();
+    expect(c3d.handleResize.mock.calls.length).toBe(atTwo + 1);
     made.dispose();
   });
 });

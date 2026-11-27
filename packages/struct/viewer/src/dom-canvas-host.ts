@@ -34,7 +34,12 @@ export function domCanvasHost(container: HTMLElement): CanvasHost {
       let last = '';
       const resize = () => {
         if (!canvas3d) return;
-        const key = `${container.offsetWidth}x${container.offsetHeight}@${window.devicePixelRatio}x${context.pixelScale}`;
+        // hidden (display: none, not laid out): nothing to size, the last size stays (a zero canvas is refused by some backends)
+        if (container.offsetWidth === 0 || container.offsetHeight === 0) return;
+        // the device pixels it would be sized to, from the fractional box: a change under a CSS pixel is not skipped
+        const rect = container.getBoundingClientRect();
+        const scale = window.devicePixelRatio * context.pixelScale;
+        const key = `${Math.round(rect.width * scale)}x${Math.round(rect.height * scale)}@${scale}`;
         if (key === last) return;
         last = key;
         resizeCanvas(canvas, container, context.pixelScale);
