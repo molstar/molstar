@@ -5,7 +5,8 @@ recommended"; video export's defaults configurable).
 
 ## In progress
 
-- SYMMETRY and CMDLANG (strong): their briefs; each package wired to Struct* by the orchestrator's first commit.
+- SYMMETRY (strong, a8af049e999d5558b) and CMDLANG (strong, aa305b87ae1f4795a): in `.claude/worktrees/symmetry` and
+  `cmdlang`; both packages wired to Struct* (`3dca035ef`).
 - Asked: an extension row's body in the inspector (as built), or under the row.
 
 ## Next
