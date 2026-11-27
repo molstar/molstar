@@ -200,6 +200,16 @@ describe('tasks with parts (status §1, §2)', () => {
     (rows[2].querySelector('button[aria-label="Cancel Parsing"]') as HTMLButtonElement).click();
     (rows[3].querySelector('button[aria-label="Cancel Computing interactions"]') as HTMLButtonElement).click();
     expect(aborted).toEqual(['load', 'other']);
+    // a part's Cancel follows its task's abort: none above it, greyed; back, enabled
+    // the part's record stays the same object: only its task's changes
+    const part = { id: 'parse', label: 'Parsing', parent: 'load' };
+    status.setTasks([{ id: 'load', label: 'Loading 4HHB' }, part]);
+    flush();
+    const parse = () => host.querySelector<HTMLButtonElement>('button[aria-label="Cancel Parsing"]')!;
+    expect(parse().disabled).toBe(true);
+    status.setTasks([{ id: 'load', label: 'Loading 4HHB', abort: () => aborted.push('again') }, part]);
+    flush();
+    expect(parse().disabled).toBe(false);
     status.setTasks([]);
     flush();
     expect(host.querySelectorAll('[data-task-row]')).toHaveLength(0);

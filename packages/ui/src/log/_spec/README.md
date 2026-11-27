@@ -12,7 +12,8 @@ actions), and its view. Code comments cite its sections (`log §2`).
 ## 1. The model
 
 - **DOM-free** (headless): no document, no frame; a script, a test or a headless host writes and reads the same model.
-  Its clock (`now`) and its scheduler (`schedule`, a microtask by default) are injected.
+  Its clock (`now`, public: what writes beside it reads the same time) and its scheduler (`schedule`, a microtask by
+  default) are injected.
 - **An entry**:
   `{ id, kind: 'info' | 'success' | 'warning' | 'error' | 'debug', text, time, source?, detail?, code?, count?, context?, action? }`,
   plain data (`save()` gives the entries; they survive JSON). `code` is the app's code for what exactly happened;

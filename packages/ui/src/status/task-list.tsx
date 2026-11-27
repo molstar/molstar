@@ -73,7 +73,8 @@ function TaskRow(props: { status: StatusModel; id: string; level: number; labels
   const description = derive(task, (t) =>
     t?.progress === undefined ? l.running : l.progress(Math.round(t.progress * 100)),
   );
-  const cancelable = derive(task, () => !!abortOf(status, id));
+  // its own abort or an ancestor's: the whole list, so a task above gaining or losing its abort is told
+  const cancelable = derive(status.tasks, () => !!abortOf(status, id));
   return (
     <ViewRow
       role="listitem"

@@ -181,7 +181,7 @@ export class StatusModel extends ReactiveModel {
             id: --this.#unlogged,
             kind,
             text,
-            time: Date.now(),
+            time: this.log.now(),
             ...(options.detail ? { detail: options.detail } : {}),
           }
         : this.log.write({ text, kind, detail: options.detail })

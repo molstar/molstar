@@ -119,9 +119,11 @@ describe('StatusModel messages', () => {
   });
 
   it('shows and says a message without logging it (`log: false`: logged already, or a cancel)', () => {
-    const log = new LogModel();
+    const log = new LogModel({ now: () => 1234 });
     const status = new StatusModel({ log, timers: manualTimers().timers });
     const m = status.post('Cancelled loading 4HHB · nothing changed', 'info', { log: false });
+    // the log's clock (injected), not the wall's
+    expect(m.time).toBe(1234);
     const n = status.post('Could not load', 'error', { log: false, detail: 'Check the id.' });
     expect(status.current.value).toMatchObject({ text: 'Could not load', detail: 'Check the id.' });
     expect(status.spoken.value).toBe('Could not load');

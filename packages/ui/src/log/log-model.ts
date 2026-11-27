@@ -136,7 +136,8 @@ export function boundLog(list: readonly LogEntry[], size: number): readonly LogE
  */
 export class LogModel {
   readonly size: number;
-  readonly #now: () => number;
+  /** Its clock (ms since the epoch): an entry's `time`, and what writes beside it (a status line's unlogged message). */
+  readonly now: () => number;
   readonly #schedule: (fn: () => void) => void;
   readonly #entries = new State<readonly LogEntry[]>([]);
   readonly #sources = new State<readonly string[]>([]);
@@ -152,7 +153,7 @@ export class LogModel {
 
   constructor(options: LogModelOptions = {}) {
     this.size = Math.max(1, options.size ?? 300);
-    this.#now = options.now ?? Date.now;
+    this.now = options.now ?? Date.now;
     // Called as a function, not a method: a browser's `queueMicrotask` throws when called on another `this`.
     this.#schedule = options.schedule ?? ((fn) => queueMicrotask(fn));
     this.filtered = derive([this.#entries, this.#filter, this.#query], (list, filter, q): readonly LogEntry[] => {
@@ -219,7 +220,7 @@ export class LogModel {
       id: ++this.#serial,
       kind: input.kind ?? 'info',
       text: input.text,
-      time: input.time ?? this.#now(),
+      time: input.time ?? this.now(),
       ...(input.source !== undefined ? { source: input.source } : {}),
       ...(input.detail ? { detail: input.detail } : {}),
       ...(input.code !== undefined ? { code: input.code } : {}),
