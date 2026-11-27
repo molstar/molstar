@@ -70,6 +70,7 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
 
   it('an edit is `models.export.edit`; the plan follows a resize of the view', async () => {
     const m = new ExportImageModel(plugin, ports);
+    m.autoCrop.set(false);
     m.form.set('format', 'webp');
     expect(exp().request.value).toMatchObject({ size: 'viewport', format: 'webp', output: 'image' });
     expect(m.output.value).toBe('320 × 200 px · WebP');

@@ -257,7 +257,8 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
         <Button size="xs" onClick={() => void model.cropToContent()}>
           Crop
         </Button>
-        <Show when={derive([model.crop, model.autoCrop], (c, a) => !!c || a)}>
+        {/* Reset crop while the crop is not a new export's (Auto-crop) */}
+        <Show when={derive([model.crop, model.autoCrop], (c, a) => !!c || !a)}>
           {() => (
             <Button size="xs" onClick={() => model.resetCrop()}>
               Reset crop

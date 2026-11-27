@@ -52,6 +52,8 @@ afterAll(async () => {
 describe('the image’s options (viewer › Export › Image)', () => {
   it('Resolution: a preset, Custom (px), Print (mm or in at a DPI); the footer’s line; a crop’s size', () => {
     const m = new ExportImageModel(plugin, ports);
+    // the whole frame (Auto-crop off: a new export's is on)
+    m.autoCrop.set(false);
     m.form.set('resolution', 'hd');
     expect(m.request.value.size).toBe('hd');
     expect(m.output.value).toBe('1280 × 720 px · PNG');
@@ -76,6 +78,7 @@ describe('the image’s options (viewer › Export › Image)', () => {
 
   it('mm → in → mm keeps the pixels and the numbers: the exact size held, rounded only where shown', () => {
     const m = new ExportImageModel(plugin, ports);
+    m.autoCrop.set(false);
     m.form.set('resolution', 'print');
     expect(m.output.value).toBe('2126 × 1417 px · PNG');
     m.form.set('unit', 'in');
@@ -103,6 +106,7 @@ describe('the image’s options (viewer › Export › Image)', () => {
     // JPEG has no alpha: Transparent is dropped
     expect(m.request.value).toEqual({
       size: 'viewport',
+      crop: 'auto',
       format: 'jpeg',
       quality: 0.8,
       overlays: { axes: true, legend: true },
@@ -132,7 +136,8 @@ describe('the image’s options (viewer › Export › Image)', () => {
     m.setCrop({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
     m.form.set('transparent', true);
     expect(plugin.models.export.request.value).toMatchObject({ crop: { x: 0.25 }, transparent: true });
-    m.resetCrop();
+    m.autoCrop.set(false);
+    m.setCrop(undefined);
     m.form.set('transparent', false);
     expect(plugin.models.export.request.value.crop).toBeUndefined();
     expect(plugin.models.export.request.value.transparent).toBeUndefined();
@@ -446,5 +451,52 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     expect(press.defaultPrevented).toBe(false);
     surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
     flush();
+  });
+});
+
+describe('Auto-crop by default (viewer › Export › Image)', () => {
+  it('a new export starts auto-cropped; Crop gives a box to edit; Reset crop returns to Auto', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    expect(m.autoCrop.value).toBe(true);
+    expect(m.request.value.crop).toBe('auto');
+    expect(plugin.models.export.request.value.crop).toBe('auto');
+    expect(m.output.value).toMatch(/^up to \d+ × \d+ px · PNG$/);
+    m.setCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
+    expect(m.autoCrop.value).toBe(false);
+    expect(m.request.value.crop).toEqual({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
+    m.resetCrop();
+    expect(m.autoCrop.value).toBe(true);
+    expect(m.crop.value).toBeUndefined();
+    expect(m.request.value.crop).toBe('auto');
+    // the whole frame: Auto-crop off, its own toggle
+    m.autoCrop.set(false);
+    expect(m.request.value.crop).toBeUndefined();
+    m.dispose();
+  });
+
+  it('the tab: Auto-crop pressed, no Reset crop; a drawn box shows Reset crop, which brings Auto back', async () => {
+    await openTab();
+    const surface = el.querySelector<HTMLElement>('[data-section="image"] [data-export-preview]')!;
+    const chip = () => [...surface.querySelectorAll<HTMLButtonElement>('[data-export-autocrop] button')];
+    const named = (t: string) => chip().find((b) => b.textContent?.trim() === t);
+    // the tab lives through the file's tests (its model too): back to a new export's state first
+    named('Reset crop')?.click();
+    flush();
+    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
+    expect(named('Reset crop')).toBeUndefined();
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    for (const [type, x] of [
+      ['pointerdown', 10],
+      ['pointermove', 60],
+      ['pointerup', 60],
+    ] as const)
+      surface.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
+    flush();
+    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('false');
+    named('Reset crop')!.click();
+    flush();
+    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
+    expect(named('Reset crop')).toBeUndefined();
+    expect(surface.querySelector('[data-export-crop]')).toBeNull();
   });
 });

@@ -265,8 +265,8 @@ export class ExportImageModel {
   readonly name = new State('');
   /** v5's path tracer options, sent with the look's illumination on. */
   readonly illumination = new State({ extraIterations: 1, targetIterationTimeMs: 300 });
-  /** v5's Auto-crop: the render's own content box. */
-  readonly autoCrop = new State(false);
+  /** v5's Auto-crop: the render's own content box; on for a new export (the author's default, viewer › Export). */
+  readonly autoCrop = new State(true);
   /** A box drawn on the preview; none: the whole frame. */
   readonly crop = new State<CropBox | undefined>(undefined);
   /** Animation offered only with an exporter for it composed (the video export's `video.export`). */
@@ -558,9 +558,15 @@ export class ExportImageModel {
     });
   }
 
-  /** v5's Reset crop: the whole frame, Auto-crop off. */
+  /**
+   * Reset crop: back to Auto-crop, a new export's default (the whole frame is Auto-crop off, its own toggle); a drawn box
+   * dropped.
+   */
   resetCrop() {
-    this.setCrop(undefined);
+    batch(() => {
+      this.crop.set(undefined);
+      this.autoCrop.set(true);
+    });
   }
 
   /**
