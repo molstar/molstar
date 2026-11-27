@@ -197,20 +197,15 @@ function moreMenu(model: SnapshotsPanelModel, pick: () => void): ContextMenuItem
 function Toolbar(props: { model: SnapshotsPanelModel }) {
   const { model } = props;
   const anchor = new State<HTMLElement | undefined>(undefined);
-  const file = (
-    <input
-      type="file"
-      hidden
-      accept={model.accept}
-      aria-label="Open a session"
-      onChange={async (e: Event) => {
-        const input = e.currentTarget as HTMLInputElement;
-        const [read] = await readFiles([...(input.files ?? [])]);
-        input.value = '';
-        if (read) void model.open(read);
-      }}
-    />
-  ) as HTMLInputElement;
+  const pick = async (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
+    const [read] = await readFiles([...(input.files ?? [])]);
+    input.value = '';
+    if (read) void model.open(read);
+  };
+  const attrs = { type: 'file', hidden: true, accept: model.accept, 'aria-label': 'Open a session', onChange: pick };
+  // visual-language-ignore: the browser's file picker, hidden; More's "Open session…" is the control
+  const file = (<input {...attrs} />) as HTMLInputElement;
   const view = new State<ListView>(model.listView.value);
   watch([model.listView], () => view.set(model.listView.value));
   return (
