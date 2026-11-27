@@ -633,6 +633,12 @@ export async function eventProbes(plugin: StructPlugin) {
   if (handles) void handles.transform.length;
   // @ts-expect-error: the model is read-only: no `set` on its state
   plugin.models.move.active.set(undefined);
+  await plugin.api.move.set({ ref: 's', position: [1, 2, 3], rotation: { axis: [0, 0, 1], angle: 90 } });
+  await plugin.api.move.nudge({ ref: 's', by: [1, 0, 0], turn: { axis: [0, 1, 0], angle: 15 } });
+  const placed = await plugin.api.move.pose({ ref: 's' });
+  if (placed.ok) void placed.value?.rotation.angle.toFixed(1);
+  // @ts-expect-error: `move.set` names its node
+  await plugin.api.move.set({ position: [0, 0, 0] });
   // superposition (plugin › Tools › Superposition)
   const sup = await plugin.api.superposition.byChains({ reference: 'a', targets: { b: 'ligand' } });
   if (sup.ok) void sup.value?.results[0].rmsd.toFixed(2);

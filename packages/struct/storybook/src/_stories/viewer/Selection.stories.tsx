@@ -30,6 +30,8 @@ interface SelectionOptions {
   readonly then?: (viewer: StructViewer) => Promise<unknown>;
   readonly width?: string;
   readonly height?: string;
+  /** 1CBS loaded this many times (two: a model to move beside the other). */
+  readonly copies?: number;
 }
 
 function selectionStory(options: SelectionOptions, notes: readonly string[]): StoryObj {
@@ -55,7 +57,7 @@ function selectionStory(options: SelectionOptions, notes: readonly string[]): St
           viewer = await createStructViewer(r.plugin, host, DefaultStructViewerSpec(), { canvasHost: domCanvasHost });
           if (gone) return void viewer.dispose().then(() => r.dispose());
           real.set(r);
-          await r.loadFixture('1cbs_full.bcif');
+          for (let i = 0; i < (options.copies ?? 1); i++) await r.loadFixture('1cbs_full.bcif');
           await r.plugin.settle();
           await viewer.run('selection.set-mode', { mode: options.mode ?? 'select' });
           // an atom's address selects that atom (the element level), anything else at the toolbar's level
@@ -135,6 +137,24 @@ export const Clipping = selectionStory(
     'check: the clip tool’s chip over the canvas ("Clip", "Drag a handle to move, turn or size the cut", Esc, Done); the cut’s handles in 3D: drag an arrow (it moves; one undo step on release), a ring (it turns), a knob (it sizes); a click on a handle never selects nor focuses; Esc or Done hides them.',
     'check: Plane on the strip, then drag its arrow through the protein; Settings › Ghost on shows what the cut removes as a faint tint; Cut by Instance says "whole copies".',
     'check: + Add with Through narrowed to one type cuts only that type; Scene’s row menu “Clip this…” on the polymer makes a plane, active.',
+    ...gestures,
+  ],
+);
+
+/** Move: two copies of 1CBS, the second moved by hand (its handles on). */
+export const Move = selectionStory(
+  {
+    copies: 2,
+    then: async (v) => {
+      const second = v.plugin.models.scene.roots.value.filter((n) => n.kind === 'structure')[1];
+      await v.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
+      if (second) await v.run('tool.set', { tool: 'move', args: { ref: second.id } });
+    },
+  },
+  [
+    'check: Move lists the two structures (a row each, the second picked); Move it by hand is pressed and its handles are on the second copy at a fixed size on screen: drag an arrow (it slides), a ring (it turns), the center (it moves in the screen’s plane); the release is one undo step and the numbers follow.',
+    'check: type a turn (Turn axis 0 1 0, Turn 90): the copy turns about its center; Reset puts it back where it was loaded; Done hides the handles; Esc during a drag cancels it, a second Esc ends the tool.',
+    'check: Scene’s row menu Move… on the first structure puts the handles on it and opens this section.',
     ...gestures,
   ],
 );

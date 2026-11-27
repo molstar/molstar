@@ -202,8 +202,26 @@ describe('the scene tree', () => {
     expect(m.label(comp).value).toBe('Protein');
     const structure = m.rows.value[0];
     const menu = m.menu(structure);
-    expect(menu.map((i) => i.id)).toEqual(['preset', 'focus', 'select', 'add-component', 'reset-transform', 'remove']);
+    expect(menu.map((i) => i.id)).toEqual([
+      'preset',
+      'focus',
+      'select',
+      'add-component',
+      'move',
+      'reset-transform',
+      'remove',
+    ]);
     expect(menu[0].items!.length).toBeGreaterThan(0);
+    // Move…: the move tool on the structure, Selection's Move asked for
+    expect(menu.find((i) => i.id === 'move')!.label).toBe('Move…');
+    menu.find((i) => i.id === 'move')!.run();
+    await tick();
+    expect(ran.filter((r) => r.id === 'tool.set').at(-1)?.args).toEqual({ tool: 'move', args: { ref: structure.id } });
+    expect(ran.filter((r) => r.id === 'view.show-section').at(-1)?.args).toEqual({
+      view: 'core.tab.selection',
+      section: 'move',
+    });
+    await plugin.commands.run('tool.clear', {});
     menu.at(-1)!.run();
     await tick();
     expect(m.rows.value).toEqual([]);

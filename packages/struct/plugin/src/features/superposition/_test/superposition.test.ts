@@ -138,6 +138,18 @@ describe('superposition (F-SUP-1, F-SUP-2)', () => {
     });
   });
 
+  it('a structure moved by hand afterwards is no longer superposed: not listed, and remove leaves the hand move', async () => {
+    await p.run('superposition.by-chains', { reference: b.structure });
+    expect(await list()).toHaveLength(1);
+    const nudged = Mat4.fromTranslation(Mat4(), [3, 0, 0]);
+    await p.run('structure.transform', { structure: a.structure, matrix: nudged });
+    expect(await list()).toEqual([]);
+    expect((await p.run('superposition.remove', { structure: a.structure })).changed).toBe(false);
+    // superposing again puts it back and records it again
+    await p.run('superposition.by-chains', { reference: b.structure });
+    expect(await list()).toMatchObject([{ structure: a.structure, reference: b.structure }]);
+  });
+
   it('is one step, and its undo puts the structure back where it was', async () => {
     const before = p.models.history.steps.value.length;
     await p.run('superposition.by-chains', { reference: b.structure });

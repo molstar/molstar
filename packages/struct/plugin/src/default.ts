@@ -34,8 +34,9 @@ export { Keys } from './features/keys/index.js';
 export { Look } from './features/look/index.js';
 export { LookMenu } from './features/look/menu.js';
 export { Measurement } from './features/measurement/index.js';
-// Move is opt-in (F-MOVE-1): not in the default list, a host adds it beside Shape
+// Move is in the default list (its runs and handles load as their own chunks)
 export { Move } from './features/move/index.js';
+export type { MoveInfo, MoveKind, MovePlacement, MovePose } from './features/move/index.js';
 export { Mvs } from './features/mvs/index.js';
 export { Particles } from './features/particles/index.js';
 export { Representation } from './features/representation/index.js';

@@ -51,6 +51,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError, isCodedError } from '../../reporting/errors.js';
 import { redactText } from '../../security/text.js';
 import type { StructFeatureContext } from '../../spec.js';
+import { streamedFor } from './streamed.js';
 import { formatsOf } from '../data-loads/index.js';
 import { readScopeOf } from '../security/index.js';
 import { urlCombine } from '@molstar/core/util/url';
@@ -384,6 +385,21 @@ export async function colorFrom(ctx: StructFeatureContext, args: { ref: Ref; sou
 export async function transform(ctx: StructFeatureContext, args: { ref: Ref; matrix: readonly number[] }): Return {
   const { engine } = ctx;
   const node = volumeNode(ctx, args.ref);
+  const structure = streamedFor(engine, node.id);
+  if (structure) {
+    // streamed density is fetched for the structure in its frame: it moves with it (plugin › Volumes › Transform)
+    const code = 'struct.volume.streamed';
+    const name = ctx.models.scene.get(structure)?.label ?? structure;
+    throw codedError(
+      code,
+      codeMessage(code, { label: `'${node.label}'`, structure: `'${name}'` }),
+      undefined,
+      undefined,
+      {
+        structure,
+      },
+    );
+  }
   if (args.matrix.length !== 16 || args.matrix.some((v) => !Number.isFinite(v))) {
     const code = 'struct.volume.bad-matrix';
     throw codedError(code, codeMessage(code, { count: args.matrix.length }), undefined, undefined, { field: 'matrix' });

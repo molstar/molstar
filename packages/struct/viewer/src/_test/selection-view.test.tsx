@@ -93,7 +93,7 @@ describe('the Selection panel (F-SEL-11)', () => {
   it('the sections in order; nothing selected, each Apply greyed with its reason (EC-70)', async () => {
     await open();
     const ids = [...panel().querySelectorAll<HTMLElement>('[data-section]')].map((s) => s.dataset.section);
-    expect(ids).toEqual(['color', 'show-as', 'component', 'measure', 'clipping', 'superpose', 'focus']);
+    expect(ids).toEqual(['color', 'show-as', 'component', 'measure', 'clipping', 'move', 'superpose', 'focus']);
     const apply = button(section('color'), 'Apply');
     expect(apply.getAttribute('aria-disabled')).toBe('true');
     expect(apply.dataset.tip).toBe('Select something first');

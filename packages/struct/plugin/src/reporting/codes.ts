@@ -1082,6 +1082,11 @@ export const VolumeCodes = {
     message: 'A transform is 16 finite numbers, not {count}',
     when: '`volume.transform` or `particles.transform` with a matrix that is not 16 finite numbers',
   },
+  'struct.volume.streamed': {
+    class: 'invalid',
+    message: '{label} is streamed for {structure}: move the structure',
+    when: '`volume.transform` of a volume under a structure (density streamed for it)',
+  },
   'struct.volume.no-server': {
     class: 'failed',
     message: 'No density server to stream from',
@@ -1172,8 +1177,13 @@ export const ToolsCodes = {
   },
   'struct.move.not-movable': {
     class: 'invalid',
-    message: '"{label}" cannot be moved: there is no "{command}"',
-    when: "`move.start` of a node whose kind's transform command is not composed (volume, particles)",
+    message: '"{label}" cannot be moved: {reason}',
+    when: "a move of a node whose kind's transform command is not composed, a volume streamed for a structure, a shape without its own provider, particles read in tiles, a shape not drawn yet",
+  },
+  'struct.move.bad-pose': {
+    class: 'invalid',
+    message: '"{field}" takes {what}',
+    when: '`move.set` or `move.nudge` with a position, axis, angle or matrix that is not numbers (a zero axis; a matrix beside a pose)',
   },
   'struct.shape.not-movable': {
     class: 'invalid',

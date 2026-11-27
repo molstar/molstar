@@ -100,16 +100,29 @@ declare module '../../commands/table.js' {
 }
 
 const SuperpositionTag = 'SuperpositionTransform';
-const Recorded = { onto: 'superposed-onto:', method: 'superposed-by:', rmsd: 'superposed-rmsd:' } as const;
+const Recorded = {
+  onto: 'superposed-onto:',
+  method: 'superposed-by:',
+  rmsd: 'superposed-rmsd:',
+  at: 'superposed-at:',
+} as const;
 const isRecord = (t: string) => t === SuperpositionTag || Object.values(Recorded).some((p) => t.startsWith(p));
 const Methods = new Set<string>(['chains', 'tm-align', 'ligands', 'atoms', 'db']);
 
-const recordTags = (reference: Ref, method: SuperposeMethod, rmsd: number, kept: readonly string[] = []) => [
+const recordTags = (
+  reference: Ref,
+  method: SuperposeMethod,
+  rmsd: number,
+  matrix: Mat4,
+  kept: readonly string[] = [],
+) => [
   ...kept.filter((t) => !isRecord(t)),
   SuperpositionTag,
   `${Recorded.onto}${reference}`,
   `${Recorded.method}${method}`,
   `${Recorded.rmsd}${Number.isFinite(rmsd) ? rmsd.toFixed(3) : 'NaN'}`,
+  // where it put the structure: a later move (structure.transform) by hand ends the record (see `made`)
+  `${Recorded.at}${Array.from(matrix).join(',')}`,
 ];
 
 type MatrixParams = { transform?: { name: string; params: { data?: Mat4; transpose?: boolean } } };
@@ -265,10 +278,13 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
       const existing = transformCell(engine, m.ref);
       if (existing) {
         b.to(existing.transform.ref).update(params);
-        b.currentTree.setTags(existing.transform.ref, recordTags(reference, method, m.rmsd, existing.transform.tags));
+        b.currentTree.setTags(
+          existing.transform.ref,
+          recordTags(reference, method, m.rmsd, matrix, existing.transform.tags),
+        );
       } else {
         b.to(m.ref).insert(TransformStructureConformation, params as never, {
-          tags: recordTags(reference, method, m.rmsd),
+          tags: recordTags(reference, method, m.rmsd, matrix),
         });
       }
     }
@@ -486,6 +502,9 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
       )
         continue;
       const tag = (prefix: string) => t.tags?.find((x) => x.startsWith(prefix))?.slice(prefix.length);
+      // moved on by hand since: no longer this superposition's (a record without a position is an older session's)
+      const at = tag(Recorded.at)?.split(',').map(Number);
+      if (at && !Mat4.areEqual(currentMatrix(engine, ref), Mat4.fromArray(Mat4(), at, 0), cfg().sameWithin)) continue;
       const method = tag(Recorded.method);
       const rmsd = tag(Recorded.rmsd);
       const onto = tag(Recorded.onto);
