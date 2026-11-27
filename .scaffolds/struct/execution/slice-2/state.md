@@ -10,8 +10,10 @@ Plugin minimal +145.1 of +147 kB (raised at SELECT-3); the app's start about 4,8
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- TOOLBAR (strong, a94a924f9304d1bd8): `briefs/toolbar.md`.
-- LOOKS-3 (strong, a7cdd4fe6bf05b647): `briefs/looks-3.md`.
+- TOOLBAR (strong, a94a924f9304d1bd8): in its fix round. The author kept both of its calls, 2026-11-27 ("yes, keep
+  both"): no fade on any view swap; a long load shows the task pill. Added: the overlay is the task's choice (the
+  author: "whether a task gets a full overlay or the pill was determined by the Task itself"; v5's `useOverlay`).
+- LOOKS-3 (strong, a7cdd4fe6bf05b647): in its fix round (swatch bands from the drawn legend, the legend cached).
 
 ## Next
 
