@@ -25,7 +25,6 @@ import { formatsOf } from '../data-loads/index.js';
 import { type IsoLevel, volumeSourceId } from './config.js';
 import { type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
-import { DensityChannelKind, DensityKind } from './kinds.js';
 import type { StructSceneModel } from '../../models/scene.js';
 import { securityPartOf } from '../security/index.js';
 
@@ -477,7 +476,7 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
   ];
 }
 
-const Parts = new WeakMap<object, { model: VolumesModel; streams: StreamingScopes; kinds: () => void }>();
+const Parts = new WeakMap<object, { model: VolumesModel; streams: StreamingScopes }>();
 
 /** The streams' read scopes of the plugin whose config this is (the runs bind and read them). */
 export function streamsOf(config: object): StreamingScopes | undefined {
@@ -491,15 +490,16 @@ export const Volume: StructFeature = {
   models(ctx) {
     const model = new VolumesModel(ctx.engine, ctx.config.volume.histogramBins);
     const streams = new StreamingScopes(ctx.engine, () => securityPartOf(ctx.config)?.assets);
-    // streamed density's nodes (plugin › Volumes › Streaming)
-    const scene = ctx.models.scene as StructSceneModel;
-    const offs = [scene.registerKind(DensityKind), scene.registerKind(DensityChannelKind)];
-    Parts.set(ctx.config, { model, streams, kinds: () => offs.forEach((off) => off()) });
+    Parts.set(ctx.config, { model, streams });
     return { volumes: model.state };
   },
   commands: volumeCommands,
   async init(ctx) {
-    const { model, streams, kinds } = Parts.get(ctx.config)!;
+    const { model, streams } = Parts.get(ctx.config)!;
+    // streamed density's nodes (plugin › Volumes › Streaming), their kinds from a chunk (none in the app's start)
+    const { DensityChannelKind, DensityKind } = await import('./kinds.js');
+    const scene = ctx.models.scene as StructSceneModel;
+    const kinds = [scene.registerKind(DensityKind), scene.registerKind(DensityChannelKind)];
     // the readers, representations, themes and transforms from their own chunk; the format list read again
     const { VolumeEngineEntries, streamOverCamera } = await import('./engine.js');
     const unregister = VolumeEngineEntries.map((entry) => ctx.engine.register(entry));
@@ -521,7 +521,7 @@ export const Volume: StructFeature = {
       for (const u of unregister) u();
       formatsOf(ctx.config)?.refresh();
       model.dispose();
-      kinds();
+      for (const off of kinds) off();
       Parts.delete(ctx.config);
     };
   },

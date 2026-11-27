@@ -34,6 +34,9 @@ afterEach(async () => {
 
 const tick = async () => {
   await plugin.settle();
+  // the rows' chunk, loaded once there is a volume or a structure
+  await model?.volumesLoaded;
+  await plugin.settle();
   for (let i = 0; i < 6; i++) await Promise.resolve();
 };
 

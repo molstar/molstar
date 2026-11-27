@@ -410,9 +410,11 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
 
 ## Volume
 
-`views/volume/`: Scene's volume rows (`volume-rows.ts`, `VolumeRows`, the tree's `volumes` with the volume feature) and
-the volume inspectors, a chunk Scene loads on the first open of such a row (`volume-inspector.ts`, `volume-view.tsx`).
-Headless like Scene's models; every action a `volume.*` command run as the person's.
+`views/volume/`: Scene's volume rows (`volume-rows.ts`, `VolumeRows`, the tree's `volumes` with the volume feature: a
+chunk the tree loads once the scene has a root, every row drawn anew when it arrives; their words and keys in
+`volume-words.ts`) and the volume inspectors, a chunk Scene loads on the first open of such a row
+(`volume-inspector.ts`, `volume-view.tsx`). Why chunks: the app's start carries none of it (its budget). Headless like
+Scene's models; every action a `volume.*` command run as the person's.
 
 ### Rows
 

@@ -2420,7 +2420,8 @@ the cells again.
 
 - **Nodes**: the streaming's info cell is its structure's `density` node in the structure's Other group, each channel's
   visual a `density-channel` node under it (`2Fo-Fc`, `Fo-Fc(+ve)`, `Fo-Fc(−ve)`, `EM`), the behavior cell between them
-  plumbing; the kinds are registered by the feature on the scene model, so the minimal composition has none.
+  plumbing; the kinds are registered by the feature's `init`, from a chunk, on the scene model: neither the minimal
+  composition nor the app's start carries them.
 - **`volume.get-streaming { structure }`** (a read) is what the Density row and its form show: `offered` (the engine's
   judgement `set-streaming` uses: one model and an entry id, EC-119), on or off, `state` (`off`, `waiting` for its first
   data, `on`, `failed` with the info cell's message), the entry's kind and id, the server, the view, radius and detail,

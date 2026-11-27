@@ -25,7 +25,8 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
 import type { StreamingChannel, StreamingState, VolumeInfo } from '@molstar/struct-plugin/default';
 import type { NodeInspector } from '../scene/scene-inspector.js';
-import { hexOf, type VolumeRows, VolumeTypeWords } from './volume-rows.js';
+import { hexOf, type VolumeRows } from './volume-rows.js';
+import { VolumeTypeWords } from './volume-words.js';
 
 type Values = Record<string, unknown>;
 type Run = (id: string, args?: object, options?: { gesture?: string }) => Promise<StructResult>;

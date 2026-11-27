@@ -6,40 +6,25 @@
 
 // Scene's volume rows (viewer › Volume › Rows), headless: what a volume's, a volume representation's, a structure's
 // Density's and a density channel's row shows (its words, level in the shared unit, color mark, eye) and its "…"
-// items, each action a command run as the person's. Scene's tree asks it for these rows only; the inspectors are the
-// chunk's (`volume-inspector.ts`).
+// items, each action a command run as the person's. Scene's tree asks it for these rows only, and loads it (a chunk of
+// its own) once there is a volume or a structure: the app's start carries none of it. The inspectors are another chunk's
+// (`volume-inspector.ts`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { type ValueUnit, valueText } from '@molstar/ui/components/histogram/histogram';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { StreamingState, VolumeInfo, VolumeLevelInfo } from '@molstar/struct-plugin/default';
+import type { SceneRow } from '../scene/scene-tree.js';
+import { VolumeTypeIcons, VolumeTypeWords } from './volume-words.js';
+
+export { densityKey, densityOf, VolumeTypeIcons, VolumeTypeWords } from './volume-words.js';
 
 export interface VolumeRowsHost {
   readonly plugin: StructPlugin;
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
 }
 
-/** The picked key of a structure's Density row (it has a node only while streaming is on). */
-export const densityKey = (structure: Ref) => `density:${structure}`;
-export const densityOf = (key: string | undefined): Ref | undefined =>
-  key?.startsWith('density:') ? key.slice('density:'.length) : undefined;
-
-/** The engine's volume representation types in people's words, and the commands' names for them. */
-export const VolumeTypeWords: Readonly<Record<string, string>> = {
-  isosurface: 'Isosurface',
-  'direct-volume': 'Direct volume',
-  slice: 'Slice',
-  dot: 'Dots',
-  segment: 'Segments',
-};
-export const VolumeTypeIcons: Readonly<Record<string, string>> = {
-  isosurface: 'surface',
-  'direct-volume': 'cloud',
-  slice: 'volume-slice',
-  dot: 'grip-vertical',
-  segment: 'layers',
-};
 /** What a volume's "…" adds (`volume.add-representation`'s types). */
 const Adds: readonly [string, string][] = [
   ['isosurface', 'Isosurface'],
@@ -111,6 +96,72 @@ export class VolumeRows {
   shown(structure: Ref): boolean {
     const s = this.#streams.value.get(structure);
     return !!s && (s.offered || s.on) ? true : this.#failed.value.has(structure);
+  }
+
+  // --- what Scene's tree asks of a row (undefined: not a volume row, the tree's own) ---
+
+  /** A structure's Other: its Density apart (offered, on or failed: shown), the streams watched. */
+  split(s: SceneNode, all: readonly SceneNode[], watch: (s: ReadonlyState<unknown>) => void) {
+    const density = all.find((n) => n.kind === 'density');
+    const other = density ? all.filter((n) => n !== density) : all;
+    if (this.streams) {
+      watch(this.#streams);
+      watch(this.#failed);
+      this.stream(s, density);
+    }
+    return { other, density, streamed: !!density || this.shown(s.id) };
+  }
+
+  #structureOf(ref: Ref) {
+    return this.host.plugin.models.scene.structureOf(ref);
+  }
+
+  /** A volume representation is named by its type (it has no name of its own). */
+  label(row: SceneRow, node: ReadonlyState<SceneNode | undefined>): ReadonlyState<string> | undefined {
+    if (row.kind !== 'volume-representation') return undefined;
+    return derive([this.reprLabel(row.id!), node], (t, n) => t ?? n?.label ?? '');
+  }
+
+  facts(row: SceneRow): ReadonlyState<string> | undefined {
+    if (row.type === 'density') return this.densityFacts(row.structure!);
+    if (row.type !== 'node') return undefined;
+    if (row.kind === 'volume') return this.volumeFacts(row.id!);
+    if (row.kind === 'volume-representation') return this.reprFacts(row.id!);
+    if (row.kind === 'density-channel') return this.channelFacts(this.#structureOf(row.id!), row.id!);
+    return undefined;
+  }
+
+  color(row: SceneRow): ReadonlyState<string | undefined> | undefined {
+    if (row.kind === 'volume-representation') return this.reprColor(row.id!);
+    if (row.kind === 'density-channel') return this.channelColor(this.#structureOf(row.id!), row.id!);
+    return undefined;
+  }
+
+  icon(row: SceneRow): ReadonlyState<string> | undefined {
+    if (row.type === 'density') return new State('cloud');
+    if (row.kind !== 'volume-representation') return undefined;
+    return derive(this.level(row.id!), (l) => VolumeTypeIcons[l?.type ?? ''] ?? 'volume');
+  }
+
+  /** A Density's eye or a channel's (the stream's); false for another row. */
+  toggle(row: SceneRow, shown: boolean): boolean {
+    if (row.type === 'density') void this.toggleDensity(row.structure!);
+    else if (row.kind === 'density-channel') this.toggleChannel(this.#structureOf(row.id!), row.id!, shown);
+    else return false;
+    return true;
+  }
+
+  /** The structure menu's Stream density, while it is offered and off. */
+  structureMenu(structure: Ref): ContextMenuItem[] {
+    if (!this.#streams.value.get(structure)?.offered || this.densityOn(structure).value) return [];
+    return [
+      {
+        id: 'stream-density',
+        label: 'Stream density',
+        icon: 'cloud',
+        run: () => void this.setStreaming({ structure }),
+      },
+    ];
   }
 
   // --- a volume and its representations ---

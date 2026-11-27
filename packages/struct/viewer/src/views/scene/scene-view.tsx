@@ -44,7 +44,8 @@ import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHos
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 import { ColorTile } from '@molstar/ui/components/swatches/swatches';
-import { densityOf, type VolumeRows, VolumeTypeIcons } from '../volume/volume-rows.js';
+import type { VolumeRows } from '../volume/volume-rows.js';
+import { densityOf, VolumeTypeIcons } from '../volume/volume-words.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';

@@ -70,6 +70,8 @@ describe('volume rows and inspectors', () => {
     const r = await plugin.api.data.loadVolume({ file: ccp4Map('blob.ccp4') }, { origin: 'host' });
     if (!r.ok) throw new Error(r.message);
     await open();
+    // the rows' chunk loaded: a representation is named by its type
+    await until(() => row('Isosurface'));
     const repr = row('Isosurface');
     expect(repr.textContent).toContain('1.50 σ');
     expect(repr.querySelector('[role="img"][aria-label="Color of Isosurface"]')).not.toBeNull();
@@ -106,7 +108,9 @@ describe('volume rows and inspectors', () => {
   it("a structure's Density: offered under Other; picked, its streaming form says it is off, with Stream density", async () => {
     await load1cbs(plugin);
     await open();
+    await until(() => row('Other'));
     await click(row('Other').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await until(() => row('Density'));
     const density = row('Density');
     expect(density.textContent).toContain('off');
     await click(density);
