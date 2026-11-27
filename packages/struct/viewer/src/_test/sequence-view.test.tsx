@@ -111,6 +111,32 @@ describe('the band', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
   });
 
+  it("the ink followed live: a new canvas color is the band's background and wells and its viewer's tokens", async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    m = await mountViewer(plugin);
+    await settle();
+    const seq = await plugin.models.sequence.viewer();
+    // Seq*'s tokens are read from the page (its theme source is the root's CSS), so the band's properties are its colors
+    expect(seq.config.theme.source).toBe('root');
+    const el = band()!.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
+    m.viewer.stage.setBackground('#102030');
+    await settle();
+    expect(el.style.getPropertyValue('--msui-bg')).toBe('#102030');
+    expect(el.style.getPropertyValue('--seq-track')).toBe('#102030');
+    expect(el.getAttribute('data-msui-theme')).toBe('dark');
+    expect(seq.tokens.colors['msui-bg']).toBe(0x102030ff);
+    expect(seq.tokens.colors['seq-track']).toBe(0x102030ff);
+    m.viewer.stage.setBackground('#fafafa');
+    await settle();
+    expect(el.getAttribute('data-msui-theme')).toBe('light');
+    expect(seq.tokens.colors['msui-bg']).toBe(0xfafafaff);
+    // a color of the same theme moves no attribute Seq* watches: the band reads its tokens again itself
+    m.viewer.stage.setBackground('#eeeeee');
+    await settle();
+    expect(seq.tokens.colors['msui-bg']).toBe(0xeeeeeeff);
+  });
+
   it('its height kept: a resize written to the layout store, shown again at it after EC-124 and a reload', async () => {
     stubCanvas();
     const pending: (() => void)[] = [];
@@ -145,6 +171,32 @@ describe('the band', () => {
     await settle();
     expect(group()?.size).toBe(150);
     await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
+  });
+
+  it('a band unmounted before its brush is registered: the brush registered, then undone (never left on the viewer)', async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    const seq = await plugin.models.sequence.viewer();
+    const real = seq.extend.bind(seq);
+    let release: (() => void) | undefined;
+    let registered: Promise<unknown> | undefined;
+    const extend = vi.spyOn(seq, 'extend').mockImplementation((e) => {
+      const done = new Promise<void>((r) => (release = r)).then(() => real(e));
+      registered = done;
+      return done;
+    });
+    const el = document.createElement('div');
+    document.body.append(el);
+    const part = mountSequenceBand(plugin, el);
+    // the chunk and the viewer first: then the brush is asked for
+    for (let i = 0; i < 100 && !release; i++) await microtasks(4);
+    expect(extend).toHaveBeenCalledTimes(1);
+    part.dispose();
+    release!();
+    await registered;
+    await microtasks(8);
+    expect(seq.behaviors.has('navigator')).toBe(false);
+    el.remove();
   });
 
   it('mountSequenceBand: the band alone on any element, taken away by dispose', async () => {
