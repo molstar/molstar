@@ -4,6 +4,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **The volume level controls** (the author, 2026-11-27, with screenshots: "the volume control doesn't show what's the current iso value! also the histogram is missing (but shows for normal volumes) however, 'scrubbing' is broken for the normal density on the control"): Density streaming's 2Fo-Fc and Fo-Fc rows show markers but no value (no number, no field to type one) and an empty well (no histogram); a downloaded map's Levels histogram shows, but dragging its marker does not move the level. Owner: VOLUME-2.
+
 - **Clipping's Through chips don't scale and have no All or None** (the author, 2026-11-27, with a screenshot of New cuts: "this might not work very well if there are many representations; and also missing select none/all options"); they show raw type ids ("ball-and-stick"). Owner: CLIPPING-3 (CLIPPING-2's agent): one shared representations field, a summary ("Cartoon, Ball & Stick", "All representations", "2 of 7") opening a checklist with All and None, the registry's labels and a search past a few, the chain picker's pattern; used by New cuts' Through, a cut's Cuts through, and Selection's Representations wherever a list of representations is picked.
 
 - **The atom menu's Color… refused** (the author, 2026-11-27, with a screenshot: "trying to color a residue with right click errors with 'a layer holds a query, never atoms'"): `scene.pick`'s target is a bundle; `selection.layerTarget` writes a bundle as its query only for the live selection; `representation.hide` refuses the same way. Owner: SELECTION-ANY, item 0 (its first commit, merged ahead).
