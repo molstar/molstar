@@ -17,8 +17,10 @@ type NoArgs = Record<never, never>;
 
 declare module '@molstar/struct-plugin' {
   interface StructCommandTable {
-    /** A tab, a card or a stage pane, at a section; the rail's presses. */
+    /** A tab, a card, a page or a stage pane, at a section; `context` what it is about (the shell's subject). */
     'view.open': { args: { view: string; section?: string; context?: object }; result: void };
+    /** The state tree page (viewer › State tree), at a node, else at the cell of the row picked in Scene. */
+    'view.state-tree': { args: { node?: string }; result: void };
     'view.show-section': { args: { view: string; section: string }; result: void };
     /** A card or a pane in the panel's place returns to where it came from. */
     'view.back': { args: NoArgs; result: void };
@@ -46,8 +48,10 @@ export interface ViewCommandHost {
   readonly shell: ShellModel;
   /** The views a name may mean (a part id, or its last segment). */
   resolve(name: string): readonly string[];
-  /** Opens a view: a pane where the person left it, any other by the shell. */
-  open(id: string, section?: string): void;
+  /** Opens a view: a pane where the person left it, any other by the shell (`context` its subject). */
+  open(id: string, section?: string, context?: object): void;
+  /** The cell of the row picked in Scene (the state tree opens there). */
+  scenePicked?(): string | undefined;
   /** Closes a view (a pane leaves the open list). */
   close(id: string): void;
   /** Whether a view is a stage pane (pop out, dock). */
@@ -66,6 +70,9 @@ export interface ViewCommandHost {
 }
 
 const Category = 'View';
+
+/** The state tree page's part id (viewer › State tree). */
+export const StateTreePageId = 'core.page.state-tree';
 
 function unknownView(name: string): never {
   throw codedError('struct.viewer.unknown-view', `There is no view '${name}'.`, undefined, undefined, { view: name });
@@ -99,14 +106,30 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
   };
   const cmd = <P extends object>(c: StructCommand<P>) => c as unknown as StructCommand;
   return [
-    cmd<{ view: string; section?: string }>({
+    cmd<{ view: string; section?: string; context?: object }>({
       id: 'view.open',
       title: 'Open a view',
       category: Category,
       effect: 'view',
       safe: true,
       async run(args) {
-        host.open(view(args.view), args.section);
+        host.open(view(args.view), args.section, args.context);
+        return {};
+      },
+    }),
+    cmd<{ node?: string }>({
+      id: 'view.state-tree',
+      title: 'State tree',
+      category: Category,
+      effect: 'view',
+      safe: true,
+      icon: 'list-tree',
+      alias: ['cells', 'raw state', 'transforms', 'state actions'],
+      // the page is the viewer's when the plugin has the state tree (viewer › State tree)
+      when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree page'),
+      async run(args) {
+        const node = args.node ?? host.scenePicked?.();
+        host.open(view(StateTreePageId), undefined, { node });
         return {};
       },
     }),

@@ -47,6 +47,7 @@ import { Eye } from './scene-eye.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
+import { shareScenePicked } from './scene-picked.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -783,7 +784,10 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     (ctx.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person', ...options });
   const tree = new SceneTreeModel({ plugin: ctx.plugin, run });
   const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run }, tree.picked, (id) => tree.node(id));
+  // the state tree opens at the picked row's cell (viewer › State tree)
+  const unshare = shareScenePicked(ctx.viewer, tree.picked);
   onCleanup(() => {
+    unshare();
     tree.dispose();
     inspector.dispose();
   });
