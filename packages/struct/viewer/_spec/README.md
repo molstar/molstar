@@ -498,12 +498,15 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     the handles are on (`tool.clear`). A picked model with the handles on moves them to it. v5's matrix is
     `move.set { matrix }`'s (the command menu). Why numbers and handles together: the handles place it by eye, the
     numbers exactly (v5's transform).
-  - **Superpose** (its own model and view: `superpose-model.ts`, `superpose-view.tsx`): the method (chains by sequence
-    or TM-align, atoms, ligands, database), each greyed with why in its tooltip (fewer than two structures; by ligands,
-    fewer than two with a ligand); C-alpha trace or all atoms (`traceOnly`: chains, TM-align, database) and by chains
-    "Pair residues by" Sequence alignment or Residue order (`alignSequences`, v5's option). A row per loaded structure
+  - **Superpose** (its own model and view: `superpose-model.ts`, `superpose-view.tsx`): on one `FormGroup` (one label
+    column), the method (chains by sequence or TM-align, atoms, ligands, database) a select labelled "Method" (five
+    names, three of them over two words: a strip wrapped to a tall column, `strip-wrap`); a method that cannot be used
+    (fewer than two structures; by ligands, fewer than two with a ligand) stays listed and gives Apply its reason; the
+    Reference select labelled; folded under "Options" (closed, after the structures, as v5 folds them) C-alpha trace or
+    all atoms (`traceOnly`: chains, TM-align, database) and by chains "Pair residues by" Sequence alignment or Residue
+    order (`alignSequences`, v5's option): selects too. Its foot shows with its body (the lazy chunk), never alone. A row per loaded structure
     (EC-93): the reference first, then those moved onto it, then those left out, each with its part and why; five, then
-    "Show all (N)" (EC-368). What a structure contributes is picked in a select under its row, per method: by chains and
+    "Show all (N)" (EC-368). What a structure contributes is picked in a select labelled "Contributes" under its row, per method: by chains and
     TM-align, the Selection (default: "Selection · 8 residues", or "Selection (nothing selected)", which leaves it out),
     each polymer chain, Leave out; by ligands the same over its ligand residues; the chains and ligands are the
     structure's Entities rows (`scene.children`), read while the section is open (a survey of each structure) and sent
