@@ -10,8 +10,8 @@ Plugin minimal +145.2 of +147 kB (raised at SELECT-3); the app's start about 4,8
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- VOLUME-2 (strong, a2af6acd61b072602): `briefs/volume-2.md`, in `.claude/worktrees/volume`.
-- SELECTION-ANY (strong, af691ecae5b5505c7): `briefs/selection-any.md`; item 0 the atom menu's Color (merged ahead).
+- PROGRESS (fast, a6059cadea9a64b29): in its fix round, in `.claude/worktrees/selection-any`.
+- SELECTION-ANY-2 (strong, af691ecae5b5505c7): the look's gaps, in `.claude/worktrees/seq-band-3`.
 
 ## Next
 
