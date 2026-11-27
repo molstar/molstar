@@ -71,4 +71,4 @@
 - [x] NOVICE over the app (desktop and phone, light and dark) — carried to slice-4 (the re-plan, 2026-11-27)
 - [x] MEASURE (the slicing plan's slice-2 rows; minimal +140 kB; the viewer's bound from SHELL) — carried to slice-4 (the re-plan, 2026-11-27)
 - [x] GATE 3: the author uses `apps/struct-viewer` — carried to slice-4 (the re-plan, 2026-11-27)
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate; the record in `records/slice-2/`; slice-3's plan; clean up
+- [x] FINALIZE (2026-11-27, the record `records/slice-2/2026-11-27-slice-2.md`): the unticked items carried; reconcile (`ff963ef42`); `foldback.md` with the author's decision, applied (`c1704e738`); the gate carried to slice-4 (GATE 3); the record; slice-3's plan and loop; clean up (no worktree or branch left)

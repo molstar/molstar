@@ -4,39 +4,22 @@ Branch: `struct-viewer`
 
 ## Where it stands
 
-Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are all merged; the fix stage runs. Merged in it: SELECT-3, LEGENDS, LOOKS-3, TOOLBAR, FORMS-2, CLIPPING-2 (`db75b4936`).
-Plugin minimal +145.9 of +147 kB (raised at SELECT-3); the app's start 4,914,127 of 4,930,000 (raised at SELECTION-ANY-2).
+Every lane merged or carried; the fold-back decided ("As recommended") and applied (`c1704e738`); the reconcile done
+(`ff963ef42`). Plugin minimal +145.9 of +147 kB; the app's start 4,914,127 of 4,930,000 B. No worktree or `struct/*`
+branch left.
 
 ## In progress
 
-Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- Finalize: the open items ticked or carried; `foldback.md` drafted (A–D, B1–B16, six questions), waiting on the
-  author's decision line; the reconcile after it.
+- None.
 
 ## Next
 
-Re-plan, 2026-11-27 (`plan.md` › Re-plan: extensions first, then fixing):
-1. Slice-2's last lanes, two at a time: VOLUME-2, then PROGRESS (their briefs in `briefs/`), after SELECTION-ANY and
-   SEQ-BAND-2's fix round.
-2. Finalize: reconcile, the fold-back with the author's word, the record.
-3. Slice-3 (drafted meanwhile: its plan, video export's design): SCENE-OTHER, Assembly symmetry, Command language,
-   Model Archive (PAE), Video export.
-4. Slice-4: the author's manual pass, CLIPPING-3, HIST-LOG-2, `fixes.md`'s Open, GATE 2, NOVICE, MEASURE, GATE 3.
-
-Agents (reuse only while warm): CLIPPING-2 a9d79df1f92851548, FORMS-2 a8dc104d2231c3d72, TOOLBAR a94a924f9304d1bd8, LOOKS-3 a7cdd4fe6bf05b647, SELECT-3 a7619704bfce52ec4, LEGENDS a3d4dc21bd9da820c, PLACES a257e36f2fbe7ff89, STATE-TREE a50a1a2c41cd5faa9, PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
-HELP abc081ff21a8dc22b, layout rules a5602eac5d42b8630, HIST-LOG a6abddaa646f6505a, SUPERPOSE a01aa23c267cb3f31.
-
-## Carried from slice-1
-
-- `../slice-1/fixes.md` Open; `../slice-1/gaps.md` G-1 … G-12; `../slice-1/gate-2.md`'s deferred asks (G2-2, G2-3).
-- `packages/struct/TODO.md`.
-
-## Followups
-
-- Every test run is filtered and excludes particle and Prism tests ([loop.md](loop.md)); lanes never run `git stash`.
-- `check:workspace` at every merge: its import-graph rule caught what reviews missed.
-- Native GL left to CI: VOLUME's `transfer-function-gl.test.ts` (medium) is unverified until CI runs it.
+1. Slice-3 (`../slice-3/`: its plan, loop and checklist; Gate 0 passed): SCENE-OTHER, then SYMMETRY with CMDLANG, then
+   MODEL-ARCHIVE with VIDEO.
+2. Slice-4: the author's pass, `fixes.md`'s Open (carried), CLIPPING-3, HIST-LOG-2, GATE 2, NOVICE, MEASURE, GATE 3.
 
 ## Blockers and open questions
 
 - None.
+
+Closed 2026-11-27: records/slice-2/2026-11-27-slice-2.md

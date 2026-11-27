@@ -236,8 +236,8 @@ Slice-1's B1–B10 (applied at Gate 0):
 
 ## Decided by the author
 
-The author, 2026-11-27: "As recommended". So: B1–B16 merged where each names (the next loop file: slice-3's
-`loop.md`, and `_method/` where marked); `packages/sequences` deleted in slice-4 with Prism, and slice-4's list stands;
+Decided by the author, 2026-11-27: merged: "As recommended". So: B1–B16 merged where each names (the next loop file:
+slice-3's `loop.md`, and `_method/` where marked); `packages/sequences` deleted in slice-4 with Prism, and slice-4's list stands;
 slice-2 closes with GATE 3 carried to slice-4; CLIPPING-2's section folded into the designs after the volume work
 (slice-4), `models.session.summary` to slice-4; the features table gains a built status at this reconcile, the edge
 cases an outcome column in slice-4's measurements; the brief check fixed (hyphenated lane ids, proofs in Notes), not
