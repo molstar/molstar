@@ -637,12 +637,13 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one row shown
   (derived from its values: a `hideIf` moves it) draws no heading (styles §8): the row stands alone.
 - **Behaviors**: every behavior of `models.behaviors`, as it comes and goes (a category's rows a state, keyed by id),
-  grouped by category (case-insensitive, capitalized; a category of one behavior draws no heading),
-  `viewerSpec.settings.behaviorsFirst` first (default the focus's surroundings); each its switch (a one-row form: label,
-  description; `behavior.set-enabled`), what it runs on (its triggers), a failed one's reason (its switch tries again),
-  Options folded (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
-  `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
-  generic commands.
+  grouped by category (case-insensitive, capitalized; a category of one behavior, or of none the search shows, draws no
+  heading; no behavior shown, no section), `viewerSpec.settings.behaviorsFirst` first (default the focus's
+  surroundings); each one `SwitchRow` (ui styles §8.5): its label, what it runs on (its triggers) or a failed one's
+  reason (its switch tries again) as the description, Reset and Options trailing, the switch last
+  (`behavior.set-enabled`); Options folded under it (`behavior.params` at the first unfold; a failed read is not kept:
+  its reason and Try again; an edit is `behavior.update` with the changed param), Reset while it differs from the
+  composition's (`behavior.reset`). Only the generic commands.
 - Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
   Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
   search, a reload of the list; a press while it clears does nothing); without a store that keeps
@@ -734,8 +735,10 @@ first. The rules:
 - **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
   wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
   or a name longer than two words, is a `Select`.
-- **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`): a control's own label never cut;
-  variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; no text past its box.
+- **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
+  never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
+  characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is
+  the wrong one; a description shrinks first, a narrow row may cut a name); no text past its box.
 - **L5 nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest surface or
   clipping box; no panel, card, menu or overlay scrolls sideways (a table or code in text, a sequence (`data-scroll-x`)
   may).

@@ -92,14 +92,21 @@ describe('the Settings tab (viewer › Settings)', () => {
     const row = () => behaviors.querySelector<HTMLElement>('[data-settings-behavior]')!;
     expect(row().getAttribute('data-settings-behavior')).toBe('focus.behavior.surroundings');
     const button = (label: string) =>
-      [...row().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+      [...row().querySelectorAll('button')].find(
+        (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === label,
+      );
+    // one row (styles §8.5): its label, what it runs on as the description, Options, the switch last
+    const line = row().querySelector<HTMLElement>('[data-settings-behavior-row]')!;
+    expect(line.textContent).toContain('Runs when asked');
+    expect(line.lastElementChild!.lastElementChild!.getAttribute('role')).toBe('switch');
+    expect(row().querySelector('[data-settings-behavior-meta]')).toBeNull();
     button('Options')!.click();
     flush();
     expect(button('Options')!.getAttribute('aria-pressed')).toBe('true');
     for (let i = 0; i < 50 && row().textContent?.includes('Reading its options'); i++) await microtasks();
     flush();
-    // its form: more rows than the switch's one
-    expect(row().querySelectorAll('.msui-params-params-form-form').length).toBeGreaterThan(1);
+    // its options' form under the row
+    expect(row().querySelectorAll('.msui-params-params-form-form').length).toBe(1);
     const runs: { id: string; args: object }[] = [];
     const sub = plugin.events.command.subscribe((e) => runs.push({ id: e.id, args: e.args as object }));
     try {
@@ -117,6 +124,26 @@ describe('the Settings tab (viewer › Settings)', () => {
     } finally {
       sub.unsubscribe();
     }
+  });
+
+  it('a search with no behavior in a category drops its heading; with none at all, the Behaviors section', async () => {
+    await openTab();
+    type('focus');
+    const behaviors = section('behaviors');
+    expect(behaviors.hidden).toBe(false);
+    // every heading shown has a shown row of its own after it
+    for (const h of behaviors.querySelectorAll<HTMLElement>('h3')) {
+      if (h.closest('[hidden]')) continue;
+      const next = h.parentElement!.querySelector('[data-settings-behavior]:not([hidden])');
+      expect(next, h.textContent ?? '').not.toBeNull();
+    }
+    expect(
+      [...behaviors.querySelectorAll('h3')].filter((h) => !h.closest('[hidden]')).map((h) => h.textContent),
+    ).not.toContain('Core');
+    type('pixel');
+    expect(behaviors.hidden).toBe(true);
+    type('');
+    expect(behaviors.hidden).toBe(false);
   });
 
   it('a section’s own open state returns when the search clears', async () => {

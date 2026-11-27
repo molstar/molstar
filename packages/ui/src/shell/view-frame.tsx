@@ -20,6 +20,7 @@ import {
   Show,
   type ViewRenderer,
 } from '../dom/index.js';
+import { classes as formClasses } from '../components/params/_generated/params-form.module.css.js';
 import { classes } from './_generated/view.module.css.js';
 import type { ViewRef } from './layout.js';
 import type { ShellModel, ShellViewContext, ShellViewDef, ViewPlacement } from './shell-model.js';
@@ -391,6 +392,50 @@ export function ViewRow(
       )}
       {trailing !== undefined ? <span class={classes.rowTrailing}>{trailing}</span> : null}
     </div>
+  );
+}
+
+/**
+ * A row that turns a thing on or off (styles §8.5): a plain `ViewRow`, its label the row's width, a muted description
+ * after it, what else trails (an action, a fold's toggle), then the switch at the end, always shown (it says the row's
+ * state). One line, never a form's label column: a list of switches (behaviors, extensions) reads as a list.
+ */
+export function SwitchRow(
+  props: {
+    label: MaybeReactive<string>;
+    description?: MaybeReactive<string>;
+    /** Whether it is on: the switch's `aria-checked`. */
+    on: ReadonlyState<boolean>;
+    onChange(on: boolean): void;
+    /** Before the switch: an action, a fold's toggle. */
+    trailing?: Child;
+  } & Omit<ElementProps<HTMLDivElement>, 'class' | 'children'>,
+) {
+  const { label, description, on, onChange, trailing, ...rest } = props;
+  return (
+    <ViewRow
+      {...rest}
+      plain
+      label={label}
+      description={description}
+      trailing={
+        <>
+          {trailing ?? null}
+          <button
+            type="button"
+            role="switch"
+            class={formClasses.switch}
+            aria-label={label}
+            aria-checked={derive(on, (v) => String(v))}
+            // it says the row's state: always shown, never a hover's action (styles §8.5)
+            data-row-state=""
+            onClick={() => onChange(!on.value)}
+          >
+            <span class={formClasses.knob} />
+          </button>
+        </>
+      }
+    />
   );
 }
 

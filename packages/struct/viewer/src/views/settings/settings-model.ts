@@ -100,6 +100,12 @@ interface PersonRun {
 /** Whether `q`'s words are all in `text` (the search's words, normalized). */
 const takes = (text: string, q: string) => !searchRest(text, q);
 
+/** Whether the search `t` takes a behavior: its category, label, description or id. */
+function behaviorTakes(t: string, group: BehaviorGroup, i: BehaviorInfo) {
+  const q = t.trim().toLowerCase().replace(/\s+/g, ' ');
+  return !q || takes(`${group.title} behaviors ${i.label} ${i.description ?? ''} ${i.id}`, q);
+}
+
 export class SettingsViewModel {
   /** The search text: every group, behavior and stored row filtered by it. */
   readonly query = new State('');
@@ -189,6 +195,9 @@ export class SettingsViewModel {
     };
     // a subscription, not a derive: the groups' rows are states set as the list changes
     this.#subs.push(plugin.models.behaviors.subscribe((list) => this.#behaviors.set(groupsOf(list))));
+    this.behaviorsShown = derive([this.query, this.behaviors, plugin.models.behaviors], (t, groups) =>
+      groups.some((g) => g.rows.value.some((r) => behaviorTakes(t, g, r.info.value))),
+    );
   }
 
   /** A behavior's row, made once and kept (its switch follows the list). */
@@ -274,11 +283,19 @@ export class SettingsViewModel {
 
   /** Whether a behavior shows under the search: its category, label and description take every word. */
   behaviorShown(group: BehaviorGroup, row: BehaviorRow): ReadonlyState<boolean> {
-    return derive([this.query, row.info], (t, i) => {
-      const q = t.trim().toLowerCase().replace(/\s+/g, ' ');
-      return !q || takes(`${group.title} behaviors ${i.label} ${i.description ?? ''} ${i.id}`, q);
-    });
+    return derive([this.query, row.info], (t, i) => behaviorTakes(t, group, i));
   }
+
+  /** How many of a category's behaviors the search shows: none, its heading goes too. */
+  groupShown(group: BehaviorGroup): ReadonlyState<number> {
+    return derive(
+      [this.query, group.rows, this.plugin.models.behaviors],
+      (t, rows) => rows.filter((r) => behaviorTakes(t, group, r.info.value)).length,
+    );
+  }
+
+  /** Whether any behavior shows under the search: none, the Behaviors section goes. */
+  readonly behaviorsShown: ReadonlyState<boolean>;
 
   /** Whether the Storage view shows under the search (its title, a store's name). */
   readonly storageShown = derive([this.query, this.storage], (t, rows) => {

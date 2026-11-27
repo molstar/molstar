@@ -177,23 +177,23 @@ describe('ParamsForm', () => {
 
     filter.set('zoom');
     await flush();
-    expect(shown()).toEqual(['Zoom Speed']);
+    expect(shown()).toEqual(['Zoom speed']);
 
     filter.set('trackball');
     await flush();
-    expect(shown()).toEqual(['Rotate Speed', 'Zoom Speed']);
+    expect(shown()).toEqual(['Rotate speed', 'Zoom speed']);
 
     // Words across levels: the group's name takes one, a row's the other.
     filter.set('track  ZOOM');
     await flush();
-    expect(shown()).toEqual(['Zoom Speed']);
+    expect(shown()).toEqual(['Zoom speed']);
     filter.set('track pick');
     await flush();
     expect(shown()).toEqual([]);
 
     filter.set('');
     await flush();
-    expect(shown()).toEqual(['Pick Padding', 'Tooltips']);
+    expect(shown()).toEqual(['Pick padding', 'Tooltips']);
 
     expect(!!searchParams(params, 'zoom')?.any).toBe(true);
     expect(!!searchParams(params, 'nothing')?.any).toBe(false);
@@ -316,7 +316,7 @@ describe('ParamsForm', () => {
     expect(plain.hasAttribute('data-help')).toBe(false);
     // The ? is the text's sibling (after its last word).
     const toggle = helped.nextElementSibling as HTMLButtonElement;
-    expect(toggle.getAttribute('aria-label')).toBe('About Background Occlusion Radius Scale');
+    expect(toggle.getAttribute('aria-label')).toBe('About Background occlusion radius scale');
     const help = () => container.textContent?.includes('How far occlusion samples.');
     expect(help()).toBe(false);
     helped.click();

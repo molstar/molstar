@@ -220,6 +220,26 @@ export function analyzeLayout(options) {
         report('cut-without-full-text', el, 'cut, no title or tooltip with the whole text');
       }
     }
+    // L4: a label (a row's, a form's: up to 40 characters) cut on purpose to under half its text in a row 240 px wide or
+    // more reads as another word: its place is the wrong one (a form's label column for a row's name). A row's
+    // description shrinks first by design, and a narrow row may cut its name: neither is this.
+    const labelRow = el.matches('[data-tip-part]:first-child')
+      ? el.closest('.msui-row')
+      : el.closest('[id^="msui-field"]')?.parentElement?.parentElement;
+    if (
+      labelRow &&
+      text.length > 0 &&
+      clips(s) &&
+      textOf(el).length <= 40 &&
+      el.clientWidth * 2 < el.scrollWidth &&
+      labelRow.getBoundingClientRect().width >= 240
+    ) {
+      report(
+        'label-short',
+        el,
+        `${el.clientWidth} px shown of ${el.scrollWidth} in a ${Math.round(labelRow.getBoundingClientRect().width)} px row`,
+      );
+    }
     // L4, L5: text painted past its own box (over what is beside it)
     if (text.length > 0 && !clips(s) && s.whiteSpace !== 'normal') {
       const t = textRect(text);
