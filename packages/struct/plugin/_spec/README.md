@@ -2067,6 +2067,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   own default (linear). Under the device's reduced motion a move is a cut.
 - **History**: every finished move keeps the camera it left, `config.camera.historySize` (20) deep, per view;
   `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step.
+- **A camera is checked** (`camera.set`'s `check`): position, target and up three finite numbers, fov, near, far and
+  radius finite, the projection perspective or orthographic; else `invalid` before the engine sees it. Why: its camera
+  may come from a file, a link or a session (untrusted), and NaN in the engine's camera blanks the view.
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
   the view attached next applies it. `camera.frame` frames it as the engine's focus would (the target's spheres, else
   every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so

@@ -197,3 +197,24 @@ describe('the camera history is bounded', () => {
     }
   });
 });
+
+describe('camera.set checks its camera (a file, a link, a session are untrusted)', () => {
+  it('vectors three finite numbers, scalars finite, a known projection; else invalid before the engine sees it', async () => {
+    const run = (camera: unknown) => p.plugin.commands.run('camera.set', { camera } as never);
+    const before = JSON.stringify(p.models.camera.view('main').value);
+    for (const [camera, message] of [
+      [{ position: [0, 0, 1], up: [0, 1, 'x'] }, "The camera's up is not three numbers"],
+      [{ target: [0, Number.NaN, 0] }, "The camera's target is not three numbers"],
+      [{ position: [0, 0] }, "The camera's position is not three numbers"],
+      [{ fov: Number.POSITIVE_INFINITY }, "The camera's fov is not a number"],
+      [{ projection: 'fisheye' }, 'An unknown projection'],
+      ['nope', 'Not a camera'],
+    ] as const) {
+      const r = await run(camera);
+      expect(r, message).toMatchObject({ ok: false, code: 'invalid' });
+      expect(JSON.stringify(r)).toContain(message);
+    }
+    expect(JSON.stringify(p.models.camera.view('main').value)).toBe(before);
+    expect((await run({ position: [0, 50, 0], projection: 'orthographic' })).ok).toBe(true);
+  });
+});
