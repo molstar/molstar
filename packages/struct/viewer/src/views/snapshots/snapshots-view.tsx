@@ -86,6 +86,8 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       description={derive(row, (r) => (r.line ? `#${r.key} · ${r.line}` : `#${r.key}`))}
       onClick={() => void model.apply(key)}
       onKeyDown={(e: KeyboardEvent) => {
+        // the row's own keys only: Enter and Space on Retake or "…" are those buttons'
+        if (e.target !== e.currentTarget) return;
         if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
           e.preventDefault();
           const list = (e.currentTarget as HTMLElement).parentElement;

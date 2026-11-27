@@ -118,6 +118,17 @@ describe('the Snapshots tab (viewer › Snapshots)', () => {
     key(menu, 'Escape');
   });
 
+  it("Enter on a row's Retake retakes it and applies nothing", async () => {
+    const retake = button(rows()[2], 'Retake Site')!;
+    ran.length = 0;
+    retake.focus();
+    key(retake, 'Enter');
+    retake.click();
+    await settle();
+    // the button's own click only: no snapshot.apply from the row
+    expect(ran).toEqual(['snapshot.retake']);
+  });
+
   it('Remove says "Removed … · Restore"; Restore puts it back', async () => {
     button(rows()[1], 'More for Ligand')!.click();
     flush();
