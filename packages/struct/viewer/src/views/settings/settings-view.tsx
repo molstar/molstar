@@ -18,7 +18,7 @@ import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewEmpty, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import type { StructViewContext } from '../../spec.js';
@@ -180,14 +180,19 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
     o.onToggle(open);
     if (!open) model.cancelForget();
   };
+  // a list of facts (styles §8.5): the store and its size on the text column, Forget trailing
   const row = (r: StoredRow) => (
-    <div class="msui-row" data-settings-stored={`${r.store}${r.id ? `/${r.id}` : ''}`}>
-      <span>{r.id ? `${r.store}: ${r.id}` : r.store}</span>
-      <span class="msui-muted">{size(r.bytes)}</span>
-      <Button size="xs" onClick={() => void model.forget(r).then(props.say)}>
-        Forget
-      </Button>
-    </div>
+    <ViewRow
+      plain
+      data-settings-stored={`${r.store}${r.id ? `/${r.id}` : ''}`}
+      label={r.id ? `${r.store}: ${r.id}` : r.store}
+      description={size(r.bytes)}
+      trailing={
+        <Button size="xs" onClick={() => void model.forget(r).then(props.say)}>
+          Forget
+        </Button>
+      }
+    />
   );
   return (
     <div hidden={derive(model.storageShown, (s) => !s)} data-settings-group="storage">
