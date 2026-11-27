@@ -20,6 +20,12 @@
       "port": 4321
     },
     {
+      "name": "struct-viewer",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/esbuild/app.mjs", "apps/struct-viewer", "--dev", "--port", "1342"],
+      "port": 1342
+    },
+    {
       "name": "prism-viewer",
       "runtimeExecutable": "node",
       "runtimeArgs": ["scripts/esbuild/app.mjs", "apps/prism-viewer", "--dev", "--port", "1340"],

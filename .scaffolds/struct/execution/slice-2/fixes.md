@@ -4,6 +4,15 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **The orchestrator's walk of the core tasks in `apps/struct-viewer`** (2026-11-27: load 1TQN, recolor, select, color the selection), what it found beyond the author's look:
+  - Escape leaves the focus (its Scene group and visuals stay). Owner: TOOLBAR.
+  - The inspector's legend for Element Symbol lists the whole periodic table (H, D, T, HE, LI …); the canvas legend lists the elements present. Owner: LEGENDS.
+  - The Element Symbol swatch is painted as a rainbow: a swatch shows what it applies. Owner: LOOKS-3.
+  - A selected residue's mark is green on a green cartoon; a color applied to a selection can't be seen until the selection is cleared. Owner: SELECT-3.
+  - "Colored 1 structure" after coloring one residue: the status names what was colored. Owner: SELECT-3.
+  - Selection's Color | Transparency | Glow | Material strip wraps (Material on a line of its own) and the swatch row wraps; the layout check did not catch the strip. Owner: FORMS-2 (and the strip rule).
+  - The panels dim for a second or more while a load runs. Owner: TOOLBAR (the busy overlay's rule from EXPORT-2: a person's blocking task past its delay only).
+
 - **The floating stage pane covers the sequence band and the overlays** (the orchestrator's look at PLACES, 2026-11-27): it opens at the stage's top-left over the band, and the band's divider line is drawn over the pane (the stacking order). Keep it inside the canvas below the band by default, above every stage chrome. Owner: SEQ-BAND-2 or the fix stage's layout lane.
 
 - `state.run-action`/`state.apply` with bad params before the lazy part has loaded are refused as `failed` (`struct.state.bad-params`), not `invalid` (STATE-TREE's fix round, 2026-11-27): `check` reads the part's definitions. Owner: the next lane in the state tree.

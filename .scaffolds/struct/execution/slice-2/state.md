@@ -17,9 +17,12 @@ Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane
 
 Order (the author, 2026-11-27: "finish initial versions of these [VOLUME, PARTICLES, STATE-TREE, PLACES] and then
 start fixing"):
-1. The orchestrator's walk of the core tasks in `apps/struct-viewer`, to order the fix stage.
-2. The fix stage, in an order set by the orchestrator's walk of the core tasks in `apps/struct-viewer`: SELECT-3,
-   CLIPPING-2, SEQ-BAND-2, TOOLBAR, LOOKS-3, HIST-LOG-2, FORMS-2, LEGENDS, SCENE-OTHER, and `fixes.md`'s Open.
+1. PLACES-2 first (a stable quick lane), then the fix stage, two at a time, in the order of the orchestrator's walk
+   (2026-11-27: load, recolor, select, color the selection; `fixes.md` › the walk), the core tasks first:
+   - SELECT-3 (additive toggle, the mark's contrast, the picker's swatches, the status words) with LEGENDS;
+   - TOOLBAR (Esc clears the focus and the selection, Clear focus, Expand, More's icon, the load's dim) with LOOKS-3;
+   - CLIPPING-2 with FORMS-2 (segmented controls, wrapping strips and swatch rows);
+   - SEQ-BAND-2 with HIST-LOG-2; then SCENE-OTHER; then `fixes.md`'s remaining Open.
 3. After the fix stage, the layout check leaves the merge checks and runs by hand at gates (loop.md › Checks).
 4. G1-6 (the heavy lane and the perf tier at a quiet moment), GATE 2, NOVICE, MEASURE, GATE 3, FINALIZE.
 
