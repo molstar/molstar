@@ -862,9 +862,10 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   each table at most 12 items then "… n more", a gradient a ramp, one with no entries never drawn;
   `viewerSpec.legends.show` is the default and the person's `view.legends` (the command menu's View group, the canvas
   menu's Hide legends) is kept over it in the settings' `layout.legends`. A legend folds to its title (the ui Legend's
-  own: its title a button), the fold kept per theme for the plugin's life (`legendFold`, shared with the theme help;
-  never saved), so a theme applied again stays folded. The list is compared by value: the engine's data changing without
-  the colors draws nothing again. Only a legend's title there takes the pointer. A representation whose legend is hidden
+  own: its title a button, a chevron after it, right folded and down open: a folded legend never reads as an empty
+  card), the fold kept per theme for the plugin's life (`legendFold`, shared with the theme help; never saved), so a
+  theme applied again stays folded. The list is compared by value: the engine's data changing without the colors draws
+  nothing again. Only a legend's title there takes the pointer. A representation whose legend is hidden
   (`representation.set-legend`: Scene's Show legend, its full form's Hide on canvas) adds nothing to the corner.
 
 ### Canvas settings

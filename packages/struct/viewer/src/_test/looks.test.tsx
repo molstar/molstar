@@ -482,6 +482,9 @@ describe('legends over the canvas (viewer › Looks)', () => {
     flush();
     expect(title().getAttribute('aria-expanded')).toBe('false');
     expect(items()).toBe(0);
+    // folded, it still says it has entries: its title's text, then the fold's chevron (never an empty card)
+    expect(title().textContent).toBe('Element Symbol');
+    expect(title().lastElementChild?.tagName.toLowerCase()).toBe('svg');
     // applied again with other params: a new legend (another id), the same theme's fold
     await plugin.commands.run('representation.color-by', { target: 'all', theme: 'chain-id' });
     await plugin.commands.run('representation.color-by', {
