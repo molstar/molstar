@@ -376,26 +376,47 @@ export function analyzeLayout(options) {
       }
     }
 
-    // L3: a strip that wraps to a tall block of lines is a `Select`: more than two lines, 7 or more choices, or a name
-    // longer than two words (the Superpose methods: five full-width segments, one a line). A short even grid of short
-    // names (6 one-word choices on two lines) is L3's own `strip-uneven` case, not this.
-    if (el.getAttribute('role') === 'radiogroup') {
+    // `data-columns` exempts only a grid that has the columns it declares: a count (`Choices`' `--msui-choices-columns`,
+    // or an inline `repeat(<n>, …)`) that its laid-out tracks match; the attribute alone on an auto-fit strip silences
+    // nothing
+    const declaredColumns = (x) => {
+      if (!x.hasAttribute('data-columns')) return false;
+      const style = getComputedStyle(x);
+      if (!/grid/.test(style.display)) return false;
+      const n =
+        Number.parseInt(x.style.getPropertyValue('--msui-choices-columns'), 10) ||
+        Number.parseInt(/repeat\(\s*(\d+)\s*,/.exec(x.style.gridTemplateColumns)?.[1] ?? '', 10);
+      return n > 0 && style.gridTemplateColumns.split(' ').filter(Boolean).length === n;
+    };
+    // L3: a strip of names fits one line or is a `Select` (ui styles §5, when a strip fits): a wrapped strip of names
+    // reports, however few its lines ("Color Transparency Glow" over a lone "Material" passed the old cut of more than
+    // two lines, 7 or more choices or a long name). A row of choices on columns it declares (`Choices`' `columns`,
+    // `data-columns`: Show as's two by two) is laid out so; swatches have no names and wrap as tiles on even lines (a
+    // line of tiles under a full one holds one fewer at least: nine tiles at seven a line are five and four, never seven
+    // and two); under 180 px, the narrowest docked width, a strip wraps by design (labels are never cut).
+    if (el.getAttribute('role') === 'radiogroup' && !declaredColumns(el)) {
       const segs = [...el.querySelectorAll(':scope > [role="radio"]')].filter(visible);
-      const tops = [...new Set(segs.map((x) => Math.round(x.getBoundingClientRect().top / Math.max(tol, 2))))];
-      // the narrowest docked width (180 px, ui styles §5) wraps by design: labels are never cut; the words of a name are
-      // those with a letter ("Ball & Stick" is two), and a strip with no names (swatches) is a grid of tiles
-      const named = segs.filter((x) => textOf(x));
-      const words = (x) =>
-        textOf(x)
-          .split(' ')
-          .filter((w) => /\p{L}/u.test(w)).length;
-      if (tops.length > 1 && el.getBoundingClientRect().width >= 180) {
-        const longName = named.find((x) => words(x) > 2);
-        if (tops.length > 2 || named.length >= 7 || longName) {
+      const lineOf = (x) => Math.round(x.getBoundingClientRect().top / Math.max(tol, 2));
+      const lines = [...new Set(segs.map(lineOf))].sort((a, b) => a - b);
+      if (lines.length > 1 && el.getBoundingClientRect().width >= 180) {
+        const named = segs.filter((x) => textOf(x));
+        const count = (l) => segs.filter((x) => lineOf(x) === l).length;
+        const words = (x) =>
+          textOf(x)
+            .split(' ')
+            .filter((w) => /\p{L}/u.test(w)).length;
+        if (named.length) {
+          const longName = named.find((x) => words(x) > 2);
           report(
             'strip-wrap',
             el,
-            `${segs.length} segments on ${tops.length} lines${longName ? `, "${textOf(longName)}" longer than two words` : ''}: a select`,
+            `${segs.length} segments on ${lines.length} lines${longName ? `, "${textOf(longName)}" longer than two words` : ''}: a select`,
+          );
+        } else if (count(lines.at(-1)) < count(lines[0]) - 1) {
+          report(
+            'strip-wrap',
+            el,
+            `${segs.length} tiles as ${lines.map(count).join(' + ')}: even lines (${Math.ceil(segs.length / lines.length)} a line)`,
           );
         }
       }

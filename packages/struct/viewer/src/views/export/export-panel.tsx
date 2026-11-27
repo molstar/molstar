@@ -17,6 +17,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { segmentedFits } from '@molstar/ui/components/segmented/fits';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, effect, onActive, onCleanup, Show } from '@molstar/ui/dom';
@@ -26,6 +27,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructViewContext } from '../../spec.js';
 import { ViewerRoot } from '../../theme.js';
+import { Choice } from '../field-row.js';
 import { browserPorts } from './browser-ports.js';
 import {
   type CropBox,
@@ -297,16 +299,27 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
     <ViewStack>
       <Show when={derive(outputs, (o) => (o.length ? o : undefined))}>
         {(o) => (
-          <Segmented
-            options={[{ value: 'image', label: 'Image' }, ...o.map((s) => ({ value: s.id, label: s.title }))]}
-            value={model.mode}
-            aria-label="Output"
-          />
+          <OutputSwitch options={[['image', 'Image'], ...o.map((s) => [s.id, s.title] as const)]} value={model.mode} />
         )}
       </Show>
       <Show when={derive(picked, (p) => !p)}>{() => <ImageBody {...props} />}</Show>
       <Show when={picked}>{(part) => <ViewHost renderer={part.render} ctx={ctx} />}</Show>
     </ViewStack>
+  );
+}
+
+/**
+ * Image | an output: a mode flipped, a strip while its names fit (ui styles §5, when a strip fits), else a labelled
+ * select.
+ */
+function OutputSwitch(props: { options: readonly (readonly [string, string])[]; value: State<string> }) {
+  const options = props.options.map(([value, label]) => ({ value, label }));
+  return segmentedFits(options) ? (
+    <Segmented options={options} value={props.value} aria-label="Output" />
+  ) : (
+    <FormGroup>
+      <Choice label="Output" options={props.options} value={props.value} onChange={(v) => props.value.set(v)} />
+    </FormGroup>
   );
 }
 
@@ -538,16 +551,8 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
         >
           {() => (
             <>
-              <Segmented
-                options={[
-                  { value: 'glb', label: 'glTF' },
-                  { value: 'stl', label: 'STL' },
-                  { value: 'obj', label: 'OBJ' },
-                  { value: 'usdz', label: 'USDZ' },
-                ]}
-                value={files.geometryFormat}
-                aria-label="Format"
-              />
+              {/* a format picked once: a select (ui styles §5, when a strip fits) */}
+              <ParamsForm form={files.geometry} />
               <p class="msui-muted" data-export-note="">
                 What the canvas shows, as a 3D file: glTF for most 3D tools, STL for printing, USDZ for AR.
               </p>

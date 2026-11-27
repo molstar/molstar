@@ -15,6 +15,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
+import { FormGroup } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { VirtualList } from '@molstar/ui/components/virtual-list/virtual-list';
@@ -22,6 +23,7 @@ import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { PinnedHeader, SwitchRow, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SequenceChain, SequenceStyle } from '@molstar/struct-plugin/default';
+import { Choice } from '../field-row.js';
 import { Eye } from '../scene/scene-eye.js';
 import { type ChainsMode, SequenceInspectorModel, type TrackRow } from './sequence-inspector-model.js';
 import { bandShownFor, LetterSchemes, StyleOptions, toggleBand } from './sequence-menu.js';
@@ -123,14 +125,15 @@ export function SequenceInspector(props: {
               onChange={(s) => void model.setStyle(s)}
             />
           </div>
-          <div class="msui-block" style="display: grid;">
-            <Segmented
+          {/* a scheme picked once, of long names: a select (ui styles §5, when a strip fits) */}
+          <FormGroup>
+            <Choice
               label="Letters"
-              options={LetterSchemes.map(([value, label]) => ({ value, label }))}
+              options={LetterSchemes}
               value={model.colors}
               onChange={(t) => void model.setColors(t)}
             />
-          </div>
+          </FormGroup>
           <div class="msui-block" style="display: grid;">
             <Segmented
               label="Chains"

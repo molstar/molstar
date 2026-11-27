@@ -649,6 +649,20 @@ export const ModelsParams = {
   selection: PD.Boolean(false, { label: 'Selection', description: 'Only what is selected; off: every structure' }),
 };
 
+/** Geometry's format (the geo-export extension's `export.geometry`): a format picked once, a select (ui styles §5). */
+export const GeometryParams = {
+  format: PD.Select<'glb' | 'stl' | 'obj' | 'usdz'>(
+    'glb',
+    [
+      ['glb', 'glTF'],
+      ['stl', 'STL'],
+      ['obj', 'OBJ'],
+      ['usdz', 'USDZ'],
+    ],
+    { label: 'Format' },
+  ),
+};
+
 export class ExportFilesModel {
   readonly sessionName = new State('');
   readonly session = new ParamsFormModel(SessionParams, PD.getDefaultValues(SessionParams));
@@ -665,6 +679,10 @@ export class ExportFilesModel {
   });
   /** Geometry's format (the geo-export extension's `export.geometry`, where composed). */
   readonly geometryFormat = new State<'glb' | 'stl' | 'obj' | 'usdz'>('glb');
+  /** Geometry's options as a form (a labelled Format select): its edits write the format above. */
+  readonly geometry = new ParamsFormModel(GeometryParams, PD.getDefaultValues(GeometryParams), {
+    onChange: (v) => this.geometryFormat.set(v.format),
+  });
 
   constructor(
     private readonly plugin: StructPlugin,

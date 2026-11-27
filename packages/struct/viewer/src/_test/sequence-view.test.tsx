@@ -156,6 +156,12 @@ describe('the Sequence node in Scene', () => {
     expect(i.textContent).toContain('Sequence');
     expect(i.textContent).toContain('1 track · auto');
     for (const label of ['Style', 'Letters', 'Chains']) expect(i.textContent).toContain(label);
+    // Style and Chains are modes flipped (strips); Letters a scheme of long names, a select (ui styles §5)
+    const strips = [...i.querySelectorAll('[role="radiogroup"]')].map((g) => g.textContent);
+    expect(strips).toEqual(['TracksText', 'AllNone']);
+    const letters = i.querySelector<HTMLButtonElement>('button[aria-label="Letters"]')!;
+    expect(letters.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(letters.textContent).toContain('Plain');
     expect(i.querySelectorAll('[role="checkbox"][data-chain]')).toHaveLength(1);
     expect(i.querySelector('[data-tracks]')?.textContent).toContain('1 hidden');
     // a track's eye: added, one step

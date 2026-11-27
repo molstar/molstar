@@ -13,6 +13,7 @@ export const classes = {
   'below': 'msui-command-menu-sentence-below',
   'command': 'msui-command-menu-sentence-command',
   'control': 'msui-command-menu-sentence-control',
+  'controlLabel': 'msui-command-menu-sentence-controlLabel',
   'edit': 'msui-command-menu-sentence-edit',
   'end': 'msui-command-menu-sentence-end',
   'explanation': 'msui-command-menu-sentence-explanation',
@@ -201,9 +202,16 @@ defineStyles('components/command-menu/sentence.module.css', `@layer msui.compone
 }
 
 .msui-command-menu-sentence-control {
+  align-items: center;
+  gap: var(--msui-space-2);
   padding: var(--msui-space-1) var(--msui-inset) 0
     calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
   flex: none;
+  display: flex;
+}
+
+.msui-command-menu-sentence-controlLabel {
+  color: var(--msui-text-muted);
 }
 
 .msui-command-menu-sentence-explanation {

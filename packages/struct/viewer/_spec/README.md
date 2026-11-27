@@ -93,9 +93,9 @@ like any other; what it needs that the root lacks is the plugin's to add.
   floating), else at `stagePane.open`; `view.pop-out` floats it at its kept box, else at the stage's top right,
   `stagePane.floating` (420 × 480, 12 px in); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out
   and Back to the panel (docked; Back closes the pane, the panel shows), Dock (floating). One open pane shows its title
-  only; two or more a `Segmented` of their names over the body (never a second tab strip), switching keeps the others
-  open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept
-  place.
+  only; two or more their names over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5,
+  `segmentedFits`; never a second tab strip), switching keeps the others open, the list emptied when none shows. Not a
+  pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
   shown before it opens (`conditionalTabs`, EC-209); its place in a kept layout stays (EC-202).
 - **Pages** (`page` parts): the full main area, opaque, over the stage (the shell's page layer), off the rail; opened by
@@ -645,14 +645,15 @@ code: `@molstar/struct-plugin/testing-picks`).
   with Every chain apart, Follow automatically, Legend), a pick its inspector (the picked key `<structure>/sequence`,
   unpicked when the structure goes, EC-37).
 - **The inspector** (`SequenceInspectorModel`, the chunk `inspectors.ts` loaded at the first pick): its header
-  (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's), Letters (Plain, Residue
-  classes, Hydrophobicity: `sequence.set-colors`), Chains (All or None as a strip, its value "2 of 4" while picked by
-  hand; a search by chain id, label or author; the checklist, virtual, seven rows high, a row a polymer chain with its
-  entity muted, `role="checkbox"`; Every chain apart) through one `sequence.set-chains { structure, chains, apart }`;
-  then Follow (`sequence.follow`) and Legend (`sequence.set-legend`); then the tracks in the composition's order (the
-  built-ins, then extensions' by order), an eye each (`sequence.add-track` at the band's end, `remove-track`), "N
-  hidden" and Show all (one `sequence.set-tracks`, one step). The document's edits (chains, tracks, colors) are steps of
-  the one stack (F-HIST-2). Why a search and a virtual list: a structure of 1,000 chains is usable.
+  (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's), Letters (a select: Plain,
+  Residue classes, Hydrophobicity: `sequence.set-colors`; a scheme of long names, ui's styles §5), Chains (All or None
+  as a strip, its value "2 of 4" while picked by hand; a search by chain id, label or author; the checklist, virtual,
+  seven rows high, a row a polymer chain with its entity muted, `role="checkbox"`; Every chain apart) through one
+  `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and Legend
+  (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order), an eye
+  each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one
+  step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a search and a virtual
+  list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): the command menu at the Sequence group (the band's commands).
 - **`mountSequenceBand(plugin, element)`**: the band alone on any element (Parts a custom UI can mount alone), its chunk
@@ -705,9 +706,10 @@ action is a command run as the person's (`viewer.run`): its result and failure a
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
   composed: "… is not part of this viewer"); Measure has none (its kinds' rows are its actions):
-  - **Color, transparency, glow**: Color | Transparency | Glow | Material (`Segmented`, no caption); Color's swatches (a
-    data palette and a color the person sets in the picker); an amount (0–1) or a material (metalness, roughness,
-    bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
+  - **Color, transparency, glow**: Kind (a select: Color, Transparency, Glow, Material; four names, one long, wrapped
+    one alone as a strip, ui's styles §5), on one label column with its forms; Color's swatches (a data palette and a
+    color the person sets in the picker, one line of nine at a docked panel's width); an amount (0–1) or a material
+    (metalness, roughness, bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
     `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations":
     every registered type, read once from a representation's form by `scene.read-node`; none: All); Reset (v5's Reset
     color, Reset material) the kind's `clear`. An Apply shows at once: the status line says what was colored ("Colored 8
@@ -721,8 +723,8 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     (`representation.remove-layer`), Clear all (`representation.clear-layers` per structure, one group: one step). A
     layer keeps each structure's own part of the selection and says where it is (plugin › Themes › Layers). The wiggle
     layer (v5's) is the looks lane's.
-  - **Show as**: the common types (Scene's strip), Add (beside the others) or Replace (`replace: true`: the others go);
-    `representation.set { target: 'selection', type }`.
+  - **Show as**: Type (a select of the common types) and Replace (a switch, `showOptions`: on, `replace: true`, the
+    others go; off, beside them); `representation.set { target: 'selection', type }`.
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
     `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
     shown as the type).
@@ -997,10 +999,11 @@ Node.
   state, Upload to the state server, Geometry, Models; extensions' `export-section` parts after.
 - **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;
   with one or more it is "Image & animation" (`outputsTitle`: the parts' labels after Image) with an Image | … switch
-  over the body (`ExportImageModel.mode`: `image` or the part's id), the picked part's view in place of the image's; a
-  picked part that goes takes the switch back to the image (`offerOutputs`), and the plugin's request follows the switch
-  (`output`). Why a slot, not a command check: the output brings its own options and footer (Prism's Image & animation);
-  the image's preview stops while another output is shown.
+  over the body (a strip while the names fit, else an Output select: ui's styles §5, `segmentedFits`)
+  (`ExportImageModel.mode`: `image` or the part's id), the picked part's view in place of the image's; a picked part
+  that goes takes the switch back to the image (`offerOutputs`), and the plugin's request follows the switch (`output`).
+  Why a slot, not a command check: the output brings its own options and footer (Prism's Image & animation); the image's
+  preview stops while another output is shown.
 - **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
   `edit` on each change, with the whole request: `edit` merges, so what the view leaves out is cleared; its `plan`
   re-resolved with the look and the view's size, its `preview`); the preview (the same `export.image` path run quiet: no
@@ -1038,11 +1041,11 @@ Node.
 - **Session & state**: Name, Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's), Thumbnail
   (v5's image: the view through `export.image`, 256 px, as a data URL) and Duration (v5's durationInMs), Save session
   (`form: 'archive'`) and Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**:
-  with `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (glTF,
-  STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is the extension's. **Models**:
-  `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF) and a Selection switch (on:
-  the selection only; off: every structure), Export at the foot. Why not strips: a labelled field reads as what it sets,
-  and the form is the other sections' pattern.
+  with `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (a
+  Format select in a form, `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's
+  reason; else it says it is the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format
+  select (mmCIF, BinaryCIF) and a Selection switch (on: the selection only; off: every structure), Export at the foot.
+  Why not strips: a labelled field reads as what it sets, and the form is the other sections' pattern.
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.
@@ -1227,6 +1230,30 @@ on the canvas"); a tool that takes the next clicks says in its tooltip what they
 the canvas · Esc stops", Measure's toggle). Why: the place is not the action (the author: "i don't know what 'measure on
 the canvas' is supposed to mean").
 
+### Strips and selects
+
+ui's rule (styles §5, when a strip fits; `segmentedFits`): a `Segmented` for a mode flipped while working, of two to
+four short one-word names or up to six icons; a choice picked once is a `Select` in a labelled row; a boolean a switch.
+Every use in the viewer:
+
+| Where                                | Options                                | Verdict                                                              |
+| ------------------------------------ | -------------------------------------- | -------------------------------------------------------------------- |
+| Scene › Inspector, the quick type    | the common types, icons                | strip (a mode, icons)                                                |
+| Volume › Inspector, a slice's Axis   | X, Y, Z                                | strip                                                                |
+| Sequence › Inspector, Style; Chains  | Tracks, Text; All, None                | strips                                                               |
+| Sequence › Inspector, Letters        | Plain, Residue classes, Hydrophobicity | select (a scheme, long names)                                        |
+| Snapshots, the list's view           | Compact, Expanded, icons               | strip                                                                |
+| Selection › Color, the kind          | Color, Transparency, Glow, Material    | select (one long name: wrapped one alone)                            |
+| Selection › Show as, Add or Replace  | a boolean                              | switch (Replace)                                                     |
+| Export › Image, Image or an output   | Image and the outputs' names           | strip while they fit, else a select                                  |
+| Export › Geometry, Format            | glTF, STL, OBJ, USDZ                   | select (a format picked once)                                        |
+| Export › Models                      | Format; Selection                      | select; switch                                                       |
+| A stage pane's open panes            | their names                            | strip while they fit, else a Plot select                             |
+| The tool chip, Measure's kinds       | Distance, Angle, Dihedral, Label       | strip (ui's `ToolChip`)                                              |
+| The command menu, a query's language | the registry's languages               | select (ui's)                                                        |
+| Show as's form in the command menu   | the common types, icons and names      | `Choices` (primary picks on declared columns)                        |
+| Selection › Clipping, a cut's Shape  | Plane, Sphere, Box, Cylinder, Cone     | a select by the rule (five names); the clipping section's own change |
+
 ### Reordering
 
 A list that can be reordered is dragged: `@molstar/ui`'s `reorderRows` on the list and a `ReorderGrip` on each row
@@ -1257,12 +1284,15 @@ first. The rules:
 - **L2 shared columns** (`columns`): a section's labelled rows on one value column (a form's subgrid, or several forms
   in a `FormGroup`), and so are the forms of one stack outside a fold (an inspector's: the focus's options and its
   surroundings, a structure's source); a narrow form, its labels over its values, is its own.
-- **L3 a strip that does not fit is an even grid** (`strip-uneven`): one width (the widest content's, `evenColumns`),
-  wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
-  or a name longer than two words, is a `Select` (`strip-wrap`: a strip wrapped to more than two lines, of 7 or more
-  named segments, or with a name of more than two words ("Ball & Stick" is two); swatches have no names and wrap as
-  tiles, and under 180 px, the narrowest docked width, a strip wraps by design; Superpose's five methods were a column
-  of full-width segments).
+- **L3 strips** (`strip-uneven`, `strip-wrap`): a strip that wraps is an even grid (`strip-uneven`): one width (the
+  widest content's, `evenColumns`), wrapped lines on the first line's columns, the last left on them, never one segment
+  centred alone. A strip of names fits one line or is a `Select` (`strip-wrap`, ui's styles §5, when a strip fits): any
+  wrapped strip of names reports, however few its lines (Selection's Color | Transparency | Glow | Material wrapped
+  "Material" alone and passed the earlier cut, which took only more than two lines, many names or a long name). A row on
+  columns it declares (`Choices`' `columns`, `data-columns`: Show as's two by two) is laid out so, when its laid-out
+  tracks are the count it declares (`--msui-choices-columns` or an inline `repeat(<n>, …)`: the attribute on an auto-fit
+  strip exempts nothing); swatches have no names and wrap on even lines (a last line one fewer at most: five and four,
+  never seven and two); under 180 px, the narrowest docked width, a strip wraps by design.
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`, `label-short`): a control's own label
   never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; a label (40
   characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its place is

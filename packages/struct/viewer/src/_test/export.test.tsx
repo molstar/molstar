@@ -7,9 +7,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { flush } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
-import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
+import type { StructCommand, StructExtension, StructFile, StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { resolvePlaces, type StructViewer } from '../index.js';
 import {
@@ -645,5 +648,74 @@ describe('the preview pauses while Export › Image is hidden (viewer › Export
       watch.mockRestore();
       await openTab();
     }
+  });
+});
+
+describe('Geometry with an exporter composed: a labelled Format select (ui styles §5, when a strip fits)', () => {
+  // a stand-in of the geo-export extension's command: only its presence draws the section's form
+  const stub: StructExtension = {
+    id: 'test-geometry',
+    title: 'Geometry, for the test',
+    version: '1',
+    commands: () => [
+      {
+        id: 'export.geometry',
+        title: 'Export geometry',
+        category: 'Export',
+        effect: 'output',
+        params: () => ({
+          format: PD.Select('glb', [
+            ['glb', 'glTF'],
+            ['stl', 'STL'],
+            ['obj', 'OBJ'],
+            ['usdz', 'USDZ'],
+          ]),
+        }),
+        run: async (args: object) => {
+          runs.push(args);
+          return { data: { name: 'x.stl', bytes: new Uint8Array(), type: 'model/stl' } };
+        },
+      } as StructCommand<object, StructFile>,
+    ],
+  };
+  const runs: object[] = [];
+  let other: StructPlugin;
+  let mounted: Awaited<ReturnType<typeof mountViewer>>;
+  beforeAll(async () => {
+    other = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true, extensions: [stub] });
+    mounted = await mountViewer(other);
+  });
+  afterAll(async () => {
+    await mounted?.close();
+    await other?.dispose();
+  });
+
+  it('a format picked once: a select, never a strip; a pick sets the format', async () => {
+    await loadExportPanel();
+    expect((await other.commands.run('view.export', {})).ok).toBe(true);
+    await microtasks();
+    await loadExportPanel();
+    flush();
+    const section = mounted.el.querySelector<HTMLElement>('[data-section="geometry"]')!;
+    const header = section.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
+    flush();
+    expect(section.querySelector('[role="radiogroup"]')).toBeNull();
+    const field = section.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')!;
+    expect(field.textContent).toContain('glTF');
+    expect(section.textContent).toContain('Format');
+    field.click();
+    flush();
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === 'STL')!.click();
+    flush();
+    expect(field.textContent).toContain('STL');
+    // Export runs the extension's command with the format picked
+    const exportButton = [...section.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Export',
+    )!;
+    exportButton.click();
+    await other.settle();
+    await microtasks();
+    expect(runs).toEqual([expect.objectContaining({ format: 'stl' })]);
   });
 });

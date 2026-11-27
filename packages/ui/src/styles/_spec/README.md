@@ -163,15 +163,29 @@ Things that belong together visually share a column; each column is a token, so 
   of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
   with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with
   its own label column put their values on different columns.
+- **When a strip fits** (`Segmented`; `segmented/fits.ts`, `segmentedFits`): a strip is for a mode the person flips
+  while working (Interact | Select, Tracks | Text, an axis, a list's view), of two to four one-word names (their count
+  times the widest 32 at most, in drawn characters, `textWidth`: a grapheme one, a CJK, fullwidth or emoji one two; four
+  of eight, two of twelve) or two to six icons (the strip's `iconOnly` and an icon on every option: the flag alone does
+  not make names icons), so it is one line at a docked panel's width. Anything else is a `Select` in a labelled row: a
+  format, a method, a scheme or a language picked once, however few its options; a set that grows (open panes, outputs)
+  is a strip while it fits and a `Select` past it. A boolean is a switch (a param's `Toggle`, a `SwitchRow`), never two
+  segments. A form never draws a strip: its choice is a select, its boolean a switch, an on/off case a switch with its
+  settings (params §2). `Choices` is a form row of primary picks with their icons (Show as's types) or of one-click
+  actions, on columns it declares. Why: strips everywhere made forms tall and a long name wrapped one segment alone onto
+  a second line (the author, 2026-11-27: "I think going with dropdowns for these is better. The 'segmented' … select
+  should prolly be used in a more targettted way"). ui's uses: the tool chip's modes (Measure's four kinds: a strip);
+  the command menu's second control (a query's language: a `Select`).
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
   `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);
   a strip that does not fit wraps to lines on the same columns, the last one left on them, never stretched or one choice
-  centred alone. 7 or more choices, or a name longer than two words, is a `Select`. Why: a flex row that wrapped left
-  "Plane" alone in the middle of a second line, and shares by content made segments of every width (the author: "a
-  wrapped strip looks broken"). `Segmented` is one line (`grid-auto-flow: column`) and wraps (`data-wrap`, the grid
-  above) only when its measured line is past its width: a strip whose width is its content's (in a flex row, a corner)
-  has no width for `auto-fit` to fill, and collapsed to one choice a line.
+  centred alone. A strip of names fits one line or is a `Select` (when a strip fits, above); wrapping is the narrowest
+  widths' last resort (under 180 px). Why: a flex row that wrapped left "Plane" alone in the middle of a second line,
+  and shares by content made segments of every width (the author: "a wrapped strip looks broken"). `Segmented` is one
+  line (`grid-auto-flow: column`) and wraps (`data-wrap`, the grid above) only when its measured line is past its width:
+  a strip whose width is its content's (in a flex row, a corner) has no width for `auto-fit` to fill, and collapsed to
+  one choice a line.
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
   own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
@@ -215,10 +229,12 @@ Things that belong together visually share a column; each column is a token, so 
 - **Picked tiles** (`Swatches`, any strip of painted choices): the picked one is ringed by `--msui-picked-ring` (2px of
   `--msui-focus`) at `--msui-picked-offset` (2px) outside it, an outline, so it follows the tile's radius and corner
   shape (concentric); tiles are two units apart, so a ring keeps a unit clear of its neighbour. Tiles take the controls'
-  shape (`--msui-radius-md`), 32 × 24 (a header by a row), in a strip padded a unit above and below. A tile's paint
-  (`swatchPaint`): one color flat, several a gradient (a scale), or with `bands` side by side in equal bands (a theme's
-  categories: a gradient between them reads as a scale). Why: a thick box around a tile outweighs the colors it marks; a
-  thin concentric ring marks it without covering them.
+  shape (`--msui-radius-md`), 32 × 24 (a header by a row), in a strip padded a unit above and below, on one line while
+  they fit narrowed to square (24), else on even lines of one set of columns (`swatchColumns`: nine at seven a line are
+  five and four, never seven and two: a tile alone on a line reads as a stray). A tile's paint (`swatchPaint`): one
+  color flat, several a gradient (a scale), or with `bands` side by side in equal bands (a theme's categories: a
+  gradient between them reads as a scale). Why: a thick box around a tile outweighs the colors it marks; a thin
+  concentric ring marks it without covering them.
 - **A color to set is set in place** (`Swatches`' `color`): the `dot` tile (a single color the person sets: Uniform) is
   painted with that color; its first press picks it, a press on it picked (Enter or Space too) opens `ColorPicker` in a
   `Popover` from the tile, over the panel's column, as a `ColorTile`'s does; Escape closes it, the focus back on the
@@ -387,7 +403,10 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **A row that turns a thing on or off** (`SwitchRow`): a plain row, its label the row's width, what it does or runs on
   as the description, its actions (Reset, an options fold's toggle) trailing, the switch last and always shown. Never a
   form's one-row form: a form gives the label its label column (half the row at most) and the switch the value column,
-  so a list of switches reads as cut labels and switches mid-row.
+  so a list of switches reads as cut labels and switches mid-row. Its trailing actions are square icon buttons
+  (`Button`'s `icon`: a registered icon's name is drawn as its `Icon`, never as text), so the description fades before
+  them (the row's rule, whole in the side card), never cut mid-word under a label that showed on hover (Settings'
+  Options drew "sliders-horizontal" over its description).
 - **A list may offer a compact and an expanded view**; expanded rows are `lg` (`ViewRow` `size`): a picture and two
   lines. Two rows high (48), a media slot (64 × 44, the picture's aspect, the small radius) in place of the icon slot
   and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a

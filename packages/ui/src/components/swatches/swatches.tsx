@@ -7,7 +7,7 @@
  */
 
 import { derive, isState, State } from '@molstar/core/reactive';
-import { type MaybeReactive, Show, toStream, uniqueId } from '../../dom/index.js';
+import { type MaybeReactive, observeResize, Show, setStyle, toStream, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Caption } from '../caption/caption.js';
 import { radioGroup } from '../choices/radio-group.js';
@@ -88,8 +88,21 @@ export function swatchPaint(o: Pick<SwatchOption<unknown>, 'colors' | 'dot' | 'b
 const pc = (v: number) => `${Math.round(v * 100) / 100}%`;
 
 /**
+ * The strip's columns (styles §6, picked tiles): every tile on one line while they fit at their least width (`least`, a
+ * row high: square), else lines of as even a count as can be (nine at seven a line: five and four, never seven and
+ * two), on the same columns. `width` 0 (not laid out): one line.
+ */
+export function swatchColumns(count: number, width: number, least: number, gap: number): number {
+  if (count <= 1 || !(width > 0) || !(least > 0)) return Math.max(count, 1);
+  const perLine = Math.max(1, Math.floor((width + gap) / (least + gap)));
+  if (count <= perLine) return count;
+  return Math.ceil(count / Math.ceil(count / perLine));
+}
+
+/**
  * A strip of painted choices (a color theme, a palette): tiles 32 × 24 in the controls' shape (`--msui-radius-md`, the
- * root's corner shape), two units apart in both directions, wrapping by whole tiles; the picked one ringed by
+ * root's corner shape), two units apart in both directions, one line while they fit narrowed to square, else even lines
+ * on one set of columns (`swatchColumns`); the picked one ringed by
  * `--msui-picked-ring`, concentric, so a ring keeps a unit clear of its neighbours (styles §6, picked). The strip pads a
  * unit above and below, so it is a header high (32) and a ring never touches the rows around it. With `label`, a
  * caption over it names the picked value in words. A single-select WAI-ARIA radio group (`radioGroup`: one tab stop,
@@ -174,7 +187,18 @@ export function Swatches<T>(props: SwatchesProps<T>) {
         />
       ) : null}
       <div
+        ref={(el: HTMLElement) => {
+          // the columns by the strip's width, at each resize (`swatchColumns`)
+          const measure = () => {
+            const tile = buttons[0];
+            const least = tile ? tile.getBoundingClientRect().height : 0;
+            const gap = Number.parseFloat(getComputedStyle(el).columnGap) || 0;
+            setStyle(el, '--msui-swatches-columns', String(swatchColumns(buttons.length, el.clientWidth, least, gap)));
+          };
+          observeResize(el, measure);
+        }}
         class={classes.strip}
+        style={{ '--msui-swatches-columns': String(Math.max(options.length, 1)) }}
         role="radiogroup"
         aria-labelledby={labelId}
         aria-label={labelId ? undefined : props['aria-label']}

@@ -501,7 +501,15 @@ describe('the stage and its chrome', () => {
       ({ place: 'stage-pane', id, label, icon: 'layout-grid', view: domView(() => null) }) as const;
     const m = await mountViewer(
       plugin,
-      { ...d, places: [...d.places, pane('ext.pane.pae', 'PAE'), pane('ext.pane.rama', 'Ramachandran')] },
+      {
+        ...d,
+        places: [
+          ...d.places,
+          pane('ext.pane.pae', 'PAE'),
+          pane('ext.pane.rama', 'Ramachandran'),
+          pane('ext.pane.contacts', 'Contact map'),
+        ],
+      },
       { timers: manualTimers() },
     );
     close = m.close;
@@ -521,6 +529,21 @@ describe('the stage and its chrome', () => {
       'PAE',
       'Ramachandran',
     ]);
+    // a name of two words: the names no longer fit a strip, a labelled select (ui styles §5, when a strip fits)
+    await run('view.open', { view: 'contacts' });
+    await microtasks();
+    const plot = card()?.querySelector('[data-struct-pane-tabs] button[aria-label="Plot"]');
+    expect(card()?.querySelector('[data-struct-pane-tabs] [role=radiogroup]')).toBeNull();
+    expect(plot?.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(plot?.textContent).toContain('Contact map');
+    // a pick opens that pane: its body's select follows the pane shown
+    (plot as HTMLButtonElement).click();
+    flush();
+    [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent === 'PAE')!.click();
+    await plugin.settle();
+    await microtasks();
+    expect(shell.card.value?.ref).toBe('ext.pane.pae');
+    expect(card()?.querySelector('[data-struct-pane-tabs] button[aria-label="Plot"]')?.textContent).toContain('PAE');
     button(card(), 'Back to the panel')!.click();
     await plugin.settle();
     await microtasks();

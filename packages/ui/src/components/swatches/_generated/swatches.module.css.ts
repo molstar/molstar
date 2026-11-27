@@ -24,14 +24,16 @@ defineStyles('components/swatches/swatches.module.css', `@layer msui.components 
 }
 
 .msui-swatches-strip {
+  grid-template-columns: repeat(var(--msui-swatches-columns, auto-fill), minmax(var(--msui-row), var(--msui-header)));
+  justify-content: start;
   gap: var(--msui-space-2);
   padding-block: var(--msui-space-1);
-  flex-wrap: wrap;
-  display: flex;
+  display: grid;
 }
 
 .msui-swatches-tile {
-  width: var(--msui-header);
+  width: 100%;
+  min-width: 0;
   height: var(--msui-row);
   border-radius: var(--msui-radius-md);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--msui-text), transparent 88%);

@@ -66,14 +66,57 @@ function sentence() {
 describe('the sentence’s rows', () => {
   it("a format's second control shows while it applies, and picking a value reads the text by it", () => {
     const { m, t } = sentence();
-    expect(t.container.querySelector('[role=radiogroup]')).toBeNull();
+    const field = () => t.container.querySelector<HTMLButtonElement>('button[aria-label="Language"]');
+    expect(field()).toBeNull();
     t.type('resn REA');
-    const group = t.container.querySelector('[role=radiogroup]')!;
-    expect(group.textContent).toContain('PyMOL');
-    const vmd = [...group.querySelectorAll<HTMLElement>('[role=radio]')].find((b) => b.textContent === 'VMD')!;
+    // a language picked once per query: a select, never a strip (styles §5, when a strip fits)
+    expect(t.container.querySelector('[role=radiogroup]')).toBeNull();
+    expect(field()!.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(field()!.textContent).toContain('PyMOL');
+    field()!.click();
+    flush();
+    const vmd = [...document.querySelectorAll<HTMLElement>('[role=option]')].find((b) => b.textContent === 'VMD')!;
     vmd.click();
     flush();
     expect(m.active.value?.control.value?.value).toBe('vmd');
+  });
+
+  it('a language picked keeps the menu: open, the sentence kept, the focus back in the input; Esc closes the list first', async () => {
+    const { m, t } = sentence();
+    t.input().focus();
+    t.type('resn REA');
+    const field = () => t.container.querySelector<HTMLButtonElement>('button[aria-label="Language"]')!;
+    const listOpen = () =>
+      [...document.querySelectorAll<HTMLElement>('[role=option]')].some((o) => o.textContent === 'VMD');
+    // a press on the field keeps the focus where it is (the input), as a press anywhere in the control
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    field().dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    field().click();
+    flush();
+    await tick();
+    expect(listOpen()).toBe(true);
+    [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent === 'VMD')!.click();
+    flush();
+    expect(m.active.value?.control.value?.value).toBe('vmd');
+    expect(t.closed()).toBe(0);
+    expect(t.input().value).toBe('resn REA');
+    expect(document.activeElement).toBe(t.input());
+    // Esc: the list first, the menu still open; again: the menu
+    field().click();
+    flush();
+    await tick();
+    expect(listOpen()).toBe(true);
+    t.key('Escape', {}, document.activeElement!);
+    expect(listOpen()).toBe(false);
+    expect(t.closed()).toBe(0);
+    expect(document.activeElement).toBe(t.input());
+    expect(t.input().value).toBe('resn REA');
+    // then the menu's own steps: the sentence left (commands §5.3), then the menu closed
+    t.key('Escape');
+    expect(t.closed()).toBe(0);
+    t.key('Escape');
+    expect(t.closed()).toBe(1);
   });
 
   it("the highlighted choice's explanation is drawn under the list, whole", () => {
