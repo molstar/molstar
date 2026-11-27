@@ -83,7 +83,7 @@ export interface StageTopPart extends PartBase {
   readonly place: 'stage-top';
   readonly view: ViewRenderer<StructViewContext>;
   shown(viewer: StructViewer): ReadonlyState<boolean>;
-  /** Its height when shown (px; default the shell's 96); a resize holds while it shows, not saved with the layout. */
+  /** Its height when first shown (px; default the shell's 96); then its last height, kept in the `layout` store. */
   readonly heightPx?: number;
 }
 

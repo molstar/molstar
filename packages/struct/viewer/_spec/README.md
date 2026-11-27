@@ -136,8 +136,10 @@ plugin's to add.
 - **Bands over the canvas** (`stage-top` parts, `StageTopPart`): each a view with `home: 'top'` and `canvas` (no header)
   in the shell's split above the main view (`top: split`, ui shell §2.1), resizable by its edge, never over the
   structure; shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept
-  layout never brings back a band that should not show); its height `heightPx` when shown. Why a split, not the stage's
-  overlaid band: the structure keeps all of its canvas (the author: never over the structure).
+  layout never brings back a band that should not show); shown at its last height, kept in the plugin's `layout` store
+  (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else `heightPx` (a band hidden and shown again, a
+  reload). Why a split, not the stage's overlaid band: the structure keeps all of its canvas (the author: never over the
+  structure).
 
 ## Command menu
 

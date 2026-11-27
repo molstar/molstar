@@ -28,6 +28,7 @@ import {
   type StructResult,
   type StructView,
 } from '@molstar/struct-plugin';
+import { bindBand } from './bands.js';
 import { viewerExtension } from './commands.js';
 import { LayoutKeeper } from './layout.js';
 import { StagePanes } from './panes.js';
@@ -259,10 +260,10 @@ export async function createStructViewer(
       ),
     ];
     undo.push(shell.registerViews(defs));
-    // each band shows while its part says so, and leaves the layout when not (shown again at its home)
+    // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
     for (const t of places.tops) {
-      const sub = t.shown(viewer).subscribe((on) => (on ? shell.show(t.id) : shell.close(t.id)));
-      undo.push(() => sub.unsubscribe());
+      const band = { id: t.id, shown: t.shown(viewer), ...(t.heightPx ? { heightPx: t.heightPx } : {}) };
+      undo.push(bindBand(plugin, shell, band, options.timers));
     }
     undo.push(
       shell.registerSections(

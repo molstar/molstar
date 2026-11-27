@@ -91,6 +91,42 @@ describe('the band', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
   });
 
+  it('its height kept: a resize written to the layout store, shown again at it after EC-124 and a reload', async () => {
+    stubCanvas();
+    const pending: (() => void)[] = [];
+    const timers = {
+      setTimeout: (fn: () => void) => pending.push(fn),
+      clearTimeout: () => {},
+    };
+    const runTimers = () => {
+      for (const fn of pending.splice(0)) fn();
+    };
+    await load1cbs(plugin);
+    m = await mountViewer(plugin, undefined, { timers });
+    await settle();
+    const group = () => findView(m!.viewer.shell.layout.value, 'core.top.sequence')?.group;
+    expect(group()?.size).toBe(96);
+    m.viewer.shell.resize(group()!.id, 150);
+    runTimers();
+    await settle();
+    const kept = () =>
+      (plugin.models.settings.group('layout').value.bands as Record<string, number> | undefined)?.['core.top.sequence'];
+    expect(kept()).toBe(150);
+    // hidden (EC-124: chains none), shown again: at its kept height
+    await m.viewer.run('sequence.set-chains', { chains: [] });
+    await settle();
+    expect(group()).toBeUndefined();
+    await m.viewer.run('history.undo');
+    await settle();
+    expect(group()?.size).toBe(150);
+    // a reload: a new viewer shows it at its kept height
+    await m.close();
+    m = await mountViewer(plugin, undefined, { timers });
+    await settle();
+    expect(group()?.size).toBe(150);
+    await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
+  });
+
   it('mountSequenceBand: the band alone on any element, taken away by dispose', async () => {
     stubCanvas();
     await load1cbs(plugin);

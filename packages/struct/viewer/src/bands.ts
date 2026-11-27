@@ -1,0 +1,82 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The bands over the canvas (viewer › Stage, Bands): each `stage-top` part shown while its `shown(viewer)` holds, in the
+// shell's split above the main view, and closed otherwise; its last height kept in the plugin's `layout` store
+// (`bands.<id>`, a person's resize, written a moment after it ends) and shown again at it (a band hidden and shown,
+// a reload). Why the store, not the kept layout: a band leaves the layout while hidden (`remember: false`).
+
+import type { ReadonlyState } from '@molstar/core/reactive';
+import { DefaultTopSize, findView } from '@molstar/ui/shell/layout';
+import type { ShellModel } from '@molstar/ui/shell/shell-model';
+import type { StructPlugin } from '@molstar/struct-plugin';
+
+/** How long after a resize the height is written (ms): a drag writes once. */
+export const BandHeightWriteMs = 400;
+
+type Timers = { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+
+interface UntypedRun {
+  run(id: string, args: object, options: { origin: 'person' }): Promise<unknown>;
+}
+
+const keptOf = (v: Readonly<Record<string, unknown>>) => (v.bands ?? {}) as Readonly<Record<string, number>>;
+
+/** A band's kept height (px), else its part's, else the shell's. */
+export function bandHeight(plugin: StructPlugin, id: string, fallback?: number): number {
+  return keptOf(plugin.models.settings.group('layout').value)[id] ?? fallback ?? DefaultTopSize;
+}
+
+/** Shows and closes a band by `shown`, at its kept height; keeps its height after a resize. Returns its disposer. */
+export function bindBand(
+  plugin: StructPlugin,
+  shell: ShellModel,
+  band: { readonly id: string; readonly heightPx?: number; readonly shown: ReadonlyState<boolean> },
+  timers: Timers = globalThis,
+): () => void {
+  const { id } = band;
+  const show = (on: boolean) =>
+    on
+      ? shell.show(id, {
+          target: { kind: 'edge', of: 'content', side: 'top', size: bandHeight(plugin, id, band.heightPx) },
+        })
+      : shell.close(id);
+  const shownSub = band.shown.subscribe(show);
+  let timer: unknown;
+  const write = (px: number) => {
+    timer = undefined;
+    const layout = plugin.models.settings.group('layout');
+    if (keptOf(layout.value)[id] === px) return;
+    void (plugin.commands as unknown as UntypedRun).run(
+      'settings.set',
+      { area: 'layout', values: { bands: { ...keptOf(layout.value), [id]: px } } },
+      { origin: 'person' },
+    );
+  };
+  let last: number | undefined;
+  const layoutSub = shell.layout.subscribe((layout) => {
+    const size = findView(layout, id)?.group.size;
+    if (size === undefined || size === last) return;
+    const first = last === undefined;
+    last = size;
+    // the size it was shown at is no resize
+    if (first && size === bandHeight(plugin, id, band.heightPx)) return;
+    if (timer !== undefined) timers.clearTimeout(timer);
+    timer = timers.setTimeout(() => write(size), BandHeightWriteMs);
+  });
+  const closedSub = band.shown.subscribe((on) => {
+    if (!on) last = undefined;
+  });
+  return () => {
+    shownSub.unsubscribe();
+    layoutSub.unsubscribe();
+    closedSub.unsubscribe();
+    if (timer !== undefined) {
+      timers.clearTimeout(timer);
+      if (last !== undefined) write(last);
+    }
+  };
+}
