@@ -51,6 +51,8 @@ const settle = async () => {
 };
 
 async function open(options?: Parameters<typeof mountViewer>[2]) {
+  // one subscription at a time (a test that opens several viewers leaves none behind)
+  stop?.();
   m = await mountViewer(plugin, undefined, options);
   // the views' runs; not the kept layout's write (`settings.set` a debounce after a layout change, landing inside a
   // later test when the machine is slow)
