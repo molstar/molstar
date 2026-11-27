@@ -1,0 +1,238 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { readFileSync } from 'node:fs';
+import { setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { type ExampleScript, ExampleScripts } from '../examples.js';
+import { CommandLanguage } from '../struct-plugin.js';
+import { commandLanguageModels } from '../struct/plugin.js';
+import type { ScriptFile } from '../struct/stub.js';
+
+// The command language on Struct* (_spec §11.1): the lazy extension over the default composition, 1CBS from the
+// examples given as a file. Each example script runs whole through the console's model (as a drop and Enter do); a
+// submission is one step, all or nothing; every error of a text is said before anything runs; a script file opened
+// goes to the composer and runs nothing (EC-289). No network.
+
+const examples = new URL('../../../../../data/examples/', import.meta.url);
+const fixture = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, examples)));
+
+// Measurement texts are drawn into a font atlas, which Node has no canvas for: a stand-in that draws nothing.
+beforeAll(() => {
+  const context = {
+    measureText: () => ({ width: 8 }),
+    clearRect() {},
+    fillText() {},
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+  };
+  setCanvasModule({ createCanvas: () => ({ getContext: () => context }) });
+});
+// The module state this file changed, put back (files share their worker's modules: AGENTS.md).
+afterAll(() => setCanvasModule(undefined as never));
+
+const plugins: StructPlugin[] = [];
+afterEach(async () => {
+  for (const p of plugins.splice(0)) await p.dispose();
+});
+
+async function plugin(): Promise<StructPlugin> {
+  const p = await testStructPlugin({
+    features: DefaultStructPluginSpec().features,
+    replace: true,
+    extensions: [CommandLanguage],
+  });
+  plugins.push(p);
+  return p;
+}
+
+async function with1cbs(): Promise<StructPlugin> {
+  const p = await plugin();
+  const r = await p.commands.run(
+    'data.load-files',
+    { files: [{ name: '1cbs.cif', bytes: fixture('1cbs_updated.cif') }] },
+    {
+      origin: 'host',
+    },
+  );
+  expect(r.ok, r.message).toBe(true);
+  await p.settle();
+  return p;
+}
+
+type Run = {
+  ok: boolean;
+  message?: string;
+  value?: unknown;
+  code?: string;
+  detail?: { code?: string; data?: unknown };
+};
+const run = (p: StructPlugin, dialect: 'pymol' | 'vmd', source: string, files: ScriptFile[] = []) =>
+  (p.commands as unknown as { run(id: string, args: object, o?: object): Promise<Run> }).run(
+    'script.run',
+    { dialect, source, files },
+    { origin: 'person' },
+  );
+
+/** The scene as plain data: each structure's components and their representations' types. */
+function sceneOf(p: StructPlugin): string[] {
+  const out: string[] = [];
+  for (const s of p.models.scene.roots.value) {
+    if (s.kind !== 'structure') continue;
+    for (const c of p.models.scene.children(s.id).value) {
+      if (c.kind !== 'component') continue;
+      const reps = p.models.scene
+        .children(c.id)
+        .value.filter((r) => r.kind === 'representation')
+        .map((r) => r.label);
+      out.push(`${c.label}: ${reps.join(', ')}`);
+    }
+  }
+  return out;
+}
+
+/** The example's lines that need a canvas (the camera's moves, the display), left out headless. */
+const NeedsCanvas = {
+  pymol: /^\s*(orient|zoom|center|turn|move|reset)\b/,
+  vmd: /^\s*(display|axes|rotate|translate|scale)\b/,
+};
+
+async function replay(example: ExampleScript) {
+  const p = await plugin();
+  const console = commandLanguageModels((await loaded(p)).models)!.console;
+  const files: ScriptFile[] = [
+    ...example.scripts.map((s) => ({
+      name: s.name,
+      bytes: new TextEncoder().encode(
+        s.text
+          .split('\n')
+          .filter((line) => !NeedsCanvas[example.dialect].test(line))
+          .join('\n'),
+      ),
+    })),
+    ...example.structures.map((s) => ({ name: s.name, bytes: fixture(s.example) })),
+  ];
+  console.addFiles(files);
+  await console.submit('');
+  return { p, entries: console.entries.value };
+}
+
+/** The plugin with the extension loaded (what a first use does). */
+async function loaded(p: StructPlugin): Promise<StructPlugin> {
+  const r = await p.extensions.load('command-language');
+  expect(r).toEqual({ ok: true });
+  return p;
+}
+
+describe('the command language on Struct*: the example scripts', () => {
+  for (const example of ExampleScripts) {
+    it(`${example.title}: runs whole, no error, no warning but the known ones`, async () => {
+      const { entries } = await replay(example);
+      expect(entries.map((e) => e.input)).toEqual([example.scripts[0].name]);
+      const [entry] = entries;
+      const said = entry.lines.map((l) => `${l.kind}: ${l.text}`).join('\n');
+      expect(entry.state, said).toBe('done');
+      const known = example.warns ?? [];
+      const warned = entry.lines.filter((l) => l.kind === 'warning').map((l) => l.text);
+      expect(
+        warned.filter((w) => !known.some((k) => w.includes(k))),
+        said,
+      ).toEqual([]);
+    });
+  }
+});
+
+describe('the command language on Struct*: a submission', () => {
+  it('is lazy: the stub lists script.run and the formats; the first run loads it', async () => {
+    const p = await with1cbs();
+    expect(p.extensions.list.value.find((e) => e.id === 'command-language')?.state).toBe('stub');
+    expect(p.models.formats.value.filter((f) => f.owner === 'command-language').map((f) => [f.id, f.state])).toEqual([
+      ['pymol-script', 'lazy'],
+      ['vmd-script', 'lazy'],
+    ]);
+    const r = await run(p, 'pymol', 'color red, chain A');
+    expect(r.ok, r.message).toBe(true);
+    expect(p.extensions.list.value.find((e) => e.id === 'command-language')?.state).toBe('loaded');
+    expect(r.message).toMatch(/^Colored \d+ atoms #ff0000\.$/);
+  });
+
+  it('PyMOL: one step, which Undo takes back whole', async () => {
+    const p = await with1cbs();
+    const before = sceneOf(p);
+    const steps = p.models.history.steps.value.length;
+    const r = await run(p, 'pymol', 'show spheres, resn REA\ncolor red, chain A\nshow sticks, chain A and resi 1-10');
+    expect(r.ok, r.message).toBe(true);
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    expect(sceneOf(p)).not.toEqual(before);
+    expect((await p.commands.run('history.undo')).ok).toBe(true);
+    await p.settle();
+    expect(sceneOf(p)).toEqual(before);
+  });
+
+  it('VMD: reps added to the top molecule, in its own step', async () => {
+    const p = await with1cbs();
+    const r = await run(p, 'vmd', 'mol representation Licorice\nmol selection {resname REA}\nmol addrep top');
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(sceneOf(p).some((c) => c.startsWith('sticks: resname REA'))).toBe(true);
+  });
+
+  it('every error of a text is said before anything runs (EC-228)', async () => {
+    const p = await with1cbs();
+    const before = sceneOf(p);
+    const steps = p.models.history.steps.value.length;
+    const r = await run(p, 'pymol', 'show sticks, resn REA\nshwo cartoon\ncolor nocolor, chain A');
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe('invalid');
+    expect(r.message?.split('\n')).toHaveLength(2);
+    expect(r.message).toMatch(/line 2/);
+    expect(r.message).toMatch(/line 3/);
+    expect(sceneOf(p)).toEqual(before);
+    expect(p.models.history.steps.value.length).toBe(steps);
+  });
+
+  it('a runtime failure names its line, and the lines before it are undone (EC-228)', async () => {
+    const p = await with1cbs();
+    const before = sceneOf(p);
+    const steps = p.models.history.steps.value.length;
+    const r = await run(p, 'pymol', 'show sticks, resn REA\ncolor red, chain A\ncolor blue, resn ZZZ');
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe('failed');
+    expect(r.message).toMatch(/line 3/);
+    expect(r.message).toMatch(/2 lines before it were undone/);
+    await p.settle();
+    expect(sceneOf(p)).toEqual(before);
+    expect(p.models.history.steps.value.length).toBe(steps);
+  });
+
+  it('VMD loads with its look: one rep, Lines of everything', async () => {
+    const p = await plugin();
+    const r = await run(p, 'vmd', 'mol new 1cbs.cif', [{ name: '1cbs.cif', bytes: fixture('1cbs_updated.cif') }]);
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(sceneOf(p)).toEqual(['all: Line']);
+  });
+
+  it('a script file opened goes to the Console composer and runs nothing (EC-289)', async () => {
+    const p = await with1cbs();
+    const before = sceneOf(p);
+    const steps = p.models.history.steps.value.length;
+    const pml = { name: 'style.pml', bytes: new TextEncoder().encode('as cartoon\ncolor red\n') };
+    const r = await p.commands.run('data.load-files', { files: [pml] }, { origin: 'person' });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    const console = commandLanguageModels(p.models)!.console;
+    expect(console.files.value.map((f) => f.name)).toEqual(['style.pml']);
+    expect(console.entries.value).toEqual([]);
+    expect(sceneOf(p)).toEqual(before);
+    expect(p.models.history.steps.value.length).toBe(steps);
+    // Enter runs it
+    await console.submit('');
+    expect(console.entries.value.map((e) => [e.input, e.state])).toEqual([['style.pml', 'done']]);
+  });
+});

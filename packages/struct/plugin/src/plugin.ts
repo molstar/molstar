@@ -438,6 +438,7 @@ export async function createStructPlugin(
       runs: { scope: () => runner.scope() },
       behaviors: behaviorsOf('host'),
       canvasClicks: { take: (take) => input.takeCanvasClicks(take) },
+      commands: commands as unknown as StructExtensionContext['commands'],
     };
     // The features' own settle sources (plugin › Settle): the runner's first.
     const settleSources: SettleSource[] = [runner.settleSource, input.settleSource];

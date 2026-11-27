@@ -111,10 +111,12 @@ export {
   type LazyStructExtension,
   lazy,
   type StructExtension,
+  type StructExtensionCommands,
   type StructExtensionContext,
   type StructFeature,
   type StructFeatureContext,
   type StructPluginSpec,
+  type StructRunById,
 } from './spec.js';
 export type { BuiltInFeatureId, SequenceTrackProvider, StructAssetsContext, StructOverrides } from './spec.js';
 

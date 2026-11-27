@@ -2445,8 +2445,9 @@ at the feature's disposal. Why: the minimal composition carries none of it.
 anything loads; then in one step the first session (the others said, `struct.data.sessions-dropped`, EC-56), then the
 MolViewSpec files (one load: the later files' steps appended, or only the first, `struct.data.mvs-dropped`), then the
 data files, then the SeqViewSpec files (`data.load-svs`, when the `sequence` feature is composed; after the data, so
-they link to what the gesture loaded). A script, or a format whose command is not composed, is
-`struct.data.unsupported-file`; an unknown file is an issue and the rest still load (EC-55); nothing loadable fails as
+they link to what the gesture loaded), then the scripts whose format's command is composed (an extension's: the
+command language's `script.open`, which puts the script in its console and runs nothing, EC-289). A script whose command
+is not composed, or a format whose command is not, is `struct.data.unsupported-file`; an unknown file is an issue and the rest still load (EC-55); nothing loadable fails as
 the first unknown did. A session sets the camera itself (`LoadEvent.camera`).
 
 ## Sequence
@@ -3310,6 +3311,7 @@ creation only when the composition has a lazy part or an eager extension with a 
 first `mount`. Why: a composition without extensions carries only the stub check and the facade.
 
 - **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards, no checkpoint levels;
+  its `commands` the manager, so a lane command of its own composes others in a `group` as a feature's does (Commands, Runner);
   its behaviors' owner is its id. A lazy built-in (a stub in `features`) gets the built-in's context when it loads.
 - **What is applied at run time** (a lazy load, a mount): `engine`, `engineHook`, `models` (`models.ext[id]`),
   `commands` (its overrides applied), its menu part (`groups`, `menu`), `init`, `behaviors` (their overrides applied),

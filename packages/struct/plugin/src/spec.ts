@@ -12,7 +12,7 @@
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginSpec } from '@molstar/plugin/spec';
-import type { CommandGroup } from '@molstar/ui/commands/types';
+import type { CommandGroup, CommandMenuPrefix } from '@molstar/ui/commands/types';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -25,7 +25,14 @@ import type { CheckpointLevel } from './commands/checkpoint.js';
 import type { StructMenuContribution } from './commands/menu-contribution.js';
 import type { GeneratedPrefix, GeneratedRegistry } from './commands/menu-generated.js';
 import type { RunGuard } from './commands/runner.js';
-import type { RunScope, StructCommand, StructCommandContext } from './commands/types.js';
+import type {
+  RunScope,
+  StructCommand,
+  StructCommandContext,
+  StructOrigin,
+  StructResult,
+  StructRunOptions,
+} from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
 import type { AssetReadSeam, StructClock, StructMediaPort, StructStorage } from './engine/ports.js';
@@ -78,13 +85,34 @@ export interface StructExtensionContext extends StructCommandContext {
   readonly runs: { scope(): RunScope | undefined };
   /** Its own behaviors at run time (owner: the part, gone with the plugin), and the list (plugin › Behaviors). */
   readonly behaviors: Pick<StructBehaviors, 'register' | 'list'>;
+  /**
+   * The plugin's commands, untyped by id: how an extension's lane command composes others (a `group` joined by its
+   * run's own signal, plugin › Extensions; a feature's are typed, `StructFeatureContext.commands`).
+   */
+  readonly commands: StructExtensionCommands;
+}
+
+/** A run by id with its args, untyped (an extension's view of the manager; a group's scope runs the same way). */
+export type StructRunById = (id: string, args?: object, options?: StructRunOptions) => Promise<StructResult>;
+
+/** The manager as an extension's context gives it (plugin › Extensions): runs and groups by id, untyped. */
+export interface StructExtensionCommands {
+  readonly run: StructRunById;
+  /** Its definition while a command of this id is registered (a viewer's `view.*`: while a viewer is made), else none. */
+  registered(id: string): unknown;
+  group<R>(
+    label: string,
+    fn: (scope: { readonly run: StructRunById }) => Promise<R>,
+    hooks?: undefined,
+    options?: { signal?: AbortSignal; origin?: StructOrigin; scope?: RunScope },
+  ): Promise<StructResult<R>>;
 }
 
 /**
  * What a feature's `models`, `commands` and `init` see. Built-in features also get the engine (never public), a guard
  * every run passes and the checkpoint's levels (plugin › Commands › Runner; plugin › History › Checkpoint).
  */
-export interface StructFeatureContext extends StructExtensionContext {
+export interface StructFeatureContext extends Omit<StructExtensionContext, 'commands'> {
   /** The internal engine handle: built-in features only. */
   readonly engine: PluginContext;
   readonly runs: {
@@ -263,6 +291,11 @@ export interface LazyStructExtension {
     readonly formats?: readonly StructFormat[];
     /** The prefixes of its generated commands: keys and overrides naming them pass before it loads (EC-10). */
     readonly generated?: readonly GeneratedPrefix[];
+    /**
+     * Its command menu prefixes (a palette prefix is a place: its label declared, plugin › Extensions › Lazy): listed
+     * before it loads; typing one loads it, its rows the loaded part's own once it is in.
+     */
+    readonly prefixes?: readonly Pick<CommandMenuPrefix, 'char' | 'title' | 'placeholder'>[];
     /** Its session kinds and the v5 transformer ids it translates: a session naming one loads it first (EC-140). */
     readonly session?: StubSession;
   };
