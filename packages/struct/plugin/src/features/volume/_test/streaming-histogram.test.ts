@@ -19,11 +19,12 @@ import { densityHeader } from './fixtures.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 
-/** The first region a 9³ blob, every later one a 5³ blob: the regions told apart by their counts. */
+/** The regions a 9³ blob and a 5³ blob in turn (the tests run in any order): `served`, the last one's edge. */
 let regions = 0;
+let served = 0;
 const recorded = recordingAssets((url) => {
   if (url === 'fixture:ds/x-ray/1cbs') return JSON.stringify(densityHeader());
-  if (url.startsWith('fixture:ds/x-ray/1cbs/')) return densityServerCif({ n: regions++ === 0 ? 9 : 5 });
+  if (url.startsWith('fixture:ds/x-ray/1cbs/')) return densityServerCif({ n: (served = regions++ % 2 === 0 ? 9 : 5) });
   return undefined;
 });
 
@@ -70,8 +71,8 @@ describe("a streamed region's histogram", () => {
     const bins = plugin.config.volume.histogramBins;
     for (const c of first.channels) {
       expect(c.histogram).toHaveLength(bins);
-      // every value of the 9³ region counted
-      expect(total(c.histogram)).toBe(9 ** 3);
+      // every value of the region counted
+      expect(total(c.histogram)).toBe(served ** 3);
     }
     // Fo-Fc's two levels: one map, one histogram
     expect(first.channels[1].histogram).toBe(first.channels[2].histogram);
@@ -82,12 +83,15 @@ describe("a streamed region's histogram", () => {
     const engine = plugin.host.engine;
     const s = engine.state.data.cells.get(structure)!.obj!.data as Structure;
     engine.managers.structure.focus.setFromLoci(StructureElement.Loci.firstResidue(StructureElement.Loci.all(s)));
-    for (let i = 0; i < 50 && regions < 2; i++) await new Promise((r) => setTimeout(r, 5));
+    const before = regions;
+    const edge = served;
+    for (let i = 0; i < 50 && regions === before; i++) await new Promise((r) => setTimeout(r, 5));
     await plugin.settle();
-    expect(regions).toBe(2);
+    expect(regions).toBe(before + 1);
+    expect(served).not.toBe(edge);
     expect(plugin.models.densityRegions.value.get(structure)!).toBeGreaterThan(seen);
     const next = await read();
-    expect(next.channels.map((c) => total(c.histogram))).toEqual([5 ** 3, 5 ** 3, 5 ** 3]);
+    expect(next.channels.map((c) => total(c.histogram))).toEqual([served ** 3, served ** 3, served ** 3]);
   });
 
   it('a level edit is no region (the same data); a structure removed leaves no entry', async () => {
