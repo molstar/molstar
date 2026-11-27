@@ -195,6 +195,72 @@ describe('volume.set-streaming', () => {
   });
 });
 
+describe('streamed density in the scene and its read (the Density row, plugin › Volumes › Streaming › Nodes)', () => {
+  it('its structure’s Density node in Other with a channel node each; the read gives the form its values', async () => {
+    const { q, assets } = await make();
+    const structure = await load1cbs(q);
+    const read = async () => {
+      const r = await q.commands.run('volume.get-streaming', { structure });
+      if (!r.ok) throw new Error(r.message);
+      return r.value as import('../index.js').StreamingState;
+    };
+    // offered before it is on (one model, an entry id: EC-119)
+    expect(await read()).toMatchObject({ offered: true, on: false, state: 'off' });
+    expect(await q.api.volume.setStreaming({ structure, view: 'cell' })).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    const scene = q.models.scene;
+    const other = scene.children(structure, 'other').value;
+    expect(other.map((n) => [n.kind, n.label])).toEqual([['density', 'Density']]);
+    const channels = scene.children(other[0].id).value;
+    expect(channels.map((n) => [n.kind, n.label])).toEqual([
+      ['density-channel', '2Fo-Fc'],
+      ['density-channel', 'Fo-Fc(+ve)'],
+      ['density-channel', 'Fo-Fc(−ve)'],
+    ]);
+    const on = await read();
+    expect(on).toMatchObject({
+      offered: true,
+      on: true,
+      ref: other[0].id,
+      kind: 'x-ray',
+      entry: '1cbs',
+      server: 'fixture:ds',
+      view: 'cell',
+      detail: 0,
+      details: ['1 [ 100³ cells ]'],
+    });
+    // the defaults (views' Density): 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ, green and red
+    expect(on.channels.map((c) => [c.name, c.level, c.on])).toEqual([
+      ['2fo-fc', 1.5, true],
+      ['fo-fc(+ve)', 3, true],
+      ['fo-fc(-ve)', -3, true],
+    ]);
+    expect(on.channels.map((c) => c.ref)).toEqual(channels.map((c) => c.id));
+    expect(on.channels[1].stats).toEqual({ min: -1, max: 1, mean: 0, sigma: 0.25 });
+
+    // v5's channel params: color, opacity, wireframe; a channel's eye
+    await q.api.volume.setStreaming({
+      structure,
+      channels: { '2fo-fc': { on: false, color: 0x112233, opacity: 0.5, wireframe: true } },
+    });
+    await q.settle({ frames: false });
+    expect((await read()).channels[0]).toMatchObject({ on: false, color: 0x112233, opacity: 0.5, wireframe: true });
+
+    // a changed request keeps the shown density (its nodes) until the new one arrives (EC-116)
+    await q.api.volume.setStreaming({ structure, view: 'selection' });
+    await q.settle({ frames: false });
+    assets.hold();
+    const changing = q.api.volume.setStreaming({ structure, radius: 9 });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(scene.children(structure, 'other').value.map((n) => n.kind)).toEqual(['density']);
+    expect(scene.children(other[0].id).value).toHaveLength(3);
+    assets.letGo();
+    await changing;
+    await q.settle({ frames: false });
+    expect(await read()).toMatchObject({ view: 'selection', radius: 9 });
+  });
+});
+
 describe('streaming headless: the camera model, no canvas', () => {
   const boxReads = (a: StreamingAssets) => a.reads.filter((u) => u.startsWith('fixture:ds/x-ray/1cbs/box/'));
 

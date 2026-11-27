@@ -60,9 +60,15 @@ import {
   EngineReprTypes,
   type LoadVolumeArgs,
   type SetStreamingArgs,
+  type SetVolumeRepresentationArgs,
+  type StreamingChannel,
+  type StreamingState,
   streamsOf,
   type VolumeReprType,
 } from './index.js';
+import { setPath } from '../representation/index.js';
+import { ChannelLabels, StreamingTransformers } from './kinds.js';
+import { Color } from '@molstar/core/util/color';
 
 type Return<R = unknown> = Promise<StructCommandReturn<R>>;
 type ReprParams = {
@@ -275,14 +281,17 @@ export async function addRepresentation(
   return { data: { ref: s.ref }, changed: true, undoable: true, message: `'${node.label}': ${args.type} added` };
 }
 
-export async function setRepresentation(
-  ctx: StructFeatureContext,
-  args: { ref: Ref; type?: VolumeReprType; params?: object },
-): Return {
+export async function setRepresentation(ctx: StructFeatureContext, args: SetVolumeRepresentationArgs): Return {
   const { engine } = ctx;
   const node = reprNode(ctx, args.ref);
   const cell = cellOf(engine, node.id);
   const current = cell.transform.params as ReprParams;
+  if (args.path) {
+    // one param by its path, as `representation.update` (an inspector's form; a type's name resets its params)
+    const next = setPath(current, cell.params?.definition, args.path, args.value);
+    if (!(await updateCellParams(engine, node.id, next))) return Unchanged(`'${node.label}' is so already`);
+    return Changed(`'${node.label}' set`);
+  }
   const type = engineType(args.type) ?? current.type.name;
   const { type: typeParams, colorTheme, sizeTheme } = splitParams(args.params);
   let next: ReprParams;
@@ -423,8 +432,8 @@ export async function transform(ctx: StructFeatureContext, args: { ref: Ref; mat
 // the asset manager (the header by the engine's `fetch`, routed; the data by `managers.asset`), counted as `streaming`
 // pending work until its last queued query has run, which `settle` waits for.
 
-const InfoTransformer = 'ms-plugin.create-volume-streaming-info';
-const BehaviorTransformer = 'ms-plugin.create-volume-streaming-behavior';
+const InfoTransformer = StreamingTransformers.info;
+const BehaviorTransformer = StreamingTransformers.behavior;
 
 const ViewNames: Readonly<Record<NonNullable<SetStreamingArgs['view']>, VolumeStreaming.ViewTypes>> = {
   auto: 'auto',
@@ -461,10 +470,17 @@ function streamingParams(
     view.params.radius = args.radius ?? view.params.radius ?? s.radius;
   if (args.detail !== undefined) entry.detailLevel = args.detail;
   if (args.channels) {
-    const channels = { ...entry.channels } as Record<string, { isoValue: EngineVolume.IsoValue }>;
+    const channels = { ...entry.channels } as Record<string, VolumeStreaming.ChannelParams>;
     for (const [name, c] of Object.entries(args.channels)) {
-      if (!channels[name] || c.level === undefined) continue;
-      channels[name] = { ...channels[name], isoValue: EngineVolume.IsoValue.relative(c.level) };
+      if (!channels[name]) continue;
+      // a level in σ, and v5's channel params (plugin › Volumes › Streaming)
+      channels[name] = {
+        ...channels[name],
+        ...(c.level !== undefined ? { isoValue: EngineVolume.IsoValue.relative(c.level) } : {}),
+        ...(c.color !== undefined ? { color: Color(c.color) } : {}),
+        ...(c.opacity !== undefined ? { opacity: c.opacity } : {}),
+        ...(c.wireframe !== undefined ? { wireframe: c.wireframe } : {}),
+      };
     }
     entry.channels = channels as never;
   }
@@ -598,4 +614,111 @@ export async function setStreaming(
   }
   if (!made && !updated && !shown) return Unchanged(`'${structure.label}' streams so already`);
   return Changed(`'${structure.label}': density ${made ? 'on' : 'set'}`);
+}
+
+/** The engine's view names in the command's words (`selection-box` is `selection`). */
+const ViewWords: Readonly<Record<string, StreamingState['view']>> = {
+  auto: 'auto',
+  'selection-box': 'selection',
+  'camera-target': 'camera-target',
+  cell: 'cell',
+  off: 'off',
+  box: 'box',
+};
+
+type InfoData = {
+  serverUrl: string;
+  entries: {
+    kind: string;
+    dataId: string;
+    header: {
+      availablePrecisions: { maxVoxels: number }[];
+      sampling: { valuesInfo: { min: number; max: number; mean: number; sigma: number }[] }[];
+    };
+  }[];
+};
+
+/** `volume.get-streaming`: the structure's streaming as its Density row and form show it (plugin › Volumes › Streaming). */
+export async function getStreaming(ctx: StructFeatureContext, args: { structure: Ref }): Return<StreamingState> {
+  const { engine, config } = ctx;
+  const structure = nodeOf(ctx.models.scene, args.structure, ['structure'], 'structure');
+  const cell = cellOf(engine, structure.id);
+  const server = config.volume.streaming.server ?? undefined;
+  let offered = false;
+  if (server && cell.obj) {
+    // the engine's own judgement, as `set-streaming`'s: one model whose entry the server can have a map of
+    const applies = InitVolumeStreaming.definition.isApplicable?.(cell.obj as never, cell.transform as never, engine);
+    const defaults = PD.getDefaultValues(InitVolumeStreaming.definition.params!(cell.obj as never, engine));
+    offered = applies !== false && !!defaults.entries[0]?.id;
+  }
+  const info = childOf(engine, structure.id, InfoTransformer);
+  const off = (state: StreamingState['state'], message?: string): StreamingState => ({
+    structure: structure.id,
+    offered,
+    on: false,
+    state,
+    ...(message ? { message } : {}),
+    ...(server ? { server } : {}),
+    details: [],
+    channels: [],
+  });
+  if (!info) return { changed: false, data: off('off') };
+  if (info.status === 'error')
+    return { changed: false, data: { ...off('failed', info.errorText), ref: info.transform.ref } };
+  const data = info.obj?.data as InfoData | undefined;
+  const entry = data?.entries[0];
+  const behavior = childOf(engine, info.transform.ref, BehaviorTransformer);
+  const params = behavior?.transform.params as VolumeStreaming.Params | undefined;
+  const e = params?.entry.params;
+  const view = e?.view as { name: string; params: { radius?: number } } | undefined;
+  const sampling = entry?.header.sampling[0];
+  const visuals = new Map<string, Ref>();
+  if (behavior)
+    engine.state.data.tree.children.get(behavior.transform.ref)?.forEach((ref) => {
+      const c = engine.state.data.cells.get(ref);
+      const name = (c?.transform.params as { channel?: string } | undefined)?.channel;
+      if (name) visuals.set(name, ref);
+    });
+  const channels: StreamingChannel[] = Object.entries(
+    (e?.channels ?? {}) as Record<string, VolumeStreaming.ChannelParams>,
+  ).map(([name, c]) => {
+    const stats = sampling?.valuesInfo[name.startsWith('fo-fc') ? 1 : 0];
+    const iso = c.isoValue;
+    const level =
+      iso.kind === 'relative' ? iso.relativeValue : stats ? (iso.absoluteValue - stats.mean) / (stats.sigma || 1) : 0;
+    const ref = visuals.get(name);
+    return {
+      name,
+      label: ChannelLabels[name] ?? name,
+      ...(ref ? { ref } : {}),
+      on: ref ? !engine.state.data.cells.get(ref)!.state.isHidden : false,
+      level,
+      color: c.color as number,
+      opacity: c.opacity,
+      wireframe: c.wireframe,
+      ...(stats ? { stats: { min: stats.min, max: stats.max, mean: stats.mean, sigma: stats.sigma } } : {}),
+    };
+  });
+  const arrived = Object.keys((behavior?.obj?.data as { channels?: object } | undefined)?.channels ?? {}).length > 0;
+  const state: StreamingState = {
+    structure: structure.id,
+    offered: true,
+    ref: info.transform.ref,
+    on: true,
+    state: arrived ? 'on' : 'waiting',
+    ...(entry ? { kind: entry.kind, entry: entry.dataId } : {}),
+    ...(data ? { server: data.serverUrl } : server ? { server } : {}),
+    ...(view
+      ? {
+          view: ViewWords[view.name] ?? 'auto',
+          ...(view.params.radius !== undefined ? { radius: view.params.radius } : {}),
+        }
+      : {}),
+    ...(e ? { detail: e.detailLevel } : {}),
+    details: (entry?.header.availablePrecisions ?? []).map(
+      (p, i) => `${i + 1} [ ${Math.cbrt(p.maxVoxels) | 0}³ cells ]`,
+    ),
+    channels,
+  };
+  return { changed: false, data: state };
 }

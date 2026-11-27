@@ -6,10 +6,13 @@
 
 // `plugin.models.volumes` (plugin › Volumes): each map node with its statistics, its histogram and its
 // representations, over the engine's cells. Read again only when an update touches a volume's cells; a map's histogram
-// is computed once per map object (one pass over its values) and kept with it.
+// is computed once per map object (one pass over its values) and kept with it. A representation's summary (its type,
+// level, color, eye) is what a row shows without reading the node.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { calculateHistogram } from '@molstar/core/math/histogram';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Grid } from '@molstar/model/model/volume/grid';
 import type { StateObjectCell } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
@@ -23,6 +26,18 @@ export interface VolumeStats {
   readonly sigma: number;
 }
 
+/** A volume representation as its row shows it: its type, level and color, and its eye. */
+export interface VolumeLevelInfo {
+  readonly ref: Ref;
+  /** The engine's type name (`isosurface`, `direct-volume`, `slice`, `dot`, `segment`). */
+  readonly type: string;
+  /** Its iso level in the map's own units, and whether it was set in σ; none for a type without one. */
+  readonly level?: { readonly value: number; readonly sigma: boolean };
+  /** Its uniform color (`0xRRGGBB`); none for a theme that colors by value. */
+  readonly color?: number;
+  readonly visible: boolean;
+}
+
 /** A row of `plugin.models.volumes`. */
 export interface VolumeInfo {
   readonly ref: Ref;
@@ -32,12 +47,23 @@ export interface VolumeInfo {
   readonly histogram: readonly number[];
   /** Its representations' refs, in the tree's order. */
   readonly representations: readonly Ref[];
+  /** The grid's samples along each axis. */
+  readonly grid: readonly [number, number, number];
+  /** A voxel's edge in Å (the grid's first axis). */
+  readonly voxelSize: number;
+  /** Its representations' summaries, in `representations`' order. */
+  readonly levels: readonly VolumeLevelInfo[];
 }
 
 /** What the engine's volume object holds that the model reads. */
 interface GridLike {
-  readonly grid: { readonly stats: VolumeStats; readonly cells: { readonly data: ArrayLike<number> } };
+  readonly grid: Grid & { readonly stats: VolumeStats };
 }
+
+type ReprParamsLike = {
+  type?: { name?: string; params?: { isoValue?: { kind: string; absoluteValue?: number; relativeValue?: number } } };
+  colorTheme?: { name?: string; params?: { value?: number } };
+};
 
 export class VolumesModel {
   readonly #state = new State<readonly VolumeInfo[]>([]);
@@ -75,12 +101,18 @@ export class VolumesModel {
       if (!volume?.grid) continue;
       const representations: Ref[] = [];
       collectRepresentations(state.tree.children, ref, cells(state), representations);
+      const stats = { ...volume.grid.stats };
+      const levels = representations.map((r) => levelOf(state.cells.get(r)!, stats));
+      const [nx, ny, nz] = volume.grid.cells.space.dimensions as unknown as number[];
       out.push({
         ref,
         label: cell.obj?.label ?? ref,
-        stats: { ...volume.grid.stats },
+        stats,
         histogram: this.histogramOf(volume),
         representations,
+        grid: [nx, ny, nz],
+        voxelSize: voxelSizeOf(volume.grid),
+        levels,
       });
     }
     return out;
@@ -102,6 +134,34 @@ export class VolumesModel {
 }
 
 const cells = (state: PluginContext['state']['data']) => state.cells;
+
+/** A representation's summary from its params (plugin › Volumes). */
+function levelOf(cell: StateObjectCell, stats: VolumeStats): VolumeLevelInfo {
+  const p = cell.transform.params as ReprParamsLike | undefined;
+  const iso = p?.type?.params?.isoValue;
+  const level =
+    iso?.kind === 'relative'
+      ? { value: stats.mean + (iso.relativeValue ?? 0) * stats.sigma, sigma: true }
+      : iso?.kind === 'absolute'
+        ? { value: iso.absoluteValue ?? 0, sigma: false }
+        : undefined;
+  const color = p?.colorTheme?.name === 'uniform' ? p.colorTheme.params?.value : undefined;
+  return {
+    ref: cell.transform.ref,
+    type: p?.type?.name ?? '',
+    ...(level ? { level } : {}),
+    ...(typeof color === 'number' ? { color } : {}),
+    visible: !cell.state.isHidden,
+  };
+}
+
+/** A voxel's edge in Å: the grid's first axis in Cartesian space. */
+function voxelSizeOf(grid: Grid): number {
+  const m = Grid.getGridToCartesianTransform(grid);
+  const a = Vec3.transformMat4(Vec3(), Vec3.create(1, 0, 0), m);
+  const o = Vec3.transformMat4(Vec3(), Vec3.create(0, 0, 0), m);
+  return Vec3.distance(a, o);
+}
 
 function isVolumeCell(cell: StateObjectCell): boolean {
   const type = cell.obj?.type.name;

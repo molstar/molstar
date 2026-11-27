@@ -28,6 +28,9 @@ export type SceneNodeKind =
   | 'representation'
   | 'volume'
   | 'volume-representation'
+  /** Streamed density: its structure's node (Other) and a channel's under it (the volume feature's kinds). */
+  | 'density'
+  | 'density-channel'
   | 'shape'
   | 'particles'
   | 'particles-representation'

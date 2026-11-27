@@ -487,6 +487,18 @@ export async function eventProbes(plugin: StructPlugin) {
   // @ts-expect-error: a streaming view is auto, selection, camera-target or cell
   await plugin.api.volume.setStreaming({ structure: 's', view: 'everywhere' });
   void plugin.models.volumes.value[0]?.stats.sigma;
+  void plugin.models.volumes.value[0]?.levels[0]?.level?.sigma;
+  await plugin.api.volume.setRepresentation({ ref: 'r', path: 'type.params.alpha', value: 0.5 });
+  // @ts-expect-error: a path is text
+  await plugin.api.volume.setRepresentation({ ref: 'r', path: 1, value: 0.5 });
+  await plugin.api.volume.setStreaming({
+    structure: 's',
+    channels: { em: { on: true, color: 0xff0000, wireframe: true } },
+  });
+  // @ts-expect-error: a channel's color is a number
+  await plugin.api.volume.setStreaming({ structure: 's', channels: { em: { on: true, color: 'red' } } });
+  const streaming = await plugin.api.volume.getStreaming({ structure: 's' });
+  if (streaming.ok) void streaming.value?.channels[0]?.level;
   // Particles: the representations' types, frames, the list's facts.
   // @ts-expect-error: no particle representation 'isosurface'
   await plugin.api.particles.addRepresentation({ list: 'l', type: 'isosurface' });

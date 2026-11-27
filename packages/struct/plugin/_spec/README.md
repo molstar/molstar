@@ -2390,15 +2390,19 @@ runs from another, at the first run. Why: the minimal composition carries none o
 - **Commands**: `volume.add-representation` (`{ volume, type, params? }`: `isosurface`, `direct-volume`, `slice`,
   `dots`, `segments`; `params` the type's, `colorTheme` and `sizeTheme` as `{ name, params? }`; returns its ref),
   `set-representation` (a type change keeps the params both types have and the themes; the transfer function is the
-  direct volume's params), `set-isovalue` (a map: each of its representations that has a level; or one representation;
-  coalesced by id), `set-visibility`, `remove`, `color-from` (`{ ref, source }`: the representations' color theme
-  `external-volume` over `source` by ref, `null` back to `uniform`; itself is `struct.volume.color-self`), `transform`
-  (a `VolumeTransform` decorator, a column-major `Mat4` as 16 numbers; else `struct.volume.bad-matrix`; a volume under a
-  structure or model, the density streamed for it, is `struct.volume.streamed`: it is the structure's to move), `list`
-  (read). Each is desired state: the same write twice is `changed: false` (EC-9).
+  direct volume's params; `{ path, value }` sets one param as `representation.update` does, an inspector's form, a
+  type's name resetting its params; coalesced: a drag is one step), `set-isovalue` (a map: each of its representations
+  that has a level; or one representation; coalesced by id), `set-visibility`, `remove`, `color-from`
+  (`{ ref, source }`: the representations' color theme `external-volume` over `source` by ref, `null` back to `uniform`;
+  itself is `struct.volume.color-self`), `transform` (a `VolumeTransform` decorator, a column-major `Mat4` as 16
+  numbers; else `struct.volume.bad-matrix`; a volume under a structure or model, the density streamed for it, is
+  `struct.volume.streamed`: it is the structure's to move), `list` (read), `get-streaming` (read, below). Each is
+  desired state: the same write twice is `changed: false` (EC-9).
 - **`plugin.models.volumes`**: each map node with its statistics (min, max, mean, sigma), its histogram
-  (`config.volume.histogramBins` bins over min to max, computed once per map object) and its representations; read again
-  only when an engine update touches a volume's cells.
+  (`config.volume.histogramBins` bins over min to max, computed once per map object), its grid's samples and voxel size
+  (Å, the first axis), its representations and their summaries (`levels`: the engine's type, the iso level in map units
+  and whether it was set in σ, the uniform color, the eye); read again only when an engine update touches a volume's
+  cells. Why the summaries: a Scene row shows a representation's type, level and color without reading its node.
 
 ### Streaming
 
@@ -2406,8 +2410,18 @@ runs from another, at the first run. Why: the minimal composition carries none o
 density streaming on a structure: off removes its streaming cells; on makes them (`InitVolumeStreaming`, the server
 `config.volume.streaming.server`; none is `struct.volume.no-server`) when the engine judges the structure has a map
 (`struct.volume.no-density` otherwise), then sets the behavior's view (`auto`, `selection`: around the focus,
-`camera-target`, `cell`), radius, detail and channel levels (σ) and the channels' eyes. A header that fails is
-`struct.volume.stream-failed`, nothing half-built; `retry: true` makes the cells again.
+`camera-target`, `cell`), radius, detail and the channels (by the engine's names: a level in σ, v5's color, opacity and
+wireframe) and their eyes. A header that fails is `struct.volume.stream-failed`, nothing half-built; `retry: true` makes
+the cells again.
+
+- **Nodes**: the streaming's info cell is its structure's `density` node in the structure's Other group, each channel's
+  visual a `density-channel` node under it (`2Fo-Fc`, `Fo-Fc(+ve)`, `Fo-Fc(−ve)`, `EM`), the behavior cell between them
+  plumbing; the kinds are registered by the feature on the scene model, so the minimal composition has none.
+- **`volume.get-streaming { structure }`** (a read) is what the Density row and its form show: `offered` (the engine's
+  judgement `set-streaming` uses: one model and an entry id, EC-119), on or off, `state` (`off`, `waiting` for its first
+  data, `on`, `failed` with the info cell's message), the entry's kind and id, the server, the view, radius and detail,
+  the server's detail levels' words, and each channel (its node, eye, level in σ, color, opacity, wireframe, and the
+  header's statistics of its values for a histogram's axis).
 
 - **Reads through the read policy**: the engine's own `fetch` (the server's header, the EMDB and PDBe APIs) is answered
   by its asset manager in every composition (the security feature's `routeEngineFetch`, plugin › Security › Policy), so
