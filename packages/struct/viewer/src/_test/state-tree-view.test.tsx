@@ -14,7 +14,7 @@ import { RootRef, StateTreePageModel } from '../views/state-tree/state-tree-mode
 import { StateTreeBody } from '../views/state-tree/state-tree-page.js';
 import { loadStateTreePage } from '../views/state-tree/state-tree-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
-import { Fragile, fakeHost, fragile, Holder } from './state-tree-fixture.js';
+import { broken, Fragile, failedCell, fakeHost, fragile, Holder } from './state-tree-fixture.js';
 
 // The state tree page in jsdom (viewer › State tree) over a real plugin and the real shell: opened by its command at
 // Scene's pick, the rows, the filter, a fold, the cell's Update, a v5 action from "…"; over a fake tree (a failed cell
@@ -113,6 +113,26 @@ describe('the page (F-TREE-1)', () => {
     const structure = nodeOf('structure');
     await openPage({ node: structure.ref });
     expect(rowOf(page()!, structure.ref)!.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('view.state-tree names its node as the state commands do: a ref or a selector of one; several are ambiguous', async () => {
+    await open();
+    await openPage({ node: 'representation[label=Cartoon]' });
+    expect(rowOf(page()!, nodeOf('representation').ref)!.getAttribute('aria-selected')).toBe('true');
+    const r = await m!.viewer.run('view.state-tree', { node: 'representation' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.state.ambiguous' } });
+  });
+
+  it('a failed row’s mark says its reason, following the cell', async () => {
+    await open();
+    const ref = await failedCell(plugin);
+    await openPage({ node: ref });
+    const mark = () => rowOf(page()!, ref)!.querySelector<HTMLElement>('[data-state-tree-failed]');
+    expect(mark()!.getAttribute('data-tip')).toContain('broken on purpose');
+    broken.fail = false;
+    await m!.viewer.run('state.update', { ref, params: {}, force: true });
+    await settle();
+    expect(mark()).toBeNull();
   });
 
   it('rows: a level a step (aria-level), the label and kind icon, no transformer id; a chevron folds the cell', async () => {

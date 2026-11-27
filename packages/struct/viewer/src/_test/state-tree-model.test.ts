@@ -10,9 +10,9 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { StateNode } from '@molstar/struct-plugin/default';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { matchesOf, RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
+import { CellDraft, matchesOf, RootRef, StateTreePageModel } from '../views/state-tree/state-tree-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
-import { Fragile, fakeHost, fragile, Holder } from './state-tree-fixture.js';
+import { broken, Fragile, failedCell, fakeHost, fragile, Holder } from './state-tree-fixture.js';
 
 // The state tree page's model (viewer › State tree), headless: a real plugin with 1CBS, every change a command run as
 // the person's. F-TREE-1 (the rows, folds, filter, failed count, the cell's draft and Update, Retry, what is added).
@@ -196,20 +196,93 @@ describe('the cell’s draft (F-TREE-1)', () => {
     expect(draft.dirty.value).toEqual(['k']);
   });
 
-  it('an Update of a failed cell is refused by the plugin: Retry is state.update { force } (no step)', async () => {
-    // a failed cell stays only from outside a command (a session's, a run that completed): the fake tree's last cell
+  it('an Update of a failed cell is refused by the plugin, its values kept; Retry is state.update { force }, no step', async () => {
+    const ref = await failedCell(plugin);
+    expect(model.failed.value).toBe(1);
+    model.pick(ref);
+    const draft = model.draft.value!;
+    await until(() => !!draft.form.value);
+    draft.form.value!.set('n', 4);
+    const before = steps();
+    expect(await draft.update()).toBe(false);
+    const refused = await (plugin.commands as unknown as { run(id: string, a: object): Promise<StructResult> }).run(
+      'state.update',
+      { ref, params: { n: 4 } },
+    );
+    expect(refused).toMatchObject({ ok: false, detail: { code: 'struct.state.failed-cell' } });
+    expect(plugin.models.stateTree.get(ref)!.failed).toBe(true);
+    expect(draft.form.value!.values.value.n).toBe(4);
+    expect(steps()).toBe(before);
+    broken.fail = false;
+    await model.retry(ref);
+    expect(ran.at(-1)).toMatchObject({ id: 'state.update', args: { ref, params: {}, force: true }, ok: true });
+    expect(plugin.models.stateTree.get(ref)!.failed).toBe(false);
+    expect(steps()).toBe(before);
+  });
+
+  it('"…" of a failed cell: its actions and Add greyed with why, Retry, Remove', async () => {
     const host = fakeHost(20);
     const long = new StateTreePageModel(host);
-    expect(long.failed.value).toBe(1);
-    await long.retry('c19');
-    expect(host.runs).toEqual([{ id: 'state.update', args: { ref: 'c19', params: {}, force: true } }]);
     const menu = await long.menu('c19');
     expect(menu.map((i) => i.id)).toEqual(['action:a', 'add', 'retry', 'remove']);
     expect(menu[0].disabled).toMatch(/failed/);
     expect(menu[1].items!.every((i) => !!i.disabled)).toBe(true);
     menu[2].run();
-    expect(host.runs.at(-1)).toMatchObject({ id: 'state.update', args: { force: true } });
+    expect(host.runs.at(-1)).toMatchObject({ id: 'state.update', args: { ref: 'c19', force: true } });
     long.dispose();
+  });
+
+  it('a draft left with edits is kept, its row marked; picked again it resumes; a reset or its cell gone drops it', async () => {
+    const { holder, fragile: f } = await fragileTree();
+    model.pick(holder);
+    const draft = model.draft.value!;
+    await until(() => !!draft.form.value);
+    draft.form.value!.set('n', 6);
+    model.pick(f);
+    expect(model.draft.value!.ref).toBe(f);
+    expect(model.edited.value.has(holder)).toBe(true);
+    model.pick(holder);
+    expect(model.draft.value).toBe(draft);
+    expect(draft.form.value!.values.value.n).toBe(6);
+    // an unedited draft left goes
+    model.pick(f);
+    const child = model.draft.value!;
+    model.pick(holder);
+    model.pick(f);
+    expect(model.draft.value).not.toBe(child);
+    // a reset of the kept one (picked again) clears its mark; its cell gone drops it
+    model.pick(holder);
+    await draft.reset();
+    expect(model.edited.value.has(holder)).toBe(false);
+    draft.form.value!.set('n', 7);
+    model.pick(f);
+    expect(model.edited.value.has(holder)).toBe(true);
+    await run('state.remove', { ref: holder });
+    expect(model.edited.value.size).toBe(0);
+    expect(model.draft.value).toBeUndefined();
+  });
+
+  it('reads that land out of order: the latest wins', async () => {
+    const pending: { args: { ref: string }; resolve: (v: unknown) => void }[] = [];
+    const host = fakeHost(3);
+    (host.plugin as unknown as { commands: unknown }).commands = {
+      run: (_id: string, args: { ref: string }) => new Promise((resolve) => pending.push({ args, resolve })),
+    };
+    const node = new Reactive<StateNode | undefined>(host.plugin.models.stateTree.get('c1'));
+    const draft = new CellDraft(host, 'c1', node);
+    const def = { n: PD.Numeric(0) };
+    const answer = (n: number) => ({ ok: true, value: { definition: def, values: { n } }, result: {} });
+    pending[0].resolve(answer(1));
+    await until(() => !!draft.form.value);
+    node.set({ ...node.value! });
+    node.set({ ...node.value! });
+    expect(pending.length).toBe(3);
+    pending[2].resolve(answer(3));
+    await until(() => draft.form.value!.values.value.n === 3);
+    pending[1].resolve(answer(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(draft.form.value!.values.value.n).toBe(3);
+    draft.dispose();
   });
 });
 
@@ -239,6 +312,23 @@ describe('what is added (F-TREE-1, v5’s actions)', () => {
     expect(await model.applyAdding()).toBe(true);
     expect(ran.at(-1)).toMatchObject({ id: 'state.run-action', args: { ref: structure.ref }, ok: true });
     expect(model.adding.value).toBeUndefined();
+  });
+
+  it('what is being added is kept across a pick: the same choice resumes it; Cancel drops it', async () => {
+    const component = byKind('component');
+    const items = await model.menu(component.ref);
+    const repr = items.find((i) => i.id === 'add')!.items!.find((i) => i.id.endsWith('structure-representation-3d'))!;
+    repr.run();
+    const adding = model.adding.value!;
+    await until(() => !!adding.form.value);
+    model.pick(byKind('structure').ref);
+    expect(model.adding.value).toBeUndefined();
+    repr.run();
+    expect(model.adding.value).toBe(adding);
+    model.cancelAdding();
+    repr.run();
+    expect(model.adding.value).not.toBe(adding);
+    model.cancelAdding();
   });
 
   it('a transformer from Add opens its form; Add applies it (one step) and picks the new cell; Cancel leaves', async () => {

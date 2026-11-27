@@ -19,7 +19,7 @@ declare module '@molstar/struct-plugin' {
   interface StructCommandTable {
     /** A tab, a card, a page or a stage pane, at a section; `context` what it is about (the shell's subject). */
     'view.open': { args: { view: string; section?: string; context?: object }; result: void };
-    /** The state tree page (viewer › State tree), at a node, else at the cell of the row picked in Scene. */
+    /** The state tree page (viewer › State tree), at a node (a ref or a selector of one), else at Scene's pick. */
     'view.state-tree': { args: { node?: string }; result: void };
     'view.show-section': { args: { view: string; section: string }; result: void };
     /** A card or a pane in the panel's place returns to where it came from. */
@@ -52,6 +52,8 @@ export interface ViewCommandHost {
   open(id: string, section?: string, context?: object): void;
   /** The cell of the row picked in Scene (the state tree opens there). */
   scenePicked?(): string | undefined;
+  /** A node named by a ref or a selector of one, as the state commands name it (throws not found, ambiguous). */
+  resolveNode?(what: string): Promise<string>;
   /** Closes a view (a pane leaves the open list). */
   close(id: string): void;
   /** Whether a view is a stage pane (pop out, dock). */
@@ -128,7 +130,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       // the page is the viewer's when the plugin has the state tree (viewer › State tree)
       when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree page'),
       async run(args) {
-        const node = args.node ?? host.scenePicked?.();
+        const node =
+          args.node !== undefined ? ((await host.resolveNode?.(args.node)) ?? args.node) : host.scenePicked?.();
         host.open(view(StateTreePageId), undefined, { node });
         return {};
       },

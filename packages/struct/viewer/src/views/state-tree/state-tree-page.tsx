@@ -122,10 +122,16 @@ const Providers: Readonly<Record<string, string>> = {
 };
 
 /** A mark that is a state, not a button: always shown, its meaning in its tooltip. */
-function Mark(props: { icon: IconName; tip: string; failed?: boolean }) {
+function Mark(props: { icon: IconName; tip: string | ReadonlyState<string>; failed?: boolean }) {
+  // the tip follows the cell (a failed cell's reason); the icon is named by the span's tip and label
   return (
-    <span data-tip={props.tip} {...(props.failed ? { 'data-state-tree-failed': '' } : {})}>
-      <Icon name={props.icon} size={12} label={props.tip} />
+    <span
+      data-tip={props.tip}
+      role="img"
+      aria-label={props.tip}
+      {...(props.failed ? { 'data-state-tree-failed': '' } : {})}
+    >
+      <Icon name={props.icon} size={12} />
     </span>
   );
 }
@@ -172,8 +178,11 @@ function rowView(model: StateTreePageModel, row: StateRow): TreeRowView {
     trailing: (
       <span style="display: contents;" data-state-tree-ref={row.ref}>
         <Show when={derive(status, (s) => s === 'pending')}>{() => <Mark icon="loader-circle" tip="Working" />}</Show>
+        <Show when={derive(model.edited, (e) => e.has(row.ref))}>
+          {() => <Mark icon="pencil" tip="Edited, not updated: pick it to Update or Reset" />}
+        </Show>
         <Show when={derive(status, (s) => s === 'error')}>
-          {() => <Mark icon="circle-alert" tip={derive(node, (n) => `Failed: ${n?.error ?? ''}`).value} failed />}
+          {() => <Mark icon="circle-alert" tip={derive(node, (n) => `Failed: ${n?.error ?? ''}`)} failed />}
         </Show>
         <Eye
           visible={derive(node, (n) => !n?.hidden)}

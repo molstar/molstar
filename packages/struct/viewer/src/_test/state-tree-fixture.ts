@@ -42,6 +42,37 @@ export const Fragile = StateTransformer.create<Leaf, Leaf, { k: number }>('struc
   },
 });
 
+/** A cell that fails while `broken.fail`: made outside a command, it stays failed. */
+export const broken = { fail: true };
+export const Broken = StateTransformer.create<Leaf, Leaf, { n: number }>('struct-viewer-test', {
+  name: 'broken',
+  from: [],
+  to: [Leaf],
+  display: { name: 'Broken' },
+  params: () => ({ n: PD.Numeric(1, { min: 0, max: 10, step: 1 }) }),
+  apply({ params }) {
+    if (broken.fail) throw new Error('broken on purpose');
+    return new Leaf({ n: params.n }, { label: 'Mended' });
+  },
+});
+
+type Engine = {
+  build(): { toRoot(): { apply(t: unknown, p: object): { ref: string } }; commit(): Promise<void> };
+};
+
+/**
+ * A failed cell, as a run that completed leaves one: built by the engine outside a command (a command's failed apply
+ * is put back), as the plugin's own tests make one.
+ */
+export async function failedCell(plugin: StructPlugin): Promise<string> {
+  broken.fail = true;
+  const b = (plugin as unknown as { host: { engine: Engine } }).host.engine.build();
+  const made = b.toRoot().apply(Broken, { n: 1 });
+  await b.commit().catch(() => {});
+  await plugin.settle();
+  return made.ref;
+}
+
 /** A fake state tree of `n` cells under one root, ten a level down (the long tree). */
 export function longTree(n: number) {
   const out: StateNode[] = [];

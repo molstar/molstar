@@ -69,6 +69,7 @@ export class CellDraft {
   readonly editing = new State(false);
   #definition: PD.Params = {};
   #disposed = false;
+  #reads = 0;
   readonly #offs: (() => void)[] = [];
 
   /** The params that differ from the cell's (top-level names). */
@@ -113,9 +114,16 @@ export class CellDraft {
     return f.values.value as Record<string, unknown>;
   }
 
-  async #load(first: boolean) {
+  /** The cell's params read anew; only the latest read lands (an earlier one resolving later is dropped). */
+  async #read(): Promise<StateParams | undefined> {
+    const n = ++this.#reads;
     const params = await read<StateParams>(this.host.plugin, 'state.read-params', { ref: this.ref });
-    if (this.#disposed || !params?.definition) return;
+    return this.#disposed || n !== this.#reads || !params?.definition ? undefined : params;
+  }
+
+  async #load(first: boolean) {
+    const params = await this.#read();
+    if (!params) return;
     const now = params.values;
     if (first || !this.form.value) {
       this.#definition = params.definition;
@@ -165,8 +173,8 @@ export class CellDraft {
 
   /** Reset: the cell's values back in the form. */
   async reset() {
-    const params = await read<StateParams>(this.host.plugin, 'state.read-params', { ref: this.ref });
-    if (this.#disposed || !params || !this.form.value) return;
+    const params = await this.#read();
+    if (!params || !this.form.value) return;
     this.#base.set(params.values);
     this.form.value.load(params.values as never);
     this.stale.set(false);
@@ -234,6 +242,14 @@ export class StateTreePageModel {
   /** What is being added, when the person chose an action or a transformer from a menu. */
   readonly adding = new State<ApplyDraft | undefined>(undefined);
   readonly #draft = new State<CellDraft | undefined>(undefined);
+  /** The drafts kept, by cell: the picked one's, and those left with edits. */
+  readonly #drafts = new Map<string, CellDraft>();
+  readonly #draftOffs = new Map<CellDraft, () => void>();
+  readonly #edited = new State<ReadonlySet<string>>(new Set());
+  /** The cells with edits not updated (a draft left when another was picked): their rows say so. */
+  readonly edited: ReadonlyState<ReadonlySet<string>>;
+  /** What is being added, kept by parent and item until Apply or Cancel (a pick elsewhere leaves it, not drops it). */
+  readonly #adds = new Map<string, ApplyDraft>();
   readonly #offs: (() => void)[] = [];
 
   constructor(readonly host: StateTreeHost) {
@@ -272,21 +288,62 @@ export class StateTreePageModel {
       );
     });
     this.draft = this.#draft.asReadonly;
-    // the picked cell's draft follows the pick; a picked cell that goes is unpicked
+    this.edited = this.#edited.asReadonly;
+    // the picked cell's draft follows the pick; a picked cell that goes is unpicked, and the drafts of cells that go
     this.#offs.push(
       this.picked.listen((ref) => this.#makeDraft(ref)),
       this.nodes.listen(() => {
         const p = this.picked.value;
         if (p && !model.get(p)) this.picked.set(undefined);
-        const a = this.adding.value;
-        if (a && a.parent !== RootRef && !model.get(a.parent)) this.cancelAdding();
+        for (const [ref, d] of this.#drafts) if (!model.get(ref)) this.#drop(ref, d);
+        for (const [key, a] of this.#adds) if (a.parent !== RootRef && !model.get(a.parent)) this.#dropAdd(key, a);
+        this.#markEdited();
       }),
     );
   }
 
+  /**
+   * The picked cell's draft: the one kept for it, else a new one. The draft left keeps its edits until its cell goes or
+   * the person resets it (its row says it is edited); an unedited one goes.
+   */
   #makeDraft(ref: string | undefined) {
-    this.#draft.value?.dispose();
-    this.#draft.set(ref ? new CellDraft(this.host, ref, this.node(ref)) : undefined);
+    const left = this.#draft.value;
+    if (left && left.ref !== ref && !left.dirty.value.length) this.#drop(left.ref, left);
+    let next = ref ? this.#drafts.get(ref) : undefined;
+    if (ref && !next) {
+      next = new CellDraft(this.host, ref, this.node(ref));
+      this.#drafts.set(ref, next);
+      // a reset (or an Update) of a draft not picked: it goes
+      const off = next.dirty.listen((d) => {
+        if (!d.length && this.#draft.value !== next) this.#drop(ref, next!);
+        this.#markEdited();
+      });
+      this.#draftOffs.set(next, off);
+    }
+    this.#draft.set(next);
+    this.#markEdited();
+  }
+
+  #drop(ref: string, d: CellDraft) {
+    if (this.#drafts.get(ref) !== d) return;
+    this.#drafts.delete(ref);
+    this.#draftOffs.get(d)?.();
+    this.#draftOffs.delete(d);
+    d.dispose();
+    if (this.#draft.value === d) this.#draft.set(undefined);
+  }
+
+  #markEdited() {
+    const refs = new Set<string>();
+    for (const [ref, d] of this.#drafts) if (d.dirty.value.length) refs.add(ref);
+    const now = this.#edited.value;
+    if (refs.size !== now.size || [...refs].some((r) => !now.has(r))) this.#edited.set(refs);
+  }
+
+  #dropAdd(key: string, a: ApplyDraft) {
+    this.#adds.delete(key);
+    a.dispose();
+    if (this.adding.value === a) this.adding.set(undefined);
   }
 
   /** A cell's node, following the engine. */
@@ -304,12 +361,13 @@ export class StateTreePageModel {
     for (let p = model.get(ref)?.parent; p; p = model.get(p)?.parent) {
       if (model.get(p)?.collapsed) await this.setOpen(p, true);
     }
-    this.cancelAdding();
+    this.adding.set(undefined);
     this.picked.set(ref);
   }
 
+  /** Picks a cell: the column shows it; what was being added is kept (its "…" choice again resumes it). */
   pick(ref: string | undefined) {
-    if (ref !== undefined) this.cancelAdding();
+    if (ref !== undefined) this.adding.set(undefined);
     this.picked.set(ref);
   }
 
@@ -336,13 +394,22 @@ export class StateTreePageModel {
 
   /** Starts adding under a cell (or `root`): the column shows its form. */
   startAdding(parent: string, kind: 'action' | 'transformer', item: StateApplicable) {
-    this.adding.value?.dispose();
-    this.adding.set(new ApplyDraft(this.host, parent, kind, item));
+    const key = `${parent}|${kind}|${item.id}`;
+    let a = this.#adds.get(key);
+    if (!a) {
+      a = new ApplyDraft(this.host, parent, kind, item);
+      this.#adds.set(key, a);
+    }
+    this.adding.set(a);
   }
 
+  /** Cancel: the form shown goes, its values with it. */
   cancelAdding() {
-    this.adding.value?.dispose();
-    this.adding.set(undefined);
+    const a = this.adding.value;
+    if (!a) return;
+    const key = [...this.#adds].find(([, x]) => x === a)?.[0];
+    if (key) this.#dropAdd(key, a);
+    else this.adding.set(undefined);
   }
 
   /** Apply what is being added; on success the form closes and the new cell (if one) is picked. */
@@ -405,8 +472,8 @@ export class StateTreePageModel {
 
   dispose() {
     for (const off of this.#offs) off();
-    this.#draft.value?.dispose();
-    this.adding.value?.dispose();
+    for (const [ref, d] of [...this.#drafts]) this.#drop(ref, d);
+    for (const [key, a] of [...this.#adds]) this.#dropAdd(key, a);
   }
 }
 

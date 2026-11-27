@@ -332,6 +332,19 @@ export async function createStructViewer(
             ? panes.show(id)
             : shell.show(id, { ...(section ? { section } : {}), ...(context ? { subject: context } : {}) }),
         scenePicked: () => scenePickedCell(viewer),
+        async resolveNode(what) {
+          // the state commands' one rule (plugin › Tools › State tree): a ref, or a selector that matches one node
+          const r = await run('state.get', { ref: what });
+          if (!r.ok)
+            throw codedError(
+              r.detail?.code ?? 'struct.state.not-found',
+              r.message,
+              undefined,
+              undefined,
+              r.detail?.data,
+            );
+          return (r.value as { ref: string }).ref;
+        },
         close: (id) => (panes.isPane(id) ? panes.close(id) : shell.close(id)),
         isPane: (id) => panes.isPane(id),
         popOut: (id) => keeper.popOut(id),

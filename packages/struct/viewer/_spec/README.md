@@ -951,7 +951,8 @@ Node.
 ## State tree
 
 The plugin's cells for experts (F-TREE-1), a page (`core.page.state-tree`, a chunk loaded at its first open). Opened by
-`view.state-tree { node? }` (the command menu's State tree; Scene's "Open where it lives", `view.open` with
+`view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands do: not found and
+ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
 `context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
 mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
 folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
@@ -975,10 +976,12 @@ run as the person's.
   tags, flags). **Parameters are a draft** (`CellDraft`, `state.read-params`): edits stay in the form; **Update** runs
   one `state.update` with the changed top-level params (one step); Reset loads the cell's values. A change of the cell
   from elsewhere (an undo, a command) loads into an unedited form; an edited one keeps the edit and says the cell
-  changed elsewhere; while the focus is in the form a load waits until it leaves (EC-42). A refused Update keeps the
-  draft, the reason in the status line (the plugin keeps the cell's values). A failed cell's Update is greyed with why.
-  The form is `@molstar/ui`'s `ParamsForm` with an editor registry (`ParamsEditors`; a representation's choices by
-  provider, as Scene's inspector).
+  changed elsewhere; while the focus is in the form a load waits until it leaves (EC-42). A draft left with edits is
+  kept until its cell goes or it is reset, its row marked edited, and picked again it resumes (an unedited one goes);
+  what is being added is kept the same way until Apply or Cancel (a pick leaves it; the same choice resumes it); the
+  latest read wins. Why: an edit is never dropped silently. A refused Update keeps the draft, the reason in the status
+  line (the plugin keeps the cell's values). A failed cell's Update is greyed with why. The form is `@molstar/ui`'s
+  `ParamsForm` with an editor registry (`ParamsEditors`; a representation's choices by provider, as Scene's inspector).
 - **Narrow** (below `viewerSpec.stateTree.splitBelowPx`, 560 px of the page's own width): the column is a sheet over the
   lower part of the tree, shown while a cell is picked or something is being added, with Close (unpicks). Why: the tree
   cut to a strip beside a 240 px column is unreadable.
