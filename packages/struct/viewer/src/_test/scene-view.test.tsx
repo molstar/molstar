@@ -17,7 +17,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { whereItLives } from '../views/scene/scene-view.js';
 import { crowdedCif, defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
-import { entitiesCif } from '@molstar/struct-plugin/testing';
+import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, a test per row: F-SCENE-1…6 (the tree, eyes,
 // lazy rows, search, the inspector, the picked row), F-LOOK-1 (Component options), F-REPR-1…3 (the quick section),
@@ -183,20 +183,87 @@ describe('Scene', () => {
     expect(header.textContent).not.toContain('Opacity');
   });
 
-  it("the Color row's help: the chosen theme's description and legend; Uniform has no legend", async () => {
+  it('the quick section: Type, the color swatches, Opacity; no theme help, legend or canvas toggle', async () => {
     await open();
     const repr = nodeOf('representation');
     await pick(repr.id);
-    const theme = () => inspector().querySelector<HTMLElement>('[data-struct-theme-help]');
-    const chain = inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Chain Id"]')!;
-    await click(chain);
+    await click(inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Element Symbol"]')!);
     await settle();
-    expect(theme()?.getAttribute('data-struct-theme-help')).toBe('chain-id');
-    expect(theme()?.querySelector('p')?.textContent).toMatch(/chain/i);
-    expect(theme()?.querySelector('[role=group] button')?.textContent).toBe('Chain Id');
+    const swatches = inspector().querySelector<HTMLElement>('[role="radio"][aria-label="Element Symbol"]')!;
+    const quick = swatches.closest('.msui-block') as HTMLElement;
+    expect(quick.querySelector('[data-struct-theme-help], [role=group][aria-label="Legend"]')).toBeNull();
+    expect(quick.textContent).not.toMatch(/on canvas/);
+    expect(inspector().querySelector('[data-struct-theme-help]')).toBeNull();
+    expect(inspector().textContent).toContain('Opacity');
+  });
+
+  it("the full form's Color theme help: the theme's description, its legend over what is drawn, Hide on canvas", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    await click(inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Element Symbol"]')!);
+    await settle();
+    // the label's own text (the row's label holds it and the ?)
+    const label = [...inspector().querySelectorAll<HTMLElement>('span[data-tip-overflow]')].find(
+      (e) => e.textContent === 'Color theme',
+    )!;
+    expect(label.hasAttribute('data-help')).toBe(true);
+    await click(label);
+    // the inspector's only legend: the help's (the quick section has none)
+    const field = inspector();
+    const legend = field.querySelector<HTMLElement>('[role=group][aria-label="Legend"]')!;
+    // the cartoon's elements (1CBS's polymer), never the periodic table
+    expect([...legend.querySelectorAll('span')].map((e) => e.textContent).filter((t) => t)).toEqual([
+      'C',
+      'N',
+      'O',
+      'S',
+    ]);
+    expect(field.textContent).toMatch(/element/i);
+    const toggle = field.querySelector<HTMLButtonElement>('[data-struct-legend-toggle] button')!;
+    expect(toggle.textContent).toBe('Hide on canvas');
+    await click(toggle);
+    expect(ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });
+    expect(toggle.textContent).toBe('Show on canvas');
+    await click(toggle);
+    expect(plugin.models.lookMenu.hiddenLegends.value.has(repr.id)).toBe(false);
+    // Uniform: its description, no legend and no toggle
     await click(inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!);
     await settle();
-    expect(theme()?.querySelector('[role=group]')).toBeFalsy();
+    expect(field.querySelector('[role=group][aria-label="Legend"]')).toBeNull();
+    expect(field.querySelector('[data-struct-legend-toggle]')).toBeNull();
+  });
+
+  it("the Color theme help follows the data with it open: the component edited, the legend's entries with it", async () => {
+    await open(false);
+    const r = await plugin.api.data.loadData({ data: hemeCif(), format: 'mmcif' }, { origin: 'host' });
+    expect(r.ok).toBe(true);
+    await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    await plugin.commands.run('representation.color-by', { target: 'polymer', theme: 'element-symbol' });
+    await settle();
+    const legend = plugin.models.lookMenu.legends.value.find((l) => l.theme === 'element-symbol')!;
+    const repr = legend.representations[0];
+    await pick(repr);
+    const label = [...inspector().querySelectorAll<HTMLElement>('span[data-tip-overflow]')].find(
+      (e) => e.textContent === 'Color theme',
+    )!;
+    await click(label);
+    const entries = () =>
+      [...inspector().querySelectorAll('[role=group][aria-label="Legend"] span')]
+        .map((e) => e.textContent)
+        .filter((t) => t);
+    expect(entries()).toEqual(['C', 'N', 'O', 'S']);
+    // the polymer takes in the heme: its iron is drawn by this representation now, the open help says so
+    const component = plugin.models.scene.get(repr)!.parent!;
+    await plugin.commands.run('selection.set', { target: 'ligand' });
+    const modified = await plugin.commands.run('component.modify', {
+      ref: component,
+      by: 'union',
+      target: 'selection',
+    });
+    expect(modified.ok).toBe(true);
+    await settle();
+    expect(entries()).toEqual(['C', 'N', 'O', 'S', 'FE']);
   });
 
   it('L1: a theme from the swatches shows in the full form at once: one state, the focus on the swatch', async () => {
@@ -291,6 +358,32 @@ describe('Scene', () => {
     await settle();
     expect(ran.at(-1)).toMatchObject({ id: 'component.rename', args: { ref: comp.id, label: 'Protein' } });
     expect(row('Protein')).toBeDefined();
+  });
+
+  it('the "…" of a representation: Show legend, checked; off and on again, the corner shown too', async () => {
+    await open();
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    await settle();
+    const repr = nodeOf('representation');
+    const label = plugin.models.scene.get(repr.id)!.label;
+    const legend = async () => {
+      await click(button(rowOfNode(repr.id), `More for ${label}`));
+      return m!.el.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
+    };
+    const item = await legend();
+    expect(item.textContent).toContain('Show legend');
+    expect(item.getAttribute('aria-checked')).toBe('true');
+    await click(item);
+    expect(ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });
+    expect((await legend()).getAttribute('aria-checked')).toBe('false');
+    // every legend hidden by the person: showing this one shows the corner too
+    key(m!.el, 'Escape');
+    await plugin.commands.run('view.legends', { show: false });
+    await click(await legend());
+    await settle();
+    expect(ran.slice(-2).map((r) => r.id)).toEqual(['representation.set-legend', 'view.legends']);
+    expect(plugin.models.settings.group('layout').value).toMatchObject({ legends: true });
+    expect(plugin.models.lookMenu.hiddenLegends.value.has(repr.id)).toBe(false);
   });
 
   it("F-SCENE-4: Search takes the toolbar's place; typing lists the matches; none says so", async () => {

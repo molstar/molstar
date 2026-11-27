@@ -30,6 +30,11 @@ export interface ContextMenuItem {
    * every item of the choice.
    */
   checked?: boolean;
+  /**
+   * An on-off row (`menuitemcheckbox`): `checked` its state, a check at the row's end when on, not the accent (a choice's
+   * mark); not focused first as a choice's chosen row is.
+   */
+  toggle?: boolean;
   run(): void;
   /** It starts a group of its own: a separator above it (a menu's "Show all" and "Hide all" after its choices). */
   separated?: boolean;
@@ -192,6 +197,9 @@ function openMenu(
     const icons = list.some((i) => i.icon || i.picture);
     const title = depth === 0 ? options.title : undefined;
     const checks = list.some((i) => i.checked !== undefined);
+    // a choice's rows keep the check's slot on every row (the labels hold their column); an on-off row's slot is its
+    // own: a menu with one toggle gives the other rows no empty column
+    const radios = list.some((i) => i.checked !== undefined && !i.toggle);
     const rowOf = new Map<Element, ContextMenuItem>();
     const choose = (item: ContextMenuItem, row: HTMLElement, fromKeys: boolean) => {
       if (item.disabled) return;
@@ -255,7 +263,7 @@ function openMenu(
           row = (
             <button
               type="button"
-              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+              role={item.checked === undefined ? 'menuitem' : item.toggle ? 'menuitemcheckbox' : 'menuitemradio'}
               aria-checked={item.checked === undefined ? undefined : String(item.checked)}
               aria-haspopup={item.items?.length ? 'menu' : undefined}
               aria-expanded={item.items?.length ? 'false' : undefined}
@@ -290,7 +298,7 @@ function openMenu(
                 <span class={classes.check} data-submenu-arrow="">
                   <Icon name="chevron-right" />
                 </span>
-              ) : checks ? (
+              ) : checks && (radios || item.checked !== undefined) ? (
                 <span class={classes.check}>{item.checked ? <Icon name="check" /> : null}</span>
               ) : (
                 <span />
@@ -397,7 +405,10 @@ function openMenu(
   const y = at.y + h > window.innerHeight - 4 ? Math.max(4, (at.bottom ?? at.y) - h) : at.y;
   menu.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   // The chosen one of a choice first, else the first usable.
-  (menu.querySelector<HTMLElement>('[aria-checked="true"]:not([aria-disabled="true"])') ?? firstRow(menu))?.focus({
+  (
+    menu.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]:not([aria-disabled="true"])') ??
+    firstRow(menu)
+  )?.focus({
     preventScroll: true,
   });
   return close;

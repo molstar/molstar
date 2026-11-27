@@ -7,12 +7,17 @@
  */
 
 // A theme's help where a theme is chosen (viewer › Looks › Theme help, v5's color theme help): its description, then
-// its legend (ui's Legend, folding to its title, the fold kept per theme: the canvas corner's too), then "Show on
-// canvas" (or "Hide on canvas"): `view.legends`, the corner's own toggle.
+// its legend over what is drawn (the plugin's one source), then "Show on canvas" (or "Hide on canvas"). In Color by's
+// form: ui's Legend, folding to its title (the fold kept per theme: the canvas corner's too), the toggle `view.legends`.
+// In a representation's full form: under its Color theme row (ui's param help, `representationThemeHelp`), the toggle
+// that representation's legend (`representation.set-legend`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Legend, type LegendItem, type LegendRamp } from '@molstar/ui/components/legend/legend';
+import type { HostHelp, ParamHelp } from '@molstar/ui/components/params/help';
+import type { Legend as MolLegend } from '@molstar/core/util/legend';
+import type { Legend as ThemeLegend } from '@molstar/struct-plugin/features/look/themes';
 import { Show } from '@molstar/ui/dom';
 import type { Ref, StructPlugin } from '@molstar/struct-plugin';
 import { legendView } from './looks-model.js';
@@ -29,16 +34,21 @@ export interface ThemeHelpView {
   readonly legend?: { items: LegendItem[]; ramps: LegendRamp[] };
 }
 
-/** The help of a theme on a structure, with its params; none for an unknown theme or no structure. */
+/**
+ * The help of a theme on a structure, with its params; none for an unknown theme or no structure. Its legend is the
+ * plugin's one source (`ThemeInfo.legend`, plugin › Themes › Legends): over what `drawn` draws (a representation), else
+ * the structure; never the theme's whole table.
+ */
 export function themeHelp(
   plugin: LooksPlugin,
   theme: string | undefined,
   structure: Ref | undefined,
   params?: object,
+  drawn?: readonly Ref[],
 ): ThemeHelpView | undefined {
   const info = theme ? plugin.models.themes?.catalog.value.find((t) => t.name === theme) : undefined;
   if (!info || structure === undefined) return undefined;
-  const target = { structures: [structure] };
+  const target = { structures: [structure], ...(drawn ? { drawn } : {}) };
   const description = info.description(target, params);
   // one color has no legend worth showing (the corner's rule too)
   const legend = info.name === 'uniform' ? undefined : info.legend(target, params);
@@ -95,4 +105,69 @@ export function ThemeHelp(props: {
       )}
     </Show>
   );
+}
+
+/** The plugin's legend as a Mol* one (ui's param help draws that): a table's entries, a gradient's colors and ends. */
+function molLegend(l: ThemeLegend): MolLegend {
+  if (l.kind === 'categorical') return { kind: 'table-legend', table: l.items.map((i) => [i.label, i.color as never]) };
+  return {
+    kind: 'scale-legend',
+    minLabel: l.items[0]?.label ?? '',
+    maxLabel: l.items.at(-1)?.label ?? '',
+    colors: l.items.map((i) => i.color as never),
+  };
+}
+
+type Run = (id: string, args?: object) => Promise<unknown>;
+
+/**
+ * A representation's legend shown or hidden on the canvas (`representation.set-legend`); shown while the person hid
+ * every legend (`view.legends`), the corner shown too: what the press asks to see.
+ */
+export async function showRepresentationLegend(plugin: LooksPlugin, run: Run, ref: Ref, show: boolean): Promise<void> {
+  await run('representation.set-legend', { ref, show });
+  if (show && plugin.commands.get('view.legends') && !legendsShown(plugin).value)
+    await run('view.legends', { show: true });
+}
+
+/** Whether a representation's legend shows on the canvas: every legend shown, and its own not hidden. */
+export function representationLegendShown(plugin: LooksPlugin, ref: Ref): ReadonlyState<boolean> {
+  const hidden = plugin.models.lookMenu?.hiddenLegends;
+  return derive([legendsShown(plugin), ...(hidden ? [hidden] : [])], (all, h) => all && !h?.has(ref));
+}
+
+/**
+ * A representation's Color theme help in its full form (ui's param help, under the Color theme row): for the chosen
+ * theme, its description, its legend over what the representation draws, and "Show on canvas" or "Hide on canvas"
+ * (that representation's legend). None for a theme with neither (uniform has no legend). Read again when the value
+ * changes and after each change of the engine's data (`lookMenu.legends` follows it: a component edited, a structure
+ * replaced), its structure looked up each time.
+ */
+export function representationThemeHelp(plugin: LooksPlugin, ref: Ref, run: Run): HostHelp {
+  const shown = representationLegendShown(plugin, ref);
+  const canToggle = plugin.commands.get('representation.set-legend') !== undefined;
+  // one toggle for the row's life: the help's equality keeps it
+  const more = () => (
+    <div data-struct-legend-toggle="">
+      <Button variant="ghost" size="xs" onClick={() => void showRepresentationLegend(plugin, run, ref, !shown.value)}>
+        {derive(shown, (s) => (s ? 'Hide on canvas' : 'Show on canvas'))}
+      </Button>
+    </div>
+  );
+  const data = plugin.models.lookMenu?.legends;
+  const help = (value: { name?: string; params?: object } | undefined): ParamHelp | undefined => {
+    const info = value?.name ? plugin.models.themes?.catalog.value.find((t) => t.name === value.name) : undefined;
+    const structure = plugin.models.scene.structureOf(ref);
+    if (!info || structure === undefined) return undefined;
+    const target = { structures: [structure], drawn: [ref] };
+    const description = info.description(target, value?.params);
+    const legend = info.name === 'uniform' ? undefined : info.legend(target, value?.params);
+    const has = legend && legend.items.length > 0;
+    if (!description && !has) return undefined;
+    return {
+      ...(description ? { description } : {}),
+      ...(has ? { legend: molLegend(legend), ...(canToggle ? { more } : {}) } : {}),
+    };
+  };
+  return (value) => (data ? derive([value, data], (v) => help(v)) : derive(value, help));
 }

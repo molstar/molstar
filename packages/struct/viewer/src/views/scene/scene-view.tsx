@@ -38,7 +38,7 @@ import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
 import { particleFrameRowContent } from '../particles/particle-frames.js';
-import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
+import { representationThemeHelp } from '../looks/theme-help.js';
 import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
 import { ParticleSection } from '../particles/particle-section.js';
 import { ParticleTypeIcons } from '../particles/particle-words.js';
@@ -409,16 +409,9 @@ function NodeView(props: {
     volumeRepr ? t : byParent(n.kind) && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
   );
   const themes = derive(i.swatches, (s) => [s]);
-  // the chosen theme's help under the Color row (v5's theme help): its description and legend, with its params
-  const themeParams = i.form
-    ? derive(
-        i.form.values,
-        (v) => ((v as Record<string, unknown>).colorTheme as { params?: object } | undefined)?.params,
-      )
-    : undefined;
-  const help = derive([i.theme, themeParams ?? i.theme], (t, p) =>
-    themeHelp(ctx.plugin, t, scene.structureOf(n0.id), typeof p === 'object' ? p : undefined),
-  );
+  // the chosen theme's help under the full form's Color theme row (v5's theme help, viewer › Looks › Theme help): its
+  // description, its legend over what this representation draws, its Show on canvas; the quick section has none
+  const colorHelp = n0.kind === 'representation' ? representationThemeHelp(ctx.plugin, n0.id, props.run) : undefined;
   const sectionCtx: ShellViewContext = Object.assign(Object.create(ctx) as ShellViewContext, { subject: node });
   const header = (
     <ViewRow
@@ -475,7 +468,6 @@ function NodeView(props: {
                 // the Uniform tile painted with its color; picked, a press opens its picker (ui's Swatches `color`)
                 color={{ value: i.uniform, onChange: (c) => i.setUniform(c) }}
               />
-              <ThemeHelp plugin={ctx.plugin} help={help} />
             </div>
           ) : (
             <span />
@@ -498,6 +490,7 @@ function NodeView(props: {
         const name = (i.form!.values.value[path] as { name?: string } | undefined)?.name;
         return param.type === 'mapped' && kind && name ? { provider: `${kind}:${name}` } : undefined;
       }}
+      help={(path) => (path === 'colorTheme' ? colorHelp : undefined)}
     />
   ) : null;
   // a press in the quick section or the full form is a gesture until its release (a slider's drag: one undo step)

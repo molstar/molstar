@@ -196,6 +196,28 @@ describe('openMenuBeside', () => {
     close();
   });
 
+  it('an on-off row: a checkbox row with its state and check; the first row focused, not the checked one', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const run = vi.fn();
+    const close = openMenuBeside(root, button({ left: 900, top: 100, width: 32, height: 32 }), [
+      { id: 'select', label: 'Select', run: vi.fn() },
+      { id: 'legend', label: 'Show legend', checked: true, toggle: true, run },
+    ]);
+    const box = root.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect(box.querySelector('svg, [data-icon]')).not.toBeNull();
+    expect(root.querySelector('[role="menuitemradio"]')).toBeNull();
+    expect(document.activeElement?.textContent).toContain('Select');
+    // the check's slot is the toggle's own: the other row keeps no empty column
+    const plain = root.querySelector<HTMLElement>('[role="menuitem"]')!;
+    expect(plain.lastElementChild?.className ?? '').not.toContain('check');
+    expect(box.lastElementChild?.className).toContain('check');
+    box.click();
+    expect(run).toHaveBeenCalledOnce();
+    close();
+  });
+
   it('opens to the left of the button, its top at the button’s; low on the window, its bottom at the button’s', () => {
     const root = document.createElement('div');
     document.body.append(root);

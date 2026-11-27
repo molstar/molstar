@@ -229,6 +229,29 @@ describe('the scene tree', () => {
     expect(m.rows.value).toEqual([]);
   });
 
+  it("a representation's Show legend: an on-off row; a press runs representation.set-legend, no step", async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    await tick();
+    const repr = m.rows.value.find((r) => r.kind === 'representation')!;
+    const item = () => m.menu(repr).find((i) => i.id === 'legend')!;
+    expect(item()).toMatchObject({ label: 'Show legend', checked: true, toggle: true });
+    const legends = () => plugin.models.lookMenu.legends.value.map((l) => l.theme);
+    expect(legends()).toContain('element-symbol');
+    const steps = plugin.models.history.steps.value.length;
+    item().run();
+    await tick();
+    expect(ran.at(-1)).toEqual({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });
+    expect(item().checked).toBe(false);
+    expect(plugin.models.lookMenu.legends.value.some((l) => l.representations.includes(repr.id!))).toBe(false);
+    item().run();
+    await tick();
+    expect(item().checked).toBe(true);
+    expect(ran.at(-1)).toEqual({ id: 'representation.set-legend', args: { ref: repr.id, show: true } });
+    expect(plugin.models.history.steps.value.length).toBe(steps);
+  });
+
   it('EC-32: same names are told apart ("1CBS", "1CBS (2)"), never stored', async () => {
     const m = make();
     await load1cbs(plugin);

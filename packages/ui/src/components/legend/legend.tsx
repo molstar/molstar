@@ -8,6 +8,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { For, type MaybeReactive, Show } from '../../dom/index.js';
+import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/legend.module.css.js';
 
 /** One entry of a legend: what a color means. */
@@ -36,7 +37,8 @@ export interface LegendProps {
   ramps?: MaybeReactive<readonly LegendRamp[]>;
   /**
    * Folded to its title (the title is a button that folds and unfolds it, `aria-expanded`). A host that keeps the fold
-   * (per theme, across a rebuild) passes its own state; else the legend keeps one. Only a titled legend folds.
+   * (per theme, across a rebuild) passes its own state; else the legend keeps one. Only a titled legend folds; its
+   * title's chevron says which (right folded, down open), so a folded legend never reads as an empty one.
    */
   folded?: State<boolean>;
   class?: string;
@@ -76,7 +78,11 @@ export function Legend(props: LegendProps) {
             aria-expanded={derive(open, (o) => String(o))}
             onClick={() => folded.set(!folded.value)}
           >
-            {title}
+            <span class={classes.titleText} data-tip-overflow="">
+              {title}
+            </span>
+            {/* the fold's mark: a folded legend reads as one, not as an empty card */}
+            <Icon name="chevron-right" class={classes.fold} />
           </button>
         )}
       </Show>

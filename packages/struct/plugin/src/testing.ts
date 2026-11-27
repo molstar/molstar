@@ -25,7 +25,7 @@ import type { StructPluginSpec } from './spec.js';
 import { MinimalStructPluginSpec } from './spec-minimal.js';
 
 export { manualClock, type ManualClock };
-export { entitiesCif } from './testing-cifs.js';
+export { entitiesCif, hemeCif } from './testing-cifs.js';
 
 /** The repository's fixtures (`data/examples`). */
 const FixtureDir = new URL('../../../../data/examples/', import.meta.url);

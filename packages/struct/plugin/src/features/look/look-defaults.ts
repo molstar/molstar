@@ -103,6 +103,8 @@ export class LookLevel implements CheckpointLevel {
 
 /** The look's keys a representation overrides (F-LOOK-2): its own value differs from the default. */
 export function lookOverrides(engine: PluginContext, representation: Ref): readonly LookKey[] {
+  // a node read as its cell goes (a component rebuilt): no cell, no overrides (a view's derive reads it then)
+  if (!engine.state.data.cells.has(representation)) return [];
   const params = cellOf(engine, representation).transform.params as { type: { name: string; params: object } };
   const keys = StructureComponentManager.reprOptionOverrides(
     params.type.name,
