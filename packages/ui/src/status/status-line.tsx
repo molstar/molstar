@@ -73,11 +73,6 @@ export interface StatusLineProps {
    */
   scope?: { readonly id?: string; readonly rest?: boolean };
   labels?: Partial<StatusLabels>;
-  /**
-   * Whether a task's parts show in its pill (default true). False: the pill is the root's label and its progress in
-   * words only; the parts are the tasks list's (an app whose parts are the engine's own steps, not a person's words).
-   */
-  parts?: boolean;
   class?: string;
 }
 
@@ -129,7 +124,7 @@ export function StatusLine(props: StatusLineProps) {
           />
         )}
       </Show>
-      {home ? <TaskPills status={status} labels={labels} parts={props.parts !== false} /> : null}
+      {home ? <TaskPills status={status} labels={labels} /> : null}
       {props.after}
     </div>
   );
@@ -276,16 +271,12 @@ export function StatusPill(props: StatusPillProps) {
  * The status line's tasks, a pill each following its task by id: a task's record is replaced on every progress event,
  * and a pill made anew would restart its spinner and replace its Cancel under a press (status §2).
  */
-export function TaskPills(props: { status: StatusModel; labels?: Partial<StatusLabels>; parts?: boolean }) {
+export function TaskPills(props: { status: StatusModel; labels?: Partial<StatusLabels> }) {
   const { status } = props;
   return (
     <For each={status.taskIds}>
       {(id) => (
-        <TaskPill
-          task={status.task(id)}
-          {...(props.parts === false ? {} : { parts: status.parts(id), part: (p: string) => status.task(p) })}
-          labels={props.labels}
-        />
+        <TaskPill task={status.task(id)} parts={status.parts(id)} part={(p) => status.task(p)} labels={props.labels} />
       )}
     </For>
   );

@@ -203,11 +203,7 @@ export function StructStage(props: StructStageProps) {
       top={props.top()}
       canvas={<div data-struct-canvas="" ref={props.canvasRef} />}
       lead={lead}
-      status={column(
-        at('bottom-left'),
-        <StatusLine status={viewer.status} parts={false} onOpenLog={() => props.openLog()} />,
-        false,
-      )}
+      status={column(at('bottom-left'), <StatusLine status={viewer.status} onOpenLog={() => props.openLog()} />, false)}
       corner={column(
         at('bottom-right'),
         <Show when={loaded}>{() => <StageToolbar groups={props.toolbar} stage={stage} />}</Show>,

@@ -212,7 +212,7 @@ describe('the engine’s own names are never shown', () => {
     expect(d.b.status.tasks.value.find((t) => t.id.startsWith('run:'))).toMatchObject({ detail: '1.2 of 3.4 MB' });
     const host = document.createElement('div');
     document.body.append(host);
-    render(() => <StatusLine status={d.b.status} parts={false} />, host);
+    render(() => <StatusLine status={d.b.status} />, host);
     flush();
     expect(host.textContent).toContain('1.2 of 3.4 MB');
     expect(host.textContent).not.toContain('Update Tree');

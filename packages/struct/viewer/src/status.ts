@@ -238,6 +238,8 @@ export function statusBridge(
       shown.push({
         id: t.id,
         label,
+        // an engine step is the list's, never a part in the pill: the root's words say it
+        ...(t.id.startsWith('engine:') && t.parent !== undefined && byId.has(t.parent) ? { listOnly: true } : {}),
         ...(t.parent !== undefined && byId.has(t.parent) ? { parent: t.parent } : {}),
         ...(lead
           ? lead.progress !== undefined
