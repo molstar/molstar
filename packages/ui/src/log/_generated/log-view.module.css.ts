@@ -9,6 +9,7 @@
 import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
+  'count': 'msui-log-log-view-count',
   'entries': 'msui-log-log-view-entries',
   'filters': 'msui-log-log-view-filters',
   'kind': 'msui-log-log-view-kind',
@@ -29,17 +30,19 @@ defineStyles('log/log-view.module.css', `@layer msui.components {
 }
 
 .msui-log-log-view-filters {
+  flex-wrap: wrap;
   flex: none;
 }
 
 .msui-log-log-view-kinds {
+  flex-wrap: wrap;
   flex: none;
   display: flex;
 }
 
 .msui-log-log-view-search {
-  flex: auto;
-  min-width: 0;
+  flex: 8rem;
+  min-width: 8rem;
 }
 
 .msui-log-log-view-entries {
@@ -67,6 +70,13 @@ defineStyles('log/log-view.module.css', `@layer msui.components {
 
 .msui-log-log-view-kind {
   color: var(--msui-text-subtle);
+}
+
+.msui-log-log-view-count {
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  font-variant-numeric: tabular-nums;
+  flex: none;
 }
 }
 `);

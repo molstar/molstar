@@ -1,0 +1,220 @@
+/** @vitest-environment jsdom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { flush } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { StructViewer } from '../index.js';
+import { loadHistoryPanels } from '../views/history/history-tab.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+// History in jsdom (viewer › History and Log): the steps over `plugin.models.history`, every control a command.
+
+let plugin: StructPlugin;
+let el: HTMLElement;
+let close: () => Promise<void>;
+let viewer: StructViewer;
+const ran: string[] = [];
+const opened: string[] = [];
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  ({ el, close, viewer } = await mountViewer(plugin));
+  plugin.on('command', (e) => {
+    if (e.id === 'view.open') opened.push((e.args as { view: string }).view);
+    if (e.id.startsWith('history.'))
+      ran.push(`${e.id}${'step' in (e.args as object) ? ` ${(e.args as { step: number }).step}` : ''}`);
+  });
+});
+afterAll(async () => {
+  await close();
+  await plugin.dispose();
+});
+
+/** The rows a virtual list shows, in its order (its rows are placed by their transforms). */
+function shown(selector: string): HTMLElement[] {
+  const offset = (e: Element) => {
+    const row = e.closest<HTMLElement>('[style*="translateY"]');
+    const m = row ? /translateY\((-?[\d.]+)px\)/.exec(row.style.transform) : null;
+    return m ? Number.parseFloat(m[1]) : 0;
+  };
+  return [...el.querySelectorAll<HTMLElement>(selector)]
+    .filter((e) => !e.closest('[hidden]'))
+    .map((e, i) => ({ e, i, y: offset(e) }))
+    .sort((a, b) => a.y - b.y || a.i - b.i)
+    .map((x) => x.e);
+}
+const panel = () => el.querySelector<HTMLElement>('[data-history-panel]')!;
+const rows = () => shown('[data-history-panel] [data-state]');
+const labels = () => rows().map((r) => r.querySelector('[data-tip-part]')?.textContent);
+const states = () => rows().map((r) => r.getAttribute('data-state'));
+const run = (id: string, args: object) =>
+  (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(id, args, {
+    origin: 'person',
+  });
+const button = (root: ParentNode, name: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => b.getAttribute('aria-label') === name || b.getAttribute('data-tip') === name,
+  );
+
+async function quiet() {
+  await plugin.settle();
+  await microtasks();
+  flush();
+}
+
+async function openTab() {
+  await loadHistoryPanels();
+  expect((await plugin.commands.run('view.open', { view: 'core.tab.history' })).ok).toBe(true);
+  await microtasks();
+  await loadHistoryPanels();
+  await quiet();
+}
+
+describe('History (viewer › History and Log)', () => {
+  it('replaces the stand-in; empty: "Nothing has happened yet."', async () => {
+    await openTab();
+    expect(panel()).toBeTruthy();
+    expect(el.textContent).not.toContain('Nothing done yet.');
+    expect(panel().textContent).toContain('Nothing has happened yet.');
+    expect(button(panel(), 'Undo')?.disabled).toBe(true);
+  });
+
+  it('three steps oldest first under Start, the latest current, each with who ran it and its target', async () => {
+    await load1cbs(plugin);
+    // the load is a step of its own, with its runs (the preset) under it
+    await quiet();
+    expect(states()).toEqual(['done', 'current', 'run', 'run']);
+    expect(rows()[1].textContent).toContain('The page');
+    plugin.models.history.clear();
+    await run('representation.color-by', { target: 'all', theme: 'chain-id' });
+    await run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    await run('representation.color-by', { target: 'all', theme: 'secondary-structure' });
+    await quiet();
+    expect(labels()).toEqual(['Start', 'Color by', 'Color by', 'Color by']);
+    expect(states()).toEqual(['done', 'done', 'done', 'current']);
+    // what each changed and who ran it
+    expect(rows()[3].textContent).toContain('all · You · ');
+    expect(button(panel(), 'Undo')?.getAttribute('data-tip')).toContain('Undo ');
+  });
+
+  it('Undo twice through history.undo, the undone steps muted with Redo to; Undo to the first through history.go', async () => {
+    ran.length = 0;
+    button(panel(), 'Undo')!.click();
+    await quiet();
+    button(panel(), 'Undo')!.click();
+    await quiet();
+    expect(states()).toEqual(['done', 'current', 'undone', 'undone']);
+    expect(rows()[3].querySelector('button')?.getAttribute('aria-label')).toMatch(/^Redo to /);
+    expect(button(panel(), 'Redo')?.getAttribute('data-tip')).toMatch(/^Redo /);
+    // Redo to the last, then Undo to the first: one move each, by step
+    const last = plugin.models.history.redoable.value.at(-1)!;
+    rows()[3].querySelector<HTMLButtonElement>('button')!.click();
+    await quiet();
+    expect(states()).toEqual(['done', 'done', 'done', 'current']);
+    const first = plugin.models.history.steps.value.at(-1)!;
+    rows()[1].querySelector<HTMLButtonElement>('button')!.click();
+    await quiet();
+    expect(states()).toEqual(['done', 'current', 'undone', 'undone']);
+    // Start: before every step
+    rows()[0].querySelector<HTMLButtonElement>('button')!.click();
+    await quiet();
+    expect(states()[0]).toBe('current');
+    expect(ran).toEqual([
+      'history.undo',
+      'history.undo',
+      `history.go ${last.id}`,
+      `history.go ${first.id}`,
+      'history.go 0',
+    ]);
+  });
+
+  it('the Log from History’s header: every message with its detail and code, a repeat as one entry with its count', async () => {
+    await openTab();
+    button(panel(), 'Log')!.click();
+    await quiet();
+    await loadHistoryPanels();
+    await quiet();
+    const log = el.querySelector<HTMLElement>('[data-log-panel]')!;
+    expect(log).toBeTruthy();
+    const w = plugin.models.log.write({
+      text: 'Skipped 3 residues',
+      kind: 'warning',
+      source: 'data',
+      code: 'struct.test.skip',
+      detail: 'They have no coordinates.',
+      action: { label: 'Show', command: 'view.open', params: { view: 'core.tab.scene' } },
+    });
+    plugin.models.log.repeat(w.id);
+    plugin.models.log.flush();
+    await quiet();
+    const row = shown('[data-log-panel] [data-kind]').find((r) => r.textContent?.includes('Skipped 3 residues'))!;
+    expect(row.textContent).toContain('They have no coordinates. · struct.test.skip · data');
+    expect(row.textContent).toContain('×2');
+    // the filters: All, the kinds, Messages and a source each, and the text filter
+    for (const name of ['All', 'Info', 'Success', 'Warnings', 'Errors', 'Messages', 'data'])
+      expect(button(log, name), name).toBeTruthy();
+    expect(log.querySelector('input[aria-label="Filter the log"]')).toBeTruthy();
+    expect(opened.at(-1)).toBe('core.card.log');
+    // its action is a command
+    [...row.querySelectorAll('button')].find((b) => b.textContent === 'Show')!.click();
+    await quiet();
+    expect(opened.at(-1)).toBe('core.tab.scene');
+  });
+
+  it('the status line’s failure opens the Log at its problems (Show), the failure logged once', async () => {
+    const before = plugin.models.log.entries.value.length;
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    await quiet();
+    plugin.models.log.flush();
+    const added = plugin.models.log.entries.value.slice(before).filter((e) => e.kind === 'error');
+    expect(added.map((e) => e.code)).toContain('struct.data.load-failed');
+    expect(added.filter((e) => e.code === 'struct.data.load-failed')).toHaveLength(1);
+    plugin.models.log.setFilter({});
+    const show = viewer.status.current.value?.actions?.find((a) => a.label === 'Show');
+    show!.run();
+    await quiet();
+    expect(opened.at(-1)).toBe('core.card.log');
+    expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
+    plugin.models.log.setFilter({});
+  });
+
+  it('a failed command’s entry in the Log has Retry, which runs the command again with its arguments', async () => {
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    plugin.models.log.setFilter({});
+    await plugin.commands.run('view.open', { view: 'core.card.log' });
+    await loadHistoryPanels();
+    await quiet();
+    plugin.models.log.flush();
+    await quiet();
+    const rows = shown('[data-log-panel] [data-kind="error"]');
+    const row = rows.filter((r) => r.textContent?.includes('The load failed')).at(-1)!;
+    const retry = [...row.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!;
+    expect(retry.hidden).toBe(false);
+    const loads: unknown[] = [];
+    const off = plugin.on('command', (e) => {
+      if (e.id === 'data.load-url') loads.push(e.args);
+    });
+    retry.click();
+    await quiet();
+    off();
+    expect(loads).toEqual([{ url: 'fixture:missing.cif' }]);
+  });
+
+  it('History’s header opens the whole Log, after a failure’s Show left it at the problems', async () => {
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    await quiet();
+    viewer.status.current.value!.actions!.find((a) => a.label === 'Show')!.run();
+    await quiet();
+    expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
+    await openTab();
+    button(panel(), 'Log')!.click();
+    await quiet();
+    expect(opened.at(-1)).toBe('core.card.log');
+    expect(plugin.models.log.filter.value).toEqual({});
+  });
+});

@@ -20,6 +20,8 @@ its sections (`history §3`).
   join one entry while it is the latest; another origin's call closes it.
 - **Top-level work is serialized** (one lock): each run has its checkpoint, so a failed one is restored without touching
   another's work. Work that passes its context back (`within`) is part of that step: no lock, no step.
+- **A step's `target`** (`run`'s option, text or a function of the value): what it changed, said beside its label (§4);
+  a run joining a turn's entry adds none. Why: "Color" alone told two steps apart by nothing.
 - A failed run restores its checkpoint and records nothing. **`changed`** (a run's option) says it changes nothing the
   history restores: `false` known before (an upload: no checkpoint either), or a function of the value ("it is already
   so"); no step, and the steps before stay safe.
@@ -80,9 +82,14 @@ its sections (`history §3`).
 ## 4. The view
 
 - `HistoryView` fills its parent (a flex column): a `ViewToolbar` with Undo and Redo (their tooltips: the step and the
-  key, or why not), the step count; the reason Undo is blocked as a muted line when there is something it would undo,
-  but not for `running` (transient: the buttons are greyed; a note on every run flashed and named no control to stop);
-  then the rows.
+  key, or why not), the step count, a Log button at its end when `onOpenLog` is given; the reason Undo is blocked as a
+  muted line when there is something it would undo, but not for `running` (transient: the buttons are greyed; a note on
+  every run flashed and named no control to stop); once checkpoints are off (§3) the large-scene note
+  (`labels.largeScene`: the unsafe steps' warnings mark where Undo stops); then the rows, opened at the position (the
+  current row scrolled into view, again after each move).
+- **The controls run the app's actions** when given (`actions`: `undo`, `redo`, `moveTo(step | undefined)`, an app's
+  commands, so a key, a menu and an agent do what the panel does and the app says each result); else the model's
+  methods, their results to `onResult`.
 - **The keys** (`aria-keyshortcuts` and the tooltips): `keys` in ARIA's syntax when given; else the commands' keys now
   from the app's `commands` manager (after its keymap: a remap or a removal shows); else `HistoryShortcuts` for this
   platform (`KeyPlatform`: ⌘Z / `Meta+Z` on macOS, Ctrl+Z elsewhere; `ariaKeyShortcut`, `formatChord`). Why: the
@@ -95,7 +102,8 @@ its sections (`history §3`).
   keeps its rows that are the same. Why: each run of a long turn publishes its step again; listing every run as rows was
   R² (12.5M rows for 5,000 runs), and rebuilding every step's rows per run was capacity × `runs` objects per run;
   guarded (`_test/history-view.scaling.test.tsx`, heavy lane, mounted). A `VirtualList` of `ViewRow`s: the label, the
-  origin's icon (`originIcons`, by kind), its name and time as the description (labels' `origin` and `description`).
+  origin's icon (`originIcons`, by kind), its target, its origin's name and its time as the description (labels'
+  `origin` and `description`).
 - On a row (shown on hover or focus): "Undo to <step>" before the position, "Redo to <step>" after it (named after their
   step: a list of "Undo to here" told a screen reader nothing), "Undo every step" on Start: all `moveTo`. A move past an
   unsafe step is greyed (`reachable` false: `undoTo` would refuse it). An unsafe step shows a warning icon whose tooltip

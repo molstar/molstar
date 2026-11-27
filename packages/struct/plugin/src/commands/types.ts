@@ -64,9 +64,10 @@ export interface StructRunOptions extends CommandRunOptions {
 
 /**
  * What a command's `run` returns: ui's `CommandResult`, its `data` the caller's typed `value`; `label` names its history
- * step (default: the command's title).
+ * step (default: the command's title), `target` what it changed (default: its `target` argument when that is text;
+ * plugin › History).
  */
-export type StructCommandReturn<R> = CommandResult & { data?: R; label?: string };
+export type StructCommandReturn<R> = CommandResult & { data?: R; label?: string; target?: string };
 
 /** A run's result: `@molstar/ui`'s `RunOutcome`, never thrown; `detail.code` a specific code on a failure that has one. */
 export type StructResult<T = unknown> = RunOutcome<T>;

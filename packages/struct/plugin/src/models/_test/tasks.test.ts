@@ -231,6 +231,36 @@ describe('runTask', () => {
     expect(list()).toEqual([]);
   });
 
+  it('a host task’s parts nest under it by its id; Cancel at a part or at the parent aborts the whole tree', async () => {
+    const tree = () => {
+      let part: Promise<unknown> | undefined;
+      const parent = plugin.runTask('Loading 4HHB', (ctx) => {
+        part = plugin.runTask(
+          'Parsing',
+          (p) => new Promise((_, reject) => p.signal.addEventListener('abort', () => reject(new Error('aborted')))),
+          {
+            parent: ctx.id,
+          },
+        );
+        return new Promise((_, reject) => ctx.signal.addEventListener('abort', () => reject(new Error('aborted'))));
+      });
+      return { parent, part: () => part };
+    };
+    for (const at of ['part', 'parent'] as const) {
+      const t = tree();
+      for (let i = 0; i < 50 && list().length < 2; i++) await Promise.resolve();
+      const [root, part] = list();
+      expect(root).toMatchObject({ label: 'Loading 4HHB', cancellable: true });
+      expect(root.parent).toBeUndefined();
+      expect(part).toMatchObject({ label: 'Parsing', parent: root.id });
+      expect(plugin.models.tasks.children(root.id).map((c) => c.label)).toEqual(['Parsing']);
+      expect(plugin.models.tasks.cancel(at === 'part' ? part.id : root.id)).toBe(true);
+      await expect(t.parent).rejects.toMatchObject({ code: 'struct.task.aborted' });
+      await expect(t.part()).rejects.toMatchObject({ code: 'struct.task.aborted' });
+      expect(list()).toEqual([]);
+    }
+  });
+
   it('a failure rejects with its error and is logged with the task’s label', async () => {
     await expect(
       plugin.runTask('Broken', async () => {

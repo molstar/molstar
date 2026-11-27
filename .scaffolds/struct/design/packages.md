@@ -104,9 +104,9 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | `ViewToolbar` with a growing multi-line field | `Extensions/Command language` | built |
 | status actions and auto-dismiss with its countdown (`StatusModel.post`, `StatusLine`): the toast host | every finished action and failure ([reporting.md](reporting.md)) | built |
 | a checklist row (`ViewRow` `role="checkbox"`) | `Mocks/Sequence` | built |
-| status tasks with parent and children (the tasks view) | reporting; `Mocks/History` | slice-2 (HIST-LOG) |
-| `LogEntry` `code`, `context`, `action`, `count` | reporting; `Mocks/History` | slice-2 (HIST-LOG) |
-| `HistoryView`: go to a step by command, a step's target, the large-scene notice | `Mocks/History` | slice-2 (HIST-LOG) |
+| status tasks with parent and children (the tasks view) | reporting; `Viewer/History` (the mock retired) | built (HIST-LOG) |
+| `LogEntry` `code`, `context`, `action`, `count` | reporting; `Viewer/History` (the mock retired) | built (HIST-LOG) |
+| `HistoryView`: go to a step by command, a step's target, the large-scene notice | `Viewer/History` (the mock retired) | built (HIST-LOG) |
 | `dom/drop-target` per element (the shell's whole-area drop exists) | `Viewer/Home` (the mock retired) | slice-2 (HOME) |
 | storage adapter: a namespaced store over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | the app's `browserStorage()`, never the plugin's default (memory) | slice-2 (SETTINGS) |
 | shell: a card's own width | views (export 640); `Viewer/Viewer` (the mock retired), `StagePane` | slice-2 (SHELL) |
