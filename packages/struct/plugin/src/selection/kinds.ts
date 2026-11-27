@@ -247,8 +247,9 @@ const VolumeAdapter: KindAdapter = {
     const v = data as Volume;
     const was = volumeOf(l);
     if (was === v) return l;
-    const dims = (x: Volume) => x.grid.cells.space.dimensions.join('x');
-    if (dims(was) !== dims(v)) return undefined;
+    // the same values only (a decorator's copy, a representation rebuilt): the engine's cell array itself; a volume read
+    // again, of the same size or not, has cells that mean something else, so its part goes as with a removed node
+    if (was.grid.cells.data !== v.grid.cells.data) return undefined;
     const n = v.instances.length;
     const keep = (s: Sets): Sets => new Map([...s].filter(([i]) => i < n));
     const u = Volume.Segment.isLoci(l) ? 'segment' : 'cell';
@@ -310,13 +311,11 @@ const ShapeAdapter: KindAdapter = {
     if (!isShape(data)) return undefined;
     const was = shapeOf(l);
     if (was === data) return l;
-    const n = data.groupCount;
+    // the same source and groups only (a representation's params changed): a shape made from other data, or with other
+    // groups, numbers its groups anew, so its part goes as with a removed node
+    if (was.sourceData !== data.sourceData || was.groupCount !== data.groupCount) return undefined;
     const sets: Sets = new Map();
-    for (const [i, s] of shapeSets(l)) {
-      if (i >= data.transforms.length) continue;
-      const kept = OrderedSet.intersect(s, allOf(n));
-      if (OrderedSet.size(kept)) sets.set(i, kept);
-    }
+    for (const [i, s] of shapeSets(l)) if (i < data.transforms.length) sets.set(i, s);
     return sets.size ? shapeLoci(data, sets) : undefined;
   },
 };

@@ -212,10 +212,19 @@ describe('a shape’s part (groups, an instance, the whole shape)', () => {
     expect(summary()).toMatchObject({ label: '1 shape', nodes: [node] });
   });
 
-  it('a rebuild (its params changed: a new shape) keeps the groups on the new one', async () => {
+  it('a rebuild from the same source keeps the groups; a shape made again from new data drops them (its groups mean other things)', async () => {
     const node = await loadBox();
     await run('selection.set', { part: { node, groups: [0] } });
-    const before = p.models.selection.nodes.value.get(node)!.loci;
+    // the representation's own params: the same source, the groups kept
+    const params = p.host.engine.state.data.cells.get(node)!.transform.params as Record<string, unknown>;
+    await p.host.engine
+      .build()
+      .to(node)
+      .update({ ...params, alpha: 0.5 } as never)
+      .commit();
+    await p.settle();
+    expect(p.models.selection.nodes.value.get(node)?.words).toBe('1 shape group');
+    // the provider's params: the shape made from new data, the part gone as with a removed node
     const provider = p.host.engine.state.data.cells.get(node)!.transform.parent;
     await p.host.engine
       .build()
@@ -226,9 +235,7 @@ describe('a shape’s part (groups, an instance, the whole shape)', () => {
       } as never)
       .commit();
     await p.settle();
-    const after = p.models.selection.nodes.value.get(node);
-    expect(after?.words).toBe('1 shape group');
-    expect((after!.loci as { shape: unknown }).shape).not.toBe((before as { shape: unknown }).shape);
+    expect(p.models.selection.nodes.value.has(node)).toBe(false);
   });
 });
 
