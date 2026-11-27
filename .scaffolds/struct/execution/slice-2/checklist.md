@@ -59,7 +59,7 @@
 - [x] **VOLUME-2** (`briefs/volume-2.md`, `423179b1b`; the author's look, 2026-11-27) the level rows show and take their value; streamed density's histogram; scrubbing a map's level
 - [x] **PROGRESS** (`briefs/progress.md`, `4d97a1ed9`; the author, 2026-11-27) a download's pill shows its progress (bytes, a bar) from its parts; legends off by default; no blink on a panel resize (the canvas sized and drawn in one callback)
 - [x] **SEQ-LEAK** (SEQ-BAND-2's agent, `0724eedd2`; two lanes' runs) seqx's failed mount left its theme observer, erroring in ui's tests
-- [ ] **PROGRESS-2** (PROGRESS's agent; the orchestrator's look, 2026-11-27) the pill never under the scale bar; no engine part names
+- [x] **PROGRESS-2** (PROGRESS's agent, `9987fc743`, with PROGRESS-3 `f95dc8fb9`; the orchestrator's look, 2026-11-27) the pill never under the scale bar; no engine part names
 - [ ] **SELECTION-ANY-2** (SELECTION-ANY's agent; the orchestrator's look, 2026-11-27) structure-only actions greyed with their reason in the app on a selection of other kinds; Expand to and Around from any part
 - [ ] **CLIPPING-3** (the author, 2026-11-27; with `clipping/index.ts` split, 810 lines) one representations field (a summary, a checklist with All and None, labels, search) for Through, Cuts through and Selection's Representations
 - [x] **SELECTION-ANY** (`briefs/selection-any.md`, `4c2f1d3cb`; the author, 2026-11-27: "our 'selection manager/model' should be able to persist any kind of selection") a selection of any kind by node, consumers filtering, granularities per kind (`drafts/selection-any.md`, for the author's word)
