@@ -21,7 +21,7 @@ import {
   sceneDisplayLabels,
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import { FocusKey, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
+import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
@@ -377,7 +377,7 @@ export class SceneTreeModel {
     const n = row.type === 'node' ? this.#get(row.id!) : undefined;
     if (target && n && isEntitiesRow(n.kind) && this.focus) {
       // an Entities row focuses by its words (viewer › Scene › Focus)
-      void this.focus.focus(target, this.focusWords(n));
+      void this.focus.focus(target, focusWords(n, this.#get(n.parent ?? '')?.label));
       return;
     }
     if (target && this.#has('focus.set')) {
@@ -726,7 +726,7 @@ export class SceneTreeModel {
       case 'entity':
       case 'chain':
       case 'residue':
-        return [...this.#entitiesFocus(n), ...select];
+        return [...(this.focus?.entitiesMenu(n, this.#get(n.parent ?? '')?.label) ?? []), ...select];
       case 'volume':
         return [
           ...move,
@@ -744,31 +744,6 @@ export class SceneTreeModel {
       default:
         return [];
     }
-  }
-
-  /** What an Entities row's focus is named: a residue's or an entity's label, a chain's with its entity's. */
-  focusWords(n: SceneNode): string {
-    if (n.kind !== 'chain' || !n.parent) return n.label;
-    const entity = this.#get(n.parent)?.label;
-    return entity ? `${n.label} · ${entity}` : n.label;
-  }
-
-  /** An Entities row's Focus (by its words) and, while something is focused, Add to the focus (v5's shift-click). */
-  #entitiesFocus(n: SceneNode): ContextMenuItem[] {
-    const focus = this.focus;
-    if (!focus) return [];
-    const target = `@${n.id}`;
-    const items: ContextMenuItem[] = [
-      { id: 'focus', label: 'Focus', icon: 'focus', run: () => void focus.focus(target, this.focusWords(n)) },
-    ];
-    if (focus.current.value)
-      items.push({
-        id: 'add-focus',
-        label: 'Add to the focus',
-        icon: 'plus',
-        run: () => void focus.focus(target, '', true),
-      });
-    return items;
   }
 
   /** Clip this…: a plane through what the node draws, made the active cut and shown in Selection's Clipping. */

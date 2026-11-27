@@ -13,7 +13,7 @@ import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactiv
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { Ref, StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
+import type { Ref, SceneNode, StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
 import type { SceneRow } from './scene-tree.js';
 
 /** The Focus group's picked row: what the inspector shows the focus's options for. */
@@ -57,6 +57,11 @@ function gone(plugin: StructPlugin, t: Target): boolean {
   } catch {
     return true;
   }
+}
+
+/** What an Entities row's focus is named: a residue's or an entity's label, a chain's with its entity's. */
+export function focusWords(n: SceneNode, entity: string | undefined): string {
+  return n.kind === 'chain' && entity ? `${n.label} · ${entity}` : n.label;
 }
 
 /** Whether the plugin focuses (the `focus` feature composed). */
@@ -285,6 +290,22 @@ export class SceneFocus {
   focus(target: string, words: string, add = false) {
     if (add) return this.host.run('focus.set', { target, add: true });
     return this.#namedRun(words, 'focus.set', { target });
+  }
+
+  /** An Entities row's Focus (by its words) and, while something is focused, Add to the focus (v5's shift-click). */
+  entitiesMenu(n: SceneNode, entity: string | undefined): ContextMenuItem[] {
+    const target = `@${n.id}`;
+    const items: ContextMenuItem[] = [
+      { id: 'focus', label: 'Focus', icon: 'focus', run: () => void this.focus(target, focusWords(n, entity)) },
+    ];
+    if (this.current.value)
+      items.push({
+        id: 'add-focus',
+        label: 'Add to the focus',
+        icon: 'plus',
+        run: () => void this.focus(target, '', true),
+      });
+    return items;
   }
 
   async #namedRun(words: string, id: string, args: object) {
