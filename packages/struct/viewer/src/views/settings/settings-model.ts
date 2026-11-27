@@ -146,6 +146,8 @@ export class SettingsViewModel {
       return { id, title, area: 'device' as const, form, keys };
     });
     this.groups = [{ id: 'appearance', title: 'Appearance', area: 'layout', form: appearance }, ...deviceForms];
+    // Forget everything's question does not outlive a change of the search
+    this.#subs.push(this.query.subscribe(() => this.confirming.set(false)));
     // the forms follow what changed elsewhere (a host, another tab, Forget)
     this.#subs.push(
       layout.subscribe(() => appearance.load(appearanceValues() as never)),
@@ -292,6 +294,8 @@ export class SettingsViewModel {
     if (!r.ok) return;
     // no store that keeps between visits composed (the settings model says): what it holds is the visit's only
     this.storage.set(this.plugin.models.settings.keeps ? (r.value as readonly StoredRow[]) : 'none');
+    // a list read again (a reload, after a Forget) asks again before Forget everything
+    this.confirming.set(false);
   }
 
   /** Forget one store, or one item of it (`storage.forget`): no question asked. */
@@ -303,15 +307,29 @@ export class SettingsViewModel {
 
   /** Forget everything: the first press asks (inline, once), the second forgets (`storage.clear { confirm }`). */
   async forgetEverything(): Promise<string | undefined> {
+    // a press while it forgets does nothing (never a second clear, never a question left open)
+    if (this.#clearing) return undefined;
     if (!this.confirming.value) {
       this.confirming.set(true);
       return undefined;
     }
     this.confirming.set(false);
-    const r = await this.#run('storage.clear', { confirm: true });
-    await this.refreshStorage();
-    return r.ok ? (r.message ?? 'Forgot everything') : r.message;
+    this.#clearing = true;
+    try {
+      const r = await this.#run('storage.clear', { confirm: true });
+      await this.refreshStorage();
+      return r.ok ? (r.message ?? 'Forgot everything') : r.message;
+    } finally {
+      this.#clearing = false;
+    }
   }
+
+  /** The question withdrawn (Storage folded, the search changed): a later press asks again. */
+  cancelForget() {
+    this.confirming.set(false);
+  }
+
+  #clearing = false;
 
   dispose() {
     for (const s of this.#subs.splice(0)) s.unsubscribe();

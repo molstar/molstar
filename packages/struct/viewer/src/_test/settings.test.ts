@@ -226,6 +226,22 @@ describe('Storage', () => {
     expect(m.confirming.value).toBe(true);
     expect(await m.forgetEverything()).toBe('Forgot everything this viewer kept');
     expect(m.confirming.value).toBe(false);
+    // the question does not outlive a search, a fold (cancelForget) or a reload of the list
+    await m.forgetEverything();
+    m.query.set('x');
+    expect(m.confirming.value).toBe(false);
+    m.query.set('');
+    await m.forgetEverything();
+    await m.refreshStorage();
+    expect(m.confirming.value).toBe(false);
+    // a press while it forgets does nothing: one clear
+    const spy = vi.spyOn(plugin.commands, 'run');
+    await m.forgetEverything();
+    const first = m.forgetEverything();
+    expect(await m.forgetEverything()).toBeUndefined();
+    await first;
+    expect(spy.mock.calls.filter(([id]) => id === 'storage.clear')).toHaveLength(1);
+    spy.mockRestore();
     // Forget resets what is shown: the theme back to its default
     expect(group('appearance').form.values.value.theme).toBe('auto');
   });

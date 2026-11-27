@@ -16,7 +16,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { type Child, domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -175,6 +175,11 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
   void model.refreshStorage();
   const searching = derive(model.query, (q) => q.trim().length > 0);
   const o = opened(false, searching);
+  // folded, Forget everything's question is withdrawn
+  const toggle = (open: boolean) => {
+    o.onToggle(open);
+    if (!open) model.cancelForget();
+  };
   const row = (r: StoredRow) => (
     <div class="msui-row" data-settings-stored={`${r.store}${r.id ? `/${r.id}` : ''}`}>
       <span>{r.id ? `${r.store}: ${r.id}` : r.store}</span>
@@ -186,31 +191,39 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
   );
   return (
     <div hidden={derive(model.storageShown, (s) => !s)} data-settings-group="storage">
-      <Expandable title="Storage" open={o.open} onToggle={o.onToggle}>
+      <Expandable title="Storage" open={o.open} onToggle={toggle}>
         {() => (
           <ViewStack>
-            {derive(model.storage, (rows): Child => {
-              if (rows === undefined) return null;
-              if (rows === 'none') return <ViewEmpty>This viewer keeps nothing between visits.</ViewEmpty>;
-              if (!rows.length) return <ViewEmpty>Nothing is kept yet.</ViewEmpty>;
-              return (
+            <Show when={derive(model.storage, (r) => r === 'none')}>
+              {() => <ViewEmpty>This viewer keeps nothing between visits.</ViewEmpty>}
+            </Show>
+            <Show when={derive(model.storage, (r) => Array.isArray(r) && r.length === 0)}>
+              {() => <ViewEmpty>Nothing is kept yet.</ViewEmpty>}
+            </Show>
+            <Show when={derive(model.storage, (r) => Array.isArray(r) && r.length > 0)}>
+              {() => (
                 <>
-                  {rows.map(row)}
+                  <For
+                    each={derive(model.storage, (r) => (Array.isArray(r) ? r : []))}
+                    by={(r) => `${r.store}/${r.id ?? ''}`}
+                  >
+                    {(r) => row(r)}
+                  </For>
                   <div class="msui-block" data-settings-forget-all="">
                     <Button size="sm" onClick={() => void model.forgetEverything().then((t) => t && props.say(t))}>
                       {derive(model.confirming, (c) => (c ? 'Forget everything: sure?' : 'Forget everything'))}
                     </Button>
                     <Show when={model.confirming}>
                       {() => (
-                        <Button size="sm" onClick={() => model.confirming.set(false)}>
+                        <Button size="sm" onClick={() => model.cancelForget()}>
                           Keep
                         </Button>
                       )}
                     </Show>
                   </div>
                 </>
-              );
-            })}
+              )}
+            </Show>
           </ViewStack>
         )}
       </Expandable>

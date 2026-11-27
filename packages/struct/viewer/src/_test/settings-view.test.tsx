@@ -9,6 +9,9 @@
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { memoryStorage } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
 import { defaultPlugin, microtasks, mountViewer } from './fixture.js';
@@ -135,5 +138,52 @@ describe('the canvas settings card’s search (styles §8.4)', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     flush();
     expect(card('background').hidden).toBe(false);
+  });
+});
+
+describe('Storage with a store that keeps', () => {
+  it('Forget everything: the first press asks in place, the second forgets; folding withdraws the question', async () => {
+    const kept = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      storage: { ...memoryStorage(), keepsBetweenVisits: true },
+    });
+    const v = await mountViewer(kept);
+    try {
+      await kept.commands.run('settings.set', { area: 'device', values: { pixelScale: 0.5 } });
+      await kept.settle();
+      await loadSettingsPanel();
+      await kept.commands.run('view.open', { view: 'core.tab.settings' });
+      for (let i = 0; i < 50 && !v.el.querySelector('[data-settings-group="storage"]'); i++) {
+        await microtasks();
+        await loadSettingsPanel();
+      }
+      flush();
+      const storage = v.el.querySelector<HTMLElement>('[data-settings-group="storage"]')!;
+      const head = storage.querySelector<HTMLButtonElement>('button')!;
+      head.click();
+      for (let i = 0; i < 20 && !storage.querySelector('[data-settings-forget-all]'); i++) await microtasks();
+      flush();
+      const forgetAll = () => storage.querySelector<HTMLElement>('[data-settings-forget-all] button')!;
+      forgetAll().click();
+      await microtasks();
+      flush();
+      expect(forgetAll().textContent).toBe('Forget everything: sure?');
+      // folded and opened again: asked again
+      head.click();
+      head.click();
+      flush();
+      expect(forgetAll().textContent).toBe('Forget everything');
+      forgetAll().click();
+      await microtasks();
+      flush();
+      forgetAll().click();
+      for (let i = 0; i < 20 && kept.models.settings.device.value.pixelScale !== undefined; i++) await microtasks();
+      await kept.settle();
+      expect(kept.models.settings.device.value.pixelScale ?? 1).toBe(1);
+    } finally {
+      await v.close();
+      await kept.dispose();
+    }
   });
 });
