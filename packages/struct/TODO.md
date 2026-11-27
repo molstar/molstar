@@ -12,7 +12,6 @@
   (slice-2).
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
 - **Per-args `coalesce` keys** (`representation.update`: one undo step per ref and path).
-- **`@molstar/seqx-viewer` headless subpaths** allowed by the plugin's layer rule when SEQ adds them.
 - **`@molstar/ui`'s commands pull 72 kB of `@molstar/core`** (linear algebra, color, zip) through `param-definition`: a
   lighter import path in core, a slice-2 lane with its own measurement (slice-1's GATE 1).
 - **Selection followups (SEL)**: EC-261 (a hash-mismatched bundle in a measurement cell) first, then EC-277 (off-frame
@@ -66,8 +65,9 @@
   `effect` reports two outcomes from the menu or a key (the stub's and the replay's); a mounted stub's generated
   prefixes (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code) and the
   stub commands' `params` and `effect`.
-- **Places, before slice 3 (EXTHOST)**: `PlacesModel` wired to the plugin and the viewer; a lazy viewer part's stub
-  places (`when`, label) fed to it as stubs.
+- **Places (EXTHOST; with slice-3's SCENE-OTHER)**: `PlacesModel` (built and tested in the plugin, imported by nothing:
+  the viewer resolves its places itself) wired to the plugin and the viewer; a lazy viewer part's stub places (`when`,
+  label) fed to it as stubs.
 - **A particle list can't be renamed** (PARTICLES, 2026-11-27): the engine's list cell has no label param; a rename
   needs one there first.
 - **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
@@ -105,3 +105,10 @@
   Everything mode (ligands and water in the band).
 - **`packages/sequences` to be deleted** (the author, 2026-11-27; slice-4, with Prism): Struct\* and Prism move to seqx;
   a feature seqx lacks is added to seqx, never taken from `packages/sequences`.
+- **Trim before the next raise** (slice-2's close, 2026-11-27): the plugin's minimal bundle is at +145.9 of +147 kB and
+  the app's start at 4,914,127 of 4,930,000 B; the named trims are the eager reporting catalog (`reporting/codes.ts`,
+  1,402 lines: its messages could load with the first report) and `behaviors/registry.ts` (806 lines). Owner: a TRIM
+  lane in slice-4, or first the next lane that grows either bound.
+- **Files past 800 lines** (`file-size`, slice-2's close): `features/clipping/index.ts` (806, CLIPPING-3's split,
+  slice-4), `behaviors/registry.ts` and `reporting/codes.ts` (the trim above), the Storybook's
+  `visual-language.stories.tsx` (1,287): each split or its reason in the baseline.

@@ -4,19 +4,60 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+Placed at the close (the re-plan, 2026-11-27: extensions first, then fixing): slice-3 takes what blocks it; the rest is
+slice-4's Open, carried, frozen but for bugs that block slice-3.
+
+### Slice-3
+
+- **Scene keeps an empty Focus group** (the orchestrator's look at TOOLBAR, 2026-11-27): after Esc or Clear focus, Scene shows "Focus · nothing focused". The group goes with the focus. Owner: SCENE-OTHER (Scene's rows).
+
+### Slice-4, carried
+
 - **A level drag's end says "'Isosurface' is so already"** (the orchestrator's look at VOLUME-2, 2026-11-27): the status line reports the release's own run as a no-op after the drag moved the level. The gesture's last run should be silent, or the drag's one result said. Owner: the fix stage, or VOLUME-2's agent beside a later lane.
 
 - **Clipping's Through chips don't scale and have no All or None** (the author, 2026-11-27, with a screenshot of New cuts: "this might not work very well if there are many representations; and also missing select none/all options"); they show raw type ids ("ball-and-stick"). Owner: CLIPPING-3 (CLIPPING-2's agent): one shared representations field, a summary ("Cartoon, Ball & Stick", "All representations", "2 of 7") opening a checklist with All and None, the registry's labels and a search past a few, the chain picker's pattern; used by New cuts' Through, a cut's Cuts through, and Selection's Representations wherever a list of representations is picked.
 
-- **The atom menu's Color… refused** (the author, 2026-11-27, with a screenshot: "trying to color a residue with right click errors with 'a layer holds a query, never atoms'"): `scene.pick`'s target is a bundle; `selection.layerTarget` writes a bundle as its query only for the live selection; `representation.hide` refuses the same way. Owner: SELECTION-ANY, item 0 (its first commit, merged ahead).
-
-- **Scene keeps an empty Focus group** (the orchestrator's look at TOOLBAR, 2026-11-27): after Esc or Clear focus, Scene shows "Focus · nothing focused". The group goes with the focus. Owner: SCENE-OTHER (Scene's rows).
-
-- **Seq\* viewer errors across test files** (LOOKS-3's runs, 2026-11-27): `style.getPropertyValue is not a function` (`packages/seq/viewer/src/canvas/css-tokens.ts`) uncaught in `stage.test.tsx` when the run includes `packages/seq`: a Seq\* viewer left mounted by an earlier file meets the stage test's stubbed `getComputedStyle`; every test passes, the run exits 1. Owner: the next ORDER-FIX.
-
 - **The plugin's minimal bundle has no headroom** (the orchestrator, 2026-11-27, at SELECT-3's merge): +145.1 kB on LEGENDS' and SELECT-3's eager wiring, the bound raised to +147 kB. The next trim: the reporting catalog (`reporting/codes.ts`, 1,397 lines, all eager: its messages could load with the first report), and `behaviors/registry.ts` (806 lines). Owner: a TRIM lane after the fix stage, or the next lane in reporting.
 
-- **The orchestrator's walk of the core tasks in `apps/struct-viewer`** (2026-11-27: load 1TQN, recolor, select, color the selection), what it found beyond the author's look:
+- `state.run-action`/`state.apply` with bad params before the lazy part has loaded are refused as `failed` (`struct.state.bad-params`), not `invalid` (STATE-TREE's fix round, 2026-11-27): `check` reads the part's definitions. Owner: the next lane in the state tree.
+
+- An export test failed once in a shuffled run (PARTICLES' fix round, 2026-11-27; the in-file shuffle, where Snapshots' chained tests fail by design): check it file-shuffled. Owner: the next ORDER-FIX.
+
+- **Format sniffers log errors on a truncated BinaryCIF header** (the orchestrator's look, 2026-11-27): `looksLikeMmcifParticles` and `sniffCifVariant` decode the first bytes' msgpack and throw "truncated: no value at byte 65740", logged as errors on every load of a large bcif. A sniff should read a short header without throwing. Owner: a later data lane.
+
+- `packages/struct/plugin/src/behaviors/registry.ts` is 806 lines (`file-size`, at EXPORT-2's merge): split or say why it stays whole. Owner: the next lane in behaviors.
+
+- **`canvas-marks.test.ts` › a hovered bond lights and labels its atoms … failed once in an unshuffled full run** (on SEQ-BAND-3's merged tree, 2026-11-27): passes alone and in two full reruns; a cross-file leak or a timing dependency in the hover feature's tests. Owner: the fix stage (slice-4), unless it recurs.
+
+- **The Log apart from History** (the author: "the log we should show together with history i think"; "we should simplify the log categories. maybe few icons for the most important stuff, rest a popover with extra options"; Prism's History: Steps above, the Log below in one panel). HIST-LOG made the Log a card of its own with nine filter icons. Owner: HIST-LOG-2.
+
+- **A gap between Snapshots' list and its editor** (the orchestrator's look, 2026-11-27, `Viewer/Snapshots/Editor`): about 80 px empty under eight rows before the editor; the list should take its rows' height (or the editor sit at the foot on purpose, said in the spec). Owner: FIX stage B.
+
+- **An empty band under the closed Superpose header** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): the foot's slot kept while closed (its strip half fixed by FORMS-2). Owner: slice-4's fix stage.
+
+- **Help's clicks table overlaps** (the orchestrator's look, 2026-11-27, `Viewer/Help/Conflict`): "Double click on nothing" runs into the Interact column (its cell neither wraps nor cuts); "⌘ Click on nothing" wraps the key apart from its words; the cells' words are long ("Focus; The tool's pick, while one is on"). The layout check missed a cell overlapping its neighbour: an L-rule for table cells. Owner: FIX stage B.
+
+- **History's and the legends' words** (the orchestrator's look, 2026-11-27, `Viewer/History/After work`): a color step reads "Color by all" (the target where the theme should be: "Color all by secondary structure"); the Secondary Structure legend shows raw names ("alphaHelix", "threeTenHelix"), through `nameToLabel` or the theme's own labels. Owner: FIX stage B (or the next looks lane).
+
+- A refused read past the policy's `maxBytes` says "The load failed: nothing was read", losing the bound's reason (HOME-2's finding, 2026-11-27). Owner: a later data lane.
+
+- Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
+
+## Fixed
+
+Moved from Open at the close, by the lane that fixed each:
+
+SELECTION-ANY, item 0 (`ac667e6b0`):
+
+- ✓ **The atom menu's Color… refused** (the author, 2026-11-27, with a screenshot: "trying to color a residue with right click errors with 'a layer holds a query, never atoms'"): `scene.pick`'s target is a bundle; `selection.layerTarget` writes a bundle as its query only for the live selection; `representation.hide` refuses the same way. Owner: SELECTION-ANY, item 0 (its first commit, merged ahead).
+
+SEQ-LEAK (`0724eedd2`):
+
+- ✓ **Seq\* viewer errors across test files** (LOOKS-3's runs, 2026-11-27): `style.getPropertyValue is not a function` (`packages/seq/viewer/src/canvas/css-tokens.ts`) uncaught in `stage.test.tsx` when the run includes `packages/seq`: a Seq\* viewer left mounted by an earlier file meets the stage test's stubbed `getComputedStyle`; every test passes, the run exits 1. Owner: the next ORDER-FIX.
+
+TOOLBAR (`8bc9f017d`; Escape, the dim), LEGENDS (`1c35e33da`; the legend), LOOKS-3 (`7f632c11a`; the swatch), SELECT-3 (`eb0239b2c`; the mark, the words), FORMS-2 (`642c5bd67`; the strip):
+
+- ✓ **The orchestrator's walk of the core tasks in `apps/struct-viewer`** (2026-11-27: load 1TQN, recolor, select, color the selection), what it found beyond the author's look:
   - Escape leaves the focus (its Scene group and visuals stay). Owner: TOOLBAR.
   - The inspector's legend for Element Symbol lists the whole periodic table (H, D, T, HE, LI …); the canvas legend lists the elements present. Owner: LEGENDS.
   - The Element Symbol swatch is painted as a rainbow: a swatch shows what it applies. Owner: LOOKS-3.
@@ -25,66 +66,57 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   - Selection's Color | Transparency | Glow | Material strip wraps (Material on a line of its own) and the swatch row wraps; the layout check did not catch the strip. Owner: FORMS-2 (and the strip rule).
   - The panels dim for a second or more while a load runs. Owner: TOOLBAR (the busy overlay's rule from EXPORT-2: a person's blocking task past its delay only).
 
-- `state.run-action`/`state.apply` with bad params before the lazy part has loaded are refused as `failed` (`struct.state.bad-params`), not `invalid` (STATE-TREE's fix round, 2026-11-27): `check` reads the part's definitions. Owner: the next lane in the state tree.
+LOOKS-3 (`7f632c11a`; `28244912c`, `b3925560d`):
 
-- **Particles' inspector words** (the orchestrator's look at PARTICLES, 2026-11-27): a failed target's line says "failed" without its reason; a list's facts list every kind with "none" (Entities, Compartments, Fibers); the list's row label repeats "(frame 0)" beside its frame row. Owner: the fix stage (FORMS-2 or LOOKS-3).
+- ✓ **Particles' inspector words** (the orchestrator's look at PARTICLES, 2026-11-27): a failed target's line says "failed" without its reason; a list's facts list every kind with "none" (Entities, Compartments, Fibers); the list's row label repeats "(frame 0)" beside its frame row. Owner: the fix stage (FORMS-2 or LOOKS-3).
 
-- An export test failed once in a shuffled run (PARTICLES' fix round, 2026-11-27; the in-file shuffle, where Snapshots' chained tests fail by design): check it file-shuffled. Owner: the next ORDER-FIX.
+- ✓ **Export's crop: Auto-crop has no margin, and no button says which crop is on** (the orchestrator's look at EXPORT-2, 2026-11-27): the auto box touches the ribbon's edge; Auto-crop and Crop look alike whether on or off; the preview appears seconds after the section opens. Owner: LOOKS-3 or a later Export lane.
 
-- **Export's crop: Auto-crop has no margin, and no button says which crop is on** (the orchestrator's look at EXPORT-2, 2026-11-27): the auto box touches the ribbon's edge; Auto-crop and Crop look alike whether on or off; the preview appears seconds after the section opens. Owner: LOOKS-3 or a later Export lane.
+- ✓ **Preset previews don't show what applies; the tooltip covers them** (the author, 2026-11-27, with screenshots: "the previews don't really show what will be applied"; "and tooltip is often in a way"). On 1CBS, resting on Polymer cartoon or Automatic draws thin traces: LOOKS-2's coarse preview at `quality: 'lowest'` (a cartoon at lowest quality is a trace), likely taken because the first build (shader compile) passes the 200 ms budget on a small structure. A cut description's tooltip opens over the canvas's middle, on the preview. Kind: a bug and look. Owner: LOOKS-3: a preview at the quality the preset applies (the budget measured after the first build, or warmed; coarse only past a size gate, and coarse that keeps the type's look, never a trace for a cartoon, with its "· coarse preview" note); a row's full description in the menu's own detail line or a tooltip placed beside the menu, never over the canvas while a preview shows. Proof: a test that a small structure's preview runs at the applied quality; the layout check.
 
-- **Format sniffers log errors on a truncated BinaryCIF header** (the orchestrator's look, 2026-11-27): `looksLikeMmcifParticles` and `sniffCifVariant` decode the first bytes' msgpack and throw "truncated: no value at byte 65740", logged as errors on every load of a large bcif. A sniff should read a short header without throwing. Owner: a later data lane.
+SELECT-3 (`eb0239b2c`):
 
-- `packages/struct/plugin/src/behaviors/registry.ts` is 806 lines (`file-size`, at EXPORT-2's merge): split or say why it stays whole. Owner: the next lane in behaviors.
+- ✓ **Select mode replaces instead of adding** (the author, 2026-11-27: "selection mode should be additive by default imo and toggle on click. this needs iteration too"). v5's Select mode toggles a click's part in and out of the selection; ours replaces it: a fidelity miss. Owner: SELECT-3: in Select mode a click toggles (adds, or removes when already selected), Shift extends a range, a click on nothing clears (as now); the toolbar's selection chip and the summary follow; tests against v5's selection mode.
 
-- **Select mode replaces instead of adding** (the author, 2026-11-27: "selection mode should be additive by default imo and toggle on click. this needs iteration too"). v5's Select mode toggles a click's part in and out of the selection; ours replaces it: a fidelity miss. Owner: SELECT-3: in Select mode a click toggles (adds, or removes when already selected), Shift extends a range, a click on nothing clears (as now); the toolbar's selection chip and the summary follow; tests against v5's selection mode.
+- ✓ **The color picker loses its swatches** (the author, with screenshots): after a pick, the picker's palette rows render empty (a blank band between the lightness bar and the value). Kind: a bug in ui's color picker. Owner: SELECT-3.
 
-- **The color picker loses its swatches** (the author, with screenshots): after a pick, the picker's palette rows render empty (a blank band between the lightness bar and the value). Kind: a bug in ui's color picker. Owner: SELECT-3.
+EXPORT-2 (`616ca33a7`; Camera `1f75ee5b0`):
 
-- **The export preview renders while Export is closed** (the author: "the 'screenshot' stuff constant runs on the background (see the 320x267) when changing things"). Owner: EXPORT-2 (item 3: the preview lives only while Export › Image is shown).
+- ✓ **The export preview renders while Export is closed** (the author: "the 'screenshot' stuff constant runs on the background (see the 320x267) when changing things"). Owner: EXPORT-2 (item 3: the preview lives only while Export › Image is shown).
 
-- **Clipping's UX** (the author: "the clipping UI/UX is really bad. also the clipping gizmos remain visible even after the clipping panel is closed etc ... like -- really?"; the screenshot: a cut's handles and its ghost ellipse over the canvas with the Selection panel's other sections open). Kind: the tool outliving its section, and the section's design. Owner: CLIPPING-2, after a look at Prism's and v5's clipping with the author's core tasks, not a story.
+- ✓ **Camera's Load/Save viewport** (the author: "we don't need load/save viewport for the camera"). Owner: EXPORT-2.
 
-- **Preset previews don't show what applies; the tooltip covers them** (the author, 2026-11-27, with screenshots: "the previews don't really show what will be applied"; "and tooltip is often in a way"). On 1CBS, resting on Polymer cartoon or Automatic draws thin traces: LOOKS-2's coarse preview at `quality: 'lowest'` (a cartoon at lowest quality is a trace), likely taken because the first build (shader compile) passes the 200 ms budget on a small structure. A cut description's tooltip opens over the canvas's middle, on the preview. Kind: a bug and look. Owner: LOOKS-3: a preview at the quality the preset applies (the budget measured after the first build, or warmed; coarse only past a size gate, and coarse that keeps the type's look, never a trace for a cartoon, with its "· coarse preview" note); a row's full description in the menu's own detail line or a tooltip placed beside the menu, never over the canvas while a preview shows. Proof: a test that a small structure's preview runs at the applied quality; the layout check.
+- ✓ **Export › Image's crop and its noise** (the author, 2026-11-27, with screenshots): "the image export crop should be resizable"; "the auto-crop should be the default"; "it could end up in weird 'selected' state"; "later depending on if animation export is loaded, it should be part of the same panel"; "when switching transparent on and off (and the other props too), the task panel shows up. and then the small resolution pops in the bottom left. that's very bad UX!"; "it seems to be triggering the 'big overlay' almost immediately in general." Kind: look and a bug (a preview reported as a person's task; the busy overlay without a threshold). Owner: EXPORT-2.
 
-- **Esc, the toolbar's Expand and its "…"** (the author, 2026-11-27: "also make esc clear the selection too"; "include the expand viewport icon in the main toolbar"; "better icon than ... on the canvas toolbar?"). Owner: TOOLBAR (with CLEAR-FOCUS): after tools and overlays in Esc's order, Esc clears the focus and the selection; Expand (the viewport) a button on the toolbar, not only under More; More's icon one that says what it holds (view options: spin, measure, canvas settings, export), chosen against the icon set with its tooltip.
+CLIPPING-2 (`db75b4936`):
 
-- **No way to clear the focus from the canvas** (the author, 2026-11-27, with Prism's toolbar button: "should we add 'clear focus' to the toolbar. currently it's very hard to figure how how to remove the focus visuals when you click on something"). Kind: missing feature (Prism has it). Owner: CLEAR-FOCUS: a toolbar button shown only while something is focused (Prism's icon, "Clear focus" with its key in the tooltip), `focus.clear`; Esc clears the focus when no tool or overlay is open (after them in Esc's order); a click on empty canvas unchanged (INTERACT's: Interact resets the camera, Select clears the selection).
+- ✓ **Clipping's UX** (the author: "the clipping UI/UX is really bad. also the clipping gizmos remain visible even after the clipping panel is closed etc ... like -- really?"; the screenshot: a cut's handles and its ghost ellipse over the canvas with the Selection panel's other sections open). Kind: the tool outliving its section, and the section's design. Owner: CLIPPING-2, after a look at Prism's and v5's clipping with the author's core tasks, not a story.
 
-- **`canvas-marks.test.ts` › a hovered bond lights and labels its atoms … failed once in an unshuffled full run** (on SEQ-BAND-3's merged tree, 2026-11-27): passes alone and in two full reruns; a cross-file leak or a timing dependency in the hover feature's tests. Owner: the fix stage (slice-4), unless it recurs.
+TOOLBAR (`8bc9f017d`):
 
-- **`story-card.test.tsx` fails in an unshuffled full run** (on SEQ-BAND's merged tree, the Markdown host's link table): another file leaks into SNAPSHOTS' tests, beside their shuffled failures. Owner: ORDER-FIX-3, first in the queue.
+- ✓ **Esc, the toolbar's Expand and its "…"** (the author, 2026-11-27: "also make esc clear the selection too"; "include the expand viewport icon in the main toolbar"; "better icon than ... on the canvas toolbar?"). Owner: TOOLBAR (with CLEAR-FOCUS): after tools and overlays in Esc's order, Esc clears the focus and the selection; Expand (the viewport) a button on the toolbar, not only under More; More's icon one that says what it holds (view options: spin, measure, canvas settings, export), chosen against the icon set with its tooltip.
 
-- **Legends in the inspector are bad** (the author, 2026-11-27, with screenshots: "the legends are really bad. i suggest we keep them in the params menu for now mostly, and maybe add 'show legend' option to the ... menu in the scene tree?"). Today a representation's quick section shows the theme's description, its legend and "Hide on canvas" under the color swatches; the canvas shows a "Chain Id" legend card with no entries. Kind: look and a bug (an empty legend drawn). Owner: LEGENDS: the legend only under Color theme in the full params form; "Show legend" (checked) in the representation row's "…" menu in Scene, toggling that representation's legend on the canvas; an empty legend never drawn.
+- ✓ **No way to clear the focus from the canvas** (the author, 2026-11-27, with Prism's toolbar button: "should we add 'clear focus' to the toolbar. currently it's very hard to figure how how to remove the focus visuals when you click on something"). Kind: missing feature (Prism has it). Owner: CLEAR-FOCUS: a toolbar button shown only while something is focused (Prism's icon, "Clear focus" with its key in the tooltip), `focus.clear`; Esc clears the focus when no tool or overlay is open (after them in Esc's order); a click on empty canvas unchanged (INTERACT's: Interact resets the camera, Select clears the selection).
 
-- **Segmented controls used too widely** (the author, 2026-11-27, Export › Models: "this is quite bad UI too imo. I think going with dropdowns for these is better. The 'segmented' (or whatever we call it) select should prolly be used in a more targettted way"). Kind: missing design (a rule for when a segmented control fits: few short options switched often, a mode the person flips; else a select, a boolean a switch) applied across every view. Owner: FORMS-2 (Models itself in EXPORT-2).
+ORDER-FIX-3 (`1e9f7d3c1`):
 
-- **Camera's Load/Save viewport** (the author: "we don't need load/save viewport for the camera"). Owner: EXPORT-2.
+- ✓ **`story-card.test.tsx` fails in an unshuffled full run** (on SEQ-BAND's merged tree, the Markdown host's link table): another file leaks into SNAPSHOTS' tests, beside their shuffled failures. Owner: ORDER-FIX-3, first in the queue.
 
-- **The Log apart from History** (the author: "the log we should show together with history i think"; "we should simplify the log categories. maybe few icons for the most important stuff, rest a popover with extra options"; Prism's History: Steps above, the Log below in one panel). HIST-LOG made the Log a card of its own with nine filter icons. Owner: HIST-LOG-2.
+LEGENDS (`1c35e33da`):
 
-- **Settings' behavior rows on hover** (the author: "the settings options get weird hover"): the Options button's icon renders its name, "sliders-horizontal", as text over the description (the icon not registered); the description is cut mid-word. Owner: FORMS-2.
+- ✓ **Legends in the inspector are bad** (the author, 2026-11-27, with screenshots: "the legends are really bad. i suggest we keep them in the params menu for now mostly, and maybe add 'show legend' option to the ... menu in the scene tree?"). Today a representation's quick section shows the theme's description, its legend and "Hide on canvas" under the color swatches; the canvas shows a "Chain Id" legend card with no entries. Kind: look and a bug (an empty legend drawn). Owner: LEGENDS: the legend only under Color theme in the full params form; "Show legend" (checked) in the representation row's "…" menu in Scene, toggling that representation's legend on the canvas; an empty legend never drawn.
 
-- **Export › Image's crop and its noise** (the author, 2026-11-27, with screenshots): "the image export crop should be resizable"; "the auto-crop should be the default"; "it could end up in weird 'selected' state"; "later depending on if animation export is loaded, it should be part of the same panel"; "when switching transparent on and off (and the other props too), the task panel shows up. and then the small resolution pops in the bottom left. that's very bad UX!"; "it seems to be triggering the 'big overlay' almost immediately in general." Kind: look and a bug (a preview reported as a person's task; the busy overlay without a threshold). Owner: EXPORT-2.
+FORMS-2 (`642c5bd67`):
 
-- **A gap between Snapshots' list and its editor** (the orchestrator's look, 2026-11-27, `Viewer/Snapshots/Editor`): about 80 px empty under eight rows before the editor; the list should take its rows' height (or the editor sit at the foot on purpose, said in the spec). Owner: FIX stage B.
+- ✓ **Segmented controls used too widely** (the author, 2026-11-27, Export › Models: "this is quite bad UI too imo. I think going with dropdowns for these is better. The 'segmented' (or whatever we call it) select should prolly be used in a more targettted way"). Kind: missing design (a rule for when a segmented control fits: few short options switched often, a mode the person flips; else a select, a boolean a switch) applied across every view. Owner: FORMS-2 (Models itself in EXPORT-2).
 
-- **Two wraps the rules let through** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): an empty band under the closed Superpose header (the foot's slot kept while closed); the Color · Transparency · Glow · Material strip wraps Material alone onto a second row (four segments pass `strip-wrap`: a lone wrapped segment is worth the rule). Owner: FIX stage B.
+- ✓ **Settings' behavior rows on hover** (the author: "the settings options get weird hover"): the Options button's icon renders its name, "sliders-horizontal", as text over the description (the icon not registered); the description is cut mid-word. Owner: FORMS-2.
 
-- **Help's clicks table overlaps** (the orchestrator's look, 2026-11-27, `Viewer/Help/Conflict`): "Double click on nothing" runs into the Interact column (its cell neither wraps nor cuts); "⌘ Click on nothing" wraps the key apart from its words; the cells' words are long ("Focus; The tool's pick, while one is on"). The layout check missed a cell overlapping its neighbour: an L-rule for table cells. Owner: FIX stage B.
+- ✓ **Selection's Color · Transparency · Glow · Material strip wraps Material alone** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): `strip-wrap` now catches any wrapped strip of names. Owner: FORMS-2.
 
-- **History's and the legends' words** (the orchestrator's look, 2026-11-27, `Viewer/History/After work`): a color step reads "Color by all" (the target where the theme should be: "Color all by secondary structure"); the Secondary Structure legend shows raw names ("alphaHelix", "threeTenHelix"), through `nameToLabel` or the theme's own labels. Owner: FIX stage B (or the next looks lane).
+INTERACT (`25f193245`), CLIPPING (`41c44122e`; the measure), SCENE-2, SETTINGS, LOOKS-2 (as marked):
 
-
-
-
-
-
-
-
-
-
-- **The author's batch, 2026-11-26** (14 screenshots of the app on 1TQN), by lane:
+- ✓ **The author's batch, 2026-11-26** (14 screenshots of the app on 1TQN), by lane:
   - INTERACT (HOVER's agent; the canvas, picking, the toolbar, Show as):
     - a click on empty canvas posts "'selection' selects nothing" (bug);
     - Chain granularity still highlights a residue (bug);
@@ -102,26 +134,23 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
     large structures and with the menu over the canvas, telling thumbnails; Styles' and Preset's quick rows first;
     the light/dark theme switching the canvas background.
 
-- **No hover on volumes, shapes or other loci** (the author, 2026-11-26: "no hover label on volumes. do we have
+INTERACT (`25f193245`):
+
+- ✓ **No hover on volumes, shapes or other loci** (the author, 2026-11-26: "no hover label on volumes. do we have
   default label provider for all types of loci?"). No: `pickAtoms` drops every non-atom pick, so the engine's label
   providers never see one (HOVER's followup, now owned). Owner: INTERACT (item 7).
 
-- **A fold kept open animates when its view comes back** (the author, 2026-11-26, Home's Download file). Kind: look
-  (a shared pattern). Owner: HOME-2 (item 5): ui's `Expandable` animates on a toggle only.
-
-
-- **A right drag pans and opens the canvas menu** (the author, 2026-11-26). Kind: bug. Owner: INTERACT (item 8): the
+- ✓ **A right drag pans and opens the canvas menu** (the author, 2026-11-26). Kind: bug. Owner: INTERACT (item 8): the
   menu only on a right click within the click slop.
 
-
-- **The command menu won't close without its focus** (the author, 2026-11-26: Esc doesn't work once focus left it;
+- ✓ **The command menu won't close without its focus** (the author, 2026-11-26: Esc doesn't work once focus left it;
   only refocusing or the opening button closes it). Kind: bug (a shared overlay rule). Owner: INTERACT (item 9): Esc
   and a press outside close the topmost overlay; one Escape order for the viewer.
-- A refused read past the policy's `maxBytes` says "The load failed: nothing was read", losing the bound's reason (HOME-2's finding, 2026-11-27). Owner: a later data lane.
 
-- Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
+HOME-2 (`b539eeabe`):
 
-## Fixed
+- ✓ **A fold kept open animates when its view comes back** (the author, 2026-11-26, Home's Download file). Kind: look
+  (a shared pattern). Owner: HOME-2 (item 5): ui's `Expandable` animates on a toggle only.
 
 SELECTION-ANY-2 (`b3a3b810b`):
 
@@ -322,7 +351,6 @@ HOVER (`e96b83180`):
   design's top right kept as a choice; the bottom right the default (the author: "bottom right the default, cursor
   optional"); views.md's Over the canvas line amended; tests.
 
-
 FIDELITY (`1c417d861`):
 
 - **A panel's header is not centred on the rail's row** (the author, 2026-11-26, screenshots of Scene's header: the
@@ -347,7 +375,6 @@ FIDELITY (`1c417d861`):
   time should bring up the color selection palette"). Kind: missing feature (ui's `ColorTile` has it; not wired).
   Owner: FIDELITY. Done when: the second press on a picked Uniform swatch opens the picker, a pick is one undo step,
   as the swatches' common behaviour; tests.
-
 
 FIX stage A (`28f25d29f`):
 

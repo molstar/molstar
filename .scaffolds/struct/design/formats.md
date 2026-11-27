@@ -219,7 +219,7 @@ Home opens at start only when the URL loads nothing (F-HOME-2).
   list collapses to the categories.
 - **Home's load actions**: the registry above, drawn in [views.md](views.md).
 
-**Mock**: `Struct*/Viewer/Design/Mocks/Drop overlay` (a stand-in format list, drags with and without files).
+**Mock**: `Viewer/Home` (the drop overlay mock retired; drags with and without files).
 **Precedent**: the file drop of desktop editors (one overlay, what it accepts listed).
 
 ## Configuration

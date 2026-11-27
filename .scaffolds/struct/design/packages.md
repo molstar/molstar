@@ -88,49 +88,49 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | `CommandResult.changed`; `CommandRunOptions` `origin`, `gesture`, `onProgress`, passed to a command as `run`'s fourth argument | commands.md (Results and errors, Running from a host), security.md (`safe`), reporting.md (progress) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
 | `when` and `check` may return `{ message, code, data? }`, carried as the outcome's `detail` on `blocked` and `invalid` | commands.md (Results and errors: `struct.command.needs-missing`, `struct.target.ambiguous`, `struct.command.confirm-required`) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
 | params form: every `ParamDefinition` type, nested (`components/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
-| params form: an editor registry (type, format, provider) read by every form | commands, extensions | slice-2 (FORMS; the inspector, SCENE, binds it) |
+| params form: an editor registry (type, format, provider) read by every form | commands, extensions | built (FORMS; the inspector, SCENE, binds it) |
 | a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | built in slice-0 (UI-NOW, `5f5d2a01c`; `inlineHtml`); the hover label binds it in slice-1 (SEL) |
-| params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Viewer/Scene` (the mock retired), `StateTree` | slice-2 (FORMS) |
-| params form: "N changed" and `Expandable` `meta` | visual-language B3; `Viewer/Settings` (the mock retired), `Selection` | slice-2 (FORMS) |
-| params form: a per-row changed mark and Use default | F-LOOK-2; `Viewer/Settings` (the mock retired), `Scene` | slice-2 (FORMS) |
+| params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Viewer/Scene` (the mock retired), `StateTree` | built (FORMS) |
+| params form: "N changed" and `Expandable` `meta` | visual-language B3; `Viewer/Settings` (the mock retired), `Selection` | built (FORMS) |
+| params form: a per-row changed mark and Use default | F-LOOK-2; `Viewer/Settings` (the mock retired), `Scene` | built (FORMS) |
 | params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Viewer/Home` (the mock retired) | built in slice-0 (UI-NOW, `5f5d2a01c`) |
-| params form: disabled, a whole form or a field, with its reason | `Mocks/StateTree`, `Export` | slice-2 (FORMS) |
-| params form: paging past two levels | EC-251; `Viewer/Scene` (the mock retired) | slice-2 (FORMS) |
-| params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Viewer/Command menu` (the mock retired), `Scene` | slice-2 (FORMS) |
+| params form: disabled, a whole form or a field, with its reason | `Viewer/StateTree`, `Export` | built (FORMS) |
+| params form: paging past two levels | EC-251; `Viewer/Scene` (the mock retired) | built (FORMS) |
+| params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Viewer/Command menu` (the mock retired), `Scene` | built (FORMS) |
 | `components/tree` (folds as one block, one chevron, 12 px a level, keys, virtual) | views; the scene panel, the state tree | built; reorder stays `reorderRows` |
 | `ViewRow` `size`, `content`, `plain`, actions on hover, `rowState`, row states | visual-language B6 | built |
-| `ColorTile`, a Uniform swatch opening the picker | `Mocks/Volume`, `Selection` | built |
+| `ColorTile`, a Uniform swatch opening the picker | `Viewer/Volume`, `Selection` | built |
 | `Swatches`, `Caption`, `Segmented` `lg`, units, toolbar badge, view kind, `Expandable` footer, `.msui-block`, the narrow form | visual-language, Proposed additions | built |
 | `ViewToolbar` with a growing multi-line field | `Extensions/Command language` | built |
 | status actions and auto-dismiss with its countdown (`StatusModel.post`, `StatusLine`): the toast host | every finished action and failure ([reporting.md](reporting.md)) | built |
-| a checklist row (`ViewRow` `role="checkbox"`) | `Mocks/Sequence` | built |
+| a checklist row (`ViewRow` `role="checkbox"`) | `Viewer/Sequence` | built |
 | status tasks with parent and children (the tasks view) | reporting; `Viewer/History` (the mock retired) | built (HIST-LOG) |
 | `LogEntry` `code`, `context`, `action`, `count` | reporting; `Viewer/History` (the mock retired) | built (HIST-LOG) |
 | `HistoryView`: go to a step by command, a step's target, the large-scene notice | `Viewer/History` (the mock retired) | built (HIST-LOG) |
-| `dom/drop-target` per element (the shell's whole-area drop exists) | `Viewer/Home` (the mock retired) | slice-2 (HOME) |
-| storage adapter: a namespaced store over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | the app's `browserStorage()`, never the plugin's default (memory) | slice-2 (SETTINGS) |
-| shell: a card's own width | views (export 640); `Viewer/Viewer` (the mock retired), `StagePane` | slice-2 (SHELL) |
+| `dom/drop-target` per element (the shell's whole-area drop exists) | `Viewer/Home` (the mock retired) | built (HOME) |
+| storage adapter: a namespaced store over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | the app's `browserStorage()`, never the plugin's default (memory) | built (SETTINGS) |
+| shell: a card's own width | views (export 640); `Viewer/Viewer` (the mock retired), `StagePane` | built (SHELL) |
 | shell: Back in a card's title bar | views, extensions; `Viewer/Viewer` (the mock retired), `StagePane` | built in slice-0 (UI-NOW, `5f5d2a01c`; `view.back`) |
 | shell: a compact height rule, a side sheet, `sheet.height` | views, F-SHELL-9, EC-353; `Viewer/Viewer` (the mock retired) | slice-4 (HOSTS) |
-| shell: a focused view claims Escape before the card closes | `Mocks/StagePane` | slice-2 (SHELL) |
-| shell: a reactive view title (a snapshot's name, a summary) | `Mocks/Snapshots`, `Selection` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
-| shell: a floating window's corner placement, kept per pane | `Viewer/Viewer` (the mock retired), `StagePane` | slice-2 (SHELL) |
-| stage: bottom-row slots shared by the selection and trajectory bars | `Viewer/Viewer` (the mock retired) | slice-2 (SHELL) |
-| command menu: a row's thumbnail and description | presets, views; `Viewer/Looks` | slice-2 (MENU) |
-| command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
-| command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | slice-2 (MENU) |
+| shell: a focused view claims Escape before the card closes | `Viewer/Places` | built (SHELL) |
+| shell: a reactive view title (a snapshot's name, a summary) | `Viewer/Snapshots`, `Selection` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| shell: a floating window's corner placement, kept per pane | `Viewer/Viewer` (the mock retired), `StagePane` | built (SHELL) |
+| stage: bottom-row slots shared by the selection and trajectory bars | `Viewer/Viewer` (the mock retired) | built (SHELL) |
+| command menu: a row's thumbnail and description | presets, views; `Viewer/Looks` | built (MENU) |
+| command menu: a second control in a format, a long explanation, `not-found` vs `invalid`, a failed run's hint and `field` | commands; `Viewer/Command menu` (the mock retired) | built (MENU) |
+| command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | built (MENU) |
 | context menu: a title row; per-item picture and description | ux-principles (atom menu); `Viewer/Selection` (the mock retired), `Scene` | built in slice-2 (SELECTION: `title`, `picture`; a description is `disabled`'s reason only) |
-| `Choices` columns by width | `Viewer/Command menu` (the mock retired) | slice-2 (MENU) |
+| `Choices` columns by width | `Viewer/Command menu` (the mock retired) | built (MENU) |
 | `ActionFooter`: a disabled reason, a tooltip, no apply action | `Viewer/Selection` (the mock retired), `Home`, `Settings` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
-| `SettingsView` meta and footer slots | `Viewer/Settings` (the mock retired) | slice-2 (SETTINGS) |
+| `SettingsView` meta and footer slots | `Viewer/Settings` (the mock retired) | built (SETTINGS) |
 | Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Viewer/Snapshots` (the mock retired) | built in slice-2 (SNAPSHOTS: `MarkdownLinkState`, `hoverOnly`, `maxImageHeight`) |
 | `StepCard` slots (transition scrubber, audio bar) | views; `Viewer/Snapshots` (the mock retired) | built in slice-2 (SNAPSHOTS: `step`, `footer`, `title: false`; the scrubber is the playback bar's, in `step`) |
-| `TimelineRow` actions slot | `Mocks/Sequence` | slice-2 (SEQ-BAND) |
-| a styled number field with its unit outside the form | `Mocks/Volume` | slice-2 (FORMS) |
-| several keys per command; bindings as a table by mode; Help's keys by area and scope, search | commands, Keys; `Mocks/Help` | slice-2 (HELP) |
+| `TimelineRow` actions slot | `Viewer/Sequence` | built (SEQ-BAND) |
+| a styled number field with its unit outside the form | `Viewer/Volume` | built (FORMS) |
+| several keys per command; bindings as a table by mode; Help's keys by area and scope, search | commands, Keys; `Viewer/Help` | built (HELP) |
 | `TextInput` key port; a completion listbox that keeps the field's focus; a mono label, a marked part of a label | `Extensions/Command language` | slice-3 (CMDL) |
 | a plot's axes and a ticked scale | `Extensions/Model Archive` | **no**: in the extension until a second plot needs them |
-| a view head slot above the scroll | `Mocks/Help` | **no**: `ViewToolbar` in a fill view |
+| a view head slot above the scroll | `Viewer/Help` | **no**: `ViewToolbar` in a fill view |
 | `components/grouped-list` | the selection panel, the snapshot list | **no**: rows and `reorderRows`; no mock needed it |
 | `components/tabs` | stage panes | **no**: `Segmented` in a pane's body from two plots; the shell's groups tab |
 | `components/preview-card` | the export card | **no**: the card composes `SectionList`, `Segmented`, `ParamsForm`, `ActionFooter`; promoted when a second card needs the frame (§promote-on-reuse) |

@@ -3,7 +3,8 @@
 One file per topic. A design says what is true and why: intent, precedents, tensions, the decision, rejected
 alternatives, consequences (§design-first), from the method's [template](../../_method/design.md). No status field:
 what is here is agreed; drafts live in `execution/<work-id>/drafts/` until the author agrees them. A design that adds
-something drawn has a **Defaults** section with its mock (`Struct*/Viewer/Design/Mocks/`, §interactive-mocks).
+something drawn has a **Defaults** section with its mock (`Struct*/Viewer/Design/Mocks/`, §interactive-mocks), or its
+view's `Viewer/*` story once the view lands and the mock is retired.
 
 **Invariant**: features, behaviors and edge cases are written as what the viewer does, never as what an earlier viewer
 did; earlier viewers are not named here.
@@ -13,8 +14,8 @@ managers, commands) and which are the default UI's (views over them), and how a 
 
 | Design | Covers |
 |---|---|
-| [features.md](features.md) | 312 rows in 39 areas (`F-<AREA>-<n>`): what the viewer does, its plugin part and its UI part |
-| [edge-cases.md](edge-cases.md) | 280 cases (`EC-<n>`), each citing the features it covers |
+| [features.md](features.md) | 313 rows in 39 areas (`F-<AREA>-<n>`): what the viewer does, its plugin part and its UI part |
+| [edge-cases.md](edge-cases.md) | 300 cases (`EC-<n>`), each citing the features it covers |
 | [ux-principles.md](ux-principles.md) | Part A, interaction: the principles, the core tasks counted, the interaction matrix (one gesture, one meaning), row clicks, the atom menu, the rules for custom command UI and the scene panel's rows |
 | [visual-language.md](visual-language.md) | Part B, the visual language on `@molstar/ui`'s foundations: labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words; worked examples (the inspector, a scene row, the selection summary, the Export tab); the Visual checks and the lint-able subset; proposed foundations additions |
 | [views.md](views.md) | the shell (docked panels, cards in the panel's place, the stage pane) and every view: what it shows, what it binds, Defaults with sketches, its mock; parts a custom UI mounts alone; a 50-line custom panel |

@@ -238,7 +238,7 @@ What the pipeline draws is the default UI's, in [views.md](views.md): the hover 
 pointer in Mol\* words, cut at 16 rem with a fade, never taking the pointer), the scene rows and the sequence band lit by
 the hover and highlight channels, and on touch the label after a press and hold. The picking level is the toolbar's badge
 (a hexagon for Residue), its menu listing Atom to Structure, then "All instances". Nothing under the pointer draws no label.
-**Mock**: `Viewer/Scene` (the mock retired) (row hover), `Mocks/Sequence` (band hover) and `Viewer/Viewer` (the mock retired) (the toolbar's picking level).
+**Mock**: `Viewer/Scene` (the mock retired) (row hover), `Viewer/Sequence` (band hover) and `Viewer/Viewer` (the mock retired) (the toolbar's picking level).
 **Precedent**: a desktop 3D tool's hover status line, its picking level per gesture.
 
 ## Configuration

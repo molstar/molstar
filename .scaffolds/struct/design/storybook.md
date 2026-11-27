@@ -41,10 +41,9 @@ Struct*/
       Patterns/                        the component patterns every mock is built from, each proving
                                        the rules it lists (README: the review checklist):
         Panel, Inspector, Rows, Media rows, Sections, States, Command menu, Popover
-      Mocks/                           the UI mocks played at the design gate, one folder per view:
-        Shell, Scene (with its inspector), Selection, Commands, Export, StagePane, State tree,
-        Home (and drop), Presets, Snapshots (and the Story card), Settings (and the canvas look),
-        History (and the Log), Help, Sequence (and the trajectory), Volume, Particles
+      Mocks/                           the UI mocks played at the design gate, one folder per view;
+                                       each retired by the merge that landed its view (all by slice-2's
+                                       close), its view's `Viewer/*` story in its place
     Components/                        the viewer's parts in isolation, over stand-in models:
       <Part>/Default, Empty, Crowded, Long names, Busy, Error, Narrow, Dark
     Features/                          how something works, on whichever data shows it best:
@@ -148,7 +147,8 @@ Struct*/
 - Every mock follows [visual-language.md](visual-language.md) and is played against its Visual checks and the patterns'
   checklist; the mock lanes' rules are in the work folder's `briefs/mocks-rules.md`.
 - Every design that draws something names its mock under `Struct*/Viewer/Design/Mocks/` or
-  `Struct*/Extensions/<Name>/Mock`; every built part lands with its Components stories and twins.
+  `Struct*/Extensions/<Name>/Mock` until its view lands, then the view's story; every built part lands with its
+  Components stories and twins.
 - `pnpm deploy:local` publishes the group with the rest of the Storybook.
 
 ## Tensions

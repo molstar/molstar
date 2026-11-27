@@ -69,6 +69,36 @@ like any other; what it needs that the root lacks is the plugin's to add.
 - **Over any plugin**: a toolbar part whose `command` is not composed is not made; the minimal plugin gets the shell
   with what it has.
 
+## Configuration
+
+`StructViewerSpec`'s items (`src/spec.ts`) and their defaults. A host passes a whole spec (`DefaultStructViewerSpec()`
+when it passes none; spread it to change a part); an item its spec leaves out takes the default below. The plugin's own
+are `config.<area>.<item>` (plugin › Configuration).
+
+| Item                                                                 | Default                                                                                                                                 | Where                      |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `layout.mode`                                                        | `auto` (desktop, or compact below `compactBelowPx`); `desktop`, `compact`, `embedded`                                                   | Layout                     |
+| `layout.compactBelowPx`, `cornerRowBelowPx`                          | 720; 560                                                                                                                                | Layout, Stage              |
+| `layout.start`                                                       | none: Home when nothing is loaded                                                                                                       | Layout                     |
+| `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                                                | Themes                     |
+| `backgroundFollowsTheme`                                             | on                                                                                                                                      | Themes                     |
+| `splash`                                                             | on: the glass empty mark                                                                                                                | Stage                      |
+| `places`, `tabs`, `cards`, `toolbar`, `overrides`                    | the built-ins' parts; Home, Scene, Selection, Snapshots, Export, `'...'`, History, Settings, Help; the canvas card first; `'...'`; none | Composition, Places        |
+| `playback.place`, `keepClip`, `expanded`, `autoplayReducedMotion`    | `auto`; off; off; off                                                                                                                   | Stage › Playback, Story    |
+| `menu.groupMin`, `placement`, `places`, `forms`                      | 3; `centred`; none; the built-in forms                                                                                                  | Command menu               |
+| `selection.summary.namedStructures`, `oneOpen`, `superposeReference` | 3; on; `first`                                                                                                                          | Selection                  |
+| `restoreMs`                                                          | 8,000                                                                                                                                   | Selection › Bar, Snapshots |
+| `markdown.maxImageHeight`                                            | 320 px                                                                                                                                  | Markdown, Story            |
+| `legends.show`, `max`                                                | off; 3                                                                                                                                  | Looks                      |
+| `hoverLabel`                                                         | `bottom-right`; `top-right`, `cursor`, `auto`                                                                                           | Stage                      |
+| `settings.behaviorsFirst`                                            | the focus's surroundings                                                                                                                | Settings                   |
+| `export.frame.maxWaitMs`                                             | 2,000                                                                                                                                   | Export                     |
+| `busy.showAfterMs`                                                   | 1,000                                                                                                                                   | Stage                      |
+| `bottomRow.reservePx`                                                | 160                                                                                                                                     | Stage                      |
+| `overlay.maxPerCorner`                                               | 2 (1 on a narrow stage)                                                                                                                 | Places                     |
+| `stateTree.splitBelowPx`                                             | 560                                                                                                                                     | State tree                 |
+| `stagePane.open`, `floating`                                         | `panel`; 420 × 480 px, 12 px in                                                                                                         | Layout                     |
+
 ## Layout
 
 - **The shell is `@molstar/ui`'s** (`ShellModel`, `ShellView`): the right group docked beside the stage, the rail its

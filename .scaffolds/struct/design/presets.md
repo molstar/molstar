@@ -64,7 +64,7 @@ declare const CommonPresetParams: { ignoreHydrogens: PD.BooleanParam; quality: P
   presets build what a structure shows. A load names one of each, or neither (the configured defaults). The hierarchy
   presets' ids: `default` (the first assembly, else the model), `all-models`, `unit-cell`, `supercell`,
   `crystal-contacts`, `crystal-symmetry`. They are rows of the structure's menu (next to its assembly and model),
-  never of the Preset menu, which lists representation presets only (`Viewer/Looks`, `Mocks/Sequence`).
+  never of the Preset menu, which lists representation presets only (`Viewer/Looks`, `Viewer/Sequence`).
 
 ### Applying a preset
 

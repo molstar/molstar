@@ -784,9 +784,9 @@ export async function exampleApp() {
 What is drawn is the default viewer's ([views.md](views.md)); composition adds no part of its own. The default
 composition is the app; with no viewer spec, `createStructViewer` uses `DefaultStructViewerSpec()`.
 
-**Mock**: `Struct*/Viewer/Design/Mocks/Composition` — the same plugin under three compositions side by side: the
-default viewer, the minimal plugin with the default viewer (fewer tabs, no extension rows), and a host's custom panel
-over the headless plugin (the code above). **Precedent**: Seq\*'s viewer composition.
+**Mock** (retired with the fake plugin, slice-2): the same plugin under three compositions side by side: the default
+viewer, the minimal plugin with the default viewer (fewer tabs, no extension rows), and a host's custom panel over the
+headless plugin (the code above); the built compositions are `Viewer/Viewer` (Default, Embedded) and the app. **Precedent**: Seq\*'s viewer composition.
 
 ## Configuration
 
