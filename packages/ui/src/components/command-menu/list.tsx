@@ -109,6 +109,24 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
     (id) => manager.browse(id),
   );
   onCleanup(() => manager.browse(undefined));
+  // The highlighted row's description whole, in the menu's own line under the list (commands §5.1), while its row does
+  // not show it whole (a count, a reason or a path in its place, or cut): never a tooltip over what the menu sits on,
+  // where a preview draws.
+  const detail = state<string | undefined>(undefined);
+  watch([highlight, rows, manager.browsing, group], () => {
+    const row = rows.value.find((x) => x.kind === 'match' && x.index === highlight.value);
+    if (row?.kind !== 'match') return detail.set(undefined);
+    const c = row.match.command;
+    const description = (row.match.preset ? (row.match.preset.description ?? c.description) : c.description) || '';
+    const b = manager.browsing.value;
+    const replaced =
+      !!row.match.blocked ||
+      relativePath(manager, c.group, group.value).length > 0 ||
+      (b?.id === c.id && b.count !== undefined && !row.match.preset);
+    const meta = document.getElementById(optionId(row.index))?.querySelector<HTMLElement>(`.${classes.rowMeta}`);
+    const cut = !!meta && meta.scrollWidth - meta.clientWidth > 1;
+    detail.set(description && (replaced || cut) ? description : undefined);
+  });
   const shared = derive([group, manager.groups], (g) => [...manager.groupPath(g)].reverse().find((x) => x.shared));
   const active = derive([highlight, rows], (h, r) => (r.some((x) => x.kind !== 'caption') ? optionId(h) : undefined));
 
@@ -329,6 +347,13 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
           }}
         </Show>
       </ScrollArea>
+      <Show when={detail}>
+        {(d) => (
+          <p class={classes.detail} data-menu-detail="">
+            {d}
+          </p>
+        )}
+      </Show>
       {props.assistant ? (
         <AskRow
           assistant={props.assistant}

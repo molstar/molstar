@@ -16,6 +16,7 @@ export const classes = {
   'askText': 'msui-command-menu-askText',
   'caption': 'msui-command-menu-caption',
   'crumb': 'msui-command-menu-crumb',
+  'detail': 'msui-command-menu-detail',
   'empty': 'msui-command-menu-empty',
   'head': 'msui-command-menu-head',
   'headLine': 'msui-command-menu-headLine',
@@ -146,6 +147,17 @@ defineStyles('components/command-menu/command-menu.module.css', `@layer msui.com
 .msui-command-menu-message {
   padding: var(--msui-space-1) var(--msui-inset);
   color: var(--msui-text-muted);
+  margin: 0;
+}
+
+.msui-command-menu-detail {
+  padding: var(--msui-space-1) var(--msui-inset);
+  border-top: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: anywhere;
+  flex: none;
   margin: 0;
 }
 

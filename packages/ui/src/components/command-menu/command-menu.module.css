@@ -131,6 +131,19 @@
   color: var(--msui-text-muted);
 }
 
+/* The highlighted row's description whole, while its row does not show it whole (commands §5.1): the menu's own line,
+   never a tooltip over what the menu sits on (a preview draws there). */
+.detail {
+  flex: none;
+  margin: 0;
+  padding: var(--msui-space-1) var(--msui-inset);
+  border-top: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: anywhere;
+}
+
 .list {
   flex: 1 1 auto;
   min-height: 0;

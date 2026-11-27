@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandFormat } from '../../../commands/types.js';
 import { flush } from '../../../dom/index.js';
 import { classes } from '../_generated/command-menu.module.css.js';
-import { manager, mount } from './fixture.js';
+import { manager, mount, tick } from './fixture.js';
 
 // The menu's rows (commands §5.1, §5.3): the second control, the explanation, a not-found line, a row's thumbnail and
 // description, the anchored placement locked to its group, "Open in …" from the host.
@@ -100,7 +100,7 @@ describe('the sentence’s rows', () => {
 });
 
 describe('the list’s rows', () => {
-  it("a row's thumbnail replaces its icon; its description is its meta and tooltip; a preset's wins", () => {
+  it("a row's thumbnail replaces its icon; its description is its meta, no tooltip; a preset's wins", () => {
     const m = manager([
       {
         id: 'preset.apply',
@@ -118,7 +118,9 @@ describe('the list’s rows', () => {
     expect(row.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
     expect(row.querySelector('svg')).toBeNull();
     expect(row.textContent).toContain('Cartoon by chain, ligands as sticks');
-    expect(row.getAttribute('data-tip')).toBe('Cartoon by chain, ligands as sticks');
+    // no tooltip over what the menu sits on (a preview draws there): the description whole is the menu's detail line
+    expect(row.hasAttribute('data-tip')).toBe(false);
+    expect(row.getAttribute('aria-description')).toBe('Cartoon by chain, ligands as sticks');
     t.type('apply preset surface');
     const preset = t.options().find((r) => r.textContent?.includes('Surface'))!;
     expect(preset.textContent).toContain('A molecular surface');
@@ -214,5 +216,71 @@ describe('a row’s keys', () => {
     const caps = t.container.querySelector(`[role=option] .${classes.rowEnd}`) as HTMLElement;
     expect(caps.textContent).toBe('B+1');
     expect(caps.title).toMatch(/^B or (⌥←|Alt\+←)$/);
+  });
+});
+
+describe('the detail line (commands §5.1)', () => {
+  const detail = (t: ReturnType<typeof mount>) =>
+    t.container.querySelector<HTMLElement>('[data-menu-detail]')?.textContent ?? undefined;
+
+  it("the highlighted row's description whole while its count stands in its meta; none while the meta shows it", async () => {
+    const m = manager(
+      [
+        {
+          id: 'preset.cartoon',
+          title: 'Polymer cartoon',
+          category: 'Preset',
+          group: 'preset',
+          description: 'Cartoon for the polymers, nothing else',
+          count: async () => '1 component',
+          run: () => ({}),
+        },
+        {
+          id: 'preset.other',
+          title: 'Other',
+          category: 'Preset',
+          group: 'preset',
+          description: 'Short',
+          run: () => ({}),
+        },
+      ],
+      { browseDelay: 0 },
+    );
+    m.registerGroups([{ id: 'preset', title: 'Preset' }]);
+    const t = mount({ manager: m, group: 'preset' });
+    await tick();
+    await tick();
+    flush();
+    const first = t.options()[0];
+    expect(first.textContent).toContain('1 component');
+    expect(detail(t)).toBe('Cartoon for the polymers, nothing else');
+    // the next row's meta shows its description: no line
+    t.key('ArrowDown');
+    await tick();
+    flush();
+    expect(detail(t)).toBeUndefined();
+  });
+
+  it('a description cut in its row is the line, whole', () => {
+    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const m = manager([
+      { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
+    ]);
+    // jsdom lays nothing out: the meta reads as cut by a width over its box
+    const meta = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.className === classes.rowMeta ? 200 : 0;
+      },
+    });
+    try {
+      const t = mount({ manager: m });
+      t.type('auto');
+      expect(detail(t)).toBe(long);
+    } finally {
+      if (meta) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', meta);
+      else delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+    }
   });
 });

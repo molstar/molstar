@@ -167,7 +167,6 @@ export function CommandRow(
       role="option"
       aria-disabled={match.blocked ? 'true' : undefined}
       aria-description={description}
-      data-tip={description}
       data-thumbnail={thumbnail ? '' : undefined}
       onClick={() => props.onPick()}
       onPointerMove={() => props.onHover()}
