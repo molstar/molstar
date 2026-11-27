@@ -848,10 +848,10 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   "Show on canvas" or "Hide on canvas". In Color by's form, under the tiles: ui's Legend over the structure, folding to
   its title (the fold `legendFold`, one per theme and plugin, shared with the corner), the toggle `view.legends`. In a
   representation's full form, under its Color theme row (ui's param help, its ?; `representationThemeHelp`): the legend
-  over what that representation draws, the toggle that representation's legend (`representation.set-legend`; shown again
-  while every legend is hidden, `view.legends` shows the corner too), as Scene's row menu's Show legend. Uniform has a
-  description and no legend. The quick section has none. The Selection panel's color takes a color, not a theme: no help
-  there.
+  over what that representation draws (read again after each change of the engine's data: a component edited, a
+  structure replaced), the toggle that representation's legend (`representation.set-legend`; shown again while every
+  legend is hidden, `view.legends` shows the corner too), as Scene's row menu's Show legend. Uniform has a description
+  and no legend. The quick section has none. The Selection panel's color takes a color, not a theme: no help there.
 - **The palette** (`representation.set-palette`'s own form): Default, Standard (each theme's own: painted as the chain
   theme's list), Colorblind safe, painted from their colors, and Custom: colors typed as text (`#rrggbb`, `rgb()`, a CSS
   name, by commas or spaces), set as a list.

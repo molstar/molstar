@@ -15,7 +15,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Legend, type LegendItem, type LegendRamp } from '@molstar/ui/components/legend/legend';
-import type { ParamHelp } from '@molstar/ui/components/params/help';
+import type { HostHelp, ParamHelp } from '@molstar/ui/components/params/help';
 import type { Legend as MolLegend } from '@molstar/core/util/legend';
 import type { Legend as ThemeLegend } from '@molstar/struct-plugin/features/look/themes';
 import { Show } from '@molstar/ui/dom';
@@ -139,14 +139,11 @@ export function representationLegendShown(plugin: LooksPlugin, ref: Ref): Readon
 /**
  * A representation's Color theme help in its full form (ui's param help, under the Color theme row): for the chosen
  * theme, its description, its legend over what the representation draws, and "Show on canvas" or "Hide on canvas"
- * (that representation's legend). None for a theme with neither (uniform has no legend).
+ * (that representation's legend). None for a theme with neither (uniform has no legend). Read again when the value
+ * changes and after each change of the engine's data (`lookMenu.legends` follows it: a component edited, a structure
+ * replaced), its structure looked up each time.
  */
-export function representationThemeHelp(
-  plugin: LooksPlugin,
-  ref: Ref,
-  run: Run,
-): (value: { name?: string; params?: object } | undefined) => ParamHelp | undefined {
-  const structure = plugin.models.scene.structureOf(ref);
+export function representationThemeHelp(plugin: LooksPlugin, ref: Ref, run: Run): HostHelp {
   const shown = representationLegendShown(plugin, ref);
   const canToggle = plugin.commands.get('representation.set-legend') !== undefined;
   // one toggle for the row's life: the help's equality keeps it
@@ -157,8 +154,10 @@ export function representationThemeHelp(
       </Button>
     </div>
   );
-  return (value) => {
+  const data = plugin.models.lookMenu?.legends;
+  const help = (value: { name?: string; params?: object } | undefined): ParamHelp | undefined => {
     const info = value?.name ? plugin.models.themes?.catalog.value.find((t) => t.name === value.name) : undefined;
+    const structure = plugin.models.scene.structureOf(ref);
     if (!info || structure === undefined) return undefined;
     const target = { structures: [structure], drawn: [ref] };
     const description = info.description(target, value?.params);
@@ -170,4 +169,5 @@ export function representationThemeHelp(
       ...(has ? { legend: molLegend(legend), ...(canToggle ? { more } : {}) } : {}),
     };
   };
+  return (value) => (data ? derive([value, data], (v) => help(v)) : derive(value, help));
 }

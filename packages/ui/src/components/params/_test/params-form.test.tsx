@@ -337,6 +337,7 @@ describe('ParamsForm', () => {
     const container = document.createElement('div');
     document.body.append(container);
     const asked: string[] = [];
+    const more = () => <button type="button">Show on canvas</button>;
     render(
       () => (
         <ParamsForm
@@ -344,14 +345,16 @@ describe('ParamsForm', () => {
           help={(path) => {
             asked.push(path);
             return path === 'theme'
-              ? (v: string) =>
-                  v === 'chain'
-                    ? {
-                        description: 'Each chain its color.',
-                        legend: { kind: 'table-legend', table: [['A', 0xff0000]] },
-                        more: () => <button type="button">Show on canvas</button>,
-                      }
-                    : undefined
+              ? (value: ReadonlyState<string>) =>
+                  derive(value, (v) =>
+                    v === 'chain'
+                      ? {
+                          description: 'Each chain its color.',
+                          legend: { kind: 'table-legend' as const, table: [['A', 0xff0000] as [string, number]] },
+                          more,
+                        }
+                      : undefined,
+                  )
               : undefined;
           }}
         />

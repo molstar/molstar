@@ -2918,15 +2918,15 @@ plugin gives colors, the view draws.
 `ThemeInfo.legend(target, params)` is a legend's only source, read by the corner (`lookMenu.legends`, with `drawn`: its
 representations) and by every theme help (the inspector's, with `drawn`: its representation; Color by's, the structure).
 `ThemeTarget.drawn` names the nodes whose data is drawn (a representation's source structure, a component's); without
-it, the target's structures. A table by element (`element-symbol`) lists the elements of that data (once per structure),
-the common ones first (C, N, O, S, P, H), then the table's order; a table by chain (`chain-id`) its chains, keyed as the
-theme keys them (`auth` or `label`; an entry naming several, a palette wrapped, keeps those drawn); other tables and
-gradients as the theme gives them. Why one source: a cut made where one view aggregated (the corner) was missed by the
-next view that read the theme (the help listed the periodic table again); a legend says what is drawn, never the
-periodic table. A table's entries are in the theme's words: a key of the theme's color map params (secondary structure's
-`alphaHelix`, molecule type's `water`) reads as its param's label, else as every form names it (ui's `nameToLabel`:
-"Alpha helix", "DNA"); keys in capitals (elements, residues) stay. Why: a legend speaks as the form that edits those
-colors.
+it, or while none of them has data yet (not built), the target's structures. A table by element (`element-symbol`) lists
+the elements of that data (once per structure), the common ones first (C, N, O, S, P, H), then the table's order; a
+table by chain (`chain-id`) its chains, keyed as the theme keys them (`auth` or `label`; an entry naming several, a
+palette wrapped, keeps those drawn); other tables and gradients as the theme gives them. Why one source: a cut made
+where one view aggregated (the corner) was missed by the next view that read the theme (the help listed the periodic
+table again); a legend says what is drawn, never the periodic table. A table's entries are in the theme's words: a key
+of the theme's color map params (secondary structure's `alphaHelix`, molecule type's `water`) reads as its param's
+label, else as every form names it (ui's `nameToLabel`: "Alpha helix", "DNA"); keys in capitals (elements, residues)
+stay. Why: a legend speaks as the form that edits those colors.
 
 **A representation's legend** (`representation.set-legend { ref, show? }`, toggled without `show`): its legend shown or
 hidden on the canvas; effect `view` (no undo step), held in `lookMenu.hiddenLegends` for the plugin's life, never saved.

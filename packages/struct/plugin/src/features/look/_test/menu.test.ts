@@ -335,6 +335,13 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
     const info = p.models.themes.catalog.value.find((t) => t.name === 'element-symbol')!;
     expect(info.legend({ structures: [one.structure] })!.items.map((i) => i.label)).toEqual(['C', 'N', 'O', 'S']);
     expect(info.legend({ structures: [one.structure], drawn: element.representations })).toEqual(element.legend);
+    // a drawn node with no data yet (not built): what its structure holds, never an empty legend
+    expect(info.legend({ structures: [one.structure], drawn: ['not-built'] })!.items.map((i) => i.label)).toEqual([
+      'C',
+      'N',
+      'O',
+      'S',
+    ]);
     // everything by element: exactly 1CBS's elements, the common ones first
     await p.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
     expect(legends()[0].legend.items.map((i) => i.label)).toEqual(['C', 'N', 'O', 'S']);

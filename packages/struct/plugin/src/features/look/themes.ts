@@ -286,7 +286,8 @@ export class StructThemesModel {
         const s = d?.units ? d : d?.sourceData?.units ? d.sourceData : undefined;
         if (s) out.push(s as Structure);
       }
-      return out;
+      // a node not built yet (no data): what its structures hold, never an empty legend
+      if (out.length) return out;
     }
     for (const ref of this.structuresOf(t)) {
       const s = this.scene.structureData(ref);

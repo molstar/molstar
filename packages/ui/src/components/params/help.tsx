@@ -24,19 +24,28 @@ export interface ParamHelp {
   more?: () => Child;
 }
 
+/** A row's help from its host: of the row's value as a state, so the host may follow what else it reads. */
+export type HostHelp = (value: ReadonlyState<any>) => ReadonlyState<ParamHelp | undefined>;
+
 /**
  * A param's help for its current value: the host's (`host(value)`, the form's `help`) when it gives one, else its
  * `help(value)` when it has one (a color theme: the chosen theme's description and legend), else its own description
- * and legend; undefined when it has none.
+ * and legend; undefined when it has none. Two helps are one when their description, legend (by value) and `more` (by
+ * identity) are: nothing is drawn again.
  */
 export function helpOf(
   param: PD.Any,
   value: ReadonlyState<any>,
-  host?: (value: any) => ParamHelp | undefined,
+  host?: HostHelp,
 ): ReadonlyState<ParamHelp | undefined> | undefined {
   const has = (h: ParamHelp | undefined) => (h && (h.description || h.legend || h.more) ? h : undefined);
-  if (host || param.help) {
-    const help = host ?? param.help!;
+  const same = (a: ParamHelp | undefined, b: ParamHelp | undefined) =>
+    a?.description === b?.description &&
+    a?.more === b?.more &&
+    (a?.legend === b?.legend || JSON.stringify(a?.legend) === JSON.stringify(b?.legend));
+  if (host) return derive(host(value), has, same);
+  if (param.help) {
+    const help = param.help;
     return derive(
       value,
       (v) => {
@@ -46,7 +55,7 @@ export function helpOf(
           return undefined;
         }
       },
-      (a, b) => a?.description === b?.description && a?.legend === b?.legend && a?.more === b?.more,
+      same,
     );
   }
   const own = has({ description: param.description, legend: param.legend });

@@ -17,7 +17,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { whereItLives } from '../views/scene/scene-view.js';
 import { crowdedCif, defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
-import { entitiesCif } from '@molstar/struct-plugin/testing';
+import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, a test per row: F-SCENE-1…6 (the tree, eyes,
 // lazy rows, search, the inspector, the picked row), F-LOOK-1 (Component options), F-REPR-1…3 (the quick section),
@@ -232,6 +232,38 @@ describe('Scene', () => {
     await settle();
     expect(field.querySelector('[role=group][aria-label="Legend"]')).toBeNull();
     expect(field.querySelector('[data-struct-legend-toggle]')).toBeNull();
+  });
+
+  it("the Color theme help follows the data with it open: the component edited, the legend's entries with it", async () => {
+    await open(false);
+    const r = await plugin.api.data.loadData({ data: hemeCif(), format: 'mmcif' }, { origin: 'host' });
+    expect(r.ok).toBe(true);
+    await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
+    await plugin.commands.run('representation.color-by', { target: 'polymer', theme: 'element-symbol' });
+    await settle();
+    const legend = plugin.models.lookMenu.legends.value.find((l) => l.theme === 'element-symbol')!;
+    const repr = legend.representations[0];
+    await pick(repr);
+    const label = [...inspector().querySelectorAll<HTMLElement>('span[data-tip-overflow]')].find(
+      (e) => e.textContent === 'Color theme',
+    )!;
+    await click(label);
+    const entries = () =>
+      [...inspector().querySelectorAll('[role=group][aria-label="Legend"] span')]
+        .map((e) => e.textContent)
+        .filter((t) => t);
+    expect(entries()).toEqual(['C', 'N', 'O', 'S']);
+    // the polymer takes in the heme: its iron is drawn by this representation now, the open help says so
+    const component = plugin.models.scene.get(repr)!.parent!;
+    await plugin.commands.run('selection.set', { target: 'ligand' });
+    const modified = await plugin.commands.run('component.modify', {
+      ref: component,
+      by: 'union',
+      target: 'selection',
+    });
+    expect(modified.ok).toBe(true);
+    await settle();
+    expect(entries()).toEqual(['C', 'N', 'O', 'S', 'FE']);
   });
 
   it('L1: a theme from the swatches shows in the full form at once: one state, the focus on the swatch', async () => {
