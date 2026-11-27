@@ -2652,9 +2652,10 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   saved presets change): its title, its group as the caption (Saved for a saved one), a painted thumbnail
   (`thumbnails.ts`: an SVG data URL of what it shows on a small reference structure, hemoglobin's α and β chains and
   their hemes (4HHB, projected once): a ribbon through the Cαs, balls and sticks, spheres far first, a surface's blob,
-  an outline as an ink silhouette; data colors only; a built-in's from `PresetLooks`, a preset's own `thumbnail` first,
-  else its result on the first structure in scope), its description (and "Adds beside what is there", or "Applies on
-  click, no preview" for a wrapped one). Greyed with its reason where it does not apply (EC-253). A run is
+  an outline as an ink silhouette; data colors only; the painter a chunk of its own, loaded at the menu's first rows,
+  which are made again with their pictures; a built-in's from `PresetLooks`, a preset's own `thumbnail` first, else its
+  result on the first structure in scope), its description (and "Adds beside what is there", or "Applies on click, no
+  preview" for a wrapped one). Greyed with its reason where it does not apply (EC-253). A run is
   `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>").
 - **The mode** (keep mine, replace all, add) is the Preset group's shared argument, `keep-mine` by default; it is shown
   always (a group's shared argument is static), not only while the structure has the person's components.

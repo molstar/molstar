@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { QuickStyles } from '../styles.js';
-import { paintLook, PresetLooks, thumbnailOf } from '../thumbnails.js';
+import { PresetLooks, paintLook, thumbnailOf } from '../thumbnails.js';
 
 // The menu rows' pictures (plugin › Presets › Menu): each look painted on the reference structure, recognisable.
 

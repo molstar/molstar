@@ -24,11 +24,11 @@ import type { TargetInput } from '../component/target.js';
 import { type PresetApplyMode, structuresFor } from './apply.js';
 import type { PresetInfo } from './presets-model.js';
 import { type ThemeLegend, themeLegends } from './legends.js';
-import { type PresetPreview, PresetPreviewModel, shownComponents } from './preview.js';
+import { type PresetPreview, PresetPreviewModel, shownComponents, tooLarge } from './preview.js';
 import { LayerValueEntries } from './layers.js';
 import { failed, LastStyle, QuickStyles, styleCommands } from './styles.js';
 import { uncertaintyEntries } from './wiggle.js';
-import { type PaintedLook, type PaintedPart, PresetLooks, thumbnailOf } from './thumbnails.js';
+import type { PaintedLook, PaintedPart } from './thumbnails.js';
 
 export type { ThemeLegend } from './legends.js';
 export type { PresetPreview } from './preview.js';
@@ -72,17 +72,28 @@ export const LookGenerated: readonly GeneratedPrefix[] = [
   { prefix: 'structure.apply-style', key: /^[a-z-]+$/ },
 ];
 
-/** A preset's picture: its own thumbnail, the built-in's, a saved one's from what it keeps. */
+/** The thumbnails' painter: a chunk of its own (its reference structure), loaded at the menu's first rows. */
+type Painter = typeof import('./thumbnails.js');
+let painter: Painter | undefined;
+let painting: Promise<Painter> | undefined;
+/** @internal The painter loaded (a test, a host's warm-up); the rows are made again with their pictures. */
+export function loadThumbnails(): Promise<Painter> {
+  return (painting ??= import('./thumbnails.js').then((m) => (painter = m)));
+}
+
+/** A preset's picture: its own thumbnail, the built-in's, a saved one's from what it keeps; none until painted. */
 function pictureOf(info: PresetInfo, saved: (id: string) => PaintedLook | undefined): string | undefined {
   if (info.thumbnail) return info.thumbnail;
-  const look = PresetLooks[info.id] ?? saved(info.id);
-  return look ? thumbnailOf(look) : undefined;
+  if (!painter) return undefined;
+  const look = painter.PresetLooks[info.id] ?? saved(info.id);
+  return look ? painter.thumbnailOf(look) : undefined;
 }
 
 /** The rows' source: made again when the catalog or the saved presets change. */
-function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
+function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel, painted: () => void) {
   const presets = ctx.models.presets;
   let made: readonly PresetInfo[] | undefined;
+  let madePainted = false;
   // the menu's target (the family's, the viewer's), else the current structures
   const scope = () => menuValues(ctx.commands)?.target as TargetInput | undefined;
   const structures = (target = scope()) => structuresFor(ctx, target);
@@ -173,8 +184,7 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
                 any = true;
               }
               // past the size bound: said, never built per hover
-              if (!any && large !== undefined)
-                return `No preview: ${large.toLocaleString('en-US')} atoms, over the ${ctx.config.preview.maxAtoms.toLocaleString('en-US')} bound`;
+              if (!any && large !== undefined) return tooLarge(large, ctx.config.preview.maxAtoms);
               return any ? `${n} component${n === 1 ? '' : 's'}${coarse ? ' · coarse preview' : ''}` : undefined;
             },
           }
@@ -198,7 +208,7 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
     // the quick styles first, color by, palette and layers below (plugin › Presets › Menu)
     order: -1,
     icon: 'paintbrush',
-    thumbnail: thumbnailOf(s.painted),
+    ...(painter ? { thumbnail: painter.thumbnailOf(s.painted) } : {}),
     description: s.description,
     effect: 'view',
     queues: true,
@@ -211,8 +221,12 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
   const source: GeneratedCommands = {
     make() {
       const list = [...presets.catalog.value.filter((p) => p.kind === 'representation'), ...presets.saved.value];
-      if (made && made.length === list.length && made.every((p, i) => p === list[i])) return undefined;
+      // the pictures come with the painter: rows made before it are made again once it is loaded
+      if (!painter) void loadThumbnails().then(painted);
+      if (made && madePainted === !!painter && made.length === list.length && made.every((p, i) => p === list[i]))
+        return undefined;
       made = list;
+      madePainted = !!painter;
       return [...list.map(row), ...QuickStyles.map(styleRow)];
     },
   };
@@ -239,7 +253,8 @@ export const LookMenu: StructFeature = {
     const parts = Previews.get(ctx.config)!;
     // the uncertainty wiggle's levels (v5's), compiled by the layers: a pure function, the same for every plugin
     LayerValueEntries.wiggle = uncertaintyEntries;
-    const lazy = ctx.generated.register(lookRows(ctx, parts.preview));
+    let gone = false;
+    const lazy = ctx.generated.register(lookRows(ctx, parts.preview, () => !gone && lazy.stale()));
     const offs = [
       ctx.models.presets.saved.listen(() => lazy.stale()),
       // the mode changed while a row rests: its preview drawn again in it
@@ -249,6 +264,7 @@ export const LookMenu: StructFeature = {
       }),
     ];
     return () => {
+      gone = true;
       for (const off of offs) off();
       lazy.dispose();
       parts.preview.dispose();
