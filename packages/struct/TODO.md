@@ -102,3 +102,5 @@
   (EC-362).
 - **Sequence's gaps** (SEQ-BAND, slice-2): one Sequence node for an ensemble group (EC-349, the spec defers it); v5's
   Everything mode (ligands and water in the band).
+- **`packages/sequences` to be deleted** (the author, 2026-11-27): Struct\* and Prism move to seqx; a feature seqx lacks
+  is added to seqx, never taken from `packages/sequences`.

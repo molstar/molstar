@@ -5,16 +5,72 @@
  */
 
 // The sequence band's chunk (viewer › Sequence): the plugin's one Seq* viewer (made at its first use, its link to the
-// structure the plugin's) mounted with Seq*'s canvas, on the canvas's background and in its ink, no head and no
-// controls of its own: what it shows is the Sequence node's to set. Loaded at the band's first show.
+// structure the plugin's) mounted with Seq*'s canvas, on the canvas's ink (its color under the tracks, no wells or
+// frame of its own: `inkProperties`), no head and no controls of its own: what it shows is the Sequence node's to set.
+// The ruler's rail is the band's range brush: the `navigator` behavior registered on the viewer while a band is
+// mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
+// Legend is on) is a row under the tracks, in the same ink. Loaded at the band's first show.
 
+import type { CanvasInk } from '@molstar/ui/stage/canvas-ink';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
+import { readCssTokens } from '@molstar/seqx-viewer/canvas';
+import { NavigatorProvider } from '@molstar/seqx-viewer/behaviors';
+import { defineViewerExtension } from '@molstar/seqx-viewer/extension';
 import { mountCanvas } from '@molstar/seqx-viewer/mount';
+import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 
 /** The band's element (the pane's body, scrolled when the chains outgrow it). */
 export const BandAttribute = 'data-struct-sequence-band';
+/** The legend's row under the tracks. */
+export const LegendAttribute = 'data-struct-sequence-legend';
+
+/**
+ * The ruler rail's gestures (viewer › Sequence, Brush): a press on the rail pans or zooms the window, a sweep zooms to
+ * the region, a double-click fits. Registered on the plugin's viewer while a band is mounted, counted per mount.
+ */
+export const BandBrush = defineViewerExtension({
+  id: 'struct-band',
+  version: '1.0.0',
+  // the language versions it was written against (its only part is a behavior: no entry of the language's)
+  requires: '0.11',
+  registry: [],
+  behaviors: [{ provider: NavigatorProvider }],
+});
+
+/**
+ * Seq*'s tokens over the canvas's ink (viewer › Sequence, Ink), as the CSS properties Seq* reads its table from: the
+ * view's background and the tracks' wells are the canvas's color, so the band is drawn on the canvas, not on a card;
+ * the text, accent and residue colors are the ink theme's (`data-msui-theme`).
+ */
+export function inkProperties(ink: CanvasInk): Readonly<Record<string, string>> {
+  return { '--msui-bg': ink.color, '--seq-track': ink.color };
+}
+
+/**
+ * The legend under the tracks while the Sequence node's Legend is on (`sequence.set-legend`): Seq*'s legend of the
+ * band's colors, compact and in a row (Prism's legend card, in the band). Returns its disposer.
+ */
+function legendRow(plugin: StructPlugin, viewer: Parameters<typeof mountLegend>[1], el: HTMLElement): () => void {
+  const row = el.ownerDocument.createElement('div');
+  row.setAttribute(LegendAttribute, '');
+  Object.assign(row.style, { padding: '0 8px 4px' });
+  el.append(row);
+  let off: (() => void) | undefined;
+  const sub = plugin.models.sequence.legend.subscribe((on) => {
+    if (on && !off) off = mountLegend(row, viewer, { form: 'compact', orient: 'horizontal', channels: 'collapse' });
+    else if (!on && off) {
+      off();
+      off = undefined;
+    }
+  });
+  return () => {
+    sub.unsubscribe();
+    off?.();
+    row.remove();
+  };
+}
 
 /**
  * Mounts the band into `host`: Seq*'s canvas of the plugin's sequence viewer; with a stage, on its color and in its
@@ -26,25 +82,38 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   Object.assign(el.style, { height: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' });
   host.append(el);
   const offs: (() => void)[] = [];
+  let container: Element | undefined;
+  let gone = false;
+  let viewerOf: { setTokens(t: ReturnType<typeof readCssTokens>): boolean } | undefined;
   if (stage) {
-    // the canvas's color and ink: Seq* reads its tokens from the nearest `data-msui-theme` (its theme's source)
+    // the canvas's color and ink: Seq* reads its tokens from the nearest `data-msui-theme` (its theme's source), and
+    // again here at each ink (a color of the same theme moves no attribute it watches)
     const sub = stage.ink.subscribe((ink) => {
       // visual-language-ignore: the band's backdrop is the canvas's own color (the app's), as the stage's band is
       el.style.background = ink.color;
+      for (const [k, v] of Object.entries(inkProperties(ink))) el.style.setProperty(k, v);
       el.setAttribute('data-msui-theme', ink.theme);
+      if (container && viewerOf) viewerOf.setTokens(readCssTokens(container));
     });
     offs.push(() => sub.unsubscribe());
   }
-  let gone = false;
   void plugin.models.sequence.viewer().then(
     (viewer) => {
       if (gone) return;
       // a page with no 2D canvas (a test's DOM) has no band to draw: the pane stays empty, the plugin's link stays
       try {
         offs.push(mountCanvas(viewer, el));
+        container = el.firstElementChild ?? undefined;
+        viewerOf = viewer;
       } catch {
         el.setAttribute('data-unavailable', '');
       }
+      offs.push(legendRow(plugin, viewer, el));
+      // the brush while the band is mounted (its undo when it goes, or at once when it went while registering)
+      void viewer.extend(BandBrush).then(
+        (undo) => (gone ? undo() : offs.push(undo)),
+        () => undefined,
+      );
     },
     // the plugin disposed while the viewer was made: nothing to mount
     () => undefined,

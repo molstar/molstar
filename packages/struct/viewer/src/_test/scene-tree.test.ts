@@ -72,7 +72,7 @@ describe('the scene tree', () => {
     const l = lines(m);
     expect(l[0]).toMatch(/^1CBS · 1,\d{3} atoms · \d chains?$/);
     expect(l).toContain('  Entities');
-    expect(l).toContain('  Sequence · 1 track · auto');
+    expect(l).toContain('  Sequence · 3 tracks · auto');
     expect(l.some((x) => /^ {2}Components · \d+$/.test(x))).toBe(true);
     // each component open with its representations under it
     const polymer = m.rows.value.find((r) => r.kind === 'component')!;

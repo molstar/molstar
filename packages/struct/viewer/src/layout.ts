@@ -10,7 +10,7 @@
 // snapshot; an embedded viewer keeps nothing (F-SHELL-10).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { type AreaCorner, type Rect, cornerRect, railGroup } from '@molstar/ui/shell/layout';
+import { type AreaCorner, type Rect, clampRect, cornerRect, railGroup } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
@@ -36,6 +36,8 @@ export interface LayoutKeeperOptions {
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
   /** The stage's corners something already shows in (the legends' top right, viewer › Over the canvas). */
   readonly occupied?: () => readonly AreaCorner[];
+  /** Px the bands over the canvas take at the main area's top (viewer › Stage, Bands): a pane opens below them. */
+  readonly top?: () => number;
 }
 
 /** The corners a floating pane opens in, in order: the top ones (the bottom ones hold the status and the toolbar). */
@@ -82,18 +84,28 @@ export class LayoutKeeper {
 
   /**
    * The pane floated over the canvas: at its kept box, else in the stage's first free corner (`freeCorner`: the top
-   * right unless something shows there), `stagePane.floating`'s size.
+   * right unless something shows there) below the bands over the canvas, `stagePane.floating`'s size.
    */
   popOut(id: string): void {
     const box = this.#options.floating ?? DefaultStagePaneBox;
     const corner = freeCorner(this.#options.occupied?.() ?? []);
-    const rect =
-      this.#panes.get(id)?.rect ??
-      cornerRect(this.#shell.area.value, { width: box.width, height: box.height }, corner, box.inset);
+    const rect = this.#panes.get(id)?.rect ?? this.#cornerBox(box, corner);
     this.#shell.close(id);
     this.#shell.show(id, { target: { kind: 'float', rect } });
     this.#panes.set(id, { floating: true, rect });
     this.#changed();
+  }
+
+  /** A new pane's box: in the corner of the canvas below the bands over it (their divider never over the pane). */
+  #cornerBox(
+    box: { readonly width: number; readonly height: number; readonly inset: number },
+    corner: AreaCorner,
+  ): Rect {
+    const area = this.#shell.area.value;
+    const top = Math.max(0, this.#options.top?.() ?? 0);
+    if (!top || !area.width) return cornerRect(area, box, corner, box.inset);
+    const r = cornerRect({ width: area.width, height: Math.max(0, area.height - top) }, box, corner, box.inset);
+    return clampRect({ ...r, y: r.y + top }, area);
   }
 
   /** The pane back in the panel's place (a card), its floating box kept for the next Pop out. */

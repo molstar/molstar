@@ -1,0 +1,182 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The band's secondary structure (plugin › Sequence, Band): Mol*'s computed assignment where the structure has it, else
+// the model's own; a file's bends are turns, a computed one's are not; the computed one arriving after the first
+// description describes the band again; an assembly's copies share one ranges node.
+
+import { readFileSync } from 'node:fs';
+import type { Node } from '@molstar/core/repr/tree';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { DefaultAssetManager } from '@molstar/core/util/assets';
+import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
+import { Structure } from '@molstar/model/model/structure/structure/structure';
+import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
+import type { SeqViewer } from '@molstar/seqx-viewer/headless';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { LoadResult } from '../../../load/types.js';
+import type { StructPluginInternals } from '../../../plugin.js';
+import { testStructPlugin } from '../../../testing.js';
+import { Focus } from '../../focus/index.js';
+import { Hover } from '../../hover/index.js';
+import { Selection } from '../../selection/index.js';
+import { describeStructure, secondaryCategory } from '../describe.js';
+import { Sequence } from '../index.js';
+
+const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
+
+let p: StructPluginInternals | undefined;
+afterEach(async () => {
+  await p?.dispose();
+  p = undefined;
+});
+
+async function plugin() {
+  p = (await testStructPlugin({ features: [Selection, Focus, Hover, Sequence] })) as StructPluginInternals;
+  return p;
+}
+
+/** An mmCIF loaded as the host's; `visuals: false`: no representation (no cartoon computing the assignment). */
+async function loadCif(q: StructPluginInternals, data: string, visuals = true) {
+  const r = await q.api.data.loadData({ data, format: 'mmcif', visuals }, { origin: 'host' });
+  if (!r.ok) throw new Error(r.message);
+  await q.settle();
+  return r.value.structures[0];
+}
+
+/** The nodes of a kind in a described root (the text view's repeats left out). */
+function nodes(root: Node, kind: string): Node[] {
+  const out: Node[] = [];
+  const walk = (n: Node) => {
+    if (n.kind === kind) out.push(n);
+    if (n.kind === 'view' && n.id === 'text') return;
+    for (const c of n.children ?? []) walk(c);
+  };
+  walk(root);
+  return out;
+}
+
+type Rows = {
+  start: ArrayLike<number>;
+  end: ArrayLike<number>;
+  category: { dict: string[]; codes: ArrayLike<number> };
+};
+/** A ranges node's rows as `[start, end, category]`. */
+const rowsOf = (n: Node) => {
+  const r = n.params?.rows as Rows;
+  return Array.from(r.start, (s, i) => [s, r.end[i], r.category.dict[r.category.codes[i]]] as const);
+};
+const ssRows = (root: Node) => nodes(root, 'ranges').flatMap(rowsOf);
+
+const ctx = () => ({ runtime: SyncRuntimeContext, assetManager: new DefaultAssetManager() });
+
+/** 1CBS without its helices and sheets (`struct_conf`, `struct_sheet_range`): a file with no assignment. */
+function withoutAssignment(): string {
+  const cif = readFileSync(new URL('1cbs_updated.cif', Examples), 'utf8');
+  return cif
+    .split('\n#\n')
+    .filter((b) => !/^_struct_(conf|conf_type|sheet|sheet_range|sheet_order|sheet_hbond)\./m.test(b))
+    .join('\n#\n');
+}
+
+/**
+ * One chain of `residues` alanines (CA only, a helix at 3 to 12 in the file) and an assembly of `copies` copies of it
+ * (translations): a large assembly of one assignment.
+ */
+export function assemblyCif(copies: number, residues = 120): string {
+  const l = ['data_ASM', '_entry.id ASM', 'loop_', '_entity.id', '_entity.type', '_entity.pdbx_description'];
+  l.push("1 polymer 'coat protein'", 'loop_', '_entity_poly_seq.entity_id', '_entity_poly_seq.num');
+  l.push('_entity_poly_seq.mon_id', '_entity_poly_seq.hetero');
+  for (let i = 1; i <= residues; i++) l.push(`1 ${i} ALA n`);
+  l.push('loop_', '_struct_conf.conf_type_id', '_struct_conf.id', '_struct_conf.beg_label_comp_id');
+  l.push('_struct_conf.beg_label_asym_id', '_struct_conf.beg_label_seq_id', '_struct_conf.end_label_comp_id');
+  l.push('_struct_conf.end_label_asym_id', '_struct_conf.end_label_seq_id');
+  l.push('HELX_P HELX_P1 ALA A 3 ALA A 12', 'HELX_P HELX_P2 ALA A 40 ALA A 60');
+  l.push('loop_', '_pdbx_struct_assembly.id', '_pdbx_struct_assembly.details', "1 'author_defined_assembly'");
+  l.push('loop_', '_pdbx_struct_assembly_gen.assembly_id', '_pdbx_struct_assembly_gen.oper_expression');
+  l.push('_pdbx_struct_assembly_gen.asym_id_list', `1 '(1-${copies})' A`);
+  l.push('loop_', '_pdbx_struct_oper_list.id', '_pdbx_struct_oper_list.type');
+  for (const k of ['1_1', '1_2', '1_3', '2_1', '2_2', '2_3', '3_1', '3_2', '3_3'])
+    l.push(`_pdbx_struct_oper_list.matrix[${k[0]}][${k[2]}]`);
+  for (const k of ['1', '2', '3']) l.push(`_pdbx_struct_oper_list.vector[${k}]`);
+  for (let i = 1; i <= copies; i++) l.push(`${i} 'translation' 1 0 0 0 1 0 0 0 1 ${i * 50} 0 0`);
+  l.push('loop_');
+  for (const c of ['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_comp_id', 'label_asym_id'])
+    l.push(`_atom_site.${c}`);
+  for (const c of ['label_entity_id', 'label_seq_id', 'Cartn_x', 'Cartn_y', 'Cartn_z', 'auth_asym_id', 'auth_seq_id'])
+    l.push(`_atom_site.${c}`);
+  l.push('_atom_site.pdbx_PDB_model_num');
+  for (let i = 1; i <= residues; i++) l.push(`ATOM ${i} C CA ALA A 1 ${i} ${(i * 3.8).toFixed(1)} 0.0 0.0 A ${i} 1`);
+  return `${l.join('\n')}\n`;
+}
+
+describe('the residue classes', () => {
+  it('a bend is a turn when the file lists it (`bends`), coil when computed; helices, strands, turns, coil', () => {
+    const F = SecondaryStructureType.Flag;
+    expect(secondaryCategory(F.Bend, true)).toBe('turn');
+    expect(secondaryCategory(F.Bend, false)).toBeUndefined();
+    expect(secondaryCategory(SecondaryStructureType.create(F.Helix | F.Helix3Ten), false)).toBe('helix');
+    expect(secondaryCategory(SecondaryStructureType.create(F.Beta | F.BetaStrand), false)).toBe('strand');
+    expect(secondaryCategory(F.Turn, false)).toBe('turn');
+    expect(secondaryCategory(F.None, true)).toBeUndefined();
+  });
+});
+
+describe('which assignment', () => {
+  it("the model's own without a computed one; the computed one once the structure has it (computed ?? own)", async () => {
+    const q = await plugin();
+    const bytes = new Uint8Array(readFileSync(new URL('1tup.bcif', Examples)));
+    const r = await q.commands.run('data.load-files', { files: [{ name: '1tup.bcif', bytes }] });
+    if (!r.ok) throw new Error(r.message);
+    await q.settle();
+    const loaded = q.models.scene.structureData((r.value as LoadResult).structures[0])!;
+    // a structure of the same model with nothing computed on it: the file's assignment
+    const fresh = Structure.ofModel(loaded.model);
+    expect(ComputedSecondaryStructure.get(fresh).value).toBeUndefined();
+    const own = ssRows(describeStructure(fresh, '1TUP'));
+    expect(own.length).toBeGreaterThan(0);
+    // DSSP computed on it: the computed one is read, and differs from the file's
+    await ComputedSecondaryStructure.attach(ctx(), fresh, { type: { name: 'dssp', params: {} } } as never);
+    expect(ComputedSecondaryStructure.get(fresh).value).toBeDefined();
+    const computed = ssRows(describeStructure(fresh, '1TUP'));
+    expect(computed.length).toBeGreaterThan(0);
+    expect(computed).not.toEqual(own);
+  });
+
+  it('a file without helices and sheets, no cartoon: the computed assignment arrives after the first description, the band is described again with it', async () => {
+    const q = await plugin();
+    const viewer: SeqViewer = await q.models.sequence.viewer();
+    // what the band was given, each description in turn
+    const load = vi.spyOn(viewer, 'load');
+    // no cartoon: nothing computes the assignment but the band
+    const ref = await loadCif(q, withoutAssignment(), false);
+    const described = load.mock.calls.map((c) => c[0] as Node);
+    expect(described.length).toBeGreaterThanOrEqual(2);
+    // the first description had no assignment to read; the last has the computed one's (DSSP)
+    expect(ssRows(described[0])).toEqual([]);
+    expect(ssRows(described[described.length - 1]).length).toBeGreaterThan(0);
+    expect(ComputedSecondaryStructure.get(q.models.scene.structureData(ref)!.root).value).toBeDefined();
+  });
+});
+
+describe('copies', () => {
+  it("an assembly's 60 copies of a chain: one block each, one ranges node on the molecule, its rows computed once", async () => {
+    const q = await plugin();
+    const ref = await loadCif(q, assemblyCif(60));
+    const r = await q.commands.run('structure.set-assembly', { structure: ref, assembly: '1' });
+    if (!r.ok) throw new Error(r.message);
+    await q.settle();
+    const root = (q.models.sequence.current as SeqViewer).spec.root.value;
+    expect(nodes(root, 'unit')).toHaveLength(60);
+    const ranges = nodes(root, 'ranges');
+    expect(ranges.map((n) => [n.id, n.params?.target])).toEqual([['ss-e0', '/data/e0']]);
+    expect(rowsOf(ranges[0])).toEqual([
+      [2, 12, 'helix'],
+      [39, 60, 'helix'],
+    ]);
+    expect(nodes(root, 'layer').filter((n) => n.params?.type === 'secondary')).toHaveLength(1);
+  });
+});

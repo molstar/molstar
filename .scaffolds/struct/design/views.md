@@ -86,7 +86,8 @@ desktop, something loaded                                         rail (the righ
   (`viewerSpec.hoverLabel`), the glass mark when empty (F-SHELL-1, F-SHELL-11, F-SHELL-13). The top right is one
   stacked column (the stage's `topRight`): the hover label at `top-right` first, then the preview chip and the legends
   (viewer › Looks); never overlapping. The legends show or hide by `view.legends` (the View group, the canvas menu,
-  the theme help's "Show on canvas"), kept in the settings; each folds to its title, per theme. Wherever a theme is
+  the theme help's "Show on canvas"), kept in the settings, off by default (the author, 2026-11-27: "also legends
+  should be off by default"; Show legend in Scene's "…" turns one on with the corner); each folds to its title, per theme. Wherever a theme is
   chosen its help shows its description and legend (v5's theme help). The floating stage pane opens in the first free corner (top right, then top
   left, the bottom ones): not over the legends' corner while they show.
 - **Overlays**: the drop overlay while files are dragged over the viewer (F-LOAD-4); the busy scrim for a blocking task
@@ -844,9 +845,12 @@ text filter; a repeated warning is one entry with its count. Both virtual, over 
 
 The Seq\* viewer as a pane of the split stage above the canvas (resizable by its edge, never over the structure): the
 followed structure's sequence in Tracks or Text, linked to hover, selection and focus (F-SEQ-1 to F-SEQ-7); the
-Sequence node in Scene and its inspector; the toolbar's Sequence item opens the command menu at its group. The band is only the sequences, on the canvas's background: the
-complex as a SeqViewSpec lays it out (every chain the inspector's Chains shows, one block a chain, named by its chain
-id), no head and no controls of its own; what it shows (style, letters, chains, tracks) is set in the Sequence node's
+Sequence node in Scene and its inspector; the toolbar's Sequence item opens the command menu at its group. The band is only the sequences, on the canvas's background and ink (no card, wells or frame of its own): the
+complex as a SeqViewSpec lays it out (every chain the inspector's Chains shows on one row, one block a chain, named by
+its chain id), Prism's tracks (the ruler with residue numbers on top, the residues as boxes, the secondary structure;
+named Ruler, Residues, Secondary structure in the inspector, no label column), the ruler's rail its range brush, the legend a row under the tracks, no
+head and no controls of its own (the author, 2026-11-27: Prism's band, in a section of its own); a floating stage pane
+opens below it, over its divider; what it shows (style, letters, chains, tracks) is set in the Sequence node's
 inspector, so the canvas stays clean (the author: "perhaps should have the sequence section in scene instead for these
 controls to keep the view as clean as possible"). The **Sequence node**: its facts on its row ("3 tracks · auto"), its
 eye shows or hides the band; its inspector up top the style, letters and chains, then follow and the legend, then the

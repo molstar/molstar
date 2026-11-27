@@ -113,3 +113,12 @@ measured by subpath entry (G-6); the viewer's own bound is set by SHELL's first 
   params as settings), its cells transient; the plugin spec's "the view's" line amended (FOCUS, fix round item 8).
 - 2026-11-26, press targets (the author: "keep 16px: this ui could be more dense from time to time imo"): L7 stays at
   16 px; density is welcome where it helps (a dense layout is a choice, not a fault the check flags).
+- 2026-11-27, extensions first, then fixing (the author: "i am thinking we should write a plan for slice-3, make video
+  export, assembly-symmetry, command-language, model-archive (for the PAE stuff) a priority, and only once the
+  extensions are in place actually start fixing things manually"; "so we finish stage B for slice 2 first, then start
+  slice 3, do it fully, and then i will go though everything and we fix stuff as part of slice 4?" — yes): slice-2
+  ends with the four lanes in flight or briefed (SELECTION-ANY, SEQ-BAND-2's fix round, VOLUME-2, PROGRESS), then
+  Finalize. Moved to slice-4 (fixing): CLIPPING-3, HIST-LOG-2, `fixes.md`'s Open, GATE 2, NOVICE, MEASURE, GATE 3, the
+  layout check leaving the merge checks. Slice-3: SCENE-OTHER, then Assembly symmetry, Command language, Model Archive
+  (PAE) and Video export (its design first), ending with the author trying them. A bug that breaks a core task or
+  blocks an extension is fixed in the slice it is found in.

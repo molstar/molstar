@@ -327,7 +327,9 @@ keeps its state (a canvas is not rebuilt).
 - Its header drags it (not from a button, tab or field), its right edge, bottom edge and corner resize it, both in the
   frame lane, the release's place committed through it too; it stays clamped in the main area (§2). A press or focus in
   it raises it; the windows' nodes keep a stable order (by id), so a raise moves none (moving one would drop the focus
-  in it): the stack is each window's `z-index`. A window none of whose views can show is hidden.
+  in it): the stack is each window's `z-index`. A window none of whose views can show is hidden. The windows' layer is
+  over everything the region draws (its hairlines, splitters and pane marks: a band's divider never over a window) and
+  under a card, a maximized pane and a page. Why: a window floats over the work, a card or a page is the work.
 - ✕ or Escape (with the focus in it) closes its views (`close`, §2); a press outside does not. Why: a window is kept
   beside the work, not dismissed by it.
 - Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by 4 px, Shift 16; Enter or Escape ends;

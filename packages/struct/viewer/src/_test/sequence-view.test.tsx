@@ -83,12 +83,58 @@ describe('the band', () => {
     ).not.toBeNull();
     // no head and no controls of its own: the canvas stack only
     expect(pane.querySelector('[data-struct-sequence-band] button')).toBeNull();
+    // on the canvas's ink: its color under the view and the tracks' wells (no card of its own), its theme
+    const el = pane.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
+    const ink = m.viewer.stage.ink.value;
+    expect(el.style.getPropertyValue('--msui-bg')).toBe(ink.color);
+    expect(el.style.getPropertyValue('--seq-track')).toBe(ink.color);
+    expect(el.getAttribute('data-msui-theme')).toBe(ink.theme);
+    // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
+    const seq = await plugin.models.sequence.viewer();
+    expect(seq.behaviors.has('navigator')).toBe(true);
+    // the legend's row under the tracks while Legend is on (the default); off: empty
+    const legend = () => el.querySelector<HTMLElement>('[data-struct-sequence-legend]')!;
+    expect(legend().childElementCount).toBeGreaterThan(0);
+    await m.viewer.run('sequence.set-legend', { visible: false });
+    await settle();
+    expect(legend().childElementCount).toBe(0);
+    await m.viewer.run('sequence.set-legend', { visible: true });
+    await settle();
+    expect(legend().childElementCount).toBeGreaterThan(0);
     await m.viewer.run('sequence.set-chains', { chains: [] });
     await settle();
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeUndefined();
+    // the band gone: its brush with it
+    expect(seq.behaviors.has('navigator')).toBe(false);
     await m.viewer.run('history.undo');
     await settle();
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
+  });
+
+  it("the ink followed live: a new canvas color is the band's background and wells and its viewer's tokens", async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    m = await mountViewer(plugin);
+    await settle();
+    const seq = await plugin.models.sequence.viewer();
+    // Seq*'s tokens are read from the page (its theme source is the root's CSS), so the band's properties are its colors
+    expect(seq.config.theme.source).toBe('root');
+    const el = band()!.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
+    m.viewer.stage.setBackground('#102030');
+    await settle();
+    expect(el.style.getPropertyValue('--msui-bg')).toBe('#102030');
+    expect(el.style.getPropertyValue('--seq-track')).toBe('#102030');
+    expect(el.getAttribute('data-msui-theme')).toBe('dark');
+    expect(seq.tokens.colors['msui-bg']).toBe(0x102030ff);
+    expect(seq.tokens.colors['seq-track']).toBe(0x102030ff);
+    m.viewer.stage.setBackground('#fafafa');
+    await settle();
+    expect(el.getAttribute('data-msui-theme')).toBe('light');
+    expect(seq.tokens.colors['msui-bg']).toBe(0xfafafaff);
+    // a color of the same theme moves no attribute Seq* watches: the band reads its tokens again itself
+    m.viewer.stage.setBackground('#eeeeee');
+    await settle();
+    expect(seq.tokens.colors['msui-bg']).toBe(0xeeeeeeff);
   });
 
   it('its height kept: a resize written to the layout store, shown again at it after EC-124 and a reload', async () => {
@@ -127,6 +173,32 @@ describe('the band', () => {
     await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
   });
 
+  it('a band unmounted before its brush is registered: the brush registered, then undone (never left on the viewer)', async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    const seq = await plugin.models.sequence.viewer();
+    const real = seq.extend.bind(seq);
+    let release: (() => void) | undefined;
+    let registered: Promise<unknown> | undefined;
+    const extend = vi.spyOn(seq, 'extend').mockImplementation((e) => {
+      const done = new Promise<void>((r) => (release = r)).then(() => real(e));
+      registered = done;
+      return done;
+    });
+    const el = document.createElement('div');
+    document.body.append(el);
+    const part = mountSequenceBand(plugin, el);
+    // the chunk and the viewer first: then the brush is asked for
+    for (let i = 0; i < 100 && !release; i++) await microtasks(4);
+    expect(extend).toHaveBeenCalledTimes(1);
+    part.dispose();
+    release!();
+    await registered;
+    await microtasks(8);
+    expect(seq.behaviors.has('navigator')).toBe(false);
+    el.remove();
+  });
+
   it('mountSequenceBand: the band alone on any element, taken away by dispose', async () => {
     stubCanvas();
     await load1cbs(plugin);
@@ -143,7 +215,7 @@ describe('the band', () => {
 });
 
 describe('the Sequence node in Scene', () => {
-  it('its inspector: the facts, Style, Letters, Chains, the checklist, Follow, Legend, the tracks with "1 hidden"', async () => {
+  it("its inspector: the facts, Style, Letters, Chains, the checklist, Follow, Legend, the tracks by Prism's names", async () => {
     stubCanvas();
     await load1cbs(plugin);
     m = await mountViewer(plugin);
@@ -154,7 +226,7 @@ describe('the Sequence node in Scene', () => {
     await settle();
     const i = inspector();
     expect(i.textContent).toContain('Sequence');
-    expect(i.textContent).toContain('1 track · auto');
+    expect(i.textContent).toContain('3 tracks · auto');
     for (const label of ['Style', 'Letters', 'Chains']) expect(i.textContent).toContain(label);
     // Style and Chains are modes flipped (strips); Letters a scheme of long names, a select (ui styles §5)
     const strips = [...i.querySelectorAll('[role="radiogroup"]')].map((g) => g.textContent);
@@ -163,13 +235,16 @@ describe('the Sequence node in Scene', () => {
     expect(letters.getAttribute('aria-haspopup')).toBe('listbox');
     expect(letters.textContent).toContain('Plain');
     expect(i.querySelectorAll('[role="checkbox"][data-chain]')).toHaveLength(1);
-    expect(i.querySelector('[data-tracks]')?.textContent).toContain('1 hidden');
-    // a track's eye: added, one step
+    const tracks = i.querySelector('[data-tracks]')!.textContent!;
+    for (const name of ['Ruler', 'Residues', 'Secondary structure']) expect(tracks).toContain(name);
+    expect(tracks).not.toContain('Letters');
+    expect(tracks).toContain('none hidden');
+    // a track's eye: hidden, one step
     const steps = plugin.models.history.steps.value.length;
     i.querySelector<HTMLElement>('[data-track="ruler"] button')!.click();
     await settle();
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
-    expect(inspector().querySelector('[data-tracks]')?.textContent).toContain('none hidden');
+    expect(inspector().querySelector('[data-tracks]')?.textContent).toContain('1 hidden');
     expect(sequenceRow().textContent).toContain('2 tracks · auto');
   });
 
@@ -225,7 +300,7 @@ describe('EC-125: past the size gate', () => {
         const row = [...sceneEl.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) =>
           r.textContent?.startsWith('Sequence'),
         )!;
-        expect(row.textContent).toContain('1 track · auto · whole chains');
+        expect(row.textContent).toContain('3 tracks · auto · whole chains');
         row.click();
         flush();
         await v.viewer.settle();
