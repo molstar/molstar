@@ -31,6 +31,7 @@ import {
   type SelectionOp,
   StructSelectionModel,
 } from '../../selection/model.js';
+import { LevelWords } from '../../selection/kind-words.js';
 import { nodeData, nodeOfPick } from '../../selection/node-parts.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
@@ -490,7 +491,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       model().hasAtoms || (args.by ?? 'residue') === 'structure'
         ? undefined
         : {
-            message: `${model().summary.value.others} have no ${args.by ?? 'residue'}s: Structure makes each whole`,
+            message: `No ${LevelWords[(args.by as Granularity | undefined) ?? 'residue'][1]} in ${model().summary.value.others}: Structure makes each whole`,
             code: 'struct.selection.bad-level',
             field: 'by',
           },
@@ -503,9 +504,12 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       const nodes = by === 'structure' && model().nodes.value.size ? await wholeNodes(model().nodes.value) : undefined;
       const sameNodes = !nodes || [...nodes].every(([ref, n]) => model().nodes.value.get(ref)?.words === n.words);
       if (sameParts(before, next) && sameNodes)
-        return { ...Unchanged(`Already whole ${by}s`), data: { count: model().summary.value.count.atoms } };
+        return {
+          ...Unchanged(`Already whole ${LevelWords[by][1]}`),
+          data: { count: model().summary.value.count.atoms },
+        };
       const count = model().replace(next, nodes);
-      return counted(count, true, `Expanded to whole ${by}s`);
+      return counted(count, true, `Expanded to whole ${LevelWords[by][1]}`);
     },
   };
 
@@ -548,8 +552,10 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       // choosing a level turns Select on (F-SEL-2)
       const level = model().setLevel(args.kind ?? 'structure', args.level);
       const mode = model().setMode('select');
-      if (!level && !mode) return Unchanged(`Already picking by ${args.level}`);
-      return { changed: true, message: `Picking by ${args.level}` };
+      // the level's words (the level menu's), never its id
+      const words = args.level in LevelWords ? LevelWords[args.level as Granularity][0] : args.level.replace('-', ' ');
+      if (!level && !mode) return Unchanged(`Already picking by ${words}`);
+      return { changed: true, message: `Picking by ${words}` };
     },
   };
 

@@ -16,6 +16,7 @@ import type { LayerItem, LayerListModel } from '@molstar/ui/components/layer-row
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import {
   type Granularity,
+  LevelWords,
   noAtomsReason,
   type Ref,
   sceneDisplayLabels,
@@ -421,7 +422,7 @@ export class SelectionPanelModel {
     const off = summary.empty ? { disabled: Empty } : {};
     const atomsOnly = (by: Granularity) =>
       by !== 'structure' && !summary.empty && !summary.atoms
-        ? { disabled: `${summary.others} have no ${by}s: Whole structures makes each whole` }
+        ? { disabled: `No ${LevelWords[by][1]} in ${summary.others}: Whole structures makes each whole` }
         : {};
     const run =
       (id: string, args: object = {}) =>

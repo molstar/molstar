@@ -102,7 +102,7 @@ describe('the app: a selection of volume cells', () => {
     const residues = rows().find((r) => r.textContent?.trim() === 'Whole residues')!;
     expect(residues.getAttribute('aria-disabled')).toBe('true');
     expect(residues.dataset.tip ?? residues.getAttribute('aria-description') ?? residues.title).toContain(
-      'have no residues',
+      'No residues in 1 volume',
     );
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle();

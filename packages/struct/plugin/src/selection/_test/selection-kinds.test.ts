@@ -302,7 +302,7 @@ describe('several kinds at once; what reads them', () => {
     await run('selection.set', { part: { node, cells: [[0, 3]] } });
     const refused = await p.commands.run('selection.expand', { by: 'residue' });
     expect(refused).toMatchObject({ ok: false, field: 'by', detail: { code: 'struct.selection.bad-level' } });
-    expect(refused.message).toBe('4 volume cells have no residues: Structure makes each whole');
+    expect(refused.message).toBe('No residues in 4 volume cells: Structure makes each whole');
     await run('selection.expand', { by: 'structure' });
     expect(summary().label).toBe('1 volume');
   });
@@ -326,6 +326,16 @@ describe('several kinds at once; what reads them', () => {
     expect(noAtoms()).toBe('Select atoms first (the selection is 14 volume cells)');
     await run('selection.add', { part: { node: box }, level: 'whole-shape' });
     expect(noAtoms()).toBe('Select atoms first (the selection is 14 volume cells · 1 shape)');
+  });
+
+  it('a level in words, never its id plus an “s”: Expand to entities, picking by chain in every instance', async () => {
+    await load1cbs();
+    await run('selection.set', { target: 'A:12' });
+    expect((await p.commands.run('selection.expand', { by: 'entity' })).message).toBe('Expanded to whole entities');
+    expect((await p.commands.run('selection.expand', { by: 'entity' })).message).toBe('Already whole entities');
+    const picking = await p.commands.run('selection.set-granularity', { level: 'chain-instances' });
+    expect(picking.message).toBe('Picking by chain in every instance');
+    await run('selection.set-granularity', { level: 'residue' });
   });
 
   it('Invert and Select all over atoms and cells: one history entry each; Restore brings the selection before back', async () => {
