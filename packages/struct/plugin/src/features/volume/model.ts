@@ -11,8 +11,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { calculateHistogram } from '@molstar/core/math/histogram';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
-import { Grid } from '@molstar/model/model/volume/grid';
+import type { Grid } from '@molstar/model/model/volume/grid';
 import type { StateObjectCell } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
@@ -60,13 +59,15 @@ interface GridLike {
   readonly grid: Grid & { readonly stats: VolumeStats };
 }
 
-type ReprParamsLike = {
-  type?: { name?: string; params?: { isoValue?: { kind: string; absoluteValue?: number; relativeValue?: number } } };
-  colorTheme?: { name?: string; params?: { value?: number } };
-};
+/** What a row's summary is read with: a chunk the feature's `init` loads (none of it in the app's start). */
+export type VolumeSummaries = typeof import('./summaries.js');
 
 export class VolumesModel {
   readonly #state = new State<readonly VolumeInfo[]>([]);
+  /** A map's voxel size, by the map's object: computed once. */
+  readonly #voxels = new WeakMap<object, number>();
+  /** The summaries' code, from `init`'s chunk (before it, no volume exists). */
+  summaries: VolumeSummaries | undefined;
   /** A map's histogram, by the map's object: computed once. */
   readonly #histograms = new WeakMap<object, readonly number[]>();
 
@@ -102,7 +103,10 @@ export class VolumesModel {
       const representations: Ref[] = [];
       collectRepresentations(state.tree.children, ref, cells(state), representations);
       const stats = { ...volume.grid.stats };
-      const levels = representations.map((r) => levelOf(state.cells.get(r)!, stats));
+      const sum = this.summaries;
+      const levels = sum ? representations.map((r) => sum.levelOf(state.cells.get(r)!, stats)) : [];
+      let voxelSize = this.#voxels.get(volume);
+      if (voxelSize === undefined && sum) this.#voxels.set(volume, (voxelSize = sum.voxelSizeOf(volume.grid)));
       const [nx, ny, nz] = volume.grid.cells.space.dimensions as unknown as number[];
       out.push({
         ref,
@@ -111,7 +115,7 @@ export class VolumesModel {
         histogram: this.histogramOf(volume),
         representations,
         grid: [nx, ny, nz],
-        voxelSize: voxelSizeOf(volume.grid),
+        voxelSize: voxelSize ?? 0,
         levels,
       });
     }
@@ -134,34 +138,6 @@ export class VolumesModel {
 }
 
 const cells = (state: PluginContext['state']['data']) => state.cells;
-
-/** A representation's summary from its params (plugin › Volumes). */
-function levelOf(cell: StateObjectCell, stats: VolumeStats): VolumeLevelInfo {
-  const p = cell.transform.params as ReprParamsLike | undefined;
-  const iso = p?.type?.params?.isoValue;
-  const level =
-    iso?.kind === 'relative'
-      ? { value: stats.mean + (iso.relativeValue ?? 0) * stats.sigma, sigma: true }
-      : iso?.kind === 'absolute'
-        ? { value: iso.absoluteValue ?? 0, sigma: false }
-        : undefined;
-  const color = p?.colorTheme?.name === 'uniform' ? p.colorTheme.params?.value : undefined;
-  return {
-    ref: cell.transform.ref,
-    type: p?.type?.name ?? '',
-    ...(level ? { level } : {}),
-    ...(typeof color === 'number' ? { color } : {}),
-    visible: !cell.state.isHidden,
-  };
-}
-
-/** A voxel's edge in Å: the grid's first axis in Cartesian space. */
-function voxelSizeOf(grid: Grid): number {
-  const m = Grid.getGridToCartesianTransform(grid);
-  const a = Vec3.transformMat4(Vec3(), Vec3.create(1, 0, 0), m);
-  const o = Vec3.transformMat4(Vec3(), Vec3.create(0, 0, 0), m);
-  return Vec3.distance(a, o);
-}
 
 function isVolumeCell(cell: StateObjectCell): boolean {
   const type = cell.obj?.type.name;

@@ -28,6 +28,7 @@ import { Isosurface } from '@molstar/plugin/registry/volume/isosurface';
 import { Segment } from '@molstar/plugin/registry/volume/segment';
 import { Slice } from '@molstar/plugin/registry/volume/slice';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import { levelOf, voxelSizeOf } from './summaries.js';
 import { Ccp4 } from '@molstar/plugin/state/formats/volume/ccp4';
 import { Cube } from '@molstar/plugin/state/formats/volume/cube';
 import { Dscif } from '@molstar/plugin/state/formats/volume/density-server';
@@ -109,3 +110,6 @@ export function streamOverCamera(
   });
   return () => VolumeStreaming.setCamera(engine, undefined);
 }
+
+/** `plugin.models.volumes`' summaries, loaded with the engine's entries (plugin › Volumes). */
+export const Summaries = { levelOf, voxelSizeOf };

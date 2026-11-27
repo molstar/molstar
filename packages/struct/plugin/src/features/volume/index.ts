@@ -501,7 +501,9 @@ export const Volume: StructFeature = {
     const scene = ctx.models.scene as StructSceneModel;
     const kinds = [scene.registerKind(DensityKind), scene.registerKind(DensityChannelKind)];
     // the readers, representations, themes and transforms from their own chunk; the format list read again
-    const { VolumeEngineEntries, streamOverCamera } = await import('./engine.js');
+    const { VolumeEngineEntries, streamOverCamera, Summaries } = await import('./engine.js');
+    // the rows' summaries (a representation's level and color, a map's voxel size): in the same chunk
+    model.summaries = Summaries;
     const unregister = VolumeEngineEntries.map((entry) => ctx.engine.register(entry));
     // streaming around the camera reads the camera model (the camera feature's, when composed), never the canvas
     const camera = (ctx.models as Partial<StructModels>).camera;

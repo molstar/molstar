@@ -2417,7 +2417,8 @@ runs from another, at the first run. Why: the minimal composition carries none o
   (`config.volume.histogramBins` bins over min to max, computed once per map object), its grid's samples and voxel size
   (Å, the first axis), its representations and their summaries (`levels`: the engine's type, the iso level in map units
   and whether it was set in σ, the uniform color, the eye); read again only when an engine update touches a volume's
-  cells. Why the summaries: a Scene row shows a representation's type, level and color without reading its node.
+  cells. Why the summaries: a Scene row shows a representation's type, level and color without reading its node. The
+  summaries' code (`summaries.ts`, the engine's grid types) comes in the engine's chunk at `init`, not in the start.
 
 ### Streaming
 
