@@ -6,21 +6,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons. The panels are
-// stand-ins that say what they are until their view lane replaces them in this list (Selection, …); Home is
-// `views/home/`'s, Scene `views/scene/`'s, the canvas settings card `views/looks/`'s; the toolbar's buttons are the
-// shell's and the stage's own, each a command.
+// The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons, each
+// panel its `views/` folder's (Home, Scene, Selection, Snapshots, Export, History, Settings, Help), the canvas settings
+// card `views/looks/`'s; the toolbar's buttons are the shell's and the stage's own, each a command.
 
 import { derive, State } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
-import { domView } from '@molstar/ui/dom';
-import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Granularity } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import type { PlaceContribution, StructViewContext } from './spec.js';
+import type { PlaceContribution } from './spec.js';
 import { HistoryTabView, LogCardView } from './views/history/history-tab.js';
 import { HomeView } from './views/home/home-view.js';
 import { ExportView } from './views/export/export-view.js';
@@ -29,16 +26,8 @@ import { SettingsView } from './views/settings/settings-tab.js';
 import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionView } from './views/selection/selection-view.js';
+import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
 import type { StructViewer } from './viewer.js';
-
-/** A panel that says what it will hold: replaced by its view lane's part (same id). */
-function standIn(text: string) {
-  return domView<StructViewContext>(() => (
-    <ViewStack>
-      <ViewEmpty>{text}</ViewEmpty>
-    </ViewStack>
-  ));
-}
 
 /** The picking levels the select button's menu offers (viewer › Stage), each with its icon. */
 const Levels: readonly (readonly [Granularity, string, IconName])[] = [
@@ -109,7 +98,9 @@ export function DefaultParts(): PlaceContribution[] {
       id: 'core.tab.snapshots',
       label: 'Snapshots',
       icon: 'camera',
-      view: standIn('No snapshots. Add the current scene as one.'),
+      // the list fills, the editor keeps its height (viewer › Snapshots)
+      fill: true,
+      view: SnapshotsView,
     },
     // Export (viewer › Export): the image, the camera, the session and the state, the models; the panels' width
     {

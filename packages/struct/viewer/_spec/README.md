@@ -619,6 +619,32 @@ device when they change elsewhere (an undo), never mid-edit (EC-42). Every v5 ca
 engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
 Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
 
+## Snapshots
+
+`views/snapshots/`: the Snapshots tab (`core.tab.snapshots`, `fill`), a chunk (`snapshots-tab.ts`); its model is
+DOM-free (`snapshots-model.ts`, tested in Node). Every action is a `snapshot.*` command as the person's; the list's
+edits are saved, never undone (plugin › Session › Snapshots).
+
+- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied, so its editor shows),
+  what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include` until the
+  person picks), Play (from two steps; none with none: EC-180), the list's view (an icon-only `Segmented`, compact or
+  expanded). The view and what Add includes are kept per viewer in the `layout` store (`snapshots.view`,
+  `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only (`snapshot.clear`).
+- **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line with the grip
+  in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), the grip where it has
+  none (the names on one column). Click or Enter applies (`snapshot.apply`); Retake and "…" on hover ("…": Retake, Move
+  up, Move down greyed at the ends with why, Remove); drag (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves
+  (`snapshot.move`), the focus kept on the row. The view switches in place: no row is made again.
+- **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
+  (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
+- **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
+- **Editor** (the current step's, under the list at a fixed height, its header the step and "n of N"): Name
+  (`snapshot.rename`), Key (`snapshot.set-key`: the `#key` and `apply-snapshot=` links to it renamed in every
+  description in the same edit), Show for in seconds (`snapshot.set-duration`; the list's delay is `null`), Description
+  in Markdown (`snapshot.set-description`) and its Preview, whose links are drawn and run nothing (no click, no
+  highlight). The key is checked as it is typed (EC-181: empty, not a key, another step's), said at the field, never
+  set; the form follows the step unless a refused key is being typed.
+
 ## Export
 
 `views/export/`: the Export tab (`core.tab.export`, the rail's Export after Snapshots, the panels' width), opened by

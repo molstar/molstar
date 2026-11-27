@@ -1,0 +1,162 @@
+/** @vitest-environment jsdom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { flush } from '@molstar/ui/dom';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadSnapshotsPanel } from '../views/snapshots/snapshots-tab.js';
+import type { StructViewer } from '../viewer.js';
+import { defaultPlugin, key, microtasks, mountViewer } from './fixture.js';
+
+// The Snapshots tab in jsdom (viewer › Snapshots): empty with Add (EC-180), rows that apply on a click or Enter, the
+// list's view switched in place, Alt+arrows and the "…" menu, Remove with Restore, the editor's key checked as typed
+// (EC-181), the preview's links running nothing.
+
+let plugin: StructPlugin;
+let viewer: StructViewer;
+let el: HTMLElement;
+let close: () => Promise<void>;
+const ran: string[] = [];
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  ({ viewer, el, close } = await mountViewer(plugin));
+  plugin.on('command', (e) => {
+    if (e.id.startsWith('snapshot.') || e.id.startsWith('highlight.') || e.id.startsWith('focus.')) ran.push(e.id);
+  });
+});
+afterAll(async () => {
+  await close();
+  await plugin.dispose();
+});
+
+const panel = () => el.querySelector<HTMLElement>('[data-snapshots-panel]')!;
+const rows = () => [...panel().querySelectorAll<HTMLElement>('[data-snapshots-list] [data-id]')];
+const labels = () => rows().map((r) => r.querySelector('[data-tip-part]')?.textContent);
+const button = (root: ParentNode, name: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => b.textContent?.trim() === name || b.getAttribute('aria-label') === name || b.title === name,
+  );
+const settle = async () => {
+  await plugin.settle();
+  await microtasks(8);
+  flush();
+};
+
+async function openTab() {
+  await loadSnapshotsPanel();
+  expect((await viewer.run('view.open', { view: 'core.tab.snapshots' })).ok).toBe(true);
+  await microtasks();
+  await loadSnapshotsPanel();
+  flush();
+}
+
+describe('the Snapshots tab (viewer › Snapshots)', () => {
+  it('empty: says how to add one, with Add; no playback chrome (EC-180)', async () => {
+    await openTab();
+    expect(panel().textContent).toContain('No snapshots. Add the current scene as one.');
+    expect(button(panel(), 'Play the story')).toBeUndefined();
+    expect(button(panel(), 'Two or more snapshots to play')).toBeUndefined();
+  });
+
+  it('Add makes a row, current, with its editor below; Play from two on', async () => {
+    button(panel().querySelector('[role="toolbar"]')!, 'Add')!.click();
+    await settle();
+    expect(labels()).toEqual(['1. Snapshot 1']);
+    expect(rows()[0].getAttribute('aria-selected')).toBe('true');
+    expect(panel().querySelector('[data-snapshots-editor]')).not.toBeNull();
+    expect(button(panel(), 'Two or more snapshots to play')?.disabled).toBe(true);
+    await plugin.commands.run('snapshot.add', { title: 'Site', description: 'Back to [the start](#snapshot-1).' });
+    await plugin.commands.run('snapshot.add', { title: 'Ligand' });
+    await settle();
+    expect(labels()).toEqual(['1. Snapshot 1', '2. Site', '3. Ligand']);
+    expect(button(panel(), 'Play the story')?.disabled).toBe(false);
+  });
+
+  it('a click or Enter applies a row; the editor follows', async () => {
+    rows()[1].click();
+    await settle();
+    expect(plugin.models.snapshots.current.value).toBe('site');
+    key(rows()[2], 'Enter');
+    await settle();
+    expect(plugin.models.snapshots.current.value).toBe('ligand');
+    expect(panel().querySelector('[data-snapshots-editor]')?.textContent).toContain('3 of 3');
+  });
+
+  it("the list's view switches in place, kept in the layout store", async () => {
+    const before = rows()[0];
+    button(panel(), 'Expanded: the pictures')!.click();
+    await settle();
+    expect(rows()[0]).toBe(before);
+    expect(before.getAttribute('data-size')).toBe('lg');
+    expect(plugin.models.settings.group('layout').value.snapshots).toMatchObject({ view: 'expanded' });
+    button(panel(), 'Compact: one line a snapshot')!.click();
+    await settle();
+    expect(before.getAttribute('data-size')).not.toBe('lg');
+  });
+
+  it('Alt+↑ moves a row up and keeps its focus; "…" offers Retake, Move up, Move down, Remove', async () => {
+    rows()[2].focus();
+    key(rows()[2], 'ArrowUp', { altKey: true });
+    await settle();
+    expect(labels()).toEqual(['1. Snapshot 1', '2. Ligand', '3. Site']);
+    expect(document.activeElement?.getAttribute('data-id')).toBe('ligand');
+    button(rows()[0], 'More for Snapshot 1')!.click();
+    flush();
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim())).toEqual([
+      expect.stringContaining('Retake snapshot'),
+      expect.stringContaining('Move up'),
+      expect.stringContaining('Move down'),
+      expect.stringContaining('Remove'),
+    ]);
+    expect(menu.querySelectorAll('[aria-disabled="true"]').length).toBe(1);
+    key(menu, 'Escape');
+  });
+
+  it('Remove says "Removed … · Restore"; Restore puts it back', async () => {
+    button(rows()[1], 'More for Ligand')!.click();
+    flush();
+    const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) =>
+      i.textContent?.includes('Remove'),
+    )!;
+    remove.click();
+    await settle();
+    expect(labels()).toEqual(['1. Snapshot 1', '2. Site']);
+    const restore = panel().querySelector<HTMLElement>('[data-snapshots-restore]')!;
+    expect(restore.textContent).toContain('Removed "Ligand"');
+    button(restore, 'Restore')!.click();
+    await settle();
+    expect(labels()).toEqual(['1. Snapshot 1', '2. Ligand', '3. Site']);
+    expect(panel().querySelector('[data-snapshots-restore]')).toBeNull();
+  });
+
+  it('the editor: a taken key is said at the field as typed and never set (EC-181); the preview runs no link', async () => {
+    rows()[2].click();
+    await settle();
+    const editor = panel().querySelector<HTMLElement>('[data-snapshots-editor]')!;
+    const keyInput = [...editor.querySelectorAll<HTMLInputElement>('input')].find((i) => i.value === 'site')!;
+    keyInput.focus();
+    keyInput.value = 'snapshot-1';
+    keyInput.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    expect(editor.textContent).toContain('The key "snapshot-1" is taken by "Snapshot 1": keys are unique');
+    keyInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['snapshot-1', 'ligand', 'site']);
+    keyInput.blur();
+    // the preview: the link drawn, a click runs nothing
+    const link = editor.querySelector<HTMLAnchorElement>('[data-snapshots-preview] a')!;
+    expect(link.textContent).toBe('the start');
+    ran.length = 0;
+    link.click();
+    link.dispatchEvent(new Event('pointerenter'));
+    await settle();
+    expect(ran).toEqual([]);
+    expect(plugin.models.snapshots.current.value).toBe('site');
+  });
+});
