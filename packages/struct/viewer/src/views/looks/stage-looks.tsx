@@ -49,14 +49,14 @@ export function setLegendsDefault(plugin: object, show: boolean): () => void {
 
 /**
  * Whether the legends show: the person's choice (`layout.legends`, by `view.legends`), else the spec's default
- * (`viewerSpec.legends.show`, off; the spec given, else the viewer's on that plugin, else on).
+ * (`viewerSpec.legends.show`, off; the spec given, else the viewer's on that plugin, else off).
  */
 export function legendsShown(
   plugin: Pick<StructPlugin, 'models'>,
   spec: StructViewerLegendsSpec = {},
 ): ReadonlyState<boolean> {
   return derive(plugin.models.settings.group('layout'), (v) =>
-    typeof v.legends === 'boolean' ? v.legends : (spec.show ?? Defaults.get(plugin) ?? true),
+    typeof v.legends === 'boolean' ? v.legends : (spec.show ?? Defaults.get(plugin) ?? false),
   );
 }
 

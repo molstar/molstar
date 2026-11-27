@@ -435,7 +435,7 @@ describe('legends over the canvas (viewer › Looks)', () => {
     // the spec's `show: false` is a default: none while the person has not chosen (a layout without `legends`)
     const unset = { models: { settings: { group: () => new State({}) } } } as unknown as StructPlugin;
     expect(legendsShown(unset, { show: false }).value).toBe(false);
-    expect(legendsShown(unset).value).toBe(true);
+    expect(legendsShown(unset).value).toBe(false);
     const host = document.createElement('div');
     const dispose = render(() => <StageLooks plugin={plugin} />, host);
     flush();

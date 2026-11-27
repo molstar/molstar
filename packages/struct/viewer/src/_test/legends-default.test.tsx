@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
+import { legendsShown } from '../views/looks/stage-looks.js';
 import { showRepresentationLegend } from '../views/looks/theme-help.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -51,5 +52,28 @@ describe('legends off by default', () => {
     await microtasks(8);
     flush();
     expect(el.querySelectorAll('[data-struct-legend]')).toHaveLength(1);
+  });
+});
+
+describe('a host spec without `show`', () => {
+  it('`legends: { max: 2 }` leaves legends off everywhere: the stage, the Scene menu’s row, view.legends toggling on', async () => {
+    const own = await defaultPlugin();
+    const m = await mountViewer(own, { ...DefaultStructViewerSpec(), legends: { max: 2 } });
+    try {
+      await load1cbs(own);
+      await own.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+      await own.settle();
+      await microtasks(8);
+      expect(own.models.lookMenu.legends.value.length).toBeGreaterThan(0);
+      expect(m.el.querySelectorAll('[data-struct-legend]')).toHaveLength(0);
+      expect(legendsShown(own).value).toBe(false);
+      expect(legendsShown(own, { max: 2 }).value).toBe(false);
+      // toggled once: on (it was off)
+      await own.commands.run('view.legends', {});
+      expect(legendsShown(own).value).toBe(true);
+    } finally {
+      await m.close();
+      await own.dispose();
+    }
   });
 });

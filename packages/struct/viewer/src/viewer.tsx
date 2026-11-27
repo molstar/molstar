@@ -178,6 +178,8 @@ export async function createStructViewer(
     root.setAttribute(ViewerRoot, '');
     root.classList.add('msui-root');
     let view: StructView | undefined;
+    // the views given no spec (the Scene menu's Show legend) read the same default: set before any reads it
+    undo.push(setLegendsDefault(plugin, spec.legends?.show ?? false));
     // The kept layout (not embedded), and the panes' places; restored before the views register (they land where the
     // person left them).
     const topRight = topRightOccupied(plugin, spec.legends, spec.hoverLabel === 'top-right');
@@ -370,8 +372,6 @@ export async function createStructViewer(
     );
 
     const legendsOn = legendsShown(plugin, spec.legends);
-    // the views given no spec (the Scene menu's Show legend) read the same default
-    undo.push(setLegendsDefault(plugin, spec.legends?.show ?? false));
     // The `view.*` commands, the page's: mounted on the plugin while the viewer lives.
     const ids = () => [...shell.views.value.keys()];
     const removeExtension = await plugin.extensions.mount(
