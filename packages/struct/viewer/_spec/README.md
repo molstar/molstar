@@ -630,12 +630,25 @@ code: `@molstar/struct-plugin/testing-picks`).
 ## Sequence
 
 - **The band** (`core.top.sequence`, a `stage-top` part; F-SEQ-1): the plugin's one Seq\* viewer
-  (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), on the canvas's color
-  and in its ink (`StageModel.ink`, `data-msui-theme` for Seq\*'s tokens), 96 px when shown. Only the sequences: the
-  complex as the plugin describes it (a block a chain, named by its chain id; plugin › Sequence), no head and no
-  controls of its own; what it shows is set in the Sequence node's inspector. Hover, selection and focus are linked by
-  the plugin's adapter. Its code is a chunk (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's
-  start. Why no controls: the canvas stays clean (the author: the sequence's settings belong in Scene).
+  (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), 96 px when shown. Only
+  the sequences: the complex as the plugin describes it (plugin › Sequence, Band: one row, a block a chain named by its
+  chain id, the ruler with residue numbers on top, then the residues, a box each with its letter where it fits, then the
+  secondary structure; the tracks named Ruler, Residues, Secondary structure in the label column), no head and no
+  controls of its own; what it shows is set in the Sequence node's inspector. Hover, selection (SELECT-3's toggle and
+  Shift range) and focus are linked by the plugin's adapter. Its code is a chunk (`band-view.ts`) loaded at its first
+  show: nothing of Seq\* in the viewer's start. Why no controls: the canvas stays clean (the author: the sequence's
+  settings belong in Scene). Why Prism's tracks: the band Prism drew is the agreed one (the author), kept in a section
+  of its own above the canvas rather than over it.
+- **Ink** (`inkProperties`): drawn on the canvas, not on a card: the band's element carries the canvas's color
+  (`StageModel.ink`) as Seq\*'s `--msui-bg` and `--seq-track` (the view's background and the tracks' wells), its theme
+  as `data-msui-theme` (the text, accent and residue colors of that theme); Seq\* reads its token table from them at the
+  mount and again at each ink. Why the wells too: a well of another color is a frame of its own.
+- **Brush** (`BandBrush`): the ruler's rail is the band's range brush: a sweep along it zooms to that range, its
+  window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on the plugin's
+  viewer (`viewer.extend`) while a band is mounted and undone when it goes. Why here: the plugin composes Seq\* headless
+  (its entry has no navigator), and the gestures are the mounted view's.
+- **Legend**: while the Sequence node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a
+  row under the tracks (`mountLegend`, compact, horizontal), in the band's ink; off, the row is empty.
 - **Defaults** (`sequenceBandShown`): shown while the style is not `none` and a SeqViewSpec is loaded or the followed
   structure has polymers (EC-44: none, no band and no Sequence node) and a chain shown (EC-124: chains none, no band
   until one is shown); past the size gate the node says "whole chains", muted (EC-125).

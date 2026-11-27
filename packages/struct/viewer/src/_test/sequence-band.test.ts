@@ -88,13 +88,13 @@ describe('the band shows', () => {
 });
 
 describe('the Sequence node', () => {
-  it('its row: "1 track · auto", the eye the band, a pick its inspector; its menu every F-SEQ-3 action', async () => {
+  it('its row: "3 tracks · auto", the eye the band, a pick its inspector; its menu every F-SEQ-3 action', async () => {
     await load1cbs(plugin);
     const m = await tree();
     const row = m.rows.value.find((r) => r.group === 'sequence')!;
-    expect(m.facts(row).value).toBe('1 track · auto');
+    expect(m.facts(row).value).toBe('3 tracks · auto');
     await run('sequence.follow', { on: false });
-    expect(m.facts(row).value).toBe('1 track');
+    expect(m.facts(row).value).toBe('3 tracks');
     expect(m.visible(row)!.value).toBe(true);
     m.toggleVisible(row);
     await plugin.settle();
@@ -114,21 +114,24 @@ describe('the Sequence node', () => {
     await run('sequence.follow', { on: true });
   });
 
-  it('its inspector: style, letters, chains, follow, legend, tracks ("1 hidden"); each a command, undone', async () => {
+  it('its inspector: style, letters, chains, follow, legend, tracks (Prism\'s names, "1 hidden"); each a command, undone', async () => {
     await load1cbs(plugin);
     const s = structureOf();
     const i = new SequenceInspectorModel({ plugin, run }, s);
     expect(i.chains.value.map((c) => c.id)).toEqual(['A']);
     expect(i.chainsMode.value).toBe('all');
-    expect(i.tracks.value.map((t) => [t.id, t.shown])).toEqual([
-      ['ruler', false],
-      ['letters', true],
+    expect(i.tracks.value.map((t) => [t.id, t.label, t.shown])).toEqual([
+      ['ruler', 'Ruler', true],
+      ['letters', 'Residues', true],
+      ['secondary', 'Secondary structure', true],
     ]);
+    expect(i.hidden.value).toBe(0);
+    await i.toggleTrack('ruler');
     expect(i.hidden.value).toBe(1);
     const steps = plugin.models.history.steps.value.length;
     await i.toggleTrack('ruler');
     expect(i.hidden.value).toBe(0);
-    expect(i.facts.value).toBe('2 tracks · auto');
+    expect(i.facts.value).toBe('3 tracks · auto');
     await i.setColors('hydrophobicity');
     expect(i.colors.value).toBe('hydrophobicity');
     await i.setChainsMode('none');
@@ -180,6 +183,7 @@ describe('the Sequence node', () => {
     const s = structureOf();
     const i = new SequenceInspectorModel({ plugin, run }, s);
     await i.toggleTrack('letters');
+    await i.toggleTrack('secondary');
     expect(i.hidden.value).toBe(2);
     const steps = plugin.models.history.steps.value.length;
     await i.showAllTracks();

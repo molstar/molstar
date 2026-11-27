@@ -16,8 +16,13 @@ import type { UnitIndex } from '@molstar/model/model/structure/structure/element
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import { Sequence } from '@molstar/model/model/sequence';
+import { ModelSecondaryStructure } from '@molstar/model/formats/structure/property/secondary-structure';
+import type { SecondaryStructure } from '@molstar/model/model/structure/model/properties/secondary-structure';
+import type { ResidueIndex } from '@molstar/model/model/structure/model/indexing';
+import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
+import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seqx-viewer/headless';
-import { type BandTrack, BandTracks, DefaultBand, type SequenceBand } from './band.js';
+import { type BandTrack, BandTracks, BuiltInTrackLabels, DefaultBand, type SequenceBand } from './band.js';
 
 type SpecBuilder = ReturnType<typeof createSeqSpec>;
 type ComplexBuilder = Parameters<NonNullable<Parameters<SpecBuilder['data']['complex']>[2]>>[0];
@@ -93,8 +98,16 @@ export function describeStructure(
       });
     });
   });
-  // the tracks in the band's order; the letters colored by the band's scheme (its alphabet's default without one)
-  // an extension's track: its layer asked once a description; one that throws is left out (EC-123)
+  // the secondary structure, a ranges node a chain on its unit, made only when its track is shown
+  const secondary = band.tracks.includes('secondary')
+    ? units.flatMap((u, i) => {
+        const rows = secondaryRows(structure, u);
+        return rows ? [b.data.ranges(`ss-u${i}`, { target: addresses[i], rows })] : [];
+      })
+    : [];
+  // the tracks in the band's order, each named as the band's track list names it; the letters colored by the band's
+  // scheme (its alphabet's default without one); an extension's track: its layer asked once a description, one that
+  // throws left out (EC-123)
   const layers = new Map<string, object | undefined>();
   const layerOf = (t: string) => {
     if (!layers.has(t)) layers.set(t, extra.layer(t));
@@ -103,8 +116,12 @@ export function describeStructure(
   const tracks = (s: SectionBuilder) => {
     for (const t of band.tracks) {
       if (t in BandTracks) {
-        const color = t === 'letters' && band.colors ? { color: schemeForm(band.colors) } : {};
-        s.track(t).layer(t, { type: BandTracks[t as BandTrack], ...color } as never);
+        const track = s.track(t, { label: BuiltInTrackLabels[t as BandTrack] });
+        if (t === 'secondary') secondary.forEach((data, i) => track.layer(`ss${i}`, { type: 'secondary', data }));
+        else {
+          const color = t === 'letters' && band.colors ? { color: schemeForm(band.colors) } : {};
+          track.layer(t, { type: BandTracks[t as BandTrack], ...color } as never);
+        }
         continue;
       }
       const layer = layerOf(t);
@@ -112,7 +129,9 @@ export function describeStructure(
     }
   };
   const sections = (v: ViewBuilder) => {
-    if (!band.apart) v.section('structure', { of: complex }, tracks);
+    // the complex on one row (plugin › Sequence, Band): a block a chain, named by its chain id (copies of a molecule
+    // each their own, never one `×N` block), the ruler over them all
+    if (!band.apart) v.section('structure', { of: complex, copies: 'each' }, tracks);
     // every chain apart: a section each
     else addresses.forEach((a, i) => v.section(`u${i}`, { of: a }, tracks));
   };
@@ -123,6 +142,62 @@ export function describeStructure(
   b.views.view('main', sections);
   b.views.view('text', { layout: 'text' }, (v) => v.section('structure', { of: complex }, tracks));
   return b.build();
+}
+
+/** A residue's class from Mol*'s flags: a helix (any), a strand, a turn (a bend too when the file lists it); else coil. */
+function secondaryCategory(type: SecondaryStructureType, bends: boolean): 'helix' | 'strand' | 'turn' | undefined {
+  const is = (f: SecondaryStructureType.Flag) => SecondaryStructureType.is(type, f);
+  if (is(SecondaryStructureType.Flag.Helix) || is(SecondaryStructureType.Flag.DoubleHelix)) return 'helix';
+  if (is(SecondaryStructureType.Flag.Beta)) return 'strand';
+  if (is(SecondaryStructureType.Flag.Turn) || (bends && is(SecondaryStructureType.Flag.Bend))) return 'turn';
+  return undefined;
+}
+
+/**
+ * A chain's helices, strands and turns as ranges on its unit's positions (`label_seq_id - 1`), one an element of the
+ * assignment the 3D view draws: Mol*'s computed one where the structure has it (a cartoon computed it), else the
+ * model's own (mmCIF's `struct_conf`, `struct_sheet_range`). Undefined: no assignment, or no element (all coil).
+ */
+function secondaryRows(
+  structure: Structure,
+  u: Unit.Atomic,
+): { start: number[]; end: number[]; category: string[] } | undefined {
+  const own = ModelSecondaryStructure.Provider.get(u.model);
+  const computed = ComputedSecondaryStructure.get(structure.root).value?.get(u.invariantId);
+  const ss: SecondaryStructure | undefined = computed ?? own;
+  if (!ss) return undefined;
+  // a file's bends are rows; a computed assignment's are not (DSSP assigns them freely, the cartoon draws none)
+  const bends = ss === own;
+  const seqIds = u.model.atomicHierarchy.residues.label_seq_id;
+  const start: number[] = [];
+  const end: number[] = [];
+  const category: string[] = [];
+  let open: string | undefined;
+  let key = -1;
+  let last = -2;
+  const it = Segmentation.transientSegments(u.model.atomicHierarchy.residueAtomSegments, u.elements);
+  while (it.hasNext) {
+    const r = it.move().index as ResidueIndex;
+    const p = seqIds.value(r) - 1;
+    if (p < 0) continue;
+    const i = ss.getIndex(r);
+    const kind = secondaryCategory(ss.type[i], bends);
+    const k = ss.key[i];
+    // an element goes on while its class and key do and the residues are consecutive
+    if (kind !== open || k !== key || p !== last + 1) {
+      if (open !== undefined) end[end.length - 1] = last + 1;
+      open = kind;
+      key = k;
+      if (kind !== undefined) {
+        start.push(p);
+        end.push(p + 1);
+        category.push(kind);
+      }
+    }
+    last = p;
+  }
+  if (open !== undefined) end[end.length - 1] = last + 1;
+  return start.length ? { start, end, category } : undefined;
 }
 
 /** The extensions' tracks' layers by id (plugin › Sequence › Tracks): none for one unknown or failed. */

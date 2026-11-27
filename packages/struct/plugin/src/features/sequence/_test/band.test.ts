@@ -113,8 +113,35 @@ describe('the band: chains, tracks, colors (the document)', () => {
     expect(r.message).toContain('Z');
   });
 
-  it('add-track and remove-track: the ruler added at the end, removed; an unknown track refused', async () => {
+  it('by default the ruler, the residues and the secondary structure, named as the band names them; a ranges node a chain', async () => {
+    const { q } = await make();
+    expect(nodes(q, 'track').map((n) => [n.id, n.params?.label])).toEqual([
+      ['ruler', 'Ruler'],
+      ['letters', 'Residues'],
+      ['secondary', 'Secondary structure'],
+    ]);
+    expect(q.models.sequence.tracks.map((t) => t.label)).toEqual(['Ruler', 'Residues', 'Secondary structure']);
+    // 1TUP's three protein chains (after its two DNA strands, which have none) have the file's helices and strands
+    const ranges = nodes(q, 'ranges');
+    expect(ranges.map((n) => n.id)).toEqual(['ss-u2', 'ss-u3', 'ss-u4']);
+    // the builder's columns: positions as typed arrays, the classes a dictionary
+    const rows = ranges[0].params?.rows as {
+      start: ArrayLike<number>;
+      end: ArrayLike<number>;
+      category: { dict: string[]; codes: ArrayLike<number> };
+    };
+    expect(new Set(rows.category.dict)).toEqual(new Set(['helix', 'strand', 'turn']));
+    expect(rows.category.codes.length).toBe(rows.start.length);
+    for (let i = 0; i < rows.start.length; i++) expect(rows.end[i]).toBeGreaterThan(rows.start[i]);
+    expect(nodes(q, 'layer').filter((n) => n.params?.type === 'secondary')).toHaveLength(3);
+    // the track off: no ranges described
+    await ok(q.commands.run('sequence.remove-track', { track: 'secondary' }));
+    expect(nodes(q, 'ranges')).toHaveLength(0);
+  });
+
+  it('add-track and remove-track: a track added at the end, removed; an unknown track refused', async () => {
     const { q, ref } = await make();
+    await ok(q.commands.run('sequence.set-tracks', { tracks: ['letters'] }));
     await ok(q.commands.run('sequence.add-track', { track: 'ruler' }));
     expect(nodes(q, 'track').map((n) => n.id)).toEqual(['letters', 'ruler']);
     expect((await ok(q.commands.run('sequence.add-track', { track: 'ruler' }))).result?.changed).toBe(false);
@@ -122,7 +149,7 @@ describe('the band: chains, tracks, colors (the document)', () => {
     expect(nodes(q, 'track').map((n) => n.id)).toEqual(['ruler']);
     await ok(q.commands.run('history.undo'));
     expect(nodes(q, 'track').map((n) => n.id)).toEqual(['letters', 'ruler']);
-    const r = await q.commands.run('sequence.add-track', { track: 'secondary' });
+    const r = await q.commands.run('sequence.add-track', { track: 'contacts' });
     expect(r).toMatchObject({ ok: false, code: 'invalid' });
   });
 
@@ -131,9 +158,11 @@ describe('the band: chains, tracks, colors (the document)', () => {
     expect(q.models.sequence.tracks.map((t) => t.id)).toEqual([
       'ruler',
       'letters',
+      'secondary',
       'tracks_test.ruler',
       'tracks_test.broken',
     ]);
+    await ok(q.commands.run('sequence.set-tracks', { tracks: ['letters'] }));
     await ok(q.commands.run('sequence.add-track', { track: 'tracks_test.ruler' }));
     expect(nodes(q, 'track').map((n) => n.id)).toEqual(['letters', 'tracks_test.ruler']);
     expect(nodes(q, 'layer').find((n) => n.id === 'tracks_test.ruler')?.params).toMatchObject({ type: 'ruler' });

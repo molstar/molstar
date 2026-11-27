@@ -20,8 +20,11 @@ import type { SequenceTrackProvider, StructFeatureContext } from '../../spec.js'
 /** The command menu's group of the band's commands. */
 export const SequenceGroup = { id: 'sequence', title: 'Sequence', icon: 'sequence' } as const;
 
-/** The band's built-in tracks (F-SEQ-4) and the layer each draws; secondary structure is not described yet. */
-export const BandTracks = { ruler: 'ruler', letters: 'letters' } as const;
+/**
+ * The band's built-in tracks (F-SEQ-4) and the layer each draws: the ruler (residue numbers, its rail the band's range
+ * brush), the residues (a box a residue, its letter where it fits) and the secondary structure (helices, strands, turns).
+ */
+export const BandTracks = { ruler: 'ruler', letters: 'letters', secondary: 'secondary' } as const;
 export type BandTrack = keyof typeof BandTracks;
 
 /** How the band shows one structure: a document setting (the `sequence-bands` checkpoint level). */
@@ -36,7 +39,8 @@ export interface SequenceBand {
   readonly colors?: { readonly theme: string; readonly params?: object };
 }
 
-export const DefaultBand: SequenceBand = { chains: 'all', apart: false, tracks: ['letters'] };
+/** Every built-in track shown, in their order (plugin › Sequence, Band: the ruler, the residues, the secondary structure). */
+export const DefaultBand: SequenceBand = { chains: 'all', apart: false, tracks: ['ruler', 'letters', 'secondary'] };
 
 /** `sequence.set-chains`: the structure (default the band's), its chains shown, apart or together. */
 export interface SequenceChains {
@@ -62,8 +66,12 @@ export interface BandHost {
 }
 
 const Styles: readonly SequenceStyle[] = ['none', 'text', 'tracks'];
-/** The band's built-in tracks' words. */
-const BuiltInTrackLabels: Readonly<Record<BandTrack, string>> = { ruler: 'Ruler', letters: 'Letters' };
+/** The band's built-in tracks' words (the residues' track is `letters` by id, "Residues" by name). */
+export const BuiltInTrackLabels: Readonly<Record<BandTrack, string>> = {
+  ruler: 'Ruler',
+  letters: 'Residues',
+  secondary: 'Secondary structure',
+};
 
 /**
  * The tracks the band can show (plugin › Sequence › Tracks): the built-ins, then each composed part's
@@ -213,7 +221,7 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     ...base,
     id: 'sequence.set-tracks',
     title: 'Set tracks',
-    params: () => ({ ...structureParam, tracks: PD.Value<readonly string[]>(['letters']) }),
+    params: () => ({ ...structureParam, tracks: PD.Value<readonly string[]>(DefaultBand.tracks) }),
     check: (args) => {
       const unknown = (args.tracks as readonly string[]).filter((t) => !trackNames.includes(t));
       return unknown.length
