@@ -88,7 +88,11 @@ export function StepperRow(props: {
   );
 }
 
-/** A step's card: its title, where it is and the controls (from two steps on), then its description. */
+/**
+ * A step's card (playback §4): its title, where it is and the controls (from two steps on), then its description. Its
+ * slots: `step`, a row of the host's own in place of the controls under the title (a playback bar); `footer`, a row
+ * under the description (an audio bar). `title: false` leaves the title to the card's frame (a shell card's header).
+ */
 export function StepCard(props: {
   model: StepperModel;
   /** What the steps are ("Tour"): the card's name (default `labels.steps`). */
@@ -97,12 +101,21 @@ export function StepCard(props: {
   /** In a surface already (a card's): no surface of its own. */
   bare?: boolean;
   class?: string;
+  /** The title in the card (default); off: the frame around it says it. */
+  title?: boolean;
+  /** The host's step row in place of the card's controls (a playback bar), under the title. */
+  step?: () => Child;
+  /** The host's row under the description (an audio bar). */
+  footer?: () => Child;
+  /** The description's images at most this high (px), a click to see one whole (`Markdown`'s `maxImageHeight`). */
+  maxImageHeight?: number;
 }) {
   const { model } = props;
   const label = held(props.label, labelsOf(props.labels).steps);
   const description = model.description ?? None;
   // A first heading that repeats the title: the title goes, the heading stays (the description's words).
   const repeated = derive([description, model.title], headingRepeatsTitle);
+  const titled = props.title !== false;
   return (
     <Show when={derive(model.count, (c) => c > 0)}>
       {() => (
@@ -110,14 +123,32 @@ export function StepCard(props: {
           class={[props.bare ? classes.bare : classes.card, props.class ?? ''].join(' ').trim()}
           aria-label={label}
         >
-          <StepperBar model={model} label={label} labels={props.labels} title repeated={repeated} />
+          {props.step ? (
+            <>
+              {titled ? (
+                <div class={classes.bar}>
+                  <span class={classes.title}>{derive([model.title, repeated], (t, r) => (r ? '' : (t ?? '')))}</span>
+                </div>
+              ) : null}
+              <div class={classes.stepRow} data-step-row="">
+                {props.step()}
+              </div>
+            </>
+          ) : (
+            <StepperBar model={model} label={label} labels={props.labels} title={titled} repeated={repeated} />
+          )}
           <Show when={description}>
             {(source) => (
               <ScrollArea class={classes.description} contentClass={classes.descriptionContent}>
                 <Show
                   when={model.plainText ?? false}
                   fallback={() => (
-                    <Markdown source={source} onLink={(href) => model.openLink?.(href)} host={model.markdown} />
+                    <Markdown
+                      source={source}
+                      onLink={(href) => model.openLink?.(href)}
+                      host={model.markdown}
+                      {...(props.maxImageHeight ? { maxImageHeight: props.maxImageHeight } : {})}
+                    />
                   )}
                 >
                   {() => <p class={classes.plain}>{source}</p>}
@@ -125,6 +156,11 @@ export function StepCard(props: {
               </ScrollArea>
             )}
           </Show>
+          {props.footer ? (
+            <div class={classes.stepFooter} data-step-footer="">
+              {props.footer()}
+            </div>
+          ) : null}
         </section>
       )}
     </Show>

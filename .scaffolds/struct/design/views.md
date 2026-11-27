@@ -669,8 +669,10 @@ above: while the card is open the stage's corner has no bar), the audio bar in i
 
 **Defaults**: empty: "No snapshots. Add the current scene as one." with Add (EC-180); a duplicate key is refused at the
 field, a check on what is typed (EC-181); after an MVS load with snapshots the Story card opens on its own (EC-58).
-**Mock**: `Mocks/Snapshots` (empty, eight snapshots, expanded, editor, story card with links, unsafe and unknown
-links, narrow).
+**Stories**: `Viewer/Snapshots` (empty, eight snapshots, expanded, editor, story with links, unsafe and unknown
+links, narrow; the mock retired). As built: the Story card button and More (Save session, Save state, Open session…,
+Share a link: `session.upload`, then the page's `?snapshot-url=`) in the toolbar; "Removed … · Restore" a row under
+the toolbar, in the panel the person acted in.
 
 ### Export (optional): one frame, an image or an animation; the camera, the session, the models
 

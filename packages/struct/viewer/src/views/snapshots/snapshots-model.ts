@@ -1,0 +1,386 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The Snapshots tab's model, with no DOM (viewer › Snapshots): the rows over `plugin.models.snapshots`, the list's view
+// and what Add includes (both kept per viewer in the `layout` store, never in a session or a snapshot), the current
+// step's editor (a key checked as it is typed, EC-181), the last removal's Restore for `viewerSpec.restoreMs`, the
+// rows' menu, and the session's Save, Open and share link. Every action runs its command as the person's.
+
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { SessionLevel, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { SnapshotStep } from '@molstar/struct-plugin/default';
+import { refToId } from '@molstar/struct-plugin/session/ref-id';
+
+/** The list's two views (viewer › Snapshots): one line a snapshot, or the pictures. */
+export type ListView = 'compact' | 'expanded';
+
+/** What Add may include: the session's levels, in their order, with their names. */
+export const IncludeLevels: readonly (readonly [SessionLevel, string])[] = [
+  ['data', 'Data'],
+  ['scene', 'Scene'],
+  ['behaviors', 'Behaviors'],
+  ['sequences', 'Sequences'],
+  ['selections', 'Selections'],
+  ['camera', 'Camera'],
+];
+
+/** A row of the list: a step with its number and the first line of its description. */
+export interface SnapshotRow {
+  readonly key: string;
+  readonly number: number;
+  readonly title: string;
+  /** The first line of the description as text (marks and links read as their words). */
+  readonly line: string;
+  readonly image: boolean;
+}
+
+/** The step the editor shows, as its fields hold it. */
+export interface EditorValues {
+  readonly name: string;
+  readonly key: string;
+  readonly description: string;
+  /** Seconds it shows while the story plays: its own, or the list's. */
+  readonly showFor: number;
+}
+
+/** The last removal while it can be restored. */
+export interface Removed {
+  readonly key: string;
+  readonly title: string;
+}
+
+/** What the page gives the model: its runs, files and clipboard, the page's address, the timers. */
+export interface SnapshotsHost {
+  readonly plugin: StructPlugin;
+  run(id: string, args?: object): Promise<StructResult>;
+  /** How long Restore stays after a removal (ms; `viewerSpec.restoreMs`, 8,000). */
+  readonly restoreMs?: number;
+  /** A file the plugin made, to the person (the page's download). */
+  save?(file: { readonly name: string; readonly bytes: Uint8Array }): void | Promise<void>;
+  copyText?(text: string): Promise<void>;
+  /** The page's address: a share link opens it with the state (`?snapshot-url=`). */
+  readonly page?: () => string | undefined;
+  readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+}
+
+/** A description's first line as text: the first line that is not a heading, a table or a list; links as their words. */
+export function firstLine(markdown: string): string {
+  const line = markdown
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l && !/^(#|\||[-*+]\s|```|>)/.test(l));
+  return (line ?? '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '')
+    .replace(/\[\[([^\]]+)\]\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * The page's address with a state to open (v5's remote state's link): its query replaced by `snapshot-url`, which the
+ * app reads first (viewer › The app).
+ */
+export function shareLink(page: string, stateUrl: string): string {
+  const base = page.replace(/[?#].*$/, '');
+  return `${base}?snapshot-url=${encodeURIComponent(stateUrl)}`;
+}
+
+/** The `layout` store's part of the tab: the list's view and what Add includes. */
+interface Kept {
+  readonly view?: ListView;
+  readonly include?: readonly SessionLevel[];
+}
+
+/** The session files Open takes (v5's and v6's, archive and tree). */
+const Accept = '.molx,.molj,.molsx,.molsj';
+
+export class SnapshotsPanelModel {
+  readonly #host: SnapshotsHost;
+  readonly #removed = new State<Removed | undefined>(undefined);
+  readonly #share = new State<string | undefined>(undefined);
+  readonly #busy = new State<string | undefined>(undefined);
+  #timer: unknown;
+  readonly #timers: NonNullable<SnapshotsHost['timers']>;
+
+  readonly steps: ReadonlyState<readonly SnapshotStep[]>;
+  readonly current: ReadonlyState<string | undefined>;
+  readonly rows: ReadonlyState<readonly SnapshotRow[]>;
+  readonly count: ReadonlyState<number>;
+  /** Play from two steps on. */
+  readonly playable: ReadonlyState<boolean>;
+  readonly playing: ReadonlyState<boolean>;
+  readonly listView: ReadonlyState<ListView>;
+  readonly include: ReadonlyState<readonly SessionLevel[]>;
+  /** The current step, as the editor shows it; none: no editor. */
+  readonly editor: ReadonlyState<EditorValues | undefined>;
+  /** "Removed … · Restore" while it can be restored (`viewerSpec.restoreMs`). */
+  readonly removed: ReadonlyState<Removed | undefined> = this.#removed.asReadonly;
+  /** The last share link made (until closed). */
+  readonly share: ReadonlyState<string | undefined> = this.#share.asReadonly;
+  /** What runs now (a save, an open, an upload): its words. */
+  readonly busy: ReadonlyState<string | undefined> = this.#busy.asReadonly;
+  /** The files Open takes. */
+  readonly accept = Accept;
+
+  constructor(host: SnapshotsHost) {
+    this.#host = host;
+    this.#timers = host.timers ?? {
+      setTimeout: (f, ms) => setTimeout(f, ms),
+      clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+    };
+    const snaps = host.plugin.models.snapshots;
+    this.steps = snaps.steps;
+    this.current = snaps.current;
+    this.playing = snaps.playing;
+    this.rows = derive(snaps.steps, (steps) =>
+      steps.map((s, i) => ({
+        key: s.key,
+        number: i + 1,
+        title: s.title,
+        line: firstLine(s.description),
+        image: s.image,
+      })),
+    );
+    this.count = derive(snaps.steps, (s) => s.length);
+    this.playable = derive(this.count, (n) => n > 1);
+    const layout = host.plugin.models.settings.group('layout');
+    const kept = derive(layout, (v) => (v.snapshots ?? {}) as Kept);
+    this.listView = derive(kept, (k) => (k.view === 'expanded' ? 'expanded' : 'compact'));
+    const fallback = host.plugin.config.snapshot.include;
+    this.include = derive(kept, (k) => k.include ?? fallback);
+    const delay = host.plugin.config.snapshot.playDelayMs;
+    this.editor = derive([snaps.steps, snaps.current], (steps, key) => {
+      const s = steps.find((x) => x.key === key);
+      return s
+        ? { name: s.title, key: s.key, description: s.description, showFor: (s.durationMs ?? delay) / 1000 }
+        : undefined;
+    });
+  }
+
+  #run(id: string, args: object = {}) {
+    return this.#host.run(id, args);
+  }
+
+  #keep(patch: Kept) {
+    const layout = this.#host.plugin.models.settings.group('layout').value;
+    const kept = (layout.snapshots ?? {}) as Kept;
+    return this.#run('settings.set', { area: 'layout', values: { snapshots: { ...kept, ...patch } } });
+  }
+
+  setListView(view: ListView) {
+    return this.#keep({ view });
+  }
+
+  /** What Add includes from now on (a standing choice, kept per viewer); at least one level. */
+  setInclude(levels: readonly SessionLevel[]) {
+    const ordered = IncludeLevels.map(([l]) => l).filter((l) => levels.includes(l));
+    if (!ordered.length) return Promise.resolve(undefined);
+    return this.#keep({ include: ordered });
+  }
+
+  toggleInclude(level: SessionLevel) {
+    const now = this.include.value;
+    return this.setInclude(now.includes(level) ? now.filter((l) => l !== level) : [...now, level]);
+  }
+
+  /** The current scene as a new step ("Snapshot n"), with what Add includes; it becomes the current one (the editor below). */
+  async add() {
+    const r = await this.#run('snapshot.add', {
+      title: `Snapshot ${this.steps.value.length + 1}`,
+      include: this.include.value,
+    });
+    if (r.ok) {
+      const key = (r.value as { key: string }).key;
+      await this.#run('snapshot.apply', { key });
+    }
+    return r;
+  }
+
+  /** A step's picture (the expanded view's), none without one. */
+  picture(key: string): Blob | undefined {
+    return this.#host.plugin.models.snapshots.image(key);
+  }
+
+  apply = (key: string) => this.#run('snapshot.apply', { key });
+  retake = (key: string) => this.#run('snapshot.retake', { key });
+  move = (key: string, to: number) => this.#run('snapshot.move', { key, to });
+
+  /** A step up (-1) or down (1); at an end, nothing. */
+  moveBy(key: string, dir: -1 | 1) {
+    const i = this.steps.value.findIndex((s) => s.key === key);
+    const to = i + dir;
+    if (i < 0 || to < 0 || to >= this.steps.value.length) return Promise.resolve(undefined);
+    return this.move(key, to);
+  }
+
+  /** Removes a step: no question and no undo step; Restore stays for `restoreMs`. */
+  async remove(key: string) {
+    const title = this.steps.value.find((s) => s.key === key)?.title ?? key;
+    const r = await this.#run('snapshot.remove', { key });
+    if (!r.ok) return r;
+    this.#removed.set({ key, title: title || key });
+    if (this.#timer !== undefined) this.#timers.clearTimeout(this.#timer);
+    this.#timer = this.#timers.setTimeout(() => {
+      this.#timer = undefined;
+      this.#removed.set(undefined);
+    }, this.#host.restoreMs ?? 8000);
+    return r;
+  }
+
+  async restore() {
+    const r = await this.#run('snapshot.restore-removed');
+    this.#dropRestore();
+    return r;
+  }
+
+  #dropRestore() {
+    if (this.#timer !== undefined) this.#timers.clearTimeout(this.#timer);
+    this.#timer = undefined;
+    this.#removed.set(undefined);
+  }
+
+  /** The Story card (viewer › Story). */
+  openStory() {
+    return this.#run('view.open', { view: 'core.card.story' });
+  }
+
+  togglePlay() {
+    return this.#run(this.playing.value ? 'snapshot.stop' : 'snapshot.play');
+  }
+
+  /** A row's "…": Retake, Move up, Move down (greyed at the ends with why), Remove. */
+  rowMenu(key: string): ContextMenuItem[] {
+    const i = this.steps.value.findIndex((s) => s.key === key);
+    const last = this.steps.value.length - 1;
+    return [
+      { id: 'retake', label: 'Retake snapshot', icon: 'camera', run: () => void this.retake(key) },
+      {
+        id: 'up',
+        label: 'Move up',
+        icon: 'arrow-up',
+        shortcut: 'Alt+↑',
+        ...(i <= 0 ? { disabled: 'It is the first' } : {}),
+        run: () => void this.moveBy(key, -1),
+      },
+      {
+        id: 'down',
+        label: 'Move down',
+        icon: 'arrow-down',
+        shortcut: 'Alt+↓',
+        ...(i >= last ? { disabled: 'It is the last' } : {}),
+        run: () => void this.moveBy(key, 1),
+      },
+      { id: 'remove', label: 'Remove', icon: 'trash-2', separated: true, run: () => void this.remove(key) },
+    ];
+  }
+
+  // --- The editor ---
+
+  /**
+   * What is wrong with a key being typed for the current step (EC-181): empty, not a key, or another step's; none
+   * when it may be set. The plugin's own check, read before anything runs.
+   */
+  keyProblem(text: string): string | undefined {
+    const key = this.current.value;
+    const to = text.trim();
+    if (!to) return 'A key cannot be empty: links name it';
+    if (refToId(to) !== to || to.startsWith('r_')) return `"${to}" is not a key: letters, digits, _, ., + or -`;
+    const taken = this.steps.value.find((s) => s.key === to && s.key !== key);
+    if (taken) return `The key "${to}" is taken by "${taken.title || taken.key}": keys are unique`;
+    return undefined;
+  }
+
+  rename(title: string) {
+    const key = this.current.value;
+    return key === undefined ? undefined : this.#run('snapshot.rename', { key, title });
+  }
+
+  /** A new key, its `#key` links in every description renamed in the same edit; refused when `keyProblem` says so. */
+  async setKey(to: string) {
+    const key = this.current.value;
+    if (key === undefined || this.keyProblem(to) || to.trim() === key) return undefined;
+    return this.#run('snapshot.set-key', { key, to: to.trim() });
+  }
+
+  setDescription(description: string) {
+    const key = this.current.value;
+    return key === undefined ? undefined : this.#run('snapshot.set-description', { key, description });
+  }
+
+  /** Seconds it shows while the story plays; the list's (`null`) when it equals it. */
+  setShowFor(seconds: number) {
+    const key = this.current.value;
+    if (key === undefined || !Number.isFinite(seconds) || seconds < 0) return undefined;
+    const ms = Math.round(seconds * 1000);
+    return this.#run('snapshot.set-duration', {
+      key,
+      ms: ms === this.#host.plugin.config.snapshot.playDelayMs ? null : ms,
+    });
+  }
+
+  // --- The session: Save, Open, share ---
+
+  async #busyWith<T>(what: string, fn: () => Promise<T>): Promise<T> {
+    this.#busy.set(what);
+    try {
+      return await fn();
+    } finally {
+      this.#busy.set(undefined);
+    }
+  }
+
+  /**
+   * The session with its snapshots: an archive with its data (`archive`, v5's Session) or the tree (`tree`, v5's
+   * State), to the page's download.
+   */
+  save(form: 'archive' | 'tree') {
+    return this.#busyWith('Saving…', async () => {
+      const r = await this.#run('session.save', { form });
+      if (r.ok) await this.#host.save?.(r.value as { name: string; bytes: Uint8Array });
+      return r;
+    });
+  }
+
+  /** A session file, its snapshots with it (`session.open`: one undo step). */
+  open(file: { readonly name: string; readonly bytes: Uint8Array }) {
+    return this.#busyWith('Opening…', () => this.#run('session.open', { file }));
+  }
+
+  /** Why Share cannot run now (no state server, not https, nothing loaded), or none. */
+  shareReason(): string | undefined {
+    const d = this.#host.plugin.commands.describe('session.upload');
+    if (!d) return 'This viewer has no state server';
+    return d.available ? undefined : d.reason;
+  }
+
+  /**
+   * The state uploaded to the state server (`session.upload`, v5's remote states' Upload: a name and a description),
+   * then its link: the page with `?snapshot-url=` (v5's "open in a new tab"), copied where the page has a clipboard.
+   */
+  shareLink(options: { name?: string; description?: string } = {}) {
+    return this.#busyWith('Uploading…', async () => {
+      const r = await this.#run('session.upload', options);
+      if (!r.ok) return r;
+      const url = (r.value as { url: string }).url;
+      const page = this.#host.page?.();
+      const link = page ? shareLink(page, url) : url;
+      this.#share.set(link);
+      await this.#host.copyText?.(link).catch(() => undefined);
+      return r;
+    });
+  }
+
+  closeShare() {
+    this.#share.set(undefined);
+  }
+
+  dispose() {
+    this.#dropRestore();
+  }
+}

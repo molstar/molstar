@@ -57,6 +57,8 @@ import { CommandMenuModel } from './views/menu/menu-model.js';
 import { legendsShown, setLegendsShown, StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
+import { openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
+import { hostsPromptChrome } from './hosts-prompt.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -235,6 +237,8 @@ export async function createStructViewer(
           home: 'card',
           ...(c.persistent ? { persistent: true } : {}),
           ...(c.widthPx ? { cardWidth: c.widthPx } : {}),
+          ...(c.fill ? { fill: true } : {}),
+          ...(c.heading ? { heading: () => c.heading!(viewer) } : {}),
           render: wrap(c.view, viewer),
         }),
       ),
@@ -324,12 +328,18 @@ export async function createStructViewer(
     undo.push(bindStage(plugin, stage));
 
     // The page.
-    const storyOpen = derive(shell.card, (c) => c?.ref === 'core.card.story');
+    const storyOpen = derive(shell.card, (c) => c?.ref === StoryCardId);
+    // after a load that brought a story, its card opens on its own (EC-58), where it is composed
+    if (places.cards.some((c) => c.id === StoryCardId) && 'snapshots' in plugin.models)
+      undo.push(openStoryOnLoad(plugin, () => void run('view.open', { view: StoryCardId })));
     const toolbar = toolbarGroups(viewer, places.toolbar);
     let canvasEl: HTMLElement | undefined;
     // the selection bar, the tool's hint and the canvas's menus (viewer › Selection › Bar, menus)
     const chrome = selectionChrome(viewer);
     undo.push(() => chrome.dispose());
+    // the unknown-hosts prompt in the bottom row while an open waits for it (viewer › Stage › Hosts)
+    const hosts = hostsPromptChrome(plugin, stage);
+    undo.push(() => hosts.dispose());
     const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
@@ -344,7 +354,7 @@ export async function createStructViewer(
           chrome.attach(el);
         }}
         storyOpen={storyOpen}
-        row={chrome.row}
+        row={{ ...chrome.row, ...hosts.row }}
         topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
         overlays={
           <>
