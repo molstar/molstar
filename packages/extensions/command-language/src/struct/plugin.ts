@@ -108,7 +108,7 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
     title: 'Run PyMOL or VMD commands',
     category: 'Commands',
     icon: 'terminal',
-    alias: ['pymol script', 'vmd script', 'run commands'],
+    alias: ['run pymol commands', 'run vmd commands', 'run commands'],
     effect: 'commit',
     reshapesScene: true,
     params: ScriptRunParams,

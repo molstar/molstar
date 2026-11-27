@@ -96,9 +96,8 @@ describe('the command menu: pymol, vmd and !', () => {
     expect(rows()[0]).toMatch(/Loading PyMOL and VMD commands/);
     await plugin.extensions.load('command-language');
     await microtasks();
-    // the next keystroke reads the loaded part's rows: the line's parse, what Enter will do
+    // the loaded part's rows replace "Loading…" as it lands, no keystroke: the line's parse, what Enter will do
     expect(state()).toBe('loaded');
-    type('pymol show sticks, resn REA ');
     expect(rows()[0]).toMatch(/Show 'resn REA' as sticks/);
   });
 

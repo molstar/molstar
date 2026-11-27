@@ -63,10 +63,14 @@ function stubPrefix(
   };
   return {
     ...declared,
+    // the rows read again as the part loads or fails: the loaded part's rows replace "Loading…" as it lands
+    changed: plugin.extensions.list,
     items: (text) => {
       const own = real();
       if (own) return own.items(text);
       const info = plugin.extensions.list.value.find((e) => e.id === owner);
+      // loaded without this prefix (its stub declared more than it brings): no rows
+      if (info?.state === 'loaded') return [];
       if (info?.state === 'failed') {
         return [
           {

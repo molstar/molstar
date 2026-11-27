@@ -6,6 +6,7 @@
 
 // What a command is and the ports the layer reads through (commands §2). DOM-free.
 
+import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IconName } from '../components/icon/icon.js';
 import type { FieldHint, FieldValue, FieldValues } from '../forms/flat-fields.js';
@@ -410,4 +411,6 @@ export interface CommandMenuPrefix {
   placeholder?: string;
   /** The rows for the text after the prefix (leading spaces trimmed). */
   items(text: string): readonly CommandMenuItem[];
+  /** Its rows are read again when it changes (a part that loads: its rows replace "Loading…" without a keystroke). */
+  changed?: ReadonlyState<unknown>;
 }

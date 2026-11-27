@@ -266,8 +266,8 @@ Struct\* packages (Biome). The Prism entries stay until Prism goes.
   (its params' shape and effect: the menu's form, args checked), `script.open`, `script.names`, the formats
   `pymol-script` (`.pml`) and `vmd-script` (`.tcl`, `.vmd`), whose command is `script.open`, and the menu prefixes
   `pymol `, `vmd `, `!`; the rest is its chunk. Why lazy, not eager as in Prism (§1.8): the stub's prefixes are the
-  menu's from the start (typing one loads it, its rows from the next keystroke), so the menu loses nothing and the app's
-  start carries the stub only.
+  menu's from the start (typing one loads it, its rows as it lands), so the menu loses nothing and the app's start
+  carries the stub only.
 - **The compile target is the plugin's commands**, never the engine: the IR (§4) runs through `component.*`,
   `representation.*` (types and themes registered on demand through the look's registry), `selection.*`,
   `measurement.*`, `camera.*`, `canvas.set`, `contents.set-visibility`, `superposition.*`, `trajectory.*`,

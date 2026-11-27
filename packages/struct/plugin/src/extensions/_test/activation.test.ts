@@ -6,6 +6,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StructPlugin, StructPluginInternals } from '../../plugin.js';
+import type { StructExtensionContext } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';
 import { StandConfigItem, standIn, standLog, standStub } from './stand-in.js';
 
@@ -82,5 +83,30 @@ describe('an activation is all or nothing', () => {
     const remove = await plugin.extensions.mount({ ...standIn(log), labels: [] });
     expect(plugin.issues.value.at(-1)).toMatchObject({ code: 'struct.extension.not-applied', source: 'stand' });
     await remove();
+  });
+});
+
+describe("an extension's context (plugin › Composition)", () => {
+  it('its commands are the manager’s run, group and registered by id, not the manager', async () => {
+    let seen: StructExtensionContext | undefined;
+    const p = await testStructPlugin({
+      extensions: [
+        {
+          id: 'narrow',
+          title: 'Narrow',
+          version: '1',
+          init: (ctx) => {
+            seen = ctx;
+            return undefined;
+          },
+        },
+      ],
+    });
+    plugin = p;
+    expect(Object.keys(seen!.commands).sort()).toEqual(['group', 'registered', 'run']);
+    expect(seen!.commands).not.toBe(p.commands as unknown);
+    expect(seen!.commands.registered('history.undo')).toBeDefined();
+    const r = await seen!.commands.group('Nothing', async () => 42);
+    expect(r.ok && r.value).toBe(42);
   });
 });

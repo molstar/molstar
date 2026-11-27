@@ -159,6 +159,9 @@ describe('the command language on Struct*: a submission', () => {
     expect(r.ok, r.message).toBe(true);
     expect(p.extensions.list.value.find((e) => e.id === 'command-language')?.state).toBe('loaded');
     expect(r.message).toMatch(/^Colored \d+ atoms #ff0000\.$/);
+    // no alias the menu's `pymol ` prefix would shadow
+    const alias = (p.commands.get('script.run') as { alias?: string[] }).alias ?? [];
+    expect(alias.filter((a) => /^(pymol|vmd) /.test(a))).toEqual([]);
   });
 
   it('PyMOL: one step, which Undo takes back whole', async () => {
