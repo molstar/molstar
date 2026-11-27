@@ -51,6 +51,8 @@ export interface StatusPostOptions {
 export interface StatusTask {
   readonly id: string;
   readonly label: string;
+  /** A part of that task (status §1: a load's download, parse, build): shown in its pill, not a pill of its own. */
+  readonly parent?: string;
   /** 0..1, or undefined when indeterminate. */
   readonly progress?: number;
   /** It holds the whole app while it runs (an export): the app shows it over everything, not in the status line. */
@@ -102,6 +104,8 @@ export class StatusModel extends ReactiveModel {
   readonly #tasks = new State<readonly StatusTask[]>([]);
   readonly #lineTasks = new KeyedState<string, StatusTask>();
   readonly #taskIds = new State<readonly string[]>([], sameIds);
+  readonly #parts = new KeyedState<string, readonly string[]>();
+  readonly #tree = new State<readonly StatusTaskRow[]>([], sameTree);
   /** The tasks put one by one (`putTask`): `setTasks` leaves them. */
   readonly #put = new Set<string>();
   readonly #chips = new State<readonly StatusChip[]>([]);
@@ -140,9 +144,33 @@ export class StatusModel extends ReactiveModel {
     return this.#taskIds.asReadonly;
   }
 
-  /** A status-line task by id: told when its record changes (its progress), undefined once it is gone. */
+  /** A task by id (a root or a part, not an overlay one): told when its record changes (its progress), undefined once gone. */
   task(id: string): ReadonlyState<StatusTask | undefined> {
     return this.#lineTasks.key(id);
+  }
+
+  /** A task's parts' ids (status §1), in order; told when they change, not on progress. */
+  parts(id: string): ReadonlyState<readonly string[] | undefined> {
+    return this.#parts.key(id);
+  }
+
+  /** Every task but overlay ones as a tree, depth first (a tasks view's rows); told when the ids change. */
+  get taskTree(): ReadonlyState<readonly StatusTaskRow[]> {
+    return this.#tree.asReadonly;
+  }
+
+  /**
+   * Cancels a task (status §1): its own `abort`, else its nearest ancestor's (a part that cannot stop by itself stops
+   * with its task); false when none can.
+   */
+  cancel(id: string): boolean {
+    for (let t = this.#lineTasks.get(id); t; t = t.parent === undefined ? undefined : this.#lineTasks.get(t.parent)) {
+      if (t.abort) {
+        t.abort();
+        return true;
+      }
+    }
+    return false;
   }
 
   get chips(): ReadonlyState<readonly StatusChip[]> {
@@ -238,18 +266,43 @@ export class StatusModel extends ReactiveModel {
     this.#chips.set(chips);
   }
 
-  /** The tasks, and the line's by id: the records first, so a pill made for a new id reads its task. */
+  /**
+   * The tasks, the line's by id, its roots (a task whose parent is not listed is one), the parts of each and the tree:
+   * the records first, so a pill made for a new id reads its task.
+   */
   #setTasks(tasks: readonly StatusTask[]): void {
     const byId = new Map<string, StatusTask>();
+    for (const t of tasks) if (!t.overlay && !byId.has(t.id)) byId.set(t.id, t);
     const ids: string[] = [];
-    for (const t of tasks) {
-      if (t.overlay || byId.has(t.id)) continue;
-      byId.set(t.id, t);
-      ids.push(t.id);
+    const parts = new Map<string, string[]>();
+    for (const t of byId.values()) {
+      const parent = t.parent !== undefined && t.parent !== t.id && byId.has(t.parent) ? t.parent : undefined;
+      if (parent === undefined) ids.push(t.id);
+      else {
+        const list = parts.get(parent);
+        if (list) list.push(t.id);
+        else parts.set(parent, [t.id]);
+      }
     }
+    const tree: StatusTaskRow[] = [];
+    const seen = new Set<string>();
+    const walk = (id: string, level: number) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      tree.push({ id, level });
+      for (const p of parts.get(id) ?? []) walk(p, level + 1);
+    };
+    for (const id of ids) walk(id, 0);
     batch(() => {
       this.#lineTasks.replace(byId);
+      const keep = new Map<string, readonly string[]>();
+      for (const [id, list] of parts) {
+        const was = this.#parts.get(id);
+        keep.set(id, was && sameIds(was, list) ? was : list);
+      }
+      this.#parts.replace(keep);
       this.#taskIds.set(ids);
+      this.#tree.set(tree);
       this.#tasks.set(tasks);
     });
   }
@@ -259,6 +312,18 @@ export class StatusModel extends ReactiveModel {
     this.#fade = undefined;
     if (this.#ownsLog) this.log.dispose();
   }
+}
+
+/** A row of the tasks' tree (`taskTree`): a task's id and its depth (0: a root). */
+export interface StatusTaskRow {
+  readonly id: string;
+  readonly level: number;
+}
+
+function sameTree(a: readonly StatusTaskRow[], b: readonly StatusTaskRow[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i].id !== b[i].id || a[i].level !== b[i].level) return false;
+  return true;
 }
 
 function sameIds(a: readonly string[], b: readonly string[]): boolean {

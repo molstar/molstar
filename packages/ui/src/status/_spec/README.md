@@ -34,9 +34,14 @@ right); the views are standalone.
 - **Tasks from two writers**: `setTasks` mirrors one source whole (an app's task list); `putTask`/`removeTask` add one
   by one (an extension loading). `setTasks` never drops a put task. Overlay tasks (`overlay`) hold the whole app: in
   `tasks`, not the line's.
+- **Tasks with parts**: a task's `parent` makes it a part of that task (a load's download, parse, build): `taskIds` are
+  the roots (a task whose parent is not listed is one), `parts(id)` a task's parts' ids, `taskTree` every task depth
+  first with its level (a tasks view's rows); each told only when the ids change. `cancel(id)` runs the task's own
+  `abort`, else its nearest ancestor's (a part stops with its task). Why: one source of tasks for the line (the roots,
+  their parts inside) and a view of everything running.
 - **Kept by id**: `taskIds` (the line's, told only when the ids change, not on progress) and `task(id)` (one task's
-  record, a `KeyedState` key). Why: a task's record is replaced on every progress event; a pill made anew restarted its
-  spinner and replaced its Cancel under a press.
+  record, root or part, a `KeyedState` key). Why: a task's record is replaced on every progress event; a pill made anew
+  restarted its spinner and replaced its Cancel under a press.
 - `chips` (`setChips`): what the person works on, each with `activate` and `dismiss`.
 - Guarded: a burst of n posts and n progress events grow about linearly (`_test/status.scaling.test.ts`, heavy lane).
 
@@ -58,7 +63,11 @@ right); the views are standalone.
   or the focus in it holds the time (the timer is the scope's `restartable`: paused with hidden UI, gone with the line).
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate) and whether Cancel shows (hidden by its attribute; the click reads
-  the latest `abort`).
+  the latest `abort`); its parts after its label, muted, each its label and progress (`labels.progress`), one made per
+  id.
+- **`TaskList`**: the running tasks as a list (`taskTree`): a `ViewRow` each, its parts a level in, its label, its
+  progress or "Running" as the description, a Cancel named after it (the model's `cancel`; greyed when neither it nor a
+  task above it can stop); nothing running, `labels.noTasks`. An app places it (History's head).
 - **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, one prop on each (no per-string props); parametrized ones are functions. A

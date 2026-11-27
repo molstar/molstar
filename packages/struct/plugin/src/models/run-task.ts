@@ -27,7 +27,7 @@ export async function runTaskWork<T>(
   let off: (() => void) | undefined;
   try {
     if (signal.aborted) throw aborted();
-    if (typeof what === 'function') return await what({ progress: host.progress, signal });
+    if (typeof what === 'function') return await what({ id: host.id, progress: host.progress, signal });
     const ctx = CreateObservableCtx(
       what,
       (p) => {

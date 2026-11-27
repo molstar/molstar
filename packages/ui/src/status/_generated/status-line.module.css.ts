@@ -19,11 +19,14 @@ export const classes = {
   'detail': 'msui-status-status-line-detail',
   'fill': 'msui-status-status-line-fill',
   'main': 'msui-status-status-line-main',
+  'part': 'msui-status-status-line-part',
+  'parts': 'msui-status-status-line-parts',
   'pill': 'msui-status-status-line-pill',
   'pill-in': 'msui-status-status-line-pill-in',
   'progress': 'msui-status-status-line-progress',
   'spin': 'msui-status-status-line-spin',
   'status': 'msui-status-status-line-status',
+  'taskList': 'msui-status-status-line-taskList',
   'text': 'msui-status-status-line-text',
 } as const;
 
@@ -131,6 +134,26 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 .msui-status-status-line-detail {
   color: var(--msui-status-muted, var(--msui-text-muted));
   margin-inline-start: var(--msui-space-1);
+}
+
+.msui-status-status-line-parts {
+  gap: var(--msui-space-2);
+  min-width: 0;
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  white-space: nowrap;
+  flex: 0 auto;
+  display: flex;
+  overflow: hidden;
+}
+
+.msui-status-status-line-part {
+  flex: none;
+}
+
+.msui-status-status-line-taskList {
+  flex-direction: column;
+  min-width: 0;
+  display: flex;
 }
 
 .msui-status-status-line-action {

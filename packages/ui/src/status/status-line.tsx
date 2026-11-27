@@ -23,8 +23,10 @@ import {
   setText,
   watch,
 } from '../dom/index.js';
+import { Button } from '../components/button/button.js';
 import { LogAll, LogProblems } from '../log/log-model.js';
 import { LogKindIcons } from '../log/log-view.js';
+import { ViewEmpty, ViewRow } from '../shell/view-frame.js';
 import { state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
 import type { StatusAction, StatusKind, StatusModel, StatusTask } from './status-model.js';
@@ -43,6 +45,12 @@ export interface StatusLabels {
   clear: (chip: string) => string;
   /** A chip's ✕: its tooltip. */
   clearTip: string;
+  /** A task's progress as a share done (0..100), and while it is indeterminate. */
+  progress: (percent: number) => string;
+  running: string;
+  /** The tasks view's list: its accessible name, and what it says with nothing running. */
+  tasks: string;
+  noTasks: string;
 }
 
 export const DefaultStatusLabels: StatusLabels = {
@@ -52,6 +60,10 @@ export const DefaultStatusLabels: StatusLabels = {
   cancel: (task) => `Cancel ${task}`,
   clear: (chip) => `Clear ${chip}`,
   clearTip: 'Clear',
+  progress: (p) => `${p} %`,
+  running: 'Running',
+  tasks: 'Running tasks',
+  noTasks: 'Nothing is running.',
 };
 
 export interface StatusLineProps {
@@ -270,15 +282,45 @@ export function StatusPill(props: StatusPillProps) {
  */
 export function TaskPills(props: { status: StatusModel; labels?: Partial<StatusLabels> }) {
   const { status } = props;
-  return <For each={status.taskIds}>{(id) => <TaskPill task={status.task(id)} labels={props.labels} />}</For>;
+  return (
+    <For each={status.taskIds}>
+      {(id) => (
+        <TaskPill task={status.task(id)} parts={status.parts(id)} part={(p) => status.task(p)} labels={props.labels} />
+      )}
+    </For>
+  );
 }
 
 /**
  * One task: made once; one render writes its label, its progress and whether it can be cancelled (its Cancel named
- * after it: `StatusLabels.cancel`).
+ * after it: `StatusLabels.cancel`); its parts (status §2: a load's download, parse) after its label, each its label and
+ * progress, one made per id.
  */
-export function TaskPill(props: { task: ReadonlyState<StatusTask | undefined>; labels?: Partial<StatusLabels> }) {
+export function TaskPill(props: {
+  task: ReadonlyState<StatusTask | undefined>;
+  /** Its parts' ids, and a part's record by id (the model's `parts`, `task`). */
+  parts?: ReadonlyState<readonly string[] | undefined>;
+  part?: (id: string) => ReadonlyState<StatusTask | undefined>;
+  labels?: Partial<StatusLabels>;
+}) {
   const { task } = props;
+  const progressText = props.labels?.progress ?? DefaultStatusLabels.progress;
+  const parts =
+    props.parts && props.part
+      ? (() => {
+          const ids = derive(props.parts, (p) => p ?? NoParts);
+          const part = props.part;
+          return (
+            <Show when={derive(ids, (p) => p.length > 0)}>
+              {() => (
+                <span class={classes.parts}>
+                  <For each={ids}>{(id) => <TaskPart task={part(id)} progress={progressText} />}</For>
+                </span>
+              )}
+            </Show>
+          );
+        })()
+      : null;
   const cancelLabel = props.labels?.cancel ?? DefaultStatusLabels.cancel;
   const label = document.createTextNode('');
   const fill = (<span class={classes.fill} />) as HTMLElement;
@@ -299,6 +341,7 @@ export function TaskPill(props: { task: ReadonlyState<StatusTask | undefined>; l
       <span class={classes.main}>
         <Icon name="loader-circle" class={classes.spin} />
         <span class={classes.text}>{label}</span>
+        {parts}
         {bar}
       </span>
       {cancel}
@@ -320,6 +363,74 @@ export function TaskPill(props: { task: ReadonlyState<StatusTask | undefined>; l
     setAttr(cancel, 'data-tip', name);
   });
   return root;
+}
+
+const NoParts: readonly string[] = [];
+
+/** A task's part in its pill: its label and, when known, its progress; made once, its text following its record. */
+function TaskPart(props: { task: ReadonlyState<StatusTask | undefined>; progress: (percent: number) => string }) {
+  const text = document.createTextNode('');
+  const el = (<span class={classes.part}>{text}</span>) as HTMLElement;
+  watch([props.task], () => {
+    const t = props.task.value;
+    if (!t) return;
+    setText(text, t.progress === undefined ? t.label : `${t.label} ${props.progress(Math.round(t.progress * 100))}`);
+  });
+  return el;
+}
+
+/**
+ * The running tasks as a list (status §2: a view of what runs, beside the status line's pills): every task and its
+ * parts, a level in, each its label, its progress and its Cancel (the model's `cancel`: its own abort, else its task's).
+ * Rows are made once per id. Nothing running: `labels.noTasks`.
+ */
+export function TaskList(props: { status: StatusModel; labels?: Partial<StatusLabels>; class?: string }) {
+  const { status } = props;
+  const l = { ...DefaultStatusLabels, ...props.labels };
+  return (
+    <div class={props.class ? `${classes.taskList} ${props.class}` : classes.taskList}>
+      <Show when={derive(status.taskTree, (t) => t.length === 0)}>{() => <ViewEmpty>{l.noTasks}</ViewEmpty>}</Show>
+      <div role="list" aria-label={l.tasks}>
+        <For each={status.taskTree} by={(r) => `${r.id}|${r.level}`}>
+          {(r) => <TaskRow status={status} id={r.id} level={r.level} labels={l} />}
+        </For>
+      </div>
+    </div>
+  );
+}
+
+function TaskRow(props: { status: StatusModel; id: string; level: number; labels: StatusLabels }) {
+  const { status, id, labels: l } = props;
+  const task = status.task(id);
+  const label = derive(task, (t) => t?.label ?? '');
+  const description = derive(task, (t) =>
+    t?.progress === undefined ? l.running : l.progress(Math.round(t.progress * 100)),
+  );
+  const cancelable = derive(task, (t) => {
+    for (let x = t; x; x = x.parent === undefined ? undefined : status.task(x.parent).value) if (x.abort) return true;
+    return false;
+  });
+  return (
+    <ViewRow
+      role="listitem"
+      level={props.level}
+      icon="loader-circle"
+      label={label}
+      description={description}
+      data-task-row={id}
+      trailing={
+        <Button
+          variant="ghost"
+          size="xs"
+          rowState
+          icon={<Icon name="x" />}
+          title={derive(label, (x) => l.cancel(x))}
+          disabled={derive(cancelable, (c) => !c)}
+          onClick={() => void status.cancel(id)}
+        />
+      }
+    />
+  );
 }
 
 /** What the person works on now (a selection, a focus) as chips (status §2): a click activates one, its ✕ clears it. */

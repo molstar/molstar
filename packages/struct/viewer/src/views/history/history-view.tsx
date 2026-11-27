@@ -11,10 +11,12 @@
 // menu, an agent and the panel do the same and the status line says each result; its header opens the Log, ui's
 // `LogView` over `plugin.models.log` (an entry's action runs its command).
 
+import { derive } from '@molstar/core/reactive';
 import type { IconName } from '@molstar/ui/components/icon/icon';
-import { domView } from '@molstar/ui/dom';
+import { domView, Show } from '@molstar/ui/dom';
 import { DefaultHistoryOriginIcons, DefaultHistoryViewLabels, HistoryView } from '@molstar/ui/history/history-view';
 import { LogView } from '@molstar/ui/log/log-view';
+import { TaskList } from '@molstar/ui/status/status-line';
 import type { StructViewContext } from '../../spec.js';
 import type { StructViewer } from '../../viewer.js';
 
@@ -39,9 +41,13 @@ export function historyActions(viewer: StructViewer) {
   };
 }
 
-/** History's panel: the steps, Start at the top, the list opened at the position. */
+/**
+ * History's panel: the running tasks while any (each with its parts and Cancel: the status line's tasks, reporting's
+ * one Cancel), then the steps, Start at the top, the list opened at the position.
+ */
 export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin } }) => (
   <div data-history-panel="" style={{ display: 'flex', flexDirection: 'column', flex: '1', minHeight: '0' }}>
+    <Show when={derive(viewer.status.taskTree, (t) => t.length > 0)}>{() => <TaskList status={viewer.status} />}</Show>
     <HistoryView
       history={plugin.models.history}
       actions={historyActions(viewer)}

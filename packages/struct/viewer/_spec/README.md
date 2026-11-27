@@ -119,8 +119,9 @@ plugin's to add.
   cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Its
   messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
   cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
-  tasks past `config.reporting.tasks.showAfterMs`, with progress and Cancel (`plugin.models.tasks.cancel`). The busy
-  overlay (F-SHELL-12): the export's tiles, its Cancel the running root task's, following the task list.
+  tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
+  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay (F-SHELL-12): the export's tiles,
+  its Cancel the running root task's, following the task list.
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
@@ -681,6 +682,8 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
 
 `views/history/`: the History foot tab (`core.tab.history`), a chunk (`history-tab.ts`).
 
+- **Running tasks** at History's head while any (ui's `TaskList` over the status's tasks): each task and its parts with
+  progress and Cancel.
 - **History**: `@molstar/ui`'s `HistoryView` over `plugin.models.history` (ui history §4): Start at the top, the steps
   oldest first, the list opened at the position; each step its origin's icon and name (the plugin's origins: the page, a
   file, a link, a script, you), what it changed (the step's `target`) and its time; undone steps muted after the

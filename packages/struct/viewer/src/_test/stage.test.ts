@@ -12,6 +12,7 @@ import { domView, flush } from '@molstar/ui/dom';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
+import { loadHistoryPanels } from '../views/history/history-tab.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
@@ -117,6 +118,49 @@ describe('the stage and its chrome', () => {
     await microtasks();
     expect(plugin.models.tasks.list.value).toHaveLength(0);
     expect(status.tasks.value).toHaveLength(0);
+  });
+
+  it('F-LOG-3: a task with parts: the status line shows its parts and Cancel, History lists them; cancelled at a part, then at the task', async () => {
+    const timers = manualTimers();
+    const m = await mountViewer(plugin, undefined, { timers });
+    close = m.close;
+    const status = m.viewer.status;
+    await loadHistoryPanels();
+    await m.viewer.run('view.open', { view: 'core.tab.history' });
+    await microtasks();
+    await loadHistoryPanels();
+    await microtasks();
+    const waitAbort = (signal: AbortSignal) =>
+      new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
+    for (const at of ['part', 'task'] as const) {
+      let part: Promise<unknown> | undefined;
+      const task = plugin.runTask('Loading 4HHB', (ctx) => {
+        part = plugin.runTask('Parsing', (p) => waitAbort(p.signal), { parent: ctx.id });
+        return waitAbort(ctx.signal);
+      });
+      for (let i = 0; i < 50 && plugin.models.tasks.list.value.length < 2; i++) await Promise.resolve();
+      await microtasks();
+      // not before the wait (config.reporting.tasks.showAfterMs)
+      expect(status.taskIds.value).toEqual([]);
+      timers.runAll();
+      flush();
+      const [root, child] = plugin.models.tasks.list.value;
+      expect(status.taskIds.value).toEqual([root.id]);
+      expect(status.parts(root.id).value).toEqual([child.id]);
+      const pill = m.el.querySelector<HTMLElement>('[data-task]')!;
+      expect(pill.textContent).toContain('Loading 4HHB');
+      expect(pill.textContent).toContain('Parsing');
+      const rows = [...m.el.querySelectorAll<HTMLElement>('[data-history-panel] [data-task-row]')];
+      expect(rows.map((r) => r.getAttribute('data-task-row'))).toEqual([root.id, child.id]);
+      if (at === 'part') rows[1].querySelector<HTMLButtonElement>('button[aria-label="Cancel Parsing"]')!.click();
+      else pill.querySelector<HTMLButtonElement>('button[aria-label="Cancel Loading 4HHB"]')!.click();
+      await expect(task).rejects.toMatchObject({ code: 'struct.task.aborted' });
+      await expect(part).rejects.toMatchObject({ code: 'struct.task.aborted' });
+      await microtasks();
+      expect(plugin.models.tasks.list.value).toEqual([]);
+      expect(status.taskIds.value).toEqual([]);
+      expect(m.el.querySelectorAll('[data-history-panel] [data-task-row]')).toHaveLength(0);
+    }
   });
 
   it('F-SHELL-12: what holds the app (an export) shows on the busy overlay with its progress and Cancel', () => {

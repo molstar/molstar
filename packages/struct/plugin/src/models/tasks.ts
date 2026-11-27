@@ -43,6 +43,8 @@ export interface StructTask {
 
 /** What `plugin.runTask`'s async form is given. */
 export interface TaskContext {
+  /** Its task's id in `models.tasks`: the `parent` of the work it starts as tasks of their own (its parts). */
+  readonly id: string;
   progress(p: { current: number; max: number; label?: string } | 'indeterminate'): void;
   readonly signal: AbortSignal;
 }
@@ -235,6 +237,7 @@ export class StructTasks implements RunTasks {
     });
     if (cancellable) entry.cancel = () => ctl.abort();
     return {
+      id,
       signal,
       progress: (p: TaskProgress) =>
         p === 'indeterminate' ? this.write(entry, p) : this.write(entry, p.current, p.max, p.label),

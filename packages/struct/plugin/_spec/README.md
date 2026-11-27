@@ -793,12 +793,13 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
   command right after its run turns `running` and one lane run at a time does (a queued one never is).
 - **`plugin.runTask`**: listed when asked for, its work in a chunk of its own: a core `Task` (an observed context whose
   abort the signal requests at once, its progress tree's root the task's progress) or a label and an async function
-  given `{ progress, signal }`; `options`: `signal` (the caller's, aborting it too), `cancellable` (true), `parent`
-  (default the lane run it is called in). An abort rejects with `struct.task.aborted`, never logged; a failure is logged
-  (`struct.task.failed`, at error) and rejects with its error.
+  given `{ id, progress, signal }` (`id` its task's: the `parent` of parts it starts as tasks of their own); `options`:
+  `signal` (the caller's, aborting it too), `cancellable` (true), `parent` (default the lane run it is called in). An
+  abort rejects with `struct.task.aborted`, never logged; a failure is logged (`struct.task.failed`, at error) and
+  rejects with its error.
 - **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
-  `started` (the plugin's clock); until `@molstar/ui`'s status tasks have parent and children, the status column shows
-  roots with their children's progress folded in.
+  `started` (the plugin's clock); the status column shows a root with its children as its parts (`@molstar/ui`'s status
+  tasks with `parent`).
 
 ### Codes
 
