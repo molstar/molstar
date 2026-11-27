@@ -871,10 +871,11 @@ action is a command run as the person's (`viewer.run`): its result and failure a
   others fold (with `oneOpen`).
 
 - **A selection of any kind** (plugin › Selection › A selection of any kind): the sections that read atoms (Color, Show
-  as, Make a component, Measure, Move, Superpose; Expand to and Around) are greyed "Select atoms first: 14 volume cells
-  are not atoms" when the selection holds other kinds only, and say what they use when it holds both ("Colors the 1
-  residue …; 14 volume cells: not colored", a muted line atop the section's body); Focus and Clipping (Front away, Slab,
-  Around it) read every part.
+  as, Make a component, Measure's Label, Move, Superpose) are greyed "Select atoms first: 14 volume cells are not atoms"
+  when the selection holds other kinds only, and say what they use when it holds both ("Colors the 1 residue …; 14
+  volume cells: not colored", a muted line atop the section's body); Focus and Clipping (Front away, Slab, Around it)
+  read every part. Expand to and Around read every part (Around: the atoms within N Å of a part's bounding sphere;
+  Expand to: Whole structures makes a part its whole node, the atom levels greyed with why over other kinds only).
 
 ### Bar
 

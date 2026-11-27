@@ -8,7 +8,12 @@
 // undo step) and the named selections as `commit` ones, kept in the session's `selections` level.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Loci } from '@molstar/model/model/loci';
+import { Loci } from '@molstar/model/model/loci';
+import type { Sphere3D } from '@molstar/core/math/geometry';
+import type { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { SortedArray } from '@molstar/core/data/int/sorted-array';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { Unit } from '@molstar/model/model/structure/structure/unit';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { KindAdapter } from '../../selection/kinds.js';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
@@ -433,13 +438,9 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  const needsSelection = () =>
-    model().hasAtoms
-      ? true
-      : model().isEmpty
-        ? ({ message: 'Select something first', code: 'struct.selection.empty' } as const)
-        : // a volume's or a shape's part only: Around and Expand read atoms (plugin › Selection › A selection of any kind)
-          ({ message: 'Select atoms first', code: 'struct.selection.empty' } as const);
+  /** Something of any kind selected: Expand to and Around read every part (plugin › Selection › A selection of any kind). */
+  const needsAny = () =>
+    model().isEmpty ? ({ message: 'Select something first', code: 'struct.selection.empty' } as const) : true;
 
   const around: StructCommand<{ radius?: number; wholeResidues?: boolean }, { count: number }> = {
     id: 'selection.around',
@@ -448,7 +449,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Selection',
     effect: 'view',
     safe: true,
-    when: needsSelection,
+    when: needsAny,
     params: () => ({
       radius: optional(PD.Numeric(ctx.config.selection.aroundRadius, { min: 0, max: 100, step: 0.5 })),
       wholeResidues: optional(PD.Boolean(true)),
@@ -456,9 +457,19 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args) {
       const radius = args.radius ?? ctx.config.selection.aroundRadius;
       const next = new Map<Ref, StructureElement.Loci>();
-      for (const [ref, loci] of model().parts.value) {
-        const out = StructureElement.Loci.extendToRadius(loci, radius);
-        next.set(ref, args.wholeResidues === false ? out : StructureElement.Loci.extendToWholeResidues(out));
+      const whole = (l: StructureElement.Loci) =>
+        args.wholeResidues === false ? l : StructureElement.Loci.extendToWholeResidues(l);
+      for (const [ref, loci] of model().parts.value)
+        next.set(ref, whole(StructureElement.Loci.extendToRadius(loci, radius)));
+      // a node's part: the atoms of every structure in scope within `radius` of its bounding sphere; the part kept
+      const spheres = [...model().nodes.value.values()].flatMap((n) => Loci.getBoundingSphere(n.loci) ?? []);
+      if (spheres.length) {
+        for (const [ref, all] of targets.resolveLoci({ select: { all: true } }).loci) {
+          const near = atomsNear(all.structure, spheres, radius);
+          if (StructureElement.Loci.isEmpty(near)) continue;
+          const had = next.get(ref);
+          next.set(ref, had ? StructureElement.Loci.union(had, whole(near)) : whole(near));
+        }
       }
       const count = model().replace(next);
       return counted(count, true, `Selected within ${radius} Å`);
@@ -467,21 +478,33 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const expand: StructCommand<{ by?: Granularity }, { count: number }> = {
     id: 'selection.expand',
-    needs: ['loaded-structure'],
+    needs: ['loaded'],
     title: 'Expand selection',
     category: 'Selection',
     effect: 'view',
     safe: true,
-    when: needsSelection,
+    when: needsAny,
     params: () => ({ by: granularityParam() }),
+    // a level of atoms over other kinds only: refused with why (a node's whole is Structure's)
+    check: (args) =>
+      model().hasAtoms || (args.by ?? 'residue') === 'structure'
+        ? undefined
+        : {
+            message: `${model().summary.value.others} have no ${args.by ?? 'residue'}s: Structure makes each whole`,
+            code: 'struct.selection.bad-level',
+            field: 'by',
+          },
     async run(args) {
       const by = args.by ?? 'residue';
       const before = model().parts.value;
       const next = new Map<Ref, StructureElement.Loci>();
       for (const [ref, loci] of before) next.set(ref, applyGranularity(loci, by));
-      if (sameParts(before, next))
+      // Structure: a node's part its whole node (a whole volume, shape, list); the other levels are atoms'
+      const nodes = by === 'structure' && model().nodes.value.size ? await wholeNodes(model().nodes.value) : undefined;
+      const sameNodes = !nodes || [...nodes].every(([ref, n]) => model().nodes.value.get(ref)?.words === n.words);
+      if (sameParts(before, next) && sameNodes)
         return { ...Unchanged(`Already whole ${by}s`), data: { count: model().summary.value.count.atoms } };
-      const count = model().replace(next);
+      const count = model().replace(next, nodes);
       return counted(count, true, `Expanded to whole ${by}s`);
     },
   };
@@ -629,6 +652,24 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     applyNamed,
     removeNamed,
   ];
+}
+
+/** The atoms of `structure` within `radius` of any of `spheres` (their surface), by unit. */
+function atomsNear(structure: Structure, spheres: readonly Sphere3D[], radius: number): StructureElement.Loci {
+  const byUnit = new Map<Unit, Set<number>>();
+  for (const s of spheres) {
+    const r = structure.lookup3d.find(s.center[0], s.center[1], s.center[2], s.radius + radius);
+    for (let i = 0; i < r.count; i++) {
+      let set = byUnit.get(r.units[i]);
+      if (!set) byUnit.set(r.units[i], (set = new Set()));
+      set.add(r.indices[i]);
+    }
+  }
+  const elements = [...byUnit].map(([unit, set]) => ({
+    unit,
+    indices: SortedArray.ofUnsortedArray([...set]) as unknown as OrderedSet<StructureElement.UnitIndex>,
+  }));
+  return StructureElement.Loci(structure, elements);
 }
 
 function sameParts(a: ReadonlyMap<Ref, StructureElement.Loci>, b: ReadonlyMap<Ref, StructureElement.Loci>) {

@@ -233,7 +233,8 @@ export class SelectionPanelModel {
     const noAtoms = derive(selection.summary, (s) =>
       s.empty ? Empty : s.atoms ? undefined : `Select atoms first: ${s.others} are not atoms`,
     );
-    this.needsSelection = noAtoms;
+    // Expand to and Around read every part: greyed only with nothing selected
+    this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
     this.#superposeReference = options.superposeReference;
     const has = (id: string) => plugin.commands.get(id) !== undefined;
     const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
@@ -413,9 +414,14 @@ export class SelectionPanelModel {
    * Around open their choices. Select all and Invert run with nothing selected; the others are greyed with the reason.
    */
   actions(): ContextMenuItem[] {
-    // Expand to and Around read atoms
-    const why = this.needsSelection.value;
-    const off = why ? { disabled: why } : {};
+    // Expand to and Around read every part (plugin › Selection › A selection of any kind); Expand's levels but
+    // Structure are atoms': over other kinds only they say why
+    const summary = this.#host.plugin.models.selection.summary.value;
+    const off = summary.empty ? { disabled: Empty } : {};
+    const atomsOnly = (by: Granularity) =>
+      by !== 'structure' && !summary.empty && !summary.atoms
+        ? { disabled: `${summary.others} have no ${by}s: Whole structures makes each whole` }
+        : {};
     const run =
       (id: string, args: object = {}) =>
       () =>
@@ -438,6 +444,7 @@ export class SelectionPanelModel {
         ).map(([by, words]) => ({
           id: by,
           label: `Whole ${words}`,
+          ...atomsOnly(by),
           run: run('selection.expand', { by }),
         })),
         run() {},

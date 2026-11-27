@@ -91,7 +91,8 @@ describe('the sections filter what they read', () => {
     expect(model.reason.color.value).toBe(why);
     expect(model.reason['show-as'].value).toBe(why);
     expect(model.reason.component.value).toBe(why);
-    expect(model.needsSelection.value).toBe(why);
+    // Expand to and Around read every part (their levels say why)
+    expect(model.needsSelection.value).toBeUndefined();
     expect(model.reason.focus.value).toBeUndefined();
     expect(model.reason.clipping.value).toBeUndefined();
     expect(model.clipping.kinds.value.every((k) => !k.disabled)).toBe(true);

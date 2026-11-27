@@ -11,6 +11,9 @@
 // box shape, a list of 12 picks (named apart from the particle suites the routine runs exclude).
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Loci } from '@molstar/model/model/loci';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { ButtonsType } from '@molstar/core/util/input/input-observer';
 import type { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
 import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
@@ -275,11 +278,33 @@ describe('several kinds at once; what reads them', () => {
     const refused = await p.commands.run('representation.color', { target: 'selection', color: 0xf28e2b });
     expect(refused).toMatchObject({ ok: false });
     expect(refused.message).toBe('Select atoms first: 1 volume cell are not atoms');
-    const around = await p.commands.run('selection.around', {});
-    expect(around).toMatchObject({ ok: false, message: 'Select atoms first' });
+
     // a named selection is atoms: Save as… says so
     const saved = await p.commands.run('selection.save-named', { name: 'cells' });
     expect(saved).toMatchObject({ ok: false, message: 'Select atoms first: 1 volume cell are not atoms' });
+  });
+
+  it('Around from cells only: the atoms within N Å of the cells’ sphere, the cells kept; Expand to Structure makes the volume whole, its other levels refused with why', async () => {
+    const structure = await load1cbs();
+    const { node } = await loadMap();
+    await run('selection.set', { part: { node, cells: [[0, 728]] } });
+    const sphere = Loci.getBoundingSphere(p.models.selection.nodes.value.get(node)!.loci)!;
+    const atoms = await run<{ count: number }>('selection.around', { radius: 8, wholeResidues: false });
+    expect(atoms.count).toBeGreaterThan(0);
+    expect(summary().kinds).toEqual(['structure', 'volume']);
+    // every atom within the sphere grown by the radius
+    const loci = p.models.selection.lociOf(structure)!;
+    const pos = Vec3();
+    StructureElement.Loci.forEachLocation(loci, (l) => {
+      StructureElement.Location.position(pos, l);
+      expect(Vec3.distance(pos, sphere.center)).toBeLessThanOrEqual(sphere.radius + 8 + 1e-3);
+    });
+    await run('selection.set', { part: { node, cells: [[0, 3]] } });
+    const refused = await p.commands.run('selection.expand', { by: 'residue' });
+    expect(refused).toMatchObject({ ok: false, field: 'by', detail: { code: 'struct.selection.bad-level' } });
+    expect(refused.message).toBe('4 volume cells have no residues: Structure makes each whole');
+    await run('selection.expand', { by: 'structure' });
+    expect(summary().label).toBe('1 volume');
   });
 
   it('Invert and Select all over atoms and cells: one history entry each; Restore brings the selection before back', async () => {

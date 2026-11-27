@@ -88,4 +88,30 @@ describe('the app: a selection of volume cells', () => {
     expect(b.getAttribute('aria-label')).toMatch(/^Color the 1 residue .*; 1 volume cell are left as they are$/);
     expect(section('color').querySelector('[data-uses]')?.textContent).toMatch(/1 volume cell: not colored/);
   });
+
+  it('cells only: Expand to and Around work from them; Expand’s atom levels greyed with why', async () => {
+    await app.plugin.api.selection.set({ part: { node: map, cells: [[0, 728]] } });
+    await openPanel();
+    const actions = el.querySelector<HTMLElement>('[aria-label="Selection actions"]')!;
+    const button = (text: string) =>
+      [...actions.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text)!;
+    const rows = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')];
+    expect(button('Expand to').getAttribute('aria-disabled')).not.toBe('true');
+    button('Expand to').click();
+    await settle();
+    const residues = rows().find((r) => r.textContent?.trim() === 'Whole residues')!;
+    expect(residues.getAttribute('aria-disabled')).toBe('true');
+    expect(residues.dataset.tip ?? residues.getAttribute('aria-description') ?? residues.title).toContain(
+      'have no residues',
+    );
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    button('Around').click();
+    await settle();
+    rows()
+      .find((r) => r.textContent?.trim() === 'Within 8 Å')!
+      .click();
+    await settle();
+    expect(app.plugin.models.selection.summary.value.kinds).toEqual(['structure', 'volume']);
+  });
 });
