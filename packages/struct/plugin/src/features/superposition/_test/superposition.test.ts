@@ -83,6 +83,34 @@ describe('superposition (F-SUP-1, F-SUP-2)', () => {
     expect(atoms.data!.results[0].rmsd).toBeLessThan(0.05);
   });
 
+  it('atoms given per structure pair in the order given (the picks), not in the order of the structure', async () => {
+    const CAs = ['A:10.CA', 'A:12.CA', 'A:14.CA', 'A:16.CA'];
+    const same = await p.run<SuperposeResult>('superposition.by-atoms', {
+      reference: b.structure,
+      atoms: { [a.structure]: CAs, [b.structure]: CAs },
+    });
+    expect(same.data).toMatchObject({ method: 'atoms', reference: b.structure, results: [{ structure: a.structure }] });
+    expect(same.data!.results[0].paired).toBe(4);
+    expect(same.data!.results[0].rmsd).toBeLessThan(0.05);
+    await p.run('superposition.remove');
+    // the same atoms paired in another order are another pairing: a worse fit
+    const swapped = await p.run<SuperposeResult>('superposition.by-atoms', {
+      reference: b.structure,
+      atoms: { [a.structure]: CAs, [b.structure]: [...CAs].reverse() },
+    });
+    expect(swapped.data!.results[0].rmsd).toBeGreaterThan(1);
+    // a count that differs is refused (the view says it first)
+    await expect(
+      p.run('superposition.by-atoms', { atoms: { [a.structure]: CAs, [b.structure]: CAs.slice(0, 3) } }),
+    ).rejects.toMatchObject({ code: 'struct.superposition.unusable' });
+    await expect(p.run('superposition.by-atoms', { atoms: { [a.structure]: CAs } })).rejects.toMatchObject({
+      code: 'struct.superposition.too-few',
+    });
+    await expect(p.run('superposition.by-atoms', { atoms: { [a.structure]: CAs, nope: CAs } })).rejects.toMatchObject({
+      code: 'struct.scene.not-found',
+    });
+  });
+
   it('ligands: one ligand residue in each structure, matched by atom names', async () => {
     const r = await p.run<SuperposeResult>('superposition.by-ligands', {
       reference: b.structure,

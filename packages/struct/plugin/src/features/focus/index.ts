@@ -79,6 +79,11 @@ export class StructFocusModel {
     if (s) this.#current.set({ ...s, version });
   }
 
+  /** Recent foci forgotten (a cleared session). */
+  forget() {
+    if (this.#history.value.length) this.#history.set([]);
+  }
+
   clear(lost?: Target): boolean {
     this.lost = lost ? { target: lost } : undefined;
     if (!this.#current.value) return false;
@@ -356,6 +361,17 @@ export const Focus: StructFeature = {
       focusFollowsStructures(ctx.engineData, focusStillThere(ctx)),
       currentFollowsSelection(ctx.models.scene, { focused: focus.structure }),
     ];
+    // a cleared session forgets the recent foci: one written as an expression has no structure ref and would match atoms
+    // of the next session's structures. Neither undone nor saved: the level only resets
+    offs.push(
+      ctx.checkpoint.add({
+        id: 'focus-history',
+        revision: () => 0,
+        checkpoint: () => null,
+        restore: () => {},
+        reset: () => focus.forget(),
+      }),
+    );
     const surroundings = followSurroundings(ctx);
     // the drawing undone first, awaited: the engine is still there (plugin › Lifecycle)
     return async () => {

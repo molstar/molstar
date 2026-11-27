@@ -652,6 +652,12 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.api.superposition.byTmAlign({ traceOnly: 'yes' });
   // @ts-expect-error: by atoms takes one target, not a list
   await plugin.api.superposition.byAtoms({ target: ['A:1', 'A:2'] });
+  await plugin.api.superposition.byAtoms({
+    reference: 'a',
+    atoms: { a: ['A:1.CA', 'A:2.CA'], b: ['A:5.CA', 'A:6.CA'] },
+  });
+  // @ts-expect-error: `atoms` are each structure's list of targets, not one target
+  await plugin.api.superposition.byAtoms({ atoms: { a: 'A:1.CA' } });
   const listed = await plugin.api.superposition.list();
   if (listed.ok) void listed.value?.[0].rmsd;
   // the state tree (plugin › Tools › State tree)

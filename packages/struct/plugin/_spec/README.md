@@ -1488,6 +1488,10 @@ story step keeps the camera and a component instead).
 - `add`: the target joined to what is focused (a union of the two), when it is in the focused structure (v5's
   shift-click); in another structure it is focused alone. Why: the engine's focus is one loci, one structure.
 - The focused structure is the current rule's `focused` (plugin › Scene › Current structures).
+- The history of foci (`focus.history`, `focus.again`) is forgotten by `session.clear` (a checkpoint level that only
+  resets: `CheckpointLevel.reset`), kept when a structure is removed (its undo reads them again). Why: a target written
+  as an expression has no structure ref, so one kept from the old session matched atoms of the next one's structures and
+  showed under Recent.
 - **History**: recent foci newest first, deduplicated, bounded (`config.focus.history.limit`, 10);
   `focus.again { index }`, `focus.history`.
 - **On a structure change** (EC-276): gone or switched, the focus clears (the model's), its history entry kept; a switch
@@ -1747,9 +1751,11 @@ transform per structure in one step, tagged with what it was superposed onto, ho
 undo, sessions). The positions are the structures as loaded, so the result is the reference's own transform composed
 with it, and the same inputs give the same transform: "already so", `changed: false`. What a structure contributes is
 its `targets` entry, else its selection, else its first polymer chain; why it cannot is `struct.superposition.unusable`
-(no polymer, not one chain, fewer than `config.superposition.minAtoms`, no mapping, unequal counts). `by-database`
-leaves out the structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the structures still
-where a superposition put them; `.remove` puts one (or every) structure back and drops the record.
+(no polymer, not one chain, fewer than `config.superposition.minAtoms`, no mapping, unequal counts). `by-atoms` takes
+`atoms`, each structure's targets in the order given (the picks: v5's one-atom history entries, paired in that order,
+never merged), else `target` in every structure it selects in; the first of `atoms` leads unless `reference` names one.
+`by-database` leaves out the structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the
+structures still where a superposition put them; `.remove` puts one (or every) structure back and drops the record.
 
 ### State tree
 

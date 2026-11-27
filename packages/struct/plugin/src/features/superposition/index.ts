@@ -88,8 +88,14 @@ declare module '../../commands/table.js' {
     'superposition.by-tm-align': Cmd<Chains, SuperposeResult>;
     'superposition.by-database': Cmd<Selection & { traceOnly?: boolean }, SuperposeResult>;
     'superposition.by-ligands': Cmd<Selection & { targets?: Readonly<Record<Ref, TargetInput>> }, SuperposeResult>;
-    /** The same number of atoms of `target` (default the selection) in each structure, paired in order. */
-    'superposition.by-atoms': Cmd<{ reference?: Ref; target?: TargetInput }, SuperposeResult>;
+    /**
+     * The same number of atoms in each structure, paired in order: `atoms` (each structure's atoms in the order given:
+     * the picks), else `target` (default the selection) in each structure it selects in.
+     */
+    'superposition.by-atoms': Cmd<
+      { reference?: Ref; target?: TargetInput; atoms?: Readonly<Record<Ref, readonly TargetInput[]>> },
+      SuperposeResult
+    >;
     /** `structure`: that one back where it was loaded; none: every superposed one (Clear all). */
     'superposition.remove': Cmd<{ structure?: Ref }>;
     'superposition.list': Cmd<
@@ -447,24 +453,63 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
     },
   };
 
-  const byAtoms: StructCommand<{ reference?: Ref; target?: TargetInput }, SuperposeResult> = {
+  /** A structure's atoms in the order its targets name them (the elements of each, never merged: they pair in order). */
+  const orderedAtoms = (ref: Ref, inputs: readonly TargetInput[]) => {
+    if (ctx.models.scene.get(ref)?.kind !== 'structure')
+      throw codedError('struct.scene.not-found', `No structure '${ref}'`);
+    const elements: StructureElement.Loci['elements'][number][] = [];
+    let structure: Structure | undefined;
+    for (const input of inputs) {
+      const l = targets.resolveLoci(input).loci.get(ref);
+      if (!l || StructureElement.Loci.isEmpty(l)) throw unusable('by atoms', ref, 'one of its atoms selects nothing');
+      structure ??= l.structure;
+      elements.push(...l.elements);
+    }
+    return structure ? StructureElement.Loci(structure, elements) : undefined;
+  };
+
+  const byAtoms: StructCommand<
+    { reference?: Ref; target?: TargetInput; atoms?: Readonly<Record<Ref, readonly TargetInput[]>> },
+    SuperposeResult
+  > = {
     ...common('atoms', 'Superpose by atoms'),
     id: 'superposition.by-atoms',
     needs: ['loaded-structure'],
-    params: () => ({ reference: optional(PD.Text('')), target: optional(PD.Value<TargetInput>('selection')) }),
+    params: () => ({
+      reference: optional(PD.Text('')),
+      target: optional(PD.Value<TargetInput>('selection')),
+      atoms: optional(PD.Value<Readonly<Record<Ref, readonly TargetInput[]>>>({})),
+    }),
     check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
     async run(args) {
-      const r = targets.resolveLoci(args.target ?? 'selection');
-      if (isEmptyResolution(r))
-        throw codedError('struct.superposition.too-few', 'Select the same atoms in two or more structures');
-      let refs = loaded().filter((s) => {
-        const l = r.loci.get(s);
-        return !!l && !StructureElement.Loci.isEmpty(l);
-      });
-      if (args.reference) refs = [args.reference, ...refs.filter((s) => s !== args.reference)];
-      if (refs.length < 2)
-        throw codedError('struct.superposition.too-few', 'Select the same atoms in two or more structures');
-      const locis = refs.map((s) => r.loci.get(s)!);
+      const given = args.atoms ? Object.entries(args.atoms).filter(([, list]) => list.length > 0) : [];
+      let refs: Ref[];
+      let locis: StructureElement.Loci[];
+      if (given.length) {
+        // the picks: each structure's atoms in the order given (v5's history entries of one atom each)
+        refs = given.map(([ref]) => ref);
+        locis = given.map(([ref, list]) => orderedAtoms(ref, list)!);
+        if (args.reference) {
+          const at = refs.indexOf(args.reference);
+          if (at < 0) throw unusable('by atoms', args.reference, 'it has no atoms given');
+          refs.unshift(...refs.splice(at, 1));
+          locis.unshift(...locis.splice(at, 1));
+        }
+        if (refs.length < 2)
+          throw codedError('struct.superposition.too-few', 'Give the same number of atoms in two or more structures');
+      } else {
+        const r = targets.resolveLoci(args.target ?? 'selection');
+        if (isEmptyResolution(r))
+          throw codedError('struct.superposition.too-few', 'Select the same atoms in two or more structures');
+        refs = loaded().filter((s) => {
+          const l = r.loci.get(s);
+          return !!l && !StructureElement.Loci.isEmpty(l);
+        });
+        if (args.reference) refs = [args.reference, ...refs.filter((s) => s !== args.reference)];
+        if (refs.length < 2)
+          throw codedError('struct.superposition.too-few', 'Select the same atoms in two or more structures');
+        locis = refs.map((s) => r.loci.get(s)!);
+      }
       const counts = locis.map((l) => StructureElement.Loci.size(l));
       if (counts.some((n) => n !== counts[0])) {
         throw codedError(
