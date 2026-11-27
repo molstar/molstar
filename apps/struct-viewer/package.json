@@ -45,8 +45,13 @@
     "entry": "src/index.ts",
     "format": "esm",
     "filename": "index.js",
+    "single": {
+      "entry": "src/single.ts",
+      "filename": "struct-viewer.js"
+    },
     "budgets": {
-      "index.js": 4860000
+      "index.js": 4860000,
+      "struct-viewer.js": 8110000
     }
   }
 }

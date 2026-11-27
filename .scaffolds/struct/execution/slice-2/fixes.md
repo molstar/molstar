@@ -15,11 +15,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 
 
-- **A single-file viewer** (the author, 2026-11-26: "will we be able to create a static bundle too? so some people
-  could open just a single js file"). The build has it (`config.single`, Prism's `app.md` §2); Struct*'s app doesn't
-  set it. Kind: missing feature. Owner: SINGLE (after the quality pass). Done when: `struct-viewer.js`, every lazy part
-  inlined, built with the app, checked in Chrome by a smoke page opening it from a file with no other script request.
-
 
 
 
@@ -61,6 +56,13 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
 
 ## Fixed
+
+SINGLE (`struct/single`):
+
+- ✓ **A single-file viewer** (the author, 2026-11-26: "will we be able to create a static bundle too? so some people
+  could open just a single js file"). The build has it (`config.single`, Prism's `app.md` §2); Struct*'s app doesn't
+  set it. Kind: missing feature. Owner: SINGLE (after the quality pass). Done when: `struct-viewer.js`, every lazy part
+  inlined, built with the app, checked in Chrome by a smoke page opening it from a file with no other script request.
 
 LOOKS-2 (`8f164ff48`):
 

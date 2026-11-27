@@ -31,7 +31,7 @@
 - [x] **LOOKS-2** (`briefs/looks-2.md`, LOOKS' agent after SETTINGS; the author's batch) element-symbol carbon colors, the preview at scale, quick rows first, theme ↔ background
 - [x] **SELECTION-2** (`briefs/selection-2.md`, SELECTION's agent, between CLIPPING and MOVE; the author's look, 2026-11-26) the summary's "…" unloaded; Measure as Prism's (a click adds), measurements editable
 - [x] **MOVE** (`briefs/move.md`, strong; the author's word, 2026-11-26) Prism's move and v5's transform: handles, section, Reset
-- [ ] **SINGLE** (fast; the author's question, 2026-11-26) a single-file `struct-viewer.js` with every lazy part inlined, built with the app, a Chrome smoke check
+- [x] **SINGLE** (fast; the author's question, 2026-11-26) a single-file `struct-viewer.js` with every lazy part inlined, built with the app, a Chrome smoke check
 - [x] **LOOKS**
 - [ ] **HIST-LOG**
 - [x] **SETTINGS** (`briefs/settings.md`, LOOKS' agent) — with a Behaviors section listing every optional behavior with its toggle and params through the plugin's generic behavior commands, the focus surroundings first (the author, 2026-11-26: "add the focus behavior toggle to the settings panel too"); the canvas settings searchable, no heading over a one-item section (the author's batch, 2026-11-26: "the canvas settings sucks")
