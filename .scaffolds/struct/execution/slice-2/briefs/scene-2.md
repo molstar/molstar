@@ -41,7 +41,12 @@ Scene and Focus and measurements; the plugin's `focus.*`, the focus surroundings
    inspect? and adjust padding accordingly?"): a divider between them (the shell's pattern, as panels' sections),
    the inspector's header on the panel's inset with room above it; a resizable split if the shell has one. Proof:
    jsdom tests; the layout check.
-6. **Specs**: the viewer's `_spec` › Scene; views.md. Proof: the sections.
+6. **The surroundings' default** (SETTINGS' finding, 2026-11-27): the focus surroundings behavior's default
+   `nciParams.type.name: 'interactions'` fails its own params check, because that option exists only once the
+   Interactions behavior registers its representation. Make the default valid whatever is registered: derive it,
+   fall back, or register in order. Proof: a test where `behavior.params` validates the defaults with and without
+   Interactions.
+7. **Specs**: the viewer's `_spec` › Scene; views.md. Proof: the sections.
 
 **How**: headless first; commands for every action; lazy rows as Entities are; the layout rules; nothing new in the
 minimal spec; code and specs cite spec sections, never `.scaffolds` design files.
