@@ -47,7 +47,7 @@
 - [x] **TOOLBAR** (`briefs/toolbar.md`, `8bc9f017d`; the author, 2026-11-27) Clear focus on the toolbar while focused; Esc clears the focus and the selection; Expand on the toolbar; a telling icon for More
 - [x] **LOOKS-3** (`briefs/looks-3.md`, `7f632c11a`; the author, 2026-11-27) preset previews at the applied quality; the tooltip off the preview
 - [ ] **HIST-LOG-2** (the author's look, 2026-11-27) the Log with History in one panel, its filters a few icons and a popover
-- [ ] **FORMS-2** (the author's look, 2026-11-27) a rule for segmented controls applied in every view; Settings' row hover (an unregistered icon)
+- [x] **FORMS-2** (`briefs/forms-2.md`, `642c5bd67`; the author's look, 2026-11-27) a rule for segmented controls applied in every view; Settings' row hover (an unregistered icon)
 - [x] **LEGENDS** (`briefs/legends.md`, `1c35e33da`; the author's look, 2026-11-27) legends out of the quick section, in the params form; Show legend in Scene's row menu; no empty legend
 - [x] **SEQ-BAND** (`briefs/seq-band.md`, a fresh agent) the band, the Sequence node's inspector, trajectory frames
 - [x] **VOLUME** (`briefs/volume.md`, a fresh agent; `f3966d5c5`) volumes and their representations in Scene, the inspectors, Density's streaming form
