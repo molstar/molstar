@@ -679,8 +679,9 @@ first load in flight started, so an edit or an undo before it never counts, and 
 
 ## Markdown
 
-`markdown.ts`: `createMarkdownHost(plugin, { inert? })`, the host every description is shown with (the Story card, the
-editor's preview; a custom UI's). Each link read by the plugin's `readLink` against its commands and
+`markdown.ts` (`@molstar/struct-viewer/markdown`, a subpath: only lazy views use it, so the start carries none):
+`createMarkdownHost(plugin, { inert? })`, the host every description is shown with (the Story card, the editor's
+preview; a custom UI's). Each link read by the plugin's `readLink` against its commands and
 `config.security.linkCommands` (plugin › Markdown):
 
 - **A command link** runs its events' commands in order as `link` (`enter`, `leave`, `click`; a failure stops the rest);

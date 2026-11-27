@@ -20,7 +20,6 @@ export {
   storyPlayback,
 } from './playback.js';
 export { domCanvasHost } from './dom-canvas-host.js';
-export { createMarkdownHost, DefaultMaxImageHeight, type MarkdownHostOptions } from './markdown.js';
 export { domMediaPort, domPorts, frameClock } from './ports.js';
 export {
   type CardPart,
