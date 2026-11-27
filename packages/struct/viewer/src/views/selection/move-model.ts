@@ -14,7 +14,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import { type Ref, type StructPlugin, type StructResult, sceneDisplayLabels } from '@molstar/struct-plugin';
 import type { MoveInfo, MoveKind, MovePlacement } from '@molstar/struct-plugin/default';
 import { latestWins } from './clipping-model.js';
 
@@ -60,6 +60,8 @@ export class MoveSectionModel {
   readonly byHand: ReadonlyState<boolean>;
   /** The pose of the model shown: each change one `move.set`. */
   readonly pose: ParamsFormModel<typeof PoseParams>;
+  /** The labels as Scene shows them: same names told apart (`sceneDisplayLabels`). */
+  readonly labels: ReadonlyState<ReadonlyMap<Ref, string>>;
   /** Why nothing can be moved, or none. */
   readonly empty: ReadonlyState<string | undefined>;
 
@@ -73,6 +75,7 @@ export class MoveSectionModel {
       const of = (ref: Ref | undefined) => (ref ? models.find((m) => m.ref === ref) : undefined);
       return of(picked) ?? of(handles) ?? sel.map(of).find((m) => m) ?? models[0];
     });
+    this.labels = derive(plugin.models.scene.roots, (roots) => sceneDisplayLabels(roots));
     this.byHand = derive([active, this.shown], (a, s) => !!s && a === s.ref);
     this.empty = derive(this.models, (m) =>
       m.length

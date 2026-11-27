@@ -81,6 +81,15 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     expect(m.pose.values.value.angle).toBe(0);
   });
 
+  it('the copies are told apart as Scene tells them (sceneDisplayLabels), not both by the plain label', () => {
+    const [a, b] = move.models.value;
+    expect(a.label).toBe(b.label);
+    const la = move.labels.value.get(a.ref);
+    const lb = move.labels.value.get(b.ref);
+    expect(la).toBeTruthy();
+    expect(la).not.toBe(lb);
+  });
+
   it('an axis typed while the turn is 0 stays; the turn then goes about it', async () => {
     const m = move;
     const ref = m.shown.value!.ref;

@@ -58,7 +58,7 @@ export function MoveBody(props: { model: MoveSectionModel }) {
                     data-move-model={ref}
                     aria-selected={derive(selected, (s) => String(s))}
                     icon={MoveKindIcons[m.value?.kind ?? 'structure']}
-                    label={derive(m, (x) => x?.label ?? '')}
+                    label={derive([m, model.labels], (x, l) => (x ? (l.get(x.ref) ?? x.label) : ''))}
                     description={derive(m, (x) => x?.kind ?? '')}
                     onClick={() => void model.pick(ref)}
                     onKeyDown={(e: KeyboardEvent) => {
@@ -78,7 +78,7 @@ export function MoveBody(props: { model: MoveSectionModel }) {
           <>
             <ViewRow
               plain
-              label={derive(model.shown, (s) => s?.label ?? '')}
+              label={derive([model.shown, model.labels], (s, l) => (s ? (l.get(s.ref) ?? s.label) : ''))}
               description={derive(model.byHand, (b) => (b ? 'its handles on the canvas' : 'where it is'))}
               trailing={
                 <Button
