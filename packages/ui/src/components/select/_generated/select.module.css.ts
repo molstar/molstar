@@ -121,6 +121,16 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   &[aria-selected="true"] {
     color: var(--msui-accent-strong);
   }
+
+  &[aria-disabled="true"] {
+    color: var(--msui-text-subtle);
+    cursor: default;
+
+    &:hover {
+      color: var(--msui-text-subtle);
+      background: none;
+    }
+  }
 }
 
 .msui-select-optionLabel {
