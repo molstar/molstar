@@ -99,3 +99,5 @@
   takes it); v5's play on load and the state server's list, fetch and remove (no plugin commands); a transition editor
   in the UI (`snapshot.set-transition` is in the command menu only); a ref that resolves to nothing not yet marked inert
   (EC-362).
+- **Sequence's gaps** (SEQ-BAND, slice-2): one Sequence node for an ensemble group (EC-349, the spec defers it); v5's
+  Everything mode (ligands and water in the band).
