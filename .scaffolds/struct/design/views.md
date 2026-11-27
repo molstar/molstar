@@ -845,7 +845,7 @@ followed structure's sequence in Tracks or Text, linked to hover, selection and 
 Sequence node in Scene and its inspector; the toolbar's Sequence item opens the command menu at its group. The band is only the sequences, on the canvas's background and ink (no card, wells or frame of its own): the
 complex as a SeqViewSpec lays it out (every chain the inspector's Chains shows on one row, one block a chain, named by
 its chain id), Prism's tracks (the ruler with residue numbers on top, the residues as boxes, the secondary structure;
-named Ruler, Residues, Secondary structure), the ruler's rail its range brush, the legend a row under the tracks, no
+named Ruler, Residues, Secondary structure in the inspector, no label column), the ruler's rail its range brush, the legend a row under the tracks, no
 head and no controls of its own (the author, 2026-11-27: Prism's band, in a section of its own); a floating stage pane
 opens below it, over its divider; what it shows (style, letters, chains, tracks) is set in the Sequence node's
 inspector, so the canvas stays clean (the author: "perhaps should have the sequence section in scene instead for these

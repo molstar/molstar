@@ -636,12 +636,12 @@ code: `@molstar/struct-plugin/testing-picks`).
   (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), 96 px when shown. Only
   the sequences: the complex as the plugin describes it (plugin › Sequence, Band: one row, a block a chain named by its
   chain id, the ruler with residue numbers on top, then the residues, a box each with its letter where it fits, then the
-  secondary structure; the tracks named Ruler, Residues, Secondary structure in the label column), no head and no
-  controls of its own; what it shows is set in the Sequence node's inspector. Hover, selection (SELECT-3's toggle and
-  Shift range) and focus are linked by the plugin's adapter. Its code is a chunk (`band-view.ts`) loaded at its first
-  show: nothing of Seq\* in the viewer's start. Why no controls: the canvas stays clean (the author: the sequence's
-  settings belong in Scene). Why Prism's tracks: the band Prism drew is the agreed one (the author), kept in a section
-  of its own above the canvas rather than over it.
+  secondary structure; no label column, as Prism's: the tracks are named Ruler, Residues and Secondary structure in the
+  inspector), no head and no controls of its own; what it shows is set in the Sequence node's inspector. Hover,
+  selection (SELECT-3's toggle and Shift range) and focus are linked by the plugin's adapter. Its code is a chunk
+  (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's start. Why no controls: the canvas stays
+  clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band Prism drew is the agreed one
+  (the author), kept in a section of its own above the canvas rather than over it.
 - **Ink** (`inkProperties`): drawn on the canvas, not on a card: the band's element carries the canvas's color
   (`StageModel.ink`) as Seq\*'s `--msui-bg` and `--seq-track` (the view's background and the tracks' wells), its theme
   as `data-msui-theme` (the text, accent and residue colors of that theme); Seq\* reads its token table from them at the

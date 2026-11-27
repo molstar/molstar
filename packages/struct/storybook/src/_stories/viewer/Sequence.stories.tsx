@@ -139,7 +139,7 @@ function sequenceStory(options: SequenceOptions, notes: readonly string[]): Stor
 
 const common = [
   "check: the band is a pane above the canvas (the split stage: a hairline between, its edge drags its height), only the sequences on the canvas's ink: the canvas's color under the tracks, no card, wells or frame of its own, no head, no buttons; the canvas below it keeps the whole structure. Dark canvas: the band dark too.",
-  'check: the ruler on top with residue numbers, the residues (a box each, its letter once zoomed in), the secondary structure under them (helices, strands, turns); the tracks named Ruler, Residues, Secondary structure, never "letters".',
+  'check: the ruler on top with residue numbers, the residues (a box each, its letter once zoomed in), the secondary structure under them (helices, strands, turns); no label column (the tracks are named Ruler, Residues, Secondary structure in the inspector, never "letters"); the data starts at the band\'s edge.',
   "check: the brush: a drag along the ruler's rail (its foot) zooms to that range; the window's grips zoom, its body pans; a double-click on the rail fits the whole again.",
   "check: a pane popped out (View options › a plot, or Pop out) opens inside the canvas below the band; the band's divider never draws over it.",
   'check: the pointer over a letter lights its residue on the canvas and says it in the hover label; a residue hovered on the canvas lights its letter; a click selects it (Shift extends), a drag a range.',

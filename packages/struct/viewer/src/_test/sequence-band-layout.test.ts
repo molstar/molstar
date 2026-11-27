@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Node } from '@molstar/core/repr/tree';
 import type { SeqViewer } from '@molstar/seqx-viewer/headless';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -48,7 +49,10 @@ describe('the band laid out', () => {
     expect(sections).toHaveLength(1);
     const s = section();
     expect(s.section.blocks.map((b) => b.label)).toEqual(['A', 'B', 'C', 'D', 'E']);
-    expect(s.tracks.map((t) => t.labelText)).toEqual(['Ruler', 'Residues', 'Secondary structure']);
+    // named as the inspector names them, with no label column in the band (Prism's): the data from the band's edge
+    expect(s.tracks.map((t) => t.track.label)).toEqual(['Ruler', 'Residues', 'Secondary structure']);
+    expect(s.tracks.map((t) => t.labelText)).toEqual(['', '', '']);
+    expect(s.tracks[1].box.x).toBeLessThan(24);
     // the ruler above the rows it numbers
     const [ruler, residues, ss] = s.tracks;
     expect(ruler.box.y).toBeLessThan(residues.box.y);
@@ -60,6 +64,39 @@ describe('the band laid out', () => {
   it('the ink: the canvas color under the view and its wells, so no card of its own', () => {
     expect(inkProperties(inkForColor('#000000'))).toEqual({ '--msui-bg': '#000000', '--seq-track': '#000000' });
     expect(inkProperties(inkForColor('white'))).toEqual({ '--msui-bg': 'white', '--seq-track': 'white' });
+  });
+});
+
+describe('the band drawn', () => {
+  it('the ruler numbers each block by its residues; the secondary structure an item an element', async () => {
+    const { svg } = await viewer.renderSvg({ dpr: 1 });
+    const texts = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+    // the protein chains (C, D, E: residues 94 to 312, label_seq_id from 1) each numbered from their start
+    for (const n of ['50', '100', '150', '200']) expect(texts.filter((t) => t === n).length).toBe(3);
+    // the chains' names over their blocks; no track's name (no label column)
+    for (const n of ['A', 'B', 'C', 'D', 'E']) expect(texts).toContain(n);
+    for (const n of ['Ruler', 'Residues', 'Secondary structure']) expect(texts).not.toContain(n);
+    // every element of the three protein chains' assignments drawn once, a shape in its class's color
+    const ranges: Node[] = [];
+    const walk = (n: Node) => {
+      if (n.kind === 'ranges') ranges.push(n);
+      for (const c of n.children ?? []) walk(c);
+    };
+    walk(viewer.spec.root.value);
+    const classes = { helix: 0, strand: 0, turn: 0 };
+    for (const n of ranges) {
+      const c = (n.params?.rows as { category: { dict: (keyof typeof classes)[]; codes: ArrayLike<number> } }).category;
+      for (let i = 0; i < c.codes.length; i++) classes[c.dict[c.codes[i]]]++;
+    }
+    expect(classes.helix + classes.strand + classes.turn).toBeGreaterThan(30);
+    const hex = (c: number) => `#${(c >>> 8).toString(16).padStart(6, '0')}`;
+    const fills = (token: 'seq-ss-helix' | 'seq-ss-strand' | 'seq-ss-turn') =>
+      svg.split(`fill="${hex(viewer.tokens.colors[token])}"`).length - 1;
+    expect([fills('seq-ss-helix'), fills('seq-ss-strand'), fills('seq-ss-turn')]).toEqual([
+      classes.helix,
+      classes.strand,
+      classes.turn,
+    ]);
   });
 });
 
