@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { State } from '@molstar/core/reactive';
+import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { type Structure, Unit } from '@molstar/model/model/structure';
-import type { Ref } from '@molstar/struct-plugin';
+import type { CheckpointLevel, Ref } from '@molstar/struct-plugin';
 import type { StructSceneModel } from '@molstar/struct-plugin/models/scene';
 import { DefaultVmdRep, type ObjectInfo, type ScriptEnv } from '../language/env.js';
 import type { RepType, Sel, VmdRep } from '../language/ir.js';
@@ -37,16 +37,40 @@ export const EmptyNames: ScriptNames = {
   display: {},
 };
 
+/**
+ * What the commands named (_spec §11.1): a checkpoint level (`command-language.names`), so a step's Undo and a failed
+ * run put the names, VMD's rep defaults and the display back with the scene.
+ */
 export class NamesModel {
-  readonly state = new State<ScriptNames>(EmptyNames);
+  readonly #state = new State<ScriptNames>(EmptyNames);
+  #revision = 0;
+
+  get state(): ReadonlyState<ScriptNames> {
+    return this.#state;
+  }
 
   get value(): ScriptNames {
-    return this.state.value;
+    return this.#state.value;
   }
 
   update(patch: Partial<ScriptNames>): void {
-    this.state.set({ ...this.state.value, ...patch });
+    this.#set({ ...this.#state.value, ...patch });
   }
+
+  #set(next: ScriptNames): void {
+    if (next === this.#state.value) return;
+    this.#revision++;
+    this.#state.set(next);
+  }
+
+  /** The level the plugin's checkpoint saves and restores (its values are immutable: saved as they are). */
+  readonly level: CheckpointLevel = {
+    id: 'command-language.names',
+    revision: () => this.#revision,
+    checkpoint: () => this.#state.value,
+    restore: (saved) => this.#set(saved as ScriptNames),
+    reset: () => this.#set(EmptyNames),
+  };
 }
 
 /** A loaded structure as an object: its ref, name, molecule id and the structure's data. */

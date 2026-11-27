@@ -248,6 +248,27 @@ const atomsSelected = (p: StructPlugin) => p.models.selection.summary.value.coun
 const camera = async (p: StructPlugin) => JSON.stringify((await p.commands.run('camera.snapshot', {})).value);
 
 describe('the command language on Struct*: one step, all or nothing (_spec §11.1)', () => {
+  it('the names, rep defaults and display are part of the step: Undo takes a name back, so it no longer resolves', async () => {
+    const p = await with1cbs();
+    expect((await run(p, 'pymol', 'select site, resn REA\nas sticks, site')).ok).toBe(true);
+    expect(Object.keys(namesOf(p).names)).toEqual(['site']);
+    const style = namesOf(p).repDefaults.style;
+    expect((await run(p, 'vmd', 'mol representation Licorice')).ok).toBe(true);
+    expect(namesOf(p).repDefaults.style).not.toBe(style);
+    expect((await p.commands.run('history.undo')).ok).toBe(true);
+    expect(namesOf(p).repDefaults.style).toBe(style);
+    expect((await p.commands.run('history.undo')).ok).toBe(true);
+    await p.settle();
+    expect(namesOf(p).names).toEqual({});
+    const r = await run(p, 'pymol', 'show sticks, site');
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe('invalid');
+    expect(r.message).toMatch(/site/);
+    // and Redo brings it back
+    expect((await p.commands.run('history.redo')).ok).toBe(true);
+    expect(Object.keys(namesOf(p).names)).toEqual(['site']);
+  });
+
   it("a URL-origin run: its inner reads are judged by its scope (a file it opened: the file's hosts)", async () => {
     const assets = recordingAssets((url) => (url.endsWith('/1cbs.cif') ? fixture('1cbs_updated.cif') : undefined));
     const p = await testStructPlugin({

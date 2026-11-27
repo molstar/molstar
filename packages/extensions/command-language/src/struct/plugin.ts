@@ -123,7 +123,6 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
       const engine = Engines.get(ctx.models);
       if (!engine) throw codedError('command-language.failed', 'The command language is not loaded.');
       const m = models();
-      const before = m.names.value;
       let failed: ScriptResult | undefined;
       let result: ScriptResult | undefined;
       const r = await ctx.commands.group(
@@ -151,8 +150,7 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
         },
       );
       if (!r.ok) {
-        // what the commands named is put back with the scene (the group rolled the scene back)
-        m.names.state.set(before);
+        // the names, rep defaults and display went back with the scene: a checkpoint level (`names.ts`)
         const outcome = failed ?? result;
         const d = outcome?.diagnostics.find((x) => x.severity === 'error');
         const ran = outcome?.ran ?? 0;
@@ -256,6 +254,11 @@ export const CommandLanguageLoaded: StructExtension = {
     const session = createScriptSession();
     const console = new ConsoleModel({ commands: ctx.commands, scene: sceneOf(ctx), names, session });
     return { names, console, session } satisfies CommandLanguageModels;
+  },
+  // what the commands named goes back with a step's Undo and a failed run (_spec §11.1)
+  init(ctx) {
+    const m = commandLanguageModels(ctx.models);
+    return m ? ctx.checkpoint.add(m.names.level) : undefined;
   },
   commands: commandLanguageCommands,
   menu: {

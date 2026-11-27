@@ -90,6 +90,11 @@ export interface StructExtensionContext extends StructCommandContext {
    * run's own signal, plugin › Extensions; a feature's are typed, `StructFeatureContext.commands`).
    */
   readonly commands: StructExtensionCommands;
+  /**
+   * A level of the session the checkpoint saves and restores beside the engine's tree (plugin › History › Checkpoint):
+   * what an extension's commands keep (a step's Undo and a failed run put it back). Returns its removal.
+   */
+  readonly checkpoint: { add(level: CheckpointLevel): () => void };
 }
 
 /** A run by id with its args, untyped (an extension's view of the manager; a group's scope runs the same way). */

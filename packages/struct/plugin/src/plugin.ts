@@ -439,6 +439,7 @@ export async function createStructPlugin(
       behaviors: behaviorsOf('host'),
       canvasClicks: { take: (take) => input.takeCanvasClicks(take) },
       commands: commands as unknown as StructExtensionContext['commands'],
+      checkpoint: { add: (level) => runner.levels.add(level) },
     };
     // The features' own settle sources (plugin › Settle): the runner's first.
     const settleSources: SettleSource[] = [runner.settleSource, input.settleSource];
@@ -494,8 +495,8 @@ export async function createStructPlugin(
         },
       },
     };
-    // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition); each
-    // part registers its own behaviors through its own.
+    // An extension sees the narrower context: no engine, no guards, only checkpoint levels added (plugin › Composition);
+    // each part registers its own behaviors through its own.
     const contexts = new Map<string, StructFeatureContext>();
     const contextOf = (part: StructFeature): StructFeatureContext => {
       let c = contexts.get(part.id);

@@ -3312,10 +3312,11 @@ use and Retry run; never throws: `{ ok }` or `{ ok: false, code, message }`, `co
 creation only when the composition has a lazy part or an eager extension with a hook or a session part, else at the
 first `mount`. Why: a composition without extensions carries only the stub check and the facade.
 
-- **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards, no checkpoint levels;
-  its `commands` the manager, so a lane command of its own composes others in a `group` as a feature's does (Commands,
-  Runner); its behaviors' owner is its id. A lazy built-in (a stub in `features`) gets the built-in's context when it
-  loads.
+- **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards; `checkpoint.add` only
+  (a level of what its commands keep, so a step's Undo and a failed group put it back; its removal on the part's `init`
+  disposal); its `commands` the manager's `run`, `group` and `registered` by id, so a lane command of its own composes
+  others in a `group` as a feature's does (Commands, Runner); its behaviors' owner is its id. A lazy built-in (a stub in
+  `features`) gets the built-in's context when it loads.
 - **What is applied at run time** (a lazy load, a mount): `engine`, `engineHook`, `models` (`models.ext[id]`),
   `commands` (its overrides applied), its menu part (`groups`, `menu`), `init`, `behaviors` (their overrides applied),
   `formats`, `session`. `settings`, `labels`, `presets` and `loadActions` are read once at creation: an extension

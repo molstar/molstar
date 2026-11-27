@@ -282,9 +282,10 @@ Struct\* packages (Biome). The Prism entries stay until Prism goes.
   failure names its line and says the lines before were undone (`failed`, `command-language.failed`, `data`: the
   outputs, the count run, the diagnostics). Its inner runs are quiet: the submission says what it did.
 - **What names mean** (`src/struct/names.ts`, `plugin.models.ext['command-language'].names`): object names, molecule
-  ids, named selections, the top molecule, VMD's rep defaults, the console's components; kept for the plugin's life, not
-  undone (an extension has no checkpoint level: TODO), put back when a run fails. Tcl variables are the console's
-  session, as in VMD.
+  ids, named selections, the top molecule, VMD's rep defaults, the console's components: the checkpoint level
+  `command-language.names` (added at the loaded part's `init`), so a step's Undo and a failed run put them back with the
+  scene; `session.clear` empties them. Why: a name Undo left would resolve to what the step made. Tcl variables are the
+  console's session, as in VMD (not undone).
 - **`script.open { file | data }`** (effect `view`): a script given by Open files or a drop (the dispatcher hands a
   script to its format's command: plugin › Loading › Opening files) goes to the Console's composer as a chip and opens
   the Console where a viewer has one; nothing runs until Enter (EC-289).
