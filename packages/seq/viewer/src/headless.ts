@@ -43,4 +43,6 @@ export { DefaultSyncLimits, type StructureFacts, structureFacts, type UnitFacts 
 export { isEmptyLocation, type Location, location, locationsEqual } from '@molstar/seqx-core/query';
 export { checkSeqSpec, createSeqSpec } from '@molstar/seqx-core/lang';
 export { BuiltInRenderRegistry } from '@molstar/seqx-core/context/default';
+export { SeqCoreConfig } from '@molstar/seqx-core/context';
+export type { RenderConfigOverrides } from '@molstar/seqx-core/render';
 export { type Archive, archiveReader, readArchive, SeqRuntime } from '@molstar/seqx-core/data';

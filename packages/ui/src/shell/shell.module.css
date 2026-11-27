@@ -393,10 +393,12 @@
 }
 
 /* The windows' layer over the main area: it lets the pointer through, its windows do not. */
+/* The windows: over everything the region draws (its hairlines, splitters and pane marks: a band's divider never over a
+   window), under a card, a maximized pane and a page (shell §3.4). */
 .windows {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   pointer-events: none;
 }
 
@@ -409,7 +411,7 @@
 .maximizedPane {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   background: var(--msui-surface);
 }
@@ -532,7 +534,7 @@
   top: 0;
   bottom: 0;
   right: 0;
-  z-index: 3;
+  z-index: 4;
   display: flex;
   width: var(--msui-shell-card, 340px);
   max-width: 100%;

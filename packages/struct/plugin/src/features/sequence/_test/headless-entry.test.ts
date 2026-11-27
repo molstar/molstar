@@ -21,6 +21,7 @@ describe('@molstar/seqx-viewer/headless', () => {
       'HoverProvider',
       'NavigateProvider',
       'SelectProvider',
+      'SeqCoreConfig',
       'SeqRuntime',
       'SeqViewer',
       'archiveReader',

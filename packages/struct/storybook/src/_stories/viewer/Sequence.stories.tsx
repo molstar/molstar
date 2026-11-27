@@ -138,36 +138,35 @@ function sequenceStory(options: SequenceOptions, notes: readonly string[]): Stor
 }
 
 const common = [
-  "check: the band is a pane above the canvas (the split stage: a hairline between, its edge drags its height), only the sequences on the canvas's background: no head, no buttons; the canvas below it keeps the whole structure.",
+  "check: the band is a pane above the canvas (the split stage: a hairline between, its edge drags its height), only the sequences on the canvas's ink: the canvas's color under the tracks, no card, wells or frame of its own, no head, no buttons; the canvas below it keeps the whole structure. Dark canvas: the band dark too.",
+  'check: the ruler on top with residue numbers, the residues (a box each, its letter once zoomed in), the secondary structure under them (helices, strands, turns); no label column (the tracks are named Ruler, Residues, Secondary structure in the inspector, never "letters"); the data starts at the band\'s edge.',
+  "check: the brush: a drag along the ruler's rail (its foot) zooms to that range; the window's grips zoom, its body pans; a double-click on the rail fits the whole again.",
+  "check: a pane popped out (View options › a plot, or Pop out) opens inside the canvas below the band; the band's divider never draws over it.",
   'check: the pointer over a letter lights its residue on the canvas and says it in the hover label; a residue hovered on the canvas lights its letter; a click selects it (Shift extends), a drag a range.',
   'check: Scene\'s Sequence row: "N tracks · auto" muted, its eye shows and hides the band, its "…" Add track, Style, Letter colors, Chains (with Every chain apart), Follow automatically, Legend.',
 ];
 
 /** 1CBS: the band over the canvas, Scene beside it, the Sequence node picked. */
 export const Band = sequenceStory({ loaded: ['1cbs_full.bcif'], picked: 'sequence' }, [
-  'check: the band shows chain A of 1CBS in Tracks: one block, named A at its start.',
-  'check: the inspector: Sequence with "1 track · auto" and the eye; Style (Tracks, Text), Letters (Plain, Residue classes, Hydrophobicity), Chains (All, None) with the search and the checklist (A, "Cellular retinoic acid-binding protein…" muted), Every chain apart, Follow, Legend; the tracks Ruler (hidden) and Letters with an eye each, "1 hidden" and Show all.',
+  'check: the band shows chain A of 1CBS in Tracks: one block, named A at its start; its strands as arrows, its two helices as blocks; the legend under the tracks.',
+  'check: the inspector: Sequence with "3 tracks · auto" and the eye; Style (Tracks, Text), Letters (Plain, Residue classes, Hydrophobicity), Chains (All, None) with the search and the checklist (A, "Cellular retinoic acid-binding protein…" muted), Every chain apart, Follow, Legend (off: the legend row goes); the tracks Ruler, Residues and Secondary structure with an eye each, "none hidden".',
   'check: Text shows the letters as lines of text; Tracks back; neither is an undo step. Letters by Residue classes recolors the letters, one undo step.',
   ...common,
 ]);
 
-/** 1TUP: five chains, two tracks shown, apart. */
-export const Tracks = sequenceStory(
-  {
-    loaded: ['1tup.bcif'],
-    picked: 'sequence',
-    setup: async (v) => {
-      await v.run('sequence.add-track', { track: 'ruler' });
-      await v.run('sequence.set-chains', { chains: 'all', apart: true });
-    },
-  },
-  [
-    'check: the band: the protein chains and the two DNA strands of 1TUP, a block a chain (Every chain apart), each named by its chain id; the ruler over the letters.',
-    'check: the inspector says "2 tracks · auto", "none hidden"; hiding the ruler is one undo step and the row says "1 track · auto".',
-    'check: unticking chains in the checklist shows "3 of 5" by Chains; None hides the band until a chain is ticked again (EC-124).',
-    ...common,
-  ],
-);
+/** 1TUP: five chains as one complex: one row, a block a chain, the ruler over them all. */
+export const Tracks = sequenceStory({ loaded: ['1tup.bcif'], picked: 'sequence' }, [
+  'check: the band: the two DNA strands and the three protein chains of 1TUP on one row, a block a chain named by its chain id (A to E), never a line a chain; the ruler over every block with its residue numbers, the secondary structure under the protein chains.',
+  'check: hiding the ruler is one undo step and the row says "2 tracks · auto"; Every chain apart gives a section a chain, back to one row when off.',
+  'check: unticking chains in the checklist shows "3 of 5" by Chains; None hides the band until a chain is ticked again (EC-124).',
+  ...common,
+]);
+
+/** 36 chains as one complex: one strip, a block a chain. */
+export const ManyChains = sequenceStory({ chains: 36, picked: 'sequence' }, [
+  'check: the 36 chains are one row of 36 blocks under one ruler (the complex), never 36 lines; their names give way where the blocks are narrow; the brush zooms in until each block is named.',
+  ...common,
+]);
 
 /** A structure of 1,000 chains: the checklist is virtual, the search finds a chain by its id. */
 export const BigStructure = sequenceStory({ chains: 1000, picked: 'sequence', search: 'C42', height: '820px' }, [

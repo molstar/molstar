@@ -15,6 +15,8 @@ import { State } from '@molstar/core/reactive';
 import { domView } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec, type StagePanePart, type StructViewerSpec } from '../index.js';
+import { DefaultStagePaneBox } from '../spec.js';
+import { findView } from '@molstar/ui/shell/layout';
 import { loadPaneChrome } from '../panes.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -112,6 +114,22 @@ describe('the stage pane', () => {
     close = undefined;
     await plugin.settle();
     expect(marks().has('ext.pane.rama')).toBe(false);
+  });
+
+  it('a floating pane opens inside the canvas below the sequence band, in its free corner', async () => {
+    const m = await mount([pane('ext.pane.dist', 'Distances')]);
+    const shell = m.viewer.shell;
+    await plugin.settle();
+    await microtasks(8);
+    const band = findView(shell.layout.value, 'core.top.sequence')?.group.size;
+    expect(band).toBeGreaterThan(0);
+    await run('view.open', { view: 'dist' });
+    await run('view.pop-out', { pane: 'dist' });
+    const r = shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.dist'))!.rect;
+    const { width, height, inset } = DefaultStagePaneBox;
+    // the band's bottom edge and the inset above it; a top corner (the legends hold the right: the left one)
+    expect(r).toMatchObject({ y: band! + inset, width, height });
+    expect([inset, 1000 - width - inset]).toContain(r.x);
   });
 
   it('EC-359: a floating pane is kept inside the stage when the stage shrinks', async () => {
