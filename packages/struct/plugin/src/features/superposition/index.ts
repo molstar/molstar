@@ -100,7 +100,12 @@ declare module '../../commands/table.js' {
 }
 
 const SuperpositionTag = 'SuperpositionTransform';
-const Recorded = { onto: 'superposed-onto:', method: 'superposed-by:', rmsd: 'superposed-rmsd:', at: 'superposed-at:' } as const;
+const Recorded = {
+  onto: 'superposed-onto:',
+  method: 'superposed-by:',
+  rmsd: 'superposed-rmsd:',
+  at: 'superposed-at:',
+} as const;
 const isRecord = (t: string) => t === SuperpositionTag || Object.values(Recorded).some((p) => t.startsWith(p));
 const Methods = new Set<string>(['chains', 'tm-align', 'ligands', 'atoms', 'db']);
 
@@ -273,7 +278,10 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
       const existing = transformCell(engine, m.ref);
       if (existing) {
         b.to(existing.transform.ref).update(params);
-        b.currentTree.setTags(existing.transform.ref, recordTags(reference, method, m.rmsd, matrix, existing.transform.tags));
+        b.currentTree.setTags(
+          existing.transform.ref,
+          recordTags(reference, method, m.rmsd, matrix, existing.transform.tags),
+        );
       } else {
         b.to(m.ref).insert(TransformStructureConformation, params as never, {
           tags: recordTags(reference, method, m.rmsd, matrix),

@@ -6,6 +6,8 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { PluginStateTransform, PluginStateObject as SO } from '@molstar/plugin/state/objects';
 import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
 import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
 import { checkConformance } from '../../../commands/conformance.js';
@@ -22,6 +24,7 @@ import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
 import { Volume } from '../../volume/index.js';
 import { ccp4Map } from '../../volume/_test/fixtures.js';
+import type { StructFeature } from '../../../spec.js';
 import { Move } from '../index.js';
 
 let p: SceneTestPlugin;
@@ -144,6 +147,45 @@ describe('move.start of a volume (F-MOVE-1)', () => {
     const ok = await q.commands.run('move.start', { ref: await load(q) });
     expect(ok.ok).toBe(true);
     expect(q.models.move.active.value).toMatchObject({ kind: 'volume', transform: 'volume.transform' });
+    await q.dispose();
+  });
+});
+
+// a density streamed for a structure sits under it in the tree (the engine's streaming behavior makes it there): the
+// probe puts a loaded volume under a structure the same way
+const UnderStructure = PluginStateTransform.BuiltIn({
+  name: 'move-test-volume-under-structure',
+  display: { name: 'Volume under a structure' },
+  from: SO.Molecule.Structure,
+  to: SO.Volume.Data,
+  params: { volume: PD.Value<unknown>(undefined) },
+})({
+  apply: ({ params }) => new SO.Volume.Data(params.volume as never, { label: 'Streamed' }),
+});
+const Probe: StructFeature = { id: 'move-test-probe', title: 'Probe', session: { transformers: [UnderStructure] } };
+
+describe('a streamed volume (F-MOVE-1)', () => {
+  it('volume.transform and move.* refuse a volume under a structure, naming it; one loaded on its own moves', async () => {
+    const q = await sceneTestPlugin({ features: [...sceneFeatures(), Volume, Shape, Tools, Move, Probe] });
+    const s = await load1cbs(q.engine);
+    const r = await q.plugin.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
+    await q.settle();
+    if (!r.ok) throw new Error(r.message);
+    const own = (r.value as { made: { kind: string; ref: string }[] }).made.find((m) => m.kind === 'volume')!.ref;
+    const data = q.engine.state.data.cells.get(own)!.obj!.data;
+    const under = q.engine.build().to(s.structure).apply(UnderStructure, { volume: data });
+    await under.commit();
+    await q.settle();
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const shifted = identity.map((x, i) => (i === 12 ? 5 : x));
+    const refused = await q.plugin.commands.run('volume.transform', { ref: under.ref, matrix: shifted });
+    expect(refused).toMatchObject({ ok: false, detail: { code: 'struct.volume.streamed' } });
+    expect(refused.message).toContain('move the structure');
+    expect(await q.plugin.commands.run('move.start', { ref: under.ref })).toMatchObject({
+      ok: false,
+      detail: { code: 'struct.move.not-movable' },
+    });
+    expect((await q.plugin.commands.run('volume.transform', { ref: own, matrix: shifted })).ok).toBe(true);
     await q.dispose();
   });
 });

@@ -1082,6 +1082,11 @@ export const VolumeCodes = {
     message: 'A transform is 16 finite numbers, not {count}',
     when: '`volume.transform` or `particles.transform` with a matrix that is not 16 finite numbers',
   },
+  'struct.volume.streamed': {
+    class: 'invalid',
+    message: '{label} is streamed for {structure}: move the structure',
+    when: '`volume.transform` of a volume under a structure (density streamed for it)',
+  },
   'struct.volume.no-server': {
     class: 'failed',
     message: 'No density server to stream from',

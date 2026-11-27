@@ -18,6 +18,7 @@ import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { drawnSphere } from '../clipping/params.js';
 import { shapeProviderOf } from '../shape/index.js';
+import { streamedFor } from '../volume/streamed.js';
 import {
   Kinds,
   MoveCommands,
@@ -31,20 +32,6 @@ import { matrixNow } from './matrix.js';
 import { type Placement, placementPose, readPose, turnOf, withPose } from './pose.js';
 
 export { matrixNow };
-
-/** A volume streamed for a structure: its structure (it moves with it), else none. */
-export function streamedFor(engine: PluginContext, ref: Ref): Ref | undefined {
-  const state = engine.state.data;
-  let streamed = false;
-  for (let at = state.cells.get(ref)?.transform.parent; at; at = state.cells.get(at)?.transform.parent) {
-    const cell = state.cells.get(at);
-    if (!cell) return undefined;
-    if (/volume-streaming/.test(cell.transform.transformer.id)) streamed = true;
-    if (streamed && cell.obj?.type.name === 'Structure') return at;
-    if (at === state.tree.root.ref) break;
-  }
-  return undefined;
-}
 
 /**
  * A model's center as loaded (plugin › Tools › Move, Pose): a structure's boundary, a volume's grid, a list's

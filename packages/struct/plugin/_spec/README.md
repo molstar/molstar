@@ -1030,6 +1030,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.volume.no-entry`                 | failed    | {label} has no volume {entry} ({count} in the file)                     | `data.load-volume` with an `entry` past the volumes of the file                                                                   |
 | `struct.volume.color-self`               | failed    | {label} cannot be colored by itself                                     | `volume.color-from` naming the volume itself as its source                                                                        |
 | `struct.volume.bad-matrix`               | failed    | A transform is 16 finite numbers, not {count}                           | `volume.transform` or `particles.transform` with a matrix that is not 16 finite numbers                                           |
+| `struct.volume.streamed`                 | invalid   | {label} is streamed for {structure}: move the structure                 | `volume.transform` of a volume under a structure (density streamed for it)                                                        |
 | `struct.volume.no-server`                | failed    | No density server to stream from                                        | `volume.set-streaming` on, with `config.volume.streaming.server` null                                                             |
 | `struct.volume.no-density`               | failed    | {label} has no density to stream                                        | `volume.set-streaming` on a structure the engine judges has no map (`probablyHasDensityMap`)                                      |
 | `struct.volume.stream-failed`            | failed    | {label}'s density could not be read: {message}                          | `volume.set-streaming` whose server's header failed (Retry: `retry: true`)                                                        |
@@ -1619,10 +1620,11 @@ run and the first model shown with a canvas (plugin › Commands › Lazy).
   is known once drawn (its representation's bounds, its matrix taken back).
 - **What can be moved** (`move.list`: `ref`, `kind`, `label`, `pose`; read): the structures, the shapes with a provider
   of their own, the volumes loaded on their own, the particle lists not read in tiles. Refused, said why
-  (`struct.move.not-movable`): a kind whose transform command is not composed, a volume streamed for a structure (its
-  structure named: "move the structure"), a shape without its provider (a unit cell), a list read in tiles, a shape not
-  drawn yet. Why the streamed volume: streamed density is fetched for the structure in its frame, a region at a time;
-  moved apart it no longer fits, and what is fetched next is placed by the structure.
+  (`struct.move.not-movable`): a kind whose transform command is not composed, a volume streamed for a structure
+  (`volume.transform`'s own refusal, found by a structure or model above the volume; its structure named: "move the
+  structure"), a shape without its provider (a unit cell), a list read in tiles, a shape not drawn yet. Why the streamed
+  volume: streamed density is fetched for the structure in its frame, a region at a time; moved apart it no longer fits,
+  and what is fetched next is placed by the structure.
 - `move.pose { ref }` (read): the pose, the center, the matrix (16 numbers, column-major: v5's).
 - `move.set { ref, position?, rotation?, matrix? }`: a pose (what is not given stays) or v5's matrix from as loaded (not
   beside a pose); `move.nudge { ref, by?, turn? }`: a move by `by` (the scene's axes) and a turn about the center as
@@ -2346,8 +2348,9 @@ runs from another, at the first run. Why: the minimal composition carries none o
   direct volume's params), `set-isovalue` (a map: each of its representations that has a level; or one representation;
   coalesced by id), `set-visibility`, `remove`, `color-from` (`{ ref, source }`: the representations' color theme
   `external-volume` over `source` by ref, `null` back to `uniform`; itself is `struct.volume.color-self`), `transform`
-  (a `VolumeTransform` decorator, a column-major `Mat4` as 16 numbers; else `struct.volume.bad-matrix`), `list` (read).
-  Each is desired state: the same write twice is `changed: false` (EC-9).
+  (a `VolumeTransform` decorator, a column-major `Mat4` as 16 numbers; else `struct.volume.bad-matrix`; a volume under a
+  structure or model, the density streamed for it, is `struct.volume.streamed`: it is the structure's to move), `list`
+  (read). Each is desired state: the same write twice is `changed: false` (EC-9).
 - **`plugin.models.volumes`**: each map node with its statistics (min, max, mean, sigma), its histogram
   (`config.volume.histogramBins` bins over min to max, computed once per map object) and its representations; read again
   only when an engine update touches a volume's cells.
