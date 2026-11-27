@@ -93,7 +93,7 @@ export function MoveBody(props: { model: MoveSectionModel }) {
             />
             <PoseForm model={model} />
             <ViewToolbar label="Move actions">
-              <Button size="sm" icon={<Icon name="rotate-ccw" />} onClick={() => void model.reset()}>
+              <Button size="sm" variant="ghost" icon={<Icon name="rotate-ccw" />} onClick={() => void model.reset()}>
                 Reset
               </Button>
               <Show when={model.byHand}>
