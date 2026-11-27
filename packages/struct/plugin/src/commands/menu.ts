@@ -46,9 +46,8 @@ export interface StructMenu<F = unknown> {
 
 /**
  * A lazy part's prefix before it loads (plugin › Extensions › Lazy): its rows the loaded part's own prefix of the same
- * char once it is in (the open menu re-reads its rows when the commands change: the loaded ones replace the stubs);
- * until then one row that says it is loading, which the first text after it starts; a failed load says why, and its
- * row retries.
+ * char once it is in (from the next keystroke: an open menu reads its rows as the text changes); until then one row
+ * that says it is loading, which the first text after the prefix starts; a failed load says why, and its row retries.
  */
 function stubPrefix(
   plugin: StructPlugin,

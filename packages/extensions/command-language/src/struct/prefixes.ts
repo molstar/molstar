@@ -106,7 +106,8 @@ export function commandPrefixes(model: ConsoleModel): CommandMenuPrefix[] {
           icon: 'terminal',
           run: () => {
             model.setDefaultDialect(d);
-            return { text: '!' };
+            // another text than the one shown: the menu reads its rows again, now in the dialect chosen
+            return { text: '! ' };
           },
         });
         if (!dialect) return Dialects.map((d) => choose(d, `Read ! as ${DialectNames[d]}`));

@@ -3353,11 +3353,14 @@ first `mount`. Why: a composition without extensions carries only the stub check
 
 - **A stub composes** (F-COMPOSE-5): `LazyStructExtension.stub` declares its commands (id, title, category, group,
   shortcut, scope, and optionally `params`, their shape, and `effect`), behaviors (id, label), formats, generated
-  prefixes and `session` (`kinds`, the `v5` transformer ids it translates). Its commands are registered as proxies (an
+  prefixes, menu prefixes and `session` (`kinds`, the `v5` transformer ids it translates). Its commands are registered as proxies (an
   override's `null` leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params` are checked
   before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do. Its formats
   are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors' overrides are checked at creation and
   applied when it loads.
+- **Its menu prefixes** (`stub.prefixes`: `char`, `title`, `placeholder`; a palette prefix is a place, its label
+  declared) are the menu's from creation: typing one loads the part (a row says it is loading; a failed load says why,
+  its row retries), and from the next keystroke its rows are the loaded part's prefix of that char.
 - **First use loads it**: a run of one of its commands (the plugin's `run` loads first, then runs: one outcome, the
   loaded command's), from the menu, a key or a group (the stub's own run: with a declared `effect`, the runner's run in
   its lane, which loads and runs the loaded command in place, its `check` first: one run, one outcome, its signal, so a
