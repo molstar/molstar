@@ -441,7 +441,10 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
   selections are offered in three places: this menu, the target field's completions and the command menu's Select
   group. Empty: the hint by mode, in Interact mode "Clicks on the canvas focus now. Switch to Select to pick atoms and
   residues, or pick residues in the sequence." with **Select on the canvas** (switches the mode), in Select mode one
-  line, "Click atoms or residues, or type a target (⌘K)."
+  line, "Click to add, click again to remove, Shift+click a range; or type a target (⌘K)." (SELECT-3, 2026-11-27: Select
+  mode adds and toggles, v5's). A color applied to the selection shows at once: the status says what was colored
+  ("Colored 8 residues", Undo) and the selection's mark turns to an outline so the color reads; the mark's tint takes a
+  hue apart from what the selection is drawn in (plugin › Selection › Marks).
 - **The actions**, folded sections in this order, each with its form and one Apply (its command with
   `target: selection`), shown greyed with the reason when nothing is selected or the need is unmet:
   - **Color, transparency, glow**: a strip of words, Color | Transparency | Glow | Material (no caption: the section's
