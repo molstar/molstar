@@ -555,9 +555,13 @@ person's.
   `ColorLists` as palettes). A level in σ is written relative, in map units absolute (v5's two kinds); the field shows σ
   to three decimals and map units to six digits, and a typed value is kept as typed, so it reads back as typed. A drag
   is one step: a level's runs carry the press's gesture (coalesced), the dragged value shown until its run ends (a run
-  that changed nothing or failed shows the node's at once); a curve runs once at its release (the edited curve shown
-  until the run ends, whatever its outcome), its points inline and its colors the Volume Value theme over the map's
-  range (custom domain), so they color the volume.
+  that changed nothing or failed shows the node's at once). The gesture begins as the press goes down to its control
+  (capture) and ends once the release has reached it (bubbling): the histogram runs at the press itself and where it
+  is let go, and a run outside the gesture would be a step of its own. The map read again after each run hands the
+  control a copy of the same statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag
+  under the pointer. A curve runs once at its release (the edited curve shown until the run ends, whatever its
+  outcome), its points inline and its colors the Volume Value theme over the map's range (custom domain), so they
+  color the volume.
 - **A map's inspector**: its facts on one line (grid, voxel size, σ). A channel's: where it streams from, and "Edit
   streaming in Density".
 

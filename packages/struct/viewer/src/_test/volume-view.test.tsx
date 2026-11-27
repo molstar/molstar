@@ -7,7 +7,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { flush } from '@molstar/ui/dom';
+import { flush, flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { ccp4Map } from '@molstar/struct-plugin/testing';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -122,5 +122,52 @@ describe('volume rows and inspectors', () => {
     expect([...inspector().querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Stream density')).toBe(
       true,
     );
+  });
+});
+
+describe('scrubbing a level (viewer › Volume › Inspector)', () => {
+  it("a map's level: the marker dragged on the histogram moves the level live, one step at the release", async () => {
+    const r = await plugin.api.data.loadVolume({ file: ccp4Map('blob.ccp4') }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    await open();
+    await until(() => row('Isosurface')?.textContent?.includes('1.50 σ'));
+    await click(row('Isosurface'));
+    await until(() => inspector().querySelector('[data-volume-level]'));
+    const field = () => inspector().querySelector<HTMLInputElement>('[data-volume-level] input[aria-label="Level"]')!;
+    const slider = () => inspector().querySelector<HTMLElement>('[role="slider"]')!;
+    const plot = inspector().querySelector<HTMLElement>('[role="slider"]')!.closest('section')!
+      .children[1] as HTMLElement;
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 48 }) as DOMRect;
+    const at = (type: string, x: number) =>
+      plot.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: 10,
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+        }),
+      );
+    const steps = plugin.models.history.steps.value.length;
+    at('pointerdown', 150);
+    await settle();
+    const first = field().value;
+    at('pointermove', 160);
+    flushFrame();
+    await settle();
+    // the same control, still dragging: the field moved with the marker
+    expect(plot.isConnected).toBe(true);
+    const second = field().value;
+    expect(second).not.toBe(first);
+    expect(Number(second)).toBeCloseTo(Number(slider().getAttribute('aria-valuenow')), 1);
+    at('pointermove', 170);
+    flushFrame();
+    await settle();
+    expect(field().value).not.toBe(second);
+    at('pointerup', 170);
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
   });
 });
