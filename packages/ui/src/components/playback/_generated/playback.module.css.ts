@@ -96,6 +96,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   flex: none;
 }
 
+.msui-playback-stepRow:empty, .msui-playback-stepFooter:empty {
+  display: none;
+}
+
 .msui-playback-bare {
   --msui-icon-size: var(--msui-icon-sm);
   flex-direction: column;

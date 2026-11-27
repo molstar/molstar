@@ -64,6 +64,12 @@
   box-shadow: inset 0 1px var(--msui-line);
 }
 
+/* A slot the host leaves empty (no bar here, no narration now) takes no room. */
+.stepRow:empty,
+.stepFooter:empty {
+  display: none;
+}
+
 /* In a surface already: no frame of its own; the description takes what the bar leaves. */
 .bare {
   --msui-icon-size: var(--msui-icon-sm);

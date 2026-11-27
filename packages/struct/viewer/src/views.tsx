@@ -27,6 +27,7 @@ import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionView } from './views/selection/selection-view.js';
 import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
+import { StoryCardId, StoryCardView, storyHeading } from './views/story/story-card-view.js';
 import type { StructViewer } from './viewer.js';
 
 /** The picking levels the select button's menu offers (viewer › Stage), each with its icon. */
@@ -144,6 +145,18 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Canvas settings',
       icon: 'sliders-horizontal',
       view: CanvasCardView,
+    },
+    // the Story card (viewer › Story): the current step, its links, the playback bar as its step row; stays on a press
+    // outside
+    {
+      place: 'card',
+      id: StoryCardId,
+      label: 'Story',
+      icon: 'book-open',
+      persistent: true,
+      fill: true,
+      heading: (v) => storyHeading(v.plugin),
+      view: StoryCardView,
     },
     // the Log (viewer › History and Log): opened from History's header and the status line, at its problems
     {

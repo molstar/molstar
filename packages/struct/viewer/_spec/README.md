@@ -627,9 +627,10 @@ edits are saved, never undone (plugin › Session › Snapshots).
 
 - **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied, so its editor shows),
   what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include` until the
-  person picks), Play (from two steps; none with none: EC-180), the list's view (an icon-only `Segmented`, compact or
-  expanded). The view and what Add includes are kept per viewer in the `layout` store (`snapshots.view`,
-  `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only (`snapshot.clear`).
+  person picks), Play (from two steps; none with none: EC-180), the Story card, the list's view (an icon-only
+  `Segmented`, compact or expanded). The view and what Add includes are kept per viewer in the `layout` store
+  (`snapshots.view`, `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only
+  (`snapshot.clear`).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line with the grip
   in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), the grip where it has
   none (the names on one column). Click or Enter applies (`snapshot.apply`); Retake and "…" on hover ("…": Retake, Move
@@ -644,6 +645,40 @@ edits are saved, never undone (plugin › Session › Snapshots).
   in Markdown (`snapshot.set-description`) and its Preview, whose links are drawn and run nothing (no click, no
   highlight). The key is checked as it is typed (EC-181: empty, not a key, another step's), said at the field, never
   set; the form follows the step unless a refused key is being typed.
+
+## Story
+
+`views/story/`: the Story card (`core.card.story`, a persistent `fill` card in the panel's place), a chunk
+(`story-card-view.tsx` loads `story-card.tsx`). Opened by `view.open`, the Snapshots toolbar, and on its own after a
+load that brought a story (EC-58, `openStoryOnLoad`: the list changed by the load, not by the person's `snapshot.*`
+runs, and two steps or one with a description).
+
+- **Its header is the current step's title** (the part's `heading`: one title, never "Story" over it); "Story" with no
+  step, or when the description's first heading repeats the title (`headingRepeatsTitle`): the heading stays.
+- **The body** is ui's `StepCard` (`bare`, `title: false`) over a stepper on `plugin.models.snapshots` (every move a
+  command): its step row the playback bar (`StoryPlaybackBar`, `inline`) while `viewerSpec.playback.place` puts it in
+  the card (`auto`, `card`; then the stage's corner has none), none for `stage` and `off`; the description with the
+  Markdown host, images at most `viewerSpec.markdown.maxImageHeight` (320); its footer the narration's bar
+  (`plugin.models.audio`: play or pause, the time, stop, close) while a link opened audio. Closing the card closes the
+  narration (`audio.close`).
+- **Empty** (EC-180): "There is no story. Add snapshots to tell one." with a way to the Snapshots tab.
+
+## Markdown
+
+`markdown.ts`: `createMarkdownHost(plugin, { inert? })`, the host every description is shown with (the Story card, the
+editor's preview; a custom UI's). Each link read by the plugin's `readLink` against its commands and
+`config.security.linkCommands` (plugin › Markdown):
+
+- **A command link** runs its events' commands in order as `link` (`enter`, `leave`, `click`; a failure stops the rest);
+  one with no click is `hoverOnly` (a tap shows its highlight: ui markdown §3). Focus and blur are enter and leave
+  (ui's).
+- **`#key`** applies its step (`snapshot.apply`, as `link`); one to no step is inert: muted, "No snapshot "key"".
+- **Blocked and unknown links** are muted text with the reason (not safe for links; not a link this viewer runs).
+  **`https:`** is the renderer's own (a new tab).
+- **`inert`** (a preview): command and step links drawn, nothing run.
+- **Inline renderers** (an image whose `src` is a link): `color-swatch` (a tile of the text's size, a hairline edge),
+  `color-palette-colors` (a bar, `-discrete` in steps); a color is a hex or a name, never an expression. Another engine
+  renderer is its alt text (EC-365). Refs that resolve to nothing (EC-362) are not yet marked inert.
 
 ## Export
 

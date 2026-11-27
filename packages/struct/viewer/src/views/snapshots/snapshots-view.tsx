@@ -26,6 +26,7 @@ import { domView, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader, ViewDivider, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
+import { createMarkdownHost } from '../../markdown.js';
 import type { StructViewContext } from '../../spec.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
 
@@ -217,6 +218,13 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
             />
           )}
         </Show>
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<Icon name="book-open" />}
+          title="Open the Story card"
+          onClick={() => void model.openStory()}
+        />
         <Segmented<ListView>
           aria-label="List view"
           size="sm"
@@ -275,11 +283,8 @@ const editorParams = {
   description: PD.Text('', { label: 'Description', multiline: true, description: 'Markdown, with links' }),
 };
 
-/** A preview's host: links drawn as links, never run (a description being written runs nothing). */
-export const InertHost: MarkdownHost = { link: () => () => {} };
-
 /** The current step's editor: name, key (checked as typed, EC-181), show for, the description and its preview. */
-function Editor(props: { model: SnapshotsPanelModel; host?: MarkdownHost }) {
+function Editor(props: { model: SnapshotsPanelModel; host: MarkdownHost }) {
   const { model } = props;
   const values = (v = model.editor.value) => ({
     name: v?.name ?? '',
@@ -352,11 +357,7 @@ function Editor(props: { model: SnapshotsPanelModel; host?: MarkdownHost }) {
                   when={derive(description, (d) => d.trim().length > 0)}
                   fallback={() => <ViewEmpty>Nothing to preview yet.</ViewEmpty>}
                 >
-                  {() => (
-                    <Show when={description}>
-                      {(source) => <Markdown source={source} host={props.host ?? InertHost} />}
-                    </Show>
-                  )}
+                  {() => <Show when={description}>{(source) => <Markdown source={source} host={props.host} />}</Show>}
                 </Show>
               </div>
             )}
@@ -380,6 +381,8 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
     ...(ctx.viewer.spec.restoreMs !== undefined ? { restoreMs: ctx.viewer.spec.restoreMs } : {}),
   });
   onCleanup(() => model.dispose());
+  // the preview draws links and runs none (viewer › Markdown, `inert`)
+  const preview = createMarkdownHost(ctx.plugin, { inert: true });
   return (
     <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;" data-snapshots-panel="">
       <Toolbar model={model} />
@@ -407,7 +410,7 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
               {() => (
                 <>
                   <ViewDivider />
-                  <Editor model={model} />
+                  <Editor model={model} host={preview} />
                 </>
               )}
             </Show>

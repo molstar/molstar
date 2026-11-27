@@ -220,6 +220,11 @@ export class SnapshotsPanelModel {
     this.#removed.set(undefined);
   }
 
+  /** The Story card (viewer › Story). */
+  openStory() {
+    return this.#run('view.open', { view: 'core.card.story' });
+  }
+
   togglePlay() {
     return this.#run(this.playing.value ? 'snapshot.stop' : 'snapshot.play');
   }
