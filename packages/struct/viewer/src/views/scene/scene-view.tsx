@@ -41,7 +41,8 @@ import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import type { StructureSource } from './scene-source.js';
 import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
-import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
+import { nodeIcon, pickedGroup, type SceneRow, SceneTreeModel } from './scene-tree.js';
+import { loadGroupInspectors } from '../sequence/sequence-band.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 
 /** Scene's own place in the rail. */
@@ -740,6 +741,25 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
   );
 }
 
+/** The loaded group inspectors' chunk (once a viewer picked a Sequence or frame row). */
+const GroupInspectors = new State<Awaited<ReturnType<typeof loadGroupInspectors>> | undefined>(undefined);
+
+/** A Sequence row's inspector (viewer › Sequence): its chunk loaded at the first pick. */
+function GroupInspector(props: {
+  ctx: StructViewContext;
+  structure: string;
+  group: string;
+  run: SceneFocusHost['run'];
+}) {
+  if (!GroupInspectors.value) void loadGroupInspectors().then((m) => GroupInspectors.set(m));
+  const run = (id: string, args: object = {}) => props.run(id, args);
+  return (
+    <Show when={GroupInspectors}>
+      {(m) => <m.SequenceInspector plugin={props.ctx.plugin} structure={props.structure} run={run} />}
+    </Show>
+  );
+}
+
 /** The inspector at a fixed height: the picked node's, a hint when none is; it closes when the node goes (EC-37). */
 function Inspector(props: {
   model: SceneInspectorModel;
@@ -759,11 +779,25 @@ function Inspector(props: {
         when={derive(props.tree.picked, (p) => p === FocusKey)}
         fallback={() => (
           <For
-            each={derive(props.model.current, (c) => (c ? [c] : []))}
-            by={(c) => c}
-            fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+            each={derive(props.tree.picked, (p) => {
+              const g = pickedGroup(p);
+              return g ? [`${g.structure}/${g.group}`] : [];
+            })}
+            by={(k) => k}
+            fallback={() => (
+              <For
+                each={derive(props.model.current, (c) => (c ? [c] : []))}
+                by={(c) => c}
+                fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+              >
+                {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
+              </For>
+            )}
           >
-            {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
+            {(key) => {
+              const g = pickedGroup(key)!;
+              return <GroupInspector ctx={props.ctx} structure={g.structure} group={g.group} run={props.run} />;
+            }}
           </For>
         )}
       >

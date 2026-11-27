@@ -239,8 +239,26 @@ export async function createStructViewer(
         }),
       ),
       ...panes.defs(),
+      // the bands over the canvas: panes of the split stage above it, no header (viewer › Sequence)
+      ...places.tops.map(
+        (t): ShellViewDef => ({
+          id: t.id,
+          title: t.label,
+          icon: t.icon,
+          home: 'top',
+          canvas: true,
+          remember: false,
+          ...(t.heightPx ? { region: { size: t.heightPx } } : {}),
+          render: wrap(t.view, viewer),
+        }),
+      ),
     ];
     undo.push(shell.registerViews(defs));
+    // each band shows while its part says so, and leaves the layout when not (shown again at its home)
+    for (const t of places.tops) {
+      const sub = t.shown(viewer).subscribe((on) => (on ? shell.show(t.id) : shell.close(t.id)));
+      undo.push(() => sub.unsubscribe());
+    }
     undo.push(
       shell.registerSections(
         places.sections.map((s) => ({

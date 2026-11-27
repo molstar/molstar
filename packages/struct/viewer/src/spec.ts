@@ -71,6 +71,18 @@ export interface StagePanePart extends PartBase {
   readonly view: ViewRenderer<StructViewContext>;
 }
 
+/**
+ * A band over the canvas (the sequences, F-SEQ-1): a pane of the split stage above it, resizable by its edge, never
+ * over the structure; no header. Shown while `shown` holds.
+ */
+export interface StageTopPart extends PartBase {
+  readonly place: 'stage-top';
+  readonly view: ViewRenderer<StructViewContext>;
+  shown(viewer: StructViewer): ReadonlyState<boolean>;
+  /** Its height when shown (px; default the shell's 96); a resize holds while it shows, not saved with the layout. */
+  readonly heightPx?: number;
+}
+
 /** A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` under More. */
 export interface ToolbarPart extends PartBase {
   readonly place: 'canvas-toolbar';
@@ -118,7 +130,14 @@ export interface SectionPart {
 }
 
 /** One contribution to the one list of places. */
-export type PlaceContribution = RailTabPart | CardPart | StagePanePart | ToolbarPart | RailItemPart | SectionPart;
+export type PlaceContribution =
+  | RailTabPart
+  | CardPart
+  | StagePanePart
+  | StageTopPart
+  | ToolbarPart
+  | RailItemPart
+  | SectionPart;
 
 /** Ids of a place's entries in order; `'...'` every entry not named, in the places' order (at most one). */
 export type PlaceOrder = readonly string[];

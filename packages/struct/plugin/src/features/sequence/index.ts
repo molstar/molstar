@@ -27,9 +27,25 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { SequenceRuntime } from './runtime.js';
-import { bandCommands, DefaultBand, type SequenceBand, type SequenceChains, type SequenceStyle } from './band.js';
+import {
+  bandCommands,
+  DefaultBand,
+  polymerChainList,
+  SequenceGroup,
+  type SequenceBand,
+  type SequenceChain,
+  type SequenceChains,
+  type SequenceStyle,
+} from './band.js';
 
-export { BandTracks, DefaultBand, type SequenceBand, type SequenceChains, type SequenceStyle } from './band.js';
+export {
+  BandTracks,
+  DefaultBand,
+  type SequenceBand,
+  type SequenceChain,
+  type SequenceChains,
+  type SequenceStyle,
+} from './band.js';
 
 /** `data.load-svs`: exactly one source (EC-244). */
 export type LoadSvsArgs =
@@ -55,6 +71,8 @@ export interface StructSequenceModel {
   readonly bands: ReadonlyState<ReadonlyMap<Ref, SequenceBand>>;
   /** A structure's band, its defaults when none was set. */
   band(structure: Ref): SequenceBand;
+  /** A structure's polymer chains, what `sequence.set-chains` takes (a checklist's rows); none for no structure. */
+  chains(structure: Ref): readonly SequenceChain[];
   /** No band, text or tracks (`sequence.set-style`): the view's, never saved. */
   readonly style: ReadonlyState<SequenceStyle>;
   /** Whether the band's legend shows (`sequence.set-legend`): the view's, never saved. */
@@ -229,6 +247,10 @@ class SequenceModel implements StructSequenceModel {
     return this.state.bands.value.get(structure) ?? DefaultBand;
   }
 
+  chains(structure: Ref): readonly SequenceChain[] {
+    return polymerChainList(this.#ctx, structure);
+  }
+
   setBands(bands: ReadonlyMap<Ref, SequenceBand>) {
     this.state.bands.set(bands);
     this.bandsRevision++;
@@ -357,6 +379,7 @@ export const Sequence: StructFeature = {
   title: 'Sequence',
   depends: ['data-loads', 'scene', 'selection', 'focus'],
   formats: SvsFormats,
+  groups: [SequenceGroup],
   behaviors: [FollowBehavior],
   models: (ctx) => ({ sequence: new SequenceModel(ctx) }),
   commands: sequenceCommands,

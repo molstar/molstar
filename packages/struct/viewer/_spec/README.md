@@ -17,6 +17,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `views/menu/`      | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                  |
 | `views/selection/` | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection) |
 | `views/help/`      | Help: `help-model.ts`, `help-view.tsx`, the chunk's `help-tab.ts` (Help)                                                           |
+| `views/sequence/`  | the band (`sequence-band.ts`, its chunk `band-view.ts`), the Sequence node (`sequence-facts.ts`, `sequence-inspector*`) (Sequence) |
 | `stage.tsx`        | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                |
 | `status.ts`        | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                         |
 | `playback.tsx`     | the playback bar's host pieces (Stage › Playback)                                                                                  |
@@ -109,9 +110,9 @@ plugin's to add.
   level as a badge and menu: Atom to Structure, then the heading All instances with Atom, Residue, Chain, each its own
   icon), Reset camera (Orient), then More: Spin (pressed while it spins), Measure (a submenu of its kinds: Distance,
   Angle, Dihedral, Label, each the tool on in that kind; pressed while on; Selection › Tools), Expand (a submenu: Expand
-  viewport, Fullscreen, greyed with the page's reason), Canvas settings, Export. A More row keeps its toggle's check and
-  its menu as a submenu.
-- **The bottom row** (`StageModel.row`): the selection bar's (`selection`) and the tool's hint (`tool`, Selection), the
+  viewport, Fullscreen, greyed with the page's reason), Canvas settings, Export, Sequence (the command menu at its
+  group, with the sequence feature). A More row keeps its toggle's check and its menu as a submenu.
+- **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection), the
   trajectory chip's to come, the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not used: the stage's
   chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status scope comes with split
   stages).
@@ -126,6 +127,11 @@ plugin's to add.
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
+- **Bands over the canvas** (`stage-top` parts, `StageTopPart`): each a view with `home: 'top'` and `canvas` (no header)
+  in the shell's split above the main view (`top: split`, ui shell §2.1), resizable by its edge, never over the
+  structure; shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept
+  layout never brings back a band that should not show); its height `heightPx` when shown. Why a split, not the stage's
+  overlaid band: the structure keeps all of its canvas (the author: never over the structure).
 
 ## Command menu
 
@@ -266,10 +272,10 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   pending) with, in order, Trajectory (when it has several models), Entities (lazy: `children(id, 'entities')` read only
   when opened, a Loading row until its group is ready, EC-36; entity rows with their leaves: a polymer's or water's
   chains, a ligand's or a glycan's residues, one per instance, label and author ids both where they differ,
-  `HEM 508 | B [auth A]`, plugin › Scene › Entities), Sequence (with the sequence feature: its tracks; its eye
-  `sequence.show` for this structure), Components (each component and its representations), Other (when not empty); then
-  the sections Volumes, Particles, Shapes, Measurements, each when not empty. Open until closed by the person: a
-  structure, Components, each component, a section; the rest closed.
+  `HEM 508 | B [auth A]`, plugin › Scene › Entities), Sequence (with the sequence feature, while the structure has a
+  polymer: Sequence), Components (each component and its representations), Other (when not empty); then the sections
+  Volumes, Particles, Shapes, Measurements, each when not empty. Open until closed by the person: a structure,
+  Components, each component, a section; the rest closed.
 - **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
   search too). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
@@ -400,6 +406,37 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   editor claims shows its value with "Open where it lives" (EC-248), which opens the state tree at the node and path
   (`view.open { view: 'state-tree', context: { node, path } }`), offered only with the state tree's commands.
 - **Contributed sections**: the `inspector-section` slot, the picked node the context's `subject`.
+
+## Sequence
+
+- **The band** (`core.top.sequence`, a `stage-top` part; F-SEQ-1): the plugin's one Seq\* viewer
+  (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), on the canvas's color
+  and in its ink (`StageModel.ink`, `data-msui-theme` for Seq\*'s tokens), 96 px when shown. Only the sequences: the
+  complex as the plugin describes it (a block a chain, named by its chain id; plugin › Sequence), no head and no
+  controls of its own; what it shows is set in the Sequence node's inspector. Hover, selection and focus are linked by
+  the plugin's adapter. Its code is a chunk (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's
+  start. Why no controls: the canvas stays clean (the author: the sequence's settings belong in Scene).
+- **Defaults** (`sequenceBandShown`): shown while the style is not `none` and a SeqViewSpec is loaded or the followed
+  structure has polymers (EC-44: none, no band and no Sequence node) and a chain shown (EC-124: chains none, no band
+  until one is shown); past the size gate the node says "whole chains", muted (EC-125).
+- **The Sequence node** (Scene's `sequence` group row): its facts on its row ("3 tracks · auto": the tracks shown,
+  `auto` while `sequence.behavior.follow` is on, "whole chains" past the gate), its eye the band (`sequence.show` this
+  structure or none; from style `none`, `tracks` first), its "…" F-SEQ-3's menu (Add track, Style, Letter colors, Chains
+  with Every chain apart, Follow automatically, Legend), a pick its inspector (the picked key `<structure>/sequence`,
+  unpicked when the structure goes, EC-37).
+- **The inspector** (`SequenceInspectorModel`, the chunk `inspectors.ts` loaded at the first pick): its header
+  (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's), Letters (Plain, Residue
+  classes, Hydrophobicity: `sequence.set-colors`), Chains (All or None as a strip, its value "2 of 4" while picked by
+  hand; a search by chain id, label or author; the checklist, virtual, seven rows high, a row a polymer chain with its
+  entity muted, `role="checkbox"`; Every chain apart) through one `sequence.set-chains { structure, chains, apart }`;
+  then Follow (`sequence.follow`) and Legend (`sequence.set-legend`); then the tracks in the composition's order (the
+  built-ins, then extensions' by order), an eye each (`sequence.add-track` at the band's end, `remove-track`), "N
+  hidden" and Show all. The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a
+  search and a virtual list: a structure of 1,000 chains is usable.
+- **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
+- **The toolbar's Sequence item** (More): the command menu at the Sequence group (the band's commands).
+- **`mountSequenceBand(plugin, element)`**: the band alone on any element (Parts a custom UI can mount alone), its chunk
+  loaded at the mount; `dispose()`.
 
 ## Selection
 
