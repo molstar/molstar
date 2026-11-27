@@ -77,8 +77,8 @@ const sameRow = (a: SceneRow, b: SceneRow) =>
   a.count === b.count &&
   a.recent?.key === b.recent?.key;
 
-/** The groups a row of which is picked as a node is (its inspector: viewer › Sequence). */
-const PickedGroups: readonly SceneGroup[] = ['sequence'];
+/** The groups a row of which is picked as a node is (its inspector: viewer › Sequence, Trajectory). */
+const PickedGroups: readonly SceneGroup[] = ['sequence', 'trajectory'];
 
 /** A picked group row's key (`<structure>/<group>`) read back; undefined for a node's id. */
 export function pickedGroup(key: string | undefined): { structure: Ref; group: SceneGroup } | undefined {
@@ -103,6 +103,8 @@ export class SceneTreeModel {
   readonly #watched = new Map<ReadonlyState<unknown>, () => void>();
   readonly #lists = new Map<string, ReadonlyState<readonly SceneNode[]>>();
   readonly #factStates = new Map<Ref, ReturnType<SceneTreeModel['factsOf']>>();
+  /** Whether a structure has frames (the frames model's count past one): a state that moves only when that does. */
+  readonly #framed = new Map<Ref, ReadonlyState<boolean>>();
   /** What the flatten in progress read: the rest is let go after it. */
   #touched = new Set<ReadonlyState<unknown>>();
   readonly #kept = new Map<string, SceneRow>();
@@ -229,7 +231,8 @@ export class SceneTreeModel {
       row({ type: 'group', key: `${structure}/${g}`, level, expandable, group: g, structure });
     const structure = (s: SceneNode, level: number) => {
       const facts = this.#facts(s.id);
-      if (facts !== 'pending' && facts.models > 1) group(s.id, 'trajectory', level, false);
+      // the frame row first, while it has frames (viewer › Trajectory; EC-110: one frame, no row)
+      if (this.#hasFrames(s.id)) group(s.id, 'trajectory', level, false);
       if (group(s.id, 'entities', level, true)) {
         const state = scene.group(s.id, 'entities');
         this.#watch(state);
@@ -314,6 +317,19 @@ export class SceneTreeModel {
     return facts.value;
   }
 
+  /** Whether a structure has frames (the trajectory feature's frames model), watched by the flatten. */
+  #hasFrames(structure: Ref): boolean {
+    const frames = (this.host.plugin.models as { frames?: { of(s: Ref): ReadonlyState<{ frames: number }> } }).frames;
+    if (!frames) return false;
+    let framed = this.#framed.get(structure);
+    if (!framed) {
+      framed = derive(frames.of(structure), (f) => f.frames > 1);
+      this.#framed.set(structure, framed);
+    }
+    this.#watch(framed);
+    return framed.value;
+  }
+
   /** A structure's facts (counted off the frame; `pending` until then). */
   factsOf(structure: Ref) {
     return this.#scene.facts(structure);
@@ -373,7 +389,7 @@ export class SceneTreeModel {
       });
       return;
     }
-    // a Sequence row: picked while its structure is there (EC-37)
+    // a Sequence or frame row: picked while its structure is there (EC-37)
     const group = pickedGroup(id);
     if (group && this.#get(group.structure)) {
       this.#picked.set(id);

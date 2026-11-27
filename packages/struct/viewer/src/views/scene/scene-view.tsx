@@ -42,7 +42,9 @@ import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import type { StructureSource } from './scene-source.js';
 import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, pickedGroup, type SceneRow, SceneTreeModel } from './scene-tree.js';
+import { TimelineRow } from '@molstar/ui/components/playback/playback';
 import { loadGroupInspectors } from '../sequence/sequence-band.js';
+import { FrameWord, framesTimeline } from '../trajectory/frames.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 
 /** Scene's own place in the rail. */
@@ -171,6 +173,19 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       ) : null}
     </span>
   );
+  // the frame row (viewer › Trajectory): the frames' row in place of its label, its name still the row's
+  const frames =
+    row.type === 'group' && row.group === 'trajectory'
+      ? framesTimeline(model.host.plugin, row.structure!, (id, args) => model.host.run(id, args))
+      : undefined;
+  if (frames) {
+    return {
+      icon: <LiveIcon name={model.icon(row)} />,
+      label,
+      content: <TimelineRow model={frames} lead={false} labels={{ frames: FrameWord }} />,
+      trailing,
+    };
+  }
   // a saccharide's SNFG symbol for its icon, its name in the tooltip (viewer › Scene › Tree)
   const sugar = node?.value?.saccharide;
   return {
@@ -744,7 +759,7 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
 /** The loaded group inspectors' chunk (once a viewer picked a Sequence or frame row). */
 const GroupInspectors = new State<Awaited<ReturnType<typeof loadGroupInspectors>> | undefined>(undefined);
 
-/** A Sequence row's inspector (viewer › Sequence): its chunk loaded at the first pick. */
+/** A Sequence or frame row's inspector (viewer › Sequence, Trajectory): its chunk loaded at the first pick. */
 function GroupInspector(props: {
   ctx: StructViewContext;
   structure: string;
@@ -755,7 +770,13 @@ function GroupInspector(props: {
   const run = (id: string, args: object = {}) => props.run(id, args);
   return (
     <Show when={GroupInspectors}>
-      {(m) => <m.SequenceInspector plugin={props.ctx.plugin} structure={props.structure} run={run} />}
+      {(m) =>
+        props.group === 'sequence' ? (
+          <m.SequenceInspector plugin={props.ctx.plugin} structure={props.structure} run={run} />
+        ) : (
+          <m.FramesInspector plugin={props.ctx.plugin} structure={props.structure} run={run} />
+        )
+      }
     </Show>
   );
 }

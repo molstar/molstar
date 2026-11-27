@@ -4,27 +4,28 @@
 shell and stage. This spec is the behaviour and its reasons; code comments cite its sections (`viewer › Layout`). The
 code is the truth for how. Its views' sections land with their lanes (Home, Scene, Selection, …).
 
-| File               | What                                                                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.ts`          | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)                                                      |
-| `places.ts`        | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition)                                                            |
-| `viewer.tsx`       | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                          |
-| `commands.ts`      | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                  |
-| `layout.ts`        | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                     |
-| `views.tsx`        | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                               |
-| `views/home/`      | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                     |
-| `views/scene/`     | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                           |
-| `views/menu/`      | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                  |
-| `views/selection/` | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection) |
-| `views/help/`      | Help: `help-model.ts`, `help-view.tsx`, the chunk's `help-tab.ts` (Help)                                                           |
-| `views/sequence/`  | the band (`sequence-band.ts`, its chunk `band-view.ts`), the Sequence node (`sequence-facts.ts`, `sequence-inspector*`) (Sequence) |
-| `stage.tsx`        | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                |
-| `status.ts`        | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                         |
-| `playback.tsx`     | the playback bar's host pieces (Stage › Playback)                                                                                  |
-| `ports.ts`         | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                   |
-| `theme.ts`         | the UI theme, the viewer's CSS (Themes)                                                                                            |
-| `_lint/`           | the visual language's lint-able subset (Visual language › Lint)                                                                    |
-| `_layout/`         | the layout check in Chrome over the stories, its fixtures (Visual language › Layout)                                               |
+| File                | What                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.ts`           | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)                                                      |
+| `places.ts`         | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition)                                                            |
+| `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                          |
+| `commands.ts`       | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                  |
+| `layout.ts`         | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                     |
+| `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                               |
+| `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                     |
+| `views/scene/`      | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                           |
+| `views/menu/`       | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                  |
+| `views/selection/`  | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection) |
+| `views/help/`       | Help: `help-model.ts`, `help-view.tsx`, the chunk's `help-tab.ts` (Help)                                                           |
+| `views/sequence/`   | the band (`sequence-band.ts`, its chunk `band-view.ts`), the Sequence node (`sequence-facts.ts`, `sequence-inspector*`) (Sequence) |
+| `views/trajectory/` | the frames' timeline (`frames.ts`), the frame row's inspector, the chip and the canvas bar (`frames-bar.tsx`) (Trajectory)         |
+| `stage.tsx`         | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                |
+| `status.ts`         | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                         |
+| `playback.tsx`      | the playback bar's host pieces (Stage › Playback)                                                                                  |
+| `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                   |
+| `theme.ts`          | the UI theme, the viewer's CSS (Themes)                                                                                            |
+| `_lint/`            | the visual language's lint-able subset (Visual language › Lint)                                                                    |
+| `_layout/`          | the layout check in Chrome over the stories, its fixtures (Visual language › Layout)                                               |
 
 ## Names
 
@@ -112,10 +113,10 @@ plugin's to add.
   Angle, Dihedral, Label, each the tool on in that kind; pressed while on; Selection › Tools), Expand (a submenu: Expand
   viewport, Fullscreen, greyed with the page's reason), Canvas settings, Export, Sequence (the command menu at its
   group, with the sequence feature). A More row keeps its toggle's check and its menu as a submenu.
-- **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection), the
-  trajectory chip's to come, the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not used: the stage's
-  chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status scope comes with split
-  stages).
+- **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the
+  playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not
+  used: the stage's chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status
+  scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
   cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Its
@@ -126,7 +127,8 @@ plugin's to add.
   its Cancel the running root task's, following the task list.
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
-  (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`.
+  (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. The
+  corner holds the story's bar first, else the playing frames' bar (Trajectory).
 - **Bands over the canvas** (`stage-top` parts, `StageTopPart`): each a view with `home: 'top'` and `canvas` (no header)
   in the shell's split above the main view (`top: split`, ui shell §2.1), resizable by its edge, never over the
   structure; shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept
@@ -269,9 +271,9 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
 ### Tree
 
 - **The rows** (F-SCENE-1): each structure (its facts: "1,213 atoms · 2 chains" from `scene.facts`, nothing while
-  pending) with, in order, Trajectory (when it has several models), Entities (lazy: `children(id, 'entities')` read only
-  when opened, a Loading row until its group is ready, EC-36; entity rows with their leaves: a polymer's or water's
-  chains, a ligand's or a glycan's residues, one per instance, label and author ids both where they differ,
+  pending) with, in order, the frame row (while it has frames: Trajectory), Entities (lazy: `children(id, 'entities')`
+  read only when opened, a Loading row until its group is ready, EC-36; entity rows with their leaves: a polymer's or
+  water's chains, a ligand's or a glycan's residues, one per instance, label and author ids both where they differ,
   `HEM 508 | B [auth A]`, plugin › Scene › Entities), Sequence (with the sequence feature, while the structure has a
   polymer: Sequence), Components (each component and its representations), Other (when not empty); then the sections
   Volumes, Particles, Shapes, Measurements, each when not empty. Open until closed by the person: a structure,
@@ -437,6 +439,21 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
 - **The toolbar's Sequence item** (More): the command menu at the Sequence group (the band's commands).
 - **`mountSequenceBand(plugin, element)`**: the band alone on any element (Parts a custom UI can mount alone), its chunk
   loaded at the mount; `dispose()`.
+
+## Trajectory
+
+- **The frame row** (Scene's `trajectory` group row, first under a structure while its frames model counts more than
+  one, EC-110): `@molstar/ui`'s `TimelineRow` in the row's text column (`framesTimeline`: the frame and count from
+  `plugin.models.frames`, play while `models.trajectory.playing` is it; a seek `trajectory.set-frame`, one request in
+  flight, the latest wins, EC-111; play and pause `trajectory.play`, `stop`), its frames called "Model". A pick shows
+  its inspector: the header ("Frames of 1CBS", "Model 3 of 10" muted), the row, then one form: Mode (Loop, Palindrome,
+  Once: `trajectory.set-options { mode }`), Seconds per pass (`secondsPerPass`), and with a box, Periodic box (Molecules
+  whole, Into the box, No jumps, As in the file: `trajectory.set-periodic`, a step).
+- **Over the canvas** (F-TRAJ-3, `framesChrome`): while the playing structure's row is on screen (Scene the open,
+  unfolded panel, no card), a chip in the bottom row (`trajectory`: "Model 3 of 10", which opens Scene, and Pause);
+  otherwise the full bar in the top-left corner: a `PlaybackDeck` with the frames' row and, in the row's `actions`, the
+  playback options' menu (the mode, the periodic box when it has one). A story's bar holds the corner first: the frames
+  keep their chip then. Why: one place for what plays, the stop always in view.
 
 ## Selection
 

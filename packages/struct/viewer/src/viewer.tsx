@@ -42,7 +42,7 @@ import {
   type UiTheme,
   UiThemes,
 } from './spec.js';
-import { bindStage, StructStage, toolbarGroups } from './stage.js';
+import { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
 import {
   defineViewerStyles,
@@ -57,6 +57,7 @@ import { CommandMenuModel } from './views/menu/menu-model.js';
 import { legendsShown, setLegendsShown, StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
+import { framesChrome } from './views/trajectory/frames-bar.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -348,6 +349,9 @@ export async function createStructViewer(
     // the selection bar, the tool's hint and the canvas's menus (viewer › Selection › Bar, menus)
     const chrome = selectionChrome(viewer);
     undo.push(() => chrome.dispose());
+    // the playing frames' chip and bar (viewer › Trajectory)
+    const frames = framesChrome(viewer, storyBarShown(viewer, storyOpen));
+    undo.push(() => frames.dispose());
     const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
@@ -362,7 +366,8 @@ export async function createStructViewer(
           chrome.attach(el);
         }}
         storyOpen={storyOpen}
-        row={chrome.row}
+        row={{ ...chrome.row, ...frames.row }}
+        framesLead={frames.lead}
         topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
         overlays={
           <>
