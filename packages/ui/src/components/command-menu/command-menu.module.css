@@ -251,6 +251,13 @@
 }
 
 /* What ends a row (a key, a group's chevron): quiet, clear of the meta. */
+/* A command's other keys after its first: "+1", a caption, every key in the caps' title. */
+.capMore {
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  white-space: nowrap;
+}
+
 .rowEnd {
   display: inline-flex;
   align-items: center;

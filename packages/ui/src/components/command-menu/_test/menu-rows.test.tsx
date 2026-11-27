@@ -201,3 +201,18 @@ describe('what closes it (commands §5.1)', () => {
     expect(t.closed()).toBe(0);
   });
 });
+
+describe('a row’s keys', () => {
+  it('several keys per command: the first, "+N", every one in its title', () => {
+    const m = manager([
+      { id: 'cam.back', title: 'Previous camera', category: 'Camera', shortcut: { key: 'b' }, run: () => ({}) },
+    ]);
+    m.keymap.setApp({ 'cam.back': [{ key: 'b' }, { key: 'arrowleft', alt: true }] });
+    const t = mount({ manager: m });
+    flush();
+    t.type('previous');
+    const caps = t.container.querySelector(`[role=option] .${classes.rowEnd}`) as HTMLElement;
+    expect(caps.textContent).toBe('B+1');
+    expect(caps.title).toMatch(/^B or (⌥←|Alt\+←)$/);
+  });
+});

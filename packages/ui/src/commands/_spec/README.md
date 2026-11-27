@@ -485,9 +485,10 @@ run never swallows the global one.
 (`remap(id, chord | chords | null)`, `reset`, `resetAll`), saved through the host's `KeymapStore`. `null` removes a key.
 **Several keys per command**: a layer's entry is a chord or a list (`camera.back`'s B and alt+←); `manager.shortcuts(c)`
 is every key now, `manager.shortcut(c)` its first (what a menu's cap shows); each key runs it and indexes alone (§6.1).
-What a store gives back is checked (chords, lists of chords, and `null`); a store that throws keeps nothing.
-`chordFromEvent` records a remap (none for a modifier alone, Tab, the platform's other modifier). Why lists in the
-layers and one `shortcut` on the command: a command names its everyday key, an app or the person adds the rest.
+The menu's row shows the first and "+N", every key in its caps' title; its keys list shows every one. What a store gives
+back is checked (chords, lists of chords, and `null`); a store that throws keeps nothing. `chordFromEvent` records a
+remap (none for a modifier alone, Tab, the platform's other modifier). Why lists in the layers and one `shortcut` on the
+command: a command names its everyday key, an app or the person adds the rest.
 
 ### 6.4 Conflicts
 
