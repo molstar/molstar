@@ -207,6 +207,54 @@ describe('the band', () => {
     await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
   });
 
+  it("the legend's wrapped lines: its row's laid-out height, told by its observer, makes the band taller", async () => {
+    stubCanvas();
+    // the viewer first (its own observers jsdom's none), then a page that lays out for the band: the legend row's
+    // observer and its height (jsdom has neither)
+    m = await mountViewer(plugin);
+    m.viewer.shell.setArea(1000, 900);
+    const observed: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(readonly cb: () => void) {}
+        observe(el: Element) {
+          if (el.hasAttribute('data-struct-sequence-legend')) observed.push(() => this.cb());
+        }
+        disconnect() {}
+      },
+    );
+    let rowPx = 0;
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.hasAttribute('data-struct-sequence-legend') ? rowPx : 0;
+    });
+    await load1cbs(plugin);
+    await settle();
+    expect(observed).toHaveLength(1);
+    const seq = await plugin.models.sequence.viewer();
+    seq.resize(1000);
+    seq.draw();
+    await settle();
+    const group = () => findView(m!.viewer.shell.layout.value, 'core.top.sequence')?.group;
+    const content = seq.height;
+    rowPx = 22;
+    await m.viewer.run('sequence.set-legend', { visible: true });
+    await settle();
+    expect(group()?.size).toBe(content + 22);
+    // wrapped to two lines: the observer tells it
+    rowPx = 44;
+    for (const cb of observed) cb();
+    await settle();
+    expect(group()?.size).toBe(content + 44);
+    await m.viewer.run('sequence.set-legend', { visible: false });
+    await settle();
+    expect(group()?.size).toBe(content);
+    height.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it('its height kept: a resize written to the layout store, shown again at it after EC-124 and a reload', async () => {
     stubCanvas();
     const pending: (() => void)[] = [];
