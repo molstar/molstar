@@ -114,8 +114,9 @@ describe('the Selection panel (F-SEL-11)', () => {
     const runs = ran.length;
     button(section('focus'), 'Focus in Scene').click();
     await settle();
-    // one run: Scene opened (what Scene reads as it opens aside)
-    expect(ran.slice(runs).filter((r) => r.id !== 'scene.read-node')).toEqual([
+    // one run: Scene opened (what Scene reads as it opens aside: a node, a structure's density streaming)
+    const reads = ['scene.read-node', 'volume.get-streaming'];
+    expect(ran.slice(runs).filter((r) => !reads.includes(r.id))).toEqual([
       { id: 'view.open', args: { view: 'scene' } },
     ]);
   });
