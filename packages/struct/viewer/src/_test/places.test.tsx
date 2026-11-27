@@ -18,7 +18,14 @@ import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { DefaultStructViewerSpec, resolvePlaces, type StructViewerSpec, type ToolbarPart } from '../index.js';
+import { domView } from '@molstar/ui/dom';
+import {
+  DefaultStructViewerSpec,
+  type PlaceContribution,
+  resolvePlaces,
+  type StructViewerSpec,
+  type ToolbarPart,
+} from '../index.js';
 import { loadPaneChrome } from '../panes.js';
 import { menuRows } from '../places.js';
 import { toolbarGroups } from '../stage.js';
@@ -76,6 +83,7 @@ async function mount(extra: Partial<StructViewerSpec> = {}) {
 }
 
 const text = (el: Element | null | undefined) => el?.textContent ?? '';
+const drawnNothing = domView(() => null);
 
 describe('the stand-in in every place', () => {
   it("the rail's tab, a card, a stage pane, the toolbar's pill and More, the plugin's label line and prefix", async () => {
@@ -228,5 +236,71 @@ describe('the stand-in in every place', () => {
     const row = r.rows.find((x) => x.id === 'stand.atom-menu.ping')!;
     expect(row).toMatchObject({ label: 'Ping it', place: 'atom-menu' });
     expect(r.sections.find((s) => s.id === 'stand.home-import.main')?.place).toBe('home-import');
+  });
+});
+
+describe('an extension that throws never breaks the shell', () => {
+  const boom = () => {
+    throw new Error('boom');
+  };
+  const broken = { mount: boom } as never;
+  const failing: PlaceContribution[] = [
+    { place: 'rail-tab', id: 'bad.tab.when', label: 'Bad tab', icon: 'layout-grid', when: boom, view: drawnNothing },
+    {
+      place: 'stage-pane',
+      id: 'bad.pane.when',
+      label: 'Bad pane',
+      icon: 'layout-grid',
+      when: boom,
+      view: drawnNothing,
+    },
+    { place: 'stage-pane', id: 'bad.pane.view', label: 'Bad view', icon: 'layout-grid', view: broken },
+    {
+      place: 'canvas-overlay',
+      id: 'bad.overlay.when',
+      label: 'Bad',
+      corner: 'bottom-left',
+      when: boom,
+      view: drawnNothing,
+    },
+    { place: 'canvas-overlay', id: 'bad.overlay.view', label: 'Bad', corner: 'bottom-left', view: broken },
+    { place: 'atom-menu', id: 'bad.atom-menu.args', label: 'Bad args', command: 'stand.ping', args: boom },
+  ];
+  const warned = (code: string, id: string) => {
+    plugin.models.log.flush();
+    return plugin.models.log.entries.value.filter((e) => e.code === code && e.source === id).length;
+  };
+
+  it('a `when` factory that throws leaves its tab, pane and overlay out, said once each', async () => {
+    const m = await mount({ places: failing });
+    expect(m.el.querySelector('nav button[aria-label="Bad tab"]')).toBeNull();
+    const r = await m.viewer.run('view.open', { view: 'bad.pane.when' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.view-unavailable' } });
+    expect(m.el.querySelector('[data-struct-overlay="bad.overlay.when"]')).toBeNull();
+    for (const id of ['bad.tab.when', 'bad.pane.when', 'bad.overlay.when'])
+      expect(warned('struct.place.when-threw', id)).toBe(1);
+  });
+
+  it('a view that throws draws nothing, said once: an overlay, a pane (its chrome kept)', async () => {
+    const m = await mount({ places: failing });
+    const el = m.el.querySelector('[data-struct-overlay="bad.overlay.view"]');
+    expect(el).toBeTruthy();
+    expect(el!.childNodes.length).toBe(0);
+    await m.open('bad.pane.view');
+    expect(m.viewer.shell.card.value?.ref).toBe('bad.pane.view');
+    expect(m.el.querySelector('[data-card] button[aria-label="Pop out over the canvas"]')).toBeTruthy();
+    expect(warned('struct.place.view-threw', 'bad.overlay.view')).toBe(1);
+    expect(warned('struct.place.view-threw', 'bad.pane.view')).toBe(1);
+  });
+
+  it("a menu row's arguments that throw run nothing, said once", async () => {
+    const m = await mount({ places: failing });
+    const rows = menuRows(m.viewer, m.viewer.places.rows, 'atom-menu', { target: 'A:1' });
+    const bad = rows.find((r) => r.id === 'bad.atom-menu.args')!;
+    bad.run();
+    bad.run();
+    await plugin.settle();
+    expect(log.pings).toEqual([]);
+    expect(warned('struct.place.args-threw', 'bad.atom-menu.args')).toBe(1);
   });
 });

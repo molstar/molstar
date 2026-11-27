@@ -15,6 +15,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { domView, getScope, onCleanup, Show, type ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
+import { mountPlace } from './places.js';
 import type { StagePanePart, StructViewContext } from './spec.js';
 
 /** What the chrome reads of the panes: the open list, the parts' names, a command run, a part's view context. */
@@ -62,7 +63,8 @@ export function paneBody(host: PaneChromeHost, p: StagePanePart): ViewRenderer<S
   const many = derive(host.open, (ids) => (ids.length > 1 ? ids : undefined));
   return domView(({ ctx }) => {
     const el = document.createElement('div');
-    const stop = p.view.mount(el, host.context(ctx), getScope()!);
+    const context = host.context(ctx);
+    const stop = mountPlace(context.plugin, p.id, p.view, el, context, getScope()!);
     onCleanup(stop);
     return (
       <>

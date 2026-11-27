@@ -14,6 +14,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { type Child, For, getScope, onCleanup, Show } from '@molstar/ui/dom';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
+import { mountPlace, placeState } from './places.js';
 import type { CanvasOverlayPart, OverlayCorner, StructViewContext } from './spec.js';
 import type { StructViewer } from './viewer.js';
 
@@ -26,7 +27,7 @@ export function cornerOverlays(
   expanded: ReadonlyState<boolean>,
 ): ReadonlyState<{ readonly shown: readonly CanvasOverlayPart[]; readonly more: number }> {
   const mine = parts.filter((p) => p.corner === corner);
-  const whens = mine.map((p) => p.when?.(viewer) ?? new State(true));
+  const whens = mine.map((p) => placeState(viewer.plugin, p.id, p.when && (() => p.when!(viewer))) ?? new State(true));
   return derive([max, expanded, ...whens] as ReadonlyState<unknown>[], (m, open, ...on) => {
     const live = mine.filter((_, i) => on[i] === true);
     const n = open ? live.length : Math.max(0, m as number);
@@ -66,7 +67,7 @@ export function CornerOverlays(props: {
         {(p) => {
           const el = document.createElement('div');
           el.setAttribute('data-struct-overlay', p.id);
-          onCleanup(p.view.mount(el, context(p), getScope()!));
+          onCleanup(mountPlace(viewer.plugin, p.id, p.view, el, context(p), getScope()!));
           return el;
         }}
       </For>

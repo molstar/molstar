@@ -33,7 +33,7 @@ import { viewerExtension } from './commands.js';
 import { conditionalTabs, LayoutKeeper } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
-import { partIdsOf, type ResolvedPlaces, resolvePlaces } from './places.js';
+import { partIdsOf, placeState, type ResolvedPlaces, resolvePlaces } from './places.js';
 import {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
@@ -219,7 +219,7 @@ export async function createStructViewer(
       box: spec.stagePane?.floating ?? DefaultStagePaneBox,
       run: (id, args) => void run(id, args),
       context: (ctx) => Object.assign(Object.create(ctx) as ShellViewContext, { plugin, viewer }),
-      when: (p) => p.when?.(viewer),
+      when: (p) => placeState(plugin, p.id, p.when && (() => p.when!(viewer))),
       // the marks a pane owns go with it (EC-226)
       unmark: (owner) => {
         if ('highlight' in plugin.models && plugin.models.highlight.marks.value.has(owner))
@@ -229,6 +229,10 @@ export async function createStructViewer(
     undo.push(() => panes.dispose());
     const paneSync = derive([shell.card, shell.layout], () => undefined).subscribe(() => panes.sync());
     undo.push(() => paneSync.unsubscribe());
+    // a tab's `when`, made once and guarded: one that throws leaves the tab out (viewer › Places)
+    const tabWhen = new Map(
+      places.tabs.map((t) => [t.id, placeState(plugin, t.id, t.when && (() => t.when!(viewer)))]),
+    );
     const defs: ShellViewDef[] = [
       ...places.tabs.map(
         (t, i): ShellViewDef => ({
@@ -239,7 +243,7 @@ export async function createStructViewer(
           order: i,
           place: t.dock ?? 'strip',
           compactBar: t.compactBar ?? t.dock !== 'foot',
-          ...(t.when ? { visible: t.when(viewer) } : {}),
+          ...(tabWhen.get(t.id) ? { visible: tabWhen.get(t.id)! } : {}),
           ...(t.fill ? { fill: true } : {}),
           render: wrap(t.view, viewer),
         }),
@@ -290,7 +294,7 @@ export async function createStructViewer(
     undo.push(
       conditionalTabs(
         shell,
-        places.tabs.map((t) => ({ id: t.id, ...(t.when ? { when: t.when(viewer) } : {}) })),
+        places.tabs.map((t) => ({ id: t.id, ...(tabWhen.get(t.id) ? { when: tabWhen.get(t.id)! } : {}) })),
       ),
     );
     // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
