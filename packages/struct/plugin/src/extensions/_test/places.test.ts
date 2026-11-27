@@ -5,6 +5,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
 import { type PlaceEntry, PlaceNames, PlacesModel } from '../places.js';
@@ -53,6 +54,18 @@ describe('the places as a model', () => {
     expect(ids(model.shown('scene-other-row', { chains: 2 }))).toEqual(['viewer.row.assembly', 'stand.row.marker']);
     // `when` false: not shown; re-asked for the next context (EC-40)
     expect(ids(model.shown('scene-other-row', { chains: 1 }))).toEqual(['viewer.row.assembly']);
+  });
+
+  it('EC-40: a `when` that is a state is read and watched, with the entries and the owners, so a view asks again', async () => {
+    const { p, model } = await placesOf();
+    await p.extensions.load('stand');
+    const fetched = new State(false);
+    model.add('stand', [{ place: 'scene-other-row', id: 'stand.row.fetched', label: 'Fetched', when: () => fetched }]);
+    const watched = new Set<unknown>();
+    expect(ids(model.shown('scene-other-row', {}, (s) => watched.add(s)))).toEqual([]);
+    expect(watched).toEqual(new Set([model.version, p.extensions.list, fetched]));
+    fetched.set(true);
+    expect(ids(model.shown('scene-other-row', {}))).toEqual(['stand.row.fetched']);
   });
 
   it('EC-123, EC-321: an entry whose `when` throws is left out with one warning; the rest shows', async () => {

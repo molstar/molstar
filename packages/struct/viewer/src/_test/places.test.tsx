@@ -89,6 +89,11 @@ async function mount(extra: Partial<StructViewerSpec> = {}) {
 
 const text = (el: Element | null | undefined) => el?.textContent ?? '';
 const drawnNothing = domView(() => null);
+const flipEl = () => {
+  const el = document.createElement('span');
+  el.setAttribute('data-flip', '');
+  return el;
+};
 
 describe('the stand-in in every place', () => {
   it("the rail's tab, a card, a stage pane, the toolbar's pill and More, the plugin's label line and prefix", async () => {
@@ -168,8 +173,7 @@ describe('the stand-in in every place', () => {
 
   it('the atom menu after its own rows, the summary before More, a node menu after its own: each runs its command', async () => {
     const m = await mount();
-    const rows = (place: 'atom-menu' | 'summary-menu', target: string) =>
-      menuRows(m.viewer, m.viewer.places.rows, place, { target });
+    const rows = (place: 'atom-menu' | 'summary-menu', target: string) => menuRows(m.viewer, place, { target });
     const bar = new SelectionBarModel({ plugin, run: m.viewer.run, rows });
     const atom = bar.atomMenu({ structures: [], select: { address: 'A:1' } } as never);
     expect(atom.at(-1)).toMatchObject({ id: 'stand.atom-menu.ping', label: 'Stand-in atom-menu', separated: true });
@@ -180,7 +184,7 @@ describe('the stand-in in every place', () => {
     const tree = new SceneTreeModel({
       plugin,
       run: m.viewer.run,
-      rows: (node) => menuRows(m.viewer, m.viewer.places.rows, 'node-menu', { node }),
+      rows: (node) => menuRows(m.viewer, 'node-menu', { node }),
     });
     const node = tree.menu(tree.rows.value[0]);
     expect(node.at(-1)?.id).toBe('stand.node-menu.ping');
@@ -193,7 +197,7 @@ describe('the stand-in in every place', () => {
 
   it('a row whose `when` is false is left out, asked again each time (EC-222); one that throws, left out with one warning', async () => {
     const m = await mount();
-    const rows = () => menuRows(m.viewer, m.viewer.places.rows, 'atom-menu', { target: 'A:1' });
+    const rows = () => menuRows(m.viewer, 'atom-menu', { target: 'A:1' });
     m.on.rows.set(false);
     expect(rows()).toEqual([]);
     m.on.rows.set(true);
@@ -238,8 +242,8 @@ describe('the stand-in in every place', () => {
     });
     expect(r.cards[0].id).toBe('stand.card.main');
     expect(r.overlays.map((o) => o.id)).toEqual(['stand.overlay.1', 'stand.overlay.3']);
-    const row = r.rows.find((x) => x.id === 'stand.atom-menu.ping')!;
-    expect(row).toMatchObject({ label: 'Ping it', place: 'atom-menu' });
+    const row = r.owned.find(([, x]) => x.id === 'stand.atom-menu.ping')!;
+    expect(row).toMatchObject(['viewer', { label: 'Ping it', place: 'atom-menu' }]);
     expect(r.sections.find((s) => s.id === 'stand.home-import.main')?.place).toBe('home-import');
   });
 });
@@ -252,6 +256,35 @@ describe('the scene places and the editors', () => {
     const row = m.el.querySelector(`[data-scene-key="${structure.id}"]`)!;
     expect(row.querySelector('[data-struct-row-part="stand.row-part.badge"] [data-stand]')).toBeTruthy();
     expect(m.el.querySelectorAll('[data-struct-row-part]')).toHaveLength(1);
+  });
+
+  it('EC-40: a row part and a menu row whose `when` is a state: the row part follows it, the menu at its next opening', async () => {
+    const shown = new State(false);
+    const m = await mount({
+      places: [
+        {
+          place: 'scene-row-part',
+          id: 'flip.row-part.badge',
+          label: 'Flip',
+          when: (n) => (n.kind === 'structure' ? shown : false),
+          view: domView(flipEl),
+        },
+        { place: 'atom-menu', id: 'flip.atom-menu.ping', label: 'Flip', command: 'stand.ping', when: () => shown },
+      ],
+    });
+    await m.open('core.tab.scene');
+    const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!;
+    const row = () => m.el.querySelector(`[data-scene-key="${structure.id}"]`)!;
+    const atom = () => menuRows(m.viewer, 'atom-menu', { target: 'A:1' }).map((r) => r.id);
+    expect(row().querySelector('[data-flip]')).toBeNull();
+    expect(atom()).not.toContain('flip.atom-menu.ping');
+    shown.set(true);
+    flush();
+    expect(row().querySelector('[data-flip]')).toBeTruthy();
+    expect(atom()).toContain('flip.atom-menu.ping');
+    shown.set(false);
+    flush();
+    expect(row().querySelector('[data-flip]')).toBeNull();
   });
 
   it("an editor in the viewer's one registry (the inspector's and the state tree's forms draw with it); one that throws gives the row back", async () => {
@@ -412,7 +445,7 @@ describe('an extension that throws never breaks the shell', () => {
 
   it("a menu row's arguments that throw run nothing, said once", async () => {
     const m = await mount({ places: failing });
-    const rows = menuRows(m.viewer, m.viewer.places.rows, 'atom-menu', { target: 'A:1' });
+    const rows = menuRows(m.viewer, 'atom-menu', { target: 'A:1' });
     const bad = rows.find((r) => r.id === 'bad.atom-menu.args')!;
     bad.run();
     bad.run();

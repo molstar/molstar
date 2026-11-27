@@ -1,0 +1,312 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Scene's other rows, drawn (viewer › Scene › Other rows; viewer › Places, Scene other row): the viewer draws the row's
+// chrome around the extension's content. A row: its icon, label (cut), line, busy while its command runs, Open and the
+// eye; picked, the inspector: the row, the fold holding the extension's body (mounted only while unfolded, so a pending
+// edit is cancelled as it unmounts: EC-224) and the primary action. A lazy part's placeholder: its label, its state and
+// Retry; picked or opened, it loads.
+
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
+import { Button } from '@molstar/ui/components/button/button';
+import { Expandable } from '@molstar/ui/components/expandable/expandable';
+import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
+import type { TreeRowView } from '@molstar/ui/components/tree/tree';
+import { type Child, getScope, onCleanup, Show } from '@molstar/ui/dom';
+import { PinnedHeader, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
+import { mountPlace } from '../../places.js';
+import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart, StructViewContext } from '../../spec.js';
+import { Eye } from './scene-eye.js';
+import type { SceneOtherHost } from './scene-other.js';
+import type { SceneRow } from './scene-tree.js';
+
+/** An edit's wait by default (ms): a drag's last value runs once. */
+const EditMs = 300;
+
+/** The extension's part of a row, its own code run guarded: one that throws gives `fallback` (the row stays up). */
+function guarded<T>(fn: () => T, fallback: T): T {
+  try {
+    return fn();
+  } catch {
+    return fallback;
+  }
+}
+
+/** The other rows' state and actions: busy by row, the folds kept by row (open until folded). */
+export class OtherRows {
+  readonly #running = new Map<string, State<number>>();
+  readonly #folds = new Map<string, State<boolean>>();
+  /** Each row's eye state, asked once a row (the row and its inspector share it). */
+  readonly #shown = new Map<string, ReadonlyState<boolean> | undefined>();
+
+  constructor(private readonly host: SceneOtherHost) {}
+
+  /** What the row's entry is asked about. */
+  on(row: SceneRow): SceneOtherRowOn {
+    return { plugin: this.host.plugin, structure: row.structure! };
+  }
+
+  /** The loaded entry; none for a placeholder. */
+  part(row: SceneRow): SceneOtherRowPart | undefined {
+    return row.place?.kind === 'entry' ? (row.place.entry as unknown as SceneOtherRowPart) : undefined;
+  }
+
+  #count(row: SceneRow) {
+    let n = this.#running.get(row.key);
+    if (!n) this.#running.set(row.key, (n = new State(0)));
+    return n;
+  }
+
+  /** Busy while its eye's command, its `opens` (an async one until it settles) or its load runs. */
+  busy(row: SceneRow): ReadonlyState<boolean> {
+    return derive(this.#count(row), (n) => n > 0);
+  }
+
+  /** Runs the row's work, busy meanwhile; one that throws is said in the log (a warning), never unhandled. */
+  async #track(row: SceneRow, work: () => Promise<unknown>) {
+    const n = this.#count(row);
+    n.set(n.value + 1);
+    try {
+      await work();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      const id = row.place?.entry.id ?? row.key;
+      this.host.plugin.models.log.write({
+        text: `The place entry "${id}" failed: ${message}`,
+        kind: 'warning',
+        code: 'struct.place.run-failed',
+        source: id,
+      });
+    } finally {
+      n.set(n.value - 1);
+    }
+  }
+
+  /** A command the row runs, when the plugin has it (as a menu row's): none, its button is not drawn. */
+  #composed<C extends { readonly command: string }>(c: C | undefined): C | undefined {
+    return c && this.host.plugin.commands.get(c.command) ? c : undefined;
+  }
+
+  /** Its `opens`, when its command is composed. */
+  opens(row: SceneRow) {
+    return this.#composed(this.part(row)?.opens);
+  }
+
+  /** Its eye, when its command is composed. */
+  eye(row: SceneRow) {
+    return this.#composed(this.part(row)?.eye);
+  }
+
+  /** The line after its label: the extension's, a placeholder's state. */
+  line(row: SceneRow): ReadonlyState<string> {
+    const item = row.place!;
+    if (item.kind === 'placeholder') {
+      const text =
+        item.state === 'failed'
+          ? `Could not load: ${item.error ?? 'unknown error'}`
+          : item.state === 'loading'
+            ? 'Loading…'
+            : 'Loads when opened';
+      return new State(text);
+    }
+    const p = this.part(row)!;
+    return guarded(() => p.line?.(this.on(row)), undefined) ?? new State('');
+  }
+
+  /** Whether its eye shows; none without an eye. */
+  shown(row: SceneRow): ReadonlyState<boolean> | undefined {
+    if (this.#shown.has(row.key)) return this.#shown.get(row.key);
+    const eye = this.eye(row);
+    const state = eye && guarded(() => eye.shown(this.on(row)), undefined);
+    this.#shown.set(row.key, state);
+    return state;
+  }
+
+  /** The eye's press: its command with `{ structure, visible }` (or its own `args`), busy until it settles. */
+  toggle(row: SceneRow) {
+    const eye = this.eye(row);
+    const visible = !this.shown(row)?.value;
+    if (!eye) return;
+    const on = this.on(row);
+    const args = guarded(() => eye.args?.(on, visible), undefined) ?? { structure: on.structure, visible };
+    return this.#track(row, () => this.host.run(eye.command, args));
+  }
+
+  /** Enter, a double-click, Open and the primary action: its `opens` command, busy until it settles; a placeholder loads. */
+  open(row: SceneRow) {
+    if (row.place?.kind === 'placeholder') return this.load(row);
+    const opens = this.opens(row);
+    if (!opens) return;
+    const on = this.on(row);
+    const args = guarded(() => opens.args?.(on), undefined) ?? { structure: on.structure };
+    return this.#track(row, () => this.host.run(opens.command, args));
+  }
+
+  /** A placeholder's load (its first use, Retry): the plugin part, then the viewer part over its stubs. */
+  load(row: SceneRow) {
+    const item = row.place;
+    if (item?.kind !== 'placeholder') return;
+    return this.#track(row, () => item.retry());
+  }
+
+  /** Picked: a placeholder not tried yet loads (a place shown and opened is a first use). */
+  picked(row: SceneRow) {
+    if (row.place?.kind === 'placeholder' && row.place.state === 'stub') void this.load(row);
+  }
+
+  /** The body's fold, open until the person folds it (kept per row while the view lives). */
+  fold(row: SceneRow): State<boolean> {
+    let open = this.#folds.get(row.key);
+    if (!open) this.#folds.set(row.key, (open = new State(true)));
+    return open;
+  }
+
+  /** The tree's row (Scene's `rowView` for a `place` row). */
+  view(row: SceneRow): TreeRowView {
+    return otherRowView(this, row);
+  }
+
+  /** The inspector of the picked row. */
+  inspector(row: SceneRow, ctx: StructViewContext): Child {
+    return <OtherInspector rows={this} row={row} ctx={ctx} />;
+  }
+
+  /** The rows shown now (`keys`): what is kept for the others goes (a row gone), but a run still busy. */
+  keep(keys: ReadonlySet<string>) {
+    for (const map of [this.#folds, this.#shown, this.#running] as Map<string, unknown>[])
+      for (const k of map.keys())
+        if (!keys.has(k) && !((this.#running.get(k)?.value ?? 0) > 0 && map === this.#running)) map.delete(k);
+  }
+
+  dispose() {
+    this.#running.clear();
+    this.#folds.clear();
+    this.#shown.clear();
+  }
+}
+
+/** A button in a row: its click picks nothing (the row's own). */
+const quiet = (fn: () => Promise<unknown> | undefined) => (e: MouseEvent) => {
+  e.stopPropagation();
+  void fn(); // the rows' actions catch and say their own failures (`#track`)
+};
+
+/** What an other row's trailing part holds: busy, Retry, Open, the eye. */
+function trailing(rows: OtherRows, row: SceneRow): Child {
+  const item = row.place!;
+  const busy = rows.busy(row);
+  const opens = rows.opens(row);
+  const shown = rows.shown(row);
+  return (
+    <span style="display: contents;" data-scene-key={row.key} data-struct-other-row={item.entry.id}>
+      <Show when={busy}>
+        {() => (
+          <span data-tip="Working">
+            <Icon name="loader-circle" size={12} label="Working" />
+          </span>
+        )}
+      </Show>
+      {item.kind === 'placeholder' && item.state === 'failed' ? (
+        <Button variant="ghost" size="xs" disabled={busy} onClick={quiet(() => rows.load(row))}>
+          Retry
+        </Button>
+      ) : null}
+      {opens ? (
+        <Button
+          variant="ghost"
+          size="xs"
+          title={opens.title}
+          aria-label={opens.title}
+          disabled={busy}
+          icon={<Icon name="panel-right" />}
+          onClick={quiet(() => rows.open(row))}
+        />
+      ) : null}
+      {shown ? (
+        <Eye visible={shown} label={`Show or hide ${item.entry.label ?? ''}`} onClick={() => rows.toggle(row)} />
+      ) : null}
+    </span>
+  );
+}
+
+const iconOf = (row: SceneRow): IconName => ((row.place?.entry as { icon?: IconName }).icon ?? 'shapes') as IconName;
+
+/** The tree's row of an other row (Scene's `rowView` for `place` rows). */
+function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
+  const shown = rows.shown(row);
+  return {
+    icon: iconOf(row),
+    label: row.place!.entry.label ?? '',
+    description: rows.line(row),
+    muted: shown ? derive(shown, (v) => !v) : undefined,
+    trailing: trailing(rows, row),
+  };
+}
+
+/** The body, mounted while unfolded: its context the view's with the structure and its debounced edits (EC-224). */
+function Body(props: { rows: OtherRows; row: SceneRow; part: SceneOtherRowPart; ctx: StructViewContext }) {
+  const { part, ctx } = props;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let gone = false;
+  onCleanup(() => {
+    gone = true;
+    clearTimeout(timer);
+  });
+  const host = document.createElement('div');
+  host.setAttribute('data-struct-other-body', part.id);
+  const body: SceneOtherRowContext = Object.assign(Object.create(ctx) as StructViewContext, {
+    structure: props.row.structure!,
+    edit(command: string, args: object, ms = EditMs) {
+      if (gone) return; // unmounted: nothing armed
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = undefined;
+        void ctx.viewer.run(command, args);
+      }, ms);
+    },
+  });
+  onCleanup(mountPlace(ctx.plugin, part.id, part.view!, host, body, getScope()!));
+  return host;
+}
+
+/** The inspector of a picked other row: the row, the fold with its body, the primary action; a placeholder's state. */
+function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructViewContext }) {
+  const { rows, row } = props;
+  const part = rows.part(row);
+  const busy = rows.busy(row);
+  const header = (
+    <div class="msui-list">
+      <ViewRow
+        icon={iconOf(row)}
+        label={row.place!.entry.label ?? ''}
+        description={rows.line(row)}
+        trailing={trailing(rows, row)}
+      />
+    </div>
+  );
+  if (!part)
+    return (
+      <PinnedHeader header={header}>
+        <ViewEmpty>Its extension is not loaded yet.</ViewEmpty>
+      </PinnedHeader>
+    );
+  const open = rows.fold(row);
+  return (
+    <PinnedHeader header={header}>
+      {part.view ? (
+        <Expandable title={part.label} open={open} variant="flat">
+          {() => <Show when={open}>{() => <Body rows={rows} row={row} part={part} ctx={props.ctx} />}</Show>}
+        </Expandable>
+      ) : null}
+      {rows.opens(row) ? (
+        <ActionFooter label={part.opens!.title} busy={busy} onApply={() => void rows.open(row)} />
+      ) : null}
+    </PinnedHeader>
+  );
+}

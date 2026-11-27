@@ -16,7 +16,7 @@ import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import type { HoverPlacement } from '@molstar/ui/stage/stage-model';
-import type { SceneNode, StructPlugin, TargetInput } from '@molstar/struct-plugin';
+import type { Ref, SceneNode, StructPlugin, TargetInput } from '@molstar/struct-plugin';
 import type { PlaybackOptions } from './playback.js';
 import { DefaultMenuForms } from './views/menu/forms.js';
 import type { StructViewerLegendsSpec } from './views/looks/stage-looks.js';
@@ -190,6 +190,72 @@ export interface SceneRowPart {
   readonly view: ViewRenderer<StructViewContext & { readonly node: SceneNode }>;
 }
 
+/** What a Scene other row is asked about: the plugin and the structure whose Other group it is in. */
+export interface SceneOtherRowOn {
+  readonly plugin: StructPlugin;
+  readonly structure: Ref;
+}
+
+/** What a Scene other row's body gets: the view's context, its structure, its debounced edits. */
+export interface SceneOtherRowContext extends StructViewContext {
+  readonly structure: Ref;
+  /**
+   * Runs `command` as the person's `ms` (300) after the last call (a slider's drag): a call pending when the body
+   * unmounts (the row folds, unpicked, its structure gone) is cancelled (EC-224).
+   */
+  edit(command: string, args: object, ms?: number): void;
+}
+
+/**
+ * A row of a structure's Other group in Scene (viewer › Places, Scene other row): the extension gives its content,
+ * the viewer the row's chrome (eye, label, line, busy, Open; the inspector's fold and primary action). Shown while
+ * `when(on)` holds (none: always); a state is followed, so outside state that changes asks again (EC-40, EC-222).
+ */
+export interface SceneOtherRowPart {
+  readonly place: 'scene-other-row';
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: IconName;
+  when?(on: SceneOtherRowOn): boolean | ReadonlyState<boolean>;
+  /** The line after the label (its state now: "4 operators", "fetched"). */
+  line?(on: SceneOtherRowOn): ReadonlyState<string>;
+  /** An eye: whether it shows, and the command a press runs (`args(on, visible)`, default `{ structure, visible }`). */
+  readonly eye?: {
+    shown(on: SceneOtherRowOn): ReadonlyState<boolean>;
+    readonly command: string;
+    args?(on: SceneOtherRowOn, visible: boolean): object;
+  };
+  /**
+   * The view it has elsewhere (a stage pane, a card), by its open command, which may be async (fetch, then open): the
+   * row's Open button, Enter or a double-click, and the inspector's primary action, `title` ("Open the PAE plot").
+   */
+  readonly opens?: { readonly command: string; readonly title: string; args?(on: SceneOtherRowOn): object };
+  /** The folded body: in the inspector while the row is picked and its fold open. */
+  readonly view?: ViewRenderer<SceneOtherRowContext>;
+}
+
+/** A lazy viewer part's row, declared before its code loads (drawn as its label, a placeholder and Retry). */
+export type SceneOtherRowStub = Pick<SceneOtherRowPart, 'place' | 'id' | 'label' | 'icon' | 'when'>;
+
+/**
+ * An extension's viewer part (viewer › Composition): its places, after the spec's own, owned by its id (the same id as
+ * its plugin part, which the plugin must compose: EC-221).
+ */
+export interface StructViewerExtension {
+  readonly id: string;
+  readonly places: readonly PlaceContribution[];
+}
+
+/**
+ * A lazy viewer part: its Scene other rows declared (`stub`), drawn as placeholders until its plugin part loads; then
+ * `load` brings its rows (each over the stub of its id). Its other places are not lazy yet (TODO).
+ */
+export interface LazyStructViewerExtension {
+  readonly id: string;
+  readonly stub: { readonly places: readonly SceneOtherRowStub[] };
+  load(): Promise<{ readonly id: string; readonly places: readonly SceneOtherRowPart[] }>;
+}
+
 /**
  * An editor (viewer › Places, Editor): a control for a param wherever a form draws it (the inspector, the state tree),
  * by its provider (`representation:<name>`, `color-theme:<name>`, `preset:<id>`, …), its field format or its type, in
@@ -235,6 +301,7 @@ export type PlaceContribution =
   | MenuRowPart
   | EditorPart
   | SceneRowPart
+  | SceneOtherRowPart
   | SectionPart;
 
 /** Ids of a place's entries in order; `'...'` every entry not named, in the places' order (at most one). */
@@ -270,6 +337,8 @@ export interface StructViewerSpec {
   readonly toolbar?: PlaceOrder;
   /** By part id: `null` removes it, an object patches its fields. */
   readonly overrides?: Readonly<Record<string, null | object>>;
+  /** Extensions' viewer parts, their places after `places` (each needs its plugin part composed: EC-221). */
+  readonly extensions?: readonly (StructViewerExtension | LazyStructViewerExtension)[];
   readonly playback?: PlaybackOptions;
   /** The command menu (viewer › Command menu): the group minimum, the placement, where commands live, own forms. */
   readonly menu?: StructViewerMenuSpec;

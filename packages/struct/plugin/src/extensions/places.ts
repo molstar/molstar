@@ -6,11 +6,12 @@
 
 // The places' contracts as a headless model (plugin › Extensions › Places): the one list of places, what each holds
 // (built-ins first, then extensions in composition order), which `when` holds (one that throws is left out with a
-// warning, once), a lazy owner's entry drawn as its label, a placeholder and Retry, and the rules a place keeps for
+// warning, once; a state followed by the caller, EC-40), a lazy owner's entry drawn as its label, a placeholder and
+// Retry, and the rules a place keeps for
 // every extension: one card and one tool at a time, a corner's overlays past its cap behind a button, a conditional
 // tab whose `when` turns false giving way to the one before it (EC-209). Views are opaque here: the viewer draws them.
 
-import { State } from '@molstar/core/reactive';
+import { isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
 import type { StructIssue } from '../reporting/log.js';
@@ -85,8 +86,11 @@ export interface PlaceEntry<C = unknown, V = unknown> {
   /** `<owner>.<kind>.<name>`: an override reaches it. */
   readonly id: string;
   readonly label?: string;
-  /** Shown while it holds; always without one. */
-  when?(ctx: C): boolean;
+  /**
+   * Shown while it holds; always without one. A state is read now and given to `shown`'s `watch`, so a view asks again
+   * when the outside state it depends on changes (EC-40).
+   */
+  when?(ctx: C): boolean | ReadonlyState<boolean>;
   /** A canvas overlay's corner. */
   readonly corner?: string;
   readonly view?: V;
@@ -107,7 +111,7 @@ export type PlaceItem<C = unknown, V = unknown> =
 export interface PlacesOptions {
   /** `plugin.extensions`: the owners' states, and the load a placeholder's Retry runs. */
   readonly extensions: {
-    readonly list: { readonly value: readonly ExtensionInfo[] };
+    readonly list: ReadonlyState<readonly ExtensionInfo[]>;
     load(id: string): Promise<ExtensionLoadResult>;
   };
   report(issue: StructIssue): void;
@@ -171,13 +175,17 @@ export class PlacesModel {
 
   /**
    * What `place` shows for `ctx`, in order: each entry whose `when` holds (one that throws left out, said once); a stub
-   * entry whose owner is not loaded as a placeholder, and none once it is (its loaded entries replace it).
+   * entry whose owner is not loaded as a placeholder, and none once it is (its loaded entries replace it). `watch` is
+   * given what the answer depends on, in this order: the entries' `version`, the owners' list, then each `when` that is
+   * a state; a view that follows them asks again when one changes (EC-40).
    */
-  shown<C, V>(place: PlaceName, ctx: C): PlaceItem<C, V>[] {
+  shown<C, V>(place: PlaceName, ctx: C, watch?: (state: ReadonlyState<unknown>) => void): PlaceItem<C, V>[] {
+    watch?.(this.version);
+    watch?.(this.#options.extensions.list);
     const states = new Map(this.#options.extensions.list.value.map((e) => [e.id, e]));
     const out: PlaceItem<C, V>[] = [];
     for (const { owner, entry, stub } of this.#entries) {
-      if (entry.place !== place || !this.#holds(entry, ctx)) continue;
+      if (entry.place !== place || !this.#holds(entry, ctx, watch)) continue;
       const info = states.get(owner);
       if (!stub) {
         out.push({ kind: 'entry', owner, entry });
@@ -240,10 +248,13 @@ export class PlacesModel {
     return undefined;
   }
 
-  #holds<C>(entry: PlaceEntry<C>, ctx: C): boolean {
+  #holds<C>(entry: PlaceEntry<C>, ctx: C, watch?: (state: ReadonlyState<unknown>) => void): boolean {
     if (!entry.when) return true;
     try {
-      return entry.when(ctx);
+      const holds = entry.when(ctx);
+      if (!isState(holds)) return holds;
+      watch?.(holds);
+      return (holds as ReadonlyState<boolean>).value;
     } catch (e) {
       if (!this.#threw.has(entry.id)) {
         this.#threw.add(entry.id);

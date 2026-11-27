@@ -7,10 +7,14 @@
 // The places resolved (viewer › Composition): overrides applied (`null` removes, an object patches), the rail tabs, the
 // cards and the toolbar's items ordered by their id lists (`'...'` the rest, in the places' order), every other place
 // in the places' order. An id nobody contributes fails creation naming it (EC-221), except one an override removes.
+// The entries are held in the plugin's places model (plugin › Extensions › Places): one id each, a place's `when` asked
+// there, a lazy viewer part's rows its stubs until its plugin part loads (viewer › Places).
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ViewRenderer, ViewScope } from '@molstar/ui/dom';
 import { codedError } from '@molstar/struct-plugin';
+import type { ExtensionLoadResult } from '@molstar/struct-plugin/extensions/types';
+import { type PlaceEntry, PlacesModel } from '@molstar/struct-plugin/extensions/places';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -18,18 +22,20 @@ import type {
   CanvasOverlayPart,
   CardPart,
   EditorPart,
+  LazyStructViewerExtension,
   MenuRowContext,
   MenuRowPart,
   PlaceContribution,
   PlaceOrder,
   RailItemPart,
   RailTabPart,
-  SceneRowPart,
   SectionPart,
   PagePart,
+  SceneOtherRowPart,
   SectionPlace,
   StagePanePart,
   StageTopPart,
+  StructViewerExtension,
   StructViewerSpec,
   ToolbarPart,
 } from './spec.js';
@@ -43,10 +49,12 @@ export interface ResolvedPlaces {
   readonly toolbar: readonly ToolbarPart[];
   readonly items: readonly RailItemPart[];
   readonly overlays: readonly CanvasOverlayPart[];
-  readonly rows: readonly MenuRowPart[];
   readonly editors: readonly EditorPart[];
-  readonly rowParts: readonly SceneRowPart[];
   readonly sections: readonly SectionPart[];
+  /** Every entry with its owner (`viewer` for the spec's own, else an extension's id), overridden, in order. */
+  readonly owned: readonly (readonly [owner: string, part: PlaceContribution])[];
+  /** The entries as the plugin's places model holds them: what a place shows for a context (`shown`). */
+  readonly model: PlacesModel;
 }
 
 const SectionPlaces: ReadonlySet<SectionPlace> = new Set<SectionPlace>([
@@ -88,22 +96,44 @@ function ordered<T extends { readonly id: string }>(
   return out;
 }
 
-/** The spec's places, overridden and ordered; throws `struct.viewer.*` on an id nobody contributes. */
-export function resolvePlaces(spec: StructViewerSpec): ResolvedPlaces {
+type ViewerPart = NonNullable<StructViewerSpec['extensions']>[number];
+const isEager = (e: ViewerPart): e is StructViewerExtension => 'places' in e;
+const isLazy = (e: ViewerPart): e is LazyStructViewerExtension => !('places' in e);
+
+/** An override applied: removed (`null`, undefined), patched (its `id` and `place` kept), or as it is. */
+function overridden<P extends { readonly id: string; readonly place: string }>(
+  p: P,
+  overrides: Readonly<Record<string, null | object>>,
+): P | undefined {
+  const o = overrides[p.id];
+  return o === null ? undefined : o ? ({ ...p, ...o, id: p.id, place: p.place } as P) : p;
+}
+
+/**
+ * The spec's places, then its eager extensions' (owned by each), overridden and ordered; throws `struct.viewer.*` on an
+ * id nobody contributes. Two parts with one id fail when the model takes them (`struct.compose.duplicate-id`).
+ */
+export function resolvePlaces(spec: StructViewerSpec): Omit<ResolvedPlaces, 'model'> {
   const overrides = spec.overrides ?? {};
-  const ids = new Set<string>();
-  for (const p of spec.places) {
-    if (ids.has(p.id)) fail('struct.viewer.duplicate-part', `Two parts are '${p.id}'.`, p.id);
-    ids.add(p.id);
-  }
+  const listed: (readonly [string, PlaceContribution])[] = [
+    ...spec.places.map((p) => ['viewer', p] as const),
+    ...(spec.extensions ?? []).filter(isEager).flatMap((e) => e.places.map((p) => [e.id, p] as const)),
+  ];
+  // a lazy part's rows are known by their stubs: an override may name them (composition: Parts have ids)
+  const ids = new Set([
+    ...listed.map(([, p]) => p.id),
+    ...(spec.extensions ?? []).filter(isLazy).flatMap((e) => e.stub.places.map((p) => p.id)),
+  ]);
   const removed = new Set<string>();
   for (const [id, o] of Object.entries(overrides)) {
     if (!ids.has(id)) fail('struct.viewer.unknown-override', `The override '${id}' names no part.`, id);
     if (o === null) removed.add(id);
   }
-  const places: PlaceContribution[] = spec.places
-    .filter((p) => !removed.has(p.id))
-    .map((p) => (overrides[p.id] ? ({ ...p, ...overrides[p.id], id: p.id, place: p.place } as PlaceContribution) : p));
+  const owned = listed.flatMap(([owner, p]) => {
+    const q = overridden(p, overrides);
+    return q ? [[owner, q] as const] : [];
+  });
+  const places = owned.map(([, p]) => p);
   const of = <P extends PlaceContribution['place']>(place: P) =>
     places.filter((p): p is Extract<PlaceContribution, { place: P }> => p.place === place);
   return {
@@ -116,11 +146,156 @@ export function resolvePlaces(spec: StructViewerSpec): ResolvedPlaces {
     items: of('rail-item'),
     overlays: of('canvas-overlay'),
     editors: of('editor'),
-    rowParts: of('scene-row-part'),
-    rows: places.filter(
-      (p): p is MenuRowPart => p.place === 'atom-menu' || p.place === 'summary-menu' || p.place === 'node-menu',
-    ),
     sections: places.filter((p): p is SectionPart => SectionPlaces.has(p.place as SectionPlace)),
+    owned,
+  };
+}
+
+/**
+ * The viewer's places (viewer › Places): resolved, and held in the plugin's places model, the spec's own first, then
+ * each extension's; a lazy viewer part's rows as its stubs. A viewer part whose plugin part is not composed fails
+ * (EC-221). `follow` loads a lazy part as its plugin part loads (its rows over its stubs once that one is loaded) and
+ * returns its stop.
+ */
+export function composePlaces(
+  plugin: StructPlugin,
+  spec: StructViewerSpec,
+): { readonly places: ResolvedPlaces; follow(): () => void } {
+  // composed (the spec's) or mounted (listed): an eager one with no engine hook is not listed until the host is made
+  const composed = new Set([
+    ...(plugin.spec.extensions ?? []).map((e) => e.id),
+    ...plugin.extensions.list.value.map((e) => e.id),
+  ]);
+  for (const e of spec.extensions ?? [])
+    if (!composed.has(e.id))
+      fail('struct.viewer.unknown-extension', `The viewer part '${e.id}' has no plugin part: compose '${e.id}'.`, e.id);
+  const resolved = resolvePlaces(spec);
+  const lazy = (spec.extensions ?? []).filter(isLazy);
+  // a lazy viewer part not in yet (its error, once its chunk or its rows failed): its owner reads `loading` while its
+  // plugin part is loaded, `failed` once it failed, so its stub stays drawn with what happened and Retry
+  const parts = new State<ReadonlyMap<string, { readonly error?: string }>>(new Map(lazy.map((e) => [e.id, {}])));
+  const setPart = (id: string, v: { readonly error?: string } | undefined) => {
+    const m = new Map(parts.value);
+    if (v) m.set(id, v);
+    else m.delete(id);
+    parts.set(m);
+  };
+  const owners = derive([plugin.extensions.list, parts], (list, p) =>
+    list.map((e) => {
+      const part = p.get(e.id);
+      if (!part || e.state !== 'loaded') return e;
+      return part.error !== undefined
+        ? { ...e, state: 'failed' as const, error: { code: 'struct.place.view-threw', message: part.error } }
+        : { ...e, state: 'loading' as const };
+    }),
+  );
+  const overrides = spec.overrides ?? {};
+  const rows = (list: readonly SceneOtherRowPart[]) =>
+    list.flatMap((p) => overridden(p, overrides) ?? []) as unknown as PlaceEntry[];
+  let gone = false;
+  const undo: (() => void)[] = [];
+  // each lazy part's chunk, asked as its plugin part starts loading (both load at once), forgotten when it fails (a
+  // Retry asks again); its rows added once the plugin part is loaded
+  const chunks = new Map<string, Promise<readonly SceneOtherRowPart[]>>();
+  const adding = new Map<string, Promise<ExtensionLoadResult>>();
+  const chunkOf = (e: LazyStructViewerExtension) => {
+    let c = chunks.get(e.id);
+    if (!c) {
+      chunks.set(e.id, (c = e.load().then((part) => part.places)));
+      c.catch(() => {}); // its failure is the add's to say
+    }
+    return c;
+  };
+  const add = (e: LazyStructViewerExtension): Promise<ExtensionLoadResult> => {
+    let a = adding.get(e.id);
+    if (a) return a;
+    a = chunkOf(e)
+      .then((places) => {
+        if (gone) return { ok: true } as const;
+        undo.push(model.add(e.id, rows(places)));
+        setPart(e.id, undefined);
+        return { ok: true } as const;
+      })
+      .catch((err: unknown) => {
+        // a chunk that failed, or rows the model refused (an id taken): the stub stays, failed, with Retry
+        chunks.delete(e.id);
+        const message = err instanceof Error ? err.message : String(err);
+        if (!gone) {
+          warnOnce(plugin, e.id, 'view', err);
+          setPart(e.id, { error: message });
+        }
+        return {
+          ok: false,
+          code: 'struct.place.view-threw' as Extract<ExtensionLoadResult, { ok: false }>['code'],
+          message,
+        };
+      });
+    adding.set(e.id, a);
+    return a;
+  };
+  const model = new PlacesModel({
+    extensions: {
+      list: owners,
+      // Retry: the plugin part's load, then the viewer part's again when it failed
+      async load(id) {
+        // failed before this ask: the viewer part is asked again (a failure of this ask's own is its answer)
+        const retry = parts.value.get(id)?.error !== undefined;
+        const r = await plugin.extensions.load(id);
+        const e = lazy.find((x) => x.id === id);
+        if (!r.ok || !e || !parts.value.has(id)) return r;
+        if (retry) {
+          adding.delete(id);
+          setPart(id, {});
+        }
+        return add(e);
+      },
+    },
+    report: (i) => plugin.models.log.write({ text: i.message, kind: 'warning', code: i.code, source: i.source }),
+  });
+  // each owner's removal: an extension's entries go when it is removed from the plugin
+  const removals = new Map<string, () => void>();
+  for (let i = 0; i < resolved.owned.length; ) {
+    const owner = resolved.owned[i][0];
+    let j = i;
+    while (j < resolved.owned.length && resolved.owned[j][0] === owner) j++;
+    const remove = model.add(
+      owner,
+      resolved.owned.slice(i, j).map(([, p]) => p as unknown as PlaceEntry),
+    );
+    if (owner !== 'viewer') removals.set(owner, remove);
+    i = j;
+  }
+  for (const e of lazy) model.add(e.id, rows(e.stub.places as SceneOtherRowPart[]), true);
+  return {
+    places: { ...resolved, model },
+    follow() {
+      // a mounted extension seen in the plugin's list, then gone (its removal): its viewer part's entries go
+      const seen = new Set<string>();
+      const check = () => {
+        const listed = new Set(plugin.extensions.list.value.map((x) => x.id));
+        for (const [owner, remove] of removals) {
+          if (listed.has(owner)) seen.add(owner);
+          else if (seen.has(owner)) {
+            remove();
+            removals.delete(owner);
+          }
+        }
+        for (const e of lazy) {
+          const part = parts.value.get(e.id);
+          if (!part || part.error !== undefined) continue;
+          const state = plugin.extensions.list.value.find((x) => x.id === e.id)?.state;
+          if (state === 'loading') chunkOf(e);
+          if (state === 'loaded') void add(e);
+        }
+      };
+      const stop = listen(plugin.extensions.list, check);
+      check();
+      return () => {
+        gone = true;
+        stop();
+        for (const u of undo.reverse()) u();
+      };
+    },
   };
 }
 
@@ -154,24 +329,6 @@ function warnOnce(plugin: StructPlugin, id: string, what: 'when' | 'view' | 'arg
         ? ['struct.place.view-threw', `The place entry "${id}" draws nothing: its view failed: ${message}`]
         : ['struct.place.args-threw', `The place entry "${id}" ran nothing: its arguments failed: ${message}`];
   plugin.models.log.write({ text, kind: 'warning', code, source: id });
-}
-
-/**
- * Whether a place entry shows for `on`: its `when`, and one that throws is left out, said once in the log as
- * `struct.place.when-threw` (a warning; plugin › Extensions › Places).
- */
-export function placeHolds<C>(
-  plugin: StructPlugin,
-  entry: { readonly id: string; when?(on: C): boolean },
-  on: C,
-): boolean {
-  if (!entry.when) return true;
-  try {
-    return entry.when(on);
-  } catch (e) {
-    warnOnce(plugin, entry.id, 'when', e);
-    return false;
-  }
 }
 
 /**
@@ -214,19 +371,35 @@ export function mountPlace<C>(
 }
 
 /**
+ * What a per-context place shows for `on`, its `when` asked in the places model (said once when it throws, a state
+ * given to `watch`: EC-40); the loaded entries only (a stub's placeholder is the Scene other rows' alone).
+ */
+export function placeEntries<P>(
+  places: ResolvedPlaces,
+  place: 'scene-row-part' | MenuRowPart['place'],
+  on: unknown,
+  watch?: (state: ReadonlyState<unknown>) => void,
+): P[] {
+  return places.model.shown(place, on, watch).flatMap((i) => (i.kind === 'entry' ? [i.entry as unknown as P] : []));
+}
+
+/**
  * A menu's extension rows for `on` (viewer › Places, Menu rows): each whose command is composed and whose `when`
  * holds, as menu items running the command as the person's; the first separated from the built-in rows. Arguments
  * that throw run nothing, said once (`struct.place.args-threw`).
  */
 export function menuRows(
-  viewer: { readonly plugin: StructPlugin; run(id: string, args?: object): Promise<unknown> },
-  rows: readonly MenuRowPart[],
+  viewer: {
+    readonly plugin: StructPlugin;
+    readonly places: ResolvedPlaces;
+    run(id: string, args?: object): Promise<unknown>;
+  },
   place: MenuRowPart['place'],
   on: MenuRowContext,
 ): ContextMenuItem[] {
   const out: ContextMenuItem[] = [];
-  for (const r of rows) {
-    if (r.place !== place || !viewer.plugin.commands.get(r.command) || !placeHolds(viewer.plugin, r, on)) continue;
+  for (const r of placeEntries<MenuRowPart>(viewer.places, place, on)) {
+    if (!viewer.plugin.commands.get(r.command)) continue;
     out.push({
       id: r.id,
       label: r.label,

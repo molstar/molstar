@@ -151,7 +151,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
     plugin,
     run: viewer.run,
     legends: legendsShown(plugin, viewer.spec.legends),
-    rows: (place, target) => menuRows(viewer, viewer.places.rows, place, { target }),
+    rows: (place, target) => menuRows(viewer, place, { target }),
     ...(viewer.spec.restoreMs !== undefined ? { restoreMs: viewer.spec.restoreMs } : {}),
   });
   const subs = [model.state.subscribe((s) => stage.showInRow('selection', s !== undefined))];

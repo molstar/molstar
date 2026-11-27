@@ -7,7 +7,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | File                | What                                                                                                                                                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `spec.ts`           | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)                                                                                                                                           |
-| `places.ts`         | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition); `placeHolds`, `menuRows` (Places)                                                                                                              |
+| `places.ts`         | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition); `composePlaces`: the plugin's places model, lazy viewer parts; `placeEntries`, `menuRows` (Places)                                             |
 | `panes.ts`          | `StagePanes`: the stage panes' open list, `when`, marks; their chrome the chunk `pane-view.tsx` (Layout)                                                                                                                |
 | `overlays.tsx`      | the canvas overlays, a corner's stack and its "N more" (Places)                                                                                                                                                         |
 | `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                                                                                                               |
@@ -55,7 +55,17 @@ like any other; what it needs that the root lacks is the plugin's to add.
   default is a fresh value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
   fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
-  an id an override removes is skipped in a list; two parts with one id fail `struct.viewer.duplicate-part`.
+  an id an override removes is skipped in a list; two parts with one id fail `struct.compose.duplicate-id` (the places
+  model's, plugin › Extensions › Places).
+- **Extensions' viewer parts** (`viewerSpec.extensions`, `StructViewerExtension`: `{ id, places }`): their places after
+  the spec's, owned by the part's id; a part whose plugin part is neither composed (`plugin.spec.extensions`) nor
+  mounted fails creation, `struct.viewer.unknown-extension` (EC-221). A lazy one (`LazyStructViewerExtension`:
+  `{ id, stub: { places }, load }`) declares its Scene other rows (`place`, `id`, `label`, `icon`, `when`), drawn as
+  placeholders; its chunk loads as its plugin part starts loading, and its rows replace the stubs (same id) once both
+  are in: until then the owner reads `loading`, so a picked stub stays. Its other places are not lazy yet (TODO). A
+  chunk that fails, or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub says so
+  with Retry, which asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed from the
+  plugin takes its viewer part's entries with it.
 - **A part's view** is a `ViewRenderer<StructViewContext>`: the shell's context with `plugin` and `viewer`. Every view
   reads the plugin's models and runs its commands; none reaches the engine.
 - **Creation** (`createStructViewer(plugin, element, spec?, options?)`, after the plugin is made): resolve the places;
@@ -152,17 +162,21 @@ resolution. Built: `rail-tab` (Layout), `card`, `stage-pane` (Layout), `stage-to
 `rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections (`home-import`,
 `selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`, `inspector-section`: a
 view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`; label lines: `labels`;
-load options: `formats`; tool modes: `tools`; sequence tracks: `sequenceTracks`, plugin › Sequence). Not built yet:
-scene other rows (TODO).
+load options: `formats`; tool modes: `tools`; sequence tracks: `sequenceTracks`, plugin › Sequence), and
+`scene-other-row` (Scene › Other rows).
 
 - **Extensions are trusted** (plugin › Extensions › Trust): their views run in the page as the person, no sandbox; the
   places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
   throws leaves its entry out (`placeState`); a view whose mount throws draws nothing (`mountPlace`,
   `struct.place.view-threw`); a menu row whose `args` throw runs nothing (`struct.place.args-threw`); each said once a
   plugin, a warning. A lazy chunk that fails to load leaves one line in its place (`chunkView`).
-- **A `when` that throws** leaves its entry out, said once a plugin in the log (`struct.place.when-threw`, a warning,
-  `placeHolds`); `when` is asked again each time the place is drawn (a menu at its opening), so outside state changes
-  show (EC-40, EC-222).
+- **One places model** (`viewer.places.model`, the plugin's `PlacesModel`, plugin › Extensions › Places): every entry,
+  the spec's first (owner `viewer`), then each extension's, one id each. A per-context place (the menu rows, a scene row
+  part, a Scene other row) is read from it (`placeEntries`, `shown`): its `when` asked there, again each time the place
+  is drawn (a menu at its opening), and a `when` that returns a state is followed by the view (EC-40, EC-222); one that
+  throws is left out, said once a viewer in the log (`struct.place.when-threw`, a warning). Why one: two resolutions of
+  one contract drift, and the extensions get one. The `when` factories (a tab's, a pane's, an overlay's) stay the
+  viewer's (`placeState`), and the order lists and overrides `resolvePlaces`'.
 - **Canvas overlay** (`canvas-overlay`, `overlays.tsx`): a view in a corner (`top-left`, `top-right`, `bottom-left`,
   `bottom-right`) while its `when(viewer)` holds, after the corner's own chrome (the story's and the frames' bar, the
   legends, the status line, the toolbar), stacked; the first `viewerSpec.overlay.maxPerCorner` (2) shown, one on a
@@ -173,7 +187,9 @@ scene other rows (TODO).
   handled: Escape's one order (Command menu) skips a prevented key, so the viewer's later rungs (the tool, the menu, the
   focus and the selection) never run on the same press. Why: one press, one rung.
 - **Scene row part** (`scene-row-part`, `views/scene/scene-places.tsx`): a view on each node row its `when(node)` holds
-  for, before the row's eye (a badge, a value, an eye of its own); its context the view's with `node`.
+  for, before the row's eye (a badge, a value, an eye of its own); its context the view's with `node`. A `when` that
+  returns a state is followed: the row's parts are asked again when it changes (EC-40); a menu row's is read at each
+  opening.
 - **Editor** (`editor`): a `ParamEditor` by key (`{ provider }`: `representation:<name>`, `color-theme:<name>`, …;
   `{ format }`; `{ type }`) in the viewer's one registry, `viewer.editors`, which every form of the viewer draws with
   (Scene's inspector, the state tree's cell form). One that throws gives the row back to its own control (EC-250), said
@@ -475,11 +491,11 @@ keys left out with their defaults (the manager's `mergeArgs`), and `look.set` ch
 
 The Focus group (`scene-focus.ts`, with the focus feature), the last root group, beside Measurements:
 
-- **Present** while something is focused or a recent focus remains, nothing else (the author, 2026-11-26: "the focus
-  menu is prolly too overcomplicated"); open by itself while something is focused. Its facts: what is focused, else
-  "nothing focused". Nothing is offered there: what is focused is picked in Entities (a row's Focus or a double-click;
-  Add to the focus) or on the canvas. Why: v5's entries and the chains repeated Entities, and three recent rows two of
-  which read "1 residue" said nothing.
+- **Present** while something is focused, nothing else (the author, 2026-11-26: "the focus menu is prolly too
+  overcomplicated"); open by itself. It goes with the focus (Esc, Clear focus, Unfocus): an empty group would offer
+  nothing. Its facts: what is focused. Nothing is offered there: what is focused is picked in Entities (a row's Focus or
+  a double-click; Add to the focus) or on the canvas. Why: v5's entries and the chains repeated Entities, and three
+  recent rows two of which read "1 residue" said nothing.
 - **The focused row** first: named once as it is focused, by the words of the row that focused it (an Entities row's: a
   residue's or an entity's label, a chain's with its entity's) or a recent one's, else as v5's focus named it
   (`REA 200 | A`, the model's `label`), never the keyword it was asked by; a refocus of the same target (its options)
@@ -499,8 +515,36 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   commands Settings uses: its switch the first row, on or off (drawn or off, Turn off or Turn on:
   `behavior.set-enabled`), then, on, v5's params as a form over `behavior.params`, each change a `behavior.update`. Why
   generic: Settings lists the same toggle by its category, and one path keeps the two in step.
+- **Its inspector is a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when the Focus row is first picked.
+  Why: the app's start carries none of it (−1.9 kB, room for the places model).
 - The Selection panel's Focus section stays the action on the selection (Focus, Keep this view) and opens Scene for the
   options.
+
+### Other rows
+
+A structure's Other group holds its other nodes, its Density, then the extensions' rows (`scene-other-row`,
+`SceneOtherRowPart`; `scene-other.ts`, drawn by the chunk `scene-other-rows.tsx`, loaded at the first such row: an app
+with none never loads it). The extension owns the row's content; the viewer draws its chrome. Why: the extensions get
+one look, and a row's buttons are where every row has them.
+
+- **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
+  state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
+- **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
+  muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
+  load runs (Open greyed meanwhile), Open (`panel-right`, the `opens.title` its name) and the eye (`eye.shown`; a press
+  runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click
+  runs `opens`. Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is
+  said in the log (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with
+  the row. Its key `<structure>/place:<id>`.
+- **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
+  lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and `opens.title` as
+  the primary action (`ActionFooter`). The body is mounted only while picked and unfolded;
+  `edit(command, args, ms = 300)` runs once after the last call, and a pending one is cancelled as the body unmounts:
+  folded, unpicked, the structure gone (EC-224). A row gone (`when` false, its structure removed) is unpicked. Why the
+  body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where
+  the picked row's details do.
+- **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
+  Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 
 ### Inspector
 

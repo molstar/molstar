@@ -7,17 +7,27 @@
  */
 
 // A stand-in extension in every place (tests only, never a real one): its plugin part (a command that counts its runs,
-// a label line, a palette prefix) and its viewer part (one entry in each of the viewer's places), each drawing its id.
+// a label line, a palette prefix) and its viewer part (one entry in each of the viewer's places), each drawing its id;
+// a second, minimal extension with a Scene other row only, eager or lazy (two consumers of the place).
 
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { domView } from '@molstar/ui/dom';
-import type { StructCommand, StructExtension } from '@molstar/struct-plugin';
-import type { MenuRowContext, PlaceContribution } from '../index.js';
+import type { LazyStructExtension, StructCommand, StructExtension } from '@molstar/struct-plugin';
+import type {
+  LazyStructViewerExtension,
+  MenuRowContext,
+  PlaceContribution,
+  SceneOtherRowContext,
+  SceneOtherRowPart,
+  StructViewerExtension,
+} from '../index.js';
 
 /** What the stand-in saw: each run of `stand.ping` with its args. */
 export interface StandInLog {
   readonly pings: object[];
+  /** While set, `stand.ping` waits for it (a slow command: a busy row). */
+  gate?: Promise<void>;
 }
 
 /** Its plugin part: `stand.ping`, a label line, the `!` palette prefix. */
@@ -31,6 +41,7 @@ export function standInExtension(log: StandInLog): StructExtension {
     params: () => ({ on: PD.Text('') }),
     async run(args) {
       log.pings.push(args);
+      await log.gate;
       return {};
     },
   };
@@ -62,6 +73,10 @@ export interface StandInSwitches {
   readonly overlay: State<boolean>;
   /** The menu rows' `when`: `throw` throws. */
   readonly rows: State<boolean | 'throw'>;
+  /** The Scene other row's `when` (a state: EC-40), its line and its eye's state. */
+  readonly other: State<boolean>;
+  readonly line: State<string>;
+  readonly eye: State<boolean>;
 }
 
 export function standInSwitches(): StandInSwitches {
@@ -70,6 +85,75 @@ export function standInSwitches(): StandInSwitches {
     pane: new State(true),
     overlay: new State(true),
     rows: new State<boolean | 'throw'>(true),
+    other: new State(true),
+    line: new State('2 marks'),
+    eye: new State(true),
+  };
+}
+
+/**
+ * The stand-in's Scene other row: `when` a state, a line, an eye and an Open (`stand.ping`, `on`: what ran it), a body
+ * with a debounced edit (its Edit button: `stand.ping { on: 'edit' }` 50 ms later).
+ */
+export function standInOtherRow(on: StandInSwitches): SceneOtherRowPart {
+  return {
+    place: 'scene-other-row',
+    id: 'stand.row.other',
+    label: 'Stand-in row',
+    icon: 'layout-grid',
+    when: () => on.other,
+    line: () => on.line,
+    eye: { shown: () => on.eye, command: 'stand.ping', args: (_, visible) => ({ on: `eye:${visible}` }) },
+    opens: { command: 'stand.ping', title: 'Open the stand-in plot', args: () => ({ on: 'open' }) },
+    view: domView<SceneOtherRowContext>(({ ctx }) => (
+      <div data-stand="stand.row.other">
+        <button type="button" onClick={() => ctx.edit('stand.ping', { on: 'edit' }, 50)}>
+          Edit
+        </button>
+      </div>
+    )),
+  };
+}
+
+/** The second extension (`marker`): a plugin part with nothing but its id, a viewer part with one Scene other row. */
+export const markerExtension = (): StructExtension => ({ id: 'marker', title: 'Marker' });
+
+/** Its row: shown for every structure, a fixed line, a body; no eye, no Open. */
+export function markerRow(): SceneOtherRowPart {
+  return {
+    place: 'scene-other-row',
+    id: 'marker.row.main',
+    label: 'Marker',
+    line: () => new State('one mark'),
+    view: domView(() => <div data-marker="body">marker body</div>),
+  };
+}
+
+export const markerViews = (): StructViewerExtension => ({ id: 'marker', places: [markerRow()] });
+
+/** The marker extension lazy: its plugin part a stub (loaded by `load`), its viewer part its row's stub. */
+export function lazyMarker(gate: { plugin?: Promise<void>; viewer?: Promise<void> } = {}): {
+  readonly plugin: LazyStructExtension;
+  readonly viewer: LazyStructViewerExtension;
+} {
+  return {
+    plugin: {
+      id: 'marker',
+      title: 'Marker',
+      stub: {},
+      async load() {
+        await gate.plugin;
+        return markerExtension();
+      },
+    },
+    viewer: {
+      id: 'marker',
+      stub: { places: [{ place: 'scene-other-row', id: 'marker.row.main', label: 'Marker' }] },
+      async load() {
+        await gate.viewer;
+        return markerViews();
+      },
+    },
   };
 }
 
@@ -159,6 +243,7 @@ export function standInPlaces(on: StandInSwitches): PlaceContribution[] {
     section('export-section'),
     section('canvas-section'),
     section('inspector-section'),
+    standInOtherRow(on),
     {
       place: 'scene-row-part',
       id: 'stand.row-part.badge',

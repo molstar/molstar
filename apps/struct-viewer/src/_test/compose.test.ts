@@ -6,8 +6,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { State } from '@molstar/core/reactive';
+import { createStructPlugin } from '@molstar/struct-plugin';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
+import { createStructViewer, type SceneOtherRowPart } from '@molstar/struct-viewer';
 import { appPluginSpec, appPorts, appViewerSpec, composeApp } from '../compose.js';
 import { readUrlOptions, runUrlLoads } from '../url.js';
 
@@ -109,6 +114,76 @@ describe('the app', () => {
       // nothing loaded and no view: Export greyed with the command's reason
       const action = [...geometry.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Export')!;
       expect(action.getAttribute('aria-disabled')).toBe('true');
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+
+  it("an extension's Scene other row through the app's specs: in the structure's Other group, its line, Open", async () => {
+    // a host's extension over the app's composition: its plugin part and its viewer part, each spec's own list
+    const opened: object[] = [];
+    const plugin = await createStructPlugin(
+      {
+        ...appPluginSpec(),
+        extensions: [
+          ...(appPluginSpec().extensions ?? []),
+          {
+            id: 'probe',
+            title: 'Probe',
+            commands: () => [
+              {
+                id: 'probe.open',
+                title: 'Open the probe',
+                category: 'Probe',
+                effect: 'view',
+                safe: true,
+                async run(args: object) {
+                  opened.push(args);
+                  return {};
+                },
+              } as never,
+            ],
+          },
+        ],
+      },
+      { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+    );
+    const row: SceneOtherRowPart = {
+      place: 'scene-other-row',
+      id: 'probe.row.main',
+      label: 'Probe',
+      line: () => new State('probed'),
+      opens: { command: 'probe.open', title: 'Open the probe' },
+    };
+    const el = document.createElement('div');
+    document.body.append(el);
+    const spec = appViewerSpec(readUrlOptions(''));
+    const viewer = await createStructViewer(plugin, el, { ...spec, extensions: [{ id: 'probe', places: [row] }] });
+    try {
+      const { flush } = await import('@molstar/ui/dom');
+      const { loadSceneOther } = await import('@molstar/struct-viewer/views/scene/scene-other');
+      await loadSceneOther();
+      const cif = readFileSync(resolve(import.meta.dirname, '../../../../data/examples/1cbs_updated.cif'), 'utf8');
+      expect(await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' })).toMatchObject({
+        ok: true,
+      });
+      await viewer.run('view.open', { view: 'scene' });
+      await viewer.settle();
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+      flush();
+      const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+      const rowOf = (key: string) =>
+        el.querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]');
+      rowOf(`${structure}/other`)!.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
+      flush();
+      const probe = rowOf(`${structure}/place:probe.row.main`)!;
+      expect(probe.textContent).toContain('Probe');
+      expect(probe.textContent).toContain('probed');
+      probe.querySelector<HTMLButtonElement>('button[aria-label="Open the probe"]')!.click();
+      await viewer.settle();
+      expect(opened).toEqual([{ structure }]);
     } finally {
       await viewer.dispose();
       await plugin.dispose();

@@ -18,6 +18,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type FixtureName, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
+import { standInExtension, standInPlaces, standInState } from '../support/stand-in.js';
 import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Scene', parameters: { layout: 'fullscreen' } };
@@ -35,6 +36,12 @@ interface SceneOptions {
   readonly entities?: string;
   readonly width?: string;
   readonly height?: string;
+  /**
+   * The stand-in extension composed (`support/stand-in.tsx`), its Scene other row in the structure's Other group
+   * (opened): `row` shows it; `picked` picks it (its body unfolded in the inspector); `busy` presses Open (its fetch
+   * runs a second, then the plot opens); `open` waits for the plot.
+   */
+  readonly other?: 'row' | 'picked' | 'busy' | 'open';
 }
 
 /** The first node of a kind, in tree order (a structure's components and what is under them). */
@@ -77,6 +84,22 @@ async function openEntities(plugin: StructPlugin, host: HTMLElement, focus: stri
   await plugin.settle();
 }
 
+/** The structure's Other group opened as the person opens it; the stand-in's row then picked, or its Open pressed. */
+async function otherRow(plugin: StructPlugin, host: HTMLElement, step: NonNullable<SceneOptions['other']>) {
+  await plugin.settle();
+  const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')?.id;
+  const rowOf = (key: string) =>
+    host.querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
+  const group = rowOf(`${structure}/other`);
+  if (group?.getAttribute('aria-expanded') === 'false') group.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
+  await new Promise((done) => setTimeout(done, 50));
+  const row = rowOf(`${structure}/place:stand.row.marks`);
+  if (step === 'picked') row?.click();
+  if (step === 'busy' || step === 'open')
+    row?.querySelector<HTMLElement>('button[aria-label="Open the stand-in plot"]')?.click();
+  if (step === 'open') await plugin.settle();
+}
+
 function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
   return {
     render: () =>
@@ -94,10 +117,18 @@ function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
           <div data-real="scene" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
         ) as HTMLElement;
         queueMicrotask(async () => {
-          const r = await createRealPlugin();
+          const stand = standInState();
+          const r = await createRealPlugin(
+            options.other
+              ? { spec: (base) => ({ ...base, extensions: [...(base.extensions ?? []), standInExtension(stand)] }) }
+              : undefined,
+          );
           if (gone) return void r.dispose();
           made = r;
-          viewer = await createStructViewer(r.plugin, host, DefaultStructViewerSpec(), { canvasHost: domCanvasHost });
+          stand.plugin = r.plugin;
+          const d = DefaultStructViewerSpec();
+          const spec = options.other ? { ...d, extensions: [{ id: 'stand', places: standInPlaces(stand) }] } : d;
+          viewer = await createStructViewer(r.plugin, host, spec, { canvasHost: domCanvasHost });
           if (gone) return void viewer.dispose().then(() => r.dispose());
           real.set(r);
           for (const f of options.loaded ?? []) await r.loadFixture(f);
@@ -110,6 +141,7 @@ function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
             host.querySelector(`[data-scene-key="${picked}"]`)?.closest<HTMLElement>('[role="treeitem"]')?.click();
           }
           if (options.entities) await openEntities(r.plugin, host, options.entities);
+          if (options.other) await otherRow(r.plugin, host, options.other);
           if (options.focused) {
             await viewer.run('focus.set', { target: options.focused });
             await r.plugin.settle();
@@ -180,3 +212,31 @@ export const Narrow = sceneStory(
     ...common,
   ],
 );
+
+const other = [
+  'check: Other, opened: the stand-in’s row after the structure’s own other rows: its icon, its label cut with an ellipsis before its buttons (never under them), "2 marks" muted on the same line, Open (`panel-right`) and the eye at the end.',
+];
+
+/** The stand-in's Scene other row in the structure's Other group (`support/stand-in.tsx`). */
+export const OtherRow = sceneStory({ loaded: ['1cbs_full.bcif'], other: 'row' }, [
+  ...other,
+  'gesture: the eye hides its marks (the row dims); Enter or a double-click on the row runs Open.',
+]);
+
+/** Picked: the inspector, its body unfolded under the row, the primary action. */
+export const OtherRowPicked = sceneStory({ loaded: ['1cbs_full.bcif'], other: 'picked' }, [
+  ...other,
+  'check: the inspector: the row in the pinned header (label, line, Open, eye), the fold open with the stand-in’s body (a Marks slider), "Open the stand-in plot" as its primary action at the foot.',
+  'gesture: drag the slider: one `stand.ping` after the drag stops (the strip); fold it mid-drag: nothing runs (EC-224).',
+]);
+
+/** Open pressed: busy while its fetch runs (a second), then the plot. */
+export const OtherRowBusy = sceneStory({ loaded: ['1cbs_full.bcif'], other: 'busy' }, [
+  ...other,
+  'check: during its first second the row shows the spinner and Open is greyed; then the plot opens in the panel’s place.',
+]);
+
+/** Open done: the stand-in's plot as a stage pane in the panel's place. */
+export const OtherRowOpen = sceneStory({ loaded: ['1cbs_full.bcif'], other: 'open' }, [
+  'check: the stand-in plot in the panel’s place (its title, Pop out, Back to the panel); Back returns to Scene with its row.',
+]);
