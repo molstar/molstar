@@ -15,7 +15,7 @@ import type { EngineDataChange } from '../engine/bridge.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
-import { entityRows, type StructureSurvey, surveyStructure } from './scene-facts.js';
+import { entitiesRowStructure, entityRows, type StructureSurvey, surveyStructure } from './scene-facts.js';
 import { BuiltInSceneKinds, EngineObjectTypes, EngineTransformers, matchKind } from './scene-kinds.js';
 import type {
   CellView,
@@ -209,9 +209,14 @@ export class StructSceneModel implements SceneModel {
     });
   }
 
-  /** The structure node `id` belongs to (itself, a component's, a representation's), if any. */
+  /** The structure node `id` belongs to (itself, a component's, a representation's, an Entities row's), if any. */
   structureOf(id: Ref): Ref | undefined {
     let node = this.nodes.get(id);
+    if (!node) {
+      // an Entities row is no cell: its id names its structure (plugin › Scene › Entities)
+      const s = entitiesRowStructure(id);
+      return s !== undefined && this.nodes.get(s)?.kind === 'structure' ? s : undefined;
+    }
     while (node && node.kind !== 'structure')
       node = node.parent === undefined ? undefined : this.nodes.get(node.parent);
     return node?.id;

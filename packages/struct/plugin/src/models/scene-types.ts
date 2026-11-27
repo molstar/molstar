@@ -38,6 +38,7 @@ export type SceneNodeKind =
   /** A lazy group's rows (`children(structure, 'entities')`): not cells. */
   | 'entity'
   | 'chain'
+  | 'residue'
   | `ext:${string}`;
 
 /** A node of the scene: a structure, component, representation, volume, …, or an extension's kind. */
@@ -63,6 +64,33 @@ export interface SceneNode {
   readonly opens?: string;
   /** Moves each time the node's derivation changes: caches key on it. */
   readonly version: number;
+  /** A saccharide residue's SNFG symbol (an Entities row of a branched entity, plugin › Scene › Entities). */
+  readonly saccharide?: SceneSaccharide;
+}
+
+/** SNFG's symbol shapes (the engine's carbohydrate constants by name; `flat-hexagon` is SNFG's unknown). */
+export type SnfgShape =
+  | 'sphere'
+  | 'cube'
+  | 'crossed-cube'
+  | 'divided-diamond'
+  | 'cone'
+  | 'divided-cone'
+  | 'flat-box'
+  | 'star'
+  | 'diamond'
+  | 'flat-diamond'
+  | 'flat-hexagon'
+  | 'pentagon';
+
+/** A saccharide's SNFG symbol: its shape, its colors (`#rrggbb`; a divided shape's second half second), its names. */
+export interface SceneSaccharide {
+  readonly shape: SnfgShape;
+  readonly colors: readonly string[];
+  /** SNFG's abbreviation (`Man`, `GlcNAc`; `Unk` unknown). */
+  readonly abbr: string;
+  /** Its name and component (`β-D-mannose (MAN)`): the row's tooltip. */
+  readonly name: string;
 }
 
 /** Counts and kinds of a structure, computed lazily and cached by version (plugin › Scene › Facts). */

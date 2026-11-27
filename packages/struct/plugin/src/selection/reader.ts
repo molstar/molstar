@@ -20,6 +20,7 @@ import { Script } from '@molstar/model/script/script';
 import type { StructPluginConfig } from '../config.js';
 import { codedError } from '../reporting/errors.js';
 import type { StructSceneModel } from '../models/scene.js';
+import { entitiesRowSelect } from '../models/scene-facts.js';
 import type { StructFeature } from '../spec.js';
 import { componentTargetOf } from '../features/component/target.js';
 import { compileParsedAddress, parseAddress } from './address.js';
@@ -535,6 +536,9 @@ export class StructTargetReader implements TargetReader {
     const scene = this.#options.scene();
     const node = scene?.get(ref);
     if (node?.kind === 'structure') return 'structure';
+    // an Entities row (an entity, a chain, a residue): its atoms by its ids (plugin › Scene › Entities)
+    const row = !node && scene?.structureOf(ref) !== undefined ? entitiesRowSelect(ref) : undefined;
+    if (row) return { structures: [scene!.structureOf(ref)!], select: row };
     const t = node?.kind === 'component' ? componentTargetOf(this.#options.engine, ref) : undefined;
     if (!t) throw codedError('struct.scene.not-found', `No structure or component '${ref}'`);
     return t;

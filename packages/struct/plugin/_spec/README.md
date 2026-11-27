@@ -1304,8 +1304,16 @@ the selection's structures (`connectCurrent`).
 - Facts once read stay computed: a new version (a switch, the structure's object made after the read) computes them
   again, never leaving them `pending`.
 - **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows
-  (`<structure>/entities/<entity>`) with their chain rows under them; an expanded group is computed again for a new
-  version. 2,000 chains list under a frame once computed (heavy).
+  (`<structure>/entities/<entity>`) with their leaves under them; an expanded group is computed again for a new version.
+  2,000 chains list under a frame once computed (heavy). The leaves: a polymer's and water's `chain` rows
+  (`…/<label_asym_id>[ <operator>]`, v5's `B [auth A]` where the label and author ids differ), a non-polymer's and a
+  branched entity's `residue` rows, one per instance (`…/<auth_seq_id><ins>`, v5's `HEM 508 | B [auth A]`). Why (the
+  author): a ligand's chain told nothing, its residues are what one picks; a unit may hold several chains (the engine
+  joins waters), so the pass walks chains, not units. A branched entity without a description is named by its
+  saccharides (`Man3GlcNAc2`, the most first) when each is a known one; each saccharide row carries its SNFG symbol
+  (`saccharide`: the shape and colors from the engine's carbohydrate constants by its model's component map, a divided
+  shape's second half the engine's secondary color, an unknown saccharide SNFG's flat hexagon; its name
+  `β-D-mannose (MAN)` from the chemical component). An Entities row is a node a target names (`@<row id>`, Targets).
 - The model's pending lazy work is a settle source (`derived`).
 
 ### Components
@@ -1317,7 +1325,10 @@ the selection's structures (`connectCurrent`).
 - **No duplicates**: the same structure and compiled target return the existing component, `changed: false` (EC-9).
 - **Modify** combines targets (`union`, `subtract`, `intersect`) as one flat list per operation, never atoms; a target
   already included or subtracted changes nothing.
-- `@<node>` names a component (its target) or a structure (all of it); any other ref is `struct.scene.not-found`.
+- `@<node>` names a component (its target), a structure (all of it) or an Entities row (its entity, chain by label id
+  and operator, residue by author number and insertion code, as an expression; `scene.structureOf` reads its structure
+  from its id); any other ref is `struct.scene.not-found`. Why: Focus, Select, hover and the eye of an Entities row all
+  take `@<row id>`, and a row is no cell (the author saw "No structure or component" on its Focus).
 - Text a component reads alone: a keyword, `all`, `@<node>`, a MolScript query; other text is the target reader's.
 - An empty component is kept (`config.scene.switch.emptyComponents`: `keep`) or removed (`nullIfEmpty`).
 
@@ -1362,10 +1373,10 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
 - **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
   `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
   shown: the eye hid what was there, and what is added is what the person wants to see.
-- **Hidden contents** (F-COMP-5): `contents.set-visibility` hides an entity or chain (an Entities row,
-  `@<structure>/entities/<entity>[/<chain>]`) or any target from every component of the structure, kept on the structure
-  cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes back when
-  shown. An Entities row's `visible` says whether it is hidden.
+- **Hidden contents** (F-COMP-5): `contents.set-visibility` hides an entity, chain or residue (an Entities row,
+  `@<structure>/entities/<entity>[/<chain>[/<residue>]]`) or any target from every component of the structure, kept on
+  the structure cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes
+  back when shown. An Entities row's `visible` says whether it is hidden.
 - **Hide and show** (`representation.hide`, `representation.show`: the representation feature's lazy commands, their
   code `hide.ts`): hide adds a transparency layer of 1 over the target (the looks' `representation.add-layer`; live
   parts read now, held compiled as a one-part union `expression`: a place of its own, so it never replaces a person's

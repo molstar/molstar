@@ -23,7 +23,7 @@ import {
   Unchanged,
   updateCellParams,
 } from '../../models/scene-edit.js';
-import { entityRows, surveyStructure } from '../../models/scene-facts.js';
+import { entitiesRowSelect, entityRows, surveyStructure } from '../../models/scene-facts.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 import type { Ref, SceneFacts } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
@@ -394,24 +394,14 @@ function targetTags(tags: readonly string[] | undefined): string[] {
 }
 
 /**
- * What `contents.set-visibility` hides: an Entities row (`@<structure>/entities/<entity>[/<chain>]`) as a query of its
- * entity or chain, or any target a component reads.
+ * What `contents.set-visibility` hides: an Entities row (`@<structure>/entities/<entity>[/<chain>[/<residue>]]`) as a
+ * query of its atoms (plugin › Scene › Entities), or any target a component reads.
  */
 function contentOf(ctx: StructFeatureContext, structure: Ref, input: TargetInput): HiddenContent {
   const prefix = `@${structure}/entities/`;
   if (typeof input === 'string' && input.startsWith(prefix)) {
-    const [entity, chain] = input.slice(prefix.length).split('/');
-    // an expression (plain JSON): the ids compared as strings, which a query's text would read as numbers
-    const eq = (property: string, value: string) => ({
-      head: { name: 'core.rel.eq' },
-      args: [{ head: { name: `structure-query.atom-property.macromolecular.${property}` } }, value],
-    });
-    const args: Record<string, unknown> = { 'entity-test': eq('label_entity_id', entity) };
-    if (chain) args['chain-test'] = eq('auth_asym_id', chain.split(' ')[0]);
-    return {
-      id: input.slice(1),
-      select: { expression: { head: { name: 'structure-query.generator.atom-groups' }, args } },
-    };
+    const select = entitiesRowSelect(input.slice(1));
+    if (select) return { id: input.slice(1), select };
   }
   const target = readHeldTarget(ctx, input);
   if ('node' in target.select) {
