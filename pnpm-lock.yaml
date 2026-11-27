@@ -876,6 +876,12 @@ importers:
 
   apps/struct-viewer:
     dependencies:
+      '@molstar/assembly-symmetry-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/assembly-symmetry
+      '@molstar/command-language-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/command-language
       '@molstar/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -2142,6 +2148,15 @@ importers:
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../../struct/viewer
+      '@molstar/ui':
+        specifier: workspace:*
+        version: link:../../ui
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -2226,6 +2241,15 @@ importers:
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../../struct/viewer
+      '@molstar/ui':
+        specifier: workspace:*
+        version: link:../../ui
       tslib:
         specifier: 'catalog:'
         version: 2.8.1

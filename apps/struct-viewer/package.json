@@ -29,6 +29,8 @@
     "dev": "node ../../scripts/esbuild/app.mjs apps/struct-viewer --dev"
   },
   "dependencies": {
+    "@molstar/assembly-symmetry-extension": "workspace:*",
+    "@molstar/command-language-extension": "workspace:*",
     "@molstar/core": "workspace:*",
     "@molstar/geo-export-extension": "workspace:*",
     "@molstar/struct-plugin": "workspace:*",

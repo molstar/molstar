@@ -1280,6 +1280,90 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "packages/extensions/assembly-symmetry/src/struct-plugin.ts",
+        "packages/extensions/assembly-symmetry/src/struct-viewer.tsx",
+        "packages/extensions/assembly-symmetry/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Assembly symmetry's Struct* entries import only core, io, model, graphics, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-ui or Prism)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/command-language/src/struct-plugin.ts",
+        "packages/extensions/command-language/src/struct-viewer.tsx",
+        "packages/extensions/command-language/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/query-language",
+                      "!@molstar/query-language/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "The command language's Struct* entries import only core, io, model, graphics, query-language, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-ui or Prism)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "javascript": {

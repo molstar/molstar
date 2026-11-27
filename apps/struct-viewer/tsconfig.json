@@ -24,6 +24,12 @@
     },
     {
       "path": "../../packages/extensions/geo-export"
+    },
+    {
+      "path": "../../packages/extensions/assembly-symmetry"
+    },
+    {
+      "path": "../../packages/extensions/command-language"
     }
   ]
 }
