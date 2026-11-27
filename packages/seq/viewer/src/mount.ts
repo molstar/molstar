@@ -58,6 +58,26 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   });
   container.append(base, overlay, labels, tip, live);
   target.appendChild(container);
+  // the token table: the root's computed style (`theme.source: 'root'`) read before the first frame (and again below,
+  // when the theme changes); else the config's. Then the backend: a page whose canvas has no 2D context throws here,
+  // before anything listens or observes, so a failed mount leaves nothing behind (_spec/README.md "Input", the mount)
+  const fromRoot = viewer.config.theme.source === 'root';
+  let fonts: FontCache;
+  let backend: CanvasBackend;
+  try {
+    if (fromRoot) viewer.setTokens(readCssTokens(container));
+    fonts = new FontCache(viewer.tokens.fonts);
+    backend = new CanvasBackend(
+      base as unknown as CanvasLike,
+      overlay as unknown as CanvasLike,
+      labels as unknown as CanvasLike,
+      { fonts, fade: viewer.context.renderConfig.fade, tip: tip as unknown as CanvasLike },
+    );
+  } catch (e) {
+    container.remove();
+    throw e;
+  }
+  viewer.useBackend(backend);
   const announcer = new Announcer(viewer);
   // cleared, then set: the same words twice are heard twice
   const stopSaying = announcer.message.listen((said) => {
@@ -75,30 +95,18 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
     void layerAria.then((m) => m.setLayerAria(container, viewer.frame?.layout));
   });
 
-  // the token table: the root's computed style (`theme.source: 'root'`) read before the first frame, and again when
-  // `data-msui-theme` changes on the document element or the nearest ancestor that has it; else the config's
+  // the tokens read again when `data-msui-theme` changes on the document element or the nearest ancestor that has it;
+  // never for a container out of the page (its document gone, or a test's emptied: nothing to read there)
   let themeObserver: MutationObserver | undefined;
-  if (viewer.config.theme.source === 'root') {
-    viewer.setTokens(readCssTokens(container));
-    if (typeof MutationObserver !== 'undefined') {
-      themeObserver = new MutationObserver(() => {
-        viewer.setTokens(readCssTokens(container));
-      });
-      const options = { attributes: true, attributeFilter: [ThemeAttribute] };
-      const holder = target.closest(`[${ThemeAttribute}]`);
-      themeObserver.observe(doc.documentElement, options);
-      if (holder && holder !== doc.documentElement) themeObserver.observe(holder, options);
-    }
+  if (fromRoot && typeof MutationObserver !== 'undefined') {
+    themeObserver = new MutationObserver(() => {
+      if (container.isConnected) viewer.setTokens(readCssTokens(container));
+    });
+    const options = { attributes: true, attributeFilter: [ThemeAttribute] };
+    const holder = target.closest(`[${ThemeAttribute}]`);
+    themeObserver.observe(doc.documentElement, options);
+    if (holder && holder !== doc.documentElement) themeObserver.observe(holder, options);
   }
-
-  const fonts = new FontCache(viewer.tokens.fonts);
-  const backend = new CanvasBackend(
-    base as unknown as CanvasLike,
-    overlay as unknown as CanvasLike,
-    labels as unknown as CanvasLike,
-    { fonts, fade: viewer.context.renderConfig.fade, tip: tip as unknown as CanvasLike },
-  );
-  viewer.useBackend(backend);
 
   const input = viewer.input;
   // the cursor over a window (a rail's grab zone, a ring's window): `grab`, `grabbing` while dragged
