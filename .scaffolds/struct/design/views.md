@@ -868,6 +868,12 @@ place), the **canvas overlay** (corners), **tool modes** (the toolbar), the **at
 sections, Settings sections, conditional rail tabs, toolbar items, command prefixes, sequence tracks, editors and label
 lines.
 
+Built in slice 2 (the viewer's `_spec` › Places): the rail's tabs (a conditional one giving way, EC-209), cards, the
+stage pane (docked, floating, the sheet when compact; its chrome a chunk), the canvas overlay (a corner's stack past
+`viewerSpec.overlay.maxPerCorner` behind "N more", one on a narrow stage), the menus' rows (atom, the selection
+summary's, a node's), the toolbar's items, the view sections, and the plugin's prefixes, label lines and load options.
+Not yet: Scene other rows and row parts, sequence tracks, provider editors, a lazy viewer part's placeholder.
+
 ### Parts a custom UI can mount alone
 
 A host that builds its own UI still wants some of ours: each of these is an export of `@molstar/struct-viewer`, mounted

@@ -3196,8 +3196,10 @@ list (`PlaceNames`, the design's places in kebab case) and each place's rules (`
 - **A lazy owner's entry** (added as a stub) shows as a placeholder (its label, the owner's state, its error, `retry()`:
   `plugin.extensions.load`) until the owner loads; then only its loaded entries show (EC-220). A loaded entry with the
   stub's id (`<owner>.<kind>.<name>`) takes the stub's place in the order, and a place open on the id stays open on it.
-- The model is not wired to the plugin or the viewer yet, and a lazy viewer part's stub places (`when`, label) are fed
-  by the viewer: TODO (before slice 3).
+- The viewer keeps these contracts for its own places itself (viewer › Places: the order and overrides by id, `when`
+  asked each time and one that throws said once with this code, a corner's cap, one card at a time, a conditional tab
+  giving way, EC-209); the model is not wired to it, and a lazy viewer part's stub places (`when`, label, a
+  placeholder's Retry) are not built: TODO (before slice 3).
 - **Exclusive places** (a card, a tool mode, an export output, the rail's tabs): `open` closes the one before; `close`
   ends it. A conditional tab whose `when` turns false while open gives way to the one opened before it (EC-209).
 - **Grouped places** (a canvas overlay by its corner): each group's first `maxPerGroup`

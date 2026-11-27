@@ -239,7 +239,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   Enter on a line whose live line is an error keeps the line and runs nothing. A console run posts no toast (the
   transcript says it); the command menu's runs are not in the transcript. The dialect switch, Clear and Import are the
   Console's view state, not commands. Compact: the composer and the last entry.
-- **Mock**: `Struct*/Extensions/Command language/Mock` (Console, the palette's prefix rows).
+- **Mock**: deleted with the fake plugin (slice 2): this section is the design; the places it played are in
+  `Viewer/Places`.
 
 #### Debug helpers — planned, F-EXT-DEBUG-1
 
@@ -322,8 +323,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   the pane (the picker and the atom menu row). Confidence keeps its fixed bands (cut-offs later).
 - **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
   `url` and `file` origins, EC-344).
-- **Mock**: `Struct*/Extensions/Model Archive/Mock` (a Model Archive and an AlphaFold DB model, the box, confidence
-  coloring, floating, a failed fetch, narrow).
+- **Mock**: deleted with the fake plugin (slice 2): this section is the design; the places it played (a stage pane
+  docked and floating, two panes, narrow) are in `Viewer/Places`.
 
 #### Model export — planned, F-EXT-MODEL-1
 
@@ -434,10 +435,10 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **Canvas overlay**: a corner, at most `viewerSpec.overlay.maxPerCorner` per corner before a button.
 - Light and dark from the tokens, every place at phone width in its mock.
 
-**Mock**: the places are played in `Struct*/Extensions/Model Archive/Mock` (scene other row with Open, stage pane docked and
-floating, atom menu row, sequence track, a fetch that fails) and `Struct*/Extensions/Command language/Mock` (a
-conditional tab, palette prefixes, a load option), with the stage pane in `Struct*/Viewer/Design/Mocks/StagePane` and
-`Viewer/Viewer` (the mock retired); each other extension's `Mock` comes with its slice. **Precedent**: a code editor's contribution points.
+**Stories**: `Viewer/Places` plays a stand-in extension in every built place (a conditional tab, a card, a stage pane
+docked, floating and two of them, the toolbar's pill and More, a corner's overlays past the cap, the sections, narrow);
+the extension mocks and `Mocks/StagePane` were deleted with the fake plugin (slice 2). Each extension's own story comes
+with its slice. **Precedent**: a code editor's contribution points.
 
 ## Configuration
 
