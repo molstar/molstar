@@ -33,7 +33,6 @@ const picked = new State<string | undefined>(undefined);
 afterEach(async () => {
   repr?.dispose();
   model?.dispose();
-  rows?.dispose();
   repr = model = rows = undefined;
   picked.set(undefined);
   await plugin.commands.run('session.clear', { confirm: true });
@@ -67,7 +66,7 @@ async function open(extra?: string) {
   const ref = made.find((m) => m.kind === 'volume-representation')!.ref;
   if (extra) await run('volume.add-representation', { volume, type: extra });
   await plugin.settle();
-  rows = new VolumeRows({ plugin, run });
+  rows = new VolumeRows({ plugin, run }, new State<'sigma' | 'absolute'>('sigma'));
   model = new SceneInspectorModel({ plugin, run }, picked);
   picked.set(ref);
   await settled();
@@ -138,7 +137,7 @@ describe('the level', () => {
     expect(levels[0]).toMatchObject({ id: ref, label: 'Isosurface' });
     expect(levels[0].value).toBeCloseTo(v.stats.mean + 1.5 * v.stats.sigma, 5);
     expect(levels[1].hidden).toBe(true);
-    expect(m.levelText.value).toBe('1.50');
+    expect(m.levelText.value).toBe('1.5');
     // a drag: the press's runs one gesture, one step
     const before = steps();
     i.beginGesture();
@@ -147,7 +146,7 @@ describe('the level', () => {
     await settled();
     expect(steps()).toBe(before + 1);
     expect(params(ref).type.params.isoValue).toEqual({ kind: 'relative', relativeValue: 2 });
-    expect(m.levelText.value).toBe('2.00');
+    expect(m.levelText.value).toBe('2');
     // typed: in σ; in map units (absolute); text that is no number changes nothing
     expect(m.setLevelText('2.5')).toBe(true);
     await settled();
@@ -159,6 +158,11 @@ describe('the level', () => {
     expect(params(ref).type.params.isoValue).toEqual({ kind: 'absolute', absoluteValue: 0.3 });
     expect(m.setLevelText('abc')).toBe(false);
     expect(steps()).toBe(before + 3);
+    // a typed value reads back as typed, past three digits
+    expect(m.setLevelText('0.123456')).toBe(true);
+    await settled();
+    expect(params(ref).type.params.isoValue).toEqual({ kind: 'absolute', absoluteValue: 0.123456 });
+    expect(m.levelText.value).toBe('0.123456');
     m.unit.set('sigma');
     // the tile's color: the picker's pick is its uniform color, one step
     m.setColor(0x00ff00);
@@ -235,6 +239,49 @@ describe("a direct volume's transfer function", () => {
         domain: { name: 'custom', params: [v.stats.min, v.stats.max] },
       },
     });
+    m.dispose();
+  });
+});
+
+describe('a level dragged, a curve edited: the node shown again once the run ends', () => {
+  it('a drag that changes nothing (back where it was) shows the node’s level, not the dragged one', async () => {
+    const { i, ref, m } = await open();
+    const now = m.level.value!;
+    i.beginGesture();
+    // a value whose iso value rounds to the node's own: the run changes nothing, so no read follows
+    m.moveLevel(ref, now + 1e-9);
+    i.endGesture();
+    await settled();
+    expect(m.level.value).toBe(now);
+  });
+
+  it('a curve whose run fails shows the node’s points again, not the edited ones', async () => {
+    const { i } = await open();
+    const values = new State<Record<string, unknown> | undefined>({
+      type: {
+        name: 'direct-volume',
+        params: {
+          controlPoints: [
+            [0.2, 0],
+            [0.5, 0.05],
+            [0.8, 0],
+          ],
+        },
+      },
+      colorTheme: { name: 'uniform', params: {} },
+    });
+    const standIn = Object.create(i) as NodeInspector;
+    Object.defineProperties(standIn, {
+      values: { value: values },
+      type: { value: new State('direct-volume') },
+      inspection: { value: i.inspection },
+    });
+    const m = new VolumeReprModel(standIn, rows!, async () => {
+      throw new Error('refused');
+    });
+    m.changePoints(m.points.value.map((p) => ({ ...p, alpha: 0.9 })));
+    await expect(m.commitPoints()).rejects.toThrow('refused');
+    expect(m.points.value.map((p) => p.alpha)).toEqual([0, 0.05, 0]);
     m.dispose();
   });
 });

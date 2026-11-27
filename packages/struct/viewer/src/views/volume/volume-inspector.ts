@@ -13,7 +13,6 @@ import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactiv
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IsoLevel } from '@molstar/ui/components/iso-level/iso-level';
 import {
-  formatValue,
   fromSigma,
   sigmaOf,
   type ValueStats,
@@ -25,16 +24,16 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
 import type { StreamingChannel, StreamingState, VolumeInfo } from '@molstar/struct-plugin/default';
 import type { NodeInspector } from '../scene/scene-inspector.js';
-import { hexOf, type VolumeRows } from './volume-rows.js';
-import { VolumeTypeWords } from './volume-words.js';
+import type { DensityRows } from './density-rows.js';
+import type { VolumeRows } from './volume-rows.js';
+import { hexOf, VolumeTypeWords } from './volume-words.js';
+import { clamp } from '@molstar/core/math/interpolate';
 
 type Values = Record<string, unknown>;
 type Run = (id: string, args?: object, options?: { gesture?: string }) => Promise<StructResult>;
 type Iso = { kind: 'relative'; relativeValue: number } | { kind: 'absolute'; absoluteValue: number };
 export type Axis = 'x' | 'y' | 'z';
 const Axes: readonly Axis[] = ['x', 'y', 'z'];
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** A typed level in a unit to the map's own units; undefined for text that is no number. */
 export function parseLevel(raw: string, unit: ValueUnit, stats: ValueStats): number | undefined {
@@ -43,11 +42,22 @@ export function parseLevel(raw: string, unit: ValueUnit, stats: ValueStats): num
   return clamp(unit === 'sigma' ? fromSigma(n, stats) : n, stats.min, stats.max);
 }
 
-/** A level as the engine's iso value in the unit shown: σ kept relative, map units absolute (v5's two kinds). */
-export function isoIn(unit: ValueUnit, value: number, stats: ValueStats): Iso {
-  return unit === 'sigma'
-    ? { kind: 'relative', relativeValue: Number(sigmaOf(value, stats).toFixed(3)) }
-    : { kind: 'absolute', absoluteValue: Number(value.toPrecision(4)) };
+/**
+ * A level as the engine's iso value in the unit shown: σ kept relative, map units absolute (v5's two kinds); `typed`,
+ * the number as written in that unit, kept as is (a typed value reads back as typed).
+ */
+export function isoIn(unit: ValueUnit, value: number, stats: ValueStats, typed?: number): Iso {
+  if (unit === 'sigma') return { kind: 'relative', relativeValue: typed ?? Number(sigmaOf(value, stats).toFixed(3)) };
+  return { kind: 'absolute', absoluteValue: typed ?? Number(value.toPrecision(6)) };
+}
+
+/**
+ * A level as the field writes it: σ to three decimals, map units to six significant digits, trailing zeros dropped, so
+ * what was typed reads back as typed (ui's `formatValue` rounds for display: two decimals, three digits).
+ */
+export function levelField(unit: ValueUnit, value: number, stats: ValueStats): string {
+  const n = unit === 'sigma' ? Number(sigmaOf(value, stats).toFixed(3)) : Number(value.toPrecision(6));
+  return String(n).replace('-', '−');
 }
 
 /** An iso value in the map's own units. */
@@ -172,18 +182,25 @@ export class VolumeReprModel {
     );
   }
 
-  /** A marker moved (pointer rate): shown at once and run within the press's gesture (one step). */
+  /**
+   * A marker moved (pointer rate): shown at once and run within the press's gesture (one step). Once its run settles
+   * the node's value is shown again: the read that follows a change, at once for one that changed nothing (a drag back
+   * to where it was) or failed.
+   */
   moveLevel(id: string, value: number) {
     const v = this.info.value;
     if (id !== this.ref || !v) return;
     this.#drag.set(value);
-    this.i.edit('type.params.isoValue', isoIn(this.unit.value, value, v.stats));
+    void this.i.edit('type.params.isoValue', isoIn(this.unit.value, value, v.stats))?.then((r) => {
+      const changed = r.ok && (r as { result?: { changed?: boolean } }).result?.changed !== false;
+      if (!changed && this.#drag.value === value) this.#drag.set(undefined);
+    });
   }
 
   /** The level's field in the unit shown: its text, and the value in the other unit. */
   get levelText(): ReadonlyState<string> {
     return derive([this.level, this.info, this.unit], (value, v, unit) =>
-      value === undefined || !v ? '' : formatValue(unit, value, v.stats),
+      value === undefined || !v ? '' : levelField(unit, value, v.stats),
     );
   }
 
@@ -199,7 +216,10 @@ export class VolumeReprModel {
     if (!v || raw.trim() === this.levelText.value) return false;
     const value = parseLevel(raw, this.unit.value, v.stats);
     if (value === undefined) return false;
-    this.i.edit('type.params.isoValue', isoIn(this.unit.value, value, v.stats));
+    // within the map's range, the number kept as typed
+    const typed = Number.parseFloat(raw.replace('−', '-').replace(',', '.'));
+    const exact = (this.unit.value === 'sigma' ? fromSigma(typed, v.stats) : typed) === value ? typed : undefined;
+    void this.i.edit('type.params.isoValue', isoIn(this.unit.value, value, v.stats, exact));
     return true;
   }
 
@@ -280,21 +300,25 @@ export class VolumeReprModel {
           ? (PD.getDefaultValues(choice.params) as Values)
           : {};
     const sorted = [...points].sort((a, b) => a.x - b.x);
-    await this.run('volume.set-representation', {
-      ref: this.ref,
-      params: {
-        controlPoints: sorted.map((p) => [at(p.x), Number(p.alpha.toFixed(4))]),
-        colorTheme: {
-          name: 'volume-value',
-          params: {
-            ...base,
-            colorList: { kind: 'interpolate', colors: sorted.map((p) => [p.color, at(p.x)]) },
-            domain: { name: 'custom', params: [v.stats.min, v.stats.max] },
+    // the edited curve shown until the run ends, then the node's (what it holds, the run done or failed)
+    try {
+      await this.run('volume.set-representation', {
+        ref: this.ref,
+        params: {
+          controlPoints: sorted.map((p) => [at(p.x), Number(p.alpha.toFixed(4))]),
+          colorTheme: {
+            name: 'volume-value',
+            params: {
+              ...base,
+              colorList: { kind: 'interpolate', colors: sorted.map((p) => [p.color, at(p.x)]) },
+              domain: { name: 'custom', params: [v.stats.min, v.stats.max] },
+            },
           },
         },
-      },
-    });
-    this.#points.set(undefined);
+      });
+    } finally {
+      this.#points.set(undefined);
+    }
   }
 
   dispose() {
@@ -326,13 +350,12 @@ export class DensityModel {
   readonly #drag = new State<ReadonlyMap<string, number>>(new Map());
 
   constructor(
-    private readonly rows: VolumeRows,
+    private readonly rows: DensityRows,
     readonly structure: Ref,
   ) {
     this.state = derive(rows.streamState, (s) => s.get(structure));
-    this.failure = derive(
-      [rows.failures, this.state],
-      (f, s) => f.get(structure) ?? (s?.state === 'failed' ? (s.message ?? 'failed') : undefined),
+    this.failure = derive([rows.failures, this.state], (f, s) =>
+      s?.state === 'failed' ? (s.message ?? 'failed') : s?.on ? undefined : f.get(structure),
     );
     this.unit = rows.unit;
     void rows.read(structure);
@@ -351,7 +374,16 @@ export class DensityModel {
         ],
         { label: 'View', description: 'Which region is streamed.' },
       ),
-      radius: PD.Numeric(5, { min: 0, max: 50, step: 0.5 }, { label: 'Radius', description: 'Å around the focus.' }),
+      // a radius bounds the box around the focus: the other views have none
+      radius: PD.Numeric(
+        5,
+        { min: 0, max: 50, step: 0.5 },
+        {
+          label: 'Radius',
+          description: 'Å around the focus.',
+          hideIf: (p: Values) => p.view !== 'auto' && p.view !== 'selection',
+        },
+      ),
       detail: PD.Select<number>(
         s.detail ?? 0,
         s.details.map((d, i): [number, string] => [i, d]),
@@ -410,8 +442,11 @@ export class DensityModel {
       if (v !== undefined && groupOf(c.name) === group.id)
         channels[c.name] = { on: c.on, level: Number(sigmaOf(v, group.stats).toFixed(2)) };
     }
-    if (Object.keys(channels).length) await this.rows.setStreaming({ structure: this.structure, channels });
-    this.#drag.set(new Map());
+    try {
+      if (Object.keys(channels).length) await this.rows.setStreaming({ structure: this.structure, channels });
+    } finally {
+      this.#drag.set(new Map());
+    }
   }
 
   /** A channel's params (v5's): shown, level in σ, color, opacity, wireframe. */
@@ -443,7 +478,7 @@ export class DensityModel {
 
   /** The eye (on, off; Retry after a failure). */
   toggle(): Promise<StructResult> {
-    return this.rows.toggleDensity(this.structure);
+    return this.rows.toggle(this.structure);
   }
 
   retry(): Promise<StructResult> {

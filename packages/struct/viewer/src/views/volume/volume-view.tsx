@@ -32,6 +32,7 @@ import type { Ref, StructResult } from '@molstar/struct-plugin';
 import type { StreamingChannel } from '@molstar/struct-plugin/default';
 import type { NodeInspector } from '../scene/scene-inspector.js';
 import { type Axis, DensityModel, type DensityGroup, VolumeReprModel, volumeFacts } from './volume-inspector.js';
+import type { DensityRows } from './density-rows.js';
 import type { VolumeRows } from './volume-rows.js';
 
 type Run = (id: string, args?: object, options?: { gesture?: string }) => Promise<StructResult>;
@@ -232,7 +233,7 @@ export function VolumeFacts(props: { id: Ref; rows: VolumeRows }) {
 }
 
 /** A streamed channel: where it streams from; its settings are its Density's. */
-export function ChannelFacts(props: { structure: Ref | undefined; rows: VolumeRows; openDensity(): void }) {
+export function ChannelFacts(props: { structure: Ref | undefined; rows: DensityRows; openDensity(): void }) {
   const state = derive(props.rows.streamState, (s) => (props.structure ? s.get(props.structure) : undefined));
   return (
     <ViewStack gap="blocks">
@@ -278,7 +279,7 @@ function ChannelForm(props: { m: DensityModel; channel: StreamingChannel }) {
  * The structure's Density (viewer › Volume › Density): its eye in the pinned header; off, said with Turn on; failed,
  * why with Retry; waiting, said in the histogram's place (EC-116); on, the form and the channels.
  */
-export function DensityView(props: { structure: Ref; rows: VolumeRows }) {
+export function DensityView(props: { structure: Ref; rows: DensityRows }) {
   const m = new DensityModel(props.rows, props.structure);
   const on = derive(m.state, (s) => !!s?.on);
   const header = (

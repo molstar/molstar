@@ -11,7 +11,8 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { densityServerCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { DensityModel } from '../views/volume/volume-inspector.js';
-import { VolumeRows } from '../views/volume/volume-rows.js';
+import { State } from '@molstar/core/reactive';
+import { DensityRows } from '../views/volume/density-rows.js';
 
 // A structure's Density (viewer › Volume › Density), headless, over a recorded density server (no network): the eye on
 // and off, the defaults (2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ, green and red), the form (view, radius, detail), each
@@ -52,7 +53,7 @@ const recorded = recordingAssets((url) => {
 
 let plugin: StructPlugin;
 let structure: string;
-let rows: VolumeRows;
+let rows: DensityRows;
 beforeAll(async () => {
   plugin = await testStructPlugin({
     features: DefaultStructPluginSpec().features,
@@ -65,13 +66,16 @@ beforeAll(async () => {
   if (!r.ok) throw new Error(r.message);
   structure = r.value!.structures[0];
   await plugin.settle();
-  rows = new VolumeRows({
-    plugin,
-    run: (id, args = {}) =>
-      (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<never> }).run(id, args, {
-        origin: 'person',
-      }),
-  });
+  rows = new DensityRows(
+    {
+      plugin,
+      run: (id, args = {}) =>
+        (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<never> }).run(id, args, {
+          origin: 'person',
+        }),
+    },
+    new State<'sigma' | 'absolute'>('sigma'),
+  );
 });
 afterAll(async () => {
   rows?.dispose();
@@ -130,6 +134,10 @@ describe('Density streaming', () => {
     form.set('radius', 8);
     await settled();
     expect(m.state.value).toMatchObject({ radius: 8 });
+    // a radius bounds the box around the focus: shown for Auto and Around the focus only
+    const radius = form.params.radius as { hideIf?: (p: object) => boolean };
+    const hidden = (view: string) => !!radius.hideIf?.({ ...form.values.value, view });
+    expect(['auto', 'selection', 'camera-target', 'cell'].map(hidden)).toEqual([false, false, true, true]);
     form.set('detail', 1);
     await settled();
     expect(m.state.value).toMatchObject({ detail: 1 });
@@ -149,5 +157,50 @@ describe('Density streaming', () => {
     await settled();
     expect(m.state.value).toMatchObject({ offered: true, on: false, state: 'off' });
     expect(steps()).toBe(before + 1);
+  });
+});
+
+describe('Density rows: what the eye and the menu do, which read wins', () => {
+  it('a failed edit while streaming is on is not a failed stream: the eye stops it, never retries', async () => {
+    await rows.setStreaming({ structure });
+    await settled();
+    expect(rows.streamState.value.get(structure)?.on).toBe(true);
+    // an edit the command refuses (an unknown view): the run fails, the stream stays
+    const r = await rows.setStreaming({ structure, view: 'everywhere' });
+    expect(r.ok).toBe(false);
+    expect(rows.failed(structure)).toBe(false);
+    expect(rows.menu(structure).map((i) => i.id)).toEqual(['off']);
+    expect(rows.facts(structure).value).not.toMatch(/failed/);
+    const runs: object[] = [];
+    const sub = plugin.events.command.subscribe((e) => void (e.id === 'volume.set-streaming' && runs.push(e.args)));
+    await rows.toggle(structure);
+    sub.unsubscribe();
+    expect(runs).toEqual([{ structure, on: false }]);
+    await settled();
+  });
+
+  it('reads answered out of order: the latest asked wins', async () => {
+    const commands = plugin.commands as unknown as { run: (id: string, args: object) => Promise<unknown> };
+    const real = commands.run.bind(plugin.commands);
+    const held: (() => void)[] = [];
+    // the first read held until the second answered
+    let n = 0;
+    commands.run = async (id, args) => {
+      const r = await real(id, args);
+      if (id === 'volume.get-streaming' && n++ === 0) {
+        await new Promise<void>((go) => held.push(go));
+        return { ...(r as object), value: { ...(r as { value: object }).value, server: 'stale' } };
+      }
+      return r;
+    };
+    try {
+      const first = rows.read(structure);
+      await rows.read(structure);
+      held[0]();
+      await first;
+      expect(rows.streamState.value.get(structure)?.server).toBe('fixture:ds');
+    } finally {
+      commands.run = real;
+    }
   });
 });

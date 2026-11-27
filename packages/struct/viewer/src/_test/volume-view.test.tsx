@@ -88,7 +88,7 @@ describe('volume rows and inspectors', () => {
     expect(inspector().querySelector('[role="slider"]')).not.toBeNull();
     const level = inspector().querySelector<HTMLElement>('[data-volume-level]')!;
     expect(level.querySelector('button[aria-haspopup="dialog"]')).not.toBeNull();
-    expect(level.querySelector<HTMLInputElement>('input[aria-label="Level"]')!.value).toBe('1.50');
+    expect(level.querySelector<HTMLInputElement>('input[aria-label="Level"]')!.value).toBe('1.5');
     // then the full form
     expect(text).toContain('Color theme');
     // the tile opens the color picker in place

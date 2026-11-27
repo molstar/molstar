@@ -19,6 +19,7 @@ import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from
 import type {} from '@molstar/struct-plugin/default';
 import { isEntitiesRow } from './scene-labels.js';
 import { StructureSource } from './scene-source.js';
+import { hexOf } from '../volume/volume-words.js';
 
 export interface SceneInspectorHost {
   readonly plugin: StructPlugin;
@@ -121,8 +122,6 @@ export function keepSame<T>(prev: unknown, next: T): T {
   }
   return (deepEqual(prev, next) ? prev : next) as T;
 }
-
-const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 /** The inspector of one node: what the view draws while that node is picked. */
 export class NodeInspector {
@@ -262,7 +261,7 @@ export class NodeInspector {
         // a few tiles of the sample, in order
         const step = Math.max(1, Math.floor(colors.length / 4));
         const picked: string[] = [];
-        for (let i = 0; i < colors.length && picked.length < 4; i += step) picked.push(hex(colors[i]));
+        for (let i = 0; i < colors.length && picked.length < 4; i += step) picked.push(hexOf(colors[i]));
         return { ...o, colors: picked };
       }),
     );
@@ -329,8 +328,8 @@ export class NodeInspector {
    * One param by its path through the kind's update command (a view of the kind's own: a volume's level, a slice's
    * plane), a press's runs one gesture.
    */
-  edit(path: string, value: unknown) {
-    this.#run(path, value);
+  edit(path: string, value: unknown): Promise<StructResult> | undefined {
+    return this.#run(path, value);
   }
 
   /** A type from the strip (EC-38: the form is the same, its rows made again in place). */
@@ -405,8 +404,8 @@ export class NodeInspector {
       );
   }
 
-  #run(path: string, value: unknown) {
-    if (!this.#update) return;
+  #run(path: string, value: unknown): Promise<StructResult> | undefined {
+    if (!this.#update) return undefined;
     // EC-249: a type switched keeps what carries over (opacity, quality, …: the params both types have)
     const carried = path === 'type.name' ? this.#carry(value as string) : undefined;
     const args = carried
@@ -417,6 +416,7 @@ export class NodeInspector {
     void done.then((r) => {
       if (!r.ok && !this.#disposed) this.#load(this.#inspection.value);
     });
+    return done;
   }
 
   dispose() {
@@ -515,7 +515,7 @@ function listColors(def: PD.Mapped<PD.NamedParams>, name: string): string[] {
   const colors = (list?.colors ?? []).map((c) => (Array.isArray(c) ? c[0] : c) as number);
   const step = Math.max(1, Math.floor(colors.length / 4));
   const out: string[] = [];
-  for (let i = 0; i < colors.length && out.length < 4; i += step) out.push(hex(colors[i]));
+  for (let i = 0; i < colors.length && out.length < 4; i += step) out.push(hexOf(colors[i]));
   return out;
 }
 

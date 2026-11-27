@@ -13,7 +13,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `layout.ts`         | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                                                                                                          |
 | `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                                                                                                                    |
 | `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                                                                                                          |
-| `views/scene/`      | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                                                                                                                |
+| `views/scene/`      | Scene: `scene-tree.ts`, its node menus `scene-menus.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                                                                               |
 | `views/menu/`       | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                                                                                                       |
 | `views/selection/`  | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection)                                                                                      |
 | `views/volume/`     | Volume: `volume-rows.ts` (Scene's rows), the chunk's `volume-inspector.ts` and `volume-view.tsx` (Volume)                                                                                                               |
@@ -421,11 +421,13 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
 
 ## Volume
 
-`views/volume/`: Scene's volume rows (`volume-rows.ts`, `VolumeRows`, the tree's `volumes` with the volume feature: a
-chunk the tree loads once the scene has a root, every row drawn anew when it arrives; their words and keys in
-`volume-words.ts`) and the volume inspectors, a chunk Scene loads on the first open of such a row
-(`volume-inspector.ts`, `volume-view.tsx`). Why chunks: the app's start carries none of it (its budget). Headless like
-Scene's models; every action a `volume.*` command run as the person's.
+`views/volume/`: Scene's volume rows (`volume-rows.ts`, a chunk loaded at the first volume) and Density rows
+(`density-rows.ts`, a chunk loaded at the first structure, with streaming), their words and keys (`volume-words.ts`),
+and the volume inspectors (`volume-inspector.ts`, `volume-view.tsx`, a chunk loaded at the first open of such a row).
+Scene asks them through `scene/scene-density.ts` (`SceneVolumes`: the chunks, and the tree's questions of a row) and
+draws them through `scene/scene-density-view.tsx`; every row is drawn anew when a chunk arrives. Why chunks: the app's
+start carries none of it (its budget). Headless like Scene's models; every action a `volume.*` command run as the
+person's.
 
 ### Rows
 
@@ -440,11 +442,13 @@ Scene's models; every action a `volume.*` command run as the person's.
   (`volume.get-streaming`: EC-119), read again when the structure or its `density` node moves and after each run; open
   by default, its channels (`density-channel` nodes) under it with their level in σ and color mark. Picked by its key
   (`density:<structure>`: it has a node only while on), unpicked when the structure goes. Its eye streams and stops
-  (`volume.set-streaming { on }`); a run that fails leaves no node, so the failure is kept by the rows (its facts say
-  why, the status line has it from the run) and the eye retries (`{ retry: true }`). A channel's eye is the stream's
-  (`channels: { [name]: { on } }`), so the form and the row agree. The structure's menu offers Stream density while it
-  is offered and off. Why off keeps the row: the eye toggles streaming, and a row that vanished would leave nothing to
-  toggle.
+  (`volume.set-streaming { on }`); a turn-on that fails leaves no node, so the failure is kept by the rows (its facts
+  say why, the status line has it from the run) and the eye and the menu retry (`{ retry: true }`). Only then: a failed
+  edit of a live stream is the run's failure, never the row's, as Retry makes the cells again (the person's levels,
+  colors and view lost). Reads are numbered per structure: one overtaken by a later one is dropped. A channel's eye is
+  the stream's (`channels: { [name]: { on } }`), so the form and the row agree. The structure's menu offers Stream
+  density while it is offered and off. Why off keeps the row: the eye toggles streaming, and a row that vanished would
+  leave nothing to toggle.
 
 ### Inspector
 
@@ -456,9 +460,12 @@ Scene's models; every action a `volume.*` command run as the person's.
   grid; the **level** over the histogram (ui's `IsoLevelControl`: this marker, the volume's other levels quiet) and its
   row (the color tile opening the picker in place, the type, the level in the other unit, a field in this one); or a
   direct volume's **transfer function** (ui's `TransferFunction`: its control points over the map, the engine's presets,
-  `ColorLists` as palettes). A level in σ is written relative, in map units absolute (v5's two kinds). A drag is one
-  step: a level's runs carry the press's gesture (coalesced); a curve runs once at its release, its points inline and
-  its colors the Volume Value theme over the map's range (custom domain), so they color the volume.
+  `ColorLists` as palettes). A level in σ is written relative, in map units absolute (v5's two kinds); the field shows σ
+  to three decimals and map units to six digits, and a typed value is kept as typed, so it reads back as typed. A drag
+  is one step: a level's runs carry the press's gesture (coalesced), the dragged value shown until its run ends (a run
+  that changed nothing or failed shows the node's at once); a curve runs once at its release (the edited curve shown
+  until the run ends, whatever its outcome), its points inline and its colors the Volume Value theme over the map's
+  range (custom domain), so they color the volume.
 - **A map's inspector**: its facts on one line (grid, voxel size, σ). A channel's: where it streams from, and "Edit
   streaming in Density".
 
@@ -466,10 +473,10 @@ Scene's models; every action a `volume.*` command run as the person's.
 
 - **Density's inspector** (`DensityModel`): its eye in the pinned header; off, "Streaming is off." with Stream density;
   failed, why with Retry; waiting for its first data, "Waiting for density" in the histograms' place (EC-116); on, the
-  form (View, Radius in Å, Detail by the server's words), each channel group's levels over its values' axis (2Fo-Fc;
-  Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: each run is a request), and each
-  channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Its defaults are the plugin's
-  (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
+  form (View, Radius in Å for Auto and Around the focus only, Detail by the server's words), each channel group's levels
+  over its values' axis (2Fo-Fc; Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: each
+  run is a request), and each channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Its defaults are the
+  plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
 
 ## Sequence
 

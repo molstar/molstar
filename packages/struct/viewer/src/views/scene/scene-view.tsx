@@ -22,7 +22,7 @@ import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
-import { type Child, domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
@@ -46,9 +46,7 @@ import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
-import { ColorTile } from '@molstar/ui/components/swatches/swatches';
-import type { VolumeRows } from '../volume/volume-rows.js';
-import { densityOf, VolumeTypeIcons } from '../volume/volume-words.js';
+import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -64,17 +62,6 @@ const TypeIcons: Record<string, IconName> = {
   'gaussian-surface': 'surface',
   ...(VolumeTypeIcons as Record<string, IconName>),
 };
-
-/** The volume inspectors' chunk, loaded on the first open of a volume's or a Density's row (viewer › Volume). */
-const loadVolumeViews = () => import('../volume/volume-view.js');
-type VolumeViews = Awaited<ReturnType<typeof loadVolumeViews>>;
-
-/** What the volume chunk draws, once it is loaded (made in the region's scope: an element after an await has none). */
-function LazyVolume(props: { draw(v: VolumeViews): Child }) {
-  const loaded = new State<VolumeViews | undefined>(undefined);
-  void loadVolumeViews().then((v) => loaded.set(v));
-  return <Show when={loaded}>{(v) => props.draw(v)}</Show>;
-}
 
 /** The editor registry's provider kinds of the full form's choices. */
 const Providers: Readonly<Record<string, string>> = {
@@ -121,12 +108,9 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   const label = model.label(row);
   const pending = node ? derive(node, (n) => n?.state === 'pending') : undefined;
   const own = model.ownLook(row);
-  const color = model.color(row);
   const trailing = (
     <span style="display: contents;" data-scene-key={row.key}>
-      {color ? (
-        <Show when={color}>{(c) => <ColorTile colors={[c]} label={derive(label, (l) => `Color of ${l}`)} />}</Show>
-      ) : null}
+      <RowColor color={model.color(row)} label={label} />
       {pending ? <Show when={pending}>{() => <Mark icon="loader-circle" tip="Loading" />}</Show> : null}
       <Show when={own}>{() => <Mark icon="palette" tip="Has its own look" />}</Show>
       {visible ? (
@@ -504,13 +488,10 @@ function NodeView(props: {
   // a representation is named by its component ("Polymer"), its type by the caption below (B3)
   const scene = ctx.plugin.models.scene;
   const typeLabel = derive(i.type, (t) => i.types.find((x) => x.value === t)?.label ?? t ?? '');
-  // a volume representation has no name of its own: its title is its type (viewer › Volume › Inspector)
-  const volumeRepr = n0.kind === 'volume-representation';
-  const title = volumeRepr
-    ? typeLabel
-    : derive(node, (n) =>
-        n.kind === 'representation' && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
-      );
+  const volumeRepr = n0.kind === 'volume-representation'; // titled by its type (viewer › Volume › Inspector)
+  const title = derive([node, typeLabel], (n, t) =>
+    volumeRepr ? t : n.kind === 'representation' && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
+  );
   const themes = derive(i.swatches, (s) => [s]);
   // the chosen theme's help under the Color row (v5's theme help): its description and legend, with its params
   const themeParams = i.form
@@ -598,26 +579,6 @@ function NodeView(props: {
       }}
     />
   ) : null;
-  // a volume's own: a representation's plane, level or curve; a map's facts; a channel's source (the chunk's)
-  const rows = props.tree.volumes;
-  const volumeBody = !rows ? null : volumeRepr ? (
-    <LazyVolume draw={(v) => <v.VolumeReprBody i={i} rows={rows} run={props.run} />} />
-  ) : n0.kind === 'volume' ? (
-    <LazyVolume draw={(v) => <v.VolumeFacts id={n0.id} rows={rows} />} />
-  ) : n0.kind === 'density-channel' ? (
-    <LazyVolume
-      draw={(v) => {
-        const structure = scene.structureOf(n0.id);
-        return (
-          <v.ChannelFacts
-            structure={structure}
-            rows={rows}
-            openDensity={() => structure && props.tree.pickNode(`density:${structure}`)}
-          />
-        );
-      }}
-    />
-  ) : null;
   // a press in the quick section or the full form is a gesture until its release (a slider's drag: one undo step)
   // the full form holds what comes from elsewhere while the focus is in it (EC-42); the quick section's own edits are
   // whole runs (a tile, a type), so the full form shows their result at once: one state (L1)
@@ -647,7 +608,7 @@ function NodeView(props: {
       }}
     >
       {quick}
-      {volumeBody}
+      <VolumeSection i={i} tree={props.tree} run={props.run} />
       {fullHeld}
     </div>
   );
@@ -782,6 +743,23 @@ function Inspector(props: {
 }) {
   const editors = new ParamsEditors();
   const elsewhere = whereItLives(props.ctx);
+  const view = { ctx: props.ctx, editors, elsewhere, tree: props.tree, run: props.run };
+  const nodes = () => (
+    <GroupInspectorOr
+      picked={props.tree.picked}
+      ctx={props.ctx}
+      run={props.run}
+      fallback={() => (
+        <For
+          each={derive(props.model.current, (c) => (c ? [c] : []))}
+          by={(c) => c}
+          fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+        >
+          {(i) => <NodeView i={i} {...view} />}
+        </For>
+      )}
+    />
+  );
   return (
     <section
       aria-label="Inspector"
@@ -789,45 +767,10 @@ function Inspector(props: {
       style={`height: ${InspectorHeightPx}px; box-sizing: border-box; flex: none; display: flex; flex-direction: column; min-height: 0;`}
     >
       <Show
-        when={derive(props.tree.picked, (p) => p === FocusKey || densityOf(p) !== undefined)}
-        fallback={() => (
-          <GroupInspectorOr
-            picked={props.tree.picked}
-            ctx={props.ctx}
-            run={props.run}
-            fallback={() => (
-              <For
-                each={derive(props.model.current, (c) => (c ? [c] : []))}
-                by={(c) => c}
-                fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
-              >
-                {(i) => (
-                  <NodeView
-                    i={i}
-                    ctx={props.ctx}
-                    editors={editors}
-                    elsewhere={elsewhere}
-                    tree={props.tree}
-                    run={props.run}
-                  />
-                )}
-              </For>
-            )}
-          />
-        )}
+        when={derive(props.tree.picked, (p) => p === FocusKey)}
+        fallback={() => <DensityOr tree={props.tree} fallback={nodes} />}
       >
-        {() => (
-          // one view a picked key: another structure's Density is another view
-          <For each={derive(props.tree.picked, (p) => (p ? [p] : []))} by={(p) => p}>
-            {(p) => {
-              const structure = densityOf(p);
-              const rows: VolumeRows | undefined = props.tree.volumes;
-              if (structure === undefined || !rows)
-                return <FocusView tree={props.tree} ctx={props.ctx} run={props.run} />;
-              return <LazyVolume draw={(v) => <v.DensityView structure={structure} rows={rows} />} />;
-            }}
-          </For>
-        )}
+        {() => <FocusView tree={props.tree} ctx={props.ctx} run={props.run} />}
       </Show>
     </section>
   );

@@ -29,3 +29,6 @@ export const VolumeTypeIcons: Readonly<Record<string, string>> = {
   dot: 'grip-vertical',
   segment: 'layers',
 };
+
+/** A color (`0xRRGGBB`) as CSS: the rows' marks, the inspectors' tiles and swatches. */
+export const hexOf = (c: number) => `#${c.toString(16).padStart(6, '0')}`;

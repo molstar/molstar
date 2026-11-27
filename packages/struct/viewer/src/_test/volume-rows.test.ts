@@ -34,8 +34,8 @@ afterEach(async () => {
 
 const tick = async () => {
   await plugin.settle();
-  // the rows' chunk, loaded once there is a volume or a structure
-  await model?.volumesLoaded;
+  // the rows' chunks: the volume rows at the first volume, the Density rows at the first structure
+  await model?.volumes.loaded;
   await plugin.settle();
   for (let i = 0; i < 6; i++) await Promise.resolve();
 };
@@ -80,9 +80,9 @@ describe('volume rows', () => {
     // a uniform color: the mark
     expect(m.color(repr)!.value).toMatch(/^#[0-9a-f]{6}$/);
     // the shared unit: map units
-    m.volumes!.unit.set('absolute');
+    m.volumes.unit.set('absolute');
     expect(m.facts(repr).value).not.toContain('σ');
-    m.volumes!.unit.set('sigma');
+    m.volumes.unit.set('sigma');
     // its eye: the node's
     m.toggleVisible(repr);
     await tick();
