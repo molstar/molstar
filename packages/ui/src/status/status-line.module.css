@@ -122,6 +122,12 @@
 
 /* What a message offers (Retry, Show): a quiet button each, after the body, before the ✕; its label is never cut
    (styles §2). The message's ink, the weight of an action. */
+.words {
+  flex: none;
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  white-space: nowrap;
+}
+
 /* A task's parts after its label (status §2): muted, each its label and progress, cut with the line. */
 .parts {
   display: flex;

@@ -137,6 +137,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-chips {
+  min-width: var(--msui-stage-reserve, 0px);
   justify-content: center;
   gap: var(--msui-space-1);
   grid-area: chips;
@@ -193,6 +194,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
   & .msui-stage-chips {
     justify-content: flex-start;
+    min-width: 0;
   }
 }
 

@@ -316,7 +316,7 @@ export function TaskPill(props: {
   const label = document.createTextNode('');
   // the task's progress in words beside its label: its `detail`, else the share done; none while indeterminate and silent
   const words = document.createTextNode('');
-  const wordsEl = (<span class={classes.parts}>{words}</span>) as HTMLElement;
+  const wordsEl = (<span class={classes.words}>{words}</span>) as HTMLElement;
   const fill = (<span class={classes.fill} />) as HTMLElement;
   const bar = (
     <span class={classes.progress} role="progressbar" aria-valuemin="0" aria-valuemax="100">

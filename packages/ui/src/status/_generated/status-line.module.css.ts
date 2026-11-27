@@ -27,6 +27,7 @@ export const classes = {
   'spin': 'msui-status-status-line-spin',
   'status': 'msui-status-status-line-status',
   'text': 'msui-status-status-line-text',
+  'words': 'msui-status-status-line-words',
 } as const;
 
 defineStyles('status/status-line.module.css', `@layer msui.components {
@@ -133,6 +134,12 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 .msui-status-status-line-detail {
   color: var(--msui-status-muted, var(--msui-text-muted));
   margin-inline-start: var(--msui-space-1);
+}
+
+.msui-status-status-line-words {
+  color: var(--msui-status-muted, var(--msui-text-muted));
+  white-space: nowrap;
+  flex: none;
 }
 
 .msui-status-status-line-parts {

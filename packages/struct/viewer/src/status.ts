@@ -100,6 +100,20 @@ export function taskLead(group: readonly ListedTask[]): TaskLead {
   return {};
 }
 
+/**
+ * A person's words for a part: the engine's own task names ("Update Tree") are internal and never shown. A part says
+ * what it does by its line: a download "Downloading" (files: "Downloading files"), another its line ("Parsing");
+ * one with no line is nothing a person asked for, so it is not listed. Host tasks, runs and an engine task that is a
+ * root (no run) keep their labels.
+ */
+export function partLabel(t: ListedTask, isPart: boolean): string | undefined {
+  if (!isPart || !t.id.startsWith('engine:')) return t.label;
+  const kind = messageKind(t.message);
+  if (kind === 'bytes') return 'Downloading';
+  if (kind === 'files') return 'Downloading files';
+  return t.message ? lineOf(t.message) || undefined : undefined;
+}
+
 const lineOf = (m: string) => m.replace(/\.{3}/g, '').replace(/\s+/g, ' ').trim();
 
 /** A load's result that left something out because it is loaded already (`skipped`, EC-50). */
@@ -216,12 +230,16 @@ export function statusBridge(
         waiting = true;
         continue;
       }
+      const label = partLabel(t, t.parent !== undefined && byId.has(t.parent));
+      if (label === undefined) continue;
       const p = t.progress;
       // a root takes the lead part's share and words, so a download's bytes are on its pill and not only on its part
       const lead = rootOf(t) === t ? taskLead(groups.get(t.id)!) : undefined;
       shown.push({
         id: t.id,
-        label: t.label,
+        label,
+        // an engine step is the list's, never a part in the pill: the root's words say it
+        ...(t.id.startsWith('engine:') && t.parent !== undefined && byId.has(t.parent) ? { listOnly: true } : {}),
         ...(t.parent !== undefined && byId.has(t.parent) ? { parent: t.parent } : {}),
         ...(lead
           ? lead.progress !== undefined

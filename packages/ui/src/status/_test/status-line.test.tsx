@@ -168,6 +168,27 @@ describe('a task’s progress in words', () => {
   });
 });
 
+describe('a pill’s parts and words', () => {
+  it('a `listOnly` part is the list’s, not the pill’s; the words are their own element, never cut with the label', () => {
+    const status = new StatusModel();
+    status.setTasks([
+      { id: 'load', label: 'Download structure', progress: 0.5, detail: '12.0 of 18.0 MB' },
+      { id: 'part', label: 'Update Tree', parent: 'load', progress: 0.5, listOnly: true },
+    ]);
+    const host = mount(() => <StatusLine status={status} />);
+    flush();
+    const pill = host.querySelector<HTMLElement>('[data-task]')!;
+    expect(pill.textContent).toContain('12.0 of 18.0 MB');
+    expect(pill.textContent).not.toContain('Update Tree');
+    const words = [...pill.querySelectorAll('span')].find((e) => e.textContent === '12.0 of 18.0 MB')!;
+    const text = [...pill.querySelectorAll('span')].find((e) => e.textContent === 'Download structure')!;
+    expect(words.className).not.toBe(text.className);
+    expect(words.contains(text)).toBe(false);
+    expect(status.parts('load').value).toBeUndefined();
+    expect(status.taskTree.value.map((r) => r.id)).toEqual(['load', 'part']);
+  });
+});
+
 describe('tasks with parts (status §1, §2)', () => {
   function tree() {
     const status = new StatusModel();
