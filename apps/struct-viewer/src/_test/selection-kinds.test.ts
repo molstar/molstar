@@ -72,11 +72,17 @@ describe('the app: a selection of volume cells', () => {
     expect(section('color').textContent).toContain(why);
     const ran: string[] = [];
     const sub = app.plugin.events.command.subscribe((e) => ran.push(e.id));
-    barButton('Color').click();
-    barButton('Hide').click();
+    const steps = app.plugin.models.history.steps.value.length;
+    const before = app.plugin.models.selection.summary.value.label;
+    for (const label of ['Color', 'Show as', 'Hide']) barButton(label).click();
     await settle();
     sub.unsubscribe();
+    // a click on a greyed button is a no-op: no command (no Color, no Hide), no step, the selection as it was
+    expect(ran).not.toContain('representation.color');
     expect(ran).not.toContain('representation.hide');
+    expect(ran).toEqual([]);
+    expect(app.plugin.models.history.steps.value.length).toBe(steps);
+    expect(app.plugin.models.selection.summary.value.label).toBe(before);
   });
 
   it('a residue and cells: the bar’s Color says what it colors; the Color section too', async () => {
