@@ -137,6 +137,9 @@ scene other rows (TODO).
   narrow stage (`StageModel.compact`), the rest behind the corner's "N more" (pressed: all, "Fewer"). Never in the image
   export: the export draws the engine's overlays (axes, scale, legend); an extension's overlay into the image is open
   (TODO). Why a cap: a corner never covers the structure.
+- **A view that takes Escape** (a stage pane, a card, an overlay of an extension's) calls `preventDefault` on the key it
+  handled: Escape's one order (Command menu) skips a prevented key, so the viewer's later rungs (the tool, the menu, the
+  focus and the selection) never run on the same press. Why: one press, one rung.
 - **Scene row part** (`scene-row-part`, `views/scene/scene-places.tsx`): a view on each node row its `when(node)` holds
   for, before the row's eye (a badge, a value, an eye of its own); its context the view's with `node`.
 - **Editor** (`editor`): a `ParamEditor` by key (`{ provider }`: `representation:<name>`, `color-theme:<name>`, …;

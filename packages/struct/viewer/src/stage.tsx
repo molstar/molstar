@@ -100,6 +100,8 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
             ? menu
             : (menu as ReadonlyState<readonly ToolbarMenuRow[]>).value;
       more.push({
+        // the menu's heading names the button (it has no tooltip: the menu opens in its place)
+        ...(more.length === 0 ? { heading: MoreLabel } : {}),
         id: p.id,
         label: p.label,
         icon: p.icon,
@@ -114,10 +116,8 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
     g.push(itemOf(v, p));
   }
   const out: ToolbarGroup[] = [...groups].map(([id, items]) => ({ id, label: id, items }));
-  // its icon and name say what it holds, the view's options (Spin, Measure, Canvas settings, Export), not "…"; a
-  // button with a menu has no tooltip (the menu opens in its place), so the menu's heading names it
+  // its icon and name say what it holds, the view's options (Spin, Measure, Canvas settings, Export), not "…"
   if (more.length) {
-    more[0] = { ...more[0], heading: MoreLabel };
     out.push({
       id: 'more',
       label: MoreLabel,

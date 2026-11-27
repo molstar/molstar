@@ -12,6 +12,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
 import { flush } from '@molstar/ui/dom';
+import { collapsedRows } from '@molstar/ui/stage/toolbar';
 import { defaultPlugin, key, load1cbs, mountViewer } from './fixture.js';
 
 // The canvas toolbar (viewer › Stage › The toolbar): minimal: Clear focus while something is focused, Interact | Select
@@ -145,6 +146,32 @@ describe('Clear focus and Escape', () => {
     await settle();
     expect(focused()).toBe(false);
     expect(clearFocus().hidden).toBe(true);
+  });
+
+  it('folded below 560 px (one button), Clear focus and Expand stay reachable: rows of its menu, View options a submenu', async () => {
+    await viewer.run('focus.set', { target: 'ligand' });
+    await settle();
+    const groups = toolbarGroups(
+      viewer,
+      viewer.spec.places.filter((p): p is ToolbarPart => p.place === 'canvas-toolbar'),
+    );
+    const rows = collapsedRows(groups, [], () => viewer.root);
+    expect(rows.map((r) => r.id)).toEqual([
+      'core.toolbar.clear-focus',
+      'core.toolbar.interact',
+      'core.toolbar.mode',
+      'core.toolbar.camera',
+      'core.toolbar.expand',
+      'core.toolbar.more',
+    ]);
+    expect(rows.find((r) => r.id === 'core.toolbar.more')?.label).toBe('View options');
+    // Expand keeps its own action first, then Fullscreen
+    expect(rows.find((r) => r.id === 'core.toolbar.expand')?.items?.map((r) => r.label)).toContain('Fullscreen');
+    rows[0].run!();
+    await settle();
+    expect(focused()).toBe(false);
+    // nothing focused: no Clear focus row
+    expect(collapsedRows(groups, [], () => viewer.root).map((r) => r.id)).not.toContain('core.toolbar.clear-focus');
   });
 
   it('Escape: a tool first, then the command menu, then the focus, then the selection; then nothing', async () => {
