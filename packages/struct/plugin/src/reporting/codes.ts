@@ -1122,25 +1122,15 @@ export const VolumeCodes = {
     message: '{label} has no particle {particle}',
     when: '`particles.focus` with a particle index past the list',
   },
-  'struct.particles.no-target': {
-    class: 'not-found',
-    message: '{label} has no target {target}',
-    when: '`particles.set-targets` naming a target id or name the list does not have',
-  },
-  'struct.particles.bad-pdb-id': {
-    class: 'invalid',
-    message: "'{id}' is not a PDB id",
-    when: '`particles.set-targets` with a `pdb` source that is not four characters, a digit first',
-  },
   'struct.particles.targets-blocked': {
     class: 'blocked',
     message: "{label} is read by tiles: its targets are its pack's",
-    when: '`particles.set-targets` on a list read by tiles (EC-374)',
+    when: '`particles.set-targets` on a tiled list (EC-374)',
   },
   'struct.particles.target-failed': {
     class: 'issue',
     message: "Target '{name}' not read from {source}: drawn as spheres",
-    when: "a target whose source `particles.set-targets` gave was not read (a warning, the target's `error`: EC-373)",
+    when: 'a target `particles.set-targets` gave a source not read (EC-373)',
   },
 } as const satisfies Record<StructCode, CodeEntry>;
 

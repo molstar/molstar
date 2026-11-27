@@ -118,12 +118,13 @@ describe("a list's targets", () => {
     expect(said).toHaveLength(1);
   });
 
-  it('refusals: a target the list lacks, a PDB id that is none', async () => {
+  it('refusals: a target the list lacks, a PDB id that would change its URL, a tiled list', async () => {
     const ref = await loadPicks();
     const missing = await p.api.particles.setTargets({ ref, targets: [{ target: 7, source: { pdb: '1CBS' } }] });
-    expect(missing).toMatchObject({ ok: false, detail: { code: 'struct.particles.no-target' } });
-    const bad = await p.api.particles.setTargets({ ref, targets: [{ target: 0, source: { pdb: 'ribosome' } }] });
-    expect(bad).toMatchObject({ ok: false, detail: { code: 'struct.particles.bad-pdb-id' } });
+    expect(missing).toMatchObject({ ok: false, detail: { code: 'struct.scene.not-found' } });
+    // an id that would change the PDB's URL
+    const bad = await p.api.particles.setTargets({ ref, targets: [{ target: 0, source: { pdb: '../x' } }] });
+    expect(bad).toMatchObject({ ok: false, detail: { code: 'struct.data.bad-id' } });
     // a list read by tiles (the engine's set and view over it): its targets are its pack's (EC-374)
     const engine = (p as StructPluginInternals).host.engine;
     await engine.build().to(ref).apply(ParticleTileSetFromList, {}).apply(ParticleTilesView, {}).commit();

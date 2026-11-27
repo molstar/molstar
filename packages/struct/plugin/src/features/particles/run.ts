@@ -32,6 +32,7 @@ import {
   Changed,
   cellOf,
   nodeOf,
+  notFound,
   removeCell,
   sameValue,
   setCellVisible,
@@ -185,28 +186,22 @@ function tiled(engine: PluginContext, ref: Ref) {
 }
 
 /** A target named by id or name: the list's id for it. */
-function targetId(h: ParticlesHost, label: string, list: ParticleList, target: number | string): number {
+function targetId(label: string, list: ParticleList, target: number | string): number {
   if (typeof target === 'number' && list.targetInfo.has(target)) return target;
   if (typeof target === 'string') {
     // by its name, or by its id as text (a target without a name is named by it, as `models.particles` says)
     for (const [id, info] of list.targetInfo) if ((info.name ?? `${id}`) === target) return id;
   }
-  const code = 'struct.particles.no-target';
-  const ids = [...list.targetInfo].map(([id, info]) => (info.name ? `${id} (${info.name})` : `${id}`));
-  throw codedError(code, codeMessage(code, { label: `'${label}'`, target }), `Targets: ${ids.slice(0, 8).join(', ')}`);
+  throw notFound(`target of '${label}'`, String(target));
 }
 
 /** A source in the decorator's param: a PDB entry by the URL of the PDB's source `config.data` reads (its provider). */
 function sourceParam(h: ParticlesHost, source: ParticleTargetSource): TargetSourceParam {
   if ('pdb' in source) {
-    const id = source.pdb.trim();
     const pdb = h.ctx.config.data.entries.pdb;
-    const at =
-      /^[1-9][a-z0-9]{3}$/i.test(id) && pdb ? entryLocation(pdb, id, {}, h.ctx.config.data.providers.pdb) : undefined;
-    if (!at) {
-      const code = 'struct.particles.bad-pdb-id';
-      throw codedError(code, codeMessage(code, { id }), 'Four characters, a digit first: 4V4Q');
-    }
+    // the PDB's own URL for it (an id that would change its path refused: `struct.data.bad-id`)
+    const at = pdb ? entryLocation(pdb, source.pdb.trim(), {}, h.ctx.config.data.providers.pdb) : undefined;
+    if (!at) throw notFound('PDB source for', source.pdb);
     return { name: 'url', params: { url: at.url, format: pdb!.format ?? 'auto', isBinary: at.binary } };
   }
   if ('url' in source) return { name: 'url', params: { url: source.url, format: source.format ?? 'auto' } };
@@ -247,7 +242,7 @@ export async function setTargets(
   const current = deco ? (cellOf(engine, deco).transform.params as TargetsParams) : undefined;
   const next = new Map((current?.targets ?? []).map((t) => [t.targetId, t]));
   for (const t of args.targets) {
-    const id = targetId(h, node.label, list, t.target);
+    const id = targetId(node.label, list, t.target);
     if (t.source === null) next.delete(id);
     else next.set(id, { targetId: id, source: sourceParam(h, t.source) });
   }
