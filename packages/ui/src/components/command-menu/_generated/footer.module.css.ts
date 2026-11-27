@@ -10,6 +10,7 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'cap': 'msui-command-menu-footer-cap',
+  'capMore': 'msui-command-menu-footer-capMore',
   'footer': 'msui-command-menu-footer-footer',
   'hint': 'msui-command-menu-footer-hint',
   'keys': 'msui-command-menu-footer-keys',
@@ -59,6 +60,12 @@ defineStyles('components/command-menu/footer.module.css', `@layer msui.component
   white-space: nowrap;
   place-items: center;
   display: inline-grid;
+}
+
+.msui-command-menu-footer-capMore {
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  white-space: nowrap;
 }
 }
 `);
