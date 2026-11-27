@@ -28,6 +28,9 @@ presets.md; the canvas's background and the UI theme's tokens.
    tests of the group order.
 4. **Theme and background**: switching light/dark switches the canvas background to the theme's (unless the person
    set one), and back. Proof: tests.
+5. **Settings' search reaches the look** (SETTINGS' question, 2026-11-27): a search in Settings for a look setting
+   ("fog", "outline") lists the canvas card's matching rows under their own heading, with a way there (open the card
+   at that row), through the same `formSearch`. Proof: jsdom tests.
 
 **How**: headless first; commands; the layout rules; nothing new in the minimal spec; code and specs cite spec
 sections, never `.scaffolds` design files.
