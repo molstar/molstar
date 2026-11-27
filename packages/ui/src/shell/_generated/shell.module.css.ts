@@ -402,7 +402,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-windows {
-  z-index: 2;
+  z-index: 3;
   pointer-events: none;
   position: absolute;
   inset: 0;
@@ -413,7 +413,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-maximizedPane {
-  z-index: 2;
+  z-index: 3;
   background: var(--msui-surface);
   display: flex;
   position: absolute;
@@ -521,7 +521,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-card {
-  z-index: 3;
+  z-index: 4;
   width: var(--msui-shell-card, 340px);
   background: var(--msui-surface);
   max-width: 100%;

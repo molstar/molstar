@@ -90,9 +90,11 @@ like any other; what it needs that the root lacks is the plugin's to add.
   `struct.viewer.view-unavailable`. A pane's marks are `highlight.mark`s owned by its id: cleared
   (`highlight.unmark { owner }`) when it leaves the open list (closed, its `when` false, none showing), kept while
   another pane's tab shows (EC-226). `view.open` opens one where the person left it (the kept place: floating stays
-  floating), else at `stagePane.open`; `view.pop-out` floats it at its kept box, else at the stage's top right,
-  `stagePane.floating` (420 × 480, 12 px in); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out
-  and Back to the panel (docked; Back closes the pane, the panel shows), Dock (floating). One open pane shows its title
+  floating), else at `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top
+  corner below the bands over the canvas (`stage-top`, their heights now: `LayoutKeeper`'s `top`), `stagePane.floating`
+  (420 × 480, 12 px in), drawn over every stage chrome (the shell's windows are over its region's dividers: a band's
+  never crosses a pane, ui shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out and
+  Back to the panel (docked; Back closes the pane, the panel shows), Dock (floating). One open pane shows its title
   only; two or more their names over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5,
   `segmentedFits`; never a second tab strip), switching keeps the others open, the list emptied when none shows. Not a
   pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
