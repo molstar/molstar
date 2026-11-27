@@ -208,6 +208,15 @@ function changes<T>(s: ReadonlyState<T>, f: (v: T) => void): { unsubscribe(): vo
   });
 }
 
+/** The request's optional fields the view may leave out, each cleared in the plugin's (its `edit` merges). */
+const Unset = {
+  crop: undefined,
+  quality: undefined,
+  transparent: undefined,
+  overlays: undefined,
+  illumination: undefined,
+};
+
 const isPlan = (p: unknown): p is ExportPlan => !!p && typeof p === 'object' && 'width' in p && !('refused' in p);
 
 /** The Image section (viewer › Export › Image & animation). */
@@ -324,8 +333,10 @@ export class ExportImageModel {
     // the view's edits are the plugin's export model's (plugin › Canvas › Export): its plan follows the request, the
     // look and the view's size, its preview's state is this view's
     this.#exp = exp;
-    exp.edit({ ...this.request.value, output: this.mode.value });
-    this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit({ ...r, output: this.mode.value }))));
+    // `edit` merges a patch: the request goes whole, what it leaves out cleared (a crop reset, a format's quality)
+    const whole = (r: ImageRequest) => ({ ...Unset, ...r, output: this.mode.value });
+    exp.edit(whole(this.request.value));
+    this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit(whole(r)))));
     this.plan = derive(exp.plan, (p) => {
       const q = p ?? exp.resolve(this.request.value);
       return 'refused' in q ? { refused: q.refused } : q;

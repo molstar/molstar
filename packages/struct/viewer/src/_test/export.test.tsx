@@ -125,6 +125,20 @@ describe('the image’s options (viewer › Export › Image)', () => {
     expect(await m.check()).toBe('No view is attached');
   });
 
+  it('what the view clears, the plugin’s request forgets (a crop reset): the request is sent whole', () => {
+    const m = new ExportImageModel(plugin, ports);
+    try {
+      m.form.set('resolution', 'hd');
+      m.setCrop({ x: 0.5, y: 0, width: 0.5, height: 1 });
+      expect(m.output.value).toBe('640 × 720 px · PNG');
+      m.resetCrop();
+      expect(plugin.models.export.request.value.crop).toBeUndefined();
+      expect(m.output.value).toBe('1280 × 720 px · PNG');
+    } finally {
+      m.dispose();
+    }
+  });
+
   it('a crop stays inside the frame; mm and inches convert both ways', () => {
     expect(clampCrop({ x: 0.9, y: -1, width: 0.5, height: 2 })).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 });
     expect(convertPrint({ width: 1, height: 2, unit: 'in', dpi: 300 }, 'mm')).toEqual({
