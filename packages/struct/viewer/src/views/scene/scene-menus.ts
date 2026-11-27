@@ -23,10 +23,13 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Con
     run: run('focus.set', { target: `@${n.id}` }),
   };
   const has = (id: string) => tree.has(id);
-  // Clip this…: a plane through what the row draws, active (its editor open in Selection's Clipping, its handles
-  // shown), the selection left as it is
+  // Clip this…: a plane through what the row draws (Front away), or a slab through it, active (its editor open in
+  // Selection's Clipping, its handles shown), the selection left as it is
   const clip: ContextMenuItem[] = has('clipping.add')
-    ? [{ id: 'clip', label: 'Clip this…', icon: 'scissors', run: () => void tree.clipThis(n.id) }]
+    ? [
+        { id: 'clip', label: 'Clip this…', icon: 'scissors', run: () => void tree.clipThis(n.id) },
+        { id: 'slab', label: 'Slab through this…', icon: 'layers', run: () => void tree.clipThis(n.id, 'slab') },
+      ]
     : [];
   // Move…: the move tool on the row's model, Selection's Move open (viewer › Scene › Tree)
   const move: ContextMenuItem[] = has('move.start')

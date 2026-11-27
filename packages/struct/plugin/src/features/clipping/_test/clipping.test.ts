@@ -19,6 +19,9 @@ import { QueryLanguages } from '../../../selection/languages.js';
 import { Tools } from '../../tools/index.js';
 import { Clipping } from '../index.js';
 import type { CutInfo } from '../index.js';
+import { testStructPlugin } from '../../../testing.js';
+import { Volume } from '../../volume/index.js';
+import { ccp4Map } from '../../volume/_test/fixtures.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
@@ -66,6 +69,69 @@ describe('cuts (F-CLIP-1)', () => {
     });
     expect(clipOf(one.cartoon).objects.at(-1)).toMatchObject({ invert: true, position: [1, 2, 3] });
     await p.run('clipping.remove', { ref: flipped.data!.ref });
+  });
+
+  it('a slab and around keep a part: a box through the target facing the viewer, a sphere around it', async () => {
+    const ligand = await p.run<{ ref: string }>('clipping.add', { target: 'ligand', place: 'around' });
+    const around = (await cuts()).find((c) => c.ref === ligand.data!.ref)!;
+    // inverted: what is outside is cut away; the ligand's bounds and 6 Å past them
+    expect(around).toMatchObject({ shape: 'sphere', invert: true });
+    expect(around.scale[0]).toBeGreaterThan(12);
+    expect(around.scale[0]).toBeLessThan(40);
+    const slab = await p.run<{ ref: string }>('clipping.add', { place: 'slab' });
+    const box = (await cuts()).find((c) => c.ref === slab.data!.ref)!;
+    // everything: 12 Å deep along the view (+Z without a camera), wider than what is drawn
+    expect(box).toMatchObject({ shape: 'cube', invert: true });
+    expect(box.scale[1]).toBeCloseTo(12, 6);
+    expect(box.scale[0]).toBeGreaterThan(30);
+    box.normal.forEach((x, i) => expect(x).toBeCloseTo([0, 0, 1][i], 6));
+    // a small target's slab holds it and its room
+    const thick = await p.run<{ ref: string }>('clipping.add', { target: 'ligand', place: 'slab' });
+    expect((await cuts()).find((c) => c.ref === thick.data!.ref)!.scale[1]).toBeGreaterThan(12);
+    await expect(p.run('clipping.add', { place: 'slab', params: { shape: 'sphere' } })).rejects.toMatchObject({
+      code: 'struct.clipping.bad-params',
+    });
+    await expect(p.run('clipping.add', { place: 'wedge' })).rejects.toMatchObject({ code: 'invalid' });
+    await p.run('clipping.clear');
+  });
+
+  it('a slab is one step: undone it is gone, redone it is back as it was', async () => {
+    const slab = await p.run<{ ref: string }>('clipping.add', { target: 'ligand', place: 'slab' });
+    const made = (await cuts()).find((c) => c.ref === slab.data!.ref)!;
+    await p.run('history.undo');
+    await p.settle();
+    expect(await cuts()).toEqual([]);
+    await p.run('history.redo');
+    await p.settle();
+    expect(await cuts()).toMatchObject([{ ref: made.ref, shape: 'cube', invert: true, scale: made.scale }]);
+    await p.run('clipping.clear');
+  });
+
+  it('place with nothing to place on: an empty selection, no representation of a type, around everything', async () => {
+    // nothing selected: the target resolves to nothing
+    await expect(p.run('clipping.add', { target: 'selection', place: 'slab' })).rejects.toMatchObject({
+      code: 'struct.target.not-found',
+    });
+    // no representation of the types asked for: nothing to cut
+    await expect(
+      p.run('clipping.add', { target: 'polymer', types: ['spacefill'], place: 'around' }),
+    ).rejects.toMatchObject({ code: 'struct.clipping.no-representation' });
+    // around keeps what is around a target: around everything is refused with why
+    for (const args of [{ everything: true, place: 'around' }, { place: 'around' }]) {
+      await expect(p.run('clipping.add', args)).rejects.toMatchObject({
+        code: 'invalid',
+        message: expect.stringContaining('name a target or a node'),
+      });
+    }
+    // a node (the polymer's component): placed on what it draws
+    const node = await p.run<{ ref: string }>('clipping.add', { node: one.polymer, place: 'around' });
+    expect((await cuts()).find((c) => c.ref === node.data!.ref)).toMatchObject({
+      shape: 'sphere',
+      invert: true,
+      representations: [one.cartoon],
+    });
+    expect(await cuts()).toHaveLength(1);
+    await p.run('clipping.clear');
   });
 
   it('a shape change keeps place, direction and size; update says when nothing changes', async () => {
@@ -384,5 +450,44 @@ describe('the area at Prism’s level (plugin › Tools › Clipping)', () => {
     await p.run('clipping.list');
     await p.run('selection.clear').catch(() => undefined);
     expect(p.plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
+});
+
+describe('place on a volume (plugin › Tools › Clipping, place)', () => {
+  let q: Awaited<ReturnType<typeof testStructPlugin>>;
+  beforeAll(async () => {
+    q = await testStructPlugin({ features: [QueryLanguages, Selection, Tools, Volume, Clipping] });
+  });
+  afterAll(() => q.dispose());
+
+  it('a volume loaded alone: Clip this… (a plane), a slab and around on its node cut its representations', async () => {
+    const r = await q.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
+    if (!r.ok) throw new Error(r.message);
+    const volume = r.value!.made.find((m) => m.kind === 'volume')?.ref;
+    const repr = r.value!.made.find((m) => m.kind === 'volume-representation')!.ref;
+    for (const [node, place, shape] of [
+      [volume ?? repr, undefined, 'plane'],
+      [repr, 'slab', 'cube'],
+      [repr, 'around', 'sphere'],
+    ] as const) {
+      const added = await q.api.clipping.add({ node, ...(place ? { place } : {}) });
+      expect(added.ok, added.ok ? '' : added.message).toBe(true);
+      const cut = (await q.api.clipping.list()).value!.find((c) => c.ref === added.value!.ref)!;
+      expect(cut).toMatchObject({ shape, representations: [repr] });
+      // its handles: the clip tool on it
+      await q.api.tool.set({ tool: 'clip', args: { ref: cut.ref } });
+      expect(q.models.clipping.active.value).toBe(cut.ref);
+      await q.api.tool.clear();
+      await q.api.clipping.remove({ ref: cut.ref });
+    }
+  });
+
+  it('nothing loaded: refused as nothing loaded', async () => {
+    const empty = await testStructPlugin({ features: [QueryLanguages, Selection, Tools, Clipping] });
+    expect(await empty.api.clipping.add({ everything: true })).toMatchObject({
+      ok: false,
+      code: 'blocked',
+    });
+    await empty.dispose();
   });
 });

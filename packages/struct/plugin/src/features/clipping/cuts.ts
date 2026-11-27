@@ -208,6 +208,43 @@ export function placeCut(
   }
 }
 
+/** How `clipping.add` places a cut that keeps something: a slab (a box keeping its inside), or around the target (a sphere keeping its inside). */
+export type CutPlace = 'slab' | 'around';
+export const CutPlaces: readonly CutPlace[] = ['slab', 'around'];
+/** The shape each place makes. */
+export const PlaceShapes: Readonly<Record<CutPlace, CutShape>> = { slab: 'cube', around: 'sphere' };
+
+/**
+ * A cut that keeps a part (inverted: what is outside it is cut away), over `target` in what is `drawn`, seen from
+ * `view`. A slab: a box through the target's center facing the viewer, as deep as a small target and its room (else
+ * `placement.slab`), as wide as everything drawn from there. Around: a sphere on the target reaching `placement.around`
+ * past it.
+ */
+export function placeKept(
+  place: CutPlace,
+  target: Sphere3D,
+  view: Vec3,
+  drawn: Sphere3D,
+  placement: Placement,
+): CutObject {
+  const { center } = target;
+  const base = { invert: true, transform: Mat4.identity(), position: Vec3.clone(center) };
+  if (place === 'around') {
+    const d = 2 * (target.radius + placement.around);
+    return { ...base, type: 'sphere', rotation: NoTurn(), scale: Vec3.create(d, d, d) };
+  }
+  const toward = Vec3.normalize(Vec3(), Vec3.magnitude(view) > 0 ? view : Vec3.create(0, 0, 1));
+  const small = target.radius < placement.smallFraction * drawn.radius;
+  const depth = small ? Math.max(2 * (target.radius + placement.room), placement.slab) : placement.slab;
+  const wide = 2.1 * (drawn.radius + Vec3.distance(center, drawn.center));
+  return {
+    ...base,
+    type: 'cube',
+    rotation: rotationTo(LocalUp, toward),
+    scale: Vec3.create(Math.max(wide, depth), depth, Math.max(wide, depth)),
+  };
+}
+
 /**
  * The cut as another shape, what they have in common kept: place, direction, twist, size, flip. A plane or a cone has
  * no size: the new one is `size` across.

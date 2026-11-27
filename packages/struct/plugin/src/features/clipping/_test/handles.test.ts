@@ -23,6 +23,7 @@ import { type CutObject, coneAngle, coneScale } from '../cuts.js';
 import { applyToCut, ClipBinding, dragParams } from '../handles.js';
 import { ConeAngleHandle, gizmoGeometry } from '../handles-geometry.js';
 import { Clipping } from '../index.js';
+import type { StructFeature } from '../../../spec.js';
 
 // The active cut's handles (plugin › Tools › Clipping, Handles), headless: what a drag on a handle makes of the cut
 // (the gizmo library's gestures on its pose; the cone's angle the binding's own), a release as one `clipping.update`
@@ -109,11 +110,20 @@ describe('the handles’ layout', () => {
   });
 });
 
+/** Another tool (a host's): turning it on ends the clip tool. */
+const OtherTool: StructFeature = {
+  id: 'other-tool',
+  title: 'Another tool',
+  tools: [{ id: 'other', title: 'Other', hint: () => 'Another tool', pick: () => undefined }],
+};
+
 describe('the clip tool and a release (plugin › Tools › Clipping, Handles)', () => {
   let p: SceneTestPlugin;
   let one: Awaited<ReturnType<typeof load1cbs>>;
   beforeAll(async () => {
-    p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Tools, Clipping] });
+    p = await sceneTestPlugin({
+      features: [...sceneFeatures(), QueryLanguages, Selection, Tools, Clipping, OtherTool],
+    });
   });
   afterAll(() => p.dispose());
   beforeEach(async () => {
@@ -136,6 +146,27 @@ describe('the clip tool and a release (plugin › Tools › Clipping, Handles)',
     await expect(p.run('clipping.handles', { ref: 'clip-nope' })).rejects.toMatchObject({
       code: 'struct.clipping.not-found',
     });
+  });
+
+  it('the tool’s own ends (Done, Escape, another tool) hide the handles and leave the cut applied, unchanged', async () => {
+    const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'sphere' } })).data!
+      .ref;
+    const before = RepresentationClip.get(p.engine.state.data.cells.get(one.cartoon)!.transform.params)!.objects;
+    for (const end of [
+      () => p.run('tool.clear'),
+      () => p.run('tool.escape'),
+      () => p.run('tool.set', { tool: 'other' }),
+    ]) {
+      await p.run('tool.set', { tool: 'clip', args: { ref } });
+      expect(p.models.clipping.active.value).toBe(ref);
+      await end();
+      expect(p.models.clipping.active.value).toBeUndefined();
+      expect(p.models.tool.value?.id).not.toBe('clip');
+      // the cut itself: still on its representation, unchanged
+      const now = RepresentationClip.get(p.engine.state.data.cells.get(one.cartoon)!.transform.params)!.objects;
+      expect(now).toEqual(before);
+      await p.run('tool.clear');
+    }
   });
 
   const objectOf = () =>

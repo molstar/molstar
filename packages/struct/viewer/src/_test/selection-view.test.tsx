@@ -551,45 +551,6 @@ describe('the Selection panel (F-SEL-11)', () => {
   });
 });
 
-describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', () => {
-  it('+ Add: a cut through the selection, active (its editor open, the clip tool’s chip), its row’s toggles', async () => {
-    await plugin.api.selection.set({ target: 'ligand' });
-    await open();
-    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
-    await settle();
-    button(section('clipping'), 'Add a cut').click();
-    await settle();
-    await settle();
-    expect(ran.find((r) => r.id === 'clipping.add')?.args).toMatchObject({ target: 'selection' });
-    const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
-    expect(row.textContent).toContain('Plane 1');
-    // active: its editor (the shape strip, the flip, the folds), the clip tool's chip over the canvas
-    expect(section('clipping').querySelector('[aria-label="Shape"]')).not.toBeNull();
-    expect(section('clipping').textContent).toContain('Cut away the other side');
-    expect(section('clipping').textContent).toContain('Position and size');
-    const chip = m!.el.querySelector('[data-tool-chip]') as HTMLElement;
-    expect(chip.querySelector('strong')?.textContent).toBe('Clip');
-    // drawn in the scene, then removed
-    button(row, 'Draw it in the scene').click();
-    await settle();
-    await settle();
-    expect(ran.some((r) => r.id === 'clipping.show-cut')).toBe(true);
-    expect(section('clipping').textContent).toContain('Settings');
-    const again = section('clipping').querySelector('[data-cut]') as HTMLElement;
-    button(again, 'Remove the cut').click();
-    await settle();
-    await settle();
-    expect(section('clipping').querySelector('[data-cut]')).toBeNull();
-    // a press on a row's button never opens or closes its editor
-    expect(ran.map((r) => r.id).filter((id) => id.startsWith('tool') || id === 'clipping.remove')).toEqual([
-      'tool.set',
-      'tool.clear',
-      'clipping.remove',
-    ]);
-    expect(plugin.models.tool.value).toBeUndefined();
-  });
-});
-
 describe('the selection bar (F-SEL-10)', () => {
   it('shown while something is selected: its actions run their commands; Clear leaves Restore', async () => {
     await open();

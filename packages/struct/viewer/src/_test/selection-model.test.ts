@@ -12,6 +12,7 @@ import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ClippingSectionModel } from '../views/selection/clipping-model.js';
 import { SelectionPanelModel } from '../views/selection/selection-model.js';
 import { SuperposeListed } from '../views/selection/superpose-model.js';
 import { defaultPlugin, fakeFont, load1cbs } from './fixture.js';
@@ -475,8 +476,9 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(reason('clipping')).toBe('Pick a type to cut');
     for (const t of c.types.value) c.toggleType(t);
     expect(reason('clipping')).toBeUndefined();
-    c.keepNew.set(true);
-    const r = await c.add();
+    // keep the selection whole is on by default
+    expect(c.keepNew.value).toBe(true);
+    const r = (await c.add())!;
     expect(r.ok, r.message).toBe(true);
     expect(runs.find((x) => x.id === 'clipping.add')?.args).toMatchObject({ target: 'selection', keepWhole: true });
     const cut = c.cuts.value[0];
@@ -516,7 +518,155 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(c.editor.value).toBeUndefined();
     await c.remove(cut.ref);
     expect(c.cuts.value).toEqual([]);
-    c.keepNew.set(false);
+  });
+
+  it('F-CLIP-2 Clipping: the kinds through the selection; the one size by number keeps the others in proportion', async () => {
+    const c = model.clipping;
+    await plugin.api.selection.set({ target: 'ligand' });
+    await c.refresh();
+    expect(c.kinds.value.map((k) => [k.kind, k.disabled])).toEqual([
+      ['front', undefined],
+      ['slab', undefined],
+      ['around', undefined],
+    ]);
+    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you, the selection kept whole');
+    // New cuts' switch
+    c.newCutsForm.setAt('keepWhole', false);
+    expect(c.keepNew.value).toBe(false);
+    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you');
+    c.keepNew.set(true);
+    expect(c.newCutsForm.values.value.keepWhole).toBe(true);
+    // a slab through the ligand: a box keeping its inside, active, its depth the editor's one size
+    await c.add('slab');
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({
+      target: 'selection',
+      keepWhole: true,
+      place: 'slab',
+    });
+    const box = c.cuts.value[0];
+    expect(box).toMatchObject({ shape: 'cube', invert: true });
+    expect(c.active.value).toBe(box.ref);
+    const size = c.editor.value!.size!;
+    expect(size.values.value.value).toBeCloseTo(box.scale[1], 1);
+    runs.length = 0;
+    size.setAt('value', 30);
+    await new Promise((r) => setTimeout(r, 0));
+    await plugin.settle();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(runs.find((x) => x.id === 'clipping.update')?.args).toMatchObject({
+      ref: box.ref,
+      params: { scale: [box.scale[0], 30, box.scale[2]] },
+    });
+    await c.refresh();
+    expect(c.cuts.value[0].scale[1]).toBeCloseTo(30, 4);
+    // the shape changed: an ellipsoid's diameter keeps its proportions
+    await c.shape(box.ref, 'sphere');
+    const sphere = c.cuts.value[0];
+    c.editor.value!.size!.setAt('value', sphere.scale[0] * 2);
+    await new Promise((r) => setTimeout(r, 0));
+    await plugin.settle();
+    await new Promise((r) => setTimeout(r, 0));
+    await c.refresh();
+    const now = c.cuts.value[0].scale;
+    expect(now[1] / now[0]).toBeCloseTo(sphere.scale[1] / sphere.scale[0], 2);
+    // a plane has no size
+    await c.shape(box.ref, 'plane');
+    expect(c.editor.value!.size).toBeUndefined();
+    await plugin.api.tool.clear();
+    await plugin.api.clipping.clear();
+    await c.refresh();
+  });
+
+  it('F-CLIP-3 Clipping: the handles live while the section is shown; hidden, the cut stays; Esc ends them for good', async () => {
+    const c = model.clipping;
+    const ref = (await plugin.api.clipping.add({ everything: true })).value!.ref;
+    await c.refresh();
+    await c.setShown(true);
+    await c.open(ref, true);
+    expect(plugin.models.clipping.active.value).toBe(ref);
+    // hidden (folded, another tab, the panel closed): the tool ends, the cut stays
+    await c.setShown(false);
+    expect(plugin.models.tool.value).toBeUndefined();
+    expect(plugin.models.clipping.active.value).toBeUndefined();
+    expect((await plugin.api.clipping.list()).value!.map((x) => x.ref)).toEqual([ref]);
+    // shown again: its handles back
+    await c.setShown(true);
+    expect(plugin.models.clipping.active.value).toBe(ref);
+    // Esc while shown is the person's end: hidden and shown again, none come back
+    await plugin.api.tool.escape();
+    await c.setShown(false);
+    await c.setShown(true);
+    expect(plugin.models.tool.value).toBeUndefined();
+    // another tool on while hidden is left alone when shown again
+    await c.open(ref, true);
+    await c.setShown(false);
+    await plugin.api.tool.set({ tool: 'measure' });
+    await c.setShown(true);
+    expect(plugin.models.tool.value?.id).toBe('measure');
+    await plugin.api.tool.clear();
+    await c.setShown(false);
+    await plugin.api.clipping.clear();
+    await c.refresh();
+  });
+
+  it('F-CLIP-2 Clipping: Keep whole on for a small selection only; around never sends it; the hint says so', async () => {
+    const c = model.clipping;
+    // a chain: kept whole it would leave the cut nothing to cut
+    await plugin.api.selection.set({ target: 'polymer' });
+    await c.refresh();
+    expect(c.keepNew.value).toBe(false);
+    expect(c.kinds.value[0].hint).not.toContain('kept whole');
+    await c.add('front');
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).not.toHaveProperty('keepWhole');
+    await plugin.api.tool.clear();
+    await plugin.api.clipping.clear();
+    runs.length = 0;
+    // a ligand: kept whole, its pocket open
+    await plugin.api.selection.set({ target: 'ligand' });
+    await c.refresh();
+    expect(c.keepNew.value).toBe(true);
+    expect(c.kinds.value[0].hint).toContain('the selection kept whole');
+    expect(c.kinds.value[2].hint).not.toContain('kept whole');
+    await c.add('around');
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({ target: 'selection', place: 'around' });
+    await plugin.api.tool.clear();
+    await plugin.api.clipping.clear();
+    await c.refresh();
+  });
+
+  it('F-CLIP-3 Clipping: a show while a hide’s clear is in flight is not lost; a cut removed while hidden never comes back', async () => {
+    let release: () => void = () => {};
+    let hold = false;
+    const host = {
+      plugin,
+      run: async (id: string, args: object = {}) => {
+        if (id === 'tool.clear' && hold) await new Promise<void>((r) => (release = r));
+        return run(id, args);
+      },
+    };
+    const c = new ClippingSectionModel(host);
+    const ref = (await plugin.api.clipping.add({ everything: true })).value!.ref;
+    await c.refresh();
+    await c.setShown(true);
+    await c.open(ref, true);
+    // hidden, its clear held; shown again before the clear resolves
+    hold = true;
+    const hiding = c.setShown(false);
+    const showing = c.setShown(true);
+    await new Promise((r) => setTimeout(r, 0));
+    hold = false;
+    release();
+    await hiding;
+    await showing;
+    expect(c.shown.value).toBe(true);
+    expect(plugin.models.clipping.active.value).toBe(ref);
+    // hidden, the cut removed elsewhere (an undo, a command); shown again: nothing comes back
+    await c.setShown(false);
+    await plugin.api.clipping.remove({ ref });
+    await c.setShown(true);
+    expect(plugin.models.tool.value).toBeUndefined();
+    await c.setShown(false);
+    await c.dispose();
   });
 
   it('F-CLIP-2 Clipping: a Settings slider dragged is one step; the form holds mid-edit, then follows', async () => {

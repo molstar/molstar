@@ -142,3 +142,27 @@ describe('volume rows', () => {
     expect(m.picked.value).toBeUndefined();
   });
 });
+
+describe('a volume loaded alone is cut (F-CLIP-6, viewer › Scene › Tree)', () => {
+  it('Clip this… and Slab through this… on its row: the cut on its representations, active (its handles)', async () => {
+    await loadMap();
+    const m = make();
+    await tick();
+    const volume = find(m, 'blob.ccp4');
+    const ids = m.menu(volume).map((i) => i.id);
+    expect(ids).toContain('clip');
+    expect(ids).toContain('slab');
+    const reprs = (await plugin.api.clipping.representations({})).value!.map((r) => r.ref);
+    expect(reprs.length).toBeGreaterThan(0);
+    for (const place of [undefined, 'slab'] as const) {
+      await m.clipThis(volume.id!, place);
+      await tick();
+      const cut = (await plugin.api.clipping.list()).value!.at(-1)!;
+      expect(cut).toMatchObject({ shape: place ? 'cube' : 'plane', representations: reprs });
+      expect(plugin.models.tool.value).toMatchObject({ id: 'clip', args: { ref: cut.ref } });
+      expect(plugin.models.clipping.active.value).toBe(cut.ref);
+      await plugin.api.tool.clear();
+    }
+    await plugin.api.clipping.clear();
+  });
+});
