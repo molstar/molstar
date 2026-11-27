@@ -107,8 +107,20 @@ describe('LayerList', () => {
     // the rule that hides a row's actions until hover (styles §8.5), read from the generated CSS (jsdom draws nothing):
     // the row's own Remove matches it, no swatch of the popover in the row's slot does
     const hidden = /\n(\.msui-shell-view-rowTrailing :is\(button[^{]*?) \{\n {2}opacity: 0;/.exec(viewCss)![1];
-    expect(rows()[0].querySelector('button[aria-label=Remove]')!.matches(hidden)).toBe(true);
-    expect(swatches.filter((s) => s.matches(hidden))).toEqual([]);
+    // the popover is not portaled: it is drawn in the row's trailing slot, where the rule reaches
+    const trailing = rows()[0].querySelector('.msui-shell-view-rowTrailing')!;
+    expect(picker().closest('.msui-shell-view-rowTrailing')).toBe(trailing);
+    // the rule applied as the page applies it (its selector as generated, the row neither hovered nor focused: jsdom
+    // cannot parse the nested reveal), then the computed opacity read: the row's Remove hidden, every swatch drawn
+    const style = document.createElement('style');
+    style.textContent = `${hidden} { opacity: 0; }`;
+    document.head.append(style);
+    try {
+      expect(getComputedStyle(rows()[0].querySelector('button[aria-label=Remove]')!).opacity).toBe('0');
+      expect(swatches.map((s) => getComputedStyle(s).opacity).filter((o) => o === '0')).toEqual([]);
+    } finally {
+      style.remove();
+    }
   });
 
   it('an amount’s slider updates the layer with the amount; a press to a release is one gesture', async () => {
