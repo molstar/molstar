@@ -228,7 +228,8 @@ class SequenceModel implements StructSequenceModel {
   readonly structure = this.state.structure.asReadonly;
   readonly bands = this.state.bands.asReadonly;
   readonly style = this.state.style;
-  readonly legend = new State(true);
+  /** The band's legend row: off by default (the author: legends off by default). */
+  readonly legend = new State(false);
   get tracks(): readonly { readonly id: string; readonly label: string }[] {
     return bandTracks(this.#ctx).map(({ id, label }) => ({ id, label }));
   }
