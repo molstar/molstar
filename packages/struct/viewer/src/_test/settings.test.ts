@@ -7,6 +7,7 @@
 import { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import { DefaultStructViewerSpec } from '../spec.js';
 import { DeviceSettingsGroups, SettingsViewModel } from '../views/settings/settings-model.js';
 import { defaultPlugin } from './fixture.js';
@@ -92,6 +93,13 @@ describe("v5's settings → the Settings view's groups (each run)", () => {
   it("v5's behavior tree → Behaviors: each behavior a switch, its options, Reset", () => {
     const ids = m.behaviors.value.flatMap((g) => g.rows.value.map((r) => r.id));
     expect(ids).toEqual(expect.arrayContaining(plugin.models.behaviors.value.map((b) => b.id)));
+  });
+});
+
+describe('the device’s groups', () => {
+  it('every `DeviceParams` key is in one of the groups', () => {
+    const grouped = DeviceSettingsGroups.flatMap(([, , keys]) => keys);
+    for (const k of Object.keys(DeviceParams)) expect(grouped, k).toContain(k);
   });
 });
 

@@ -82,21 +82,52 @@ describe('the Settings tab (viewer › Settings)', () => {
     expect(section('appearance').hidden).toBe(false);
   });
 
-  it('Behaviors: the focus’s surroundings first; its switch and its options, folded', async () => {
+  it('Behaviors: the focus’s surroundings first; Options draws its form, an edit sends one changed param; Reset', async () => {
     await openTab();
     const behaviors = section('behaviors');
-    behaviors.querySelector<HTMLButtonElement>('button')!.click();
+    // a closed Expandable stays mounted, paused (dom §6): open it by its header
+    const header = behaviors.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
     flush();
-    const rows = [...behaviors.querySelectorAll<HTMLElement>('[data-settings-behavior]')];
-    expect(rows[0].getAttribute('data-settings-behavior')).toBe('focus.behavior.surroundings');
-    expect(rows[0].textContent).toContain('Draw the focus’s surroundings');
-    const options = [...rows[0].querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Options')!;
-    options.click();
-    for (let i = 0; i < 20 && !rows[0].querySelector('.msui-params-params-form-form ~ *, form'); i++)
-      await microtasks();
-    await plugin.settle();
+    const row = () => behaviors.querySelector<HTMLElement>('[data-settings-behavior]')!;
+    expect(row().getAttribute('data-settings-behavior')).toBe('focus.behavior.surroundings');
+    const button = (label: string) =>
+      [...row().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+    button('Options')!.click();
     flush();
-    expect(rows[0].textContent).not.toContain('Reading its options');
+    expect(button('Options')!.getAttribute('aria-pressed')).toBe('true');
+    for (let i = 0; i < 50 && row().textContent?.includes('Reading its options'); i++) await microtasks();
+    flush();
+    // its form: more rows than the switch's one
+    expect(row().querySelectorAll('.msui-params-params-form-form').length).toBeGreaterThan(1);
+    const runs: { id: string; args: object }[] = [];
+    const sub = plugin.events.command.subscribe((e) => runs.push({ id: e.id, args: e.args as object }));
+    try {
+      const box = [...row().querySelectorAll<HTMLElement>('[role="switch"], [role="checkbox"]')].at(-1)!;
+      box.click();
+      await plugin.settle();
+      flush();
+      const update = runs.find((r) => r.id === 'behavior.update')!;
+      expect(Object.keys((update.args as { params: object }).params)).toHaveLength(1);
+      button('Reset')!.click();
+      await plugin.settle();
+      flush();
+      expect(runs.some((r) => r.id === 'behavior.reset')).toBe(true);
+      expect(button('Reset')).toBeUndefined();
+    } finally {
+      sub.unsubscribe();
+    }
+  });
+
+  it('a section’s own open state returns when the search clears', async () => {
+    await openTab();
+    const camera = section('camera');
+    const expanded = () => camera.querySelector('[aria-expanded]')!.getAttribute('aria-expanded');
+    expect(expanded()).toBe('false');
+    type('rotate');
+    expect(expanded()).toBe('true');
+    type('');
+    expect(expanded()).toBe('false');
   });
 
   it('Storage: this viewer keeps nothing between visits (no store composed)', async () => {
