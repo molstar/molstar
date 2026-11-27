@@ -605,17 +605,19 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   open; cleared, the person's own open state returns.
 - **Groups** (preferences, `settings.set`, no undo step): Appearance (`layout`: Theme, Legends), Camera, Performance,
   Advanced (the device's `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither undone nor
-  saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one row draws no
-  heading (styles §8): the row stands alone.
-- **Behaviors**: every behavior of `models.behaviors` grouped by category (case-insensitive, capitalized; a category of
-  one behavior draws no heading), `viewerSpec.settings.behaviorsFirst` first (default the focus's surroundings); each
-  its switch (a one-row form: label, description; `behavior.set-enabled`), what it runs on (its triggers), a failed
-  one's reason (its switch tries again), Options folded (`behavior.params` at the first unfold; an edit is
+  saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one row shown
+  (derived from its values: a `hideIf` moves it) draws no heading (styles §8): the row stands alone.
+- **Behaviors**: every behavior of `models.behaviors`, as it comes and goes (a category's rows a state, keyed by id),
+  grouped by category (case-insensitive, capitalized; a category of one behavior draws no heading),
+  `viewerSpec.settings.behaviorsFirst` first (default the focus's surroundings); each its switch (a one-row form: label,
+  description; `behavior.set-enabled`), what it runs on (its triggers), a failed one's reason (its switch tries again),
+  Options folded (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
   `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
   generic commands.
 - Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
-  Forget everything, which alone asks, inline, once (`storage.clear { confirm }`); without a store, "This viewer keeps
-  nothing between visits".
+  Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
+  search, a reload of the list; a press while it clears does nothing); without a store that keeps
+  (`models.settings.keeps`), "This viewer keeps nothing between visits".
 
 ## Ports
 
