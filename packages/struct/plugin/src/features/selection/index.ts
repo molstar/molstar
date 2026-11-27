@@ -553,7 +553,11 @@ export const Selection: StructFeature = {
  * The mark's reaction (plugin › Selection › Marks), a chunk of its own loaded at the first selection: a session that
  * never selects never loads it; settle waits for the load.
  */
-function lazyMarkContrast(ctx: StructFeatureContext, canvas: CanvasModel): () => void {
+export function lazyMarkContrast(
+  ctx: StructFeatureContext,
+  canvas: CanvasModel,
+  load: () => Promise<typeof import('../../selection/mark.js')> = () => import('../../selection/mark.js'),
+): () => void {
   const selection = ctx.models.selection;
   let off: (() => void) | undefined;
   let loading = false;
@@ -572,13 +576,15 @@ function lazyMarkContrast(ctx: StructFeatureContext, canvas: CanvasModel): () =>
     if (loading || off || parts.size === 0) return;
     loading = true;
     for (const fn of changed) fn();
-    void import('../../selection/mark.js')
+    void load()
       .then((m) => {
+        offFirst();
         if (!disposed) off = m.selectionMarkContrast(ctx.engine, selection, canvas, ctx.engineData, ctx.settle);
       })
+      // a chunk that failed to load (offline, a deploy in between): still listening, the next selection tries again
+      .catch(() => {})
       .finally(() => {
         loading = false;
-        offFirst();
         for (const fn of changed) fn();
       });
   });

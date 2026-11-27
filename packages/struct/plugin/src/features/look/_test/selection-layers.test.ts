@@ -57,6 +57,15 @@ describe('a layer of the live selection', () => {
     expect((await p.run('representation.color', { target: 'selection', color: 0xff0000 })).message).toBe(
       'Colored 1 atom',
     );
+    // picked by atom (the element level): two atoms of one residue are two atoms, not a residue
+    await p.run('selection.set-granularity', { level: 'element' });
+    await p.run('selection.set', { target: { structures: [one.structure], select: { address: 'A:12.CA' } } });
+    await p.run('selection.add', { target: { structures: [one.structure], select: { address: 'A:12.CB' } } });
+    expect((await p.run('representation.color', { target: 'selection', color: 0x00ff00 })).message).toBe(
+      'Colored 2 atoms',
+    );
+    await p.run('selection.set-granularity', { level: 'residue' });
+    await p.run('selection.set-mode', { mode: 'interact' });
     // a target that is not the selection: its structures
     expect(
       (

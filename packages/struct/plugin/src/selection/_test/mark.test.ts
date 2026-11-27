@@ -8,9 +8,10 @@
 // in, an outline only where the person colored the selection.
 
 import { Color } from '@molstar/core/util/color';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { State } from '@molstar/core/reactive';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { engineLook } from '../../features/canvas/look.js';
-import { Selection } from '../../features/selection/index.js';
+import { lazyMarkContrast, Selection } from '../../features/selection/index.js';
 import { clearScene, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import { cif1cbs } from '../../engine/_test/fixture.js';
 import { QueryLanguages } from '../languages.js';
@@ -102,5 +103,37 @@ describe('the mark on the canvas (models.canvas.shownMark)', () => {
     await p.run('selection.set', { target: { structures: [ref], select: { address: 'A:40' } } });
     await p.settle();
     expect(shown()).toBeUndefined();
+  });
+});
+
+describe('the mark’s chunk (plugin › Selection › Marks)', () => {
+  it('loaded at the first selection; a failed load is caught and the next selection tries again', async () => {
+    const parts = new State<ReadonlyMap<string, unknown>>(new Map());
+    const started = vi.fn(() => () => {});
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ selectionMarkContrast: started });
+    const ctx = { models: { selection: { parts } }, settle: { add: () => () => {} } } as never;
+    const off = lazyMarkContrast(ctx, {} as never, load);
+    expect(load).not.toHaveBeenCalled();
+    parts.set(new Map([['s', {}]]));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(started).not.toHaveBeenCalled();
+    parts.set(
+      new Map([
+        ['s', {}],
+        ['t', {}],
+      ]),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(started).toHaveBeenCalledTimes(1);
+    // started: no further load
+    parts.set(new Map([['u', {}]]));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(load).toHaveBeenCalledTimes(2);
+    off();
   });
 });

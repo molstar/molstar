@@ -476,11 +476,22 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     const data = { ref: refs[0] };
     if (!changed) return { ...Unchanged('The layer is already so'), data };
     // what was styled in words: the live selection's count (its summary's), else the structures
-    const c =
-      t.per &&
-      (ctx.models as { selection?: { summary: ReadonlyState<{ count: Counts }> } }).selection?.summary.value.count;
+    const sel = t.per
+      ? (
+          ctx.models as {
+            selection?: { summary: ReadonlyState<{ count: Counts }>; granularity: ReadonlyState<string> };
+          }
+        ).selection
+      : undefined;
+    const c = sel?.summary.value.count;
     const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-    const what = c ? (c.atoms === 1 ? '1 atom' : plural(c.residues, 'residue')) : plural(refs.length, 'structure');
+    // picked by atom (the element level): said in atoms; else in residues
+    const atoms = c && (c.atoms === 1 || sel?.granularity.value === 'element');
+    const what = c
+      ? atoms
+        ? plural(c.atoms, 'atom')
+        : plural(c.residues, 'residue')
+      : plural(refs.length, 'structure');
     return { ...Changed(`${args.kind === 'color' ? 'Colored' : `Added a ${args.kind} layer to`} ${what}`), data };
   };
 
