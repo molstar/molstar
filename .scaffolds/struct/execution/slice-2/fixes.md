@@ -13,10 +13,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   (v5's fidelity). Owner: SUPERPOSE. Done when: per method, each structure's contribution pickable in the section, the
   atom pairs shown with the reason while unequal, every v5 option reachable; tests.
 
-- **Move is two commands** (the author, 2026-11-26: "the move section also needs the same treatment"). Kind: missing
-  feature (Prism's move; v5's transform). Owner: MOVE (after CLIPPING, reusing its gizmo binding). Done when: Prism's
-  handles and section, v5's transform params, Reset, Move… in Scene's rows; tests; looked at in the pane.
-
 
 
 - **A single-file viewer** (the author, 2026-11-26: "will we be able to create a static bundle too? so some people
@@ -72,8 +68,17 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **The command menu won't close without its focus** (the author, 2026-11-26: Esc doesn't work once focus left it;
   only refocusing or the opening button closes it). Kind: bug (a shared overlay rule). Owner: INTERACT (item 9): Esc
   and a press outside close the topmost overlay; one Escape order for the viewer.
+- The focus surroundings' default `nciParams.type.name: 'interactions'` fails its own params check (allowed: cartoon, ball-and-stick, spacefill); Settings sends only changed params to get around it. Fix the default in the plugin (SETTINGS' finding, 2026-11-27; LOOKS-2 or SCENE-2).
+
+- Settings' search finds nothing for look settings ("fog" lives in the canvas card): Settings' search should list matching canvas-card rows with a way there (SETTINGS' question, 2026-11-27; LOOKS-2).
 
 ## Fixed
+
+MOVE (`5596f483b`, MOVE-2 after):
+
+- ✓ **Move is two commands** (the author, 2026-11-26: "the move section also needs the same treatment"). Kind: missing
+  feature (Prism's move; v5's transform). Owner: MOVE (after CLIPPING, reusing its gizmo binding). Done when: Prism's
+  handles and section, v5's transform params, Reset, Move… in Scene's rows; tests; looked at in the pane.
 
 SELECTION-2 (`c970cfeac`):
 
