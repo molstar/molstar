@@ -71,7 +71,8 @@ describe('volume rows and inspectors', () => {
     if (!r.ok) throw new Error(r.message);
     await open();
     // the rows' chunk loaded: a representation is named by its type
-    await until(() => row('Isosurface'));
+    // and its level once the volume's levels are read (a row's label comes first; the level follows a tick later)
+    await until(() => row('Isosurface')?.textContent?.includes('1.50 σ'));
     const repr = row('Isosurface');
     expect(repr.textContent).toContain('1.50 σ');
     expect(repr.querySelector('[role="img"][aria-label="Color of Isosurface"]')).not.toBeNull();

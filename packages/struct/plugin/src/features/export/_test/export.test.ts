@@ -249,6 +249,31 @@ describe('one image path: export.image and StructView.image', () => {
   });
 });
 
+describe("a quiet run (a view's preview: plugin › Reporting › Tasks)", () => {
+  it('lists no task, holds no queue, and its `command` occurrence says `quiet`; a run without it does all three', async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost([320, 200]), fake).host);
+    const tasks = new Set<string>();
+    const running = new Set<string>();
+    const heard: { id: string; quiet?: true }[] = [];
+    const subs = [
+      p.models.tasks.list.subscribe((l) => {
+        for (const t of l) tasks.add(t.label);
+      }),
+      p.models.export.queue.subscribe((q) => q.running && running.add(q.running.label)),
+      p.plugin.events.command.subscribe((e) => heard.push({ id: e.id, ...(e.quiet ? { quiet: e.quiet } : {}) })),
+    ];
+    const args = { size: { width: 64, height: 48 }, format: 'rgba' } as const;
+    expect((await p.plugin.commands.run('export.image', args, { quiet: true })).ok).toBe(true);
+    expect([[...tasks], [...running], heard]).toEqual([[], [], [{ id: 'export.image', quiet: true }]]);
+    expect((await p.plugin.commands.run('export.image', args)).ok).toBe(true);
+    expect([...tasks]).toEqual(['Export image']);
+    expect([...running]).toEqual(['Image 64 × 48']);
+    expect(heard.at(-1)).toEqual({ id: 'export.image' });
+    for (const s of subs) s.unsubscribe();
+  });
+});
+
 describe('one export at a time', () => {
   it('`queue: wait` runs a second after the first; `refuse` blocks it while one runs', async () => {
     const q = await sceneTestPlugin({ config: { export: { queue: 'refuse' } } });
@@ -340,6 +365,55 @@ describe('the queue', () => {
       expect(seen[0]).toMatch(/^Export image \d+$/);
       expect((await first).ok && (await second).ok).toBe(true);
       expect(q.models.export.queue.value.waiting).toEqual([]);
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('`refuse`: a quiet run in flight (a preview) never makes a person’s export busy: it waits its turn', async () => {
+    const q = await sceneTestPlugin({ config: { export: { queue: 'refuse' } } });
+    const gates: (() => void)[] = [];
+    try {
+      let release!: () => void;
+      const hold = new Promise<void>((r) => (release = r));
+      gates.push(release);
+      await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass({ hold })).host);
+      const args = { size: { width: 64, height: 48 }, format: 'rgba' } as const;
+      const preview = q.plugin.commands.run('export.image', args, { quiet: true });
+      for (let i = 0; i < 100 && !q.plugin.commands.runs.value.some((r) => r.status === 'running'); i++)
+        await new Promise((r) => setTimeout(r, 5));
+      // the person's Download while the preview renders
+      const person = q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' });
+      release();
+      expect((await preview).ok).toBe(true);
+      expect(await person).toMatchObject({ ok: true });
+      // a person's in flight still makes another person's busy
+      const both = [
+        q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' }),
+        q.plugin.commands.run('export.image', { size: 'hd', format: 'rgba' }),
+      ];
+      expect((await Promise.all(both)).filter((o) => !o.ok)).toHaveLength(1);
+    } finally {
+      for (const g of gates) g();
+      await q.dispose();
+    }
+  });
+
+  it('a quiet run never ends the `running` export it did not start (the busy overlay stays)', async () => {
+    const q = await sceneTestPlugin();
+    try {
+      await q.plugin.attachCanvas(withImagePass(standInCanvasHost(), fakeImagePass()).host);
+      // a person's export holding the app, as its tiles report
+      const running = { label: 'Image 7680 × 4320', done: 3, of: 9, unit: 'tiles' } as const;
+      q.models.export.setQueue({ running, waiting: [] });
+      const r = await q.plugin.commands.run(
+        'export.image',
+        { size: { width: 64, height: 48 }, format: 'rgba' },
+        { quiet: true },
+      );
+      expect(r.ok).toBe(true);
+      expect(q.models.export.queue.value.running).toEqual(running);
+      q.models.export.setQueue({ waiting: [] });
     } finally {
       await q.dispose();
     }

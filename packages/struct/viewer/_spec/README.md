@@ -121,12 +121,17 @@ plugin's to add.
   scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
-  cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Its
+  cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show; a
+  quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing. Its
   messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
   cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
   tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
-  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay (F-SHELL-12): the export's tiles,
-  its Cancel the running root task's, following the task list.
+  (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). The busy overlay: Busy, below.
+- **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for what a person waits on,
+  the running export's tiles (`models.export.queue.running`), only once it has run the wait: a short export never
+  flashes it, and a quiet run (the preview) never sets it. Its label and progress follow the queue, its Cancel the
+  running root task's, following the task list. Why the wait: the overlay is modal, a flash of it reads as a fault; 1 s
+  is past the status line's task wait (`config.reporting.tasks.showAfterMs`, 500), so the pill comes first.
 - **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
   pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
   structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message
@@ -880,40 +885,56 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 
 `views/export/`: the Export tab (`core.tab.export`, the rail's Export after Snapshots, the panels' width), opened by
 `view.export { section? }` (mod+E; the toolbar's export button, the canvas menu's Screenshot, `export.image`'s place in
-the menu). Why a tab, not a card of its own width: the author's (Prism's Export tab), a crop at the panel's width is
-enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`), tested in Node.
+the menu). Why a tab, not a card of its own width: one place for every export (Prism's Export tab), and a crop at the
+panel's width is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`), tested in
+Node.
 
-- **Sections** (expandable wells, open as the person left them this session): Image & animation (open first), Camera,
-  Session & state, Upload to the state server, Geometry, Models; extensions' `export` sections after.
-- **Image** (`ExportImageModel`): the Image | Animation strip only with `video.export` composed; the request, its plan
-  and the preview's state are the plugin's `models.export` (its `edit` on each change, with the whole request: `edit`
-  merges, so what the view leaves out is cleared; its `plan` re-resolved with the look and the view's size, its
-  `preview`); the preview (the same `export.image` path, raw RGBA at 320 px on its long side, again 300 ms after the
-  request, the look, the camera or the plan changed, while the section is shown: `watch`): a change marks a settled
-  preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change
-  mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a
-  drag starts or moves it, arrows move it a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete
-  clears; v5's Crop fits the settled preview's content box with a tenth around it once, then it is a box like a drawn
-  one; Reset crop shown while there is one); Auto-crop is `crop: 'auto'`, its box shown only once the preview settled
-  (the content box of its picture, EC-195), and Download with it waits for the settle up to
-  `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
-  (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
-  converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
-  (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,
-  Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
-  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
-  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
-  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
-  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
-- **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
-  JSON), Load viewport (ui's file field; checked before `camera.set`: `viewportOf`, a file is untrusted); a value cut
-  fades with its whole text a tooltip (`data-tip-overflow`).
+- **Sections** (expandable wells, open as the person left them this session): Image (open first), Camera, Session &
+  state, Upload to the state server, Geometry, Models; extensions' `export-section` parts after.
+- **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;
+  with one or more it is "Image & animation" (`outputsTitle`: the parts' labels after Image) with an Image | … switch
+  over the body (`ExportImageModel.mode`: `image` or the part's id), the picked part's view in place of the image's; a
+  picked part that goes takes the switch back to the image (`offerOutputs`), and the plugin's request follows the switch
+  (`output`). Why a slot, not a command check: the output brings its own options and footer (Prism's Image & animation);
+  the image's preview stops while another output is shown.
+- **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
+  `edit` on each change, with the whole request: `edit` merges, so what the view leaves out is cleared; its `plan`
+  re-resolved with the look and the view's size, its `preview`); the preview (the same `export.image` path run quiet: no
+  status message, no task, no busy overlay; raw RGBA at 320 px on its long side, again 300 ms after the request, the
+  look, the camera or the plan changed, only while Export › Image is shown: `watch`, its subscriptions to the look, the
+  camera and the plan made then and dropped when the tab is hidden (the view's scope inactive, `onActive`) or the
+  section folds; shown again, one render; hidden, no render, run or message: why, a hidden preview would render on every
+  scene change): a change marks a settled preview `stale`, a render that saw one ends `stale` and renders once more
+  after it (a pending flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least
+  `config.export.crop.minPx` a side; a drag outside it draws one, inside moves it, on a handle (each edge and corner:
+  `dragCrop`) resizes it with the opposite edges kept; a drag of Auto-crop's box makes it a drawn one, Auto off: one
+  state for the crop; arrows move it a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete clears; a
+  press takes no selection (its default prevented, the preview `user-select: none`): the page's selection over the
+  picture was a "selected" tint; v5's Crop fits the settled preview's content box with a tenth around it once, then it
+  is a box like a drawn one); Auto-crop is `crop: 'auto'`, on for a new export (why: an image without the empty frame
+  around it), and Reset crop (shown while the crop is not Auto) returns to it, not to the whole frame (Auto-crop off): a
+  reset goes back to where an export starts; its box shown only once the preview settled (the content box of its
+  picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then
+  the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum,
+  128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where
+  shown (back and forth keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and quality,
+  v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra
+  iterations and Iteration time, sent as `illumination` with the look's illumination on); the footer (ui's
+  `ActionFooter`: the output line as its info, Copy as its second action, Download greyed with `export.image`'s refusal
+  or its dry run's). Copy makes the clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write
+  only there); without a clipboard for images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192)
+  until Done. What an action did goes to the status line.
+- **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
+  text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
+  the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).
 - **Session & state**: Name, Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's), Thumbnail
   (v5's image: the view through `export.image`, 256 px, as a data URL) and Duration (v5's durationInMs), Save session
   (`form: 'archive'`) and Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**:
   with `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (glTF,
   STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is the extension's. **Models**:
-  `export.models` (mmCIF or BinaryCIF, the structures or the selection).
+  `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF) and a Selection switch (on:
+  the selection only; off: every structure), Export at the foot. Why not strips: a labelled field reads as what it sets,
+  and the form is the other sections' pattern.
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.

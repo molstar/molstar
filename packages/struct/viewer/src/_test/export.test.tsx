@@ -8,13 +8,15 @@
  */
 
 import { flush } from '@molstar/ui/dom';
+import { styleText } from '@molstar/ui/styles/registry';
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { StructViewer } from '../index.js';
+import { resolvePlaces, type StructViewer } from '../index.js';
 import {
   cameraFacts,
   clampCrop,
   convertPrint,
+  dragCrop,
   ExportFilesModel,
   ExportImageModel,
   type ExportPorts,
@@ -50,6 +52,8 @@ afterAll(async () => {
 describe('the image’s options (viewer › Export › Image)', () => {
   it('Resolution: a preset, Custom (px), Print (mm or in at a DPI); the footer’s line; a crop’s size', () => {
     const m = new ExportImageModel(plugin, ports);
+    // the whole frame (Auto-crop off: a new export's is on)
+    m.autoCrop.set(false);
     m.form.set('resolution', 'hd');
     expect(m.request.value.size).toBe('hd');
     expect(m.output.value).toBe('1280 × 720 px · PNG');
@@ -74,6 +78,7 @@ describe('the image’s options (viewer › Export › Image)', () => {
 
   it('mm → in → mm keeps the pixels and the numbers: the exact size held, rounded only where shown', () => {
     const m = new ExportImageModel(plugin, ports);
+    m.autoCrop.set(false);
     m.form.set('resolution', 'print');
     expect(m.output.value).toBe('2126 × 1417 px · PNG');
     m.form.set('unit', 'in');
@@ -101,6 +106,7 @@ describe('the image’s options (viewer › Export › Image)', () => {
     // JPEG has no alpha: Transparent is dropped
     expect(m.request.value).toEqual({
       size: 'viewport',
+      crop: 'auto',
       format: 'jpeg',
       quality: 0.8,
       overlays: { axes: true, legend: true },
@@ -130,7 +136,8 @@ describe('the image’s options (viewer › Export › Image)', () => {
     m.setCrop({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
     m.form.set('transparent', true);
     expect(plugin.models.export.request.value).toMatchObject({ crop: { x: 0.25 }, transparent: true });
-    m.resetCrop();
+    m.autoCrop.set(false);
+    m.setCrop(undefined);
     m.form.set('transparent', false);
     expect(plugin.models.export.request.value.crop).toBeUndefined();
     expect(plugin.models.export.request.value.transparent).toBeUndefined();
@@ -219,24 +226,13 @@ describe('the files (viewer › Export › Session & state, Upload, Models)', ()
     saved.length = 0;
     // an archive's zip needs a stream jsdom's Blob lacks: the plugin's session tests write one
     expect(await m.saveSession('tree')).toMatch(/^Saved .*\.molsj$/);
-    m.modelFormat.set('bcif');
+    // Models' form: a Format select and a Selection switch (Prism's)
+    m.models.set('format', 'bcif');
+    expect(m.modelFormat.value).toBe('bcif');
     expect(await m.exportModels()).toBe('Saved 1CBS.bcif');
     expect(saved.map((f) => f.name.split('.').at(-1))).toEqual(['molsj', 'bcif']);
-    expect(await m.saveViewport()).toBe('Saved molstar-viewport.json');
-    expect(JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes))).toHaveProperty('target');
-    expect(await m.loadViewport(new TextDecoder().decode(saved.at(-1)!.bytes))).toBe('Loaded the viewport');
-    expect(await m.loadViewport('{nope')).toBe('Not a viewport file (JSON)');
-    // checked before `camera.set`: a file is untrusted
-    const run = vi.spyOn(plugin.commands, 'run');
-    expect(await m.loadViewport('{"a": 1}')).toBe('Not a viewport file: position is not three numbers');
-    expect(await m.loadViewport('{"position": [0, 0, 1], "target": [0, 0, 0], "up": [0, 1, "x"]}')).toBe(
-      'Not a viewport file: up is not three numbers',
-    );
-    expect(
-      await m.loadViewport('{"position": [0, 0, 1], "target": [0, 0, 0], "up": [0, 1, 0], "projection": "fisheye"}'),
-    ).toBe('Not a viewport file: an unknown projection');
-    expect(run).not.toHaveBeenCalled();
-    run.mockRestore();
+    m.models.set('selection', true);
+    expect(m.modelSelection.value).toBe(true);
   });
 
   it('Upload without a state server: greyed with the reason; Geometry: none in this viewer', () => {
@@ -254,7 +250,9 @@ describe('the footers’ reasons are live (the commands’ context)', () => {
     expect(models.value).toBeUndefined();
     await openTab();
     const section = el.querySelector<HTMLElement>('[data-section="models"]')!;
-    if (!section.querySelector('[data-export-models]')) section.querySelector<HTMLButtonElement>('button')!.click();
+    // opened unless open already (another test may have opened it: a shuffled order)
+    const header = section.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
     flush();
     const exportButton = () => [...section.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Export')!;
     expect(exportButton().getAttribute('aria-disabled')).not.toBe('true');
@@ -340,5 +338,302 @@ describe('the Export tab (viewer › Export)', () => {
     geometry.querySelector<HTMLButtonElement>('button')!.click();
     flush();
     expect(geometry.textContent).toMatch(/geo-export extension/);
+  });
+});
+
+describe('the crop resizes by its edges and corners, moves by a drag inside (viewer › Export › Image)', () => {
+  const min = { x: 0.1, y: 0.1 };
+  const c = { x: 0.2, y: 0.2, width: 0.5, height: 0.5 };
+
+  it('`dragCrop`: an edge or a corner moves, the opposite ones stay; kept inside the frame and ≥ the minimum', () => {
+    const close = (a: object, b: Record<string, number>) => {
+      for (const [k, v] of Object.entries(b)) expect((a as Record<string, number>)[k], k).toBeCloseTo(v, 10);
+    };
+    // the other axis exactly as it was
+    close(dragCrop(c, 'e', 0.1, 0.3, min), { x: 0.2, y: 0.2, width: 0.6, height: 0.5 });
+    expect(dragCrop(c, 'e', 0.1, 0.3, min).height).toBe(0.5);
+    const nw = dragCrop(c, 'nw', -0.1, 0.1, min);
+    expect(nw.x).toBeCloseTo(0.1, 10);
+    expect(nw.y).toBeCloseTo(0.3, 10);
+    expect(nw.x + nw.width).toBeCloseTo(0.7, 10);
+    expect(nw.y + nw.height).toBeCloseTo(0.7, 10);
+    // past the frame: stops at it; past the opposite edge: stops at the minimum
+    close(dragCrop(c, 'se', 5, 5, min), { x: 0.2, y: 0.2, width: 0.8, height: 0.8 });
+    const tiny = dragCrop(c, 'w', 5, 0, min);
+    expect(tiny.width).toBeCloseTo(0.1, 10);
+    expect(tiny.x + tiny.width).toBeCloseTo(0.7, 10);
+    close(dragCrop(c, 'move', 1, -1, min), { x: 0.5, y: 0, width: 0.5, height: 0.5 });
+  });
+
+  /** The preview's surface with a fixed rect (jsdom has no layout), a drag's events, the crop's style. */
+  async function preview() {
+    await openTab();
+    const surface = el.querySelector<HTMLElement>('[data-section="image"] [data-export-preview]')!;
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const fire = (target: Element, type: string, x: number, y: number) => {
+      const e = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true });
+      target.dispatchEvent(e);
+      flush();
+      return e;
+    };
+    const drag = (target: Element, from: [number, number], to: [number, number]) => {
+      const down = fire(target, 'pointerdown', ...from);
+      fire(surface, 'pointermove', ...to);
+      fire(surface, 'pointerup', ...to);
+      return down;
+    };
+    const crop = () => surface.querySelector<HTMLElement>('[data-export-crop]');
+    const handle = (h: string) => crop()!.querySelector<HTMLElement>(`[data-export-handle="${h}"]`)!;
+    return { surface, drag, crop, handle };
+  }
+
+  it('a drag draws the box; its corner and edge handles resize it, a drag inside moves it, the keys still work', async () => {
+    const { surface, drag, crop, handle } = await preview();
+    drag(surface, [20, 20], [60, 60]);
+    expect(crop()!.getAttribute('style')).toBe('left: 20%; top: 20%; width: 40%; height: 40%');
+    expect(
+      [...crop()!.querySelectorAll('[data-export-handle]')].map((h) => h.getAttribute('data-export-handle')),
+    ).toEqual(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']);
+    // the bottom-right corner, then the left edge
+    drag(handle('se'), [60, 60], [80, 70]);
+    expect(crop()!.getAttribute('style')).toBe('left: 20%; top: 20%; width: 60%; height: 50%');
+    drag(handle('w'), [20, 40], [10, 90]);
+    expect(crop()!.getAttribute('style')).toBe('left: 10%; top: 20%; width: 70%; height: 50%');
+    // inside: moved, kept inside the frame
+    drag(surface, [40, 40], [90, 40]);
+    expect(crop()!.getAttribute('style')).toBe('left: 30%; top: 20%; width: 70%; height: 50%');
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }));
+    flush();
+    expect(crop()!.getAttribute('style')).toMatch(/^left: 29\.\d+%/);
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+    expect(crop()).toBeNull();
+  });
+
+  it('a pointercancel ends the drag: later moves change nothing', async () => {
+    const { surface, drag, crop } = await preview();
+    drag(surface, [20, 20], [60, 60]);
+    const was = crop()!.getAttribute('style');
+    const fire = (type: string, x: number) =>
+      surface.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
+    fire('pointerdown', 40);
+    fire('pointercancel', 40);
+    fire('pointermove', 70);
+    flush();
+    expect(crop()!.getAttribute('style')).toBe(was);
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+  });
+
+  it('dragging Auto-crop’s box makes it a drawn one (one state for the crop: Auto off)', async () => {
+    const { surface, drag, crop, handle } = await preview();
+    const m = new ExportImageModel(plugin, ports);
+    m.dragCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 }, 'n', 0, 0.1);
+    expect(m.autoCrop.value).toBe(false);
+    expect(m.crop.value!.y).toBeCloseTo(0.2, 10);
+    expect(m.crop.value!.height).toBeCloseTo(0.4, 10);
+    m.dispose();
+    drag(surface, [10, 10], [50, 50]);
+    drag(handle('ne'), [50, 10], [70, 30]);
+    expect(crop()!.getAttribute('style')).toBe('left: 10%; top: 30%; width: 60%; height: 20%');
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+  });
+
+  it('no “selected” tint: a press takes no selection (its default prevented, the preview unselectable), the frame focused', async () => {
+    const { surface, drag, handle } = await preview();
+    const down = drag(surface, [20, 20], [50, 50]);
+    expect(down.defaultPrevented).toBe(true);
+    expect(drag(handle('se'), [50, 50], [60, 60]).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(surface);
+    expect(document.getSelection()?.toString() ?? '').toBe('');
+    const rule = styleText().match(/\[data-export-preview\] \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/user-select: none/);
+    expect(rule).toMatch(/-webkit-tap-highlight-color: transparent/);
+    // the Auto-crop chip's own presses are its buttons' (not the frame's)
+    const chip = surface.querySelector<HTMLElement>('[data-export-autocrop] button')!;
+    const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+    chip.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(false);
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+  });
+});
+
+describe('Auto-crop by default (viewer › Export › Image)', () => {
+  it('a new export starts auto-cropped; Crop gives a box to edit; Reset crop returns to Auto', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    expect(m.autoCrop.value).toBe(true);
+    expect(m.request.value.crop).toBe('auto');
+    expect(plugin.models.export.request.value.crop).toBe('auto');
+    expect(m.output.value).toMatch(/^up to \d+ × \d+ px · PNG$/);
+    m.setCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
+    expect(m.autoCrop.value).toBe(false);
+    expect(m.request.value.crop).toEqual({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
+    m.resetCrop();
+    expect(m.autoCrop.value).toBe(true);
+    expect(m.crop.value).toBeUndefined();
+    expect(m.request.value.crop).toBe('auto');
+    // the whole frame: Auto-crop off, its own toggle
+    m.autoCrop.set(false);
+    expect(m.request.value.crop).toBeUndefined();
+    m.dispose();
+  });
+
+  it('the tab: Auto-crop pressed, no Reset crop; a drawn box shows Reset crop, which brings Auto back', async () => {
+    await openTab();
+    const surface = el.querySelector<HTMLElement>('[data-section="image"] [data-export-preview]')!;
+    const chip = () => [...surface.querySelectorAll<HTMLButtonElement>('[data-export-autocrop] button')];
+    const named = (t: string) => chip().find((b) => b.textContent?.trim() === t);
+    // the tab lives through the file's tests (its model too): back to a new export's state first
+    named('Reset crop')?.click();
+    flush();
+    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
+    expect(named('Reset crop')).toBeUndefined();
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    for (const [type, x] of [
+      ['pointerdown', 10],
+      ['pointermove', 60],
+      ['pointerup', 60],
+    ] as const)
+      surface.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
+    flush();
+    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('false');
+    named('Reset crop')!.click();
+    flush();
+    expect(named('Auto-crop')!.getAttribute('aria-pressed')).toBe('true');
+    expect(named('Reset crop')).toBeUndefined();
+    expect(surface.querySelector('[data-export-crop]')).toBeNull();
+  });
+});
+
+describe('the section ready for Animation: an `export-output` part (viewer › Export › Image)', () => {
+  it('`offerOutputs`: a picked output no longer offered goes back to the image (the request’s output too)', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.mode.set('stub.animation');
+    expect(plugin.models.export.request.value.output).toBe('animation');
+    m.offerOutputs(['stub.animation']);
+    expect(m.mode.value).toBe('stub.animation');
+    m.offerOutputs([]);
+    expect(m.mode.value).toBe('image');
+    expect(plugin.models.export.request.value.output).toBe('image');
+    m.dispose();
+  });
+
+  it('resolved as a section of its own place', () => {
+    const view = { mount: () => () => {} };
+    const places = resolvePlaces({
+      places: [{ place: 'export-output', id: 'stub.animation', label: 'Animation', view }],
+    });
+    expect(places.sections.map((s) => [s.place, s.id])).toEqual([['export-output', 'stub.animation']]);
+  });
+
+  it('none: "Image", no switch; a stub output: "Image & animation" with Image | Animation, each its own view', async () => {
+    await openTab();
+    const image = () => el.querySelector<HTMLElement>('[data-section="image"]')!;
+    const switchOf = () => image().querySelector('[aria-label="Output"]');
+    expect(image().textContent).toContain('Image');
+    expect(image().textContent).not.toContain('Image & animation');
+    expect(switchOf()).toBeNull();
+    const undo = viewer.shell.registerSections([
+      {
+        id: 'stub.animation',
+        slot: 'export-output',
+        title: 'Animation',
+        render: {
+          mount(host: HTMLElement) {
+            const p = document.createElement('p');
+            p.setAttribute('data-stub-output', '');
+            p.textContent = 'The animation’s options';
+            host.append(p);
+            return () => p.remove();
+          },
+        },
+      },
+    ]);
+    try {
+      flush();
+      expect(image().textContent).toContain('Image & animation');
+      const options = () => [...switchOf()!.querySelectorAll<HTMLElement>('[role="radio"], button')];
+      expect(options().map((o) => o.textContent?.trim())).toEqual(['Image', 'Animation']);
+      expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+      options()[1].click();
+      flush();
+      expect(image().querySelector('[data-stub-output]')).not.toBeNull();
+      expect(image().querySelector('[data-export-preview]')).toBeNull();
+      options()[0].click();
+      flush();
+      expect(image().querySelector('[data-stub-output]')).toBeNull();
+      expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+      // picked, then the part goes: back to the image, the plugin's request too
+      options()[1].click();
+      flush();
+      expect(plugin.models.export.request.value.output).toBe('animation');
+    } finally {
+      undo();
+      flush();
+    }
+    expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+    expect(plugin.models.export.request.value.output).toBe('image');
+    expect(switchOf()).toBeNull();
+    expect(image().textContent).not.toContain('Image & animation');
+  });
+});
+
+describe('the author’s look: Models as a form, Camera without the viewport file (viewer › Export)', () => {
+  const open = (id: string) => {
+    const section = el.querySelector<HTMLElement>(`[data-section="${id}"]`)!;
+    const header = section.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
+    flush();
+    return section;
+  };
+
+  it('Models: a labelled Format select and a Selection switch, no segmented strips; Export at the foot', async () => {
+    await openTab();
+    const models = open('models');
+    expect(models.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(models.querySelector('[aria-haspopup="listbox"]')?.textContent).toContain('mmCIF');
+    expect(models.textContent).toContain('Format');
+    expect(models.textContent).toContain('Selection');
+    expect(models.querySelector('[role="switch"], input[type="checkbox"]')).not.toBeNull();
+    expect([...models.querySelectorAll('button')].map((b) => b.textContent?.trim())).toContain('Export');
+  });
+
+  it('Camera: the facts and Copy MVS camera; no Save viewport, no Load viewport', async () => {
+    await openTab();
+    const camera = open('camera');
+    const words = [...camera.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(words).toContain('Copy MVS camera');
+    expect(camera.textContent).not.toMatch(/Save viewport|Load viewport/);
+    expect(camera.querySelector('input[type="file"]')).toBeNull();
+  });
+});
+
+describe('the preview pauses while Export › Image is hidden (viewer › Export › Image)', () => {
+  it('another tab: the preview stops watching; Export again: it watches again (one render)', async () => {
+    await openTab();
+    const original = ExportImageModel.prototype.watch;
+    const stops = vi.fn();
+    const watch = vi.spyOn(ExportImageModel.prototype, 'watch').mockImplementation(function (this: ExportImageModel) {
+      const stop = original.call(this);
+      return () => {
+        stops();
+        stop();
+      };
+    });
+    try {
+      await plugin.commands.run('view.open' as never, { view: 'core.tab.history' } as never);
+      await microtasks();
+      await openTab();
+      expect(watch).toHaveBeenCalledTimes(1);
+      expect(stops).not.toHaveBeenCalled();
+      await plugin.commands.run('view.open' as never, { view: 'core.tab.history' } as never);
+      await microtasks();
+      expect(stops).toHaveBeenCalledTimes(1);
+    } finally {
+      watch.mockRestore();
+      await openTab();
+    }
   });
 });

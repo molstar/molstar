@@ -181,9 +181,13 @@ describe('the stage and its chrome', () => {
       config: { reporting: { tasks: { showAfterMs: 500 } } },
       models: { tasks: { list: tasks, cancel }, export: { queue } },
     } as unknown as StructPlugin;
-    const b = statusBridge(fake, { timers: manualTimers() });
+    const timers = manualTimers();
+    const b = statusBridge(fake, { timers });
     expect(b.busy.value).toBeUndefined();
     queue.set({ running: { label: 'Rendering tiles', done: 2, of: 8, unit: 'tiles' }, waiting: [] });
+    // past the overlay's wait (viewer › Stage › Busy)
+    expect(b.busy.value).toBeUndefined();
+    timers.runAll();
     expect(b.busy.value).toMatchObject({ label: 'Rendering tiles', progress: 0.25 });
     b.busy.value?.cancel?.();
     expect(cancel).toHaveBeenCalledWith('run:1');
@@ -194,6 +198,54 @@ describe('the stage and its chrome', () => {
     b.busy.value?.cancel?.();
     expect(cancel).toHaveBeenLastCalledWith('run:2');
     b.dispose();
+  });
+
+  it('the busy overlay waits `viewerSpec.busy.showAfterMs` (1 s): a 200 ms export shows nothing, a 3 s one shows after the wait with Cancel', () => {
+    vi.useFakeTimers();
+    const queue = new State<{
+      running?: { label: string; done: number; of: number; unit: 'tiles' };
+      waiting: string[];
+    }>({ waiting: [] });
+    const cancel = vi.fn(() => true);
+    const tasks = new State([{ id: 'run:1', label: 'Export image', cancellable: true, started: 0 }]);
+    const fake = {
+      events: { command: new Subject() },
+      commands: { get: () => undefined, run: vi.fn() },
+      config: { reporting: { tasks: { showAfterMs: 500 } } },
+      models: { tasks: { list: tasks, cancel }, export: { queue } },
+    } as unknown as StructPlugin;
+    // the default timers (faked): what the viewer makes
+    const b = statusBridge(fake);
+    const shown: string[] = [];
+    const sub = b.busy.subscribe((x) => x && shown.push(x.label));
+    const running = (done: number) =>
+      queue.set({ running: { label: 'Image 7680 × 4320', done, of: 9, unit: 'tiles' }, waiting: [] });
+    running(0);
+    vi.advanceTimersByTime(200);
+    queue.set({ waiting: [] });
+    vi.advanceTimersByTime(5000);
+    expect(shown).toEqual([]);
+    // a long one: nothing before the wait, the overlay after it, its progress followed, Cancel the task's
+    running(0);
+    vi.advanceTimersByTime(999);
+    expect(b.busy.value).toBeUndefined();
+    running(3);
+    vi.advanceTimersByTime(1);
+    expect(b.busy.value).toMatchObject({ label: 'Image 7680 × 4320', progress: 3 / 9 });
+    vi.advanceTimersByTime(2000);
+    b.busy.value!.cancel!();
+    expect(cancel).toHaveBeenCalledWith('run:1');
+    queue.set({ waiting: [] });
+    expect(b.busy.value).toBeUndefined();
+    // the wait is the spec's
+    const quick = statusBridge(fake, { busyAfterMs: 100 });
+    running(0);
+    vi.advanceTimersByTime(100);
+    expect(quick.busy.value).toBeDefined();
+    queue.set({ waiting: [] });
+    sub.unsubscribe();
+    b.dispose();
+    quick.dispose();
   });
 
   it('F-SHELL-13: the glass mark after the stage is empty and idle a while; none while loading; gone when loaded', async () => {

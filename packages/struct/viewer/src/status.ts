@@ -11,7 +11,7 @@
 // `config.reporting.tasks.showAfterMs` shows with its progress and Cancel (the run's signal, no `*.cancel` command).
 // What holds the app (an export's tiles) is the busy overlay's (F-SHELL-12).
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ShellBusy } from '@molstar/ui/shell/shell-view';
 import { StatusModel, type StatusTask, type StatusTimers } from '@molstar/ui/status/status-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -20,7 +20,12 @@ export interface StatusBridgeOptions {
   /** Opens the Log at its problems (a failure's Show). */
   showLog?(): void;
   readonly timers?: StatusTimers;
+  /** The busy overlay shows once what holds the app has run this long (`viewerSpec.busy.showAfterMs`, 1,000 ms). */
+  readonly busyAfterMs?: number;
 }
+
+/** `StatusBridgeOptions.busyAfterMs`'s default: past the status line's wait (500), short enough to say why it waits. */
+export const BusyAfterMs = 1000;
 
 const Recorded = new Set(['commit', 'output']);
 
@@ -46,6 +51,8 @@ export function statusBridge(
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
   const heard = plugin.events.command.subscribe((e) => {
+    // a quiet run (a view's preview) is nobody's task: nothing said, success or not (its failure is in the Log)
+    if (e.quiet) return;
     // the viewer's own navigation succeeds silently (the view it opens says it); its failures show, as every one does
     if (e.id.startsWith('view.') && e.result.ok) return;
     const def = plugin.commands.get(e.id);
@@ -142,11 +149,30 @@ export function statusBridge(
     mirror();
   });
 
-  // What holds the app: an export's tiles (F-SHELL-12), its Cancel the running task's.
+  // What holds the app: an export's tiles (F-SHELL-12), its Cancel the running task's, once it has run `busyAfterMs`
+  // (viewer › Stage › Busy): a short export never flashes the overlay. A quiet run (the preview) holds nothing.
   // its Cancel follows the task list: the running root task's, whenever one is there
-  const busy = derive([plugin.models.export.queue, tasks.list], (q, list): ShellBusy | undefined => {
+  const queue = plugin.models.export.queue;
+  const busyAfter = options.busyAfterMs ?? BusyAfterMs;
+  const held = new State(false);
+  let holdTimer: unknown;
+  const holding = queue.subscribe((q) => {
+    if (!q.running) {
+      if (holdTimer !== undefined) timers.clearTimeout(holdTimer);
+      holdTimer = undefined;
+      held.set(false);
+    } else if (!held.value && holdTimer === undefined) {
+      if (busyAfter <= 0) held.set(true);
+      else
+        holdTimer = timers.setTimeout(() => {
+          holdTimer = undefined;
+          held.set(!!queue.value.running);
+        }, busyAfter);
+    }
+  });
+  const busy = derive([queue, tasks.list, held], (q, list, on): ShellBusy | undefined => {
     const r = q.running;
-    if (!r) return undefined;
+    if (!r || !on) return undefined;
     const root = list.find((t) => !t.parent && t.cancellable);
     return {
       label: r.label,
@@ -161,7 +187,9 @@ export function statusBridge(
     dispose() {
       heard.unsubscribe();
       watched.unsubscribe();
+      holding.unsubscribe();
       if (timer !== undefined) timers.clearTimeout(timer);
+      if (holdTimer !== undefined) timers.clearTimeout(holdTimer);
       status.retire();
     },
   };

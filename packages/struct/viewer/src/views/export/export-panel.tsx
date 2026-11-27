@@ -8,7 +8,7 @@
 
 // The Export view (viewer › Export): Prism's Export tab, its sections as expandable wells: Image & animation (the
 // strip, the preview with the dashed crop box and Auto-crop, the options' one form, the footer's output line, Copy and
-// Download), Camera (v5's facts, copy as MolViewSpec, save and load the viewport), Session & state, Upload to the state
+// Download), Camera (v5's facts, copy as MolViewSpec), Session & state, Upload to the state
 // server, Geometry, Models; extensions' `export` sections after. Each action a command; what it did in the status line.
 // A chunk of its own (`export-view.ts`): the app's start carries none of it.
 
@@ -16,14 +16,12 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
-import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { type Child, domView, effect, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, domView, effect, onActive, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewHost, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StructViewContext } from '../../spec.js';
@@ -31,10 +29,13 @@ import { ViewerRoot } from '../../theme.js';
 import { browserPorts } from './browser-ports.js';
 import {
   type CropBox,
+  type CropHandle,
+  CropHandles,
   cameraFacts,
   ExportFilesModel,
   ExportImageModel,
   type ImageFormat,
+  outputsTitle,
   pngDataUrl,
 } from './export-model.js';
 
@@ -54,6 +55,10 @@ defineStyles(
     background: var(--msui-surface-sunken);
     touch-action: none;
     cursor: crosshair;
+    /* a drag takes no selection: the page's selection over the picture tinted it as if selected */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
   ${R} [data-export-preview] img {
     display: block;
@@ -67,6 +72,21 @@ defineStyles(
     box-shadow: 0 0 0 100vmax color-mix(in oklab, var(--msui-bg), transparent 45%);
     cursor: move;
   }
+  /* the handles inside the box (never past the frame): the corners and the edges' middles */
+  ${R} [data-export-handle] {
+    position: absolute;
+    width: calc(2 * var(--msui-unit));
+    height: calc(2 * var(--msui-unit));
+    border: 1px solid var(--msui-text);
+    background: var(--msui-surface);
+    box-sizing: border-box;
+  }
+  ${R} [data-export-handle*='n'] { top: 0; }
+  ${R} [data-export-handle*='s'] { bottom: 0; }
+  ${R} [data-export-handle*='w'] { left: 0; }
+  ${R} [data-export-handle*='e'] { right: 0; }
+  ${R} [data-export-handle='n'], ${R} [data-export-handle='s'] { left: calc(50% - var(--msui-unit)); }
+  ${R} [data-export-handle='e'], ${R} [data-export-handle='w'] { top: calc(50% - var(--msui-unit)); }
   ${R} [data-export-autocrop] {
     position: absolute;
     display: flex;
@@ -137,26 +157,51 @@ function opened(ctx: StructViewContext, id: string, first: boolean) {
   return { open, onToggle: (o: boolean) => ctx.shell.setSectionOpen(ctx.ref, id, o) };
 }
 
-/** The preview: the frame's picture at the panel's width, the dashed crop box over it, the Auto-crop chip. */
+/** A handle's cursor: the compass's resize, the box's move. */
+const HandleCursor: Record<Exclude<CropHandle, 'move'>, string> = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+};
+
+/**
+ * The preview: the frame's picture at the panel's width, the dashed crop box over it with a handle on each edge and
+ * corner, the Auto-crop chip. A drag on a handle resizes the box, inside it moves it, outside draws a new one; the
+ * pointer's down takes no selection (the page's selection over the picture was the "selected" tint).
+ */
 function Preview(props: { model: ExportImageModel; image: ReadonlyState<string | undefined> }) {
   const { model } = props;
   let surface!: HTMLElement;
   // Auto-crop's box once claimed (a settled preview's), else the drawn one
-  const box = derive([model.crop, model.autoCrop, model.autoBox], (c, auto, a) => (auto ? a : c));
+  const box = derive([model.crop, model.autoCrop, model.autoBox], () => model.shownCrop());
   const at = (e: PointerEvent) => {
     const r = surface.getBoundingClientRect();
     return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
   };
-  // a drag with no box starts one; on the box, moves it
   const down = (e: PointerEvent) => {
+    if (e.button > 0) return;
+    // no text or image selection and no native drag from the press; the keys still reach the frame
+    e.preventDefault();
+    surface.focus({ preventScroll: true });
     const start = at(e);
-    const was = model.crop.value;
+    const from = box.value;
+    const handle = (e.target as Element | null)?.closest?.('[data-export-handle]')?.getAttribute('data-export-handle');
     const inside =
-      was && start.x >= was.x && start.x <= was.x + was.width && start.y >= was.y && start.y <= was.y + was.height;
+      from &&
+      start.x >= from.x &&
+      start.x <= from.x + from.width &&
+      start.y >= from.y &&
+      start.y <= from.y + from.height;
+    const grip = (handle as CropHandle | null) ?? (inside ? 'move' : undefined);
     surface.setPointerCapture?.(e.pointerId);
     const move = (m: PointerEvent) => {
       const p = at(m);
-      if (inside && was) model.setCrop({ ...was, x: was.x + p.x - start.x, y: was.y + p.y - start.y });
+      if (grip && from) model.dragCrop(from, grip, p.x - start.x, p.y - start.y);
       else
         model.setCrop({
           x: Math.min(start.x, p.x),
@@ -168,9 +213,11 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
     const up = () => {
       surface.removeEventListener('pointermove', move);
       surface.removeEventListener('pointerup', up);
+      surface.removeEventListener('pointercancel', up);
     };
     surface.addEventListener('pointermove', move);
     surface.addEventListener('pointerup', up);
+    surface.addEventListener('pointercancel', up);
   };
   // the design's keys: arrows move the box a frame pixel (Shift: 10), Alt+arrows its right and bottom edges
   const key = (e: KeyboardEvent) => {
@@ -188,12 +235,20 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
     <div
       data-export-preview=""
       tabIndex={0}
-      aria-label="The frame: drag to crop, arrows move the crop, Delete clears it"
+      aria-label="The frame: drag to crop, drag the crop's edges and corners to resize it, arrows move it, Delete clears it"
       onPointerDown={down}
       onKeyDown={key}
     >
       <Show when={props.image}>{(src) => <img src={src} alt="" draggable={false} />}</Show>
-      <Show when={box}>{(c) => <div data-export-crop="" style={style(c)} />}</Show>
+      <Show when={box}>
+        {(c) => (
+          <div data-export-crop="" style={style(c)}>
+            {CropHandles.map((h) => (
+              <span data-export-handle={h} style={`cursor: ${HandleCursor[h]}`} />
+            ))}
+          </div>
+        )}
+      </Show>
       <span data-export-autocrop="" onPointerDown={(e: PointerEvent) => e.stopPropagation()}>
         <Button size="xs" pressed={model.autoCrop} onClick={() => model.autoCrop.set(!model.autoCrop.value)}>
           Auto-crop
@@ -201,7 +256,8 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
         <Button size="xs" onClick={() => void model.cropToContent()}>
           Crop
         </Button>
-        <Show when={derive([model.crop, model.autoCrop], (c, a) => !!c || a)}>
+        {/* Reset crop while the crop is not a new export's (Auto-crop) */}
+        <Show when={derive([model.crop, model.autoCrop], (c, a) => !!c || !a)}>
           {() => (
             <Button size="xs" onClick={() => model.resetCrop()}>
               Reset crop
@@ -214,12 +270,44 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
   return surface;
 }
 
+/**
+ * The Image section: the image's body, or with `export-output` parts (an animation, slice-3) the Image | … switch over
+ * the image's body and each output's view (viewer › Export › Image).
+ */
 function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
+  const { ctx, model } = props;
+  const outputs = ctx.shell.sections('export-output');
+  // the picked output's part, none for the image (nor for a part no longer there)
+  const picked = derive([model.mode, outputs], (m, o) => o.find((s) => s.id === m));
+  effect(outputs, (o) => model.offerOutputs(o.map((s) => s.id)));
+  return (
+    <ViewStack>
+      <Show when={derive(outputs, (o) => (o.length ? o : undefined))}>
+        {(o) => (
+          <Segmented
+            options={[{ value: 'image', label: 'Image' }, ...o.map((s) => ({ value: s.id, label: s.title }))]}
+            value={model.mode}
+            aria-label="Output"
+          />
+        )}
+      </Show>
+      <Show when={derive(picked, (p) => !p)}>{() => <ImageBody {...props} />}</Show>
+      <Show when={picked}>{(part) => <ViewHost renderer={part.render} ctx={ctx} />}</Show>
+    </ViewStack>
+  );
+}
+
+function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
   const { model } = props;
   // the preview kept current while the section is shown (the model's: viewer › Export › Image); its picture as a URL
   const image = new State<string | undefined>(undefined);
   let url: string | undefined;
-  const stop = model.watch();
+  // live only while shown: a hidden tab (the scope inactive) or a folded section (unmounted) pauses it
+  let stop: (() => void) | undefined;
+  onActive((active) => {
+    stop?.();
+    stop = active ? model.watch() : undefined;
+  });
   effect(model.previewImage, (img) => {
     if (!img || typeof document === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
     const canvas = document.createElement('canvas');
@@ -237,22 +325,12 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
   });
   effect(model.request, () => void model.check());
   onCleanup(() => {
-    stop();
+    stop?.();
     if (url) URL.revokeObjectURL(url);
   });
   const run = (f: () => Promise<string>) => () => void f().then(props.say, (e: unknown) => props.say(String(e)));
   return (
     <ViewStack>
-      {model.animation ? (
-        <Segmented
-          options={[
-            { value: 'image', label: 'Image', icon: 'image' },
-            { value: 'animation', label: 'Animation', icon: 'play' },
-          ]}
-          value={model.mode}
-          aria-label="Image or animation"
-        />
-      ) : null}
       <Preview model={model} image={image} />
       <Show when={model.copyFallback}>
         {(png) => (
@@ -286,21 +364,6 @@ function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; s
   const { plugin, files } = props;
   const camera = (plugin.models as unknown as { camera?: { view(id: string): ReadonlyState<never> } }).camera;
   const facts = camera ? derive(camera.view('main'), (c) => cameraFacts(c)) : undefined;
-  // Load viewport: ui's file field (v5's), read and set as the camera
-  const load = new ParamsFormModel(
-    { viewport: PD.File({ accept: '.json,application/json', label: 'Load viewport' }) },
-    { viewport: null as never },
-    {
-      onChange: (v) => {
-        const f = (v.viewport as { file?: File } | null)?.file;
-        if (f)
-          void f
-            .text()
-            .then((t) => files.loadViewport(t))
-            .then(props.say);
-      },
-    },
-  );
   return (
     <ViewStack>
       {facts ? (
@@ -319,11 +382,7 @@ function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; s
         <Button size="sm" onClick={() => facts && void files.copyCamera(facts.value.mvs).then(props.say)}>
           Copy MVS camera
         </Button>
-        <Button size="sm" onClick={() => void files.saveViewport().then(props.say)}>
-          Save viewport
-        </Button>
       </div>
-      <ParamsForm form={load} />
     </ViewStack>
   );
 }
@@ -354,7 +413,7 @@ function Action(props: {
 function Section(props: {
   ctx: StructViewContext;
   id: string;
-  title: string;
+  title: string | ReadonlyState<string>;
   first?: boolean;
   footer?: () => Child;
   children: () => Child;
@@ -396,7 +455,12 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
   );
   return (
     <ExpandableList>
-      <Section ctx={ctx} id="image" title={image.animation ? 'Image & animation' : 'Image'} first>
+      <Section
+        ctx={ctx}
+        id="image"
+        title={derive(ctx.shell.sections('export-output'), (o) => outputsTitle(o.map((s) => s.title)))}
+        first
+      >
         {() => <ImageSection ctx={ctx} model={image} say={say} />}
       </Section>
       <Section ctx={ctx} id="camera" title="Camera">
@@ -494,29 +558,9 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
           <Action files={files} command="export.models" label="Export" run={() => files.exportModels()} say={say} />
         )}
       >
-        {() => (
-          <>
-            <Segmented
-              options={[
-                { value: 'mmcif', label: 'mmCIF' },
-                { value: 'bcif', label: 'BinaryCIF' },
-              ]}
-              value={files.modelFormat}
-              aria-label="Format"
-            />
-            <Segmented
-              options={[
-                { value: 'all', label: 'Structures' },
-                { value: 'selection', label: 'Selection' },
-              ]}
-              value={derive(files.modelSelection, (s) => (s ? 'selection' : 'all'))}
-              onChange={(v: string) => files.modelSelection.set(v === 'selection')}
-              aria-label="What"
-            />
-          </>
-        )}
+        {() => <ParamsForm form={files.models} />}
       </Section>
-      <SectionList shell={ctx.shell} slot="export" ctx={ctx} collapsed />
+      <SectionList shell={ctx.shell} slot="export-section" ctx={ctx} collapsed />
     </ExpandableList>
   );
 });

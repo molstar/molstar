@@ -807,6 +807,11 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
   `signal` (the caller's, aborting it too), `cancellable` (true), `parent` (default the lane run it is called in). An
   abort rejects with `struct.task.aborted`, never logged; a failure is logged (`struct.task.failed`, at error) and
   rejects with its error.
+- **A quiet run is no task** (`StructRunOptions.quiet`): not listed, and its `command` occurrence carries `quiet`
+  (`export.image` neither sets nor ends the queue's `running` for it: no busy overlay, a person's export beside it keeps
+  its own; under `config.export.queue: 'refuse'` it never makes a person's export busy, which waits its turn). Why: a
+  view's own work after an option changes (the Export view's preview) is nobody's task, so a status line says nothing of
+  it; marked at the source, not filtered by its message. Its failure is still logged.
 - **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
   `started` (the plugin's clock); the status column shows a root with its children as its parts (`@molstar/ui`'s status
   tasks with `parent`).
@@ -2064,6 +2069,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   own default (linear). Under the device's reduced motion a move is a cut.
 - **History**: every finished move keeps the camera it left, `config.camera.historySize` (20) deep, per view;
   `camera.back` returns to the newest and takes it off. Moving the camera is never an undo step.
+- **A camera is checked** (`camera.set`'s `check`): position, target and up three finite numbers, fov, near, far and
+  radius finite, the projection perspective or orthographic; else `invalid` before the engine sees it. Why: its camera
+  may come from a file, a link or a session (untrusted), and NaN in the engine's camera blanks the view.
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
   the view attached next applies it. `camera.frame` frames it as the engine's focus would (the target's spheres, else
   every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so

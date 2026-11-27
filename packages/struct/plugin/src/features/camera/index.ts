@@ -68,6 +68,23 @@ const DefaultView = 'main';
 const Models = new WeakMap<object, CameraModel>();
 const SavedViews = new WeakMap<object, SavedViewsModel>();
 
+/** Why a `camera.set` camera is not one: vectors three finite numbers, scalars finite, a known projection. */
+function cameraProblem(c: unknown): string | undefined {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return 'Not a camera';
+  const o = c as Record<string, unknown>;
+  const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+  for (const k of ['position', 'target', 'up'])
+    if (
+      o[k] !== undefined &&
+      !(Array.isArray(o[k]) && (o[k] as unknown[]).length === 3 && (o[k] as unknown[]).every(num))
+    )
+      return `The camera's ${k} is not three numbers`;
+  for (const k of ['fov', 'near', 'far', 'radius'])
+    if (o[k] !== undefined && !num(o[k])) return `The camera's ${k} is not a number`;
+  if (o.projection !== undefined && o.projection !== 'perspective' && o.projection !== 'orthographic')
+    return 'An unknown projection';
+}
+
 export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine, config } = ctx;
   const model = ctx.models.camera;
@@ -235,6 +252,8 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'view',
     view: true,
     params: () => ({ ...viewParam, camera: PD.Value<Partial<CameraState>>({}), durationMs: optional(PD.Numeric(0)) }),
+    // a camera from a file, a link or a session is untrusted: checked before the engine sees it
+    check: (args) => cameraProblem((args as { camera?: unknown }).camera),
     async run(args) {
       const s = fromCameraState(args.camera);
       if (!engine.canvas3d) {
