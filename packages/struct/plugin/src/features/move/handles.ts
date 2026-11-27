@@ -93,7 +93,10 @@ export class MoveBinding implements GizmoBinding<Placement> {
   /** The state changed: a drag whose model's cells moved is cancelled. */
   changed() {
     const d = this.#drag;
-    if (d && this.#paramsOf(d.key).some((p, i) => p !== d.params[i])) this.#invalidated.next(d.key);
+    if (!d) return;
+    // a cell gone (a removed representation, the trailing one too) or added is a change as a params one is
+    const now = this.#paramsOf(d.key);
+    if (now.length !== d.params.length || now.some((p, i) => p !== d.params[i])) this.#invalidated.next(d.key);
   }
 
   /** The handles at a fixed size on screen (a large model's are not off screen, a small one's not too small to grab). */

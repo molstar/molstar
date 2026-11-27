@@ -123,6 +123,25 @@ describe('the binding and the move tool (plugin › Tools › Move, Handles)', (
     binding.dispose();
   });
 
+  it('a cell removed under a drag, the last in the tree too, cancels it', async () => {
+    const binding = new MoveBinding(p.engine, p.models.move.commit);
+    const keys: string[] = [];
+    binding.invalidated.subscribe((k: string) => keys.push(k));
+    binding.begin(one.structure);
+    // the last cell in the model's walk (a leaf): its removal leaves every earlier cell's params as they were
+    const state = p.engine.state.data;
+    let last = one.structure;
+    for (let kids = state.tree.children.get(last); kids?.size; kids = state.tree.children.get(last)) {
+      last = [...kids.values()].at(-1)!;
+    }
+    expect(last).not.toBe(one.structure);
+    await p.engine.build().delete(last).commit();
+    binding.changed();
+    expect(keys).toEqual([one.structure]);
+    binding.cancel();
+    binding.dispose();
+  });
+
   it('the move tool shows the handles while on (its chip names it); Esc cancels a drag first, then ends it', async () => {
     await p.run('tool.set', { tool: 'move', args: { ref: one.structure } });
     expect(p.models.tool.value).toMatchObject({ id: 'move', title: 'Move' });
