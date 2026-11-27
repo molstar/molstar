@@ -24,6 +24,8 @@ import {
 } from '../../selection/model.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
+import { selectionMarkContrast } from '../../selection/mark.js';
+import type { CanvasModel } from '../canvas/model.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Granularity, Ref, Target, TargetInput } from '../../selection/types.js';
 
@@ -520,6 +522,7 @@ export const Selection: StructFeature = {
   generated: SelectionGenerated,
   init(ctx) {
     const selection = ctx.models.selection;
+    const canvas = (ctx.models as { canvas?: CanvasModel }).canvas;
     const offs = [
       ctx.targets.connect({
         selectionLoci: (ref) => selection.lociOf(ref),
@@ -534,6 +537,9 @@ export const Selection: StructFeature = {
       }),
       selectionFollowsStructures(selection, ctx.engineData),
       selectionMarks(ctx.engine, selection, ctx.settle, ctx.engineRepresentations, ctx.views),
+      // the mark kept readable on what the selection is drawn in (plugin › Selection › Marks); a composition without
+      // the canvas draws no mark
+      canvas ? selectionMarkContrast(ctx.engine, selection, canvas, ctx.engineData, ctx.settle) : () => {},
       currentFollowsSelection(ctx.models.scene, { selection: selection.structures }),
       // the generated `selection.set.<kind>.<id>`, made again on the next read after the data or the current change
       generatedFollowsScene(ctx),

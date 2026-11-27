@@ -1479,6 +1479,22 @@ selections are the saved form.
   structure's written (what changed while detached reached no canvas; a settle source while pending); the scene's
   current structures follow the selection's and the focus's.
 
+### Marks
+
+The selection's mark keeps its contrast on any color (`src/selection/mark.ts`, `selectionMarkContrast`, a reaction): on
+the selection's atoms, an engine update or the look, once a microtask (a settle source while pending), up to 24 selected
+atoms are sampled in every visible representation drawing them (the representation's color theme under its overpaint
+layers, the last layer holding the atom wins); the look's selection color is kept when its Lab distance to every sampled
+color is at least 40 (`MarkContrast`), else the first of amber, sky blue, orange red, violet (`MarkAlternatives`) that
+is, else the farthest; the edge is that color darkened (the look's own edge when the look's color is kept). Why
+resolved, not one fixed color: any fixed hue is lost on a part drawn in that hue (the engine's green on a green cartoon,
+the walk of 2026-11-27), and the alternatives are apart from each other and from the highlight's pink. **A selection the
+person colored** (every sample under an overpaint layer) is marked by its outline only (no tint): the color they chose
+reads at once under the mark, and a new selection is tinted again. Why an outline and not the mark cleared after Apply:
+the selection stays seen and stays the target of the next action (Show as, Hide), as v5 kept it; the tint was what hid
+the color. The result is drawn over the look (`models.canvas.shownMark`, plugin › Canvas › Look and device): never
+saved, no undo step, the look keeps its own; none when the look's reads.
+
 ### Channels
 
 | Channel   | Owner                        | Set by                                 | Saved, undone        |
@@ -2058,6 +2074,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   an engine props object (a v5 session's) is read as its look items, the device's dropped. A snapshot step keeps the
   look as the engine's custom state (`struct:canvas-look`), never Canvas3D's props or its context; showing a step
   restores its look through the model. Without the canvas feature nothing of the canvas is saved.
+- **The shown mark** (`models.canvas.shownMark`, the selection's reaction's, plugin › Selection › Marks): the selection
+  color, edge and strength drawn over the look's, never saved, no undo step, never read back into the look.
 - **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
   `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background

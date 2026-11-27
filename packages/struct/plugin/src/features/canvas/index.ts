@@ -229,7 +229,13 @@ export const CanvasFeature: StructFeature = {
         if (!c) return;
         const p = propsOfLook(model.look(DefaultView).value, c.props);
         const shown = model.shownBackground(DefaultView).value;
+        const mark = model.shownMark.value;
         if (shown !== undefined) p.renderer = { ...p.renderer, backgroundColor: Color(shown) };
+        if (mark) {
+          const { selectEdgeColor, ...r } = mark;
+          p.renderer = { ...p.renderer, ...(r as object) };
+          p.marking = { ...p.marking, selectEdgeColor: Color(selectEdgeColor) };
+        }
         c.setProps(p);
       });
     };
@@ -251,6 +257,7 @@ export const CanvasFeature: StructFeature = {
     const sub = (s: { unsubscribe(): void }) => offs.push(() => s.unsubscribe());
     sub(model.look(DefaultView).subscribe(draw));
     sub(model.shownBackground(DefaultView).subscribe(draw));
+    sub(model.shownMark.subscribe(draw));
     let attached = 0;
     sub(
       ctx.views.subscribe((views) => {
@@ -272,7 +279,9 @@ export const CanvasFeature: StructFeature = {
         const shown = model.shownBackground(DefaultView).value;
         // the shown color on the view is the model's own draw; another is the engine's write, drawn over again
         const own = shown !== undefined && read.background.color === shown;
-        const next = own ? { ...read, background: { ...read.background, color: now.background.color } } : read;
+        let next = own ? { ...read, background: { ...read.background, color: now.background.color } } : read;
+        // the shown mark is the model's own draw too
+        if (model.shownMark.value) next = { ...next, marking: now.marking };
         if (!sameLook(now, next)) model.setLook(DefaultView, next);
         else if (shown !== undefined && !own) draw();
       }),
