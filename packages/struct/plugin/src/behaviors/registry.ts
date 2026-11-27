@@ -728,6 +728,12 @@ export class BehaviorRegistry {
 
   #info(e: Entry): BehaviorInfo {
     const b = e.behavior;
+    const params = this.#params(e);
+    // what it does per trigger, for Help (plugin › Behaviors › Explained): a host's that throws explains nothing
+    let explain: BehaviorInfo['explain'];
+    try {
+      explain = b.explain?.(params);
+    } catch {}
     return {
       id: b.id,
       label: b.label,
@@ -736,7 +742,8 @@ export class BehaviorRegistry {
       owner: e.owner,
       triggers: b.triggers,
       enabled: this.#enabled(e),
-      params: this.#params(e),
+      params,
+      ...(explain ? { explain } : {}),
       defaults: e.defaults,
       state: e.state,
       ...(e.issue ? { issue: e.issue } : {}),

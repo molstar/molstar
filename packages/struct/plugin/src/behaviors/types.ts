@@ -175,6 +175,11 @@ export interface BehaviorInfo {
   readonly triggers: readonly BehaviorTrigger[];
   readonly enabled: boolean;
   readonly params: object;
+  /**
+   * What it does per trigger now (its `explain` over its params: `canvas.click@interact` → `focus.set`, or a
+   * replacement's own words), for Help; none without an `explain`, or when it throws.
+   */
+  readonly explain?: readonly { readonly trigger: string; readonly label: string }[];
   /** The composition's, under the host's layer and the person's (kept) one. */
   readonly defaults: { readonly enabled: boolean; readonly params: object };
   /** `failed`: it threw and was unregistered; on again registers it. */

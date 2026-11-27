@@ -233,6 +233,10 @@ that layer, so the layer below shows again (a host's or a test's way back to wha
 before anything changes (`invalid`, `struct.behavior.invalid`, naming `params.<name>`), then by the behavior's own
 `check` (what a `Value` param holds: a table's entries), which a kept layer and an override pass too.
 
+**Explained**: `BehaviorInfo.explain` is a behavior's `explain(params)` now (`canvas.click@interact` → `focus.set`, a
+replacement's own words), for Help; none without one, or when a host's throws. Why on the row: Help follows a replaced
+behavior and a changed table as every row does, with no second index.
+
 ### Commands
 
 `behavior.list` (read: each with its label, description, `category`, the behavior's or its owner's, so Settings groups
@@ -671,13 +675,13 @@ and `plugin.models.keys`, which lists it. Keys are the plugin's and DOM-free: th
 keydowns (`input.keyInput(chord, modifiers, scope)`, the canvas's through the bridge as `canvas`); only the focused
 viewer reacts (EC-240).
 
-- **One keymap, the plugin's**: `@molstar/ui`'s keymap gets it as its app layer (a default's or the table's first key,
-  `null` where the table took one away), so `manager.shortcut(id)`, Help and the menu's caps show it; the manager's
-  `handleKey(event)` reads a keydown as the plugin's key input (ui's rules: repeats, IME and handled events ignored, a
-  text field keeps all but ⌘/Ctrl chords, an arrow-stepping control its plain keys, a control a press activates (a
-  button, a link, a check) its Space and Enter, the scope the nearest `data-msui-scope`), so a viewer calling it runs a
-  key once, through the behavior. Why the plugin's: keys are a behavior with layers, kept preferences and EC-390, the
-  same headless.
+- **One keymap, the plugin's**: `@molstar/ui`'s keymap gets it as its app layer (a default's or the table's keys, every
+  one: several keys per command; `null` where the table took them away), so `manager.shortcut(id)`, Help and the menu's
+  caps show it; the manager's `handleKey(event)` reads a keydown as the plugin's key input (ui's rules: repeats, IME and
+  handled events ignored, a text field keeps all but ⌘/Ctrl chords, an arrow-stepping control its plain keys, a control
+  a press activates (a button, a link, a check) its Space and Enter, the scope the nearest `data-msui-scope`), so a
+  viewer calling it runs a key once, through the behavior. Why the plugin's: keys are a behavior with layers, kept
+  preferences and EC-390, the same headless.
 - **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
   shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
@@ -686,7 +690,9 @@ viewer reacts (EC-240).
   as every behavior's params (plugin › Behaviors › Layers): the composition's (`overrides['core.behavior.keys']`), a
   host's `update` (held for the run), a person's remap (origin `person`, kept in `settings` under
   `behaviors.core.behavior.keys`), merged by entry. Why one table: a host changes one key without restating the rest,
-  and Help's "Change keys" is one `update`.
+  and Help's "Change keys" is one `update` (`remapUpdate({ command: keys | null | undefined })` in
+  `features/keys/remap.ts`, a module of its own for a view's chunk: `undefined` is Reset). `personKeys(models.settings)`
+  (the same module) is the person's entries as kept, what Help resets.
 - **A table entry** is a key, a list of keys or `null` (none); another shape is refused in every layer (an override
   fails creation, an update is `invalid`, a kept layer is dropped with `struct.settings.dropped`) through the behavior's
   `check`, and never breaks the keymap.

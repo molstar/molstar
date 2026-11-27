@@ -7,6 +7,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { StructBehavior } from '../../behaviors/types.js';
 import { Keys } from '../../features/keys/index.js';
+import { personKeys, remapUpdate } from '../../features/keys/remap.js';
 import { keyInputOf } from '../../features/keys/key-event.js';
 import { buildKeymap, candidates, keyId } from '../../features/keys/keymap.js';
 import { MemoryStorageArea, memoryStorage } from '../../persistence/storage.js';
@@ -311,6 +312,47 @@ describe('the keys’ layers', () => {
     } finally {
       await b.dispose();
     }
+  });
+
+  it('Help’s remap is one `update` of origin person: kept, listed as the person’s, several keys; Reset brings the host’s back', async () => {
+    const area = new MemoryStorageArea();
+    const a = (await testStructPlugin(options({ storage: memoryStorage({ area }) }))) as StructPluginInternals;
+    try {
+      const shortcuts = (id: string) => a.commands.shortcuts(a.commands.get(id)!).map((c) => c.key);
+      // the host gives H a key; the person changes it to two (one step), which is what is kept and listed as theirs
+      await a.behaviors.update('core.behavior.keys', { table: { 'keys-test.h': 'k' } });
+      const r = await a.commands.run('behavior.update', remapUpdate({ 'keys-test.h': ['n', 'mod+n'] }));
+      expect(r.ok).toBe(true);
+      expect(personKeys(a.models.settings).value).toEqual({ 'keys-test.h': ['n', 'mod+n'] });
+      expect(a.models.settings.get('behaviors')).toEqual({
+        'core.behavior.keys': { params: { table: { 'keys-test.h': ['n', 'mod+n'] } } },
+      });
+      expect(shortcuts('keys-test.h')).toEqual(['n', 'n']);
+      expect(a.input.keyInput('n', None, 'global')).toBe('keys-test.h');
+      // the person's conflict names the one that runs: the table's over a command's own
+      await a.commands.run('behavior.update', remapUpdate({ 'keys-test.other': ['g'] }));
+      expect(a.models.keys.keymap.value.conflicts).toContainEqual({
+        key: 'g',
+        scope: 'global',
+        runs: 'keys-test.other',
+        shadowed: ['keys-test.global'],
+      });
+      // Reset is the person's entry gone: the host's key shows again, nothing of H kept
+      await a.commands.run('behavior.update', remapUpdate({ 'keys-test.h': undefined }));
+      expect(personKeys(a.models.settings).value).toEqual({ 'keys-test.other': 'g' });
+      expect(shortcuts('keys-test.h')).toEqual(['k']);
+      // Clear is `null`, kept as none
+      await a.commands.run('behavior.update', remapUpdate({ 'keys-test.h': null }));
+      expect(shortcuts('keys-test.h')).toEqual([]);
+      expect(personKeys(a.models.settings).value['keys-test.h']).toBeNull();
+    } finally {
+      await a.dispose();
+    }
+  });
+
+  it('several keys per command reach ui’s keymap: a default’s list, each key shown', () => {
+    const back = plugin.commands.get('camera.back')!;
+    expect(plugin.commands.shortcuts(back)).toEqual([{ key: 'b' }, { key: 'arrowleft', alt: true }]);
   });
 
   it('the keymap alone: candidates nearest first, a table entry for an id not registered binds only when accepted', () => {
