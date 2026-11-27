@@ -6,9 +6,9 @@
 
 // `plugin.models.particles` (plugin › Particles): each list node with its facts (count, format, orientations, fibers,
 // entities, compartments, attributes with their ranges, its cell), its targets (their sources and states, plugin ›
-// Particles › Targets), its representations, its frames and playing state, over the engine's cells. Read again only
-// when an update touches a list's cells; a list's facts are computed once per list object (the attributes' ranges are
-// the list's own: no pass over the particles).
+// Particles › A list's targets), its representations, its frames and playing state, over the engine's cells. Read
+// again only when an update touches a list's cells; a list's facts are computed once per list object (the attributes'
+// ranges are the list's own: no pass over the particles).
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { StateObjectCell } from '@molstar/core/state';
@@ -204,7 +204,7 @@ export class ParticlesModel {
   }
 }
 
-/** The targets decorator's transformer (plugin › Particles › Targets). */
+/** The targets decorator's transformer (plugin › Particles › A list's targets). */
 export const TargetsTransformer = 'ms-plugin.particle-list-with-targets';
 
 /** A target's source in the decorator's params, as the engine's param holds it. */
@@ -220,8 +220,9 @@ export interface TargetsParams {
 }
 
 /**
- * The PDB entry a URL reads, by the template of the PDB's source `config.data` reads (`template`: its URL with `{id}`,
- * `{ID}` or `{id_lower}`), if any: how a target set by its PDB id is named again from the decorator's URL (a session's).
+ * The PDB entry a URL reads, by the template of the PDB's source `config.data` reads (`template`: its URL with
+ * `{id}`, `{ID}` or `{id_lower}`), if any: how a target set by its PDB id is named again from the decorator's URL (a
+ * session's).
  */
 export function pdbOfUrl(url: string, template: string | undefined): string | undefined {
   if (!template) return undefined;
@@ -248,9 +249,9 @@ function sourceOf(s: TargetSourceParam, template: string | undefined): ParticleT
 }
 
 /**
- * The list's targets with what `set-targets` gave them (plugin › Particles › Targets): loading while the decorator
- * reads, `ok` when its own object stands for the target, `failed` when it gave none (the engine skips a source it could
- * not read, leaving the format's: EC-373).
+ * The list's targets with what `set-targets` gave them (plugin › Particles › A list's targets): loading while the
+ * decorator reads, `ok` when its own object stands for the target, `failed` when it gave none (the engine skips a
+ * source it could not read, leaving the format's: EC-373).
  */
 export function targetsOf(
   engine: PluginContext,

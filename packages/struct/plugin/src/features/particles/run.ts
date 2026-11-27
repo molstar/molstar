@@ -222,8 +222,8 @@ function representationsOfType(engine: PluginContext, tip: Ref, type: string): {
 }
 
 /**
- * The list's targets set (plugin › Particles › Targets): on its targets decorator, made, updated or removed as one
- * step. A list whose target now stands for its particles and that draws none gets a Target representation, its
+ * The list's targets set (plugin › Particles › A list's targets): on its targets decorator, made, updated or removed
+ * as one step. A list whose target now stands for its particles and that draws none gets a Target representation, its
  * spheres then drawing the rest only; a target whose source was not read is said once (EC-373).
  */
 export async function setTargets(

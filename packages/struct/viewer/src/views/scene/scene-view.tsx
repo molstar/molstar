@@ -26,20 +26,12 @@ import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
-import {
-  PinnedHeader,
-  ViewDivider,
-  ViewEmpty,
-  ViewHeading,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, ViewDivider, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { SnfgGlyph } from '@molstar/ui/components/icon/snfg';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
-import type { StructureSource } from './scene-source.js';
+import { SourceView, StructureFacts } from './scene-source-view.js';
 import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
@@ -387,96 +379,6 @@ function SceneToolbar(props: { model: SceneTreeModel; ctx: StructViewContext }) 
         {(a) => <ComponentOptions ctx={ctx} anchor={a} onClose={() => options.set(undefined)} />}
       </Show>
     </>
-  );
-}
-
-/** A structure's facts as plain rows. */
-function StructureFacts(props: { ctx: StructViewContext; id: string }) {
-  const facts = props.ctx.plugin.models.scene.facts(props.id);
-  const n = (v: number) => v.toLocaleString('en-US');
-  return (
-    <Show when={derive(facts, (f) => (f === 'pending' ? undefined : f))}>
-      {(f) => (
-        <div class="msui-list">
-          <ViewRow plain label="Atoms" description={n(f.atoms)} />
-          <ViewRow plain label="Residues" description={n(f.residues)} />
-          <ViewRow plain label="Chains" description={n(f.chains.length)} />
-          <ViewRow plain label="Entities" description={n(f.entities.length)} />
-          {f.models > 1 ? <ViewRow plain label="Models" description={n(f.models)} /> : null}
-        </div>
-      )}
-    </Show>
-  );
-}
-
-/** The words for a custom property's state (its row's description). */
-const PropertyStates: Readonly<Record<string, string>> = {
-  absent: 'Not computed',
-  computing: 'Computing…',
-  ready: 'Computed',
-  failed: 'Failed',
-};
-
-/**
- * A structure's source (v5's Source panel, viewer › Scene › Inspector › Source): its type (the model, an assembly,
- * symmetry), the model of several, and its custom properties, each computed on a press.
- */
-function SourceView(props: { source: StructureSource }) {
-  const { source } = props;
-  return (
-    <ViewStack gap="blocks">
-      <ViewHeading>Source</ViewHeading>
-      {/* the hierarchy, the type, the model and the properties on one pair of columns (viewer › Layout L2); Apply under
-          its form */}
-      <FormGroup>
-        {source.hierarchy ? <ParamsForm form={source.hierarchy} /> : null}
-        {source.hierarchy ? (
-          <div class="msui-block" style="display: flex; justify-content: end;">
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Apply the hierarchy preset"
-              onClick={() => void source.applyHierarchy()}
-            >
-              Apply
-            </Button>
-          </div>
-        ) : null}
-        {source.type ? <ParamsForm form={source.type} /> : null}
-        <For each={derive(source.model, (m) => (m ? [m] : []))} by={(m) => m}>
-          {(m) => <ParamsForm form={m} />}
-        </For>
-        <Show when={derive(source.properties, (p) => (p.length ? p : undefined))}>
-          {(rows) => (
-            <FormGroupSection label="Custom properties">
-              {rows.map((p) => (
-                <>
-                  <ViewRow
-                    plain
-                    label={p.label}
-                    description={p.issue?.message ?? PropertyStates[p.state] ?? p.state}
-                    trailing={
-                      p.state === 'computing' ? null : (
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          rowState
-                          title={`${p.state === 'ready' ? 'Compute again' : 'Compute'} ${p.label}`}
-                          onClick={() => void source.compute(p.id)}
-                        >
-                          {p.state === 'ready' ? 'Apply' : 'Compute'}
-                        </Button>
-                      )
-                    }
-                  />
-                  {p.form ? <ParamsForm form={p.form} /> : null}
-                </>
-              ))}
-            </FormGroupSection>
-          )}
-        </Show>
-      </FormGroup>
-    </ViewStack>
   );
 }
 

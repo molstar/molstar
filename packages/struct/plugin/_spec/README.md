@@ -2499,11 +2499,11 @@ list loads like any file through `data.load-*`.
   `struct.particles.no-frames`, a frame past them `struct.particles.no-frame`. Playback on the clock port as a
   trajectory's (`config.particles.playback`), skipping a tick while a lane run or group is open; playing a list stops a
   structure's playback (one player at a time).
-- **Targets** (F-PART-2): `particles.set-targets { ref, targets: [{ target, source }] }`, each target by its id or its
-  name (a target without one by its id as text; else `struct.scene.not-found`), its source a PDB entry (`{ pdb }`: read
-  from the PDB's source `config.data` reads, `config.data.providers.pdb`; an id that would change its URL
-  `struct.data.bad-id`, one the PDB lacks a failed target), a URL (`{ url, format? }`, through the asset manager: the
-  read policy) or a file (`{ file: { name, bytes }, format? }`), or `null` for the format's own; one step, on the
+- **A list's targets** (F-PART-2): `particles.set-targets { ref, targets: [{ target, source }] }`, each target by its id
+  or its name (a target without one by its id as text; else `struct.scene.not-found`), its source a PDB entry
+  (`{ pdb }`: read from the PDB's source `config.data` reads, `config.data.providers.pdb`; an id that would change its
+  URL `struct.data.bad-id`, one the PDB lacks a failed target), a URL (`{ url, format? }`, through the asset manager:
+  the read policy) or a file (`{ file: { name, bytes }, format? }`), or `null` for the format's own; one step, on the
   engine's targets decorator (`ParticleListWithTargets`: made, updated, removed when none is left), so the node, its
   representations and its eye stay. A target now drawn on a list that draws none gets a Target representation, its
   spheres then drawing the rest (`excludeTargets`). Refused for a list read by tiles

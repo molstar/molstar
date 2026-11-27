@@ -14,7 +14,7 @@ import { Particles } from '../features/particles/index.js';
 import { pdbOfUrl, pdbTemplate } from '../features/particles/model.js';
 import { DataConfigDefaults } from '../load/config.js';
 
-// A list's targets (plugin › Particles › Targets) on a list of picks made in code (200, one tomogram): from a file, a
+// A list's targets (plugin › Particles › A list's targets) on 200 picks made in code (one tomogram): from a file, a
 // PDB entry (a recorded read) or a URL, by id or name, back to the format's own; a failed one (EC-373); one step each;
 // a list's forms read; a representation edited by path. Named apart from the particle suites (the memory rule: those
 // run by path), this file is small and runs in the quick lane.

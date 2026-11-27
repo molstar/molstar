@@ -35,8 +35,8 @@ const ReprTypes: readonly ParticleReprType[] = ['spacefill', 'orientation', 'fib
 export type ColorInput = number | string;
 
 /**
- * What a target of a list is read from (plugin › Particles › Targets): an entry of the PDB, a URL or a file, read by
- * any structure, volume or shape format (`format` names one, else it is told by the name).
+ * What a target of a list is read from (plugin › Particles › A list's targets): an entry of the PDB, a URL or a file,
+ * read by any structure, volume or shape format (`format` names one, else it is told by the name).
  */
 export type ParticleTargetSource =
   | { readonly pdb: string }
@@ -77,11 +77,11 @@ declare module '../../commands/types.js' {
 declare module '../../commands/table.js' {
   interface StructCommandTable {
     'particles.add-representation': Cmd<{ list: Ref; type: ParticleReprType; params?: object }, { ref: Ref }>;
-    /** A type change keeps what carries over; `params` holds `colorTheme` and `sizeTheme` too; or one param by `path`. */
+    /** A type change keeps what carries over; `params` holds `colorTheme`, `sizeTheme`; or one param by `path`. */
     'particles.set-representation': Cmd<SetParticleRepresentationArgs>;
     /**
-     * Each target, by id or name, read from a source, or `null` for the format's own; one step. Refused (`blocked`) for a
-     * list read by tiles (its targets are its pack's).
+     * Each target, by id or name, read from a source, or `null` for the format's own; one step. Refused (`blocked`)
+     * for a list read by tiles (its targets are its pack's).
      */
     'particles.set-targets': Cmd<{
       ref: Ref;
