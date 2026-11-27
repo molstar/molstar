@@ -717,9 +717,9 @@ describe('params from the engine (plugin › Behaviors › Composed)', () => {
     expect(info(p, 'probe.behavior.flaky')).toMatchObject({ state: 'on', params: { radius: 5 } });
   });
 
-  it('a row says what its behavior does per trigger now: its `explain` over its params; one that throws says nothing', async () => {
+  it('`behaviors.explain` says what a behavior does per trigger now: its `explain` over its params; one that throws says nothing', async () => {
     const p = await make({ features: [] });
-    const lines = (id: string) => info(p, id)?.explain;
+    const lines = (id: string) => p.behaviors.explain(id as never);
     expect(lines('core.behavior.pointer-bindings')).toContainEqual({
       trigger: 'canvas.click@interact',
       label: 'focus.set',

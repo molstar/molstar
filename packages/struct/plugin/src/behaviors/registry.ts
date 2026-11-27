@@ -726,14 +726,18 @@ export class BehaviorRegistry {
     };
   }
 
+  /** What a behavior does per trigger now, for Help (plugin › Behaviors › Explained): a host's that throws says nothing. */
+  explain(id: string): readonly { trigger: string; label: string }[] | undefined {
+    const e = this.#entries.get(id);
+    try {
+      return e && e.behavior.explain?.(this.#params(e));
+    } catch {
+      return undefined;
+    }
+  }
+
   #info(e: Entry): BehaviorInfo {
     const b = e.behavior;
-    const params = this.#params(e);
-    // what it does per trigger, for Help (plugin › Behaviors › Explained): a host's that throws explains nothing
-    let explain: BehaviorInfo['explain'];
-    try {
-      explain = b.explain?.(params);
-    } catch {}
     return {
       id: b.id,
       label: b.label,
@@ -742,8 +746,7 @@ export class BehaviorRegistry {
       owner: e.owner,
       triggers: b.triggers,
       enabled: this.#enabled(e),
-      params,
-      ...(explain ? { explain } : {}),
+      params: this.#params(e),
       defaults: e.defaults,
       state: e.state,
       ...(e.issue ? { issue: e.issue } : {}),

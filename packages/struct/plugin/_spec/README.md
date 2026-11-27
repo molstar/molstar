@@ -233,9 +233,10 @@ that layer, so the layer below shows again (a host's or a test's way back to wha
 before anything changes (`invalid`, `struct.behavior.invalid`, naming `params.<name>`), then by the behavior's own
 `check` (what a `Value` param holds: a table's entries), which a kept layer and an override pass too.
 
-**Explained**: `BehaviorInfo.explain` is a behavior's `explain(params)` now (`canvas.click@interact` → `focus.set`, a
-replacement's own words), for Help; none without one, or when a host's throws. Why on the row: Help follows a replaced
-behavior and a changed table as every row does, with no second index.
+**Explained**: `plugin.behaviors.explain(id)` is a behavior's `explain(params)` now (`canvas.click@interact` →
+`focus.set`, a replacement's own words), for Help; none without one, or when a host's throws. Why asked, not on the row:
+only Help reads it, so the rows (published on every change) never compute it; Help asks again when `models.behaviors`
+changes, so a replaced behavior or a changed table shows.
 
 ### Commands
 

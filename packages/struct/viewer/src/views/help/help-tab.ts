@@ -18,7 +18,10 @@ import type { HelpReaders } from './help-model.js';
 /** Loads the panel's chunk (once; a test or a host may load it ahead). */
 export const loadHelpPanel = () => import('./help-view.js');
 
-/** What the chunk reads of the engine and the plugin, from modules the start loads anyway (`HelpReaders`). */
+/**
+ * What the chunk reads of the engine and the plugin, from modules the start loads anyway (`HelpReaders`). Imported
+ * statically: a dynamic import of a module the start holds makes it a chunk boundary of its own (+3 kB at start).
+ */
 export const DefaultHelpReaders: HelpReaders = {
   trackball: DefaultTrackballBindings,
   buttons: ButtonsType,

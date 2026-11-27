@@ -340,8 +340,8 @@ export class HelpModel {
     const title = (label: string) => manager.get(label)?.title ?? label;
     this.clicks = derive(plugin.models.behaviors, (list) => {
       const explained = list
-        .filter((b) => b.state === 'on' && b.explain && b.triggers.some((t) => 'gesture' in t))
-        .map((b) => ({ id: b.id, lines: b.explain ?? [] }));
+        .filter((b) => b.state === 'on' && b.triggers.some((t) => 'gesture' in t))
+        .map((b) => ({ id: b.id, lines: plugin.behaviors.explain(b.id as never) ?? [] }));
       const table = clickTable(explained, title, readers.canonicalBinding);
       return table.rows.length ? [table] : [];
     });
