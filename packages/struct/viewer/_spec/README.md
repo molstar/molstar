@@ -486,7 +486,9 @@ person's.
 a list can have and the warning's why (`particle-words.ts`), a list's frames as a timeline (`particle-frames.tsx`).
 Scene asks them through `scene-particles.ts` (`SceneParticles`: the chunk, which lists have frames, and the tree's
 questions of a row); every row is drawn anew when the chunk arrives. Why a chunk: the app's start carries none of it.
-Headless like Scene's models; every action a `particles.*` command run as the person's.
+Headless like Scene's models; every action a `particles.*` command run as the person's. Its stories are
+`Viewer/Particles` (a list with its target, a failed target, frames, a list read by tiles, narrow; the lists made in
+code: `@molstar/struct-plugin/testing-picks`).
 
 ### Rows
 

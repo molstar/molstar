@@ -97,8 +97,8 @@ export class ParticleListInspector {
   readonly blocked: ReadonlyState<boolean>;
   /** The forms, once read (`particles.read-list`). */
   readonly source = new State<ParamsFormModel | undefined>(undefined);
-  readonly tiles = new State<ParamsFormModel | undefined>(undefined);
-  readonly playback = new State<ParamsFormModel | undefined>(undefined);
+  readonly tiles = new State<ParamsFormModel<typeof tilesParams> | undefined>(undefined);
+  readonly playback = new State<ParamsFormModel<typeof playbackParams> | undefined>(undefined);
   /** The last read (tests and the view await it). */
   reading: Promise<void> = Promise.resolve();
   #definition: PD.Params | undefined;
@@ -222,8 +222,13 @@ export class ParticleListInspector {
 }
 
 /** A unit cell's color and opacity (`particles.set-unit-cell` on its list). */
+const cellParams = (color: number) => ({
+  color: PD.Color(color as never, { label: 'Color' }),
+  opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }, { label: 'Opacity' }),
+});
+
 export class ParticleCellInspector {
-  readonly form: ParamsFormModel;
+  readonly form: ParamsFormModel<ReturnType<typeof cellParams>>;
 
   constructor(
     private readonly host: ParticleInspectorHost,
@@ -231,10 +236,7 @@ export class ParticleCellInspector {
     values: { color: number; opacity: number },
   ) {
     this.form = new ParamsFormModel(
-      {
-        color: PD.Color(values.color as never, { label: 'Color' }),
-        opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }, { label: 'Opacity' }),
-      },
+      cellParams(values.color),
       { color: values.color as never, opacity: Math.round(values.opacity * 100) },
       {
         onChange: (v, changed) =>
