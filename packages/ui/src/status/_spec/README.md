@@ -66,6 +66,9 @@ right); the views are standalone.
   app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
   shows (hidden by its attribute; the click reads the latest `abort`); its parts after its label, muted, each its label
   and progress (`labels.progress`), one made per id.
+- **`StatusLine`'s `parts`** (default true): false shows the root's label and its words only (the pill of an app whose
+  parts are the engine's own steps); the words are an element of their own that never shrinks, so the label is cut
+  first.
 - **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list
   (`taskTree`): a `ViewRow` each, its parts a level in, its label, its `detail`, else its progress or "Running" as the
   description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part

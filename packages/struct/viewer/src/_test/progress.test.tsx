@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+/** @jsxImportSource @molstar/ui/dom */
+
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
@@ -13,7 +16,11 @@ import { Task } from '@molstar/core/task';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { messageKind, statusBridge, taskLead } from '../status.js';
+import { flush, render } from '@molstar/ui/dom';
+import { StatusLine } from '@molstar/ui/status/status-line';
+import { DefaultStructViewerSpec } from '../index.js';
+import { mountViewer } from './fixture.js';
+import { messageKind, partLabel, statusBridge, taskLead } from '../status.js';
 import { microtasks } from './fixture.js';
 
 // A download's pill shows its progress (viewer › Stage › Status): the bytes a read reports reach the task list as the
@@ -191,5 +198,60 @@ describe('a download on the pill', () => {
     reads.gate.release();
     await load;
     b.dispose();
+  });
+});
+
+describe('the engine’s own names are never shown', () => {
+  it('a load’s pill is its run’s label and the detail: no "Update Tree", and the line has no parts; the list names the download', async () => {
+    const d = await downloading();
+    await d.gate.report(1_200_000, 3_400_000);
+    await d.settled();
+    const all = d.b.status.tasks.value;
+    expect(all.map((t) => t.label)).not.toContain('Update Tree');
+    expect(all.find((t) => t.id.startsWith('engine:'))?.label).toBe('Downloading');
+    expect(d.b.status.tasks.value.find((t) => t.id.startsWith('run:'))).toMatchObject({ detail: '1.2 of 3.4 MB' });
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(() => <StatusLine status={d.b.status} parts={false} />, host);
+    flush();
+    expect(host.textContent).toContain('1.2 of 3.4 MB');
+    expect(host.textContent).not.toContain('Update Tree');
+    expect(host.querySelector('[data-task]')!.textContent).not.toContain('Downloading 35');
+    host.remove();
+    await d.finish();
+  });
+
+  it('a part with no line of its own is not listed; a part that parses says "Parsing"', () => {
+    const task = (id: string, o: object) =>
+      ({ id, label: 'Update Tree', cancellable: true, started: 0, ...o }) as never;
+    expect(partLabel(task('engine:1', {}), true)).toBeUndefined();
+    expect(partLabel(task('engine:1', { message: 'Parsing...' }), true)).toBe('Parsing');
+    expect(partLabel(task('engine:1', {}), false)).toBe('Update Tree');
+    expect(partLabel(task('task:1', {}), true)).toBe('Update Tree');
+  });
+});
+
+describe('a long pill keeps clear of the canvas’s bottom middle', () => {
+  it('the stage reserves `viewerSpec.bottomRow.reservePx` (160) at the bottom centre, and the pill’s words do not shrink', async () => {
+    plugin = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
+    const m = await mountViewer(plugin);
+    try {
+      const stage = m.el.querySelector<HTMLElement>('[style*="--msui-stage-reserve"]')!;
+      expect(stage.style.getPropertyValue('--msui-stage-reserve')).toBe('160px');
+      expect(DefaultStructViewerSpec().bottomRow).toEqual({ reservePx: 160 });
+    } finally {
+      await m.close();
+    }
+    plugin = await testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
+    const wide = await mountViewer(plugin, { ...DefaultStructViewerSpec(), bottomRow: { reservePx: 240 } });
+    try {
+      expect(
+        wide.el
+          .querySelector<HTMLElement>('[style*="--msui-stage-reserve"]')!
+          .style.getPropertyValue('--msui-stage-reserve'),
+      ).toBe('240px');
+    } finally {
+      await wide.close();
+    }
   });
 });

@@ -133,6 +133,8 @@ export interface StructStageProps {
   readonly top: () => Child;
   readonly pane: PanePort;
   readonly splash: boolean;
+  /** The bottom centre kept clear of the status line (`viewerSpec.bottomRow.reservePx`). */
+  readonly reserve?: number;
   readonly openLog: () => void;
   /** The canvas's element, for the canvas host. */
   readonly canvasRef: (el: HTMLElement) => void;
@@ -201,7 +203,11 @@ export function StructStage(props: StructStageProps) {
       top={props.top()}
       canvas={<div data-struct-canvas="" ref={props.canvasRef} />}
       lead={lead}
-      status={column(at('bottom-left'), <StatusLine status={viewer.status} onOpenLog={() => props.openLog()} />, false)}
+      status={column(
+        at('bottom-left'),
+        <StatusLine status={viewer.status} parts={false} onOpenLog={() => props.openLog()} />,
+        false,
+      )}
       corner={column(
         at('bottom-right'),
         <Show when={loaded}>{() => <StageToolbar groups={props.toolbar} stage={stage} />}</Show>,
@@ -209,6 +215,7 @@ export function StructStage(props: StructStageProps) {
       )}
       row={props.row}
       insets={props.pane.insets}
+      {...(props.reserve !== undefined ? { reserve: props.reserve } : {})}
       {...(props.topRight !== undefined || topRight !== null ? { topRight: [props.topRight ?? null, topRight] } : {})}
       {...(props.overlays !== undefined ? { overlays: props.overlays } : {})}
     />

@@ -456,6 +456,7 @@ export async function createStructViewer(
         top={m.top}
         pane={m.pane}
         splash={spec.splash !== false}
+        reserve={spec.bottomRow?.reservePx ?? 160}
         openLog={() => void run('view.open', { view: 'core.card.log' })}
         canvasRef={(el) => {
           canvasEl = el;

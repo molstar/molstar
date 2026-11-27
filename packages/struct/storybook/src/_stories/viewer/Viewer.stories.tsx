@@ -43,7 +43,15 @@ export function viewerHostStyle(options: { width?: string; height?: string }): s
 }
 
 function viewerStory(
-  options: { empty?: boolean; focus?: string; spec?: StructViewerSpec; width?: string; height?: string },
+  options: {
+    empty?: boolean;
+    focus?: string;
+    spec?: StructViewerSpec;
+    width?: string;
+    height?: string;
+    /** A download that never ends: a long label with its progress (the status pill under the scale line). */
+    download?: boolean;
+  },
   notes: readonly string[],
 ): StoryObj {
   return {
@@ -72,6 +80,17 @@ function viewerStory(
           real.set(r);
           if (!options.empty) await r.loadFixture('1cbs_full.bcif');
           if (options.focus && !gone) await viewer.run('focus.set', { target: options.focus });
+          if (options.download && !gone)
+            void r.plugin
+              .runTask(
+                'Download structure from a long address with a long name',
+                (c) =>
+                  new Promise<void>((resolve) => {
+                    c.progress({ current: 12_000_000, max: 18_000_000 });
+                    c.signal.addEventListener('abort', () => resolve());
+                  }),
+              )
+              .catch(() => undefined);
         });
         return (
           <div style="display: grid; align-content: start;">
@@ -114,6 +133,12 @@ export const Compact = viewerStory({ width: '390px', height: '844px' }, [
 /** A landscape phone (the Shell mock's compact-height part, kept for slice-4's HOSTS). */
 export const LandscapePhone = viewerStory({ width: '844px', height: '390px' }, [
   'gap: no compact height rule nor side sheet yet (slice-4, HOSTS): at 844 x 390 the viewer is desktop by width.',
+]);
+
+/** A long download: the pill keeps clear of the scale line and the toolbar; its label is cut first, its words whole. */
+export const LongDownload = viewerStory({ download: true, width: '640px', height: '420px' }, [
+  'check: after half a second the status pill at the bottom left reads "Download structure from a long a…" cut with a fade, then "67 %" whole, then its ✕; it ends before the scale line ("Å", bottom middle) and never reaches the toolbar.',
+  'check: only the run’s label and its progress show in the pill: no engine step names.',
 ]);
 
 /** Embedded by the host's option: the rail starts hidden, the star brings it back; nothing kept. */

@@ -124,6 +124,7 @@
 
 .chips {
   grid-area: chips;
+  min-width: var(--msui-stage-reserve, 0px);
   display: flex;
   justify-content: center;
   gap: var(--msui-space-1);
@@ -187,6 +188,7 @@
   }
 
   .chips {
+    min-width: 0;
     justify-content: flex-start;
   }
 }

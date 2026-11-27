@@ -59,6 +59,11 @@ export interface StageProps {
    */
   insets?: MaybeReactive<{ readonly bottomLeft: number; readonly bottomRight: number }>;
   /**
+   * The width of the bottom centre kept clear (px, stage §2; default none): the status and the corner share the rest, so
+   * the status never reaches what the canvas draws at the middle of its bottom edge (a scale line). Not while compact.
+   */
+  reserve?: MaybeReactive<number>;
+  /**
    * The top right (stage §2), below the band: one column, the hover label first while it is at the top right
    * (`top-right`), then this, stacked (never overlapping: what shows there moves down while the label shows).
    */
@@ -233,6 +238,7 @@ export function Stage(props: StageProps) {
     setStyle(root, '--msui-stage-inset-left', `${i.bottomLeft}px`);
     setStyle(root, '--msui-stage-inset-right', `${i.bottomRight}px`);
   });
+  bind(props.reserve ?? 0, (px) => setStyle(root, '--msui-stage-reserve', `${px}px`));
   // The toolbar shown or not is the app's (stage §2): it gives a value or a state, the stage follows it.
   bind(props.toolbarShown ?? true, (shown) => setAttr(root, 'data-toolbar', shown ? false : 'hidden'));
   bind(model.topInset, (px) => setStyle(root, '--msui-stage-top-inset', `${px}px`));
