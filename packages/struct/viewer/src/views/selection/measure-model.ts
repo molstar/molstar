@@ -14,7 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { Ref, StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
+import { noAtomsReason, type Ref, type StructPlugin, type StructResult, type Target } from '@molstar/struct-plugin';
 import type { MeasureKind, MeasurementInfo } from '@molstar/struct-plugin/default';
 import { latestWins } from './clipping-model.js';
 
@@ -111,7 +111,7 @@ export class MeasureSectionModel {
           if (s.count.atoms > 0) return { kind, label, icon, hint: 'of the selection' };
           return s.empty
             ? { kind, label, icon, hint: 'needs a selection', disabled: 'Select something first' }
-            : { kind, label, icon, hint: 'needs atoms', disabled: `Select atoms first: ${s.others} are not atoms` };
+            : { kind, label, icon, hint: 'needs atoms', disabled: noAtomsReason(s.others!) };
         }
         if (n < need) {
           return { kind, label, icon, hint: `needs ${need} points`, disabled: `needs ${need} points, ${n} picked` };

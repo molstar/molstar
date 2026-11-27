@@ -62,7 +62,7 @@ describe('the app: a selection of volume cells', () => {
   it('cells only: the bar’s Color, Show as and Hide greyed with why, running nothing; Color’s Apply too', async () => {
     await app.plugin.api.selection.set({ part: { node: map, cells: [0] } });
     await openPanel();
-    const why = 'Select atoms first: 1 volume cell are not atoms';
+    const why = 'Select atoms first (the selection is 1 volume cell)';
     for (const label of ['Color', 'Show as', 'Hide']) {
       const b = barButton(label);
       expect(b.getAttribute('aria-disabled'), label).toBe('true');
@@ -85,7 +85,7 @@ describe('the app: a selection of volume cells', () => {
     await openPanel();
     const b = barButton('Color');
     expect(b.getAttribute('aria-disabled')).not.toBe('true');
-    expect(b.getAttribute('aria-label')).toMatch(/^Color the 1 residue .*; 1 volume cell are left as they are$/);
+    expect(b.getAttribute('aria-label')).toMatch(/^Color the 1 residue .*; leaves 1 volume cell as is$/);
     expect(section('color').querySelector('[data-uses]')?.textContent).toMatch(/1 volume cell: not colored/);
   });
 

@@ -871,9 +871,9 @@ action is a command run as the person's (`viewer.run`): its result and failure a
   others fold (with `oneOpen`).
 
 - **A selection of any kind** (plugin › Selection › A selection of any kind): the sections that read atoms (Color, Show
-  as, Make a component, Measure's Label, Move, Superpose) are greyed "Select atoms first: 14 volume cells are not atoms"
-  when the selection holds other kinds only, and say what they use when it holds both ("Colors the 1 residue …; 14
-  volume cells: not colored", a muted line atop the section's body); Focus and Clipping (Front away, Slab, Around it)
+  as, Make a component, Measure's Label, Move, Superpose) are greyed "Select atoms first (the selection is 14 volume
+  cells)" when the selection holds other kinds only, and say what they use when it holds both ("Colors the 1 residue …;
+  14 volume cells: not colored", a muted line atop the section's body); Focus and Clipping (Front away, Slab, Around it)
   read every part. Expand to and Around read every part (Around: the atoms within N Å of a part's bounding sphere;
   Expand to: Whole structures makes a part its whole node, the atom levels greyed with why over other kinds only).
 
@@ -886,9 +886,9 @@ open their section in the panel, More in Selection), then Color (the panel at Co
 exception to the command-menu rule), Show as (the command menu on `representation.set` with the selection as its
 target), Hide (`representation.hide`), Clear (the focus is the toolbar's Clear focus: Stage). A clear of a selection
 leaves "Selection cleared · Restore" (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new
-selection ends it). Color, Show as and Hide read atoms: over other kinds only they are greyed "Select atoms first: 1
-volume cell are not atoms" (`SelectionBarModel.atoms`), beside other kinds their title says what they act on ("Color the
-1 residue …; 1 volume cell are left as they are").
+selection ends it). Color, Show as and Hide read atoms: over other kinds only they are greyed "Select atoms first (the
+selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside other kinds their title says what they act on ("Color
+the 1 residue …; leaves 1 volume cell as is").
 
 ### Tools
 

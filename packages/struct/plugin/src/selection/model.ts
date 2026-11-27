@@ -15,6 +15,7 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { codedError } from '../reporting/errors.js';
 import { type Parts, Sel, sameUnits, spanBetween } from './sel.js';
 import { printAddress } from './address.js';
+import { noAtomsReason } from './kind-words.js';
 import { printPartName } from './names.js';
 import { defaultLevels, KindLevels, loadKinds, partOfPick } from './node-parts.js';
 
@@ -261,12 +262,12 @@ export class StructSelectionModel {
   }
 
   /**
-   * Why a structure reader has nothing to read when the selection holds only other kinds ("Select atoms first: 14
-   * volume cells are not atoms"); none else (plugin › Selection › A selection of any kind, Consumers).
+   * Why a structure reader has nothing to read when the selection holds only other kinds ("Select atoms first (the
+   * selection is 14 volume cells)"); none else (plugin › Selection › A selection of any kind, Consumers).
    */
   noAtoms(): string | undefined {
     const others = this.summary.value.others;
-    return others && !this.hasAtoms ? `Select atoms first: ${others} are not atoms` : undefined;
+    return others && !this.hasAtoms ? noAtomsReason(others) : undefined;
   }
 
   /** No atoms (other kinds may be selected): what a structure reader needs. */

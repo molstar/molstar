@@ -277,11 +277,11 @@ describe('several kinds at once; what reads them', () => {
     expect(summary().kinds).toEqual(['volume']);
     const refused = await p.commands.run('representation.color', { target: 'selection', color: 0xf28e2b });
     expect(refused).toMatchObject({ ok: false });
-    expect(refused.message).toBe('Select atoms first: 1 volume cell are not atoms');
+    expect(refused.message).toBe('Select atoms first (the selection is 1 volume cell)');
 
     // a named selection is atoms: Save as… says so
     const saved = await p.commands.run('selection.save-named', { name: 'cells' });
-    expect(saved).toMatchObject({ ok: false, message: 'Select atoms first: 1 volume cell are not atoms' });
+    expect(saved).toMatchObject({ ok: false, message: 'Select atoms first (the selection is 1 volume cell)' });
   });
 
   it('Around from cells only: the atoms within N Å of the cells’ sphere, the cells kept; Expand to Structure makes the volume whole, its other levels refused with why', async () => {
@@ -312,8 +312,20 @@ describe('several kinds at once; what reads them', () => {
     const { node } = await loadMap();
     await run('selection.set', { part: { node, cells: [[0, 3]] } });
     const hide = await p.commands.run('representation.hide', { target: 'selection' });
-    expect(hide).toMatchObject({ ok: false, message: 'Select atoms first: 4 volume cells are not atoms' });
+    expect(hide).toMatchObject({ ok: false, message: 'Select atoms first (the selection is 4 volume cells)' });
     expect(summary().label).toBe('4 volume cells');
+  });
+
+  it('why a structure reader has nothing, in words with no verb on the count: one item, many, several kinds', async () => {
+    const { node } = await loadMap();
+    const box = await loadBox();
+    const noAtoms = () => p.models.selection.noAtoms();
+    await run('selection.set', { part: { node, cells: [0] } });
+    expect(noAtoms()).toBe('Select atoms first (the selection is 1 volume cell)');
+    await run('selection.set', { part: { node, cells: [[0, 13]] } });
+    expect(noAtoms()).toBe('Select atoms first (the selection is 14 volume cells)');
+    await run('selection.add', { part: { node: box }, level: 'whole-shape' });
+    expect(noAtoms()).toBe('Select atoms first (the selection is 14 volume cells · 1 shape)');
   });
 
   it('Invert and Select all over atoms and cells: one history entry each; Restore brings the selection before back', async () => {

@@ -11,7 +11,13 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { StageTool } from '@molstar/ui/stage/stage';
-import type { StructPlugin, StructResult, Target, TargetInput } from '@molstar/struct-plugin';
+import {
+  noAtomsReason,
+  type StructPlugin,
+  type StructResult,
+  type Target,
+  type TargetInput,
+} from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { LayerColors, ShowTypes } from './selection-words.js';
 import { hexOf as hex } from '../volume/volume-words.js';
@@ -43,8 +49,8 @@ export class SelectionBarModel {
   readonly tool: ReadonlyState<StageTool | undefined>;
   /**
    * Color, Show as and Hide read atoms (plugin › Selection › A selection of any kind, Consumers): greyed with why over
-   * other kinds only (`disabled`), saying what they act on beside other kinds (`uses`: "the 1 residue; 14 volume cells
-   * are left as they are").
+   * other kinds only (`disabled`), saying what they act on beside other kinds (`uses`: "the 1 residue; leaves 14 volume
+   * cells as is").
    */
   readonly atoms: ReadonlyState<{ readonly disabled?: string; readonly uses?: string }>;
 
@@ -84,8 +90,8 @@ export class SelectionBarModel {
       v.empty || (v.atoms && !v.others)
         ? {}
         : !v.atoms
-          ? { disabled: `Select atoms first: ${v.others} are not atoms` }
-          : { uses: `the ${v.atoms}; ${v.others} are left as they are` },
+          ? { disabled: noAtomsReason(v.others!) }
+          : { uses: `the ${v.atoms}; leaves ${v.others} as is` },
     );
     this.tool = derive(plugin.models.tool, (t) =>
       t

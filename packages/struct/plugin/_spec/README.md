@@ -1423,9 +1423,9 @@ catalog's `struct.scene.*`, `struct.target.*`, `struct.component.*`, `struct.str
   place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
   step. One step each (a group of the layer commands: a lane run never runs another directly); a target that selects
   nothing is `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is
-  `struct.selection.empty` with why ("Select atoms first: 4 volume cells are not atoms"): hide reads atoms, a volume or
-  a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why layers:
-  hide then show restores the same look, a hide never splits a component.
+  `struct.selection.empty` with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume
+  or a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why
+  layers: hide then show restores the same look, a hide never splits a component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.
@@ -1529,7 +1529,7 @@ a volume's or a shape's selected parts but kept only structures, so no action re
   …").
 - **The summary by kind**: `label` every kind ("2 residues · 14 volume cells · 1 shape"), `atoms` and `others` apart,
   `kinds`, `nodes`, `empty` (nothing of any kind). A structure reader over a selection of other kinds only is
-  `struct.selection.empty` saying why ("Select atoms first: 14 volume cells are not atoms", `noAtoms()`).
+  `struct.selection.empty` saying why ("Select atoms first (the selection is 14 volume cells)", `noAtoms()`).
 - **Who reads what**: Color, Show as, a component, Superpose, Move, Measure's atoms and the sequence band read atoms;
   `clipping.add`/`.representations` with the live selection place from every part (a node's part by its bounding sphere,
   through its node's representations), `camera.frame` and `focus.set` frame every part (focus draws surroundings of

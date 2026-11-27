@@ -16,6 +16,7 @@ import type { LayerItem, LayerListModel } from '@molstar/ui/components/layer-row
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import {
   type Granularity,
+  noAtomsReason,
   type Ref,
   sceneDisplayLabels,
   type StructPlugin,
@@ -231,7 +232,7 @@ export class SelectionPanelModel {
     const empty = derive(selection.summary, (s) => s.empty);
     // the sections that read atoms: greyed with why when the selection holds only other kinds
     const noAtoms = derive(selection.summary, (s) =>
-      s.empty ? Empty : s.atoms ? undefined : `Select atoms first: ${s.others} are not atoms`,
+      s.empty ? Empty : s.atoms ? undefined : noAtomsReason(s.others!),
     );
     // Expand to and Around read every part: greyed only with nothing selected
     this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
