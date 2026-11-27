@@ -10,14 +10,14 @@ Plugin minimal +144.8 of +145 kB; the app's start 4,882,379 of 4,914,000.
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- PLACES-2 (PLACES' agent): since PLACES' merge the quick lane fails one test a run (`frames-view`, `move-view`),
-  likely the lazy Selection panel; fixed at its cause before the fix stage.
+- SELECT-3 (strong, a7619704bfce52ec4): `briefs/select-3.md`.
+- LEGENDS (strong, a3d4dc21bd9da820c): `briefs/legends.md`.
 
 ## Next
 
 Order (the author, 2026-11-27: "finish initial versions of these [VOLUME, PARTICLES, STATE-TREE, PLACES] and then
 start fixing"):
-1. PLACES-2 first (a stable quick lane), then the fix stage, two at a time, in the order of the orchestrator's walk
+1. The fix stage (PLACES-2 merged, `dc560d9e9`: the quick lane stable), two at a time, in the order of the orchestrator's walk
    (2026-11-27: load, recolor, select, color the selection; `fixes.md` › the walk), the core tasks first:
    - SELECT-3 (additive toggle, the mark's contrast, the picker's swatches, the status words) with LEGENDS;
    - TOOLBAR (Esc clears the focus and the selection, Clear focus, Expand, More's icon, the load's dim) with LOOKS-3;
