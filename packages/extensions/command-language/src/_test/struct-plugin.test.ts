@@ -316,4 +316,71 @@ describe('the command language on Struct*: one step, all or nothing (_spec §11.
     expect(r.ok, r.message).toBe(true);
     expect(assets.reads).toEqual(['https://lab.example/1cbs.cif']);
   });
+
+  describe('a failure takes back every line before it', () => {
+    it('a load line', async () => {
+      const p = await plugin();
+      const steps = p.models.history.steps.value.length;
+      const r = await run(p, 'pymol', 'load 1cbs.cif\ncolor blue, resn ZZZ', [
+        { name: '1cbs.cif', bytes: fixture('1cbs_updated.cif') },
+      ]);
+      expect(r.code).toBe('failed');
+      await p.settle();
+      expect(p.models.scene.roots.value).toEqual([]);
+      expect(namesOf(p).objects).toEqual({});
+      expect(p.models.history.steps.value.length).toBe(steps);
+    });
+
+    it('a selection and a name', async () => {
+      const p = await with1cbs();
+      const r = await run(p, 'pymol', 'select site, resn REA\ncolor blue, resn ZZZ');
+      expect(r.code).toBe('failed');
+      await p.settle();
+      expect(atomsSelected(p)).toBe(0);
+      expect(namesOf(p).names).toEqual({});
+    });
+
+    it('the camera', async () => {
+      const p = await with1cbs();
+      const before = await camera(p);
+      const r = await run(p, 'pymol', 'zoom resn REA, 5\ncolor blue, resn ZZZ');
+      expect(r.code).toBe('failed');
+      await p.settle();
+      expect(await camera(p)).toBe(before);
+    });
+
+    it('an aborted run', async () => {
+      const p = await with1cbs();
+      const before = sceneOf(p);
+      const steps = p.models.history.steps.value.length;
+      const abort = new AbortController();
+      // aborted once its first line named the selection
+      const sub = commandLanguageModels((await loaded(p)).models)!.names.state.subscribe((n) => {
+        if (n.names.site) abort.abort();
+      });
+      const r = await runWith(p, 'select site, resn REA\nshow sticks, resn REA\ncolor red, chain A', {
+        origin: 'person',
+        signal: abort.signal,
+      });
+      sub.unsubscribe();
+      expect(r.ok).toBe(false);
+      await p.settle();
+      expect(sceneOf(p)).toEqual(before);
+      expect(namesOf(p).names).toEqual({});
+      expect(atomsSelected(p)).toBe(0);
+      expect(p.models.history.steps.value.length).toBe(steps);
+    });
+
+    it('a file-origin run', async () => {
+      const p = await with1cbs();
+      const before = sceneOf(p);
+      const steps = p.models.history.steps.value.length;
+      const r = await runWith(p, 'select site, resn REA\nshow sticks, site\ncolor blue, resn ZZZ', { origin: 'file' });
+      expect(r.code).toBe('failed');
+      await p.settle();
+      expect(sceneOf(p)).toEqual(before);
+      expect(namesOf(p).names).toEqual({});
+      expect(p.models.history.steps.value.length).toBe(steps);
+    });
+  });
 });

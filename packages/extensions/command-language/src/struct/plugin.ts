@@ -72,6 +72,21 @@ function cameraNow(ctx: StructExtensionContext) {
   return () => camera?.view().value as ReturnType<Ops['cameraNow']>;
 }
 
+/** The main view's camera now, if a camera is composed. */
+async function snapshotCamera(ctx: StructExtensionContext): Promise<object | undefined> {
+  if (ctx.commands.registered('camera.snapshot') === undefined) return undefined;
+  const r = await ctx.commands.run('camera.snapshot', {}, { quiet: true });
+  return r.ok ? (r.value as object) : undefined;
+}
+
+/** The camera back as it was, where the commands moved it. */
+async function restoreCamera(ctx: StructExtensionContext, before: object | undefined): Promise<void> {
+  if (!before) return;
+  const now = await snapshotCamera(ctx);
+  if (JSON.stringify(now) === JSON.stringify(before)) return;
+  await ctx.commands.run('camera.set', { camera: before, durationMs: 0 }, { quiet: true });
+}
+
 /** The step's name: the dialect and the first line, cut. */
 function labelOf(args: ScriptRunArgs): string {
   const first = args.source.trim().split('\n')[0] ?? '';
@@ -139,6 +154,8 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
       let failed: ScriptResult | undefined;
       let result: ScriptResult | undefined;
       let outputs: StructScriptHost['outputs'] = [];
+      // the camera is view state, which a group's rollback leaves: put back here on a failure
+      const cameraBefore = await snapshotCamera(ctx);
       const r = await ctx.commands.group(
         labelOf(args),
         async (group) => {
@@ -166,8 +183,14 @@ export function commandLanguageCommands(ctx: StructExtensionContext): StructComm
       );
       if (!r.ok) {
         // the names, rep defaults and display went back with the scene: a checkpoint level (`names.ts`)
+        await restoreCamera(ctx, cameraBefore);
         const outcome = failed ?? result;
-        const d = outcome?.diagnostics.find((x) => x.severity === 'error');
+        const found = outcome?.diagnostics.find((x) => x.severity === 'error');
+        // a line the group stopped (its run aborted) says why the group failed (a read the scope refused)
+        const d =
+          found && found.message === 'Aborted.' && r.message && r.message !== 'Aborted.'
+            ? { ...found, message: r.message }
+            : found;
         const ran = outcome?.ran ?? 0;
         const undone = ran
           ? ` The ${ran === 1 ? 'line' : `${ran} lines`} before ${ran === 1 ? 'it was' : 'it were'} undone.`

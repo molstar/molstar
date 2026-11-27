@@ -281,6 +281,9 @@ Struct\* packages (Biome). The Prism entries stay until Prism goes.
   (one step, labelled `PyMOL: <first line>`); a runtime failure throws inside it, the group restores what ran, and the
   failure names its line and says the lines before were undone (`failed`, `command-language.failed`, `data`: the
   outputs, the count run, the diagnostics). Its inner runs are quiet: the submission says what it did.
+- **A failure puts the camera back** too: the camera is view state, which a group's rollback leaves, so `script.run`
+  takes `camera.snapshot` before and `camera.set`s it back when the commands moved it. A line the group stopped (its run
+  aborted by a read the scope refused) says the group's reason, not "Aborted.".
 - **Images wait for the step** (`png`, `render`): the host collects them and `script.run` runs `export.image` once the
   group committed, so a picture is never of a scene a failure undid; one a changing command follows is refused in the
   `check` ("put png out.png last"). A save that fails is a warning of the run, the step kept. Why: an output is not
@@ -330,6 +333,7 @@ completions that edit the line. `!` with no default dialect offers "Read ! as Py
 ### 11.4 Tests
 
 `src/_test/struct-plugin.test.ts` (every example script through the console's model, a submission as one step and its
-Undo, every error before anything runs, a runtime failure's rollback, VMD's look, a script file to the composer),
-`struct-console.test.tsx` (the view in jsdom: each state and key), `struct-menu.test.tsx` (the prefixes before and after
-the load, `!`, `?`); the app's composition in `apps/struct-viewer` (`compose.test.ts`).
+Undo, every error before anything runs, a runtime failure's rollback (a load line, a selection and a name, the camera,
+an abort, a file origin), the names undone with the step, images after it, the run's scope, VMD's look, a script file to
+the composer), `struct-console.test.tsx` (the view in jsdom: each state and key), `struct-menu.test.tsx` (the prefixes
+before and after the load, `!`, `?`); the app's composition in `apps/struct-viewer` (`compose.test.ts`).
