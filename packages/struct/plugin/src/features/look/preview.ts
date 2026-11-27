@@ -145,35 +145,44 @@ export class PresetPreviewModel {
       make: async (type, part, params, canvas) => {
         const scope = engine.representation.structure;
         const provider = scope.registry.get(type);
-        // its properties as applying attaches them (the state's representation transform): a cartoon's secondary
-        // structure, the theme's; on the root, computed once for the structure
+        const typeParams = (params as { type: { params: object } }).type.params;
+        // what it draws, as the state's representation transform takes it (`getData`: a type's own data of the part)
+        const drawn = provider.getData?.(part, typeParams as never) ?? part;
+        // its properties as applying attaches them (the transform): a cartoon's secondary structure, the theme's; on
+        // the root, computed once for the structure
         const props = {
           runtime: SyncRuntimeContext,
           assetManager: engine.managers.asset,
           errorContext: engine.errorContext,
         };
-        const data = { structure: part };
-        await provider.ensureCustomProperties?.attach(props, part);
-        await Theme.ensureDependencies(props, scope.themes, data, params as never);
-        const release = () => {
-          provider.ensureCustomProperties?.detach(part);
-          Theme.releaseDependencies(scope.themes, data, params as never);
+        const data = { structure: drawn };
+        // what was attached is released with it, or at once when the build fails part way
+        const release: (() => void)[] = [];
+        const releaseAll = () => {
+          for (const r of release.splice(0).reverse()) r();
         };
-        const repr = provider.factory({ graphics: canvas.graphics as never, ...scope.themes }, provider.getParams);
-        const destroy = repr.destroy.bind(repr);
-        repr.destroy = () => {
-          destroy();
-          release();
-        };
+        let repr: Representation.Any | undefined;
         try {
-          repr.setTheme(Theme.create(scope.themes, data, params as never));
-          await repr.createOrUpdate((params as { type: { params: object } }).type.params, part).run();
+          release.push(() => provider.ensureCustomProperties?.detach(drawn));
+          await provider.ensureCustomProperties?.attach(props, drawn);
+          release.push(() => Theme.releaseDependencies(scope.themes, data, params as never));
+          await Theme.ensureDependencies(props, scope.themes, data, params as never);
+          const made = provider.factory({ graphics: canvas.graphics as never, ...scope.themes }, provider.getParams);
+          repr = made;
+          const destroy = made.destroy.bind(made);
+          made.destroy = () => {
+            destroy();
+            releaseAll();
+          };
+          made.setTheme(Theme.create(scope.themes, data, params as never));
+          await made.createOrUpdate(typeParams, drawn).run();
+          return made;
         } catch (e) {
-          // what it made goes with it
-          repr.destroy();
+          // what it made goes with it, and what it attached
+          if (repr) repr.destroy();
+          else releaseAll();
           throw e;
         }
-        return repr;
       },
       now: () => ctx.clock.now(),
     };

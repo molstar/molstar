@@ -18,13 +18,15 @@ import {
 import { Look } from '../index.js';
 import { setMenuValues } from '../../../commands/menu-values.js';
 import { LookMenu, loadThumbnails, presetPreviewOf } from '../menu.js';
-import { appliedQuality, coarseQuality, type PresetPreviewModel, type PreviewCanvas } from '../preview.js';
+import { appliedQuality, coarseQuality, partOf, type PresetPreviewModel, type PreviewCanvas } from '../preview.js';
 import { previewPort } from '../preview-port.js';
 import { PresetLooks, thumbnailOf } from '../thumbnails.js';
 import { uncertaintyEntries, uncertaintyRange } from '../wiggle.js';
 import { hemeCif } from '../../../testing-cifs.js';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { Structure } from '@molstar/model/model/structure/structure/structure';
+import { Theme } from '@molstar/graphics/theme/theme';
+import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import type { Representation } from '@molstar/graphics/repr/representation';
 
@@ -579,6 +581,43 @@ describe('the preview overlay (plugin › Presets › Menu)', () => {
     expect(made[0].props.quality).toBe('auto');
     expect(drawCount(made[0])).toBe(drawCount(applied));
     preview().hide();
+  });
+
+  it('a build that fails part way releases what it attached; the type’s `getData` is what it draws (as the transform)', async () => {
+    const provider = p.engine.representation.structure.registry.get('cartoon') as any;
+    const detach = vi.spyOn(provider.ensureCustomProperties, 'detach');
+    const release = vi.spyOn(Theme, 'releaseDependencies');
+    const factory = provider.factory;
+    provider.factory = () => {
+      throw new Error('no factory');
+    };
+    try {
+      const data = p.models.scene.structureData(one.structure)!;
+      const part = partOf(Structure.toStructureElementLoci(data), data);
+      const params = createStructureRepresentationParams(p.engine, part, { type: 'cartoon' });
+      await expect(ports.make('cartoon', part, params, canvas)).rejects.toThrow('no factory');
+      expect(detach).toHaveBeenCalledTimes(1);
+      expect(release).toHaveBeenCalledTimes(1);
+    } finally {
+      provider.factory = factory;
+      detach.mockRestore();
+      release.mockRestore();
+    }
+    // getData: its result is the data built (and attached to)
+    const seen: Structure[] = [];
+    provider.getData = (s: Structure) => {
+      seen.push(s);
+      return s;
+    };
+    try {
+      preview().show({ preset: 'polymer-cartoon' });
+      await drawn();
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen[0].root).toBe(p.models.scene.structureData(one.structure));
+    } finally {
+      delete provider.getData;
+      preview().hide();
+    }
   });
 
   it('a type’s first build is not on the budget: a small structure’s preview is never coarse for coming first', async () => {
