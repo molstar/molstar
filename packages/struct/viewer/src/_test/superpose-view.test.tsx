@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Superpose's view over a real plugin and two copies of 1CBS (viewer › Selection › Superpose): a chain picked in each
+// Superpose's view over a real plugin and two copies of 1CBS (viewer › Selection › Panel, Superpose): a chain picked in each
 // structure's select, the reference a select, the atom picks as pairs with the reason while they differ, the method
 // greyed with its reason; each Apply through its command.
 
@@ -80,7 +80,7 @@ async function pickOption(name: string, text: string) {
   await settle();
 }
 
-describe('Superpose (viewer › Selection › Superpose)', () => {
+describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
   it('by chains: each structure’s select lists its chains; picking one in each brings both in; Apply runs with their nodes', async () => {
     await open();
     // nothing selected: both left out, Apply greyed with the reason

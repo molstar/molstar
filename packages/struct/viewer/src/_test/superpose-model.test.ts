@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Superpose's model over the default plugin and two copies of 1CBS, headless (viewer › Selection › Superpose): what each
+// Superpose's model over the default plugin and two copies of 1CBS, headless (viewer › Selection › Panel, Superpose): what each
 // structure contributes by method (a chain or a ligand picked, the selection, the atom picks paired in order), the
 // reasons, and the command each Apply runs.
 
@@ -54,9 +54,13 @@ afterEach(async () => {
   await plugin.api.superposition.remove({});
   await plugin.api.structure.transform({ structure: b, matrix: Mat4.identity() as never });
   await plugin.api.selection.clear();
-  sup.method.set('by-chains');
   sup.reference.set(undefined);
-  for (const ref of [a, b]) sup.choose(ref, 'auto');
+  // the picks are kept per kind: each reset
+  for (const method of ['by-chains', 'by-ligands'] as const) {
+    sup.method.set(method);
+    for (const ref of [a, b]) sup.choose(ref, 'auto');
+  }
+  sup.method.set('by-chains');
   sup.watch(false);
 });
 

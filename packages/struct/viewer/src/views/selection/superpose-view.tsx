@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Superpose's body (viewer › Selection › Superpose): the method (each greyed with why), its options, the reference, a
+// Superpose's body (viewer › Selection › Panel, Superpose): the method (each greyed with why), its options, the reference, a
 // row per structure with what it contributes (a chain or a ligand picked from its list, its selection), the pairs of
 // the atom picks, the results with Put back. All state is `SuperposeSectionModel`'s.
 

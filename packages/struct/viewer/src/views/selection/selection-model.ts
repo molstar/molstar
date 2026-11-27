@@ -177,7 +177,7 @@ export class SelectionPanelModel {
   #move: Promise<MoveSectionModel> | undefined;
   /** The Move section made, else none. */
   #moveMade: MoveSectionModel | undefined;
-  /** The Superpose section (its own model: viewer › Selection › Superpose). */
+  /** The Superpose section (its own model: viewer › Selection › Panel, Superpose). */
   readonly superposeSection: SuperposeSectionModel;
   /** The section's method, reference and rows (the panel's aliases for them). */
   readonly method: SuperposeSectionModel['method'];

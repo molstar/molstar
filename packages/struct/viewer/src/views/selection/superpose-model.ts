@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Superpose's state, with no DOM (viewer › Selection › Superpose): the method, a row per loaded structure saying what
+// Superpose's state, with no DOM (viewer › Selection › Panel, Superpose): the method, a row per loaded structure saying what
 // it contributes (a chain or a ligand picked from its list, its selection, its atom picks, its SIFTS mapping; the
 // reference first), the pairs of the atom picks, the options, the results (`superposition.list`) and why Apply is
 // greyed. Every action is a command run as the person's.

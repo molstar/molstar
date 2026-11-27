@@ -466,9 +466,11 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
     moved, the one shown with Move by hand (its handles: Blender's gizmo at a fixed size on screen, a drag previewed
     and committed once), its pose as numbers (position, turn axis and angle: v5's transform), Reset, Done; Move… in
     Scene's row menus.
-  - **Superpose** (two or more structures): the methods, each structure's contribution and reason; the reference is a
-    select over the selection's structures, the first by default (`viewerSpec.selection.superposeReference`); past
-    five structures the list scrolls inside the section.
+  - **Superpose** (two or more structures): the methods (each greyed with why), what each structure contributes picked
+    per method (by chains and TM-align a chain of its list, by ligands a ligand, each with the selection or Leave out;
+    by atoms the atom picks paired in order, shown as pairs, with "3 atoms in 1CBS, 2 in 1TQN" while they differ; by
+    database its SIFTS mapping) and its reason; the reference is a select over the structures taking part, the first by
+    default (`viewerSpec.selection.superposeReference`); past five structures the list scrolls inside the section.
   - **Focus**: Focus, Keep this view (`focus.keep`).
   - Extensions' sections (the "Selection section" place).
 - **The selection bar** over the canvas stays the quick subset (Color, Show as, Hide, Clear, the summary as a menu); its

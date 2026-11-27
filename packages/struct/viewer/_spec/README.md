@@ -495,12 +495,27 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     the handles are on (`tool.clear`). A picked model with the handles on moves them to it. v5's matrix is
     `move.set { matrix }`'s (the command menu). Why numbers and handles together: the handles place it by eye, the
     numbers exactly (v5's transform).
-  - **Superpose**: the method (chains by sequence or TM-align, atoms, ligands, database), C-alpha trace or all atoms
-    (`traceOnly`, chains, TM-align, database); a row per loaded structure (EC-93): the reference first, then those moved
-    onto it, then those left out, each with why ("5 residues", "its SIFTS mapping", "nothing selected in it"); five,
-    then "Show all (N)" (EC-368); the reference the first taking part (`viewerSpec.selection.superposeReference`:
-    `first`, or `most-atoms`), a row's Reference picks another; fewer than two: "Needs 2 structures with a selection, 1
-    has one". The results (`superposition.list`, RMSD) with Put back (`superposition.remove`).
+  - **Superpose** (its own model and view: `superpose-model.ts`, `superpose-view.tsx`): the method (chains by sequence
+    or TM-align, atoms, ligands, database), each greyed with why in its tooltip (fewer than two structures; by ligands,
+    fewer than two with a ligand); C-alpha trace or all atoms (`traceOnly`: chains, TM-align, database) and by chains
+    "Pair residues by" Sequence alignment or Residue order (`alignSequences`, v5's option). A row per loaded structure
+    (EC-93): the reference first, then those moved onto it, then those left out, each with its part and why; five, then
+    "Show all (N)" (EC-368). What a structure contributes is picked in a select under its row, per method: by chains and
+    TM-align, the Selection (default: "Selection · 8 residues", or "Selection (nothing selected)", which leaves it out),
+    each polymer chain, Leave out; by ligands the same over its ligand residues; the chains and ligands are the
+    structure's Entities rows (`scene.children`), read while the section is open (a survey of each structure) and sent
+    as `targets { <ref>: { structures: [ref], select: { node: <row> } } }`; the pick is kept per kind (chains, ligands).
+    By atoms the single atoms picked (the selection's additions of one atom, in the order picked: Measure's points) per
+    structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔ CA · ILE 10 · A", a dash where a structure has no
+    partner); Apply sends them as `atoms { <ref>: targets }` (the plugin pairs them in that order, v5's one-atom history
+    entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the counts differ and "3 atoms per structure are needed, 2
+    picked" under `config.superposition.minAtoms`. By database every loaded structure takes part by its SIFTS mapping;
+    the plugin leaves out one with none and says so. The reference is a select over the structures taking part (the
+    first by default: `viewerSpec.selection.superposeReference`: `first`, or `most-atoms`); fewer than two taking part:
+    "Needs 2 structures with a selection or a chain picked, 1 has one". The results (`superposition.list`, RMSD) with
+    Put back (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain,
+    the atoms of its history); a select reaches every chain and ligand without selecting it first, and the selection
+    stays the default.
   - **Focus**: Focus, Keep this view (`focus.keep`).
   - Extensions' sections: the `selection-section` slot.
 - **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).

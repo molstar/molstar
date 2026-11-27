@@ -1749,10 +1749,9 @@ with it, and the same inputs give the same transform: "already so", `changed: fa
 its `targets` entry, else its selection, else its first polymer chain; why it cannot is `struct.superposition.unusable`
 (no polymer, not one chain, fewer than `config.superposition.minAtoms`, no mapping, unequal counts). `by-atoms` takes
 `atoms`, each structure's targets in the order given (the picks: v5's one-atom history entries, paired in that order,
-never merged), else `target` in every structure it selects in; the first of `atoms` leads unless `reference` names
-one. `by-database`
-leaves out the structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the structures still
-where a superposition put them; `.remove` puts one (or every) structure back and drops the record.
+never merged), else `target` in every structure it selects in; the first of `atoms` leads unless `reference` names one.
+`by-database` leaves out the structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the
+structures still where a superposition put them; `.remove` puts one (or every) structure back and drops the record.
 
 ### State tree
 
