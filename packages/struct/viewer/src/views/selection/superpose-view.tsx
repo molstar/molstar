@@ -6,45 +6,71 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Superpose's body (viewer › Selection › Panel, Superpose): the method (each greyed with why), its options, the reference, a
-// row per structure with what it contributes (a chain or a ligand picked from its list, its selection), the pairs of
-// the atom picks, the results with Put back. All state is `SuperposeSectionModel`'s.
+// Superpose's body (viewer › Selection › Panel, Superpose): the method and the reference as labelled selects, a row per
+// structure with what it contributes (a chain or a ligand picked from its list, its selection), the pairs of the atom
+// picks, the results with Put back, and the options (how residues are paired, which atoms) folded under "Options", as
+// v5 folds them. One form's columns (`FormGroup`): every label on one column. All state is `SuperposeSectionModel`'s.
 
-import { derive } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import { Segmented } from '@molstar/ui/components/segmented/segmented';
+import { Expandable } from '@molstar/ui/components/expandable/expandable';
+import { Row } from '@molstar/ui/components/params/extra-controls';
+import { FormGroup } from '@molstar/ui/components/params/params-form';
 import { Select } from '@molstar/ui/components/select/select';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
-import { SuperposeListed, type SuperposeRow, type SuperposeSectionModel } from './superpose-model.js';
+import {
+  SuperposeListed,
+  type SuperposeMethod,
+  type SuperposeRow,
+  type SuperposeSectionModel,
+} from './superpose-model.js';
 
 const part = (r: SuperposeRow) =>
   `${r.role === 'reference' ? 'reference' : r.role === 'moves' ? 'moves onto it' : 'left out'} · ${r.why}`;
 
-/** A structure's row, and under it the pick of what it contributes (chains, ligands). */
+/** A structure's row, and under it the pick of what it contributes (chains, ligands), labelled on the form's column. */
 function StructureRow(props: { model: SuperposeSectionModel; row: SuperposeRow }) {
   const { model, row } = props;
   return (
     <>
-      <ViewRow icon="box" label={row.label} description={part(row)} />
+      <ViewRow icon="box" label={row.label} description={part(row)} data-superpose="" />
       <Show when={row.options.length ? row : undefined}>
         {(r) => (
-          <ViewRow
-            plain
-            label={`What ${r.label} contributes`}
-            content={
-              <Select
-                size="sm"
-                options={r.options.map(([value, label]) => [value, label] as [string, string])}
-                value={r.choice}
-                onChange={(v) => model.choose(r.ref, v)}
-                aria-label={`What ${r.label} contributes`}
-              />
-            }
-          />
+          <Row head="Contributes">
+            <Select
+              size="sm"
+              options={r.options.map(([value, label]) => [value, label] as [string, string])}
+              value={r.choice}
+              onChange={(v) => model.choose(r.ref, v)}
+              aria-label={`What ${r.label} contributes`}
+            />
+          </Row>
         )}
       </Show>
     </>
+  );
+}
+
+/** A choice of two or more in a labelled row of the form's columns (a select: it never wraps, whatever the width). */
+function Choice(props: {
+  label: string;
+  options: readonly (readonly [string, string])[];
+  value: ReadonlyState<string | undefined>;
+  onChange(value: string): void;
+  title?: string;
+}) {
+  return (
+    <Row head={props.label}>
+      <Select
+        size="sm"
+        options={props.options.map(([value, label]) => [value, label] as [string, string])}
+        value={derive(props.value, (v) => v ?? '')}
+        onChange={props.onChange}
+        aria-label={props.label}
+        {...(props.title ? { title: props.title } : {})}
+      />
+    </Row>
   );
 }
 
@@ -53,80 +79,50 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
   // its chains and ligands are read while the section is open
   model.watch(true);
   onCleanup(() => model.watch(false));
+  const byChains = derive(model.method, (m) => m === 'by-chains');
+  const atomsOption = derive(model.method, (m) => m === 'by-chains' || m === 'by-tm-align' || m === 'by-database');
   return (
-    <>
+    <FormGroup>
       <Show when={model.methods}>
         {(methods) => (
-          <Segmented
-            options={methods.map(({ value, label, disabled }) => ({ value, label, ...(disabled ? { disabled } : {}) }))}
-            value={model.method}
+          <Choice
             label="Method"
-          />
-        )}
-      </Show>
-      <Show when={derive(model.method, (m) => m === 'by-chains')}>
-        {() => (
-          <Segmented
-            options={[
-              { value: true, label: 'Sequence alignment' },
-              { value: false, label: 'Residue order' },
-            ]}
-            value={model.alignSequences}
-            label="Pair residues by"
-          />
-        )}
-      </Show>
-      <Show when={derive(model.method, (m) => m === 'by-chains' || m === 'by-tm-align' || m === 'by-database')}>
-        {() => (
-          <Segmented
-            options={[
-              { value: true, label: 'C-alpha trace' },
-              { value: false, label: 'All atoms' },
-            ]}
-            value={model.traceOnly}
-            label="Atoms"
+            options={methods.map(({ value, label }) => [value, label] as const)}
+            value={model.method}
+            onChange={(v) => model.method.set(v as SuperposeMethod)}
           />
         )}
       </Show>
       <Show when={derive(model.referenceOptions, (o) => (o.length > 1 ? o : undefined))}>
         {(options) => (
-          <ViewRow
-            plain
+          <Choice
             label="Reference"
-            description="the others move onto it"
-            content={
-              <Select
-                size="sm"
-                options={options.map(([value, label]) => [value, label] as [string, string])}
-                value={options[0][0]}
-                onChange={(v) => model.reference.set(v)}
-                aria-label="Reference"
-              />
-            }
+            title="the others move onto it"
+            options={options}
+            value={derive(model.referenceOptions, (o) => o[0]?.[0])}
+            onChange={(v) => model.reference.set(v)}
           />
         )}
       </Show>
-      <div class="msui-list" data-superpose="">
-        <For
-          each={derive([model.rows, model.showAllStructures], (rows, all) =>
-            all ? rows : rows.slice(0, SuperposeListed),
-          )}
-          by={(r) => `${r.ref}:${r.role}:${r.why}:${r.options.length}:${r.choice}`}
-        >
-          {(row) => <StructureRow model={model} row={row} />}
-        </For>
-        <Show
-          when={derive([model.rows, model.showAllStructures], (rows, all) =>
-            !all && rows.length > SuperposeListed ? rows.length : undefined,
-          )}
-        >
-          {(n) => (
-            <Button variant="ghost" size="xs" onClick={() => model.showAllStructures.set(true)}>
-              {`Show all (${n})`}
-            </Button>
-          )}
-        </Show>
-      </div>
+      <For
+        each={derive([model.rows, model.showAllStructures], (rows, all) =>
+          all ? rows : rows.slice(0, SuperposeListed),
+        )}
+        by={(r) => `${r.ref}:${r.role}:${r.why}:${r.options.length}:${r.choice}`}
+      >
+        {(row) => <StructureRow model={model} row={row} />}
+      </For>
+      <Show
+        when={derive([model.rows, model.showAllStructures], (rows, all) =>
+          !all && rows.length > SuperposeListed ? rows.length : undefined,
+        )}
+      >
+        {(n) => (
+          <Button variant="ghost" size="xs" onClick={() => model.showAllStructures.set(true)}>
+            {`Show all (${n})`}
+          </Button>
+        )}
+      </Show>
       <Show when={derive(model.pairs, (p) => (p.length ? p : undefined))}>
         {(pairs) => (
           <>
@@ -163,6 +159,42 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
           </div>
         )}
       </Show>
-    </>
+      <Show when={derive([byChains, atomsOption], (c, a) => c || a)}>
+        {() => (
+          <Expandable variant="flat" title="Options">
+            {() => (
+              <FormGroup>
+                <Show when={byChains}>
+                  {() => (
+                    <Choice
+                      label="Pair residues by"
+                      options={[
+                        ['sequence', 'Sequence alignment'],
+                        ['order', 'Residue order'],
+                      ]}
+                      value={derive(model.alignSequences, (v) => (v ? 'sequence' : 'order'))}
+                      onChange={(v) => model.alignSequences.set(v === 'sequence')}
+                    />
+                  )}
+                </Show>
+                <Show when={atomsOption}>
+                  {() => (
+                    <Choice
+                      label="Atoms"
+                      options={[
+                        ['trace', 'C-alpha trace'],
+                        ['all', 'All atoms'],
+                      ]}
+                      value={derive(model.traceOnly, (v) => (v ? 'trace' : 'all'))}
+                      onChange={(v) => model.traceOnly.set(v === 'trace')}
+                    />
+                  )}
+                </Show>
+              </FormGroup>
+            )}
+          </Expandable>
+        )}
+      </Show>
+    </FormGroup>
   );
 }

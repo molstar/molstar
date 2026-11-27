@@ -73,6 +73,9 @@ async function open() {
 
 const section = () => m!.el.querySelector<HTMLElement>('[data-section="superpose"]')!;
 const apply = () => section().querySelector<HTMLButtonElement>('.msui-action-footer-apply')!;
+/** The structures' rows (a row each, then the pick under it), as text. */
+const structures = () =>
+  [...section().querySelectorAll('[data-superpose]')].map((e) => e.textContent).join(' ');
 const select = (name: string) => section().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
 /** A select's option picked by its text: opened, then clicked. */
 async function pickOption(name: string, text: string) {
@@ -95,13 +98,11 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
     await pickOption('What 1CBS contributes', 'A');
     await pickOption('What 1CBS (2) contributes', 'A');
     expect(apply().hasAttribute('aria-disabled')).toBe(false);
-    expect(section().querySelector('[data-superpose]')!.textContent).toContain('reference · chain A');
+    expect(structures()).toContain('reference · chain A');
     expect(section().textContent).toContain('moves onto it · chain A');
     // the reference a select: the second leads
     await pickOption('Reference', '1CBS (2)');
-    expect(section().querySelector('[data-superpose]')!.textContent!.indexOf('1CBS (2)')).toBeLessThan(
-      section().querySelector('[data-superpose]')!.textContent!.indexOf('moves onto it'),
-    );
+    expect(structures().indexOf('1CBS (2)')).toBeLessThan(structures().indexOf('moves onto it'));
     apply().click();
     await settle();
     const call = ran.find((r) => r.id === 'superposition.by-chains')!;
@@ -120,11 +121,7 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
     await plugin.api.selection.add(atom(b, 10));
     await plugin.api.selection.add(atom(b, 12));
     await open();
-    const method = [...section().querySelectorAll<HTMLElement>('[role=radio]')].find((r) =>
-      r.textContent?.includes('Atoms'),
-    )!;
-    method.click();
-    await settle();
+    await pickOption('Method', 'Atoms');
     expect(
       section().querySelector('[data-pairs]')!.querySelectorAll('.msui-row, [data-point-number]').length,
     ).toBeGreaterThan(2);
@@ -137,5 +134,67 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
     await settle();
     const call = ran.find((r) => r.id === 'superposition.by-atoms')!;
     expect(Object.keys((call.args as { atoms: object }).atoms)).toEqual([a, b]);
+  });
+
+  it('the method is one select under one label: no strip of wrapping segments, no repeat of the value', async () => {
+    await open();
+    expect(section().querySelectorAll('[role=radio]').length).toBe(0);
+    const method = select('Method');
+    expect(method.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(method.textContent).toContain('Chains (sequence alignment)');
+    // the label once, the value once (in the select), nothing of either beside them
+    const row = method.closest('[data-field]')!;
+    expect(row.firstElementChild!.textContent).toBe('Method');
+    expect(section().textContent!.split('Chains (sequence alignment)').length).toBe(2);
+    await pickOption('Method', 'Atoms');
+    expect(select('Method').textContent).toContain('Atoms');
+  });
+
+  it('every select is labelled on the form’s label column: the reference, and what a structure contributes', async () => {
+    await open();
+    await pickOption('What 1CBS contributes', 'A');
+    await pickOption('What 1CBS (2) contributes', 'A');
+    for (const name of ['Method', 'Reference', 'What 1CBS contributes']) {
+      const row = select(name).closest('[data-field]')!;
+      expect(row, name).toBeTruthy();
+      const label = row.firstElementChild!.textContent!;
+      expect(label.length, name).toBeGreaterThan(0);
+      expect(row.lastElementChild!.contains(select(name)), name).toBe(true);
+    }
+    expect(select('Reference').closest('[data-field]')!.firstElementChild!.textContent).toBe('Reference');
+  });
+
+  it('the options are folded under Options, closed, after the structures', async () => {
+    await open();
+    const fold = [...section().querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((b) =>
+      b.textContent?.includes('Options'),
+    )!;
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(section().querySelector('button[aria-label="Pair residues by"]')).toBeNull();
+    expect(section().querySelector('button[aria-label="Atoms"]')).toBeNull();
+    expect(section().textContent).not.toContain('C-alpha trace');
+    fold.click();
+    await settle();
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(select('Pair residues by').textContent).toContain('Sequence alignment');
+    expect(select('Atoms').textContent).toContain('C-alpha trace');
+    // the structures come first, Options after them, the Superpose button last
+    const order = (el: Element) => {
+      const all = [...section().querySelectorAll('*')];
+      return all.indexOf(el);
+    };
+    expect(order(section().querySelector('[data-superpose]')!)).toBeLessThan(order(fold));
+    expect(order(fold)).toBeLessThan(order(apply()));
+    // set through the selects
+    await pickOption('Pair residues by', 'Residue order');
+    await pickOption('Atoms', 'All atoms');
+    await pickOption('What 1CBS contributes', 'A');
+    await pickOption('What 1CBS (2) contributes', 'A');
+    apply().click();
+    await settle();
+    expect(ran.find((r) => r.id === 'superposition.by-chains')!.args).toMatchObject({
+      traceOnly: false,
+      alignSequences: false,
+    });
   });
 });
