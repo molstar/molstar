@@ -191,3 +191,35 @@ describe('the app', () => {
     }
   });
 });
+
+describe('the app: the command language', () => {
+  it('composes it lazy: its stub only (script.run, the script formats), the Console tab; opening it loads the part', async () => {
+    expect(appPluginSpec().extensions?.map((e) => e.id)).toContain('command-language');
+    expect(appViewerSpec(readUrlOptions('')).extensions?.map((e) => e.id)).toContain('command-language');
+    const el = document.createElement('div');
+    document.body.append(el);
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    try {
+      const info = () => plugin.extensions.list.value.find((e) => e.id === 'command-language');
+      expect(info()).toMatchObject({ lazy: true, state: 'stub' });
+      expect(plugin.commands.get('script.run')).toBeDefined();
+      expect(plugin.models.formats.value.find((f) => f.id === 'pymol-script')?.state).toBe('lazy');
+      const { flush } = await import('@molstar/ui/dom');
+      const { loadConsole } = await import('@molstar/command-language-extension/struct-viewer');
+      await loadConsole();
+      expect((await viewer.run('view.open', { view: 'command-language.tab.console' })).ok).toBe(true);
+      await plugin.extensions.load('command-language');
+      for (let i = 0; i < 8; i++) await Promise.resolve();
+      flush();
+      expect(info()?.state).toBe('loaded');
+      expect(el.querySelector('[data-console-input]')).toBeTruthy();
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+});
