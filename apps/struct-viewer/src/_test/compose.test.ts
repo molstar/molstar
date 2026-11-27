@@ -94,12 +94,18 @@ describe('the app', () => {
       const geometry = el.querySelector<HTMLElement>('[data-section="geometry"]')!;
       geometry.querySelector<HTMLButtonElement>('button')!.click();
       flush();
-      expect([...geometry.querySelectorAll('[role="radio"]')].map((b) => b.textContent?.trim())).toEqual([
+      // the formats are a select: a format is picked once (ui styles §5, when a strip fits)
+      const field = geometry.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')!;
+      field.click();
+      flush();
+      expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim())).toEqual([
         'glTF',
         'STL',
         'OBJ',
         'USDZ',
       ]);
+      field.click();
+      flush();
       // nothing loaded and no view: Export greyed with the command's reason
       const action = [...geometry.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Export')!;
       expect(action.getAttribute('aria-disabled')).toBe('true');
