@@ -131,6 +131,10 @@ describe("data.download: v5's Download, the data node only", () => {
     expect(q.models.history.steps.value).toHaveLength(1);
     await q.commands.run('history.undo', {});
     expect(cells().has(r.value.ref)).toBe(false);
+    // a bare data node is not a load of its URL (EC-50): the URL loads as a structure
+    await ok(q.api.data.download({ url }));
+    const loaded = await ok<LoadResult>(q.api.data.loadUrl({ url }));
+    expect(loaded.value.structures).toHaveLength(1);
     // no URL: the source refused naming it
     const none = await q.api.data.download({ url: '' });
     expect(none).toMatchObject({ ok: false, detail: { code: 'struct.data.source' } });

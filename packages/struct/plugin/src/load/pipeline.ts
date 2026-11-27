@@ -110,10 +110,14 @@ export function fromBase64(text: string, maxBytes: number): Uint8Array {
   return out;
 }
 
-/** A URL a `download` cell reads already (EC-50): its ref, else none. */
+/**
+ * A URL a `download` cell reads already and something was made of (EC-50): its ref, else none. A bare data node
+ * (`data.download`'s, nothing read from it) is not a load of it.
+ */
 export function loadedUrl(engine: PluginContext, url: string): Ref | undefined {
+  const { tree } = engine.state.data;
   for (const [ref, cell] of engine.state.data.cells) {
-    if (cell.transform.transformer.id !== DownloadId) continue;
+    if (cell.transform.transformer.id !== DownloadId || !tree.children.get(ref)?.size) continue;
     const p = (cell.transform.params as { url?: string | Asset.Url }).url;
     if ((typeof p === 'string' ? p : p?.url) === url) return ref;
   }
