@@ -36,7 +36,7 @@
 - [ ] **SUPERPOSE-2** (fast; the orchestrator's look) the method strip, the reference's label, the closed section's stray button, the options folded
 - [x] **HIST-LOG** (`briefs/hist-log.md`, a fresh agent; the slicing plan's B, 3) History, the Log, tasks with parts
 - [x] **SETTINGS** (`briefs/settings.md`, LOOKS' agent) — with a Behaviors section listing every optional behavior with its toggle and params through the plugin's generic behavior commands, the focus surroundings first (the author, 2026-11-26: "add the focus behavior toggle to the settings panel too"); the canvas settings searchable, no heading over a one-item section (the author's batch, 2026-11-26: "the canvas settings sucks")
-- [ ] **HELP**
+- [x] **HELP** (`briefs/help.md`, a fresh agent; the slicing plan's B, 4) Help, Change keys, the canvas's bindings read
 - [ ] **SNAPSHOTS** (with slice-1's playback bar)
 - [x] **EXPORT**
 - [ ] **SEQ-BAND**
