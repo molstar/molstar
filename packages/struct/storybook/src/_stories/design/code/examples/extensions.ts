@@ -50,8 +50,9 @@ export const Anvil: StructExtension = {
     ctx.engine;
     // @ts-expect-error nor `engineData`: the bridge's writes are the built-in features' too.
     ctx.engineData;
-    // @ts-expect-error nor the commands: running others on a person's behalf is the built-in features'.
-    ctx.commands;
+    // The commands, untyped by id: a lane command of its own composes others in a group (the command language's
+    // `script.run`); a run is still judged by its origin.
+    void ctx.commands.group;
     // @ts-expect-error nor `runs.finish`: work inside every lane run is the built-in features' (the style layers').
     ctx.runs.finish;
     // @ts-expect-error nor `runs.narrow`: an open's reading as its file is the built-in features' too.

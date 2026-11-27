@@ -101,11 +101,12 @@ section names its own models as they land.
   Lazy).
 - **Two contexts.** An extension's (`StructExtensionContext`): the models, `settings` (the composed features' settings
   params' values, by feature id), `report(issue)` (in the run in flight), and, amendments, `config`, the `storage` port
-  and its `persistKey`, `runs.scope` (plugin › Commands › Runner). A built-in's (`StructFeatureContext`) adds the
-  engine, `runs.guard`, `checkpoint.add` (plugin › History › Checkpoint), `engineData` (the bridge's write of each
-  update: what a derived model follows, plugin › Scene) and `settle.add` (a source of its own pending work `settle`
-  waits for). Why: the engine, the guards and the checkpoint are the plugin's insides; an extension reaches the engine
-  through its `engineHook` only (plugin › Extensions).
+  and its `persistKey`, `runs.scope` (plugin › Commands › Runner), `commands` (the manager untyped by id: `run`,
+  `group`, `registered`; slice 3, for a lane command that composes others, the command language's `script.run`). A
+  built-in's (`StructFeatureContext`) adds the engine, `runs.guard`, `checkpoint.add` (plugin › History › Checkpoint),
+  `engineData` (the bridge's write of each update: what a derived model follows, plugin › Scene) and `settle.add` (a
+  source of its own pending work `settle` waits for). Why: the engine, the guards and the checkpoint are the plugin's
+  insides; an extension reaches the engine through its `engineHook` only (plugin › Extensions).
 - **`Feature.with(options)`** (`featureWithOptions`): a built-in narrowed by its own options, checked against its PD
   params (`checkArgs`, as a run's args): an unknown key or a value of another kind throws
   `struct.compose.invalid-options` with `field` and `allowed` in `data`. Why: a typo in a host's composition fails where
