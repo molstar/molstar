@@ -40,6 +40,34 @@ const colors = (repr: string) =>
   );
 
 describe('a layer of the live selection', () => {
+  it('the status names what was styled: the selection’s count, else the structures', async () => {
+    const one = await load1cbs(p.engine);
+    await p.settle();
+    await p.run('selection.set', { target: { structures: [one.structure], select: { address: 'A:10' } } });
+    expect((await p.run('representation.color', { target: 'selection', color: 0x0000ff })).message).toBe(
+      'Colored 1 residue',
+    );
+    await p.run('selection.set', { target: { structures: [one.structure], select: { address: 'A:10-12' } } });
+    const r = await p.run('representation.add-layer', { target: 'selection', kind: 'transparency', value: 0.5 });
+    expect(r.message).toBe('Added a transparency layer to 3 residues');
+    await p.run('selection.set', {
+      target: { structures: [one.structure], select: { address: 'A:12.CA' } },
+      granularity: 'element',
+    });
+    expect((await p.run('representation.color', { target: 'selection', color: 0xff0000 })).message).toBe(
+      'Colored 1 atom',
+    );
+    // a target that is not the selection: its structures
+    expect(
+      (
+        await p.run('representation.color', {
+          target: { structures: [one.structure], select: { all: true } },
+          color: 0xff0000,
+        })
+      ).message,
+    ).toBe('Colored 1 structure');
+  });
+
   it('EC-274: scattered atoms past maxRanges color (their atoms as an expression), never bad-target', async () => {
     const one = await load1cbs(p.engine);
     await p.settle();

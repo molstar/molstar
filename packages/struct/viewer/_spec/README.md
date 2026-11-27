@@ -682,9 +682,11 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
     `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations":
     every registered type, read once from a representation's form by `scene.read-node`; none: All); Reset (v5's Reset
-    color, Reset material) the kind's `clear`. Below, the layers of the selection's structures (every current one with
-    nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec; `SelectionPanelModel.layerList`): each row's
-    value is its picture or control and edits in place: a pick in the swatch's picker or a change of an amount runs
+    color, Reset material) the kind's `clear`. An Apply shows at once: the status line says what was colored ("Colored 8
+    residues") with Undo, and the selection's mark turns to an outline (plugin › Selection › Marks) so the color reads
+    while the selection stays. Below, the layers of the selection's structures (every current one with nothing selected)
+    as `@molstar/ui`'s layer list (`layer-row` spec; `SelectionPanelModel.layerList`): each row's value is its picture
+    or control and edits in place: a pick in the swatch's picker or a change of an amount runs
     `representation.update-layer { ref, value }` (a drag one gesture, one step: `viewer.run`'s `gesture`, a text unique
     to the press that ends when another command runs, no `endGesture`; the command coalesces), the grip's drag or arrows
     `representation.move-layer { ref, to }` (the place among the structure's layers), Remove always shown

@@ -2912,7 +2912,9 @@ representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. 
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,
-  `clear-layers`: one step each.
+  `clear-layers`: one step each. Its message names what was styled: the live selection by its count ("Colored 1
+  residue", "Added a transparency layer to 3 residues", "Colored 1 atom"), another target by its structures ("Colored 1
+  structure"). Why: the status says what the person changed, not where it is kept.
 - Compiled into the engine's layer cells from bundles, one per representation and kind (tagged `struct:layer-cell`;
   another writer's cells are left alone), each target resolved on the structure's root; only what differs is written.
 - **Re-resolution** (`layerReresolution`, a reaction a behavior will own): at the end of every lane run (a commit or a
