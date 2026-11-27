@@ -7,8 +7,7 @@
  */
 
 // The real Struct* plugin in the Storybook, beside its headless twin: the default spec, fixtures read through the read
-// policy, a DOM canvas, a frame clock. The built views run on it; the fake plugin is gone but for the State tree
-// mock's, which goes with that mock.
+// policy, a DOM canvas, a frame clock. Every story runs on it (no fake plugin).
 
 import { Button } from '@molstar/ui/components/button/button';
 import { For } from '@molstar/ui/dom';

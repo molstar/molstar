@@ -62,6 +62,7 @@ import { selectionChrome } from './views/selection/selection-bar-view.js';
 import { framesChrome } from './views/trajectory/frames-bar.js';
 import { openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
 import { hostsPromptChrome } from './hosts-prompt.js';
+import { scenePickedCell } from './views/scene/scene-picked.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -257,6 +258,19 @@ export async function createStructViewer(
         }),
       ),
       ...panes.defs(),
+      // the pages (viewer › State tree): the full main area, opaque; off the rail, made only with their command
+      ...places.pages
+        .filter((p) => p.command === undefined || plugin.commands.get(p.command) !== undefined)
+        .map(
+          (p): ShellViewDef => ({
+            id: p.id,
+            title: p.label,
+            icon: p.icon,
+            home: 'page',
+            fill: true,
+            render: wrap(p.view, viewer),
+          }),
+        ),
       // the bands over the canvas: panes of the split stage above it, no header (viewer › Sequence)
       ...places.tops.map(
         (t): ShellViewDef => ({
@@ -331,7 +345,24 @@ export async function createStructViewer(
       viewerExtension({
         shell,
         resolve: (name) => partIdsOf(name, ids()),
-        open: (id, section) => (panes.isPane(id) ? panes.show(id) : shell.show(id, section ? { section } : {})),
+        open: (id, section, context) =>
+          panes.isPane(id)
+            ? panes.show(id)
+            : shell.show(id, { ...(section ? { section } : {}), ...(context ? { subject: context } : {}) }),
+        scenePicked: () => scenePickedCell(viewer),
+        async resolveNode(what) {
+          // the state commands' one rule (plugin › Tools › State tree): a ref, or a selector that matches one node
+          const r = await run('state.get', { ref: what });
+          if (!r.ok)
+            throw codedError(
+              r.detail?.code ?? 'struct.state.not-found',
+              r.message,
+              undefined,
+              undefined,
+              r.detail?.data,
+            );
+          return (r.value as { ref: string }).ref;
+        },
         close: (id) => (panes.isPane(id) ? panes.close(id) : shell.close(id)),
         isPane: (id) => panes.isPane(id),
         popOut: (id) => keeper.popOut(id),

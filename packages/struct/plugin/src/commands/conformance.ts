@@ -39,6 +39,13 @@ function documentOf(plugin: StructPluginInternals): string {
   // the document only: transient cells are a drawing (plugin › Engine › Transient cells)
   const state = plugin.host.engine.state.data;
   const tree = StateTree.toJSON(transientCells(state)?.withoutTransient(state.tree) ?? state.tree);
+  // a fold (`cell:collapsed`) is the state tree page's view, saved with the session but never a step (plugin › Tools ›
+  // State tree): the runner's revision does not see a flag write either
+  for (const t of tree.transforms) {
+    if (!t.state?.isCollapsed) continue;
+    delete t.state.isCollapsed;
+    if (!Object.keys(t.state).length) delete t.state;
+  }
   const levels = plugin.runner.levels.list.map((l) => [l.id, l.checkpoint()]);
   return JSON.stringify([tree, levels]);
 }

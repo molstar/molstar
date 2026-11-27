@@ -116,7 +116,7 @@ sentence in the menu; *own form* means the viewer draws a form for it (Custom pa
 | `volume` | `add-representation`, `set-representation`, `set-isovalue`, `set-visibility`, `remove`, `set-streaming`, `color-from`, `transform`, `list` (read); shapes below | commit | F-VOL-1…7 |
 | `particles` | a list loads through `data.load-*` (its source form as the load's `params`); `add-representation` (`{ list, type }`: the list's "…" Add representation), `set-representation` (`{ ref, type?, params? }`: the type, the color and size themes, any param; a type change keeps what carries over), `set-targets` (`{ ref, targets }`: each target, by id or name, given a file, a PDB id or a URL, or `null` for the format's own), `set-source` (`{ ref, params }`: the format's read params; the list is read again, its representations kept), `set-frame`, `play`, `stop`, `set-options` (`{ ref, mode?, secondsPerPass? }`, as `trajectory.set-options`), `set-unit-cell` (`{ ref, visible?, color?, opacity? }`), `set-tiles` (`{ ref, follow?, budget?, maxParticles?, occlusion? }`), `stream-tiles` (`{ view? }`: each following list's tiles in the view's camera within the budget; transient, unrecorded: `particles.behavior.tiles-follow-camera` runs it), `focus` (`{ ref, particle? }`: the camera on the list or one particle), `transform`, `reset-transform`, `set-visibility`, `remove`, `list` (read) | commit (representations, targets, source, cell, tiles, transform, visibility) / view (frame, playback, options, focus) | F-PART-1…13 |
 | `shape` | `set-visibility`, `update`, `remove` | commit | F-SHAPE-1 |
-| `state` | `get` (read), `update` (`{ ref, path?, params, force? }`: the state tree page's Update is one step; `force: true` retries a failed cell, not a step; an Update of a failed cell is refused and the cell keeps its values), `apply`, `run-action`, `remove`, `set-visibility` (the raw state tree, by node selector) | commit | F-TREE-1, 2 |
+| `state` | `get` (read), `update` (`{ ref, path?, params, force? }`: the state tree page's Update is one step; `force: true` retries a failed cell, not a step; an Update of a failed cell is refused and the cell keeps its values), `apply`, `run-action`, `remove`, `set-visibility` (the raw state tree, by node selector); the page's reads `applicable`, `read-params` and its fold `set-collapsed` (view, no step) | commit | F-TREE-1, 2 |
 | `clipping` | `add`, `update`, `remove`, `clear`, `list` (read), `keep-whole`, `release`, `show-cut` | commit | F-CLIP-1…6 |
 | `move` | `start`, `end` (the handles; the transform itself is `structure.transform`, `volume.transform`) | view | F-MOVE-1 |
 | `animation` | `play`, `stop`, `set` | view | F-ANIM-1 |
@@ -442,6 +442,9 @@ interface StructCommandTable {
   'state.run-action': Cmd<{ ref: Ref; action: string; params?: object }>;
   'state.remove': Cmd<{ ref: Ref }>;
   'state.set-visibility': Cmd<{ selector: string; visible: boolean }>;
+  'state.set-collapsed': Cmd<{ ref: Ref; collapsed: boolean }>;
+  'state.applicable': Cmd<{ parent: Ref }, { actions: readonly Applicable[]; transformers: readonly Applicable[] }>;
+  'state.read-params': Cmd<{ ref: Ref; transformer?: string; action?: string }, { definition: object; values: object }>;
 
   // clipping
   'clipping.add': Cmd<{ target?: TargetInput; params?: object }, { ref: Ref }>;

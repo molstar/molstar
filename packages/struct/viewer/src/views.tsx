@@ -28,6 +28,7 @@ import { SceneView } from './views/scene/scene-view.js';
 import { SelectionTabView } from './views/selection/selection-tab.js';
 import { SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
 import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
+import { StateTreeView } from './views/state-tree/state-tree-view.js';
 import { StoryCardId, StoryCardView, storyHeading } from './views/story/story-card-view.js';
 import type { StructViewer } from './viewer.js';
 
@@ -138,6 +139,15 @@ export function DefaultParts(): PlaceContribution[] {
       // a fill view: its search stays over the scroll (viewer › Help)
       fill: true,
       view: HelpView,
+    },
+    // the state tree (viewer › State tree): a page, off the rail, opened by `view.state-tree`; with the state commands
+    {
+      place: 'page',
+      id: 'core.page.state-tree',
+      label: 'State tree',
+      icon: 'list-tree',
+      command: 'state.get',
+      view: StateTreeView,
     },
     // cards, in the panel's place
     {

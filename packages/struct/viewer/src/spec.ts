@@ -81,6 +81,17 @@ export interface StagePanePart extends PartBase {
 }
 
 /**
+ * A page (the state tree, F-TREE-1): the full main area, opaque, over the stage; off the rail, opened by its command.
+ * Not made when the plugin lacks `command`.
+ */
+export interface PagePart extends PartBase {
+  readonly place: 'page';
+  readonly view: ViewRenderer<StructViewContext>;
+  /** The command the page needs: absent from the plugin, the page is not made. */
+  readonly command?: string;
+}
+
+/**
  * A band over the canvas (the sequences, F-SEQ-1): a pane of the split stage above it, resizable by its edge, never
  * over the structure; no header. Shown while `shown` holds.
  */
@@ -184,6 +195,7 @@ export type PlaceContribution =
   | RailTabPart
   | CardPart
   | StagePanePart
+  | PagePart
   | StageTopPart
   | ToolbarPart
   | RailItemPart
@@ -254,6 +266,8 @@ export interface StructViewerSpec {
   readonly busy?: { readonly showAfterMs?: number };
   /** The canvas overlays (viewer › Places, Canvas overlay): how many a corner shows before its "N more" (2). */
   readonly overlay?: { readonly maxPerCorner?: number };
+  /** The state tree page (viewer › State tree): below this width of the page (px, 560) the cell's column is a sheet. */
+  readonly stateTree?: { readonly splitBelowPx?: number };
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
     readonly open?: 'panel' | 'floating';
@@ -273,6 +287,9 @@ export function hoverPlacement(place: HoverLabelPlace | undefined): HoverPlaceme
 export const DefaultStagePaneBox = { width: 420, height: 480, inset: 12 } as const;
 
 export const DefaultViewerLayout = { compactBelowPx: 720, cornerRowBelowPx: 560 } as const;
+
+/** The state tree page's split by default: the tree beside the cell's column from 560 px of the page. */
+export const DefaultStateTreeSpec = { splitBelowPx: 560 } as const;
 
 /** The default viewer (viewer › Composition): every built-in part, the rail, cards and pill in their order. */
 export function DefaultStructViewerSpec(): StructViewerSpec {
@@ -305,5 +322,6 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     hoverLabel: 'bottom-right',
     overlay: { maxPerCorner: 2 },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
+    stateTree: { ...DefaultStateTreeSpec },
   };
 }

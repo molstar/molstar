@@ -33,7 +33,7 @@ import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
 import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
-import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
+import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
@@ -707,6 +707,7 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     rows: (node) => menuRows(ctx.viewer, ctx.viewer.places.rows, 'node-menu', { node }),
   });
   const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run }, tree.picked, (id) => tree.node(id));
+  shareScenePicked(ctx.viewer, tree.picked); // the state tree opens at its cell (viewer › State tree)
   onCleanup(() => {
     tree.dispose();
     inspector.dispose();

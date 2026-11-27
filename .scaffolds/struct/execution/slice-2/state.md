@@ -10,13 +10,14 @@ Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are mer
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
+- PLACES (strong, a257e36f2fbe7ff89): `briefs/places.md`.
 - STATE-TREE (strong, a50a1a2c41cd5faa9): `briefs/state-tree.md`.
 
 ## Next
 
 Order (the author, 2026-11-27: "finish initial versions of these [VOLUME, PARTICLES, STATE-TREE, PLACES] and then
 start fixing"):
-1. PLACES (`briefs/places.md`), at the next free slot.
+1. STATE-TREE's and PLACES' reviews, looks and merges.
 2. The fix stage, in an order set by the orchestrator's walk of the core tasks in `apps/struct-viewer`: SELECT-3,
    CLIPPING-2, SEQ-BAND-2, TOOLBAR, LOOKS-3, HIST-LOG-2, FORMS-2, LEGENDS, and `fixes.md`'s Open.
 3. After the fix stage, the layout check leaves the merge checks and runs by hand at gates (loop.md › Checks).
