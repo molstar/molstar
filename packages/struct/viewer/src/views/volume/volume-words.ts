@@ -7,6 +7,7 @@
 // The volume rows' words and keys (viewer › Volume › Rows), what Scene names before the rows' module loads: a
 // Density row's picked key, a volume representation type's words and icon.
 
+import { Color } from '@molstar/core/util/color';
 import type { Ref } from '@molstar/struct-plugin';
 
 /** The picked key of a structure's Density row (it has a node only while streaming is on). */
@@ -31,4 +32,4 @@ export const VolumeTypeIcons: Readonly<Record<string, string>> = {
 };
 
 /** A color (`0xRRGGBB`) as CSS: the rows' marks, the inspectors' tiles and swatches. */
-export const hexOf = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+export const hexOf = (c: number) => Color.toHexStyle(Color(c & 0xffffff));

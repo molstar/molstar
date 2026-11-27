@@ -7,16 +7,21 @@
 // A preset's hover preview (plugin › Presets › Menu): a pure preset's result built (a dry run, no engine edit) and
 // shown as a transient overlay on the canvas, the components the mode replaces hidden meanwhile; taken away on leave,
 // never a commit. The model says what is previewed (headless, a test reads it); the overlay is drawn only with a canvas
-// (its port: the engine's, a test's stand-in). Past `config.preview.maxAtoms` a structure has no preview; the dry run and
-// the draw together within `config.presets.previewBudgetMs` (the clock port's time), else skipped with the reason, never
-// drawn late. The mode is the Preset group's shared argument: a change redraws the preview shown.
+// (its port: the engine's, a test's stand-in). Each part is built as applying builds it: a child of the structure (its
+// root's properties, its quality), its properties attached. Past `config.preview.maxAtoms` a structure has no preview;
+// the dry run and the draw together within `config.presets.previewBudgetMs` (the clock port's time, a type's first build
+// not counted), else skipped with the reason, never drawn late; coarse only past `config.presets.previewCoarseAtoms`.
+// The mode is the Preset group's shared argument: a change redraws the preview shown.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { VisualQuality } from '@molstar/graphics/geo/geometry/base';
 import type { Representation } from '@molstar/graphics/repr/representation';
+import { getStructureQuality } from '@molstar/graphics/repr/util';
 import { Theme } from '@molstar/graphics/theme/theme';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeatureContext } from '../../spec.js';
@@ -54,8 +59,42 @@ export interface PresetPreview {
   readonly ms: number;
   /** Why it is not drawn (over the budget even coarse, over the size bound): the row says so. */
   readonly skipped?: string;
-  /** Drawn coarse (the lowest quality): the full one was over the budget before. */
+  /** Drawn coarse (`coarseQuality`): the applied one was over the budget before, past the size gate. */
   readonly coarse?: boolean;
+}
+
+/**
+ * A coarse preview's quality for the quality a representation applies: a few steps down, never so low that a type loses
+ * its look (the lowest is a cartoon's flat trace); none where the applied one is that low already.
+ */
+const Coarser: Partial<Record<VisualQuality, VisualQuality>> = {
+  highest: 'low',
+  higher: 'low',
+  high: 'low',
+  medium: 'low',
+  low: 'lower',
+};
+
+/** The quality a representation of `part` applies (`auto`: by its root's size, as the engine resolves it). */
+export function appliedQuality(part: Structure, typeParams: { quality?: VisualQuality } | undefined): VisualQuality {
+  const q = typeParams?.quality ?? 'auto';
+  return q === 'auto' ? getStructureQuality(part.root) : q;
+}
+
+/** A coarse preview's quality for a representation of `part`, or none (it applies one as low already). */
+export function coarseQuality(
+  part: Structure,
+  typeParams: { quality?: VisualQuality } | undefined,
+): VisualQuality | undefined {
+  return Coarser[appliedQuality(part, typeParams)];
+}
+
+/**
+ * A component's part as applying makes it: a child of the structure (`root` its root), so its root's properties (a
+ * cartoon's secondary structure) and its `auto` quality are the applied one's, not those of a structure of its own.
+ */
+export function partOf(loci: StructureElement.Loci, structure: Structure): Structure {
+  return Structure.create(StructureElement.Loci.toStructure(loci).units, { parent: structure.root });
 }
 
 /** What the overlay draws on: the engine's canvas, or a test's stand-in. */
@@ -92,6 +131,8 @@ export class PresetPreviewModel {
   readonly #slow = new Map<string, string>();
   /** Previews over the budget at full quality, by the same key: drawn coarse at once next time. */
   readonly #coarse = new Set<string>();
+  /** The representation types built once: a type's first build (its code, caches, pipelines) is not on the budget. */
+  readonly #warm = new Set<string>();
   ports: PreviewPorts;
 
   constructor(
@@ -104,16 +145,44 @@ export class PresetPreviewModel {
       make: async (type, part, params, canvas) => {
         const scope = engine.representation.structure;
         const provider = scope.registry.get(type);
-        const repr = provider.factory({ graphics: canvas.graphics as never, ...scope.themes }, provider.getParams);
+        const typeParams = (params as { type: { params: object } }).type.params;
+        // what it draws, as the state's representation transform takes it (`getData`: a type's own data of the part)
+        const drawn = provider.getData?.(part, typeParams as never) ?? part;
+        // its properties as applying attaches them (the transform): a cartoon's secondary structure, the theme's; on
+        // the root, computed once for the structure
+        const props = {
+          runtime: SyncRuntimeContext,
+          assetManager: engine.managers.asset,
+          errorContext: engine.errorContext,
+        };
+        const data = { structure: drawn };
+        // what was attached is released with it, or at once when the build fails part way
+        const release: (() => void)[] = [];
+        const releaseAll = () => {
+          for (const r of release.splice(0).reverse()) r();
+        };
+        let repr: Representation.Any | undefined;
         try {
-          repr.setTheme(Theme.create(scope.themes, { structure: part }, params as never));
-          await repr.createOrUpdate((params as { type: { params: object } }).type.params, part).run();
+          release.push(() => provider.ensureCustomProperties?.detach(drawn));
+          await provider.ensureCustomProperties?.attach(props, drawn);
+          release.push(() => Theme.releaseDependencies(scope.themes, data, params as never));
+          await Theme.ensureDependencies(props, scope.themes, data, params as never);
+          const made = provider.factory({ graphics: canvas.graphics as never, ...scope.themes }, provider.getParams);
+          repr = made;
+          const destroy = made.destroy.bind(made);
+          made.destroy = () => {
+            destroy();
+            releaseAll();
+          };
+          made.setTheme(Theme.create(scope.themes, data, params as never));
+          await made.createOrUpdate(typeParams, drawn).run();
+          return made;
         } catch (e) {
-          // what it made goes with it
-          repr.destroy();
+          // what it made goes with it, and what it attached
+          if (repr) repr.destroy();
+          else releaseAll();
           throw e;
         }
-        return repr;
       },
       now: () => ctx.clock.now(),
     };
@@ -196,7 +265,8 @@ export class PresetPreviewModel {
     }
     const ms = this.ports.now() - t0;
     // the dry run alone over the budget: a coarse drawing would not help
-    if (!skipped && ms > budget) skipped = this.#tooSlow(args.preset, structures, budget, 'its dry run ');
+    if (!skipped && ms > budget)
+      skipped = this.#tooSlow(args.preset, structures, `No preview: its dry run over ${budget} ms`);
     this.#args = { ...args, mode };
     const token = ++this.#token;
     this.#shown.set({
@@ -219,10 +289,17 @@ export class PresetPreviewModel {
     return true;
   }
 
-  #tooSlow(preset: string, structures: readonly Ref[], budget: number, what = ''): string {
-    const reason = what ? `No preview: ${what}over ${budget} ms` : `No preview: over ${budget} ms, even coarse`;
+  /** Skipped with `reason` now and at once next time (by preset, structure and version). */
+  #tooSlow(preset: string, structures: readonly Ref[], reason: string): string {
     for (const s of structures) this.#slow.set(this.#key(preset, s), reason);
     return reason;
+  }
+
+  /** Past the size gate (`config.presets.previewCoarseAtoms`, the structures' atoms together): a preview may be coarse. */
+  #gated(structures: readonly Ref[]): boolean {
+    let atoms = 0;
+    for (const s of structures) atoms += this.ctx.models.scene.structureData(s)?.elementCount ?? 0;
+    return atoms > this.ctx.config.presets.previewCoarseAtoms;
   }
 
   /** No preview: the overlay taken away, what it hid shown again. */
@@ -271,41 +348,55 @@ export class PresetPreviewModel {
     this.#undraw = undraw;
     const budget = this.ctx.config.presets.previewBudgetMs;
     const scope = engine.representation.structure;
+    // a type's first build is not on the budget (its code, caches and pipelines, once): a small structure's preview is
+    // never coarse because it came first
+    let warming = 0;
     // built first, added only when all is built within the budget: never drawn late, never half
     for (const { structure, nodes } of results) {
       const data = this.ctx.models.scene.structureData(structure);
       if (!data) continue;
       for (const n of nodes) {
         const loci = lociOf(compileTarget(engine, readTarget(String(n.params?.query ?? '')).select), data);
-        const part: Structure = StructureElement.Loci.toStructure(loci);
+        const part = partOf(loci, data);
         for (const r of n.children ?? []) {
-          const p = (r.params ?? {}) as { type?: string; color?: string; typeParams?: object };
+          const p = (r.params ?? {}) as { type?: string; color?: string; typeParams?: { quality?: VisualQuality } };
           if (!p.type || !scope.registry.has(p.type)) continue;
           const color = p.color && scope.themes.colorThemeRegistry.has(p.color) ? p.color : undefined;
-          // coarse: the lowest quality (a surface's resolution, a cartoon's segments), the rest as the preset makes it
-          const typeParams = coarse ? { ...p.typeParams, quality: 'lowest' } : p.typeParams;
+          // coarse: a few quality steps down (a surface's resolution, a cartoon's segments), the type's look kept
+          const quality = coarse ? coarseQuality(part, p.typeParams) : undefined;
+          const typeParams = quality ? { ...p.typeParams, quality } : p.typeParams;
           const params = createStructureRepresentationParams(engine, part, {
             type: p.type as never,
             typeParams: typeParams as never,
             ...(color ? { color: color as never } : {}),
           });
+          const t1 = this.ports.now();
           const repr = await this.ports.make(p.type, part, params, canvas);
+          if (!this.#warm.has(p.type)) {
+            this.#warm.add(p.type);
+            warming += this.ports.now() - t1;
+          }
           if (this.#token !== token) {
             // taken away meanwhile: what came after is not kept either
             repr.destroy();
             return;
           }
           building.push(repr);
-          if (this.ports.now() - t0 > budget) {
+          if (this.ports.now() - t0 - warming > budget) {
             undraw();
             const shown = this.#shown.value;
-            if (!coarse) {
-              // over the budget at full quality: once more coarse, on a budget of its own; next time coarse at once
+            if (!coarse && this.#gated(structures)) {
+              // over the budget at the applied quality, past the size gate: once more coarse, on a budget of its own;
+              // next time coarse at once
               for (const s of structures) this.#coarse.add(this.#key(preset, s));
               if (shown) this.#shown.set({ ...shown, coarse: true });
               return this.#draw(token, canvas, results, hides, this.ports.now(), preset, structures, true);
             }
-            const skipped = this.#tooSlow(preset, structures, budget);
+            const skipped = this.#tooSlow(
+              preset,
+              structures,
+              coarse ? `No preview: over ${budget} ms, even coarse` : `No preview: over ${budget} ms`,
+            );
             if (shown) {
               const { coarse: _, ...rest } = shown;
               this.#shown.set({ ...rest, ms: this.ports.now() - t0, skipped });

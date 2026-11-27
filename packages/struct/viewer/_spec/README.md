@@ -455,20 +455,20 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   closes on the old one (EC-37).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
-  apply to the structure, `themes.appliesNow`, painted from `themes.preview`; Uniform a dot on its own color,
-  `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its picker, ui's
-  `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color <current>"; opacity
-  (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A theme runs
-  `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
-  `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
-  carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
-  is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
-  switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
-  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its
-  message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme
-  help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks ›
-  Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
-  theme's params are.
+  apply to the structure, `themes.appliesNow`, each painted with what it applies to what the node draws, Looks ›
+  Swatches; Uniform a dot on its own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default;
+  picked, a press opens its picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one
+  gesture) under "Color <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made
+  again for a new type. A theme runs `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷
+  100), size at `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's
+  defaults and what carries over: the params both types have with one default (opacity, quality, …; EC-249); a param
+  whose default differs is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new
+  type's default, so a switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed
+  on purpose carries as a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own,
+  a spacefill's 2). Its message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands
+  › Results). No theme help here: a theme's description, its legend and its canvas toggle are under the full form's
+  Color theme (Looks › Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits;
+  it belongs where a theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
@@ -565,6 +565,8 @@ code: `@molstar/struct-plugin/testing-picks`).
   this list": EC-375, `particles.add-representation`), Focus (`particles.focus`; Enter or a double-click too: a list
   addresses no atoms), Move… (the move tool), Remove (`particles.remove`). Renaming a list is not built: the engine's
   list cell has no label param to write (an open item).
+- **A list's name** is its node's, less a format's "(frame N)" (Simularium names each frame's list so) while it has
+  frames: its frame row under it says which frame shows (`listLabel`).
 - **Under it**, in order: the frame row while it has frames (a `frames` group row keyed `<list>/frames`: the frames'
   `TimelineRow` in its text column, its frames called "Frame"; a pick picks the list, whose inspector holds the
   playback), each representation named by its type (its icon, its color theme in words as its facts, its uniform color
@@ -585,17 +587,19 @@ code: `@molstar/struct-plugin/testing-picks`).
 
 - **A list's inspector** (`ParticleListInspector`, the chunk `particle-inspector.ts` and `particle-view.tsx`, loaded at
   the first open) under Scene's header (its name, "Particles", the eye): its facts as plain rows (Particles, Format in
-  words, Orientations yes or none, Entities, Compartments, Fibers, each attribute's range, Cell when it has one;
-  F-PART-8); **Targets**, the quick section: each target a row (its name, its source muted: "from the file", "4V4Q ·
-  PDB", the file's name, the URL; a spinner while it loads, the warning mark when it failed with why in its tooltip;
-  "Back to the file's" on a target given a source), picked by a click, the first eight and Show all (EC-35); under them
-  the picked target's field (a PDB id, four characters a digit first, or a URL: Set or Enter; Open file…), each one
-  `particles.set-targets`, one step; a list of one target shows that row and the field; a list read by tiles says "Set
-  by the pack" (EC-374). Then its frames' row (a list with frames) and the forms on one pair of columns: **Source** (the
-  format's read params, `particles.read-list`'s definition: a change runs `particles.set-source` with that param, the
-  list read again, one step), **Tiles** (a list read by tiles: Follow the camera, Particles per step, Draw at most,
-  Occlusion: `particles.set-tiles`), **Playback** (a list with frames: Mode, Seconds per pass: `particles.set-options`,
-  viewing). The forms are read again when the list is read again or its targets move (an undo), not at each frame.
+  words, Orientations, Entities, Compartments, Fibers, each only when it has some (a "none" row said what it lacks, not
+  what it holds), each attribute's range, Cell when it has one; F-PART-8); **Targets**, the quick section: each target a
+  row (its name, its source muted: "from the file", "4V4Q · PDB", the file's name, the URL; a spinner while it loads;
+  failed, the warning mark and its line why, "Not read from 4V4Q · PDB" (`targetLineText`; the engine reads no reason
+  from a source it skips), the issue in its tooltip; "Back to the file's" on a target given a source), picked by a
+  click, the first eight and Show all (EC-35); under them the picked target's field (a PDB id, four characters a digit
+  first, or a URL: Set or Enter; Open file…), each one `particles.set-targets`, one step; a list of one target shows
+  that row and the field; a list read by tiles says "Set by the pack" (EC-374). Then its frames' row (a list with
+  frames) and the forms on one pair of columns: **Source** (the format's read params, `particles.read-list`'s
+  definition: a change runs `particles.set-source` with that param, the list read again, one step), **Tiles** (a list
+  read by tiles: Follow the camera, Particles per step, Draw at most, Occlusion: `particles.set-tiles`), **Playback** (a
+  list with frames: Mode, Seconds per pass: `particles.set-options`, viewing). The forms are read again when the list is
+  read again or its targets move (an undo), not at each frame.
 - **A representation's inspector** is Scene's `NodeInspector` (the update command `particles.set-representation` by
   path): the title its list's name (a representation has none of its own), its kind "Particle representation"; the type
   strip the types its list can have (`particleTypes`: Orientation only with orientations; Fibers, Target and a type the
@@ -841,11 +845,19 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   removed, cleared through the four layer commands).
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
-  last; each tile painted from `themes.preview` (16 colors of its strip as a gradient; a placeholder until painted, or
-  for a theme that needs data), one preview at a time; the picked theme's help under the tiles. Element symbol is a tile
+  last; each tile painted with what it applies (Swatches, below; a placeholder until painted, or for a theme with
+  neither data nor a table), one preview at a time; the picked theme's help under the tiles. Element symbol is a tile
   per carbon color (v5's `carbonColor`: by chain, its default; by entity, uniform, by element), each painted with its
   params and run as `params` (the picked tile read back from them, `tileKey`). The theme's own params stay in the
   Options fold (v5's every param).
+- **Swatches** (`swatch.ts`, `themeSwatch`: the Color by tiles and the inspector's): a theme's swatch paints what it
+  applies to what is drawn, from the legends' source (`ThemeInfo.legend` with `drawn`: the node's data, cut to it): a
+  table's entries as bands (ui's `SwatchOption.bands`), at most 16 (Element symbol: the drawn elements, a single Zn too;
+  a node that draws a ligand, the ligand's), a gradient's ramp a gradient; element symbol's carbon band is its carbon
+  theme's own swatch (by chain: the drawn chains'), as the theme colors carbons by it. Only a theme with no legend
+  paints from its strip (`themes.preview`: a strided sample misses a rare element). Legends cached per plugin by the
+  structure's and the drawn nodes' versions, the theme, its params and the palette (256, least recent dropped). Why
+  bands: a gradient between categories reads as a scale (C, N, O, S read as a rainbow).
 - **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen, the chosen theme's description,
   then its legend over what is drawn (the plugin's one source, `ThemeInfo.legend`, plugin › Themes › Legends), then
   "Show on canvas" or "Hide on canvas". In Color by's form, under the tiles: ui's Legend over the structure, folding to
@@ -977,27 +989,31 @@ Node.
   status message, no task, no busy overlay; raw RGBA at 320 px on its long side, again 300 ms after the request, the
   look, the camera or the plan changed, only while Export › Image is shown: `watch`, its subscriptions to the look, the
   camera and the plan made then and dropped when the tab is hidden (the view's scope inactive, `onActive`) or the
-  section folds; shown again, one render; hidden, no render, run or message: why, a hidden preview would render on every
-  scene change): a change marks a settled preview `stale`, a render that saw one ends `stale` and renders once more
-  after it (a pending flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least
-  `config.export.crop.minPx` a side; a drag outside it draws one, inside moves it, on a handle (each edge and corner:
-  `dragCrop`) resizes it with the opposite edges kept; a drag of Auto-crop's box makes it a drawn one, Auto off: one
-  state for the crop; arrows move it a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete clears; a
-  press takes no selection (its default prevented, the preview `user-select: none`): the page's selection over the
-  picture was a "selected" tint; v5's Crop fits the settled preview's content box with a tenth around it once, then it
-  is a box like a drawn one); Auto-crop is `crop: 'auto'`, on for a new export (why: an image without the empty frame
-  around it), and Reset crop (shown while the crop is not Auto) returns to it, not to the whole frame (Auto-crop off): a
-  reset goes back to where an export starts; its box shown only once the preview settled (the content box of its
-  picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then
-  the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum,
-  128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where
-  shown (back and forth keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and quality,
-  v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra
-  iterations and Iteration time, sent as `illumination` with the look's illumination on); the footer (ui's
-  `ActionFooter`: the output line as its info, Copy as its second action, Download greyed with `export.image`'s refusal
-  or its dry run's). Copy makes the clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write
-  only there); without a clipboard for images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192)
-  until Done. What an action did goes to the status line.
+  section folds; shown again, one render, at once (not after the 300 ms: the section opening resizes the stage, and each
+  step of it restarted the wait, so the first picture came seconds late; what changes meanwhile renders once after it);
+  hidden, no render, run or message: why, a hidden preview would render on every scene change): a change marks a settled
+  preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change
+  mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a
+  drag outside it draws one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the
+  opposite edges kept; a drag of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it
+  a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its
+  default prevented, the preview `user-select: none`): the page's selection over the picture was a "selected" tint; v5's
+  Crop fits the settled preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop
+  is `crop: 'auto'` (the content box with `config.export.crop.autoMargin` around it, inside the frame: the box shown on
+  the preview is the render's), on for a new export (why: an image without the empty frame around it); Auto-crop and
+  Crop say which crop is on, pressed and marked (the primary variant: over a picture a pressed shade alone read as off):
+  Auto-crop while on, Crop while a drawn box is; and Reset crop (shown while the crop is not Auto) returns to it, not to
+  the whole frame (Auto-crop off): a reset goes back to where an export starts; its box shown only once the preview
+  settled (the content box of its picture, EC-195), and Download with it waits for the settle up to
+  `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
+  (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
+  converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
+  (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,
+  Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
+  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
+  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
+  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
+  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).

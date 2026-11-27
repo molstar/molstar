@@ -42,6 +42,11 @@ export interface LookConfig {
     readonly preview: boolean;
     /** A preview's dry run and draw together; past it the preview is skipped with its reason, never drawn late. */
     readonly previewBudgetMs: number;
+    /**
+     * Atoms (the previewed structures' together) past which a preview over the budget is drawn once more coarse; under
+     * it a preview is drawn at the quality applied or skipped, never coarse.
+     */
+    readonly previewCoarseAtoms: number;
     /** An app's data presets (saved presets it ships). */
     readonly saved: readonly SavedPresetData[];
     /** Ids left out of the catalog. */
@@ -99,6 +104,7 @@ export function DefaultLookConfig(): LookConfig {
       applyMode: 'keep-mine',
       preview: true,
       previewBudgetMs: 200,
+      previewCoarseAtoms: 20_000,
       saved: [],
       omit: [],
     },

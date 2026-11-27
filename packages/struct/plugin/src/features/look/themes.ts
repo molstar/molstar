@@ -53,6 +53,7 @@ export interface ThemeInfo {
   /** Drawn by the one form; provider key `color-theme:<name>`. */
   params(target: ThemeTarget): PD.Params;
   applies(target: ThemeTarget): boolean;
+  /** Its legend over what is drawn; without `values`, the theme as color-by applies it (the scene's palette). */
   legend(target: ThemeTarget, values?: object): Legend | undefined;
   /** What the theme colors by, in its own words (v5's theme help: the description over the legend). */
   description(target: ThemeTarget, values?: object): string | undefined;
@@ -259,7 +260,9 @@ export class StructThemesModel {
       legend: (t, values) => {
         const d = data(t);
         if (!d.structure) return undefined;
-        const theme = this.registry.create(name, d, values ?? {}) as ColorTheme<PD.Params>;
+        // no values: the theme as color-by applies it, with the scene's palette (a swatch paints what it applies)
+        const props = values ?? withPalette(provider.getParams(d), {}, this.palette.value);
+        const theme = this.registry.create(name, d, props) as ColorTheme<PD.Params>;
         const legend = legendOf(theme);
         const cut = this.#cut;
         if (!legend || !cut) return legend;

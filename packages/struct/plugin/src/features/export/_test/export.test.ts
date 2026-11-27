@@ -13,7 +13,7 @@ import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { engineLook } from '../../canvas/look.js';
 import type { ExportPlan } from '../index.js';
 import { encodePng } from '../png.js';
-import { contentBox, cropRegion } from '../render.js';
+import { contentBox, cropRegion, withMargin } from '../render.js';
 import type { ImageRequest } from '../plan.js';
 import { fakeImagePass, pixelAt, withImagePass } from './fake-pass.js';
 
@@ -218,9 +218,32 @@ describe('one image path: export.image and StructView.image', () => {
     expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 50, y: 50, width: 100, height: 50 });
     expect(box.length).toBe(100 * 50 * 4);
     const auto = (await view.image({ size: { width: 200, height: 100 }, crop: 'auto', format: 'rgba' })) as Uint8Array;
-    // the disc of radius 25 about (100, 50)
-    expect(auto.length).toBe(49 * 49 * 4);
-    expect([...auto.subarray(24 * 49 * 4 + 24 * 4, 24 * 49 * 4 + 24 * 4 + 4)]).toEqual([...pixelAt(100, 50)]);
+    // the disc of radius 25 about (100, 50), 49 px across, and Auto-crop's margin (`config.export.crop.autoMargin`, 5%
+    // of the box a side): 55 px, the disc's middle at (27, 27)
+    expect(p.plugin.config.export.crop.autoMargin).toBe(0.05);
+    expect(auto.length).toBe(55 * 55 * 4);
+    expect([...auto.subarray(27 * 55 * 4 + 27 * 4, 27 * 55 * 4 + 27 * 4 + 4)]).toEqual([...pixelAt(100, 50)]);
+  });
+
+  it("Auto-crop's margin is kept inside the frame: a box at the edge grows inward only", () => {
+    expect(withMargin({ x: 10, y: 10, width: 100, height: 50 }, 200, 100, 0.05)).toEqual({
+      x: 5,
+      y: 7,
+      width: 110,
+      height: 56,
+    });
+    expect(withMargin({ x: 0, y: 0, width: 200, height: 100 }, 200, 100, 0.05)).toEqual({
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+    expect(withMargin({ x: 190, y: 0, width: 10, height: 10 }, 200, 100, 0)).toEqual({
+      x: 190,
+      y: 0,
+      width: 10,
+      height: 10,
+    });
   });
 
   it('a tiled render reports each tile ("Rendering 4 of 9 tiles") and warns once of what it turned off', async () => {

@@ -26,7 +26,7 @@ import {
   ParticleCellInspector,
   type ParticleInspectorHost,
   ParticleListInspector,
-  targetSourceText,
+  targetLineText,
 } from './particle-inspector.js';
 
 /** A press in the forms is one gesture until its release (a slider's drag: one undo step). */
@@ -92,7 +92,7 @@ function Targets(props: { i: ParticleListInspector }) {
     <ViewRow
       icon={targetIcon(t)}
       label={t.name}
-      description={t.state === 'failed' ? `${targetSourceText(t)} · failed` : targetSourceText(t)}
+      description={targetLineText(t)}
       role="option"
       tabIndex={0}
       aria-selected={derive(i.picked, (p) => String(p?.id === t.id))}

@@ -85,8 +85,11 @@ describe('a particle list in Scene', () => {
     await settle();
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     // the source not read: its line says so, the list's row carries the mark with why (EC-373)
-    await until(() => inspector().textContent?.includes('failed'));
+    await until(() => inspector().textContent?.includes('Not read from'));
     const failed = inspector().querySelector<HTMLElement>('[data-target="0"]')!;
+    // its line says why (its source not read), not "failed"
+    expect(failed.textContent).toContain('Not read from fixture:gone.cif');
+    expect(failed.textContent).not.toContain('failed');
     expect(failed.dataset.tip).toMatch(/not read from fixture:/);
     const mark = rows()
       .find((x) => x.textContent?.startsWith(label))!

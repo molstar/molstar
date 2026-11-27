@@ -40,11 +40,10 @@ import {
   type SelectionSectionId,
   ShowTypes,
 } from './selection-model.js';
+import { hexOf as hex } from '../volume/volume-words.js';
 
 /** Selection's own place in the rail. */
 export const SelectionId = 'core.tab.selection';
-
-const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
 /** A menu opened under the button pressed (its items read at the press). */
 function openMenuAt(e: MouseEvent, items: ContextMenuItem[]) {

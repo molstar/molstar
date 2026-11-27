@@ -18,7 +18,7 @@ import type { SessionLevel, StructFile, StructPlugin, StructResult } from '@mols
 import type {} from '@molstar/struct-plugin/default';
 import type { ExportPreview } from '@molstar/struct-plugin/features/export/index';
 import type { ExportPlan, ImageRequest } from '@molstar/struct-plugin/features/export/plan';
-import { contentBox } from '@molstar/struct-plugin/features/export/render';
+import { contentBox, withMargin } from '@molstar/struct-plugin/features/export/render';
 import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
 import {
   clampCrop,
@@ -259,9 +259,10 @@ export class ExportImageModel {
     this.#shows = [look, camera, exp.plan].filter((s): s is ReadonlyState<unknown> => !!s);
     // the image's block (no view, the lane busy) asked again when a view attaches or goes, and with the context
     this.#subs.push(changes(plugin.views, () => void this.check()));
-    // Auto-crop claims a box only from a settled preview (EC-195): the render's own content box, as the preview shows it
+    // Auto-crop claims a box only from a settled preview (EC-195): the render's own content box with its margin
+    // (`config.export.crop.autoMargin`), as the preview shows it and the render crops
     this.autoBox = derive([this.autoCrop, exp.preview, this.previewImage], (auto, state, img) =>
-      auto && state === 'settled' && img ? this.#contentCrop(img, 0) : undefined,
+      auto && state === 'settled' && img ? this.#contentCrop(img, plugin.config.export.crop.autoMargin) : undefined,
     );
     this.reason = derive([this.plan, this.#blocked], (p, blocked) => ('refused' in p ? p.refused : blocked));
     this.output = derive([this.plan, this.format, this.autoCrop, this.crop], (p, f, auto, crop) => {
@@ -274,13 +275,18 @@ export class ExportImageModel {
   }
 
   /** A change of what the preview shows: an edit's (`edit`), the look's, the camera's, the plan's. */
-  #edited(edit?: () => void) {
+  #edited(edit?: () => void, now = false) {
     this.#version++;
     edit?.();
     if (this.#exp.preview.value === 'settled') this.#exp.setPreview('stale');
     // mid-render: once more after it (the render in flight saw the older one)
     if (this.#running) this.#pending = true;
-    if (this.#watching) this.#schedule();
+    if (!this.#watching) return;
+    if (now) {
+      if (this.#timer) clearTimeout(this.#timer);
+      this.#timer = undefined;
+      void this.renderPreview();
+    } else this.#schedule();
   }
 
   #watching = false;
@@ -297,7 +303,10 @@ export class ExportImageModel {
     if (this.#watching) return () => {};
     this.#watching = true;
     this.#following = this.#shows.map((s) => changes(s, () => this.#edited()));
-    this.#edited();
+    // the first picture at once, not after the debounce: the section opening resizes the stage, and each step of it
+    // (the plan, the camera) restarted the wait, so the first preview came only once the layout was still; what changes
+    // meanwhile renders once after it (the pending flag)
+    this.#edited(undefined, true);
     return () => this.#pause();
   }
 
@@ -384,19 +393,14 @@ export class ExportImageModel {
     });
   }
 
-  /** The content box of a preview as a crop (fractions), grown by `padding` of its size a side. */
+  /** The content box of a preview as a crop (fractions), grown by `padding` of its size a side inside the frame. */
   #contentCrop(img: PreviewImage, padding: number): CropBox {
     const look = (this.plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
       'main',
     ).value;
-    const r = contentBox(img.data, img.width, img.height, look?.background.color ?? 0, img.transparent);
-    const px = r.width * padding;
-    const py = r.height * padding;
-    const x0 = Math.max(0, r.x - px);
-    const y0 = Math.max(0, r.y - py);
-    const x1 = Math.min(img.width, r.x + r.width + px);
-    const y1 = Math.min(img.height, r.y + r.height + py);
-    return { x: x0 / img.width, y: y0 / img.height, width: (x1 - x0) / img.width, height: (y1 - y0) / img.height };
+    const box = contentBox(img.data, img.width, img.height, look?.background.color ?? 0, img.transparent);
+    const r = withMargin(box, img.width, img.height, padding);
+    return { x: r.x / img.width, y: r.y / img.height, width: r.width / img.width, height: r.height / img.height };
   }
 
   dispose() {

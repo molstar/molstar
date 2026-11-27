@@ -10,6 +10,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { changedPath, NodeInspector, SceneInspectorModel } from '../views/scene/scene-inspector.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
+import { cachedLegend, hex, themeSwatch } from '../views/looks/swatch.js';
 
 // Scene's inspector model (viewer › Scene › Inspector), headless: a real plugin. F-SCENE-5 (the picked node's form),
 // F-REPR-1…3 (type, theme, opacity and size), EC-37 (the node goes), EC-38 (a type change in place), EC-42 (an edit in
@@ -231,6 +232,91 @@ describe('the scene inspector', () => {
       args: { ref: id, path: 'colorTheme.name', value: 'uniform' },
     });
     expect(i.theme.value).toBe('uniform');
+  });
+
+  it('the swatches show their theme: element symbol its present elements’ colors as bands, chain ID its chains’', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    const swatch = (v: string) =>
+      i.swatches.value.find((s) => s.value === v) as
+        | { colors: readonly string[]; bands?: boolean; dot?: boolean }
+        | undefined;
+    for (let k = 0; k < 20 && !swatch('element-symbol')?.colors.length; k++) await plugin.settle();
+    const structure = plugin.models.scene.structureOf(id)!;
+    const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+    const legendOf = (theme: string) =>
+      plugin.models.themes.catalog.value
+        .find((t) => t.name === theme)!
+        .legend({ structures: [structure], drawn: [id] })!;
+    // 1CBS: C (its chain's color, the theme's default carbon), N, O, S side by side, never a gradient (a rainbow): the
+    // legend's colors for N, O and S, as its legend over the cartoon lists them
+    const el = swatch('element-symbol')!;
+    expect(el.bands).toBe(true);
+    expect(el.colors).toHaveLength(4);
+    const table = new Map(legendOf('element-symbol').items.map((it) => [it.label, hex(it.color)]));
+    expect(el.colors).toEqual(expect.arrayContaining(['N', 'O', 'S'].map((e) => table.get(e))));
+    // chain ID: the drawn chains' colors, as its legend lists them
+    expect(new Set(swatch('chain-id')!.colors)).toEqual(new Set(legendOf('chain-id').items.map((it) => hex(it.color))));
+    // uniform: the color to set (its dot), painted by the strip with the node's color
+    expect(swatch('uniform')!.dot).toBe(true);
+  });
+
+  it('a theme’s swatch: a gradient theme its ramp, a theme that needs data its table (never fetched, EC-312)', async () => {
+    await load1cbs(plugin);
+    const s = plugin.models.scene.current.value[0];
+    const seq = await themeSwatch(plugin, s, 'sequence-id');
+    expect(seq.bands).toBe(false);
+    expect(seq.colors.length).toBeGreaterThan(1);
+    const ss = await themeSwatch(plugin, s, 'secondary-structure');
+    expect(ss).toMatchObject({ state: 'ready', bands: true });
+  });
+
+  it('a rare element is in its band though the strip samples past it (one Zn after 1,001 carbons)', async () => {
+    const lines = [
+      'data_RARE',
+      'loop_',
+      ...['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_comp_id', 'label_asym_id', 'label_entity_id']
+        .concat(['label_seq_id', 'Cartn_x', 'Cartn_y', 'Cartn_z', 'auth_asym_id', 'auth_seq_id', 'pdbx_PDB_model_num'])
+        .map((c) => `_atom_site.${c}`),
+    ];
+    for (let i = 0; i < 1001; i++)
+      lines.push(`ATOM ${i + 1} C CA ALA A 1 ${i + 1} ${i % 30}.0 ${Math.floor(i / 30)}.0 0.0 A ${i + 1} 1`);
+    // the strip takes every second atom (1,002 over 512): the Zn, at an odd index, is not in it
+    lines.push('HETATM 1002 ZN ZN ZN B 2 . 50.0 50.0 50.0 B 1 1');
+    const r = await plugin.api.data.loadData({ data: `${lines.join('\n')}\n`, format: 'mmcif' }, { origin: 'host' });
+    expect(r.ok).toBe(true);
+    await plugin.settle();
+    const s = plugin.models.scene.current.value.at(-1)!;
+    const zn = cachedLegend(plugin, s, 'element-symbol')!.items.find((i) => i.label.toUpperCase() === 'ZN')!;
+    const sw = await themeSwatch(plugin, s, 'element-symbol');
+    expect(sw.bands).toBe(true);
+    expect(sw.colors).toContain(hex(zn.color));
+  });
+
+  it('a node that draws only a ligand: its swatch is the ligand’s elements, not the structure’s', async () => {
+    await load1cbs(plugin);
+    const s = plugin.models.scene.current.value[0];
+    const ligand = [...allNodes()].find((n) => n.kind === 'component' && /ligand/i.test(n.label))!;
+    const repr = plugin.models.scene.children(ligand.id).value[0];
+    const sw = await themeSwatch(plugin, s, 'element-symbol', { drawn: [repr.id] });
+    const table = new Map(
+      cachedLegend(plugin, s, 'element-symbol')!.items.map((i) => [i.label.toUpperCase(), hex(i.color)]),
+    );
+    // retinoic acid: carbons (by chain) and oxygens; no nitrogen or sulfur of the protein
+    expect(sw.colors).toContain(table.get('O'));
+    expect(sw.colors).not.toContain(table.get('N'));
+    expect(sw.colors).not.toContain(table.get('S'));
+    expect(sw.colors).toHaveLength(2);
+  });
+
+  it('legends are cached by the data, the theme, its params and the palette', async () => {
+    await load1cbs(plugin);
+    const s = plugin.models.scene.current.value[0];
+    const a = cachedLegend(plugin, s, 'chain-id');
+    expect(cachedLegend(plugin, s, 'chain-id')).toBe(a);
+    await plugin.commands.run('representation.set-palette', { palette: 'colorblind' } as never);
+    expect(cachedLegend(plugin, s, 'chain-id')).not.toBe(a);
   });
 
   it('EC-37: the inspected node goes, the inspector closes', async () => {

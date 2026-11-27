@@ -359,8 +359,10 @@ commands `structure.*`, `component.*`, `representation.*`, `contents.*`, `volume
 ```
 
 **The structure menu** ("…" on a structure row): Preset (the preset registry, the menu's captions the presets' groups,
-each row with a schematic thumbnail (one per preset, presets.md) and its description; a pure preset previews on hover after the preset manager's browse
-delay, a wrapped one (an engine preset, presets.md, A3) shows its thumbnail and description only; one mode for every row,
+each row with a schematic thumbnail (one per preset, presets.md) and its description, whole in the menu's detail line
+under the list while its row shows a count or cuts it (never a tooltip over the canvas, where the preview draws); a
+pure preset previews on hover after the preset manager's browse delay, built as applying builds it (the type's look at
+the quality applied; coarse only past a size gate, never a cartoon's trace), a wrapped one (an engine preset, presets.md, A3) shows its thumbnail and description only; one mode for every row,
 `keep-mine` by default, its toggle always shown (a group's shared args are static); a preset with params applies
 at its defaults and its form opens in the inspector, with Apply again), the hierarchy presets as rows of their own (All
 models, Unit cell, …: they change what is built, not the look, so they are not in Preset), Assembly, Crystal symmetry,
@@ -388,7 +390,9 @@ everywhere); it draws no control of its own. From the top:
 - **The quick section**, from the node's providers' quick views: a representation's type strip (the common types,
   `viewerSpec.inspector.commonTypes`, a full-width strip of equal segments, large icons, the current one raised) under a
   caption naming the current type ("Type **Cartoon**"); its color theme's swatches (the common themes,
-  `viewerSpec.inspector.commonThemes`, the picked one ringed, a single-color theme dotted) under "Color **Chain ID**";
+  `viewerSpec.inspector.commonThemes`, the picked one ringed, a single-color theme dotted; each painted with what it
+  applies to what the node draws: a table's categories as bands, Element symbol its present elements' colors, a
+  scale as a gradient) under "Color **Chain ID**";
   then opacity and size as sliders with their value and unit on the trailing column (visual-language.md, B1). The strip
   and the swatches are shortcuts: a type or theme without one is still named by its caption and picked in the full form.
   An extension's theme or representation shows its own quick view here (the confidence theme: its fixed bands as a
@@ -601,10 +605,10 @@ uniform color as a mark, the eye, "…" with Remove; a Target row carries the wa
 and opacity; a list without a box has none). Binds `models.particles`, `particles.*`.
 
 **The list's inspector** follows the inspector's pattern (visual-language.md, B3): identity (the list's name, its kind
-"Particles", the eye); its facts as plain rows (Particles, Format, Orientations yes or none, Entities, Compartments,
-Fibers, each attribute's range, Cell; F-PART-8); the quick section: **Targets**, each target a row (its name, its
-source muted: "from the file", "4V4Q · PDB", "ribosome.pdb"; a spinner while it loads, a warning mark when it failed,
-its why in the tooltip) and under them the picked target's source: a field for a PDB id or a URL with Set, and Open
+"Particles", the eye); its facts as plain rows (Particles, Format, Orientations, Entities, Compartments, Fibers, each
+only when it has some, each attribute's range, Cell; F-PART-8); the quick section: **Targets**, each target a row (its
+name, its source muted: "from the file", "4V4Q · PDB", "ribosome.pdb"; a spinner while it loads, a warning mark when it
+failed and its line why, "Not read from 4V4Q · PDB", the issue in the tooltip) and under them the picked target's source: a field for a PDB id or a URL with Set, and Open
 file… (`particles.set-targets`; F-PART-2): the control a person reaches for first. The targets are facts of the list,
 never scene rows (rows would crowd the tree; a target is acted on through its list). A list with one target shows only
 the source field, and names the target by its source once set ("4V4Q"), since a list of picks is drawn as
@@ -642,7 +646,7 @@ assemblies, Simularium and packs Target where targets resolve, Spacefill for the
 list carries (hierarchy, entity, compartment, else index; F-PART-6). Loading: the row's Loading state until the list is
 read, a target's spinner on its line until it is. A huge list (EC-374): the row's facts say what is drawn of how many,
 coarse first; the inspector's facts hold the tile count and the tiles' form shows what is in view, loaded and drawn. A
-failed target (EC-373): its line says failed with a warning mark (why in the tooltip), the list's row and its Target
+failed target (EC-373): its line says why with a warning mark (the issue in the tooltip), the list's row and its Target
 representation's row carry the mark too, its particles stay spheres, and the failure is posted once to the
 status line with Retry and Show. Frames: the row and the canvas bar as a trajectory's (F-TRAJ-3: a chip while the row is
 on screen, the full bar otherwise). Narrow: the strip steps down to `md`, the target's field takes the row and its
@@ -697,8 +701,9 @@ toolbar's export button, the canvas menu's Screenshot and mod+E run `view.export
    part; with none the section is Image, no switch). The choice is kept.
 2. **The frame**, shared by both, **previewed in the section**: the picture on its surface at the panel's width (the
    same path, small, again after the view rests), a dashed crop box over it with the outside dimmed, and an "Auto-crop"
-   button at its corner (the render's own content box), on for a new export; Crop gives a box to edit, Reset crop
-   returns to Auto-crop. A drag on the preview outside the box draws one, inside moves it, on a handle (each edge and
+   button at its corner (the render's own content box with a margin, a few percent of it, inside the frame), on for a
+   new export; Crop gives a box to edit, Reset crop returns to Auto-crop; Auto-crop and Crop show which is on (pressed
+   and marked). The first preview renders when the section opens. A drag on the preview outside the box draws one, inside moves it, on a handle (each edge and
    corner) resizes it; arrows move it (shift: further), Delete clears it. The preview's renders are quiet: no status
    message, no task, no busy overlay (only Copy, Download and a long export report; the overlay after a wait). A size change keeps the crop as fractions of the
    frame.

@@ -26,8 +26,7 @@ import type {} from '@molstar/struct-plugin/default';
 import { playbackPlace, StoryPlaybackBar } from './playback.js';
 import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';
-
-const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+import { hexOf as hex } from './views/volume/volume-words.js';
 
 /**
  * The plugin's state on the stage model: empty while the scene has no root, busy while a task runs, the background

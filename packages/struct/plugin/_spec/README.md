@@ -1186,7 +1186,7 @@ whole).
 | `config.illumination.exportIterations`                                   | 128                                                                                                                                                                          |
 | `config.export.image.sizes`, `maxPixels`, `dpi`                          | HD, Full HD, UHD, 8K; 67,108,864 (8,192²); 300                                                                                                                               |
 | `config.export.tile.overlapPx`, `untileable`, `maxTargetPx`              | 64 (a floor); `'off'`; 0 (the device's)                                                                                                                                      |
-| `config.export.crop.minPx`, `config.export.queue`                        | 32; `'wait'`                                                                                                                                                                 |
+| `config.export.crop.minPx`, `autoMargin`, `config.export.queue`          | 32; 0.05 of the content box a side; `'wait'`                                                                                                                                 |
 | `config.security.host`                                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                                                                     |
 | `config.security.app`, `embedded`, `node`, `test`                        | plugin › Security › Defaults                                                                                                                                                 |
 | `config.security.base`, `root`, `dataUrlMaxBytes`                        | none; none; 16 MB                                                                                                                                                            |
@@ -1218,6 +1218,7 @@ whole).
 | `config.presets.auto.sizeThresholds`, `gapRatio`                         | `'engine'`; 3 residues per gap                                                                                                                                               |
 | `config.presets.auto.qualityTheme`, `qualityThemeName`                   | on; `'plddt-confidence'`                                                                                                                                                     |
 | `config.presets.applyMode`, `preview`                                    | `'keep-mine'`; on                                                                                                                                                            |
+| `config.presets.previewBudgetMs`, `previewCoarseAtoms`                   | 200; 20,000 (plugin › Presets › Menu)                                                                                                                                        |
 | `config.presets.saved`, `omit`                                           | none; none                                                                                                                                                                   |
 | `config.themes.palette.default`, `legacy`                                | `'default'`; `'standard'`                                                                                                                                                    |
 | `config.themes.swatches.extra`                                           | white, light grey, grey, dark grey, black                                                                                                                                    |
@@ -2164,9 +2165,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   iterations doubled that many times, an iteration's target time as the tracer's `targetFps`). The canvas, its props,
   the scene and the camera are untouched; the export is never a step (`output`).
 - **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
-  rendered); `auto` is the render's content box (pixels not the background's, or not transparent), at least `minPx` a
-  side. PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's
-  encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`.
+  rendered); `auto` is the render's content box (pixels not the background's, or not transparent) with a margin of
+  `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame (`withMargin`), at least `minPx`
+  a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at the picture's border). PNG by
+  core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder
+  (`OffscreenCanvas`), else `struct.export.format-unsupported`.
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
   a TODO.
@@ -2832,18 +2835,26 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   dry run), its empty components dropped, and shown as a transient overlay: the result's representations made beside the
   state tree, all built before any is added to the canvas, the components the mode replaces hidden (each restored to its
   own visibility after); taken away when the highlight moves, the menu closes, a run starts, another preview comes, or
-  the plugin goes; never a commit, no step. A representation that fails to build is disposed with what was made. Its
-  ports (the canvas, how a representation is made, the time: the clock port's) are the engine's, a test's stand-in. The
-  dry run and the draw together within `config.presets.previewBudgetMs` (200 ms): past it the preview is skipped with
-  its reason, never drawn late, and the row's count says so next time (by preset, structure and version). A draw over
-  the budget at full quality is drawn once more coarse (the representations' lowest quality) on a budget of its own, and
-  coarse at once next time ("3 components · coarse preview"); over it even coarse, "No preview: over 200 ms, even
-  coarse"; a dry run alone over it, "No preview: its dry run over 200 ms". Why not `config.themes.preview.budgetMs`:
-  that is a strip's slice per frame (4 ms), and a representation's build cannot be sliced. A change of the group's mode
-  while a row rests draws its preview again in the new mode (one session: the browse's clear still takes it away). The
-  count ("3 components") and the preview skip a structure past `config.preview.maxAtoms` and say so ("No preview:
-  1,234,567 atoms, over the 500,000 bound"): no dry run of a huge structure per hover. `models.lookMenu.preview` says
-  what is previewed, or why not. The manager's preview port is `features/look/preview-port.ts`.
+  the plugin goes; never a commit, no step. A representation that fails to build is disposed with what was made. Each
+  part is built as applying builds it: a child of the structure (its `root` the structure's, so the root's properties, a
+  cartoon's secondary structure, and the `auto` quality are the applied one's), the type's and the theme's properties
+  attached as the state's representation transform attaches them. Why: a part made a structure of its own had no
+  secondary structure, and every cartoon previewed as a coil's thin trace. Its ports (the canvas, how a representation
+  is made, the time: the clock port's) are the engine's, a test's stand-in. The dry run and the draw together within
+  `config.presets.previewBudgetMs` (200 ms), a type's first build not counted (its code, caches and pipelines, once per
+  plugin: a small structure's first preview is not coarse for coming first): past it the preview is skipped with its
+  reason, never drawn late, and the row's count says so next time (by preset, structure and version). Coarse only past
+  `config.presets.previewCoarseAtoms` (20,000, the previewed structures' atoms together: under it a build at the applied
+  quality takes milliseconds): a draw over the budget there is drawn once more coarse on a budget of its own (a few
+  quality steps down: `higher`…`medium` to `low`, `low` to `lower`, never the lowest, a cartoon's flat trace; none where
+  it applies one that low), and coarse at once next time ("3 components · coarse preview"); over it even coarse, "No
+  preview: over 200 ms, even coarse"; under the gate, "No preview: over 200 ms"; a dry run alone over it, "No preview:
+  its dry run over 200 ms". Why not `config.themes.preview.budgetMs`: that is a strip's slice per frame (4 ms), and a
+  representation's build cannot be sliced. A change of the group's mode while a row rests draws its preview again in the
+  new mode (one session: the browse's clear still takes it away). The count ("3 components") and the preview skip a
+  structure past `config.preview.maxAtoms` and say so ("No preview: 1,234,567 atoms, over the 500,000 bound"): no dry
+  run of a huge structure per hover. `models.lookMenu.preview` says what is previewed, or why not. The manager's preview
+  port is `features/look/preview-port.ts`.
 
 ### Styles
 
@@ -2951,16 +2962,17 @@ plugin gives colors, the view draws.
 `setLegendCut`: the minimal spec carries none and gives the theme's table as it is; why: the minimal bundle's bound):
 `ThemeInfo.legend(target, params)` is a legend's only source, read by the corner (`lookMenu.legends`, with `drawn`: its
 representations) and by every theme help (the inspector's, with `drawn`: its representation; Color by's, the structure).
-`ThemeTarget.drawn` names the nodes whose data is drawn (a representation's source structure, a component's); without
-it, or while none of them has data yet (not built), the target's structures. A table by element (`element-symbol`) lists
-the elements of that data (once per structure), the common ones first (C, N, O, S, P, H), then the table's order; a
-table by chain (`chain-id`) its chains, keyed as the theme keys them (`auth` or `label`; an entry naming several, a
-palette wrapped, keeps those drawn); other tables and gradients as the theme gives them. Why one source: a cut made
-where one view aggregated (the corner) was missed by the next view that read the theme (the help listed the periodic
-table again); a legend says what is drawn, never the periodic table. A table's entries are in the theme's words: a key
-of the theme's color map params (secondary structure's `alphaHelix`, molecule type's `water`) reads as its param's
-label, else as every form names it (ui's `nameToLabel`: "Alpha helix", "DNA"); keys in capitals (elements, residues)
-stay. Why: a legend speaks as the form that edits those colors.
+Without `params`, the theme as color-by applies it: the scene's palette (`withPalette`), so a swatch or a help reads the
+colors a click gives. `ThemeTarget.drawn` names the nodes whose data is drawn (a representation's source structure, a
+component's); without it, or while none of them has data yet (not built), the target's structures. A table by element
+(`element-symbol`) lists the elements of that data (once per structure), the common ones first (C, N, O, S, P, H), then
+the table's order; a table by chain (`chain-id`) its chains, keyed as the theme keys them (`auth` or `label`; an entry
+naming several, a palette wrapped, keeps those drawn); other tables and gradients as the theme gives them. Why one
+source: a cut made where one view aggregated (the corner) was missed by the next view that read the theme (the help
+listed the periodic table again); a legend says what is drawn, never the periodic table. A table's entries are in the
+theme's words: a key of the theme's color map params (secondary structure's `alphaHelix`, molecule type's `water`) reads
+as its param's label, else as every form names it (ui's `nameToLabel`: "Alpha helix", "DNA"); keys in capitals
+(elements, residues) stay. Why: a legend speaks as the form that edits those colors.
 
 **A representation's legend** (`representation.set-legend { ref, show? }`, toggled without `show`): its legend shown or
 hidden on the canvas; effect `view` (no undo step), held in `lookMenu.hiddenLegends` for the plugin's life, never saved,

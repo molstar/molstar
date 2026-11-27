@@ -277,6 +277,9 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     expect(of('element-symbol/uniform').params).toEqual(carbonParams('uniform'));
     // painted from their own colors: carbon uniform is not carbon by chain
     expect(of('element-symbol/uniform').colors).not.toEqual(of('element-symbol').colors);
+    // a table's categories as bands, never a gradient read as a scale: carbon by chain, N, O, S
+    expect(of('element-symbol').bands).toBe(true);
+    expect(of('element-symbol').colors).toHaveLength(4);
     // the picked tile from the theme and its params, and back
     expect(tileKey('element-symbol', carbonParams('entity-id'))).toBe('element-symbol/entity-id');
     expect(tileKey('element-symbol', carbonParams('chain-id'))).toBe('element-symbol');
@@ -294,6 +297,20 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     expect(changed(await colorBy('uniform'))).toBe(false);
     expect(changed(await colorBy('chain-id'))).toBe(true);
     await plugin.commands.run('representation.color-by', { target: 'all', theme: 'chain-id' });
+  });
+
+  it('the tiles are painted again while open when the palette changes', async () => {
+    const tiles = new ThemeTilesModel(plugin);
+    await tiles.loadAll();
+    const chain = () => tiles.groups.value.flatMap((g) => g.tiles).find((t) => t.name === 'chain-id')!;
+    const before = chain().colors;
+    expect(chain().state).toBe('ready');
+    await plugin.commands.run('representation.set-palette', { palette: 'colorblind' } as never);
+    for (let i = 0; i < 50 && chain().colors === before; i++) await new Promise((r) => setTimeout(r, 0));
+    await tiles.paint();
+    expect(chain().colors).not.toEqual(before);
+    tiles.dispose();
+    await plugin.commands.run('representation.set-palette', { palette: 'default' } as never);
   });
 
   it('Color by and the palette are the Styles group’s own forms', () => {

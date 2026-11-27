@@ -394,10 +394,14 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
   title (a UI label, never cut), the meta (a path, a reason, a count, a description: variable, in its own cell, cut with
   an ellipsis, whole in its title; never over the title), the key as caps (`kbd` per key in a `kbd`). A command's or a
   preset's `thumbnail` (a painted preset) takes the icon's slot at the slot's size, so rows stay one height; its
-  `description` is the meta when the row has no reason or path, and its tooltip and accessible description (a preset's
-  over its command's). Picking a blocked row says why above the list. Rows are made again when the context changes, so a
-  row's reason it cannot run follows the app while the menu is open; rows that stay the same keep their objects (and
-  their nodes), and the same rows are the same list.
+  `description` is the meta when the row has no reason or path, and its accessible description (a preset's over its
+  command's). **The detail line**: while the highlighted row does not show its description whole (a count, a reason or a
+  path in its place, or cut: measured at once, again after the frame and when the list's width changes), the line under
+  the list shows it whole, wrapped; the input's `aria-describedby` names it (not a live region: the option's own
+  description is read already). Never a tooltip: the menu sits over the canvas, where a preset's preview draws, and a
+  row's tooltip covered it. Picking a blocked row says why above the list. Rows are made again when the context changes,
+  so a row's reason it cannot run follows the app while the menu is open; rows that stay the same keep their objects
+  (and their nodes), and the same rows are the same list.
 - **The highlighted row** goes to `manager.browse` (§4.5): its count replaces its meta. A group's shared argument shows
   as toggles under the head.
 - **A screenful at a time**: rows render 24 at first, more as the list scrolls or the highlight passes them; a spacer
