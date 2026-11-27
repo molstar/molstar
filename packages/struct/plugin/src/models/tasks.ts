@@ -35,6 +35,11 @@ export interface StructTask {
   /** The command run it belongs to (`plugin.events.command`'s run id). */
   readonly run?: number;
   readonly progress?: TaskProgress;
+  /**
+   * The line the work says now when it has one (an engine task's progress message: "Downloading... 1.20 MB", a read
+   * whose length is unknown reports its bytes only there); undefined when it says none.
+   */
+  readonly message?: string;
   /** False: it cannot stop once started (a command's `cancellable: false`, engine work outside a run), no Cancel. */
   readonly cancellable: boolean;
   /** The plugin's clock when it started: a view shows it after `config.reporting.tasks.showAfterMs`. */
@@ -216,6 +221,7 @@ export class StructTasks implements RunTasks {
       const e = this.#entries.get(id);
       if (e) {
         const p = t.progress;
+        e.task.message = t.message || undefined;
         if (p === 'indeterminate') this.write(e, 'indeterminate');
         else this.write(e, p.current, p.max);
         continue;
@@ -228,6 +234,7 @@ export class StructTasks implements RunTasks {
         // a child of the lane run while it is one; an orphan (no run) cannot stop
         ...(parent ? { parent: parent.task.id, run: lane.run } : {}),
         progress: t.progress === 'indeterminate' ? t.progress : { ...t.progress },
+        ...(t.message ? { message: t.message } : {}),
         cancellable: !!parent && parent.task.cancellable,
         started: this.#o.now(),
       });

@@ -80,6 +80,9 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   bar, so the page does not zoom there and a wheel elsewhere (the band, a panel) stays passive; Safari's `gesture*` are
   held on the root.
 
+- **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept clear (`--msui-stage-reserve`, the
+  `chips` column's minimum; not while compact): the status and the corner share the rest, so the status never runs under
+  what the canvas draws at the middle of its bottom edge (a scale line). Why: the stage does not know what is drawn.
 - **`insets`** (a value or a state: px from the bottom-left and bottom-right corners): what of the stage's bottom edge
   something over it covers (a shell's shared chrome over this pane: its port's insets, shell §2.1); the bottom bar keeps
   clear. The stage does not know what covers it.

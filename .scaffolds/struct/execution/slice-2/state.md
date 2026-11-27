@@ -10,7 +10,7 @@ Plugin minimal +145.2 of +147 kB (raised at SELECT-3); the app's start about 4,8
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- PROGRESS (fast, a6059cadea9a64b29): in its fix round, in `.claude/worktrees/selection-any`.
+- PROGRESS-2 (fast, a6059cadea9a64b29): the pill under the scale bar, in `.claude/worktrees/selection-any`.
 - SELECTION-ANY-2 (strong, af691ecae5b5505c7): the look's gaps, in `.claude/worktrees/seq-band-3`.
 
 ## Next

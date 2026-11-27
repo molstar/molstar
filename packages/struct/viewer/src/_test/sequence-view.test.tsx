@@ -318,6 +318,28 @@ describe('the band', () => {
     el.remove();
   });
 
+  it('a band mounted and unmounted on a page with no 2D canvas leaves no observer: a later theme switch reads nothing', async () => {
+    // a canvas with no context (jsdom's own): Seq*'s mount fails at its backend, the band stays empty
+    const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    await load1cbs(plugin);
+    const seq = await plugin.models.sequence.viewer();
+    const el = document.createElement('div');
+    document.body.append(el);
+    const part = mountSequenceBand(plugin, el);
+    await plugin.settle();
+    await microtasks(8);
+    expect(el.querySelector('[data-struct-sequence-band][data-unavailable]')).not.toBeNull();
+    part.dispose();
+    el.remove();
+    const read = vi.spyOn(seq, 'setTokens');
+    document.documentElement.setAttribute('data-msui-theme', 'dark');
+    await new Promise((r) => setTimeout(r, 0));
+    document.documentElement.removeAttribute('data-msui-theme');
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+    context.mockRestore();
+  });
+
   it('mountSequenceBand: the band alone on any element, taken away by dispose', async () => {
     stubCanvas();
     await load1cbs(plugin);

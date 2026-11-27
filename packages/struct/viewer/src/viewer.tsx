@@ -58,7 +58,13 @@ import {
   viewerStylesElement,
 } from './theme.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
-import { legendsShown, setLegendsShown, StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
+import {
+  legendsShown,
+  setLegendsDefault,
+  setLegendsShown,
+  StageLooks,
+  topRightOccupied,
+} from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
 import { framesChrome } from './views/trajectory/frames-bar.js';
@@ -172,6 +178,8 @@ export async function createStructViewer(
     root.setAttribute(ViewerRoot, '');
     root.classList.add('msui-root');
     let view: StructView | undefined;
+    // the views given no spec (the Scene menu's Show legend) read the same default: set before any reads it
+    undo.push(setLegendsDefault(plugin, spec.legends?.show ?? false));
     // The kept layout (not embedded), and the panes' places; restored before the views register (they land where the
     // person left them).
     const topRight = topRightOccupied(plugin, spec.legends, spec.hoverLabel === 'top-right');
@@ -448,6 +456,7 @@ export async function createStructViewer(
         top={m.top}
         pane={m.pane}
         splash={spec.splash !== false}
+        reserve={spec.bottomRow?.reservePx ?? 160}
         openLog={() => void run('view.open', { view: 'core.card.log' })}
         canvasRef={(el) => {
           canvasEl = el;

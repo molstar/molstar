@@ -55,6 +55,13 @@ export interface StatusTask {
   readonly parent?: string;
   /** 0..1, or undefined when indeterminate. */
   readonly progress?: number;
+  /** Words for its progress ("1.2 of 3.4 MB", "Downloading 1.20 MB"): shown beside its label instead of the share. */
+  readonly detail?: string;
+  /**
+   * A part for the tasks list only: not shown as a part in its root's pill (an engine step whose name is the app's
+   * own, not a person's words).
+   */
+  readonly listOnly?: boolean;
   /** It holds the whole app while it runs (an export): the app shows it over everything, not in the status line. */
   readonly overlay?: boolean;
   abort?(): void;
@@ -260,14 +267,21 @@ export class StatusModel extends ReactiveModel {
     const byId = new Map<string, StatusTask>();
     for (const t of tasks) if (!t.overlay && !byId.has(t.id)) byId.set(t.id, t);
     const ids: string[] = [];
+    // the tree's parts (the list's) and the pill's (those not `listOnly`)
+    const all = new Map<string, string[]>();
     const parts = new Map<string, string[]>();
     for (const t of byId.values()) {
       const parent = t.parent !== undefined && t.parent !== t.id && byId.has(t.parent) ? t.parent : undefined;
       if (parent === undefined) ids.push(t.id);
       else {
-        const list = parts.get(parent);
+        const list = all.get(parent);
         if (list) list.push(t.id);
-        else parts.set(parent, [t.id]);
+        else all.set(parent, [t.id]);
+        if (!t.listOnly) {
+          const pill = parts.get(parent);
+          if (pill) pill.push(t.id);
+          else parts.set(parent, [t.id]);
+        }
       }
     }
     const tree: StatusTaskRow[] = [];
@@ -276,7 +290,7 @@ export class StatusModel extends ReactiveModel {
       if (seen.has(id)) return;
       seen.add(id);
       tree.push({ id, level });
-      for (const p of parts.get(id) ?? []) walk(p, level + 1);
+      for (const p of all.get(id) ?? []) walk(p, level + 1);
     };
     for (const id of ids) walk(id, 0);
     batch(() => {

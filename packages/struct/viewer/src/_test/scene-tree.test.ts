@@ -234,6 +234,8 @@ describe('the scene tree', () => {
     const m = make();
     await load1cbs(plugin);
     await plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
+    // no viewer here, so no default: the corner is on while the person's choice says so
+    await plugin.commands.run('settings.set', { area: 'layout', values: { legends: true } });
     await tick();
     const repr = m.rows.value.find((r) => r.kind === 'representation')!;
     const item = () => m.menu(repr).find((i) => i.id === 'legend')!;

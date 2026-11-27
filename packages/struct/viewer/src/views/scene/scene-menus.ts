@@ -11,6 +11,7 @@ import type { ContextMenuItem } from '@molstar/ui/components/context-menu/contex
 import type { SceneNode } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { showRepresentationLegend } from '../looks/theme-help.js';
+import { legendsShown } from '../looks/stage-looks.js';
 import type { SceneRow, SceneTreeModel } from './scene-tree.js';
 
 /** The menu of a node's row (the structure menu: views' Scene). */
@@ -209,7 +210,8 @@ function legendItem(tree: SceneTreeModel, n: SceneNode): ContextMenuItem[] {
   const plugin = tree.host.plugin;
   const hidden = plugin.models.lookMenu?.hiddenLegends;
   if (!hidden || !tree.has('representation.set-legend')) return [];
-  const on = !hidden.value.has(n.id);
+  // checked while its legend is on the canvas: not hidden, and the corner shown (off until a person asks: the spec)
+  const on = !hidden.value.has(n.id) && legendsShown(plugin).value;
   return [
     {
       id: 'legend',

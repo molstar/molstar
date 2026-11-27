@@ -279,7 +279,7 @@ export interface StructViewerSpec {
   readonly restoreMs?: number;
   /** The descriptions' Markdown (viewer › Markdown): an image's height at most (px, 320; a click shows it whole). */
   readonly markdown?: { readonly maxImageHeight?: number };
-  /** The legends of the themes in use over the canvas (viewer › Looks › Legends): shown (default), and how many. */
+  /** The legends of the themes in use over the canvas (viewer › Looks › Legends): shown (default: off, until `view.legends` or a Show legend), and how many. */
   readonly legends?: StructViewerLegendsSpec;
   /**
    * Where the hover label shows (viewer › Stage › Hover label): `bottom-right` (default, above the toolbar), `top-right`
@@ -298,6 +298,11 @@ export interface StructViewerSpec {
    * (ms, 1,000); a shorter one never flashes it. The status line's task keeps `config.reporting.tasks.showAfterMs`.
    */
   readonly busy?: { readonly showAfterMs?: number };
+  /**
+   * The stage's bottom row (viewer › Stage › Status): the width kept clear at its middle (px, 160), so the status line
+   * never runs under what the canvas draws there (the camera helper's scale line: 120 px at most and its label).
+   */
+  readonly bottomRow?: { readonly reservePx?: number };
   /** The canvas overlays (viewer › Places, Canvas overlay): how many a corner shows before its "N more" (2). */
   readonly overlay?: { readonly maxPerCorner?: number };
   /** The state tree page (viewer › State tree): below this width of the page (px, 560) the cell's column is a sheet. */
@@ -352,8 +357,9 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     restoreMs: 8000,
     markdown: { maxImageHeight: 320 },
     settings: { behaviorsFirst: ['focus.behavior.surroundings'] },
-    legends: { show: true, max: 3 },
+    legends: { show: false, max: 3 },
     hoverLabel: 'bottom-right',
+    bottomRow: { reservePx: 160 },
     overlay: { maxPerCorner: 2 },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
     stateTree: { ...DefaultStateTreeSpec },

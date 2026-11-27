@@ -29,10 +29,104 @@ export const BusyAfterMs = 1000;
 
 const Recorded = new Set(['commit', 'output']);
 
+type ListedTask = StructPlugin['models']['tasks']['list']['value'][number];
+
+/** What a root task says of its work for its pill and the overlay: a share done and the words beside it. */
+export interface TaskLead {
+  /** 0..1; undefined: indeterminate. */
+  readonly progress?: number;
+  /** "1.2 of 3.4 MB" for bytes, a line of the work ("Downloading 1.20 MB") for an unsized one; none: the share says it. */
+  readonly detail?: string;
+}
+
+const Mb = 1e6;
+const size = (n: number, unit: number) => (n / unit).toFixed(unit === Mb ? 1 : 0);
+
+/**
+ * What a part's engine line says its numbers count. The one place that reads the data source's own words
+ * (`@molstar/core` `util/data-source.ts`): `readResponseBody` reports bytes as "Downloading..." (unsized: "Downloading...
+ * 1.20 MB"), `fetchDataMany` its files as "Downloading files...". An engine change of those words fails
+ * `progress.test.ts`, which pins them.
+ */
+export function messageKind(message: string | undefined): 'bytes' | 'files' | undefined {
+  if (!message) return undefined;
+  if (message.startsWith('Downloading files')) return 'files';
+  return message.startsWith('Downloading') ? 'bytes' : undefined;
+}
+
+/** Bytes in decimal units, as a browser's downloads say them. */
+function bytesWords(current: number, max: number): string {
+  return max >= Mb ? `${size(current, Mb)} of ${size(max, Mb)} MB` : `${size(current, 1e3)} of ${size(max, 1e3)} kB`;
+}
+
+/**
+ * What a root task shows of its progress (viewer › Stage › Status): its own when it reports one, else a part's: the
+ * latest-started download's bytes (so a parse part never takes the bar over, and a second download leads once it
+ * starts), else the latest download of files ("3 of 12 files"), else the latest part with a total; an unsized
+ * download says its line ("Downloading 1.20 MB": a compressed body's length is unknown). `group` is the root and its
+ * parts, in the order they started.
+ */
+export function taskLead(group: readonly ListedTask[]): TaskLead {
+  const sized = (t: ListedTask) => {
+    const p = t.progress;
+    return p && p !== 'indeterminate' && p.max > 0 ? p : undefined;
+  };
+  const latest = (pick: (t: ListedTask) => boolean) => {
+    for (let i = group.length - 1; i >= 1; i--) if (pick(group[i])) return group[i];
+    return undefined;
+  };
+  const share = (t: ListedTask, detail?: string): TaskLead => {
+    const p = sized(t)!;
+    return { progress: p.current / p.max, ...(detail ? { detail } : {}) };
+  };
+  if (sized(group[0])) return share(group[0]);
+  const bytes = latest((t) => messageKind(t.message) === 'bytes');
+  if (bytes) {
+    const p = sized(bytes);
+    return p ? share(bytes, bytesWords(p.current, p.max)) : { detail: lineOf(bytes.message!) };
+  }
+  const files = latest((t) => messageKind(t.message) === 'files' && !!sized(t));
+  if (files) {
+    const p = sized(files)!;
+    return share(files, `${p.current} of ${p.max} files`);
+  }
+  const part = latest((t) => !!sized(t));
+  if (part) return share(part);
+  // the latest part with a line of its own (a read's "Waiting for server...")
+  for (let i = group.length - 1; i >= 0; i--) {
+    const m = group[i].message;
+    if (m) return { detail: lineOf(m) };
+  }
+  return {};
+}
+
+/**
+ * A person's words for a part: the engine's own task names ("Update Tree") are internal and never shown. A part says
+ * what it does by its line: a download "Downloading" (files: "Downloading files"), another its line ("Parsing");
+ * one with no line is nothing a person asked for, so it is not listed. Host tasks, runs and an engine task that is a
+ * root (no run) keep their labels.
+ */
+export function partLabel(t: ListedTask, isPart: boolean): string | undefined {
+  if (!isPart || !t.id.startsWith('engine:')) return t.label;
+  const kind = messageKind(t.message);
+  if (kind === 'bytes') return 'Downloading';
+  if (kind === 'files') return 'Downloading files';
+  return t.message ? lineOf(t.message) || undefined : undefined;
+}
+
+const lineOf = (m: string) => m.replace(/\.{3}/g, '').replace(/\s+/g, ' ').trim();
+
 /** A load's result that left something out because it is loaded already (`skipped`, EC-50). */
 function loadedAlready(value: unknown): string[] {
   const skipped = (value as { skipped?: readonly { what: string; reason?: string }[] } | undefined)?.skipped;
   return (skipped ?? []).filter((s) => s.reason === 'loaded already').map((s) => s.what);
+}
+
+/** `x` is `rootId`'s task or a part of it, at any depth (the list is in start order: the root first). */
+function within(list: readonly ListedTask[], x: ListedTask, rootId: string): boolean {
+  for (let up: ListedTask | undefined = x; up; up = list.find((t) => t.id === up!.parent))
+    if (up.id === rootId) return true;
+  return false;
 }
 
 /** The status model over the plugin; `dispose` stops listening. */
@@ -122,18 +216,39 @@ export function statusBridge(
       for (let up = byId.get(r.parent ?? ''); up && up !== t; up = byId.get(up.parent ?? '')) r = up;
       return r;
     };
+    // each root with its parts, in the order they started: what a root's pill shows of its work (`taskLead`)
+    const groups = new Map<string, ListedTask[]>();
+    for (const t of list) {
+      const r = rootOf(t).id;
+      const g = groups.get(r);
+      if (g) g.push(t);
+      else groups.set(r, [t]);
+    }
     for (const t of list) {
       // a root and its parts show once the root has run past the wait
       if (!seen.has(rootOf(t).id)) {
         waiting = true;
         continue;
       }
+      const label = partLabel(t, t.parent !== undefined && byId.has(t.parent));
+      if (label === undefined) continue;
       const p = t.progress;
+      // a root takes the lead part's share and words, so a download's bytes are on its pill and not only on its part
+      const lead = rootOf(t) === t ? taskLead(groups.get(t.id)!) : undefined;
       shown.push({
         id: t.id,
-        label: t.label,
+        label,
+        // an engine step is the list's, never a part in the pill: the root's words say it
+        ...(t.id.startsWith('engine:') && t.parent !== undefined && byId.has(t.parent) ? { listOnly: true } : {}),
         ...(t.parent !== undefined && byId.has(t.parent) ? { parent: t.parent } : {}),
-        ...(p && p !== 'indeterminate' && p.max > 0 ? { progress: p.current / p.max } : {}),
+        ...(lead
+          ? lead.progress !== undefined
+            ? { progress: lead.progress }
+            : {}
+          : p && p !== 'indeterminate' && p.max > 0
+            ? { progress: p.current / p.max }
+            : {}),
+        ...(lead?.detail ? { detail: lead.detail } : {}),
         ...(t.cancellable ? { abort: () => void tasks.cancel(t.id) } : {}),
         // one that holds the app is the pill's until the overlay takes it (Busy, below)
         ...(held.value !== undefined && rootOf(t).id === held.value ? { overlay: true } : {}),
@@ -182,9 +297,12 @@ export function statusBridge(
     const t = list.find((x) => x.id === id) ?? list.find((x) => x.holds && !x.parent);
     if (!t) return undefined;
     const p = t.progress;
+    // the same lead as its pill: the largest part's share, its words after the label
+    const lead = taskLead(list.filter((x) => within(list, x, t.id)));
+    const label = p && p !== 'indeterminate' && p.label ? p.label : t.label;
     return {
-      label: p && p !== 'indeterminate' && p.label ? p.label : t.label,
-      ...(p && p !== 'indeterminate' && p.max > 0 ? { progress: p.current / p.max } : {}),
+      label: lead.detail ? `${label} · ${lead.detail}` : label,
+      ...(lead.progress !== undefined ? { progress: lead.progress } : {}),
       ...(t.cancellable ? { cancel: () => void tasks.cancel(t.id) } : {}),
     };
   });
