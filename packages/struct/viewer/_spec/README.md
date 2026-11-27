@@ -453,7 +453,9 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   unfolded panel, no card), a chip in the bottom row (`trajectory`: "Model 3 of 10", which opens Scene, and Pause);
   otherwise the full bar in the top-left corner: a `PlaybackDeck` with the frames' row and, in the row's `actions`, the
   playback options' menu (the mode, the periodic box when it has one). A story's bar holds the corner first: the frames
-  keep their chip then. Why: one place for what plays, the stop always in view.
+  keep their chip then. Why: one place for what plays, the stop always in view. The row's content, the chip and the bar
+  are a chunk (`frames-views.tsx`) loaded at the first frame row or play; where they show is decided eagerly
+  (`frames-bar.tsx`).
 
 ## Selection
 

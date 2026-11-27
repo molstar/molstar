@@ -11,21 +11,22 @@
 // otherwise the full bar in the top-left corner, the frames' row with its mode and periodic box menu in the row's
 // actions. A story's bar takes the corner first: the frames keep their chip then.
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openMenuBeside } from '@molstar/ui/components/context-menu/context-menu';
-import { Icon } from '@molstar/ui/components/icon/icon';
-import { PlaybackDeck, TimelineRow } from '@molstar/ui/components/playback/playback';
-import type { ToolbarGroup } from '@molstar/ui/components/toolbar/toolbar';
-import { Toolbar } from '@molstar/ui/components/toolbar/toolbar';
-import { type Child, For } from '@molstar/ui/dom';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { type Child, For, Show } from '@molstar/ui/dom';
 import { findView } from '@molstar/ui/shell/layout';
-import type { Ref } from '@molstar/struct-plugin';
 import type { StructViewer } from '../../viewer.js';
-import { FrameWord, frameText, framesTimeline, ModeOptions, PeriodicOptions, trajectoryOf } from './frames.js';
+import { SceneTab, trajectoryOf } from './frames.js';
 
-/** Scene's rail tab: the frame row is on screen while it is the open panel. */
-const SceneTab = 'core.tab.scene';
+/** Loads the chip's and the bar's chunk (once; at the first play). */
+export const loadFramesViews = () => import('./frames-views.js');
+/** The chunk once loaded (shared by every viewer: the chip, the bar, the frame row's content). */
+export const FramesViews = new State<Awaited<ReturnType<typeof loadFramesViews>> | undefined>(undefined);
+
+/** Loads the views' chunk unless loaded or loading. */
+let loading: Promise<unknown> | undefined;
+export function needFramesViews() {
+  loading ??= loadFramesViews().then((m) => FramesViews.set(m));
+}
 
 export interface FramesChrome {
   /** The stage's bottom-row slot `trajectory` (the chip). */
@@ -46,99 +47,6 @@ export function sceneOnScreen(viewer: StructViewer): ReadonlyState<boolean> {
   });
 }
 
-/** The mode and periodic box menu (the row's actions): each item its command. */
-function optionsMenu(viewer: StructViewer, structure: Ref): ContextMenuItem[] {
-  const t = trajectoryOf(viewer.plugin)!;
-  const mode = t.trajectory.value.mode;
-  const periodic = t.frames.of(structure).value.periodic;
-  return [
-    ...ModeOptions.map(([value, label]) => ({
-      id: `mode:${value}`,
-      label,
-      checked: mode === value,
-      run: () => void viewer.run('trajectory.set-options', { mode: value }),
-    })),
-    ...(periodic === undefined
-      ? []
-      : [
-          {
-            id: 'periodic',
-            label: 'Periodic box',
-            icon: 'box' as const,
-            separated: true,
-            run: () => {},
-            items: PeriodicOptions.map(([value, label]) => ({
-              id: `periodic:${value}`,
-              label,
-              checked: periodic === value,
-              run: () =>
-                void viewer.run('trajectory.set-periodic', { structure, on: value !== 'off', periodic: value }),
-            })),
-          },
-        ]),
-  ];
-}
-
-function FramesChip(props: { viewer: StructViewer; structure: Ref }) {
-  const t = trajectoryOf(props.viewer.plugin)!;
-  const text = derive(t.frames.of(props.structure), frameText);
-  const groups: ToolbarGroup[] = [
-    {
-      id: 'frames',
-      label: 'Frames',
-      items: [
-        {
-          id: 'frames',
-          icon: 'trajectory',
-          title: 'Frames',
-          caption: text,
-          face: derive(text, (c) => ({ icon: 'trajectory' as const, title: c })),
-          run: () => void props.viewer.run('view.open', { view: SceneTab }),
-        },
-        { id: 'stop', icon: 'pause', title: 'Pause', run: () => void props.viewer.run('trajectory.stop') },
-      ],
-    },
-  ];
-  return (
-    <div data-frames-chip="">
-      <Toolbar groups={groups} elevated grouping="separators" menuSide="above" aria-label="Frames" />
-    </div>
-  );
-}
-
-function FramesBar(props: { viewer: StructViewer; structure: Ref }) {
-  const { viewer, structure } = props;
-  const timeline = framesTimeline(viewer.plugin, structure, (id, args) => viewer.run(id, args))!;
-  const label = viewer.plugin.models.scene.get(structure)?.label ?? structure;
-  return (
-    <PlaybackDeck>
-      <TimelineRow
-        model={timeline}
-        label={label}
-        icon="trajectory"
-        labels={{ frames: FrameWord }}
-        actions={() => (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Icon name="repeat" />}
-            title="Playback options"
-            aria-haspopup="menu"
-            onClick={(e: MouseEvent) => {
-              const el = e.currentTarget as HTMLElement;
-              openMenuBeside(
-                el.closest<HTMLElement>('.msui-root') ?? document.body,
-                el,
-                optionsMenu(viewer, structure),
-              );
-            }}
-          />
-        )}
-      />
-    </PlaybackDeck>
-  );
-}
-
 /**
  * The frames' chrome on a viewer's stage; none without the trajectory feature. `storyShows`: the story's bar holds
  * the corner (its frames keep their chip then).
@@ -152,21 +60,26 @@ export function framesChrome(viewer: StructViewer, storyShows: ReadonlyState<boo
     viewer.stage.showInRow('trajectory', shown),
   );
   const bar = derive([playing, onScreen, storyShows], (p, on, story) => (p && !on && !story ? [p] : []));
+  // the views' chunk at the first play
+  const load = playing.subscribe((p) => {
+    if (p) needFramesViews();
+  });
   return {
     row: {
       trajectory: () => (
         <For each={derive(playing, (p) => (p ? [p] : []))} by={(p) => p}>
-          {(p) => <FramesChip viewer={viewer} structure={p} />}
+          {(p) => <Show when={FramesViews}>{(m) => <m.FramesChip viewer={viewer} structure={p} />}</Show>}
         </For>
       ),
     },
     lead: () => (
       <For each={bar} by={(p) => p}>
-        {(p) => <FramesBar viewer={viewer} structure={p} />}
+        {(p) => <Show when={FramesViews}>{(m) => <m.FramesBar viewer={viewer} structure={p} />}</Show>}
       </For>
     ),
     dispose() {
       sub.unsubscribe();
+      load.unsubscribe();
       viewer.stage.showInRow('trajectory', false);
     },
   };

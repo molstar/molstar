@@ -45,6 +45,9 @@ export const PeriodicOptions: [Periodic, string][] = [
   ['off', 'As in the file'],
 ];
 
+/** Scene's rail tab: a frame row is on screen while it is the open panel. */
+export const SceneTab = 'core.tab.scene';
+
 /** What a frame is called in the rows' words ("Model 3 of 10"). */
 export const FrameWord = 'Model';
 

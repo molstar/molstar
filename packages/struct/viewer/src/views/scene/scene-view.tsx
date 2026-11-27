@@ -42,9 +42,9 @@ import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import type { StructureSource } from './scene-source.js';
 import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, pickedGroup, type SceneRow, SceneTreeModel } from './scene-tree.js';
-import { TimelineRow } from '@molstar/ui/components/playback/playback';
 import { loadGroupInspectors } from '../sequence/sequence-band.js';
-import { FrameWord, framesTimeline } from '../trajectory/frames.js';
+import { framesTimeline } from '../trajectory/frames.js';
+import { FramesViews, needFramesViews } from '../trajectory/frames-bar.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 
 /** Scene's own place in the rail. */
@@ -182,7 +182,11 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
     return {
       icon: <LiveIcon name={model.icon(row)} />,
       label,
-      content: <TimelineRow model={frames} lead={false} labels={{ frames: FrameWord }} />,
+      // the row's content from the frames' chunk, loaded at the first frame row
+      content: (() => {
+        needFramesViews();
+        return <Show when={FramesViews}>{(m) => <m.FrameRowContent timeline={frames} />}</Show>;
+      })(),
       trailing,
     };
   }
