@@ -623,7 +623,7 @@ export class BehaviorRegistry {
         else this.#call(e, source, () => fn(event));
       }
     }
-    if (deep) this.#depth(deep);
+    if (deep) this.#depth(deep, source);
   }
 
   #changed(s: StateSub, source: Source) {
@@ -632,11 +632,18 @@ export class BehaviorRegistry {
     s.last = v;
     const e = s.entry;
     if (!e.live?.states.includes(s)) return;
-    if (source.depth >= this.#o.maxDepth) this.#depth([e.behavior.id]);
+    if (source.depth >= this.#o.maxDepth) this.#depth([e.behavior.id], source);
     else this.#call(e, source, () => s.fn(v));
   }
 
-  #depth(ids: readonly string[]) {
+  /** The occurrences whose chain hit the bound: said once each, however many behaviors it reached (EC-387). */
+  readonly #deepSaid = new WeakSet<RunScope>();
+
+  #depth(ids: readonly string[], source: Source) {
+    // one issue a chain: two behaviors reached by the same change at the bound (a ping and a pong) are one stop, not
+    // two (the log keeps issues with different text apart)
+    if (this.#deepSaid.has(source.scope)) return;
+    this.#deepSaid.add(source.scope);
     const code = 'struct.behavior.depth';
     this.#o.report({
       code,
