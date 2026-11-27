@@ -50,7 +50,7 @@ Counted from a loaded structure, the section's tab closed; a step is a press (or
 - The editor's one size unfolded (F-CLIP-2: in Position and size only).
 - The handles' lifetime is the section's (F-CLIP-3 said: while the clip tool is on; the tool now follows the section).
 
-## Asks
+## Asks (the author, 2026-11-27: kept as built, provisional: "we will be iterating on this anyway with the volumes, no?")
 
 1. **Settings › Ghost** (the canvas look's clip ghost, also in the canvas card's Clipping) stays a look: saved, undone,
    exported, shown with the section closed. The brief's "the ghost look follows the same rule" is read as the handles'
