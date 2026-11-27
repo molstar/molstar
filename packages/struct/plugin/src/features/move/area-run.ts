@@ -30,6 +30,8 @@ import {
 import { matrixNow } from './matrix.js';
 import { type Placement, placementPose, readPose, turnOf, withPose } from './pose.js';
 
+export { matrixNow };
+
 /** A volume streamed for a structure: its structure (it moves with it), else none. */
 export function streamedFor(engine: PluginContext, ref: Ref): Ref | undefined {
   const state = engine.state.data;

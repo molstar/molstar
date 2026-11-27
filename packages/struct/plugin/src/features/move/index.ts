@@ -9,7 +9,7 @@
 // `move.set`). The transform itself is the node kind's own command (`structure.transform`, `shape.transform`,
 // `volume.transform`, `particles.transform`).
 
-import { Mat4 } from '@molstar/core/math/linear-algebra';
+import type { Mat4 } from '@molstar/core/math/linear-algebra';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
@@ -18,7 +18,6 @@ import { Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { MoveCommands, type MoveKind, moveAreaCommands } from './area.js';
-import { matrixNow } from './matrix.js';
 import type { MoveHandles } from './handles.js';
 import type { StructTool } from '../tools/tool.js';
 
@@ -44,13 +43,6 @@ export interface MoveTarget {
 export class MoveModel {
   readonly #active = new State<MoveTarget | undefined>(undefined);
   readonly active: ReadonlyState<MoveTarget | undefined> = this.#active.asReadonly;
-  /** The matrix a node has now (identity when it is not moved; undefined for a kind with no reader here). */
-  readonly #matrix: (target: MoveTarget) => Mat4 | undefined;
-
-  constructor(matrix: (target: MoveTarget) => Mat4 | undefined) {
-    this.#matrix = matrix;
-  }
-
   /** A handle is being dragged (Escape cancels the drag first, the tool stays on). */
   readonly dragging = new State(false);
   /** @internal: the handles' cancel (set by the feature's init). */
@@ -61,12 +53,6 @@ export class MoveModel {
   /** @internal */
   set(target: MoveTarget | undefined) {
     this.#active.set(target);
-  }
-
-  /** The active node's matrix now: where the handles are drawn. */
-  get matrix(): Mat4 | undefined {
-    const t = this.#active.value;
-    return t && this.#matrix(t);
   }
 }
 
@@ -152,17 +138,18 @@ export const Move: StructFeature = {
   title: 'Move by hand',
   depends: ['scene', 'structure', 'shape', 'tools'],
   tools: [MoveTool],
-  models: (ctx) => ({ move: new MoveModel((t) => matrixNow(ctx.engine, t.kind, t.ref)) }),
+  models: (ctx) => ({ move: new MoveModel() }),
   commands: (ctx) => [...moveCommands(ctx), ...moveAreaCommands(ctx)],
   init(ctx) {
     const model = ctx.models.move;
     const { engine } = ctx;
-    let centerOf: typeof import('./area-run.js').centerOf | undefined;
+    // the move area's chunk (matrix and center readers), set once the handles' load finished
+    let run: typeof import('./area-run.js') | undefined;
     const item = () => {
       const t = model.active.value;
-      if (!t || !centerOf) return undefined;
-      const matrix = matrixNow(engine, t.kind, t.ref);
-      const center = centerOf(engine, t.kind, t.ref, matrix);
+      if (!t || !run) return undefined;
+      const matrix = run.matrixNow(engine, t.kind, t.ref);
+      const center = run.centerOf(engine, t.kind, t.ref, matrix);
       const label = ctx.models.scene.get(t.ref)?.label ?? t.ref;
       return center ? { key: t.ref, value: { matrix, center }, label, kind: t.kind } : undefined;
     };
@@ -179,9 +166,9 @@ export const Move: StructFeature = {
     const show = () => {
       if (handles) return handles.update();
       if (!model.active.value || !engine.canvas3d || loading) return;
-      loading = Promise.all([import('./handles.js'), import('./area-run.js')]).then(([{ MoveHandles }, run]) => {
+      loading = Promise.all([import('./handles.js'), import('./area-run.js')]).then(([{ MoveHandles }, loaded]) => {
         if (disposed) return;
-        centerOf = run.centerOf;
+        run = loaded;
         handles = new MoveHandles(engine, item, model.commit, (on) => model.dragging.set(on));
         handles.update();
       });

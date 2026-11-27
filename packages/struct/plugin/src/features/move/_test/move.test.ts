@@ -42,6 +42,8 @@ beforeEach(async () => {
 afterEach(() => clearScene(p.engine));
 
 const shift = (x: number) => Mat4.fromTranslation(Mat4(), [x, 0, 0]);
+const matrixOf = async (ref: string) =>
+  Mat4.fromArray(Mat4(), (await p.run<{ matrix: number[] }>('move.pose', { ref })).data!.matrix, 0);
 const steps = () => p.models.history.steps.value.length;
 
 describe('move (F-MOVE-1)', () => {
@@ -58,10 +60,10 @@ describe('move (F-MOVE-1)', () => {
       kind: 'structure',
       transform: 'structure.transform',
     });
-    expect(Mat4.isIdentity(p.models.move.matrix!)).toBe(true);
+    expect(Mat4.isIdentity(await matrixOf(one.structure))).toBe(true);
     expect((await p.run('move.start', { ref: one.structure })).changed).toBe(false);
     await p.run('structure.transform', { structure: one.structure, matrix: shift(4) });
-    expect(Mat4.areEqual(p.models.move.matrix!, shift(4), 0)).toBe(true);
+    expect(Mat4.areEqual(await matrixOf(one.structure), shift(4), 0)).toBe(true);
     await expect(p.run('move.start', { ref: one.cartoon })).rejects.toMatchObject({ code: 'struct.scene.not-found' });
     expect((await p.run('move.end')).changed).toBe(true);
     expect((await p.run('move.end')).changed).toBe(false);
@@ -83,9 +85,9 @@ describe('move (F-MOVE-1)', () => {
     await p.plugin.commands.run('structure.transform', { structure: one.structure, matrix: shift(5) });
     expect(steps()).toBe(before + 2);
     await p.run('history.undo');
-    expect(Mat4.areEqual(p.models.move.matrix!, shift(4), 0)).toBe(true);
+    expect(Mat4.areEqual(await matrixOf(one.structure), shift(4), 0)).toBe(true);
     await p.run('history.undo');
-    expect(Mat4.isIdentity(p.models.move.matrix!)).toBe(true);
+    expect(Mat4.isIdentity(await matrixOf(one.structure))).toBe(true);
   });
 
   it('a shape is moved by the handles too, and they leave a node that is removed', async () => {
@@ -96,7 +98,7 @@ describe('move (F-MOVE-1)', () => {
     await p.run('move.start', { ref: repr.ref });
     expect(p.models.move.active.value).toMatchObject({ kind: 'shape', transform: 'shape.transform' });
     await p.run('shape.transform', { ref: repr.ref, matrix: shift(2) });
-    expect(Mat4.areEqual(p.models.move.matrix!, shift(2), 0)).toBe(true);
+    expect(Mat4.areEqual(await matrixOf(repr.ref), shift(2), 0)).toBe(true);
     await p.run('shape.remove', { ref: repr.ref });
     expect(p.models.move.active.value).toBeUndefined();
   });
