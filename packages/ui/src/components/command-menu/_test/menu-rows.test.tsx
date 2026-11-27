@@ -278,6 +278,37 @@ describe('the detail line (commands §5.1)', () => {
       const t = mount({ manager: m });
       t.type('auto');
       expect(detail(t)).toBe(long);
+      // the input is described by it (the option has its own description; a live region would say it twice)
+      const id = t.input().getAttribute('aria-describedby');
+      expect(id).toBeTruthy();
+      expect(t.container.querySelector(`#${id}`)?.textContent).toBe(long);
+    } finally {
+      if (meta) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', meta);
+      else delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+    }
+  });
+  it('measured again after the frame: a meta cut once laid out shows the line', async () => {
+    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const m = manager([
+      { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
+    ]);
+    let width = 0;
+    const meta = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.className === classes.rowMeta ? width : 0;
+      },
+    });
+    try {
+      const t = mount({ manager: m });
+      t.type('auto');
+      expect(detail(t)).toBeUndefined();
+      // laid out after the row rendered: cut
+      width = 200;
+      await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+      flush();
+      expect(detail(t)).toBe(long);
     } finally {
       if (meta) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', meta);
       else delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;

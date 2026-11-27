@@ -19,6 +19,7 @@ import {
   For,
   flushFrame,
   frameState,
+  observeResize,
   on,
   onCleanup,
   restartable,
@@ -113,7 +114,8 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   // not show it whole (a count, a reason or a path in its place, or cut): never a tooltip over what the menu sits on,
   // where a preview draws.
   const detail = state<string | undefined>(undefined);
-  watch([highlight, rows, manager.browsing, group], () => {
+  const detailId = `${listId}-detail`;
+  const measureDetail = () => {
     const row = rows.value.find((x) => x.kind === 'match' && x.index === highlight.value);
     if (row?.kind !== 'match') return detail.set(undefined);
     const c = row.match.command;
@@ -126,7 +128,18 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
     const meta = document.getElementById(optionId(row.index))?.querySelector<HTMLElement>(`.${classes.rowMeta}`);
     const cut = !!meta && meta.scrollWidth - meta.clientWidth > 1;
     detail.set(description && (replaced || cut) ? description : undefined);
+  };
+  // Measured now, and again after the frame (the rows' DOM and its layout updated: a row just rendered, a count
+  // written) and when the list's width changes (a cut depends on it).
+  let measuring = 0;
+  const raf = typeof requestAnimationFrame === 'function';
+  watch([highlight, rows, manager.browsing, group], () => {
+    measureDetail();
+    if (!raf) return;
+    cancelAnimationFrame(measuring);
+    measuring = requestAnimationFrame(() => measureDetail());
   });
+  onCleanup(() => raf && cancelAnimationFrame(measuring));
   const shared = derive([group, manager.groups], (g) => [...manager.groupPath(g)].reverse().find((x) => x.shared));
   const active = derive([highlight, rows], (h, r) => (r.some((x) => x.kind !== 'caption') ? optionId(h) : undefined));
 
@@ -214,6 +227,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
       aria-expanded="true"
       aria-controls={listId}
       aria-autocomplete="list"
+      aria-describedby={derive(detail, (d) => (d ? detailId : undefined))}
       aria-label="Command"
       autocomplete="off"
       spellcheck={false}
@@ -298,6 +312,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
         role="listbox"
         aria-label="Commands"
         viewportRef={(el) => {
+          observeResize(el, () => measureDetail());
           // Reads only (a scroll event): the rows down to two screens below the top.
           on(el, 'scroll', () => grow(Math.ceil((el.scrollTop + 2 * el.clientHeight) / RowPx)), { passive: true });
         }}
@@ -349,7 +364,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
       </ScrollArea>
       <Show when={detail}>
         {(d) => (
-          <p class={classes.detail} data-menu-detail="">
+          <p id={detailId} class={classes.detail} data-menu-detail="">
             {d}
           </p>
         )}
