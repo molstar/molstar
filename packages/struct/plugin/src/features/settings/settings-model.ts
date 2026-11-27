@@ -104,6 +104,11 @@ export class SettingsModel {
     this.#uiTheme.set(theme);
   }
 
+  /** Whether a store that keeps between visits is composed (`options.storage`): Settings' Storage says so. */
+  get keeps(): boolean {
+    return this.stores.keeps;
+  }
+
   /** The area ids, in the order composed. */
   get ids(): readonly string[] {
     return [...this.areas.keys()];

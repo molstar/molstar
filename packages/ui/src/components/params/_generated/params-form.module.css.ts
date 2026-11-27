@@ -88,6 +88,10 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
     min-width: 0;
     display: grid;
 
+    &[hidden] {
+      display: none;
+    }
+
     & > * {
       grid-column: 1 / -1;
     }

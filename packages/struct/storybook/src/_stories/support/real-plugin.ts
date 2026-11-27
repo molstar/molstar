@@ -24,6 +24,7 @@ import {
   type StructPlugin,
   type StructPluginConfigPatch,
   type StructPluginSpec,
+  type StructStorage,
   type StructView,
 } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec, readLink } from '@molstar/struct-plugin/default';
@@ -128,6 +129,8 @@ export interface RealPluginOptions {
   readonly media?: StructMediaPort;
   /** Edits the default spec (a story that leaves a feature out). */
   readonly spec?: (base: StructPluginSpec) => StructPluginSpec;
+  /** The storage port (a story whose viewer keeps something between visits); none: it keeps nothing. */
+  readonly storage?: StructStorage;
 }
 
 /** One command run, as `plugin.events.command` reported it. */
@@ -211,6 +214,7 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
       assets: options.assets ?? servedAssets,
       clock: options.clock ?? frameClock(),
       ...(options.media || options.stage ? { media: options.media ?? domMediaPort() } : {}),
+      ...(options.storage ? { storage: options.storage } : {}),
     });
   } finally {
     makingPlugins--;

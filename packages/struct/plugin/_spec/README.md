@@ -2968,8 +2968,9 @@ opening a session never changes a preference.
 ### Privacy
 
 - `storage.list` (read), `storage.forget({ store, id? })` and `storage.clear({ confirm })`: all through the port, all
-  headless, never undone (effect `view`). Only Forget everything asks: without `confirm` its check refuses it
-  (`invalid`, `field: 'confirm'`); forgetting a preference store by `id` is refused the same way (`field: 'id'`). An
+  headless, never undone (effect `view`). Whether a store that keeps between visits is composed is
+  `models.settings.keeps`, never read from a message. Only Forget everything asks: without `confirm` its check refuses
+  it (`invalid`, `field: 'confirm'`); forgetting a preference store by `id` is refused the same way (`field: 'id'`). An
   empty `id` is no id: the whole store. Forgetting `settings`, `keymap` or `layout` resets the running values of their
   areas: what is shown is what is kept.
 - `settings.get({ area? })` and `settings.set({ area, values })`: preferences only, never an undo step and never safe. A

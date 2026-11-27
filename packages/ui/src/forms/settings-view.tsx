@@ -9,7 +9,7 @@
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ExpandableList, Expandable } from '../components/expandable/expandable.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
-import { ParamsForm, type ParamsFormLabels, searchParams } from '../components/params/params-form.js';
+import { ParamsForm, type ParamsFormLabels, searchParams, shownRows } from '../components/params/params-form.js';
 import { TextInput } from '../components/text-input/text-input.js';
 import { type Child, effect, For, type MaybeReactive, onCleanup, Show } from '../dom/index.js';
 import { ViewEmpty, ViewStack, ViewToolbar } from '../shell/view-frame.js';
@@ -129,6 +129,13 @@ function Group(props: {
   const hidden = derive(search, (s) => !!s && !s.any);
   effect(hidden, (h) => props.report(group.id, !h));
   onCleanup(() => props.report(group.id, undefined));
+  // a group of one row draws no heading (styles §8): the row stands alone, its own label naming it
+  if (shownRows(group.form.params, group.form.values.value as Record<string, unknown>) <= 1)
+    return (
+      <div hidden={hidden} data-settings-group={group.id}>
+        <ParamsForm form={group.form} search={search} labels={props.labels} />
+      </div>
+    );
   return (
     <div hidden={hidden} data-settings-group={group.id}>
       <Expandable

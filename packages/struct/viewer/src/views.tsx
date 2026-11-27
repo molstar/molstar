@@ -23,6 +23,7 @@ import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution, StructViewContext } from './spec.js';
 import { HomeView } from './views/home/home-view.js';
 import { ExportView } from './views/export/export-view.js';
+import { SettingsView } from './views/settings/settings-tab.js';
 import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionView } from './views/selection/selection-view.js';
@@ -130,7 +131,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Settings',
       icon: 'settings',
       dock: 'foot',
-      view: standIn('Settings.'),
+      view: SettingsView,
     },
     {
       place: 'rail-tab',

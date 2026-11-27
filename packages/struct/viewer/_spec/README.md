@@ -567,17 +567,18 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 ### Canvas settings
 
 The card (`core.card.canvas`, the toolbar's Canvas settings; a chunk of its own loaded at its first open,
-`loadCanvasCard`: the app's start carries none of it): `CanvasCardModel`'s sections as expandable wells, in the design's
-order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field,
-bloom), Marking, Camera, Clipping, then This device (folded, marked: a preference, neither undone nor saved; its groups
-as the canvas's design: Performance, Graphics backend, XR, then Camera and controls), then extensions' `canvas-section`
-parts. Each look section is the one form over the engine's params (`canvasLookParams`, plugin › Canvas › Look and
-device): an edit runs `canvas.set` with its section's patch (a press a gesture: a drag one step); the device's is
-`settings.set { area: 'device' }` per key. The forms follow the look and the device when they change elsewhere (an
-undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its
-source): its look items are the engine's own params (Clipping's Near beside Far, the engine's `cameraClipping.near`),
-the device's v5's groups; the trackball's spin is the device's (and the toolbar's Spin), the layout the shell's. The
-shell's card chrome holds its title, Close and Back.
+`loadCanvasCard`: the app's start carries none of it): a search over its forms (ui's `formSearch`, styles §8.4: a
+section with no match hides, one that matches opens), then `CanvasCardModel`'s sections as expandable wells (a form of
+one row draws no heading), in the design's order: Background, Lighting and effects (lighting, occlusion, shadow,
+outline, fog, illumination, depth of field, bloom), Marking, Camera, Clipping, then This device (folded, marked: a
+preference, neither undone nor saved; its groups as the canvas's design: Performance, Graphics backend, XR, then Camera
+and controls), then extensions' `canvas-section` parts. Each look section is the one form over the engine's params
+(`canvasLookParams`, plugin › Canvas › Look and device): an edit runs `canvas.set` with its section's patch (a press a
+gesture: a drag one step); the device's is `settings.set { area: 'device' }` per key. The forms follow the look and the
+device when they change elsewhere (an undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's
+`SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near beside Far, the
+engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
+Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
 
 ## Export
 
@@ -589,16 +590,17 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
 - **Sections** (expandable wells, open as the person left them this session): Image & animation (open first), Camera,
   Session & state, Upload to the state server, Geometry, Models; extensions' `export` sections after.
 - **Image** (`ExportImageModel`): the Image | Animation strip only with `video.export` composed; the request, its plan
-  and the preview's state are the plugin's `models.export` (its `edit` on each change, its `plan` re-resolved with the
-  look and the view's size, its `preview`); the preview (the same `export.image` path, raw RGBA at 320 px on its long
-  side, again 300 ms after the request, the look, the camera or the plan changed, while the section is shown: `watch`):
-  a change marks a settled preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending
-  flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least
-  `config.export.crop.minPx` a side; a drag starts or moves it, arrows move it a frame pixel (Shift: 10), Alt+arrows its
-  right and bottom edges, Delete clears; v5's Crop fits the settled preview's content box with a tenth around it once,
-  then it is a box like a drawn one; Reset crop shown while there is one); Auto-crop is `crop: 'auto'`, its box shown
-  only once the preview settled (the content box of its picture, EC-195), and Download with it waits for the settle up
-  to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
+  and the preview's state are the plugin's `models.export` (its `edit` on each change, with the whole request: `edit`
+  merges, so what the view leaves out is cleared; its `plan` re-resolved with the look and the view's size, its
+  `preview`); the preview (the same `export.image` path, raw RGBA at 320 px on its long side, again 300 ms after the
+  request, the look, the camera or the plan changed, while the section is shown: `watch`): a change marks a settled
+  preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change
+  mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a
+  drag starts or moves it, arrows move it a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete
+  clears; v5's Crop fits the settled preview's content box with a tenth around it once, then it is a box like a drawn
+  one; Reset crop shown while there is one); Auto-crop is `crop: 'auto'`, its box shown only once the preview settled
+  (the content box of its picture, EC-195), and Download with it waits for the settle up to
+  `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
   (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
   converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
   (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,
@@ -621,6 +623,30 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   Models without reopening; the image's dry run is asked again when a view attaches or goes.
 - **Ports** (`ExportPorts`): `save(file)` (the page's download), `copyImage(png: Promise<Blob>)`, `copyText` (the
   clipboard where it takes them); a test passes its own.
+
+## Settings
+
+`views/settings/`: the Settings foot tab (`core.tab.settings`), a chunk (`settings-tab.ts`); its model is DOM-free
+(`settings-model.ts`, tested in Node).
+
+- **Search**: one field over everything (ui's `searchParams` per form, a group's title taking its words first; a
+  behavior by its category, label, description and id; Storage by its stores): only what matches shows, its sections
+  open; cleared, the person's own open state returns.
+- **Groups** (preferences, `settings.set`, no undo step): Appearance (`layout`: Theme, Legends), Camera, Performance,
+  Advanced (the device's `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither undone nor
+  saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one row shown
+  (derived from its values: a `hideIf` moves it) draws no heading (styles §8): the row stands alone.
+- **Behaviors**: every behavior of `models.behaviors`, as it comes and goes (a category's rows a state, keyed by id),
+  grouped by category (case-insensitive, capitalized; a category of one behavior draws no heading),
+  `viewerSpec.settings.behaviorsFirst` first (default the focus's surroundings); each its switch (a one-row form: label,
+  description; `behavior.set-enabled`), what it runs on (its triggers), a failed one's reason (its switch tries again),
+  Options folded (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
+  `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
+  generic commands.
+- Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
+  Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
+  search, a reload of the list; a press while it clears does nothing); without a store that keeps
+  (`models.settings.keeps`), "This viewer keeps nothing between visits".
 
 ## Ports
 
@@ -651,6 +677,10 @@ only for it (Names).
   tree. Why: a host's unlayered styles win, and another Mol\* UI on the page is untouched.
 
 ## Visual language
+
+- **Long forms and one row** (ui's styles §8.4): Settings and the canvas card each take one search over their forms
+  (ui's `formSearch`): the matching rows show, their sections open, the rest hide; a section or form of one row draws no
+  heading (Occlusion, Fog: the row's label names it).
 
 A view composes `@molstar/ui`'s components and tokens; its own styling is layout only (a display, a gap from a token, a
 fixed region's width), never a control's or a row's look, the accent or a color outside data. Why: one look for every

@@ -102,7 +102,7 @@ for the run (composition.md, Behaviors).
 
 What persistence draws is one view, in [views.md](views.md), Settings: the Storage view at the end of Settings (what this
 browser keeps, its saved presets with Remove and Export, Forget, Forget everything, which alone asks, inline and once).
-With no store passed it says "This viewer keeps nothing between visits". **Mock**: `Mocks/Settings` (storage empty and full).
+With no store passed it says "This viewer keeps nothing between visits". **Mock**: `Viewer/Settings` (the mock retired) (storage empty and full).
 **Precedent**: a browser's site-data panel, per-item Forget beside Clear all.
 
 ## Configuration
@@ -131,7 +131,7 @@ With no store passed it says "This viewer keeps nothing between visits". **Mock*
 
 - plugin-context.md: the `storage` port's row and the `storage.namespace` row follow this draft (edits below).
 - composition.md: Ports and options links here.
-- views.md: the Storage view at the end of Settings (Mock: `Mocks/Settings`, storage empty and full).
+- views.md: the Storage view at the end of Settings (Mock: `Viewer/Settings` (the mock retired), storage empty and full).
 - Tests: each store round-trips; a newer version dropped; a throwing store keeps the visit working; budgets refused
   with their codes; two plugins with one key refused; a fake second tab's write re-read.
 

@@ -67,6 +67,8 @@ describe('keys and nothing kept by default', () => {
   it('F-STORE-1: with no storage passed the plugin keeps nothing between visits', async () => {
     const p = part();
     expect(p.stores.keeps).toBe(false);
+    // the structured signal Settings' Storage reads (never the message)
+    expect(p.settings.keeps).toBe(false);
     expect((await run(p, 'storage.list')).message).toBe('This viewer keeps nothing between visits');
   });
 

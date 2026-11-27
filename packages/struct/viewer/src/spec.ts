@@ -161,6 +161,8 @@ export interface StructViewerSpec {
    * (below the band), `cursor` (beside the pointer), `auto` (the bottom right, beside the pointer on a small stage).
    */
   readonly hoverLabel?: HoverLabelPlace;
+  /** The Settings view (viewer › Settings): the behaviors listed first (default: the focus's surroundings). */
+  readonly settings?: { readonly behaviorsFirst?: readonly string[] };
   /** The Export view (viewer › Export). */
   readonly export?: {
     /** Download with Auto-crop waits for the preview to settle this long (ms, 2,000), then crops from the render. */
@@ -210,6 +212,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },
     selection: { summary: { namedStructures: 3 }, oneOpen: true, superposeReference: 'first' },
     restoreMs: 8000,
+    settings: { behaviorsFirst: ['focus.behavior.surroundings'] },
     legends: { show: true, max: 3 },
     hoverLabel: 'bottom-right',
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
