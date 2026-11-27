@@ -217,9 +217,12 @@ scene other rows (TODO).
   in the shell's split above the main view (`top: split`, ui shell §2.1), resizable by its edge, never over the
   structure; shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept
   layout never brings back a band that should not show); shown at its last height, kept in the plugin's `layout` store
-  (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else `heightPx` (a band hidden and shown again, a
-  reload). Why a split, not the stage's overlaid band: the structure keeps all of its canvas (the author: never over the
-  structure).
+  (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else at what its content wants (`contentHeight`,
+  followed while shown and as the stage's size changes, at most `maxShare` of the stage, default `BandMaxShare` 0.4:
+  past it the band scrolls), else `heightPx` (a band hidden and shown again, a reload). Why its content's height: a
+  fixed one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a
+  share: many tracks never take the canvas. Why a split, not the stage's overlaid band: the structure keeps all of its
+  canvas (the author: never over the structure).
 
 ## Command menu
 
@@ -636,15 +639,16 @@ code: `@molstar/struct-plugin/testing-picks`).
 ## Sequence
 
 - **The band** (`core.top.sequence`, a `stage-top` part; F-SEQ-1): the plugin's one Seq\* viewer
-  (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), 96 px when shown. Only
-  the sequences: the complex as the plugin describes it (plugin › Sequence, Band: one row, a block a chain named by its
-  chain id, the ruler with residue numbers on top, then the residues, a box each with its letter where it fits, then the
-  secondary structure; no label column, as Prism's: the tracks are named Ruler, Residues and Secondary structure in the
-  inspector), no head and no controls of its own; what it shows is set in the Sequence node's inspector. Hover,
-  selection (SELECT-3's toggle and Shift range) and focus are linked by the plugin's adapter. Its code is a chunk
-  (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's start. Why no controls: the canvas stays
-  clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band Prism drew is the agreed one
-  (the author), kept in a section of its own above the canvas rather than over it.
+  (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), as tall as what is
+  described (`bandContentHeight`: Seq\*'s laid-out tracks, its canvas as tall as its content, and the legend row while
+  on; Stage, Bands). Only the sequences: the complex as the plugin describes it (plugin › Sequence, Band: one row, a
+  block a chain named by its chain id, the ruler with residue numbers on top, then the residues, a box each with its
+  letter where it fits, then the secondary structure; no label column, as Prism's: the tracks are named Ruler, Residues
+  and Secondary structure in the inspector), no head and no controls of its own; what it shows is set in the Sequence
+  node's inspector. Hover, selection (SELECT-3's toggle and Shift range) and focus are linked by the plugin's adapter.
+  Its code is a chunk (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's start. Why no
+  controls: the canvas stays clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band
+  Prism drew is the agreed one (the author), kept in a section of its own above the canvas rather than over it.
 - **Ink** (`inkProperties`): drawn on the canvas, not on a card: the band's element carries the canvas's color
   (`StageModel.ink`) as Seq\*'s `--msui-bg` and `--seq-track` (the view's background and the tracks' wells), its theme
   as `data-msui-theme` (the text, accent and residue colors of that theme); Seq\* reads its token table from them at the
@@ -653,8 +657,9 @@ code: `@molstar/struct-plugin/testing-picks`).
   window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on the plugin's
   viewer (`viewer.extend`) while a band is mounted and undone when it goes. Why here: the plugin composes Seq\* headless
   (its entry has no navigator), and the gestures are the mounted view's.
-- **Legend**: while the Sequence node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a
-  row under the tracks (`mountLegend`, compact, horizontal), in the band's ink; off, the row is empty.
+- **Legend**: off by default (`plugin.models.sequence.legend`; the author: legends off by default); while the Sequence
+  node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a row under the tracks
+  (`mountLegend`, compact, horizontal), in the band's ink; off, the row is empty.
 - **Defaults** (`sequenceBandShown`): shown while the style is not `none` and a SeqViewSpec is loaded or the followed
   structure has polymers (EC-44: none, no band and no Sequence node) and a chain shown (EC-124: chains none, no band
   until one is shown); past the size gate the node says "whole chains", muted (EC-125).

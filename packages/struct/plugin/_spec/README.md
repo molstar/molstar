@@ -2521,12 +2521,12 @@ and SeqViewSpec loading work with no UI (a host, a test).
   structure the band shows described again; `structure` defaults to it (none shown and none named:
   `struct.scene.not-found`); a band set for a structure not shown waits for it. `sequence.set-style` (`none`, `text`,
   `tracks`) and `sequence.set-legend { visible }` are the view's (`view`, safe; `plugin.models.sequence.style`,
-  `legend`, never saved): the UI that mounts the viewer draws them. A described structure has two views of one
-  description, tracks first and `text` (lines of letters) second, the text view one section of the complex whatever
-  `apart` says (one more section, never every chain's again); the style shows one (`viewer.view.show`), so a style is
-  never a change of the spec. Why: the spec is the document (the `sequences` level); a view's run must not move it.
-  `sequence.follow { on }` is `behavior.set-enabled` of `sequence.behavior.follow`. The scheme's name is not checked
-  (Seq\*'s registry is not in the headless entry): an unknown one is drawn as Seq\* draws it.
+  `legend`, never saved; the legend off by default): the UI that mounts the viewer draws them. A described structure has
+  two views of one description, tracks first and `text` (lines of letters) second, the text view one section of the
+  complex whatever `apart` says (one more section, never every chain's again); the style shows one (`viewer.view.show`),
+  so a style is never a change of the spec. Why: the spec is the document (the `sequences` level); a view's run must not
+  move it. `sequence.follow { on }` is `behavior.set-enabled` of `sequence.behavior.follow`. The scheme's name is not
+  checked (Seq\*'s registry is not in the headless entry): an unknown one is drawn as Seq\* draws it.
 - **Tracks** (`sequenceTracks` on a feature or an eager extension, read once at creation, as `labels`; `bandTracks`):
   the band can show the built-ins (`ruler`, `letters`, `secondary`), then each composed part's tracks in the composed
   order (`plugin.models.sequence.tracks`: id and label; `sequence.add-track` and `set-tracks` accept them). A track's id

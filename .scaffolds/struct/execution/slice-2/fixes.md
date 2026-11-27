@@ -27,8 +27,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   - Selection's Color | Transparency | Glow | Material strip wraps (Material on a line of its own) and the swatch row wraps; the layout check did not catch the strip. Owner: FORMS-2 (and the strip rule).
   - The panels dim for a second or more while a load runs. Owner: TOOLBAR (the busy overlay's rule from EXPORT-2: a person's blocking task past its delay only).
 
-- **The floating stage pane covers the sequence band and the overlays** (the orchestrator's look at PLACES, 2026-11-27): it opens at the stage's top-left over the band, and the band's divider line is drawn over the pane (the stacking order). Keep it inside the canvas below the band by default, above every stage chrome. Owner: SEQ-BAND-2 or the fix stage's layout lane.
-
 - `state.run-action`/`state.apply` with bad params before the lazy part has loaded are refused as `failed` (`struct.state.bad-params`), not `invalid` (STATE-TREE's fix round, 2026-11-27): `check` reads the part's definitions. Owner: the next lane in the state tree.
 
 - **Particles' inspector words** (the orchestrator's look at PARTICLES, 2026-11-27): a failed target's line says "failed" without its reason; a list's facts list every kind with "none" (Entities, Compartments, Fibers); the list's row label repeats "(frame 0)" beside its frame row. Owner: the fix stage (FORMS-2 or LOOKS-3).
@@ -40,8 +38,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **Format sniffers log errors on a truncated BinaryCIF header** (the orchestrator's look, 2026-11-27): `looksLikeMmcifParticles` and `sniffCifVariant` decode the first bytes' msgpack and throw "truncated: no value at byte 65740", logged as errors on every load of a large bcif. A sniff should read a short header without throwing. Owner: a later data lane.
 
 - `packages/struct/plugin/src/behaviors/registry.ts` is 806 lines (`file-size`, at EXPORT-2's merge): split or say why it stays whole. Owner: the next lane in behaviors.
-
-- **The sequence band isn't the agreed one** (the author, 2026-11-27, ours beside Prism's: "the seq view isn't how we agreed to do it either (on the same 'ink' as the canvas) and this was already implemented in prism (although i do want to keep a separate section now, not the overlap we had there)"). Ours: a framed card on its own background, the whole chain squeezed into one overview strip, its track named "letters", no ruler, no secondary structure. Prism's: on the canvas's ink, a ruler with residue numbers, residue boxes, the secondary-structure track, a range brush. Kind: design not followed (views.md: "on the canvas's background"), a port missed. Owner: SEQ-BAND-2: Prism's band ported (its tracks, ruler, brush, on the canvas's ink) into the separate section above the canvas; checked in the app, not only a story.
 
 - **Select mode replaces instead of adding** (the author, 2026-11-27: "selection mode should be additive by default imo and toggle on click. this needs iteration too"). v5's Select mode toggles a click's part in and out of the selection; ours replaces it: a fidelity miss. Owner: SELECT-3: in Select mode a click toggles (adds, or removes when already selected), Shift extends a range, a click on nothing clears (as now); the toolbar's selection chip and the summary follow; tests against v5's selection mode.
 
@@ -56,6 +52,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **Esc, the toolbar's Expand and its "…"** (the author, 2026-11-27: "also make esc clear the selection too"; "include the expand viewport icon in the main toolbar"; "better icon than ... on the canvas toolbar?"). Owner: TOOLBAR (with CLEAR-FOCUS): after tools and overlays in Esc's order, Esc clears the focus and the selection; Expand (the viewport) a button on the toolbar, not only under More; More's icon one that says what it holds (view options: spin, measure, canvas settings, export), chosen against the icon set with its tooltip.
 
 - **No way to clear the focus from the canvas** (the author, 2026-11-27, with Prism's toolbar button: "should we add 'clear focus' to the toolbar. currently it's very hard to figure how how to remove the focus visuals when you click on something"). Kind: missing feature (Prism has it). Owner: CLEAR-FOCUS: a toolbar button shown only while something is focused (Prism's icon, "Clear focus" with its key in the tooltip), `focus.clear`; Esc clears the focus when no tool or overlay is open (after them in Esc's order); a click on empty canvas unchanged (INTERACT's: Interact resets the camera, Select clears the selection).
+
+- **`canvas-marks.test.ts` › a hovered bond lights and labels its atoms … failed once in an unshuffled full run** (on SEQ-BAND-3's merged tree, 2026-11-27): passes alone and in two full reruns; a cross-file leak or a timing dependency in the hover feature's tests. Owner: the fix stage (slice-4), unless it recurs.
 
 - **`story-card.test.tsx` fails in an unshuffled full run** (on SEQ-BAND's merged tree, the Markdown host's link table): another file leaks into SNAPSHOTS' tests, beside their shuffled failures. Owner: ORDER-FIX-3, first in the queue.
 
@@ -126,6 +124,11 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
 
 ## Fixed
+
+SEQ-BAND-2 (`e08a04055`):
+
+- ✓ **The floating stage pane covers the sequence band and the overlays** (the orchestrator's look at PLACES, 2026-11-27): it opens at the stage's top-left over the band, and the band's divider line is drawn over the pane (the stacking order). Keep it inside the canvas below the band by default, above every stage chrome. Owner: SEQ-BAND-2 or the fix stage's layout lane.
+- ✓ **The sequence band isn't the agreed one** (the author, 2026-11-27, ours beside Prism's: "the seq view isn't how we agreed to do it either (on the same 'ink' as the canvas) and this was already implemented in prism (although i do want to keep a separate section now, not the overlap we had there)"). Ours: a framed card on its own background, the whole chain squeezed into one overview strip, its track named "letters", no ruler, no secondary structure. Prism's: on the canvas's ink, a ruler with residue numbers, residue boxes, the secondary-structure track, a range brush. Kind: design not followed (views.md: "on the canvas's background"), a port missed. Owner: SEQ-BAND-2: Prism's band ported (its tracks, ruler, brush, on the canvas's ink) into the separate section above the canvas; checked in the app, not only a story.
 
 ORDER-FIX-2:
 
