@@ -25,7 +25,7 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { StructViewContext } from '../../spec.js';
-import { type CanvasCardForm, CanvasCardModel, type CanvasCardSection } from './canvas-card-model.js';
+import { type CanvasCardForm, CanvasCardModel, type CanvasCardSection, readLookFocus } from './canvas-card-model.js';
 
 /** One search per form (styles §8.4): made once per section, read by the section's visibility and the form alike. */
 type FormSearches = ReadonlyMap<CanvasCardForm, ReadonlyState<ParamsSearch | undefined>>;
@@ -91,6 +91,15 @@ export const CanvasCard = domView<StructViewContext>(({ ctx }) => {
   // taking their words first; a section with no match hides, one that matches opens
   const query = new State('');
   const searching = derive(query, (q) => q.trim().length > 0);
+  // opened at a section (`view.open { section }`): it opens; with words (Settings' way to a row), the search shows them
+  const opened = new State<string | undefined>(undefined);
+  const focus = ctx.focus.subscribe((f) => {
+    if (!f) return;
+    const { section, words } = readLookFocus(f);
+    opened.set(section);
+    if (words !== undefined) query.set(words);
+  });
+  onCleanup(() => focus.unsubscribe());
   const searchesOf = (section: CanvasCardSection): FormSearches =>
     new Map(section.forms.map((f) => [f, formSearch(f.form, query, `${section.title} ${f.title}`)]));
   const shown = (searches: FormSearches) =>
@@ -109,7 +118,9 @@ export const CanvasCard = domView<StructViewContext>(({ ctx }) => {
       <ExpandableList>
         <For each={model.sections} by={(s) => s.id}>
           {(section) => {
-            const own = new State(section.open);
+            const own = new State(section.open || opened.value === section.id);
+            const sub = opened.subscribe((id) => id === section.id && own.set(true));
+            onCleanup(() => sub.unsubscribe());
             const searches = searchesOf(section);
             return (
               <div hidden={derive(shown(searches), (s) => !s)} data-canvas-section={section.id}>

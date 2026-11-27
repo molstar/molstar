@@ -2004,8 +2004,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   restores its look through the model. Without the canvas feature nothing of the canvas is saved.
 - **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
-  `light` (white) or `dark` (black) by `models.settings.uiTheme`; switched off, the look's shows again. An image is
-  always of the look's background.
+  `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background
+  (`models.canvas.backgroundSet`: a `canvas.set` of origin `person` with a background color, any color; a look restored
+  by undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's
+  shows again. An image is always of the look's background.
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
   and on each change: pixel scale, resolution mode, pick scale and transparency (the canvas context), multi-sampling
@@ -2667,12 +2669,20 @@ presets' extra representation types (line, carbohydrate) load the same way on fi
 
 The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Preset and Styles groups.
 
+- **The quick rows first**: the preset rows and the quick style rows have `order: -1` (`@molstar/ui` commands §2.3), so
+  Preset opens on the presets and Styles on the quick styles, the other rows (by target, from a file; color by, palette,
+  layers) below. Why: those are what a person opens the group for; the rest is the advanced part.
+
 - **A row per representation preset** (generated, `structure.apply-preset.<id>`, made again when the catalog or the
   saved presets change): its title, its group as the caption (Saved for a saved one), a painted thumbnail
-  (`thumbnails.ts`: an SVG data URL of what it shows on a schematic structure, data colors only; a built-in's from
-  `PresetLooks`, a preset's own `thumbnail` first, else its result on the first structure in scope), its description
-  (and "Adds beside what is there", or "Applies on click, no preview" for a wrapped one). Greyed with its reason where
-  it does not apply (EC-253). A run is `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>").
+  (`thumbnails.ts`: an SVG data URL of what it shows on a small reference structure, hemoglobin's α and β chains and
+  their hemes (4HHB, projected once): a ribbon through the Cαs, balls and sticks, spheres far first, a surface's blob,
+  an outline as an ink silhouette; data colors only; the painter a chunk of its own, loaded at the feature's init, off
+  the start, a row's `thumbnail` a getter read when it is drawn (its icon until the painter is in; no row made again,
+  `toDefinition` keeps the getter); a built-in's from `PresetLooks`, a preset's own `thumbnail` first, else its result
+  on the first structure in scope), its description (and "Adds beside what is there", or "Applies on click, no preview"
+  for a wrapped one). Greyed with its reason where it does not apply (EC-253). A run is `structure.apply-preset` (a
+  `view` that queues it: one step, "Preset: <title>").
 - **The mode** (keep mine, replace all, add) is the Preset group's shared argument, `keep-mine` by default; it is shown
   always (a group's shared argument is static), not only while the structure has the person's components.
 - **The target**: the menu's values (`StructMenu.setValues`, `commands/menu-values.ts`): the viewer opens a family's
@@ -2686,11 +2696,14 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   the plugin goes; never a commit, no step. A representation that fails to build is disposed with what was made. Its
   ports (the canvas, how a representation is made, the time: the clock port's) are the engine's, a test's stand-in. The
   dry run and the draw together within `config.presets.previewBudgetMs` (200 ms): past it the preview is skipped with
-  its reason ("No preview: over 200 ms"), never drawn late, and the row's count says so next time (by preset, structure
-  and version). Why not `config.themes.preview.budgetMs`: that is a strip's slice per frame (4 ms), and a
-  representation's build cannot be sliced. A change of the group's mode while a row rests draws its preview again in the
-  new mode (one session: the browse's clear still takes it away). The count ("3 components") and the preview skip a
-  structure past `config.preview.maxAtoms`: no dry run of a huge structure per hover. `models.lookMenu.preview` says
+  its reason, never drawn late, and the row's count says so next time (by preset, structure and version). A draw over
+  the budget at full quality is drawn once more coarse (the representations' lowest quality) on a budget of its own, and
+  coarse at once next time ("3 components · coarse preview"); over it even coarse, "No preview: over 200 ms, even
+  coarse"; a dry run alone over it, "No preview: its dry run over 200 ms". Why not `config.themes.preview.budgetMs`:
+  that is a strip's slice per frame (4 ms), and a representation's build cannot be sliced. A change of the group's mode
+  while a row rests draws its preview again in the new mode (one session: the browse's clear still takes it away). The
+  count ("3 components") and the preview skip a structure past `config.preview.maxAtoms` and say so ("No preview:
+  1,234,567 atoms, over the 500,000 bound"): no dry run of a huge structure per hover. `models.lookMenu.preview` says
   what is previewed, or why not. The manager's preview port is `features/look/preview-port.ts`.
 
 ### Styles

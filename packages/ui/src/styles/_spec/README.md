@@ -30,6 +30,9 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   it reads a step under the title; rows, labels and values 12 regular; a heading over a group (`ViewHeading`) and
   captions 11. Why: a well whose header matches the view's title reads as a second title, and a panel of folded wells as
   a stack of titles (the author: "the font sizing is off, should use smaller font").
+- **Labels in sentence case**: a param's label without its own is its name's words, the first capitalized, initialisms
+  in capitals, names spelled their own way (`nameToLabel`, `forms/labels.ts`: "Pixel scale", "XR", "Target FPS",
+  "Hi-Z"). Why: title case reads as a heading on every row, and a name's raw form ("Xr") is no word.
 - Tabular figures wherever numbers stack (`.msui-num`).
 - **Overflow**: text that is cut off fades at its end (`msui-fade-overflow`, no ellipsis), but only variable content (a
   name, data in a row, a file name). The UI's own labels (buttons, choices, options, menu items, tabs) are never cut:
@@ -379,6 +382,10 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   (`content`: a playback bar in a tree) fills the text column in place of the label and description and shrinks with it,
   never in the trailing column (which keeps its width and would run past the row's edge). A list of facts (label and
   value, no icons) is `plain`: no slot, its text on the column; a list of things keeps the slot even when empty.
+- **A row that turns a thing on or off** (`SwitchRow`): a plain row, its label the row's width, what it does or runs on
+  as the description, its actions (Reset, an options fold's toggle) trailing, the switch last and always shown. Never a
+  form's one-row form: a form gives the label its label column (half the row at most) and the switch the value column,
+  so a list of switches reads as cut labels and switches mid-row.
 - **A list may offer a compact and an expanded view**; expanded rows are `lg` (`ViewRow` `size`): a picture and two
   lines. Two rows high (48), a media slot (64 × 44, the picture's aspect, the small radius) in place of the icon slot
   and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a

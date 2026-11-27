@@ -5,7 +5,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { camelCaseToWords } from '@molstar/core/util/string';
+import { nameToLabel } from './labels.js';
 
 /** A value an inline field holds. */
 export type FieldValue = string | number | boolean;
@@ -68,11 +68,11 @@ export function formFields(params: PD.Params, hints?: Readonly<Record<string, Fi
 }
 
 function textField(id: string, param: PD.Any): FormFieldView {
-  return { id, label: param.label || camelCaseToWords(id), required: !param.isOptional, kind: 'text' };
+  return { id, label: param.label || nameToLabel(id), required: !param.isOptional, kind: 'text' };
 }
 
 function inlineField(id: string, param: PD.Any): FormFieldView | undefined {
-  const base = { id, label: param.label || camelCaseToWords(id), required: !param.isOptional };
+  const base = { id, label: param.label || nameToLabel(id), required: !param.isOptional };
   switch (param.type) {
     case 'text':
       return { ...base, kind: 'text' };

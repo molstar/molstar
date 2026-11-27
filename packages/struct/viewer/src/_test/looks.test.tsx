@@ -13,14 +13,21 @@ import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canv
 import { flush, render } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { StructViewer } from '../index.js';
+import { type StructViewer, ViewerCss } from '../index.js';
 import { DefaultMenuForms } from '../views/menu/forms.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import { CanvasCardLayout, CanvasCardModel, DeviceGroups } from '../views/looks/canvas-card-model.js';
 import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
-import { legendView, paletteTile, readPalette, ThemeTilesModel } from '../views/looks/looks-model.js';
+import {
+  carbonParams,
+  legendView,
+  paletteTile,
+  readPalette,
+  ThemeTilesModel,
+  tileKey,
+} from '../views/looks/looks-model.js';
 import { freeCorner } from '../layout.js';
 import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
@@ -249,6 +256,45 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     tiles.dispose();
   });
 
+  it('element symbol with its carbon colors (v5’s `carbonColor`): by chain, by entity, uniform, by element, each painted', async () => {
+    const tiles = new ThemeTilesModel(plugin);
+    await tiles.loadAll();
+    const all = tiles.groups.value.flatMap((g) => g.tiles);
+    const of = (name: string) => all.find((t) => t.name === name)!;
+    const names = [
+      'element-symbol',
+      'element-symbol/entity-id',
+      'element-symbol/uniform',
+      'element-symbol/element-symbol',
+    ];
+    for (const n of names) {
+      expect(of(n), n).toBeDefined();
+      expect(of(n).theme).toBe('element-symbol');
+      expect(of(n).state, n).toBe('ready');
+    }
+    expect(of('element-symbol').label).toContain('carbon by chain');
+    expect(of('element-symbol/uniform').params).toEqual(carbonParams('uniform'));
+    // painted from their own colors: carbon uniform is not carbon by chain
+    expect(of('element-symbol/uniform').colors).not.toEqual(of('element-symbol').colors);
+    // the picked tile from the theme and its params, and back
+    expect(tileKey('element-symbol', carbonParams('entity-id'))).toBe('element-symbol/entity-id');
+    expect(tileKey('element-symbol', carbonParams('chain-id'))).toBe('element-symbol');
+    expect(tileKey('chain-id', undefined)).toBe('chain-id');
+    tiles.dispose();
+    // the command takes the carbon choice: uniform applied, again unchanged, by chain a change
+    const colorBy = (carbon: string) =>
+      plugin.commands.run('representation.color-by', {
+        target: 'all',
+        theme: 'element-symbol',
+        params: carbonParams(carbon),
+      });
+    const changed = (r: Awaited<ReturnType<typeof colorBy>>) => r.ok && r.result.changed;
+    expect(changed(await colorBy('uniform'))).toBe(true);
+    expect(changed(await colorBy('uniform'))).toBe(false);
+    expect(changed(await colorBy('chain-id'))).toBe(true);
+    await plugin.commands.run('representation.color-by', { target: 'all', theme: 'chain-id' });
+  });
+
   it('Color by and the palette are the Styles group’s own forms', () => {
     const forms = DefaultMenuForms();
     expect(forms['representation.color-by']?.fields).toEqual(['theme']);
@@ -312,7 +358,9 @@ describe('theme help where a theme is chosen (viewer › Looks › Theme help)',
     viewer.menu.open({ command: 'representation.color-by', values: { theme: 'element-symbol' } });
     await microtasks();
     flush();
-    const tile = el.querySelector<HTMLButtonElement>('[data-theme-tiles] [role="radio"][aria-label="Element Symbol"]')!;
+    const tile = el.querySelector<HTMLButtonElement>(
+      '[data-theme-tiles] [role="radio"][aria-label="Element Symbol · carbon by chain"]',
+    )!;
     tile.click();
     flush();
     const help = el.querySelector<HTMLElement>('[data-theme-tiles] [data-struct-theme-help="element-symbol"]')!;
@@ -503,6 +551,32 @@ describe('Preset and Styles act on the menu’s target', () => {
     expect(menuValues(plugin.commands)).toBeUndefined();
     expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({});
     expect('scope' in plugin.models.lookMenu).toBe(false);
+  });
+
+  it('while a preset’s preview is drawn the menu steps aside (dimmed), the structure under it shows; back after', async () => {
+    await loadCommandMenu();
+    viewer.menu.open({ group: 'preset' });
+    await microtasks();
+    flush();
+    const layer = () => el.querySelector<HTMLElement>('[data-struct-menu-layer]')!;
+    expect(layer()).toBeTruthy();
+    expect(layer().hasAttribute('data-previewing')).toBe(false);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      plugin.commands.children('preset');
+      plugin.commands.browse('structure.apply-preset.polymer-cartoon');
+      await vi.advanceTimersByTimeAsync(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    flush();
+    expect(layer().hasAttribute('data-previewing')).toBe(true);
+    expect(ViewerCss).toContain('[data-struct-menu-layer][data-previewing] > *');
+    plugin.commands.browse(undefined);
+    flush();
+    expect(layer().hasAttribute('data-previewing')).toBe(false);
+    viewer.menu.close();
+    flush();
   });
 
   it("a resting preset row's chip says what is previewed; gone when the highlight moves", async () => {

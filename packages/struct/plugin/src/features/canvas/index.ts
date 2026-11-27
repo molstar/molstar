@@ -6,8 +6,9 @@
 
 // The `canvas` feature (plugin › Canvas › Look and device): the look per view (`plugin.models.canvas`, `canvas.set`
 // with the commit effect, a checkpoint level, the session's `look` per view), the background shown over it
-// (`canvas.set-shown-background`, a view effect, and `look.behavior.background-follows-ui`, off), the device's settings
-// (the `device` area of `plugin.models.settings`). Commands write the model; the model writes each attached view.
+// (`canvas.set-shown-background`, a view effect, and `look.behavior.background-follows-ui`, off, never over a set
+// one), the device's settings (the `device` area of `plugin.models.settings`). Commands write the model; the model
+// writes each attached view.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
@@ -107,8 +108,14 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     coalesce: 'canvas.set',
     params: () => ({ view: optional(PD.Text(DefaultView)), look: PD.Value<CanvasLookPatch>({}) }),
     check: (args) => patchProblem((args as { look: CanvasLookPatch }).look),
-    async run(args) {
+    async run(args, _c, _s, options) {
       const id = viewId(args);
+      // a person's background edit: theirs, whatever color (plugin › Canvas › The shown background)
+      if (
+        options?.origin === 'person' &&
+        (args.look as { background?: { color?: unknown } }).background?.color !== undefined
+      )
+        model.markBackgroundSet(id, true);
       const now = model.look(id).value;
       const next = patchLook(now, args.look);
       if (sameLook(now, next)) return Unchanged('The look is already so');
@@ -143,19 +150,33 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
 export const BackgroundFollowsUi: StructBehavior<BehaviorParams<'look.behavior.background-follows-ui'>> = {
   id: 'look.behavior.background-follows-ui',
   label: 'Background follows the UI theme',
-  description: "Show a white background in a light UI and a black one in a dark UI, over the look's own",
+  description:
+    "Show a white background in a light UI and a black one in a dark UI, unless the look's background was set",
   params: { light: PD.Color(Color(0xffffff)), dark: PD.Color(Color(0x000000)) },
   enabled: false,
-  triggers: [{ state: 'settings' }],
+  triggers: [{ state: 'settings' }, { state: 'canvas' }],
   register(ctx, params) {
     let p = params;
     let theme: 'light' | 'dark' = 'light';
-    const show = () => void ctx.run('canvas.set-shown-background', { color: theme === 'dark' ? p.dark : p.light });
+    // a background the person set (`models.canvas.backgroundSet`, any color) is kept: the theme's shows over the
+    // look's otherwise (plugin › Canvas › The shown background)
+    let own = false;
+    const show = () =>
+      void ctx.run('canvas.set-shown-background', { color: own ? null : theme === 'dark' ? p.dark : p.light });
     ctx.state<'light' | 'dark'>(
       'settings',
       (m) => m.settings.uiTheme,
       (t) => {
         theme = t;
+        show();
+      },
+    );
+    ctx.state<boolean>(
+      'canvas',
+      (m) => m.canvas.backgroundSet(),
+      (set) => {
+        if (set === own) return;
+        own = set;
         show();
       },
     );

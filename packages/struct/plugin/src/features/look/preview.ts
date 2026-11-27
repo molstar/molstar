@@ -52,8 +52,10 @@ export interface PresetPreview {
   readonly hides: readonly Ref[];
   /** The dry run's time, then with the draw's (ms, the clock port's). */
   readonly ms: number;
-  /** Why it is not drawn (over the budget): the row says so. */
+  /** Why it is not drawn (over the budget even coarse, over the size bound): the row says so. */
   readonly skipped?: string;
+  /** Drawn coarse (the lowest quality): the full one was over the budget before. */
+  readonly coarse?: boolean;
 }
 
 /** What the overlay draws on: the engine's canvas, or a test's stand-in. */
@@ -86,8 +88,10 @@ export class PresetPreviewModel {
   #token = 0;
   #args: PreviewArgs | undefined;
   #undraw: (() => void) | undefined;
-  /** Previews over the budget, by preset, structure and version: skipped at once next time. */
+  /** Previews over the budget even coarse, by preset, structure and version: skipped at once next time. */
   readonly #slow = new Map<string, string>();
+  /** Previews over the budget at full quality, by the same key: drawn coarse at once next time. */
+  readonly #coarse = new Set<string>();
   ports: PreviewPorts;
 
   constructor(
@@ -115,9 +119,14 @@ export class PresetPreviewModel {
     };
   }
 
-  /** Why a preset on a structure is not previewed now (over the budget before), if it is not. */
+  /** Why a preset on a structure is not previewed now (over the budget before, even coarse), if it is not. */
   slow(preset: string, structure: Ref): string | undefined {
     return this.#slow.get(this.#key(preset, structure));
+  }
+
+  /** Whether a preset on a structure is previewed coarse (its full preview was over the budget before). */
+  coarse(preset: string, structure: Ref): boolean {
+    return this.#coarse.has(this.#key(preset, structure));
   }
 
   #key(preset: string, structure: Ref) {
@@ -154,14 +163,22 @@ export class PresetPreviewModel {
     const results: { structure: Ref; nodes: readonly Node[] }[] = [];
     let title = args.preset;
     let skipped: string | undefined;
+    let coarse = false;
+    let tooLarge: { structure: Ref; atoms: number } | undefined;
     for (const s of structuresFor(ctx, args.target)) {
       const data = ctx.models.scene.structureData(s);
-      if (!data || data.elementCount > ctx.config.preview.maxAtoms) continue;
+      if (!data) continue;
+      // no dry run of a huge structure per hover: said, not silent
+      if (data.elementCount > ctx.config.preview.maxAtoms) {
+        tooLarge ??= { structure: s, atoms: data.elementCount };
+        continue;
+      }
       if (this.presets.appliesNow(s, args.preset) !== true) continue;
       const { preset, result } = this.presets.resolve(s, args.preset);
       if (!result) return false;
       title = this.presets.get(args.preset)?.title ?? preset.title;
       skipped ??= this.slow(args.preset, s);
+      coarse ||= this.coarse(args.preset, s);
       structures.push(s);
       const nodes = shownComponents(ctx, data, result.nodes);
       results.push({ structure: s, nodes });
@@ -171,9 +188,15 @@ export class PresetPreviewModel {
       }
       hides.push(...replaced(ctx, s, preset.adds ? 'add' : mode).components);
     }
-    if (structures.length === 0) return false;
+    if (structures.length === 0) {
+      if (!tooLarge) return false;
+      const bound = ctx.config.preview.maxAtoms.toLocaleString('en-US');
+      structures.push(tooLarge.structure);
+      skipped = `No preview: ${tooLarge.atoms.toLocaleString('en-US')} atoms, over the ${bound} bound`;
+    }
     const ms = this.ports.now() - t0;
-    if (!skipped && ms > budget) skipped = this.#tooSlow(args.preset, structures, budget);
+    // the dry run alone over the budget: a coarse drawing would not help
+    if (!skipped && ms > budget) skipped = this.#tooSlow(args.preset, structures, budget, 'its dry run ');
     this.#args = { ...args, mode };
     const token = ++this.#token;
     this.#shown.set({
@@ -185,18 +208,19 @@ export class PresetPreviewModel {
       hides,
       ms,
       ...(skipped ? { skipped } : {}),
+      ...(coarse && !skipped ? { coarse } : {}),
     });
     const canvas = this.ports.canvas();
     // a preview that fails to draw shows nothing; what it drew so far is taken away
     if (canvas && !skipped)
-      this.#draw(token, canvas, results, hides, t0, args.preset, structures).catch(() => {
+      this.#draw(token, canvas, results, hides, t0, args.preset, structures, coarse).catch(() => {
         if (this.#token === token) this.#undraw?.();
       });
     return true;
   }
 
-  #tooSlow(preset: string, structures: readonly Ref[], budget: number): string {
-    const reason = `No preview: over ${budget} ms`;
+  #tooSlow(preset: string, structures: readonly Ref[], budget: number, what = ''): string {
+    const reason = what ? `No preview: ${what}over ${budget} ms` : `No preview: over ${budget} ms, even coarse`;
     for (const s of structures) this.#slow.set(this.#key(preset, s), reason);
     return reason;
   }
@@ -224,7 +248,8 @@ export class PresetPreviewModel {
     t0: number,
     preset: string,
     structures: readonly Ref[],
-  ) {
+    coarse: boolean,
+  ): Promise<void> {
     const { engine } = this.ctx;
     const made: Representation.Any[] = [];
     const building: Representation.Any[] = [];
@@ -257,9 +282,11 @@ export class PresetPreviewModel {
           const p = (r.params ?? {}) as { type?: string; color?: string; typeParams?: object };
           if (!p.type || !scope.registry.has(p.type)) continue;
           const color = p.color && scope.themes.colorThemeRegistry.has(p.color) ? p.color : undefined;
+          // coarse: the lowest quality (a surface's resolution, a cartoon's segments), the rest as the preset makes it
+          const typeParams = coarse ? { ...p.typeParams, quality: 'lowest' } : p.typeParams;
           const params = createStructureRepresentationParams(engine, part, {
             type: p.type as never,
-            typeParams: p.typeParams as never,
+            typeParams: typeParams as never,
             ...(color ? { color: color as never } : {}),
           });
           const repr = await this.ports.make(p.type, part, params, canvas);
@@ -271,9 +298,18 @@ export class PresetPreviewModel {
           building.push(repr);
           if (this.ports.now() - t0 > budget) {
             undraw();
-            const skipped = this.#tooSlow(preset, structures, budget);
             const shown = this.#shown.value;
-            if (shown) this.#shown.set({ ...shown, ms: this.ports.now() - t0, skipped });
+            if (!coarse) {
+              // over the budget at full quality: once more coarse, on a budget of its own; next time coarse at once
+              for (const s of structures) this.#coarse.add(this.#key(preset, s));
+              if (shown) this.#shown.set({ ...shown, coarse: true });
+              return this.#draw(token, canvas, results, hides, this.ports.now(), preset, structures, true);
+            }
+            const skipped = this.#tooSlow(preset, structures, budget);
+            if (shown) {
+              const { coarse: _, ...rest } = shown;
+              this.#shown.set({ ...rest, ms: this.ports.now() - t0, skipped });
+            }
             return;
           }
         }

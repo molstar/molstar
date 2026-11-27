@@ -164,7 +164,7 @@ describe('Scene', () => {
     expect(inspector().querySelector('[role="radiogroup"], [role="group"]')).not.toBeNull();
     expect(text).toContain('Type');
     expect(text).toContain('Opacity');
-    expect(text).toContain('Color Theme');
+    expect(text).toContain('Color theme');
     // the title names the component the representation is of
     expect(text.startsWith(plugin.models.scene.get(repr.parent!)!.label)).toBe(true);
   });
@@ -210,7 +210,7 @@ describe('Scene', () => {
     await click(uniform);
     await settle();
     // the full form's Color Theme select: its value's label
-    const label = [...inspector().querySelectorAll<HTMLElement>('span')].find((e) => e.textContent === 'Color Theme')!;
+    const label = [...inspector().querySelectorAll<HTMLElement>('span')].find((e) => e.textContent === 'Color theme')!;
     const value = label.closest('[data-field]')!.querySelector<HTMLElement>('.msui-select-label');
     expect(value?.textContent).toBe('Uniform');
   });
@@ -376,7 +376,7 @@ describe('Scene', () => {
       expect(fields).toBeGreaterThan(100);
       // an edit driven through the form: the field typed in, its command run, the node read back and loaded
       const label = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
-        (e) => e.textContent === 'Aspect Ratio',
+        (e) => e.textContent === 'Aspect ratio',
       )!;
       const input = inspector().querySelector<HTMLInputElement>(`input[type="text"][aria-labelledby~="${label.id}"]`)!;
       const before = [rendered, written];
@@ -554,10 +554,10 @@ describe('Scene', () => {
     expect(first().textContent).toContain('drawn');
     expect(button(first(), 'Turn off')).toBeDefined();
     await settle();
-    expect(surroundings().textContent).toContain('Ignore Light');
+    expect(surroundings().textContent).toContain('Ignore light');
     await click(button(first(), 'Turn off'));
     expect(first().textContent).toContain('off: not drawn');
-    expect(surroundings().textContent).not.toContain('Ignore Light');
+    expect(surroundings().textContent).not.toContain('Ignore light');
     await click(button(first(), 'Turn on'));
     expect(ran.filter((x) => x.id === 'behavior.set-enabled').map((x) => (x.args as { on: boolean }).on)).toEqual([
       false,

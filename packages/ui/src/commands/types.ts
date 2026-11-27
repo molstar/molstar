@@ -176,6 +176,11 @@ export interface CommandDefinition<Ctx> {
    * command's path in search results. Top level without one; a search finds it either way.
    */
   group?: string;
+  /**
+   * Position among its group's commands when browsing (lower first; registration order otherwise): a group's everyday
+   * rows (quick styles, presets) before its advanced ones, whenever each was registered (commands §2.3).
+   */
+  order?: number;
   /** Words that start this command when typed with arguments ("show as" in "show as sticks"); the longest that fits wins. */
   alias?: string | readonly string[];
   /** Its default key; the app's and the person's keymap may replace it (commands §6). */

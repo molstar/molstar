@@ -19,7 +19,7 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
 import { type Ref, sceneDisplayLabels, type StructPlugin } from '@molstar/struct-plugin';
 import { StructLayerList } from './layer-list.js';
-import { Palettes, paletteTile, readPalette, ThemeTilesModel } from './looks-model.js';
+import { carbonParams, Palettes, paletteTile, readPalette, ThemeTilesModel, tileKey } from './looks-model.js';
 import { ThemeHelp, themeHelp } from './theme-help.js';
 
 /** The plugin's models and commands, as the menu's manager holds them (its context's models; itself the commands). */
@@ -43,6 +43,17 @@ export const ColorByForm: CommandFormView = {
     const theme = derive(props.invocation.state, (s) =>
       typeof s.values.theme === 'string' ? s.values.theme : undefined,
     );
+    // the picked tile: the theme's, or a variant's by its params (element symbol's carbon colors)
+    const picked = derive(props.invocation.state, (s) =>
+      tileKey(typeof s.values.theme === 'string' ? s.values.theme : undefined, s.values.params),
+    );
+    const pick = (key: string) => {
+      const tile = model.groups.value.flatMap((g) => g.tiles).find((t) => t.name === key);
+      if (!tile) return;
+      props.invocation.set('theme', tile.theme, { stay: true });
+      if (tile.params || tile.theme === 'element-symbol')
+        props.invocation.set('params', tile.params ?? carbonParams('chain-id'), { stay: true });
+    };
     const help = derive(theme, (t) => themeHelp(plugin, t, model.structure));
     return (
       <div data-theme-tiles="" style="display: grid; gap: var(--msui-space-2);">
@@ -55,8 +66,8 @@ export const ColorByForm: CommandFormView = {
                 label: t.needs ? `${t.label} (needs ${t.needs})` : t.label,
                 colors: t.colors,
               }))}
-              value={theme}
-              onChange={(name) => props.invocation.set('theme', name, { stay: true })}
+              value={picked}
+              onChange={pick}
             />
           )}
         </For>

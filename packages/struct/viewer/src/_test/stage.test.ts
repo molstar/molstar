@@ -162,11 +162,12 @@ describe('the stage and its chrome', () => {
     const m = await mountViewer(plugin);
     close = m.close;
     await run('settings.set', { area: 'layout', values: { theme: 'light' } });
-    await run('canvas.set', { look: { background: { color: 0x000000 } } });
+    // the person's background (the theme's follows only over one nobody set, viewer › Themes)
+    await plugin.commands.run('canvas.set', { look: { background: { color: 0x000000 } } }, { origin: 'person' });
     flush();
     expect(m.viewer.theme.value).toBe('light');
     expect(m.viewer.stage.ink.value.theme).toBe('dark');
-    await run('canvas.set', { look: { background: { color: 0xffffff } } });
+    await plugin.commands.run('canvas.set', { look: { background: { color: 0xffffff } } }, { origin: 'person' });
     expect(m.viewer.stage.ink.value.theme).toBe('light');
     await run('settings.set', { area: 'layout', values: { theme: 'auto' } });
   });

@@ -123,3 +123,16 @@ describe('lazy commands', () => {
     stop();
   });
 });
+
+describe('a group’s commands by their order (commands §2.3)', () => {
+  it('lower first, registration order otherwise: a lazy source’s rows can lead', () => {
+    const manager = new CommandManager<object>({ context: new State({}).asReadonly, formats });
+    manager.registerGroups([{ id: 'g', title: 'G' }]);
+    manager.register([
+      { ...cmd('advanced'), group: 'g' },
+      { ...cmd('other'), group: 'g' },
+    ]);
+    manager.registerLazy({ make: () => ({ commands: [{ ...cmd('quick'), group: 'g', order: -1 }], groups: [] }) });
+    expect(manager.children('g').commands.map((m) => m.command.id)).toEqual(['quick', 'advanced', 'other']);
+  });
+});

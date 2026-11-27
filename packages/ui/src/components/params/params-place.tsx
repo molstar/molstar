@@ -8,7 +8,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { camelCaseToWords } from '@molstar/core/util/string';
+import { nameToLabel } from '../../forms/labels.js';
 import type { Child } from '../../dom/index.js';
 import type { ParamsFormModel } from '../../forms/params-form.js';
 import { classes } from './_generated/params-form.module.css.js';
@@ -84,7 +84,7 @@ export function searching(filter?: ReadonlyState<string>): ReadonlyState<boolean
 }
 
 export function labelOf(name: string, param: PD.Any): string {
-  return param.label || camelCaseToWords(name);
+  return param.label || nameToLabel(name);
 }
 
 /** The id of the line that says why the form or the row at `path` is disabled. */

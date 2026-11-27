@@ -7,7 +7,7 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { camelCaseToWords } from '@molstar/core/util/string';
+import { nameToLabel } from '../../forms/labels.js';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type Child, Show, setAttr, uniqueId, type WatchSource, watch } from '../../dom/index.js';
 import { type ParamSection, ParamsFormModel, paramSections } from '../../forms/params-form.js';
@@ -735,7 +735,7 @@ export function FormPage(props: { path: string; place: Place }) {
   }
   const pages = form.pages.value;
   const parent = pages.length > 1 ? form.param(pages[pages.length - 2]) : undefined;
-  const titleOf = (p: string, g: PD.Any | undefined) => g?.label || camelCaseToWords(p.split(/[/:]/).pop() ?? p);
+  const titleOf = (p: string, g: PD.Any | undefined) => g?.label || nameToLabel(p.split(/[/:]/).pop() ?? p);
   const binding: FieldBinding = { value: form.valueOf(path), set: (v) => form.setAt(path, v) };
   return (
     <div class={classes.page}>
