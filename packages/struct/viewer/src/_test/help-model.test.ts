@@ -12,7 +12,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { KeyPlatform } from '@molstar/ui/commands/keys';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { personKeys } from '@molstar/struct-plugin/features/keys/remap';
+import { personKeys, remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cameraBindings, HelpModel } from '../views/help/help-model.js';
 import { DefaultHelpReaders as readers } from '../views/help/help-tab.js';
@@ -135,6 +135,28 @@ describe('Help’s keys and Basics (viewer › Help)', () => {
     expect(s?.runs.id).toBe('camera.frame');
     await keys.resetAll();
     expect(keys.shadows.value.some((x) => x.shadowed.some((c) => c.id === 'history.undo'))).toBe(false);
+  });
+
+  it('a kept remap of a command no longer composed: said once, never listed, and Reset all forgets it', async () => {
+    const kept = new MemoryStorageArea();
+    const first = await make({ storage: memoryStorage({ area: kept }) });
+    await person(first)('behavior.update', remapUpdate({ 'gone.command': ['j'], 'camera.reset': ['k'] }));
+    await first.dispose();
+    const next = await make({ storage: memoryStorage({ area: kept }) });
+    const m = new HelpModel(next, person(next), readers);
+    try {
+      expect(next.issues.value.filter((i) => i.code === 'struct.keys.missing-command').map((i) => i.message)).toEqual([
+        expect.stringContaining('gone.command'),
+      ]);
+      expect(m.keys.listed.value.some((c) => c.id === 'gone.command')).toBe(false);
+      expect(m.keys.remapped.value.has('gone.command')).toBe(true);
+      await m.keys.resetAll();
+      expect(personKeys(next.models.settings).value).toEqual({});
+      expect(next.commands.shortcuts(next.commands.get('camera.reset')!)).toEqual([{ key: 'r' }]);
+    } finally {
+      m.dispose();
+      await next.dispose();
+    }
   });
 
   it('a remap is read at the next start (a preference), and Reset all forgets every one', async () => {
