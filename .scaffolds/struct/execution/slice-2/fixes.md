@@ -36,7 +36,7 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
     centroids"), no "needs 2 atoms" error; angle and dihedral on the canvas.
   - SCENE-2 (SCENE's agent): the Focus group "prolly too overcomplicated"; focus from the Entities subtree ("currently
     doesn't work"); Entities' lowest level a ligand's residues, label and auth ids where they differ.
-  - SETTINGS (LOOKS' agent, after EXPORT): the canvas settings searchable, no heading over a one-item section.
+  - ✓ SETTINGS (`73c189a26`): the canvas settings searchable, no heading over a one-item section.
   - LOOKS-2 (LOOKS' agent, after SETTINGS): Element symbol coloring with carbon colors (v5's); the preset preview for
     large structures and with the menu over the canvas, telling thumbnails; Styles' and Preset's quick rows first;
     the light/dark theme switching the canvas background.
@@ -71,6 +71,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - The focus surroundings' default `nciParams.type.name: 'interactions'` fails its own params check (allowed: cartoon, ball-and-stick, spacefill); Settings sends only changed params to get around it. Fix the default in the plugin (SETTINGS' finding, 2026-11-27; LOOKS-2 or SCENE-2).
 
 - Settings' search finds nothing for look settings ("fog" lives in the canvas card): Settings' search should list matching canvas-card rows with a way there (SETTINGS' question, 2026-11-27; LOOKS-2).
+
+- Settings' Behaviors rows cut their labels to half the row (the switch mid-row, three lines a behavior); a search keeps empty category headings; device labels in Title Case or raw ("Pixel Scale", "Xr") (the orchestrator's look, 2026-11-27). Owner: LOOKS-2 item 0.
 
 ## Fixed
 
