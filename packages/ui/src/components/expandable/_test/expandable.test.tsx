@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, Motion, onCleanup, render } from '../../../dom/index.js';
@@ -164,6 +166,33 @@ describe('Expandable', () => {
     flush();
     expect(m.body().lastElementChild?.tagName).toBe('FOOTER');
     expect(m.body().firstElementChild?.tagName).toBe('P');
+    m.dispose();
+  });
+
+  it('a fixed title keeps the start; its description goes to the end against the chevron, cut with its tooltip', () => {
+    const m = mount(() => (
+      <Expandable title="Download structure" fixedTitle trailing={<span>From PDB, AlphaFold DB</span>}>
+        {() => <p>body</p>}
+      </Expandable>
+    ));
+    const header = m.header();
+    const [title, trailing, chevron] = [...header.children];
+    expect(title.textContent).toBe('Download structure');
+    expect(trailing.textContent).toBe('From PDB, AlphaFold DB');
+    // whole in its tooltip when cut; the chevron after it, never under it
+    expect(trailing.hasAttribute('data-tip-overflow')).toBe(true);
+    expect(chevron.tagName.toLowerCase()).toBe('svg');
+    expect(m.container.firstElementChild!.hasAttribute('data-title-fixed')).toBe(true);
+    // the rule (styles §5): the description takes the room left, aligned to the end, ellipsis, muted (its own rule)
+    const css = readFileSync(
+      resolve(process.cwd(), 'packages/ui/src/components/expandable/expandable.module.css'),
+      'utf8',
+    );
+    const fixed = /\[data-title-fixed\] \.trailing \{([^}]*)\}/.exec(css)![1];
+    expect(fixed).toMatch(/flex: 1 1 0;/);
+    expect(fixed).toMatch(/text-align: end;/);
+    expect(fixed).toMatch(/text-overflow: ellipsis;/);
+    expect(/\n\.trailing \{[^}]*color: var\(--msui-text-muted\)/.test(css)).toBe(true);
     m.dispose();
   });
 });

@@ -711,7 +711,9 @@ first. The rules:
   wrapped lines on the first line's columns, the last left on them, never one segment centred alone; 7 or more choices,
   or a name longer than two words, is a `Select`.
 - **L4 text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`): a control's own label never cut;
-  variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; no text past its box.
+  variable text cut on purpose (a fade or an ellipsis) with its whole text in its tooltip; no text past its box. A
+  well's header (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against the
+  chevron, never under it, cut with an ellipsis and whole in its tooltip (ui styles §5).
 - **L5 nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest surface or
   clipping box; no panel, card, menu or overlay scrolls sideways (a table or code in text, a sequence (`data-scroll-x`)
   may).

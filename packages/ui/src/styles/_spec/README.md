@@ -115,6 +115,11 @@ Things that belong together visually share a column; each column is a token, so 
   align under, so a level is a step of the scale, not the tree's slot) inside the same label column, so every field at
   every depth starts on the same value column. Why: values that share a column can be compared at a glance; a form that
   steps its fields right at each level reads as a tree, not a form.
+- **A header's description goes to the end** (`Expandable`'s `trailing` with `fixedTitle`, every well): the title at the
+  start keeps its text; the description takes the room left, aligned to the end against the chevron (a gap before it,
+  never under it), muted, cut first with an ellipsis and whole in its tooltip. Why: the descriptions of a list of wells
+  line up on one edge instead of trailing each title at its own length (the author: "maybe the panel descriptions should
+  be right-aligned?").
 - **A field's help sits on the inset** (`components/params/help`): its quiet box from the label column of the row's
   level to the form's end, as a control's box or a strip's well, its text a control's inset in; never past the inset to
   the card's edge. Why: a box reaching past the column read as full-bleed under a padded header (the author: "the 'data'
