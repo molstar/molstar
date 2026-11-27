@@ -49,10 +49,23 @@ export interface KeyConflict {
   readonly shadowed: readonly string[];
 }
 
+/**
+ * One key in a scope and globally: inside the scope its command runs first, the global ones only where the scope is not
+ * (or when it cannot run, EC-20). Not a conflict, but Help says it.
+ */
+export interface KeyShadow {
+  readonly key: string;
+  readonly scope: string;
+  readonly runs: string;
+  readonly shadowed: readonly string[];
+}
+
 export interface Keymap {
   /** Every command with a key, in registration order (then the table's not yet registered: generated ones). */
   readonly bindings: readonly KeyBinding[];
   readonly conflicts: readonly KeyConflict[];
+  /** Keys a scoped command takes inside its scope before the global ones on them. */
+  readonly shadows: readonly KeyShadow[];
   /** By chord id: the bindings on it, the one that runs first in each scope. */
   readonly byKey: ReadonlyMap<string, readonly KeyBinding[]>;
   /** Table entries that read as no key. */
@@ -197,6 +210,7 @@ export function buildKeymap(
     }
   }
   const conflicts: KeyConflict[] = [];
+  const shadows: KeyShadow[] = [];
   for (const [key, list] of byKey) {
     list.sort((a, b) => LayerRank[a.layer] - LayerRank[b.layer]);
     const scopes = new Map<string, KeyBinding[]>();
@@ -207,8 +221,13 @@ export function buildKeymap(
     }
     for (const [scope, s] of scopes)
       if (s.length > 1) conflicts.push({ key, scope, runs: s[0].command, shadowed: s.slice(1).map((b) => b.command) });
+    const global = scopes.get('global');
+    if (global)
+      for (const [scope, s] of scopes)
+        if (scope !== 'global')
+          shadows.push({ key, scope, runs: s[0].command, shadowed: global.map((b) => b.command) });
   }
-  return { bindings, conflicts, byKey, invalid };
+  return { bindings, conflicts, shadows, byKey, invalid };
 }
 
 /**

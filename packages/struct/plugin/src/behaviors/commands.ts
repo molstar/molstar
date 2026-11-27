@@ -197,6 +197,7 @@ export function behaviorsApi(registry: BehaviorRegistry, run: Run): StructBehavi
   const host = { origin: 'host' } as const;
   return {
     list: () => registry.list(),
+    explain: (id) => registry.explain(id),
     params: async (id) => (registry.has(id) ? ((await registry.resolve(id)).params as PD.Params) : undefined),
     register: (behavior, params) => run('behavior.register', { behavior, ...(params ? { params } : {}) }, host),
     update: (id, params) => run('behavior.update', { id, params }, host),

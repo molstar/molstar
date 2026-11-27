@@ -10,6 +10,8 @@ import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
   'action': 'msui-commands-help-view-action',
+  'area': 'msui-commands-help-view-area',
+  'areaTitle': 'msui-commands-help-view-areaTitle',
   'conflict': 'msui-commands-help-view-conflict',
   'conflicts': 'msui-commands-help-view-conflicts',
   'edit': 'msui-commands-help-view-edit',
@@ -25,6 +27,7 @@ export const classes = {
   'recorder': 'msui-commands-help-view-recorder',
   'row': 'msui-commands-help-view-row',
   'srOnly': 'msui-commands-help-view-srOnly',
+  'table': 'msui-commands-help-view-table',
 } as const;
 
 defineStyles('commands/help-view.module.css', `@layer msui.components {
@@ -140,6 +143,52 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
   gap: var(--msui-space-2);
   padding: var(--msui-space-1) var(--msui-inner) 0;
   display: flex;
+}
+
+.msui-commands-help-view-area {
+  min-width: 0;
+  display: grid;
+}
+
+.msui-commands-help-view-areaTitle {
+  padding: var(--msui-space-1) var(--msui-inner) 0;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.msui-commands-help-view-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--msui-text-sm);
+
+  & th, & td {
+    padding: var(--msui-space-1) var(--msui-space-2);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    font-weight: normal;
+  }
+
+  & th:first-child {
+    padding-inline-start: var(--msui-inner);
+  }
+
+  & td:last-child, & th:last-child {
+    padding-inline-end: var(--msui-inner);
+  }
+
+  & thead th {
+    color: var(--msui-text-muted);
+    font-size: var(--msui-text-xs);
+  }
+
+  & .msui-commands-help-view-keys {
+    flex-wrap: wrap;
+  }
 }
 
 .msui-commands-help-view-srOnly {

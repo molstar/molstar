@@ -733,6 +733,16 @@ export class BehaviorRegistry {
     };
   }
 
+  /** What a behavior does per trigger now, for Help (plugin › Behaviors › Explained): a host's that throws says nothing. */
+  explain(id: string): readonly { trigger: string; label: string }[] | undefined {
+    const e = this.#entries.get(id);
+    try {
+      return e && e.behavior.explain?.(this.#params(e));
+    } catch {
+      return undefined;
+    }
+  }
+
   #info(e: Entry): BehaviorInfo {
     const b = e.behavior;
     return {

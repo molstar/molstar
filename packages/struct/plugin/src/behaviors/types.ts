@@ -211,6 +211,11 @@ export type BehaviorOverride<P extends object> =
 export interface StructBehaviors {
   /** Also `plugin.models.behaviors`, reactive. */
   list(): readonly BehaviorInfo[];
+  /**
+   * What it does per trigger now (its `explain` over its params: `canvas.click@interact` → `focus.set`, or a
+   * replacement's own words), for Help; none without an `explain`, or when it throws.
+   */
+  explain(id: BehaviorId): readonly { readonly trigger: string; readonly label: string }[] | undefined;
   /** Its params' definitions (`PD`, a built-in's resolved from the engine): what a Settings form draws. */
   params(id: BehaviorId): Promise<PD.Params | undefined>;
   register<P extends object>(behavior: StructBehavior<P>, params?: Partial<P>): Promise<StructResult>;

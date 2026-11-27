@@ -17,6 +17,7 @@ import type { CommandGroup, CommandMenuItem } from '../../commands/types.js';
 import { setAttr, setText, type WatchSource, watch } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/command-menu.module.css.js';
+import { formatChord } from '../../commands/keys.js';
 import { Keys } from './footer.js';
 
 export type Row =
@@ -149,7 +150,9 @@ export function CommandRow(
   const { match, tail } = props.row;
   const c = match.command;
   const title = match.preset ? `${c.title.replace(/…$/, '')} ${match.preset.title}` : c.title;
-  const chord = manager.shortcut(c);
+  // several keys per command: the first, "+N", every one in its title (commands §6.3)
+  const chords = manager.shortcuts(c);
+  const chord = chords[0];
   // A preset's picture and description over its command's (commands §5.1).
   const thumbnail = match.preset ? (match.preset.thumbnail ?? c.thumbnail) : c.thumbnail;
   const description = match.preset ? (match.preset.description ?? c.description) : c.description;
@@ -179,7 +182,16 @@ export function CommandRow(
       <span class={classes.rowMeta} title={meta || undefined}>
         {metaText}
       </span>
-      {chord ? <Keys keys={chord} class={classes.rowEnd} /> : <span />}
+      {chord ? (
+        <Keys
+          keys={chord}
+          class={classes.rowEnd}
+          more={chords.length - 1}
+          title={chords.length > 1 ? chords.map((k) => formatChord(k)).join(' or ') : undefined}
+        />
+      ) : (
+        <span />
+      )}
     </div>
   ) as HTMLElement;
   let was = false;

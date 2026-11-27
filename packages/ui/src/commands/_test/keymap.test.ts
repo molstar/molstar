@@ -150,6 +150,35 @@ describe('keys through the keymap', () => {
   });
 });
 
+describe('several keys per command (commands §6.3)', () => {
+  it('a layer gives a list: each key runs it, the first is its shortcut, each is a conflict of its own', async () => {
+    const { m, log } = manager(
+      [cmd('back', { shortcut: { key: 'b' } }), cmd('other', { shortcut: { key: 'arrowleft', alt: true } })],
+      { app: { back: [{ key: 'b' }, { key: 'arrowleft', alt: true }] } },
+    );
+    const back = m.get('back')!;
+    expect(m.shortcuts(back)).toEqual([{ key: 'b' }, { key: 'arrowleft', alt: true }]);
+    expect(m.shortcut(back)).toEqual({ key: 'b' });
+    expect(m.keymap.conflicts(m.commands.value).map((c) => [chordId(c.chord), c.commands.map((x) => x.id)])).toEqual([
+      ['alt+arrowleft', ['back', 'other']],
+    ]);
+    expect(m.handleKey({ key: 'b' }, false)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(m.handleKey({ key: 'ArrowLeft', altKey: true }, false)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(log).toEqual(['back', 'back']);
+    // the person's list replaces them; a stored list keeps the chords that read; none left is `null`
+    m.keymap.remap('back', [{ key: 'j' }, { key: 'k' }]);
+    expect(m.shortcuts(back).map(chordId)).toEqual(['j', 'k']);
+    expect(m.keymap.defaultShortcuts(back).map(chordId)).toEqual(['b', 'alt+arrowleft']);
+    const keymap = new Keymap({
+      store: { load: () => ({ a: [{ key: 'x' }, 'nope', { key: 'y' }], b: [{ mod: true }] }) as never, save: () => {} },
+    });
+    expect(keymap.shortcuts({ id: 'a' })).toEqual([{ key: 'x' }, { key: 'y' }]);
+    expect(keymap.shortcuts({ id: 'b', shortcut: { key: 'b' } })).toEqual([]);
+  });
+});
+
 describe('keys by index (commands §6.1)', () => {
   it('reads no command per keydown once indexed; a register or a remap is seen; one rank goes by registration', async () => {
     const many = Array.from({ length: 500 }, (_, i) => cmd(`c${i}`, { shortcut: { key: `F${i}`, alt: true } }));

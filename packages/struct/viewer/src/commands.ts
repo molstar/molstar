@@ -34,6 +34,8 @@ declare module '@molstar/struct-plugin' {
     'view.legends': { args: { show?: boolean }; result: { show: boolean } };
     /** The Export view (viewer › Export), mod+E: the toolbar's export button, the canvas menu's Screenshot. */
     'view.export': { args: { section?: string }; result: void };
+    /** Help (viewer › Help): its panel opened; `?` (plugin › Keys, the defaults). */
+    'help.show': { args: NoArgs; result: void };
     /** The command menu (viewer › Command menu): at a group, on one command, or as it was; open, it closes. */
     'view.open-commands': { args: { group?: string; command?: string; values?: object }; result: void };
   }
@@ -105,6 +107,19 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       safe: true,
       async run(args) {
         host.open(view(args.view), args.section);
+        return {};
+      },
+    }),
+    cmd<NoArgs>({
+      id: 'help.show',
+      title: 'Help',
+      category: Category,
+      effect: 'view',
+      safe: true,
+      icon: 'circle-help',
+      // its key is the plugin's default (`?`, plugin › Keys); a composition without Help refuses it (`view`)
+      async run() {
+        host.open(view('core.tab.help'));
         return {};
       },
     }),
