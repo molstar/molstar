@@ -165,7 +165,8 @@ export interface RealPlugin {
   /** The attached view (none without a stage). */
   readonly view: StructView | undefined;
   /** Loads a fixture as a structure (`data.load-url` on `fixture:<name>`, origin `host`). */
-  loadFixture(name: FixtureName): Promise<{ ok: boolean; message?: string }>;
+  /** `copy`: load it again when it is loaded already (`data.load-url`'s Copy). */
+  loadFixture(name: FixtureName, options?: { copy?: boolean }): Promise<{ ok: boolean; message?: string }>;
   dispose(): Promise<void>;
 }
 
@@ -254,8 +255,11 @@ export async function createRealPlugin(options: RealPluginOptions = {}): Promise
     plugin,
     surface,
     view,
-    loadFixture: async (name) => {
-      const r = await plugin.api.data.loadUrl({ url: fixtureLocation(name) }, { origin: 'host' });
+    loadFixture: async (name, options) => {
+      const r = await plugin.api.data.loadUrl(
+        { url: fixtureLocation(name), ...(options?.copy ? { copy: true } : {}) },
+        { origin: 'host' },
+      );
       return r.ok ? { ok: true } : { ok: false, message: r.message };
     },
     async dispose() {

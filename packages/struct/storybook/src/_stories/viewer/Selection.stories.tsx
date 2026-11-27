@@ -57,7 +57,7 @@ function selectionStory(options: SelectionOptions, notes: readonly string[]): St
           viewer = await createStructViewer(r.plugin, host, DefaultStructViewerSpec(), { canvasHost: domCanvasHost });
           if (gone) return void viewer.dispose().then(() => r.dispose());
           real.set(r);
-          for (let i = 0; i < (options.copies ?? 1); i++) await r.loadFixture('1cbs_full.bcif');
+          for (let i = 0; i < (options.copies ?? 1); i++) await r.loadFixture('1cbs_full.bcif', { copy: i > 0 });
           await r.plugin.settle();
           await viewer.run('selection.set-mode', { mode: options.mode ?? 'select' });
           // an atom's address selects that atom (the element level), anything else at the toolbar's level
