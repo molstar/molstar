@@ -14,7 +14,7 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { nameToLabel } from '@molstar/ui/forms/labels';
-import type { Legend } from './themes.js';
+import type { Legend, LegendCut } from './themes.js';
 
 /** The common elements first in a legend by element (then the table's own order). */
 const Common = ['C', 'N', 'O', 'S', 'P', 'H'];
@@ -136,3 +136,13 @@ export function themeLabels(params: PD.Params): ReadonlyMap<string, string> {
   walk(params, 0);
   return out;
 }
+
+/** The look menu's legend cut (`StructThemesModel.setLegendCut`): the table in the theme's words, cut to what is drawn. */
+export const legendCut: LegendCut = (name, legend, props, params, drawn) => {
+  const labels = legend.kind === 'categorical' ? themeLabels(params) : undefined;
+  const worded =
+    labels && labels.size
+      ? { ...legend, items: legend.items.map((i) => ({ ...i, label: labels.get(i.label) ?? i.label })) }
+      : legend;
+  return cutsToDrawn(name) ? drawnLegend(name, worded, props, drawn()) : worded;
+};

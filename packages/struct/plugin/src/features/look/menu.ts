@@ -26,6 +26,7 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { TargetInput } from '../component/target.js';
 import { type PresetApplyMode, structuresFor } from './apply.js';
 import type { PresetInfo } from './presets-model.js';
+import { legendCut } from './drawn.js';
 import { type ThemeLegend, themeLegends } from './legends.js';
 import { type PresetPreview, PresetPreviewModel, shownComponents } from './preview.js';
 import { LayerValueEntries } from './layers.js';
@@ -283,6 +284,8 @@ export const LookMenu: StructFeature = {
   commands: (ctx) => [...styleCommands(ctx), legendCommand(ctx)],
   init(ctx) {
     const parts = Previews.get(ctx.config)!;
+    // legends over what is drawn, in the theme's words (plugin › Themes › Legends): the default spec's, not the minimal's
+    ctx.models.themes.setLegendCut(legendCut);
     // the uncertainty wiggle's levels (v5's), compiled by the layers: a pure function, the same for every plugin
     LayerValueEntries.wiggle = uncertaintyEntries;
     void loadThumbnails();
@@ -296,6 +299,7 @@ export const LookMenu: StructFeature = {
       }),
     ];
     return () => {
+      ctx.models.themes.setLegendCut(undefined);
       for (const off of offs) off();
       lazy.dispose();
       parts.preview.dispose();

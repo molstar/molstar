@@ -24,7 +24,6 @@ import type { StructSceneModel } from '../../models/scene.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { Target } from '../component/target.js';
-import { cutsToDrawn, drawnLegend, themeLabels } from './drawn.js';
 import { LazyThemes, type LookRegistry } from './lazy.js';
 import { readColor, structuresOf } from './targets.js';
 
@@ -109,14 +108,26 @@ export function withPalette(definition: PD.Params, params: Record<string, unknow
   return { ...params, palette: value };
 }
 
-/** The engine's legend as the plugin's: a table's labels in the theme's words (`themeLabels`). */
-function legendOf(theme: ColorTheme<PD.Params>, labels: ReadonlyMap<string, string>): Legend | undefined {
+/**
+ * How a legend reads what is drawn and in which words (plugin › Themes › Legends): the look menu's (`drawn.ts`), given
+ * the theme's legend, its props and params, and the drawn data; none, the theme's table as it is.
+ */
+export type LegendCut = (
+  name: string,
+  legend: Legend,
+  props: Record<string, unknown>,
+  params: PD.Params,
+  drawn: () => readonly Structure[],
+) => Legend;
+
+/** The engine's legend as the plugin's. */
+function legendOf(theme: ColorTheme<PD.Params>): Legend | undefined {
   const l = theme.legend;
   if (!l) return undefined;
   if (l.kind === 'table-legend') {
     return {
       kind: 'categorical',
-      items: l.table.filter(Boolean).map(([label, color]) => ({ label: labels.get(label) ?? label, color })),
+      items: l.table.filter(Boolean).map(([label, color]) => ({ label, color })),
     };
   }
   const colors = l.colors.map((c) => (Array.isArray(c) ? c[0] : c));
@@ -165,6 +176,7 @@ export class StructThemesModel {
   readonly #catalog: State<readonly ThemeInfo[]>;
   readonly catalog: ReadonlyState<readonly ThemeInfo[]>;
   readonly #cache = new Map<string, ThemePreview>();
+  #cut: LegendCut | undefined;
   /** Previews computed (a cached one counts none): what a test reads. */
   computed = 0;
 
@@ -197,6 +209,14 @@ export class StructThemesModel {
       this.refresh();
     }
     return this.provider(name);
+  }
+
+  /**
+   * @internal The legends' cut to what is drawn (plugin › Themes › Legends), the look menu's: installed at its init, so
+   * the minimal spec carries none.
+   */
+  setLegendCut(cut: LegendCut | undefined) {
+    this.#cut = cut;
   }
 
   /** The catalog read again from the engine's registry (themes registered on demand, `look.load-themes`). */
@@ -240,9 +260,12 @@ export class StructThemesModel {
         const d = data(t);
         if (!d.structure) return undefined;
         const theme = this.registry.create(name, d, values ?? {}) as ColorTheme<PD.Params>;
-        const legend = legendOf(theme, themeLabels(provider.getParams(d)));
-        if (!legend || !cutsToDrawn(name)) return legend;
-        return drawnLegend(name, legend, theme.props as Record<string, unknown>, this.drawnData(t));
+        const legend = legendOf(theme);
+        const cut = this.#cut;
+        if (!legend || !cut) return legend;
+        return cut(name, legend, theme.props as Record<string, unknown>, provider.getParams(d), () =>
+          this.drawnData(t),
+        );
       },
       description: (t, values) => {
         const d = data(t);
