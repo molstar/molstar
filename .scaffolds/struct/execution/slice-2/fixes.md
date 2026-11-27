@@ -41,12 +41,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
     large structures and with the menu over the canvas, telling thumbnails; Styles' and Preset's quick rows first;
     the light/dark theme switching the canvas background.
 
-- **Home's wells against Prism and v5** (the author, 2026-11-26): descriptions right-aligned?; the Data help without
-  padding ("again!"); "what the hell is that download panel?" (ours pastes data; v5's and Prism's Download is the
-  `Download` transformer: Url, Label, As Response, Decompress); "periodic box ui together with file imports doesn't
-  make sense. how did that get in?" (slice-1's DATA put the box on the trajectory load, `aae1b3c5c`; HOME kept it,
-  `6217cb808`; no one checked it per source against v5). Kind: fidelity and look. Owner: HOME-2 (QA-FIDELITY's agent).
-
 - **No border between Scene's tree and its inspector** (the author, same day). Owner: SCENE-2 (item 4).
 
 - **No hover on volumes, shapes or other loci** (the author, 2026-11-26: "no hover label on volumes. do we have
@@ -74,7 +68,19 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 - Settings' Behaviors rows cut their labels to half the row (the switch mid-row, three lines a behavior); a search keeps empty category headings; device labels in Title Case or raw ("Pixel Scale", "Xr") (the orchestrator's look, 2026-11-27). Owner: LOOKS-2 item 0.
 
+- A refused read past the policy's `maxBytes` says "The load failed: nothing was read", losing the bound's reason (HOME-2's finding, 2026-11-27). Owner: a later data lane.
+
+- Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
+
 ## Fixed
+
+HOME-2 (`b539eeabe`):
+
+- ✓ **Home's wells against Prism and v5** (the author, 2026-11-26): descriptions right-aligned?; the Data help without
+  padding ("again!"); "what the hell is that download panel?" (ours pastes data; v5's and Prism's Download is the
+  `Download` transformer: Url, Label, As Response, Decompress); "periodic box ui together with file imports doesn't
+  make sense. how did that get in?" (slice-1's DATA put the box on the trajectory load, `aae1b3c5c`; HOME kept it,
+  `6217cb808`; no one checked it per source against v5). Kind: fidelity and look. Owner: HOME-2 (QA-FIDELITY's agent).
 
 MOVE (`5596f483b`, MOVE-2 after):
 

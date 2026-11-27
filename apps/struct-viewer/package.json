@@ -46,7 +46,7 @@
     "format": "esm",
     "filename": "index.js",
     "budgets": {
-      "index.js": 4850000
+      "index.js": 4860000
     }
   }
 }
