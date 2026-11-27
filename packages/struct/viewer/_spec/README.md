@@ -851,13 +851,13 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   params and run as `params` (the picked tile read back from them, `tileKey`). The theme's own params stay in the
   Options fold (v5's every param).
 - **Swatches** (`swatch.ts`, `themeSwatch`: the Color by tiles and the inspector's): a theme's swatch paints what it
-  applies on the structure. Its legend (`ThemeInfo.legend`, the source the legends read) says what it is: a table's
-  categories are bands (ui's `SwatchOption.bands`) of the distinct colors it gives a sample of the structure
-  (`themes.preview`), the most drawn first, at most 16 (Element symbol on 1CBS: carbon by chain, N, O, S; Chain ID: the
-  chains'); a gradient's ramp a gradient; a theme with no legend its strip's 16 colors. A theme that needs data
-  (`themes.preview`'s placeholder, never fetched: EC-312) paints its table as its legend reads it (secondary structure's
-  kinds). Why the colors given over the table's: a theme's params (carbon by chain, a palette) color what its table does
-  not list; why bands: a gradient between categories reads as a scale (C, N, O, S read as a rainbow).
+  applies to what is drawn, from the legends' source (`ThemeInfo.legend` with `drawn`: the node's data, cut to it): a
+  table's entries as bands (ui's `SwatchOption.bands`), at most 16 (Element symbol: the drawn elements, a single Zn too;
+  a node that draws a ligand, the ligand's), a gradient's ramp a gradient; element symbol's carbon band is its carbon
+  theme's own swatch (by chain: the drawn chains'), as the theme colors carbons by it. Only a theme with no legend
+  paints from its strip (`themes.preview`: a strided sample misses a rare element). Legends cached per plugin by the
+  structure's and the drawn nodes' versions, the theme, its params and the palette (256, least recent dropped). Why
+  bands: a gradient between categories reads as a scale (C, N, O, S read as a rainbow).
 - **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen, the chosen theme's description,
   then its legend over what is drawn (the plugin's one source, `ThemeInfo.legend`, plugin › Themes › Legends), then
   "Show on canvas" or "Hide on canvas". In Color by's form, under the tiles: ui's Legend over the structure, folding to
