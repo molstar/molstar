@@ -493,6 +493,8 @@ export class StructSelectionModel {
       this.#remember();
       this.#sels.set(next);
       this.#additions.set([]);
+      // no pick made it: Shift+click has no anchor (plugin › Selection, Extend)
+      this.#last.set(undefined);
     });
     return this.atoms;
   }
@@ -508,6 +510,7 @@ export class StructSelectionModel {
       this.#previous.set(current.size ? this.#bounded([new Entry(current, this.#write), ...rest]) : rest);
       this.#sels.set(selsOf(entry.parts));
       this.#additions.set([]);
+      this.#last.set(undefined);
     });
     return this.atoms;
   }
@@ -593,8 +596,9 @@ export class StructSelectionModel {
       previousChanged = true;
       return p.size ? [new Entry(p, this.#write)] : [];
     });
+    // the anchor goes with any change made here (an undo, a session, a structure's new version): no pick made it
     const last = this.#last.value;
-    const lastGone = !!last && this.#options.structure(last.ref) !== last.loci.structure;
+    const lastGone = !!last && (!!sels || this.#options.structure(last.ref) !== last.loci.structure);
     if (!sels && !additionsChanged && !previousChanged && !lastGone) return false;
     batch(() => {
       if (sels) this.#sels.set(sels);

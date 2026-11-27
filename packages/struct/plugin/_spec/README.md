@@ -1452,7 +1452,9 @@ selections are the saved form.
 - **Toggle** removes the target when all of it is selected, else adds it. **Extend** takes the span from the last pick
   to the target along the structure's order in one unit, at the granularity (across units, or with no pick, the target
   alone), and toggles it: removed when all of it is selected, else added (v5's toggle-extend). Every pick and toggle
-  sets `lastPicked`, a removal too (v5's reference); a clear unsets it.
+  sets `lastPicked`, a removal too (v5's reference), the band's and Scene's `selection.set` too; a selection no pick
+  made unsets it (a clear, a restore, a replace, a change `sync` makes: an undo or a session that gives a structure a
+  new version). Why: the span must start from what the person picked last, never from a part a restore took away.
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
   bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
   toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
