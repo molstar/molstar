@@ -4,14 +4,11 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **Superpose's look** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): the five methods wrap into a column of full-width segments under a "Method" label repeating the choice (a select, or a strip that fits); the reference select has no label; a "Superpose" button shows under the closed section; the options (Pair residues by, Atoms) open above the structures (v5 folds them). The layout check caught none: a wrapped segmented control and an unlabelled field are worth L-rules. Owner: SUPERPOSE-2 (a fix round at the next free slot).
 
 
 
 
-- **Superpose reads one selection** (the author, 2026-11-26: "the superposition will require multiple selections
-  too"). v5 picks per entry: a chain per structure, atom picks paired in order across structures. Kind: missing feature
-  (v5's fidelity). Owner: SUPERPOSE. Done when: per method, each structure's contribution pickable in the section, the
-  atom pairs shown with the reason while unequal, every v5 option reachable; tests.
 
 
 
@@ -56,6 +53,13 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
 
 ## Fixed
+
+SUPERPOSE (`d584d5fad`):
+
+- ✓ **Superpose reads one selection** (the author, 2026-11-26: "the superposition will require multiple selections
+  too"). v5 picks per entry: a chain per structure, atom picks paired in order across structures. Kind: missing feature
+  (v5's fidelity). Owner: SUPERPOSE. Done when: per method, each structure's contribution pickable in the section, the
+  atom pairs shown with the reason while unequal, every v5 option reachable; tests.
 
 SINGLE (`struct/single`):
 

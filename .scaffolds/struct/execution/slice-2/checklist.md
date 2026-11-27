@@ -24,7 +24,7 @@
 - [x] **QA-FIDELITY** (`briefs/qa-fidelity.md`, strong; the quality pass) v5's actions run with their defaults and URLs; the stories' security; Allow once
 - [x] **FOCUS** (`briefs/focus.md`, fast; the author's word, 2026-11-26) Focus as a Scene group, v5's focus options in the inspector
 - [x] **CLIPPING** (`briefs/clipping.md`, strong; the author's look, 2026-11-26) Prism's clipping in Struct*: cuts, editor, settings, 3D handles, drawings
-- [ ] **SUPERPOSE** (`briefs/superpose.md`, fast; the author's word, 2026-11-26) each structure's contribution picked per method, as v5
+- [x] **SUPERPOSE** (`briefs/superpose.md`, fast; the author's word, 2026-11-26) each structure's contribution picked per method, as v5
 - [x] **INTERACT** (`briefs/interact.md`, strong, HOVER's agent; the author's batch, 2026-11-26) empty-canvas clicks, granularity highlight, All instances, the toolbar's mode and More, Spacefill, stale refs
 - [x] **HOME-2** (`briefs/home-2.md`, strong, QA-FIDELITY's agent; the author's look, 2026-11-26) Download as v5's, params per source, the help's padding, right-aligned descriptions
 - [x] **SCENE-2** (`briefs/scene-2.md`, SCENE's agent; the author's batch) a simpler Focus, focus from Entities, Entities' ligand residues and ids
@@ -33,6 +33,7 @@
 - [x] **MOVE** (`briefs/move.md`, strong; the author's word, 2026-11-26) Prism's move and v5's transform: handles, section, Reset
 - [x] **SINGLE** (fast; the author's question, 2026-11-26) a single-file `struct-viewer.js` with every lazy part inlined, built with the app, a Chrome smoke check
 - [x] **LOOKS**
+- [ ] **SUPERPOSE-2** (fast; the orchestrator's look) the method strip, the reference's label, the closed section's stray button, the options folded
 - [ ] **HIST-LOG**
 - [x] **SETTINGS** (`briefs/settings.md`, LOOKS' agent) — with a Behaviors section listing every optional behavior with its toggle and params through the plugin's generic behavior commands, the focus surroundings first (the author, 2026-11-26: "add the focus behavior toggle to the settings panel too"); the canvas settings searchable, no heading over a one-item section (the author's batch, 2026-11-26: "the canvas settings sucks")
 - [ ] **HELP**
