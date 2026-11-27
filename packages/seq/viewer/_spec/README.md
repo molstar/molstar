@@ -1184,7 +1184,10 @@ binding table; per move one hit record and one modifiers record are reused.
   drag ends on `pointerup`, `pointercancel` and `lostpointercapture`; Space, held for a drag that pans on data, does not
   scroll the page while the canvas has focus), a `ResizeObserver` for the width, a media query for the device pixel
   ratio now (made again after each change, a frame asked for), a web font arriving measures text again; the function
-  `mountCanvas` returns takes away every listener, the observer and the nodes.
+  `mountCanvas` returns takes away every listener, the observer and the nodes. A mount that fails (a canvas with no 2D
+  context) throws at its backend, made before anything listens or observes: the container is taken away and nothing is
+  left behind. The theme observer reads nothing for a container out of the page. Why: a failed mount's leftover observer
+  woke on a later document's theme switch (the shared test document) and read a stubbed style.
 - **A layer's summary** (`layer-aria.ts`, `layerAria`, `setLayerAria`): each layer whose type gives `summary` (core's
   `LayerType`) a visually hidden `role="group"` beside the canvas, labelled by its track's label (a section layer: its
   key), its text the summary, set when a frame settles. A lazy chunk: the mount loads it the first time a layer type
