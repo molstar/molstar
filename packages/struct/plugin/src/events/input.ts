@@ -26,7 +26,7 @@ import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { codeMessage } from '../reporting/codes.js';
 import type { StructIssue } from '../reporting/log.js';
 import { NoPick, type PickKey, pickAtoms, pickTarget, samePick, writePickKey } from '../selection/pick.js';
-import type { Granularity, Target } from '../selection/types.js';
+import type { Granularity, NodePart, Target } from '../selection/types.js';
 import type { ClickEvent, DragEvent, InteractionSurface } from './types.js';
 
 const NoModifiers: ModifierKeys = { shift: false, alt: false, control: false, meta: false };
@@ -46,6 +46,8 @@ export interface PointerGesture {
    * bindings run nothing (v5's), only its link.
    */
   readonly other?: boolean;
+  /** That pick as a node's part (a volume's cells, a shape's groups, a list's particles): what a selection op takes. */
+  readonly part?: NodePart;
   readonly modifiers?: ModifierKeys;
   readonly button?: number;
   readonly buttons?: number;
@@ -227,10 +229,19 @@ export class StructInput implements EngineInputSink, PointerHooks {
     // a right click is the canvas menu's (the viewer's, plugin › Events › Pointer): never a binding's, never a click
     if (e.button === ButtonsType.Flag.Secondary) return;
     for (const take of this.#takers) if (take()) return;
+    const picked = lociOf(e.current.loci);
+    // a volume's, a shape's or a list's pick: its node's part, read on a click only (plugin › Selection › A selection
+    // of any kind); the selection model's when composed
+    const part = picked.other
+      ? (this.#o.models as { selection?: { partOf?(l: Loci): NodePart | undefined } }).selection?.partOf?.(
+          e.current.loci,
+        )
+      : undefined;
     this.gesture({
       surface: 'canvas',
       gesture: 'click',
-      ...lociOf(e.current.loci),
+      ...picked,
+      ...(part ? { part } : {}),
       ...linkOf(e.current.repr),
       modifiers: e.modifiers,
       button: e.button,
@@ -384,7 +395,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
       same = samePick(this.#now, this.#last);
       writePickKey(this.#last, g.loci, this.#granularity());
     } else {
-      key = JSON.stringify([g.surface, target ?? null]);
+      key = JSON.stringify([g.surface, target ?? g.part ?? null]);
       same = key === this.#lastTarget;
       writePickKey(this.#last, undefined, 'element');
     }
@@ -400,6 +411,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
       surface: g.surface,
       gesture,
       ...(target ? { target } : {}),
+      ...(g.part && !target ? { part: g.part } : {}),
       ...(g.viewId ? { viewId: g.viewId } : {}),
       modifiers: g.modifiers ?? NoModifiers,
       button: g.button ?? 0,
@@ -413,7 +425,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
       if (taken) return taken;
     }
     // a pick that is not atoms: no command of a click on something runs without its target, nor one on nothing
-    if (g.other && target === undefined) return undefined;
+    if (g.other && target === undefined && !g.part) return undefined;
     return this.#o.registry.gesture(input)[0];
   }
 

@@ -11,6 +11,7 @@
 
 import type { Observable, ReadonlyState } from '@molstar/core/reactive';
 import type { PluginContext } from '@molstar/plugin/context';
+import { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { EngineDataChange } from '../engine/bridge.js';
@@ -43,6 +44,8 @@ export function selectionMarks(
   views?: ReadonlyState<readonly unknown[]>,
 ): () => void {
   let written = new Map<Ref, StructureElement.Loci>();
+  // the other kinds' parts written, by node (plugin › Selection › A selection of any kind)
+  let writtenNodes = new Map<Ref, Loci>();
   let scheduled = false;
   let disposed = false;
   const listeners = new Set<() => void>();
@@ -61,6 +64,16 @@ export function selectionMarks(
       else engine.managers.structure.selection.modify('set', loci);
     }
     written = new Map(parts);
+    // a node's part: its node unmarked whole, then the part marked (v5's mark of any loci)
+    const nodes = selection.nodes.value;
+    for (const ref of new Set([...writtenNodes.keys(), ...nodes.keys()])) {
+      const next = nodes.get(ref)?.loci;
+      const before = writtenNodes.get(ref);
+      if (next === before || !selects) continue;
+      selects.deselect({ loci: wholeOf((before ?? next)!) }, false);
+      if (next) selects.select({ loci: next }, false);
+    }
+    writtenNodes = new Map([...nodes].map(([ref, n]) => [ref, n.loci]));
     for (const fn of listeners) fn();
   };
   const schedule = () => {
@@ -70,6 +83,7 @@ export function selectionMarks(
     for (const fn of listeners) fn();
   };
   const off = selection.parts.listen(schedule);
+  const offNodes = selection.nodes.listen(schedule);
   // a view attached (again): what its representations carry from before (a selection changed while detached reached no
   // canvas) is cleared, and every structure's selection written again (plugin › Selection › Marks)
   let attached = views?.value.length ?? 0;
@@ -79,10 +93,18 @@ export function selectionMarks(
     if (!grew) return;
     engine.managers.interactivity?.lociSelects.deselectAll();
     written = new Map();
+    writtenNodes = new Map();
     schedule();
   });
   // a new representation of a selected structure: that structure's marks written again
   const made = representations?.subscribe((ref) => {
+    // a new representation of a selected node (a volume's, a shape's, a list's): its part written again
+    const node = selectedNodeOfCell(engine, ref, selection.nodes.value);
+    if (node !== undefined) {
+      writtenNodes.delete(node);
+      schedule();
+      return;
+    }
     const structure = structureOfCell(engine, ref);
     if (structure === undefined || !selection.parts.value.has(structure)) return;
     written.delete(structure);
@@ -101,10 +123,29 @@ export function selectionMarks(
   return () => {
     disposed = true;
     off();
+    offNodes();
     made?.unsubscribe();
     offViews?.();
     offSettle();
   };
+}
+
+/** A node's whole (a volume, a shape, a list): what its part's mark is cleared from. */
+function wholeOf(loci: Loci): Loci {
+  return Loci.applyGranularity(Loci.applyGranularity(Loci.applyGranularity(loci, 'volume'), 'shape'), 'particleList');
+}
+
+/** The selected node a cell (a representation) is, or is under. */
+function selectedNodeOfCell(engine: PluginContext, ref: Ref, nodes: ReadonlyMap<Ref, unknown>): Ref | undefined {
+  if (nodes.size === 0) return undefined;
+  const cells = engine.state.data.cells;
+  for (let cell = cells.get(ref); cell; ) {
+    const at: Ref = cell.transform.ref;
+    if (nodes.has(at)) return at;
+    const parent: Ref = cell.transform.parent;
+    cell = parent === at ? undefined : cells.get(parent);
+  }
+  return undefined;
 }
 
 /** The scene structure a cell (a representation) draws: its first structure ancestor's topmost structure cell. */

@@ -139,7 +139,9 @@ compact (< 720 px of the viewer, configurable: `viewerSpec.layout.compactBelowPx
   present), features' and extensions' items: Animation, Story, Sequence style]. A button with a menu has a small corner triangle: a press runs it, a
   press-and-hold or the triangle opens the menu. The picking level's menu (from the Interact / Select button): Atom,
   Residue, Chain, Entity, Model, Operator, Structure, each with its icon, the current one in the picked state (the
-  accent), then the muted heading "All instances" with Atom, Residue, Chain. The pill floats over the canvas, so it is
+  accent), then the muted heading "All instances" with Atom, Residue, Chain; then a group per other kind in the scene
+  (Volume: Cell, Segment, Whole volume; Shape: Group, Instance, Whole shape; Particles: Particle, Whole list), one level
+  kept per kind (selection.md, A selection of any kind; SELECTION-ANY, 2026-11-27). The pill floats over the canvas, so it is
   rounded and elevated (visual-language.md, B7: the one place in the chrome a shadowed pill is right). Shown once
   something is loaded; folds to one "Tools" menu on a narrow stage, and below the compact width the select button's
   menu folds into it too. Binds `camera.*`, `view.*`, `selection.set-mode`, `selection.set-granularity`, `canvas.*`.
@@ -440,8 +442,8 @@ The author (playing the mocks): "combine the "selections" with the actions on th
 then what to do with it, each action acting on the selection as its target (F-SEL-11, F-REPR-5, F-MEAS-_, F-SUP-_,
 F-CLIP-2, F-MOVE-1, F-SEL-17).
 
-- **The summary** (the head block): what is selected in Mol\* words ("8 residues · 64 atoms", "REA 200 | A"), a line per
-  structure (the first three named, the rest counted; `viewerSpec.selection.summary.namedStructures`), Focus and Clear. Its menu
+- **The summary** (the head block): what is selected in Mol\* words by kind ("8 residues · 64 atoms", "REA 200 | A", "2
+  residues · 14 volume cells · 1 shape"), a line per structure, then per node of another kind (the first three named, the rest counted; `viewerSpec.selection.summary.namedStructures`), Focus and Clear. Its menu
   (…) holds the history ("Previous selection", the earlier ones by summary: `selection.previous`, `selection.restore
   { index }`), the named selections (Apply, Save as…, Remove; saving under a name already used replaces it, a commit
   Undo takes back) and Subtract from every component; the common actions (Select all, Invert, Expand to, Around) are

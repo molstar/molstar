@@ -79,6 +79,11 @@ export interface GestureInput {
   /** `click-link`: a click on a visual that links (`link`) first; a plain `click` when nothing takes it. */
   readonly gesture: 'click' | 'click-link' | 'dblclick' | 'drag-start' | 'drag' | 'drag-end';
   readonly target?: unknown;
+  /**
+   * A pick of a volume, a shape or a particle list (a `NodePart`, plain JSON): what a selection binding runs with
+   * (plugin › Selection › A selection of any kind); a binding of another command runs nothing on it.
+   */
+  readonly part?: unknown;
   readonly link?: GestureLink;
   readonly viewId?: string;
   readonly modifiers: ModifierKeys;

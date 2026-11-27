@@ -73,12 +73,14 @@ export function canonicalBinding(key: string): string | undefined {
 /** The table's binding for a gesture: the surface's over `*`, with the mode over without; `undefined`: none. */
 export function bindingFor(
   table: ReadonlyMap<string, string | null>,
-  g: Pick<GestureInput, 'surface' | 'gesture' | 'modifiers' | 'target'>,
+  g: Pick<GestureInput, 'surface' | 'gesture' | 'modifiers' | 'target' | 'part'>,
   mode: string,
 ): string | null | undefined {
   // a click or a double click on nothing is its own gesture: never a command run without its target
   const gesture =
-    g.target === undefined && (g.gesture === 'click' || g.gesture === 'dblclick') ? `${g.gesture}-empty` : g.gesture;
+    g.target === undefined && g.part === undefined && (g.gesture === 'click' || g.gesture === 'dblclick')
+      ? `${g.gesture}-empty`
+      : g.gesture;
   const tail = `${gesture}${modifierSuffix(g.modifiers)}`;
   for (const key of [`${g.surface}.${tail}@${mode}`, `${g.surface}.${tail}`, `*.${tail}@${mode}`, `*.${tail}`]) {
     const v = table.get(key);
@@ -87,8 +89,21 @@ export function bindingFor(
   return undefined;
 }
 
-/** What a binding's command runs with: the gesture's target, an owner for a mark. */
-function argsOf(command: string, g: GestureInput): object {
+/** The commands that take a node's part (a volume's, a shape's, a list's): a selection's ops. */
+const PartCommands = new Set([
+  'selection.set',
+  'selection.add',
+  'selection.remove',
+  'selection.toggle',
+  'selection.extend',
+]);
+
+/**
+ * What a binding's command runs with: the gesture's target, an owner for a mark; a node's part for a selection op;
+ * none: the command runs not (a part's click on another command, v5's: only selection reads it).
+ */
+function argsOf(command: string, g: GestureInput): object | undefined {
+  if (g.part !== undefined) return PartCommands.has(command) ? { part: g.part } : undefined;
   if (g.target === undefined) return {};
   return command === 'highlight.mark' ? { owner: g.surface, target: g.target } : { target: g.target };
 }
@@ -137,7 +152,9 @@ export const PointerBindings: StructBehavior<BehaviorParams<'core.behavior.point
       const command = bindingFor(table, g, selection?.mode.value ?? 'interact');
       // a double click on nothing runs not again what its first click ran (plugin › Events › A double click)
       if (!command || command === g.ran) return undefined;
-      void ctx.run(command, argsOf(command, g));
+      const args = argsOf(command, g);
+      if (!args) return undefined;
+      void ctx.run(command, args);
       return command;
     });
     return { update: (p) => read(p.table), unregister: () => {} };

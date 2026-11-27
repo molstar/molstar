@@ -128,6 +128,39 @@ describe('a volume’s part (cells, the whole volume)', () => {
     expect(bad).toMatchObject({ ok: false, field: 'level', detail: { code: 'struct.selection.bad-level' } });
   });
 
+  it('a click on its isosurface in Select mode toggles the cell at the volume’s level; in Interact it does nothing', async () => {
+    const { node, repr } = await loadMap();
+    const volume = (p.host.engine.state.data.cells.get(repr)!.obj!.data as { sourceData: V }).sourceData;
+    const cell = V.Cell.Loci(volume, [
+      { indices: OrderedSet.ofSingleton(7 as V.CellIndex), instances: OrderedSet.ofSingleton(0 as V.InstanceIndex) },
+    ]);
+    click(cell);
+    await p.settle();
+    expect(summary().empty).toBe(true);
+    await run('selection.set-mode', { mode: 'select' });
+    click(cell);
+    await p.settle();
+    expect(summary()).toMatchObject({ label: '1 volume cell', nodes: [node] });
+    click(cell);
+    await p.settle();
+    expect(summary().empty).toBe(true);
+  });
+
+  it('the bindings in Interact: Cmd/Ctrl+click toggles a cell, Shift+click extends from it', async () => {
+    const { repr } = await loadMap();
+    const volume = (p.host.engine.state.data.cells.get(repr)!.obj!.data as { sourceData: V }).sourceData;
+    const at = (i: number) =>
+      V.Cell.Loci(volume, [
+        { indices: OrderedSet.ofSingleton(i as V.CellIndex), instances: OrderedSet.ofSingleton(0 as V.InstanceIndex) },
+      ]);
+    click(at(2), { control: true });
+    await p.settle();
+    expect(summary().label).toBe('1 volume cell');
+    click(at(6), { shift: true });
+    await p.settle();
+    expect(summary().label).toBe('5 volume cells');
+  });
+
   it('a rebuild (the isosurface’s level changed) keeps the cells; the node removed drops them and their history', async () => {
     const { node, repr } = await loadMap();
     await run('selection.set', { part: { node, cells: [[0, 3]] } });
@@ -150,6 +183,23 @@ describe('a volume’s part (cells, the whole volume)', () => {
 });
 
 describe('a shape’s part (groups, an instance, the whole shape)', () => {
+  it('a group, then the whole shape at its level; a click on it in Select mode at the shape’s level', async () => {
+    const node = await loadBox();
+    await run('selection.set', { part: { node, groups: [0] } });
+    expect(summary()).toMatchObject({ label: '1 shape group', kinds: ['shape'] });
+    await run('selection.set', { part: { node, groups: [0] }, level: 'whole-shape' });
+    expect(summary().label).toBe('1 shape');
+    await run('selection.clear');
+    await run('selection.set-mode', { mode: 'select' });
+    await run('selection.set-granularity', { kind: 'shape', level: 'whole-shape' });
+    const loci = (
+      p.host.engine.state.data.cells.get(node)!.obj!.data as { repr: { getAllLoci(): unknown[] } }
+    ).repr.getAllLoci()[0] as { shape: unknown };
+    click({ kind: 'group-loci', shape: loci.shape, groups: [{ ids: OrderedSet.ofSingleton(0), instance: 0 }] });
+    await p.settle();
+    expect(summary()).toMatchObject({ label: '1 shape', nodes: [node] });
+  });
+
   it('a rebuild (its params changed: a new shape) keeps the groups on the new one', async () => {
     const node = await loadBox();
     await run('selection.set', { part: { node, groups: [0] } });
