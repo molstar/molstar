@@ -4,6 +4,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- `state.run-action`/`state.apply` with bad params before the lazy part has loaded are refused as `failed` (`struct.state.bad-params`), not `invalid` (STATE-TREE's fix round, 2026-11-27): `check` reads the part's definitions. Owner: the next lane in the state tree.
+
 - **Particles' inspector words** (the orchestrator's look at PARTICLES, 2026-11-27): a failed target's line says "failed" without its reason; a list's facts list every kind with "none" (Entities, Compartments, Fibers); the list's row label repeats "(frame 0)" beside its frame row. Owner: the fix stage (FORMS-2 or LOOKS-3).
 
 - An export test failed once in a shuffled run (PARTICLES' fix round, 2026-11-27; the in-file shuffle, where Snapshots' chained tests fail by design): check it file-shuffled. Owner: the next ORDER-FIX.

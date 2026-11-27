@@ -4,26 +4,26 @@ Branch: `struct-viewer`
 
 ## Where it stands
 
-Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are merged up to PARTICLES (`12ea18efd`). Plugin minimal
-+144.7 of +145 kB; the app's start 4,909,695 of 4,910,000: the next lanes trim before they add.
+Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are merged up to STATE-TREE (`1bd875fbb`). Plugin minimal
++144.8 of +145 kB; the app's start budget raised to 4,914,000 (STATE-TREE's command shells; PLACES trims 34.7 kB).
 
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- PLACES (strong, a257e36f2fbe7ff89): `briefs/places.md`.
-- STATE-TREE (strong, a50a1a2c41cd5faa9): `briefs/state-tree.md`.
+- PLACES (strong, a257e36f2fbe7ff89): in its fix round (the review's guards and marks, the four unbuilt places, the
+  fake plugin deleted, the deleted mocks' design checked against extensions.md).
 
 ## Next
 
 Order (the author, 2026-11-27: "finish initial versions of these [VOLUME, PARTICLES, STATE-TREE, PLACES] and then
 start fixing"):
-1. STATE-TREE's and PLACES' reviews, looks and merges.
+1. PLACES' look and merge.
 2. The fix stage, in an order set by the orchestrator's walk of the core tasks in `apps/struct-viewer`: SELECT-3,
    CLIPPING-2, SEQ-BAND-2, TOOLBAR, LOOKS-3, HIST-LOG-2, FORMS-2, LEGENDS, and `fixes.md`'s Open.
 3. After the fix stage, the layout check leaves the merge checks and runs by hand at gates (loop.md › Checks).
 4. G1-6 (the heavy lane and the perf tier at a quiet moment), GATE 2, NOVICE, MEASURE, GATE 3, FINALIZE.
 
-Agents (reuse only while warm): PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
+Agents (reuse only while warm): STATE-TREE a50a1a2c41cd5faa9, PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
 HELP abc081ff21a8dc22b, layout rules a5602eac5d42b8630, HIST-LOG a6abddaa646f6505a, SUPERPOSE a01aa23c267cb3f31.
 
 ## Carried from slice-1

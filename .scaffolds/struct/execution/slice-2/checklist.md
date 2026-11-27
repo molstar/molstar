@@ -53,7 +53,7 @@
 - [x] **VOLUME** (`briefs/volume.md`, a fresh agent; `f3966d5c5`) volumes and their representations in Scene, the inspectors, Density's streaming form
 - [x] **ORDER-FIX-3** (fast; `1e9f7d3c1`) story-card's layout timer idle, volume-view waits for the level
 - [x] **PARTICLES** (`briefs/particles.md`, a fresh agent; `12ea18efd`) particle lists in Scene: rows, targets, inspectors, frames
-- [ ] **STATE-TREE**
+- [x] **STATE-TREE** (`briefs/state-tree.md`, a fresh agent; `1bd875fbb`) the state tree page, the cell's column, v5's actions, node selectors
 - [ ] **PLACES** (the fake plugin deleted with the last view)
 - [ ] GATE 2
 - [ ] **FIX** `fixes.md`'s open items after stage B
