@@ -32,6 +32,40 @@ afterEach(() => {
 });
 
 describe('Select', () => {
+  it('a disabled option is listed greyed with its reason, and a press on it picks nothing', async () => {
+    const value = state('a');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={{ b: 'Needs two' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value={value}
+          onChange={(v) => value.set(v)}
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    flushDom();
+    await flush();
+    const beta = [...container.querySelectorAll<HTMLButtonElement>('[role=option]')].find(
+      (o) => o.textContent === 'Beta',
+    )!;
+    expect(beta.getAttribute('aria-disabled')).toBe('true');
+    expect(beta.getAttribute('data-tip')).toBe('Needs two');
+    beta.click();
+    flushDom();
+    expect(value.value).toBe('a');
+    expect(container.querySelector('[role=listbox]')).not.toBeNull();
+  });
+
   it('inline (`over={false}`): expands on the current option, moves with arrows, picks, closes on Escape and outside', async () => {
     const value = state('b');
     const container = document.createElement('div');

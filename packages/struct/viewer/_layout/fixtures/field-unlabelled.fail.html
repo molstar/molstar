@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- The layout check's fixture (field-unlabelled, fail): a select alone in its row, named only by its aria-label, so the label column is empty (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 240px; margin: 16px; background: #eee; }
+.msui-row { display: flex; align-items: center; min-height: 24px; padding-inline: 8px; }
+button { height: 20px; font: inherit; min-width: 0; flex: 1; text-align: start; }
+</style></head><body>
+<div class="panel"><div class="msui-row msui-row-plain"><span aria-label="Reference" style="display: contents"><button aria-haspopup="listbox" aria-label="Reference">1CBS</button></span></div></div>
+</body></html>

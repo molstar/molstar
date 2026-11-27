@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- The layout check's fixture (strip-wrap, pass, narrow): at the narrowest docked width (180 px) a strip wraps by design, labels are never cut (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+html { width: 196px; }
+body { margin: 0; width: 196px; font: 13px/20px sans-serif; }
+.panel { width: 164px; margin: 16px; background: #eee; }
+button { height: 24px; font: inherit; }
+</style></head><body>
+<div class="panel"><div role="radiogroup" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100px, 100%), 1fr))"><button role="radio" style="white-space: nowrap; min-width: 0">Color</button><button role="radio" style="white-space: nowrap; min-width: 0">Transparency</button><button role="radio" style="white-space: nowrap; min-width: 0">Glow</button></div></div>
+</body></html>

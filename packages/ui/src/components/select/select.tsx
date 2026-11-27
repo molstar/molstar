@@ -40,6 +40,11 @@ export interface SelectProps {
   title?: string;
   'aria-label'?: string;
   /**
+   * Options that cannot be picked now, each with why (its tooltip): listed greyed, not picked by a press or Enter, still
+   * reached by the arrows (a reason is read where it is).
+   */
+  disabled?: Readonly<Record<string, string>>;
+  /**
    * Where the options open. `true` (default): over the field, the current option on the field's text, in the top layer:
    * the layout never moves. `false`: inline, under the field, pushing what follows down (a list meant to stay in the
    * flow of a panel).
@@ -85,6 +90,7 @@ export function Select(props: SelectProps) {
           const list = (
             <OptionList
               options={props.options}
+              disabled={props.disabled}
               value={value}
               onPick={(v) => {
                 open.set(false);
@@ -152,6 +158,8 @@ export function OptionList(props: {
   onClose(): void;
   /** Floating over the page (a popover): the wheel stays in it. Inline (default), at its ends it scrolls the panel. */
   floating?: boolean;
+  /** Options that cannot be picked now, each with why (`SelectProps.disabled`). */
+  disabled?: Readonly<Record<string, string>>;
   /** The list's accessible name (a listbox has one): what the choice is, as its button's. */
   'aria-label'?: string;
   /**
@@ -182,7 +190,17 @@ export function OptionList(props: {
   };
   const option = ([value, label]: SelectOption) => {
     const button = (
-      <button type="button" role="option" tabIndex={-1} class={classes.option} onClick={() => pick(value)}>
+      <button
+        type="button"
+        role="option"
+        tabIndex={-1}
+        class={classes.option}
+        aria-disabled={props.disabled?.[value] !== undefined ? 'true' : undefined}
+        data-tip={props.disabled?.[value]}
+        onClick={() => {
+          if (props.disabled?.[value] === undefined) pick(value);
+        }}
+      >
         <span class={classes.optionLabel}>{label}</span>
         <Icon name="check" class={classes.check} />
       </button>

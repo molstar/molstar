@@ -17,7 +17,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Caption } from '@molstar/ui/components/caption/caption';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { Legend } from '@molstar/ui/components/legend/legend';
-import { Segmented } from '@molstar/ui/components/segmented/segmented';
+import { Select } from '@molstar/ui/components/select/select';
 import type { ToolbarGroup } from '@molstar/ui/components/toolbar/toolbar';
 import { type Child, domView, drag, effect, frames, observeResize, on, onCleanup, Show } from '@molstar/ui/dom';
 import { findView } from '@molstar/ui/shell/layout';
@@ -307,8 +307,9 @@ function PaneBody(props: { mock: StageMock; panes: readonly PaneDef[] }) {
         <Show when={panes.length > 1}>
           {() => (
             <div class="msui-block">
-              <Segmented
-                options={panes.map((p) => ({ value: p.id, label: p.title, icon: p.icon }))}
+              {/* titles of several words are a select, not a strip (visual language L3) */}
+              <Select
+                options={panes.map((p) => [p.id, p.title] as [string, string])}
                 value={derive(current, (p) => p.id)}
                 onChange={(id) => plugin.commands.run('stage-pane.show', { id })}
                 aria-label="Plot"
