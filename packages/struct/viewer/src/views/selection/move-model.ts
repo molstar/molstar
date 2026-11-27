@@ -14,7 +14,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import { type Ref, type StructPlugin, type StructResult, sceneDisplayLabels } from '@molstar/struct-plugin';
 import type { MoveInfo, MoveKind, MovePlacement } from '@molstar/struct-plugin/default';
 import { latestWins } from './clipping-model.js';
 
@@ -47,6 +47,8 @@ export class MoveSectionModel {
   readonly #off: (() => void)[] = [];
   #disposed = false;
   #gesture: string | undefined;
+  /** An axis typed while the turn is 0 (an identity reads back as the default axis): kept for that model until it turns. */
+  #typed: { ref: Ref; axis: Vec3 } | undefined;
 
   /** The models that can be moved (`move.list`). */
   readonly models = new State<readonly MoveInfo[]>([]);
@@ -58,6 +60,8 @@ export class MoveSectionModel {
   readonly byHand: ReadonlyState<boolean>;
   /** The pose of the model shown: each change one `move.set`. */
   readonly pose: ParamsFormModel<typeof PoseParams>;
+  /** The labels as Scene shows them: same names told apart (`sceneDisplayLabels`). */
+  readonly labels: ReadonlyState<ReadonlyMap<Ref, string>>;
   /** Why nothing can be moved, or none. */
   readonly empty: ReadonlyState<string | undefined>;
 
@@ -71,6 +75,7 @@ export class MoveSectionModel {
       const of = (ref: Ref | undefined) => (ref ? models.find((m) => m.ref === ref) : undefined);
       return of(picked) ?? of(handles) ?? sel.map(of).find((m) => m) ?? models[0];
     });
+    this.labels = derive(plugin.models.scene.roots, (roots) => sceneDisplayLabels(roots));
     this.byHand = derive([active, this.shown], (a, s) => !!s && a === s.ref);
     this.empty = derive(this.models, (m) =>
       m.length
@@ -83,6 +88,7 @@ export class MoveSectionModel {
       onChange: (next, changed) => {
         const ref = this.shown.value?.ref;
         if (!ref) return;
+        if (changed === 'axis') this.#typed = { ref, axis: Vec3.clone(next.axis) };
         const args =
           changed === 'position'
             ? { ref, position: Array.from(next.position) }
@@ -118,9 +124,11 @@ export class MoveSectionModel {
     const m = this.shown.value;
     if (!m || this.#gesture) return;
     const { position, rotation } = m.pose;
+    const typed = this.#typed?.ref === m.ref && rotation.angle === 0 ? this.#typed.axis : undefined;
+    if (!typed) this.#typed = undefined;
     this.pose.load({
       position: Vec3.create(position[0], position[1], position[2]),
-      axis: Vec3.create(rotation.axis[0], rotation.axis[1], rotation.axis[2]),
+      axis: typed ?? Vec3.create(rotation.axis[0], rotation.axis[1], rotation.axis[2]),
       angle: rotation.angle,
     });
   }

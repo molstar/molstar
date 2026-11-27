@@ -81,6 +81,32 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     expect(m.pose.values.value.angle).toBe(0);
   });
 
+  it('the copies are told apart as Scene tells them (sceneDisplayLabels), not both by the plain label', () => {
+    const [a, b] = move.models.value;
+    expect(a.label).toBe(b.label);
+    const la = move.labels.value.get(a.ref);
+    const lb = move.labels.value.get(b.ref);
+    expect(la).toBeTruthy();
+    expect(la).not.toBe(lb);
+  });
+
+  it('an axis typed while the turn is 0 stays; the turn then goes about it', async () => {
+    const m = move;
+    const ref = m.shown.value!.ref;
+    expect(m.pose.values.value.angle).toBe(0);
+    m.pose.set('axis', Vec3.create(0, 1, 0));
+    await plugin.settle();
+    await m.refresh();
+    close(m.pose.values.value.axis, [0, 1, 0]);
+    m.pose.set('angle', 30);
+    await plugin.settle();
+    await m.refresh();
+    expect(runs.at(-1)).toEqual({ id: 'move.set', args: { ref, rotation: { axis: [0, 1, 0], angle: 30 } } });
+    close(m.pose.values.value.axis, [0, 1, 0]);
+    await m.reset();
+    expect(m.pose.values.value.angle).toBe(0);
+  });
+
   it('a press on the numbers (a drag) is one step', async () => {
     const m = move;
     const from = Array.from(m.pose.values.value.position);
