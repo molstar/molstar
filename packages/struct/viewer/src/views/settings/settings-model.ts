@@ -290,9 +290,8 @@ export class SettingsViewModel {
   async refreshStorage(): Promise<void> {
     const r = await this.#run('storage.list', {});
     if (!r.ok) return;
-    const rows = r.value as readonly StoredRow[];
-    // the plugin says it keeps nothing between visits (no store passed): what it holds is the visit's only
-    this.storage.set(/keeps nothing/.test(r.message ?? '') ? 'none' : rows);
+    // no store that keeps between visits composed (the settings model says): what it holds is the visit's only
+    this.storage.set(this.plugin.models.settings.keeps ? (r.value as readonly StoredRow[]) : 'none');
   }
 
   /** Forget one store, or one item of it (`storage.forget`): no question asked. */
