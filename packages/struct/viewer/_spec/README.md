@@ -698,9 +698,9 @@ is DOM-free (`help-model.ts`, tested in Node). `help.show` (the `viewer` extensi
 opens it. The body is `@molstar/ui`'s `HelpView` (ui commands §6.6) over a `KeysModel` on the plugin's command manager;
 its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays while the keys scroll).
 
-- **Basics** (`HelpBasics`): load, select, focus, commands, undo; each a sentence, the keys of its commands as the
-  keymap has them now (a remap shows), and a button that runs its command as the person's (`view.open` Home,
-  `selection.set-mode`, `view.open-commands`, `history.undo`).
+- **Basics** (`HelpBasics`): load, select, focus, color, show as, image (v5's help sections), commands, undo; each a
+  sentence, the keys of its commands as the keymap has them now (a remap shows), and a button that runs its command as
+  the person's (`view.open` Home, `selection.set-mode`, `view.export`, `view.open-commands`, `history.undo`).
 - **The keys** by area (a command's category) and scope (the plugin's keymap's: a default's scope too, so the canvas's
   keys are told apart, "on the canvas"), several keys per command with "or" between, conflicts first, naming the one
   that runs (plugin › Keys › Conflicts: the table's over a command's own over a default, then the order).

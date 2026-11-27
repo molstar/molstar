@@ -63,7 +63,7 @@ export interface HelpBasic {
   readonly action?: { readonly label: string; readonly command: string; readonly args?: object };
 }
 
-/** The Basics (load, select, focus, commands, undo), each through a command (viewer › Help). */
+/** The Basics (load, select, focus, color, show as, image, commands, undo), each through a command (viewer › Help). */
 export const HelpBasics: readonly HelpBasic[] = [
   {
     id: 'load',
@@ -82,8 +82,30 @@ export const HelpBasics: readonly HelpBasic[] = [
   {
     id: 'focus',
     title: 'Focus',
-    text: 'Double-click what to look at; in Interact mode a click focuses too.',
-    alias: 'zoom center',
+    text: 'Double-click what to look at: it and its surroundings show; in Interact mode a click focuses too.',
+    alias: 'zoom center surroundings',
+  },
+  // v5's help sections, each still a line: Coloring, Representations, Create an image
+  {
+    id: 'color',
+    title: 'Color',
+    text: 'Select, then Color in the selection bar; a representation’s theme is in Scene.',
+    alias: 'coloring colour theme',
+    action: { label: 'Scene', command: 'view.open', args: { view: 'core.tab.scene' } },
+  },
+  {
+    id: 'show-as',
+    title: 'Show as',
+    text: 'Select, then Show as in the selection bar (cartoon, sticks, surface); presets are in Home.',
+    alias: 'representation style preset hide',
+  },
+  {
+    id: 'image',
+    title: 'Image',
+    text: 'Export an image of the canvas at the size you choose.',
+    alias: 'screenshot picture png resolution',
+    keys: ['view.export'],
+    action: { label: 'Export image', command: 'view.export', args: { section: 'image' } },
   },
   {
     id: 'commands',

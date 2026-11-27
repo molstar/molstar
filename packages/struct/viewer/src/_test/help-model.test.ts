@@ -72,7 +72,16 @@ describe('Help’s keys and Basics (viewer › Help)', () => {
     model.keys.query.set('drop file');
     expect(model.basics.value.map((b) => b.id)).toEqual(['load']);
     model.keys.query.set('');
-    expect(model.basics.value.map((b) => b.id)).toEqual(['load', 'select', 'focus', 'commands', 'undo']);
+    expect(model.basics.value.map((b) => b.id)).toEqual([
+      'load',
+      'select',
+      'focus',
+      'color',
+      'show-as',
+      'image',
+      'commands',
+      'undo',
+    ]);
   });
 
   it('a remap is one `behavior.update` of the person, kept; the keymap follows; a taken key is a conflict naming the one that runs; Reset', async () => {
