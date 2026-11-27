@@ -5,7 +5,7 @@
  */
 
 // What each load action's well asks (viewer › Home): its params, the check on what is typed before anything runs, and
-// the arguments of its command. The built-in six are written here from the plugin's own lists (sources, providers,
+// the arguments of its command. The built-in seven are written here from the plugin's own lists (sources, providers,
 // presets, formats are read, never named); an extension's action takes its command's own params.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -133,8 +133,10 @@ function entryForm(plugin: StructPlugin): PD.Params {
         : { id };
     }
     const description = sourceParam.options.length ? (p.source?.description ?? undefined) : undefined;
+    // the server's choice (a variant, an encoding) is the provider's, never the options' again
+    const choices = Object.keys(p).filter((k) => !common.includes(k));
     cases[source] = PD.Group(
-      { ...head, options: optionsGroup(p, EntryKeys) },
+      { ...head, options: optionsGroup(p, [...EntryKeys, ...choices]) },
       { isFlat: true, label, ...(description ? { description } : {}) },
     );
   }
@@ -294,7 +296,8 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
   'data.load-trajectory': {
     label: 'Load',
     signature: formatSignature,
-    // v5's `LoadTrajectory`: the command's parts arranged as its source, files (its default) or URLs
+    // v5's `LoadTrajectory`: the command's parts arranged as its source, files (its default) or URLs, and nothing else;
+    // the command's periodic box is a host's: v5 gives a trajectory its boxes from an .xsc opened after it (Open files)
     params: (plugin) => {
       const p = commandParams(plugin, 'data.load-trajectory');
       const part = (name: string) => (p[name] as PD.Group<PD.Params>).params;
@@ -320,10 +323,6 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
             label: 'Source',
           },
         ),
-        options: PD.Group(
-          { box: PD.Text('', { label: 'Periodic box URL', description: (p.box as PD.Any).description }) },
-          { label: 'Options', isExpanded: false },
-        ),
       };
     },
     check: (v) => {
@@ -338,11 +337,24 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     args: (v) => {
       const source = v.source as { name: string; params: Values };
       const part = (x: unknown) => (source.name === 'url' ? partArgs(x as Values) : { file: fileOf(x)! });
-      return {
-        model: part(source.params.model),
-        coordinates: part(source.params.coordinates),
-        ...(text(v.options?.box) ? { box: { url: text(v.options.box) } } : {}),
-      };
+      return { model: part(source.params.model), coordinates: part(source.params.coordinates) };
+    },
+  },
+  'data.download': {
+    label: 'Download',
+    // v5's `Download` transformer, flat as v5 draws it: url (its example), label, isBinary (hidden while asResponse),
+    // asResponse, decompress
+    params: (plugin) => drawn(commandParams(plugin, 'data.download')),
+    check: (v) => (urlOf(v.url) ? undefined : { path: 'url', message: 'Enter the address of a file.' }),
+    args: (v, plugin) => {
+      const params = drawn(commandParams(plugin, 'data.download'));
+      const out: Values = { url: urlOf(v.url) };
+      for (const k of ['label', 'isBinary', 'asResponse', 'decompress']) {
+        const x = typeof v[k] === 'string' ? v[k].trim() : v[k];
+        if (x === undefined || x === '' || PD.isParamEqual(params[k], x, params[k].defaultValue)) continue;
+        out[k] = x;
+      }
+      return out;
     },
   },
   'data.load-data': {

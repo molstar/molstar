@@ -2114,8 +2114,9 @@ Canvas3D.
 ## Loading
 
 Every load is a command of the `data-loads` feature (`src/load/`, `src/features/data-loads/`): `data.load-entry`,
-`load-url`, `load-data`, `load-files`, `load-trajectory`, `run-action` (an engine action of the tree's root, by id or
-name). Why: the UI, a host and a link load by one path, with one undo step and one result.
+`load-url`, `load-data`, `load-files`, `load-trajectory`, `download` (v5's `Download` transformer at the tree's root:
+the data node only, nothing parsed), `run-action` (an engine action of the tree's root, by id or name). Why: the UI, a
+host and a link load by one path, with one undo step and one result.
 
 - **One step**: a load is a `commit` run whose work is a group joined by its own signal, so what it composes (a
   representation preset, a session, a MolViewSpec) is the same step; a failure restores the checkpoint, nothing
@@ -2160,11 +2161,16 @@ name). Why: the UI, a host and a link load by one path, with one undo step and o
   common params, the bonds the engine's providers' choice, and `symmetry-assembly`'s generators v5's editable list; the
   preset options keep their groups. `data.load-url` is v5's `DownloadFile`: its format the registry's first by default,
   then `zip` (each file of the archive) and `gzip` (the file inflated), both opened by the files dispatcher, `auto` an
-  added option; `binary` (v5's `isBinary`) false by default, `auto` added. A trajectory's parts (`model`, `coordinates`,
-  `box`) are v5's `LoadTrajectory`'s: a URL or a file, a format (v5's first of the part's kind the default, `auto`
-  added), `binary` for a model. A value a form would not offer (a list of ids, a preset with params, an unknown source)
-  widens its param, so the command's own check refuses it with its own code. `testing`'s `v5LoadActionParams` gives v5's
-  actions' params over a plugin's engine, for tests that compare field by field.
+  added option; `binary` (v5's `isBinary`) false by default, `auto` added. `data.download` is v5's `Download`: `url`
+  (its example the default), `label`, `isBinary` (hidden while `asResponse`), `asResponse` (true), `decompress` (auto);
+  it reads through the read policy as any load and makes one data node, no scene node and no `loaded` (its result `ref`;
+  the step is a change); a bare data node is not a load of its URL (EC-50). A trajectory's parts (`model`,
+  `coordinates`) are v5's `LoadTrajectory`'s: a URL or a file (its picker taking the part's kind's extensions, v5's
+  `accept`), a format (v5's first of the part's kind the default, `auto` added), `binary` for a model; `box` is the
+  plugin's own, a host's (v5's `LoadTrajectory` has none: v5 gives a trajectory its boxes from an `.xsc` opened after
+  it, which `data.load-files` does too). A value a form would not offer (a list of ids, a preset with params, an unknown
+  source) widens its param, so the command's own check refuses it with its own code. `testing`'s `v5LoadActionParams`
+  gives v5's actions' params over a plugin's engine, for tests that compare field by field.
 - **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
   engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD
@@ -2187,8 +2193,8 @@ name). Why: the UI, a host and a link load by one path, with one undo step and o
 - **The chunk** of the runs is fetched at the first load; a failed fetch is `struct.data.chunk-failed` and is fetched
   again by the next load (`lazyChunk`).
 - **Load actions** (`plugin.models.loadActions`, Home's wells): the built-ins whose command is composed (Download
-  structure, Open files, Download density, Download file, Load trajectory, Download), then the features' `loadActions`
-  in composition order.
+  structure, Open files, Download density, Download file, Load trajectory, Download (`data.download`), Paste data
+  (`data.load-data`)), then the features' `loadActions` in composition order.
 
 ### Formats
 
@@ -2912,7 +2918,10 @@ sees a refusal is told where to change it, without reading the code.
   session's JSON 256 MB, depth 512 (queries 64), 2,000,000 nodes, 1 MB a string, 10,000 snapshots, 100 issues a node and
   the first 10 places a code, archives 1,000 entries, 256 MB together (a session's: `config.session .maxHeldBytes`), 64
   MB an entry (a data file's 1 GB), ratio 200 above 64 KB, names of 256. A session's raw bytes (`checkRawSize`) are
-  checked before decoding.
+  checked before decoding. A URL's read is bounded by the read policy's `maxBytes` for its origin (1 GB a person's, as
+  `dataFileBytes`), in the asset manager every read goes through (a body past it stops there,
+  `struct.security.bound-exceeded`): `data.download` and every load's URL need no bound of their own; `dataFileBytes`
+  bounds what is handed in (a file, data, base64), which the manager never reads.
 - Refused before allocating, `struct.security.bound-exceeded` naming what, the bound and the size; a size equal to the
   bound passes. A JSON text is scanned (size, depth, strings) before it is parsed; a decoded tree is walked without
   recursion; an archive's central directory is read before any entry is inflated (core's `readArchiveListing`).

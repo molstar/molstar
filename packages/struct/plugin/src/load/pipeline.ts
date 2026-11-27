@@ -110,10 +110,14 @@ export function fromBase64(text: string, maxBytes: number): Uint8Array {
   return out;
 }
 
-/** A URL a `download` cell reads already (EC-50): its ref, else none. */
+/**
+ * A URL a `download` cell reads already and something was made of (EC-50): its ref, else none. A bare data node
+ * (`data.download`'s, nothing read from it) is not a load of it.
+ */
 export function loadedUrl(engine: PluginContext, url: string): Ref | undefined {
+  const { tree } = engine.state.data;
   for (const [ref, cell] of engine.state.data.cells) {
-    if (cell.transform.transformer.id !== DownloadId) continue;
+    if (cell.transform.transformer.id !== DownloadId || !tree.children.get(ref)?.size) continue;
     const p = (cell.transform.params as { url?: string | Asset.Url }).url;
     if ((typeof p === 'string' ? p : p?.url) === url) return ref;
   }
@@ -178,6 +182,27 @@ export async function dataCell(
     data: data as string | Uint8Array<ArrayBuffer>,
     ...(label !== undefined || source.name ? { label: label ?? source.name } : {}),
   });
+}
+
+/**
+ * v5's `Download` at the tree's root (`data.download`): judged by the read policy by the run's origin first, then read
+ * through the engine's manager as v5's transformer reads it (text, bytes or a response; gzip inflated unless `none`).
+ */
+export async function downloadCell(
+  ctx: LoadContext,
+  args: { url: string; label?: string; isBinary?: boolean; asResponse?: boolean; decompress?: 'auto' | 'none' },
+): Promise<StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>> {
+  const refused = refusalOf(ctx, args.url);
+  if (refused) throw refused;
+  return checked(
+    await ctx.engine.builders.data.download({
+      url: Asset.Url(args.url),
+      ...(args.label ? { label: args.label } : {}),
+      ...(args.isBinary !== undefined ? { isBinary: args.isBinary } : {}),
+      ...(args.asResponse !== undefined ? { asResponse: args.asResponse } : {}),
+      ...(args.decompress !== undefined ? { decompress: args.decompress } : {}),
+    }),
+  );
 }
 
 /**

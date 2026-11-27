@@ -110,6 +110,52 @@ describe('data.load-entry', () => {
   });
 });
 
+describe("data.download: v5's Download, the data node only", () => {
+  it('reads through the read policy with its run’s origin; one step, a data node, no scene node, undone', async () => {
+    const security = { test: { ...testSecurityDefaults({ hosts: ['files.test'] }), url: testSecurityDefaults().url } };
+    const q = await make({ config: { security } });
+    const cells = () => (q as StructPluginInternals).host.engine.state.data.cells;
+    const url = 'https://files.test/data/1crn.cif';
+    const refused = await q.api.data.download({ url }, { origin: 'url' });
+    expect(refused).toMatchObject({ ok: false, detail: { code: 'struct.security.location-refused' } });
+    expect(cells().size).toBe(1);
+    expect(q.models.history.steps.value).toHaveLength(0);
+    const r = await ok<{ ref: string } & LoadResult>(q.api.data.download({ url, label: 'raw' }));
+    expect(r.value.made).toEqual([]);
+    expect(r.result).toMatchObject({ changed: true, message: 'Downloaded raw' });
+    const cell = cells().get(r.value.ref)!;
+    expect(cell.transform.transformer.id).toBe('ms-plugin.download');
+    expect(cell.obj?.label).toBe('raw');
+    expect(cell.obj?.type.name).toBe('Response Data');
+    expect(structures(q)).toEqual([]);
+    expect(q.models.history.steps.value).toHaveLength(1);
+    await q.commands.run('history.undo', {});
+    expect(cells().has(r.value.ref)).toBe(false);
+    // a bare data node is not a load of its URL (EC-50): the URL loads as a structure
+    await ok(q.api.data.download({ url }));
+    const loaded = await ok<LoadResult>(q.api.data.loadUrl({ url }));
+    expect(loaded.value.structures).toHaveLength(1);
+    // no URL: the source refused naming it
+    const none = await q.api.data.download({ url: '' });
+    expect(none).toMatchObject({ ok: false, detail: { code: 'struct.data.source' } });
+  });
+});
+
+describe('a URL read is bounded by the read policy, in the asset manager every load reads through', () => {
+  it("`data.download` and `data.load-url` past the policy's maxBytes are refused, nothing made", async () => {
+    const base = testSecurityDefaults({ hosts: ['files.test'] });
+    const small = { ...base.person, maxBytes: 100 };
+    const q = await make({ config: { security: { test: { ...base, person: small } } } });
+    const url = 'https://files.test/data/1crn.cif';
+    for (const r of [await q.api.data.download({ url }), await q.api.data.loadUrl({ url })]) {
+      // the manager stopped the read at its bound (the same URL loads under the default 1 GB: the tests above)
+      expect(r.ok).toBe(false);
+    }
+    expect((q as StructPluginInternals).host.engine.state.data.cells.size).toBe(1);
+    expect(q.models.history.steps.value).toHaveLength(0);
+  });
+});
+
 describe('data.load-url', () => {
   it('reads through the read policy with its run’s origin: a host a person may read, a URL parameter may not', async () => {
     // the person's policy lists files.test, the URL parameters' lists nothing
@@ -309,6 +355,7 @@ describe('`plugin.models.loadActions`', () => {
       'Download file',
       'Load trajectory',
       'Download',
+      'Paste data',
       'Membrane',
     ]);
   });

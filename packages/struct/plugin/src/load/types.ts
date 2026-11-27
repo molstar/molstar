@@ -78,6 +78,24 @@ export interface LoadDataArgs extends StructureLoadOptions, ReadParams {
   readonly binary?: boolean;
 }
 
+/** `data.download`: v5's `Download` (the tree's root's), its data node and nothing read from it. */
+export interface DownloadArgs {
+  readonly url: string;
+  /** The node's label; empty: the URL. */
+  readonly label?: string;
+  /** Text (default) or bytes; ignored with `asResponse`. */
+  readonly isBinary?: boolean;
+  /** Hold the bytes for a reader to read as text or binary (default `true`). */
+  readonly asResponse?: boolean;
+  /** `auto` (default): gzip data inflated, told by its bytes; `none`: as received. */
+  readonly decompress?: 'auto' | 'none';
+}
+
+/** `data.download`'s result: the data node made. */
+export interface DownloadResult extends LoadResult {
+  readonly ref: Ref;
+}
+
 /** A picked or dropped file: a DOM `File`, or its name and bytes (headless). */
 export type LoadFile = File | { readonly name: string; readonly bytes: Uint8Array };
 

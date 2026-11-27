@@ -117,10 +117,14 @@ its sections (`dom §2.2`). The code is the truth for how.
 ## 5. Control flow
 
 - **`Show`** renders anew, in a fresh scope, when the value changes identity (a flag: when it flips); resumed with a
-  value shallow-equal to the shown one, it keeps the content. `reveal` marks opening content with `data-reveal` and
-  plays a closing back through `Motion.close` (the content is `inert` while it closes; when it plays for only some top
-  elements, the content goes at once and the started animations are cancelled); `swap` runs a replacement through
-  `Motion.swap`. Motion is the application's (`motion.ts`): unset, content goes at once.
+  value shallow-equal to the shown one, it keeps the content. `reveal` marks opening content with `data-reveal` once
+  (`markReveal`, one reveal an element at a time: marked again, the last one's handlers go and it restarts; the mark
+  goes when its animation ends, or on the next frame when none runs, none started (reduced motion, `animation: none`) or
+  it was cancelled (a cancel the last reveal's delivered after a restart leaves the running one marked), so content
+  shown again, a kept view put back or an ancestor out of `display: none`, never replays it; the shell's node and view
+  reveals use it too) and plays a closing back through `Motion.close` (the content is `inert` while it closes; when it
+  plays for only some top elements, the content goes at once and the started animations are cancelled); `swap` runs a
+  replacement through `Motion.swap`. Motion is the application's (`motion.ts`): unset, content goes at once.
 - **`Switch`/`Match`** decides once every case has a value, then on each change; **`Dynamic`** renders the current
   component.
 - **`For each by`**: an entry keeps its nodes and scope while its key stays **and** its item is the same value; a new

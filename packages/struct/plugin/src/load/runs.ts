@@ -19,6 +19,7 @@ import { cellRefs, loadEvent, madeSince, sceneEmpty } from './made.js';
 import { type EntryLocation, entryLocation } from './entries.js';
 import {
   archiveFiles,
+  downloadCell,
   entryIds,
   indexedUrl,
   type LoadContext,
@@ -29,6 +30,8 @@ import {
 } from './pipeline.js';
 import type { FormatRegistry } from './registry.js';
 import type {
+  DownloadArgs,
+  DownloadResult,
   LoadDataArgs,
   LoadEntryArgs,
   LoadFilesArgs,
@@ -203,6 +206,26 @@ export async function runUrl(h: LoadHost, args: LoadUrlArgs, signal: AbortSignal
 export function runData(h: LoadHost, args: LoadDataArgs, signal: AbortSignal, options: StructRunOptions) {
   const source = { data: args.data, ...(args.binary !== undefined ? { binary: args.binary } : {}) };
   return asStep(h, args.label || 'data', signal, options, (scope, lc) => loadSource(lc, scope, source, args));
+}
+
+/**
+ * `data.download`: v5's `Download`, one step making the data node and nothing read from it (no scene node, no
+ * `loaded`): the step is the node, so it is a change.
+ */
+export async function runDownload(
+  h: LoadHost,
+  args: DownloadArgs,
+  signal: AbortSignal,
+  options: StructRunOptions,
+): Return<DownloadResult> {
+  // named as `data.load-url` names its step: the file's name, never the query
+  const label = args.label || args.url.split(/[?#]/)[0].split('/').pop() || args.url;
+  let ref = '';
+  const r = await asStep(h, label, signal, options, async (_scope, lc) => {
+    ref = (await downloadCell(lc, args)).ref;
+    return Empty;
+  });
+  return { ...r, data: { ...Empty, ...r.data, ref }, changed: true, message: `Downloaded ${label}` };
 }
 
 /** The one files dispatcher: sorted first, then run in one step; a session sets the camera itself. */

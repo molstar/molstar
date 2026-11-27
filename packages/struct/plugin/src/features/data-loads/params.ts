@@ -172,6 +172,14 @@ export function formatOptions(formats: FormatRegistry, categories?: readonly str
   return out;
 }
 
+/** The extensions of the registry's formats of `categories`, as a file picker's `accept` (".cif,.pdb"). */
+export function formatExtensions(formats: FormatRegistry, categories: readonly string[]): string {
+  const out = new Set<string>();
+  for (const f of formats.formats.value)
+    if (categories.includes(f.category)) for (const e of f.extensions) out.add(`.${e}`);
+  return [...out].join(',');
+}
+
 /** A format param: `auto` and the registry's, or a value the run's detection judges (a format not listed yet). */
 export function formatParam(
   formats: FormatRegistry,
@@ -280,9 +288,9 @@ function trajectoryPart(
 ) {
   const options = formatOptions(formats, categories);
   const params: PD.Params = {
-    // v5's: a URL param (its value a URL or an asset's), a file param
+    // v5's: a URL param (its value a URL or an asset's), a file param taking files of the part's kind (v5's `accept`)
     url: optional(PD.Url('', { label: 'URL' })),
-    file: optional(PD.File({ label })),
+    file: optional(PD.File({ label, accept: formatExtensions(formats, categories) })),
     format: optional(PD.Select(options[0]?.[0] ?? 'auto', [...options, ['auto', 'Auto']], { label: 'Format' })),
   };
   if (binary) params.binary = optional(PD.Boolean(false, { label: 'Is Binary' }));
@@ -300,5 +308,47 @@ export function trajectoryParams(formats: FormatRegistry): PD.Params {
     label: optional(PD.Text('', { label: 'Label' })),
     preset: optional(PD.Value<string | { id: string; params?: object }>('auto')),
     copy: optional(PD.Boolean(false)),
+  };
+}
+
+/** v5's `Download`'s `asResponse` unset is `true` (a response the reader reads as text or binary). */
+const asResponseOf = (p: { asResponse?: boolean }) => p.asResponse ?? true;
+
+/**
+ * `data.download`'s params: v5's `Download` transformer's (the tree's root's "Download"), its labels, descriptions,
+ * defaults and example URL: `url`, `label`, `isBinary` (hidden while `asResponse`), `asResponse` (true), `decompress`
+ * (auto). What it makes is the data node, read by nothing (plugin › Loading › Params).
+ */
+export function downloadParams() {
+  return {
+    url: PD.Url('https://www.ebi.ac.uk/pdbe/static/entry/1cbs_updated.cif', {
+      description: 'Resource URL. Must be the same domain or support CORS.',
+    }),
+    label: optional(PD.Text('')),
+    isBinary: optional(
+      PD.Boolean(false, {
+        description: 'If true, download data as binary (string otherwise). Ignored with asResponse.',
+        hideIf: (p: { asResponse?: boolean }) => asResponseOf(p),
+      }),
+    ),
+    asResponse: optional(
+      PD.Boolean(true, {
+        description:
+          'If true (the default), hold the bytes and let the parser read them as text or binary (Response Data); isBinary is ignored. False: String or Binary Data, as isBinary says.',
+      }),
+    ),
+    decompress: optional(
+      PD.Select<'auto' | 'none'>(
+        'auto',
+        [
+          ['auto', 'Auto'],
+          ['none', 'None'],
+        ],
+        {
+          description:
+            'Auto: gzip data (told by its bytes, not the name) is inflated, as a server that sends .gz files without Content-Encoding needs. None: the bytes as received.',
+        },
+      ),
+    ),
   };
 }

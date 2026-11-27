@@ -7,14 +7,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flush, Motion, onCleanup, render } from '../../../dom/index.js';
+import { activity, flush, Motion, onCleanup, render } from '../../../dom/index.js';
 import { Expandable } from '../expandable.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
+
+/** Past the next frame (`markReveal`'s check: a rAF, or a timer where there is none). */
+const nextFrame = () => new Promise((r) => setTimeout(r, 40));
 
 function mount(node: () => Node) {
   const container = document.createElement('div');
@@ -164,6 +169,114 @@ describe('Expandable', () => {
     flush();
     expect(m.body().lastElementChild?.tagName).toBe('FOOTER');
     expect(m.body().firstElementChild?.tagName).toBe('P');
+    m.dispose();
+  });
+
+  it('a fixed title keeps the start; its description goes to the end against the chevron, cut with its tooltip', () => {
+    const m = mount(() => (
+      <Expandable title="Download structure" fixedTitle trailing={<span>From PDB, AlphaFold DB</span>}>
+        {() => <p>body</p>}
+      </Expandable>
+    ));
+    const header = m.header();
+    const [title, trailing, chevron] = [...header.children];
+    expect(title.textContent).toBe('Download structure');
+    expect(trailing.textContent).toBe('From PDB, AlphaFold DB');
+    // whole in its tooltip when cut; the chevron after it, never under it
+    expect(trailing.hasAttribute('data-tip-overflow')).toBe(true);
+    expect(chevron.tagName.toLowerCase()).toBe('svg');
+    expect(m.container.firstElementChild!.hasAttribute('data-title-fixed')).toBe(true);
+    // the rule (styles §5): the description takes the room left, aligned to the end, ellipsis, muted (its own rule)
+    const css = readFileSync(
+      resolve(process.cwd(), 'packages/ui/src/components/expandable/expandable.module.css'),
+      'utf8',
+    );
+    const fixed = /\[data-title-fixed\] \.trailing \{([^}]*)\}/.exec(css)![1];
+    expect(fixed).toMatch(/flex: 1 1 0;/);
+    expect(fixed).toMatch(/text-align: end;/);
+    expect(fixed).toMatch(/text-overflow: ellipsis;/);
+    expect(/\n\.trailing \{[^}]*color: var\(--msui-text-muted\)/.test(css)).toBe(true);
+    m.dispose();
+  });
+
+  it("only a person's opening is revealed, once: never a mount open, a restored open state, or a view shown again", () => {
+    // a well kept open, its view mounted again (Home left and back): open at once, still
+    const kept = new State(true);
+    const m = mount(() => (
+      <Expandable title="Download file" open={kept}>
+        {() => <p>body</p>}
+      </Expandable>
+    ));
+    expect(m.body().hidden).toBe(false);
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    // the host restores a state (closed, then open again): no reveal either
+    kept.set(false);
+    flush();
+    kept.set(true);
+    flush();
+    expect(m.body().hidden).toBe(false);
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    // a person's toggle: closed, then opened by the header, revealed
+    m.header().click();
+    flush();
+    m.header().click();
+    flush();
+    expect(m.body().hidden).toBe(false);
+    expect(m.body().getAttribute('data-reveal')).toBe('');
+    // its animation ends: the mark goes, so the body put back or shown again (a kept view, a tab) does not replay it
+    m.body().dispatchEvent(new Event('animationend'));
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    const parent = m.container.parentElement!;
+    m.container.remove();
+    parent.append(m.container);
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    m.dispose();
+  });
+
+  it('a read-only source the host follows: a press reveals, the source catching up does not', async () => {
+    const open = new State(false);
+    const m = mount(() => (
+      <Expandable title="Options" open={open.asReadonly} onToggle={(o) => open.set(o)}>
+        {() => <p>body</p>}
+      </Expandable>
+    ));
+    m.header().click();
+    flush();
+    expect(m.body().getAttribute('data-reveal')).toBe('');
+    // cancelled (hidden mid-way): nothing runs on it by the next frame, so the mark goes
+    m.body().dispatchEvent(new Event('animationcancel'));
+    await nextFrame();
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    open.set(false);
+    flush();
+    open.set(true);
+    flush();
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
+    m.dispose();
+  });
+
+  it('a press while its scope is paused is not kept: a later open from the host is not revealed', () => {
+    const active = new State(true);
+    const open = new State(false);
+    const m = mount(() =>
+      activity(active, () => (
+        <Expandable title="Options" open={open}>
+          {() => <p>body</p>}
+        </Expandable>
+      )),
+    );
+    active.set(false);
+    flush();
+    // pressed while paused: its change waits for the scope; the host closes and opens it again meanwhile
+    m.header().click();
+    flush();
+    open.set(false);
+    open.set(true);
+    // resumed, it follows the host's open: not the person's press
+    active.set(true);
+    flush();
+    expect(m.body().hidden).toBe(false);
+    expect(m.body().hasAttribute('data-reveal')).toBe(false);
     m.dispose();
   });
 });

@@ -130,9 +130,10 @@ describe('the wells (F-LOAD-9)', () => {
       'Download file',
       'Load trajectory',
       'Download',
+      'Paste data',
       'Zenodo',
     ]);
-    expect(m.wells.value.map((w) => w.open)).toEqual([true, false, false, false, false, false, false]);
+    expect(m.wells.value.map((w) => w.open)).toEqual([true, false, false, false, false, false, false, false]);
     expect(titles).toEqual(plugin.models.loadActions.value.map((a) => a.title));
   });
 
@@ -296,7 +297,7 @@ describe('what the person opened or folded', () => {
     try {
       // the files well lists formats: it is made again, its id with it
       expect(m.wells.value[1].id).not.toBe(before[1]);
-      expect(m.wells.value.map((w) => w.open)).toEqual([false, false, true, false, false, false, false]);
+      expect(m.wells.value.map((w) => w.open)).toEqual([false, false, true, false, false, false, false, false]);
     } finally {
       await remove();
     }
