@@ -239,6 +239,17 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   Enter on a line whose live line is an error keeps the line and runs nothing. A console run posts no toast (the
   transcript says it); the command menu's runs are not in the transcript. The dialect switch, Clear and Import are the
   Console's view state, not commands. Compact: the composer and the last entry.
+- **Details** (from the deleted mock), to confirm: the tab's label "PyMOL / VMD console" (the mock's; "Console" alone
+  reads as a log); empty: one muted line, then the dialect's lines under "Examples" as options (a press puts the line
+  in the field, nothing runs; PyMOL | VMD swaps them and the placeholder); the live line, while the field is empty,
+  says the keys ("Enter runs", Shift+Enter, Tab, ⌘I, ↑ ↓); Run greyed with its reason, Clear greyed "Nothing to
+  clear"; a completion card above the field (the usage of the command typed, "color color, selection", then the
+  options, a color's swatch trailing), the field and the live line never moving as it opens; ↑ ↓ walk the history
+  while no card is open; the field grows a line at a time from two to eight, then scrolls; a script with several
+  errors says them all before anything runs, a runtime failure names its line and says the lines before were undone;
+  the drop overlay's words ".pml, .tcl, .vmd open in the Console"; in the menu, `!` with no default dialect offers
+  "Read ! as PyMOL" and "Read ! as VMD", its last row the other dialect, a line that does not read an error row that
+  keeps the menu open, "?" lists the prefixes; at 180 px the dialect strip keeps both words.
 - **Mock**: deleted with the fake plugin (slice 2): this section is the design; the places it played are in
   `Viewer/Places`.
 
@@ -323,6 +334,16 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   the pane (the picker and the atom menu row). Confidence keeps its fixed bands (cut-offs later).
 - **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
   `url` and `file` origins, EC-344).
+- **Details** (from the deleted mock), to confirm: the pair line "A 12 · B 40 · 3.2 Å" (highlight written only when
+  the cell changes); the axes by chain letter with residue numbers every 20 and a longer tick where a chain starts; the
+  box's aligned range yellow and its scored range orange (its outline and left-axis range yellow, its top-axis range and
+  diagonal orange), its handles at corners and edges' middles with resize cursors, its summary ("Aligned A 47–89",
+  the scored range, the mean error) under the scale so nothing above the plot moves; one structure: no picker; the
+  fetch's busy row "Fetching the PAE from AlphaFold DB…", the row's line "Fetching from AlphaFold DB…" with a spinner
+  in Open's place; the inspector's primary action "Fetch PAE (AlphaFold DB)", once loaded "Open the PAE plot"; the
+  toolbar button (`panel-right`, tooltip "Predicted aligned error") pressed while the pane is open, shown before a
+  fetch for a model that can fetch one; a failed fetch's message "Could not fetch the PAE of <id>: AlphaFold DB did not
+  answer." with Retry; floating at 420 × 420 the plot is about 170 px, the rest scrolls.
 - **Mock**: deleted with the fake plugin (slice 2): this section is the design; the places it played (a stage pane
   docked and floating, two panes, narrow) are in `Viewer/Places`.
 
