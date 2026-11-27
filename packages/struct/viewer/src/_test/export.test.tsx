@@ -8,6 +8,7 @@
  */
 
 import { flush } from '@molstar/ui/dom';
+import { styleText } from '@molstar/ui/styles/registry';
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructViewer } from '../index.js';
@@ -15,6 +16,7 @@ import {
   cameraFacts,
   clampCrop,
   convertPrint,
+  dragCrop,
   ExportFilesModel,
   ExportImageModel,
   type ExportPorts,
@@ -340,5 +342,109 @@ describe('the Export tab (viewer › Export)', () => {
     geometry.querySelector<HTMLButtonElement>('button')!.click();
     flush();
     expect(geometry.textContent).toMatch(/geo-export extension/);
+  });
+});
+
+describe('the crop resizes by its edges and corners, moves by a drag inside (viewer › Export › Image)', () => {
+  const min = { x: 0.1, y: 0.1 };
+  const c = { x: 0.2, y: 0.2, width: 0.5, height: 0.5 };
+
+  it('`dragCrop`: an edge or a corner moves, the opposite ones stay; kept inside the frame and ≥ the minimum', () => {
+    const close = (a: object, b: Record<string, number>) => {
+      for (const [k, v] of Object.entries(b)) expect((a as Record<string, number>)[k], k).toBeCloseTo(v, 10);
+    };
+    // the other axis exactly as it was
+    close(dragCrop(c, 'e', 0.1, 0.3, min), { x: 0.2, y: 0.2, width: 0.6, height: 0.5 });
+    expect(dragCrop(c, 'e', 0.1, 0.3, min).height).toBe(0.5);
+    const nw = dragCrop(c, 'nw', -0.1, 0.1, min);
+    expect(nw.x).toBeCloseTo(0.1, 10);
+    expect(nw.y).toBeCloseTo(0.3, 10);
+    expect(nw.x + nw.width).toBeCloseTo(0.7, 10);
+    expect(nw.y + nw.height).toBeCloseTo(0.7, 10);
+    // past the frame: stops at it; past the opposite edge: stops at the minimum
+    close(dragCrop(c, 'se', 5, 5, min), { x: 0.2, y: 0.2, width: 0.8, height: 0.8 });
+    const tiny = dragCrop(c, 'w', 5, 0, min);
+    expect(tiny.width).toBeCloseTo(0.1, 10);
+    expect(tiny.x + tiny.width).toBeCloseTo(0.7, 10);
+    close(dragCrop(c, 'move', 1, -1, min), { x: 0.5, y: 0, width: 0.5, height: 0.5 });
+  });
+
+  /** The preview's surface with a fixed rect (jsdom has no layout), a drag's events, the crop's style. */
+  async function preview() {
+    await openTab();
+    const surface = el.querySelector<HTMLElement>('[data-section="image"] [data-export-preview]')!;
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const fire = (target: Element, type: string, x: number, y: number) => {
+      const e = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true });
+      target.dispatchEvent(e);
+      flush();
+      return e;
+    };
+    const drag = (target: Element, from: [number, number], to: [number, number]) => {
+      const down = fire(target, 'pointerdown', ...from);
+      fire(surface, 'pointermove', ...to);
+      fire(surface, 'pointerup', ...to);
+      return down;
+    };
+    const crop = () => surface.querySelector<HTMLElement>('[data-export-crop]');
+    const handle = (h: string) => crop()!.querySelector<HTMLElement>(`[data-export-handle="${h}"]`)!;
+    return { surface, drag, crop, handle };
+  }
+
+  it('a drag draws the box; its corner and edge handles resize it, a drag inside moves it, the keys still work', async () => {
+    const { surface, drag, crop, handle } = await preview();
+    drag(surface, [20, 20], [60, 60]);
+    expect(crop()!.getAttribute('style')).toBe('left: 20%; top: 20%; width: 40%; height: 40%');
+    expect(
+      [...crop()!.querySelectorAll('[data-export-handle]')].map((h) => h.getAttribute('data-export-handle')),
+    ).toEqual(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']);
+    // the bottom-right corner, then the left edge
+    drag(handle('se'), [60, 60], [80, 70]);
+    expect(crop()!.getAttribute('style')).toBe('left: 20%; top: 20%; width: 60%; height: 50%');
+    drag(handle('w'), [20, 40], [10, 90]);
+    expect(crop()!.getAttribute('style')).toBe('left: 10%; top: 20%; width: 70%; height: 50%');
+    // inside: moved, kept inside the frame
+    drag(surface, [40, 40], [90, 40]);
+    expect(crop()!.getAttribute('style')).toBe('left: 30%; top: 20%; width: 70%; height: 50%');
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true }));
+    flush();
+    expect(crop()!.getAttribute('style')).toMatch(/^left: 29\.\d+%/);
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+    expect(crop()).toBeNull();
+  });
+
+  it('dragging Auto-crop’s box makes it a drawn one (one state for the crop: Auto off)', async () => {
+    const { surface, drag, crop, handle } = await preview();
+    const m = new ExportImageModel(plugin, ports);
+    m.dragCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 }, 'n', 0, 0.1);
+    expect(m.autoCrop.value).toBe(false);
+    expect(m.crop.value!.y).toBeCloseTo(0.2, 10);
+    expect(m.crop.value!.height).toBeCloseTo(0.4, 10);
+    m.dispose();
+    drag(surface, [10, 10], [50, 50]);
+    drag(handle('ne'), [50, 10], [70, 30]);
+    expect(crop()!.getAttribute('style')).toBe('left: 10%; top: 30%; width: 60%; height: 20%');
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+  });
+
+  it('no “selected” tint: a press takes no selection (its default prevented, the preview unselectable), the frame focused', async () => {
+    const { surface, drag, handle } = await preview();
+    const down = drag(surface, [20, 20], [50, 50]);
+    expect(down.defaultPrevented).toBe(true);
+    expect(drag(handle('se'), [50, 50], [60, 60]).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(surface);
+    expect(document.getSelection()?.toString() ?? '').toBe('');
+    const rule = styleText().match(/\[data-export-preview\] \{[^}]*\}/)?.[0] ?? '';
+    expect(rule).toMatch(/user-select: none/);
+    expect(rule).toMatch(/-webkit-tap-highlight-color: transparent/);
+    // the Auto-crop chip's own presses are its buttons' (not the frame's)
+    const chip = surface.querySelector<HTMLElement>('[data-export-autocrop] button')!;
+    const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+    chip.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(false);
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
   });
 });

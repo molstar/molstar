@@ -31,6 +31,8 @@ import { ViewerRoot } from '../../theme.js';
 import { browserPorts } from './browser-ports.js';
 import {
   type CropBox,
+  type CropHandle,
+  CropHandles,
   cameraFacts,
   ExportFilesModel,
   ExportImageModel,
@@ -54,6 +56,10 @@ defineStyles(
     background: var(--msui-surface-sunken);
     touch-action: none;
     cursor: crosshair;
+    /* a drag takes no selection: the page's selection over the picture tinted it as if selected */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }
   ${R} [data-export-preview] img {
     display: block;
@@ -67,6 +73,21 @@ defineStyles(
     box-shadow: 0 0 0 100vmax color-mix(in oklab, var(--msui-bg), transparent 45%);
     cursor: move;
   }
+  /* the handles inside the box (never past the frame): the corners and the edges' middles */
+  ${R} [data-export-handle] {
+    position: absolute;
+    width: calc(2 * var(--msui-unit));
+    height: calc(2 * var(--msui-unit));
+    border: 1px solid var(--msui-text);
+    background: var(--msui-surface);
+    box-sizing: border-box;
+  }
+  ${R} [data-export-handle*='n'] { top: 0; }
+  ${R} [data-export-handle*='s'] { bottom: 0; }
+  ${R} [data-export-handle*='w'] { left: 0; }
+  ${R} [data-export-handle*='e'] { right: 0; }
+  ${R} [data-export-handle='n'], ${R} [data-export-handle='s'] { left: calc(50% - var(--msui-unit)); }
+  ${R} [data-export-handle='e'], ${R} [data-export-handle='w'] { top: calc(50% - var(--msui-unit)); }
   ${R} [data-export-autocrop] {
     position: absolute;
     display: flex;
@@ -137,26 +158,51 @@ function opened(ctx: StructViewContext, id: string, first: boolean) {
   return { open, onToggle: (o: boolean) => ctx.shell.setSectionOpen(ctx.ref, id, o) };
 }
 
-/** The preview: the frame's picture at the panel's width, the dashed crop box over it, the Auto-crop chip. */
+/** A handle's cursor: the compass's resize, the box's move. */
+const HandleCursor: Record<Exclude<CropHandle, 'move'>, string> = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+};
+
+/**
+ * The preview: the frame's picture at the panel's width, the dashed crop box over it with a handle on each edge and
+ * corner, the Auto-crop chip. A drag on a handle resizes the box, inside it moves it, outside draws a new one; the
+ * pointer's down takes no selection (the page's selection over the picture was the "selected" tint).
+ */
 function Preview(props: { model: ExportImageModel; image: ReadonlyState<string | undefined> }) {
   const { model } = props;
   let surface!: HTMLElement;
   // Auto-crop's box once claimed (a settled preview's), else the drawn one
-  const box = derive([model.crop, model.autoCrop, model.autoBox], (c, auto, a) => (auto ? a : c));
+  const box = derive([model.crop, model.autoCrop, model.autoBox], () => model.shownCrop());
   const at = (e: PointerEvent) => {
     const r = surface.getBoundingClientRect();
     return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
   };
-  // a drag with no box starts one; on the box, moves it
   const down = (e: PointerEvent) => {
+    if (e.button > 0) return;
+    // no text or image selection and no native drag from the press; the keys still reach the frame
+    e.preventDefault();
+    surface.focus({ preventScroll: true });
     const start = at(e);
-    const was = model.crop.value;
+    const from = box.value;
+    const handle = (e.target as Element | null)?.closest?.('[data-export-handle]')?.getAttribute('data-export-handle');
     const inside =
-      was && start.x >= was.x && start.x <= was.x + was.width && start.y >= was.y && start.y <= was.y + was.height;
+      from &&
+      start.x >= from.x &&
+      start.x <= from.x + from.width &&
+      start.y >= from.y &&
+      start.y <= from.y + from.height;
+    const grip = (handle as CropHandle | null) ?? (inside ? 'move' : undefined);
     surface.setPointerCapture?.(e.pointerId);
     const move = (m: PointerEvent) => {
       const p = at(m);
-      if (inside && was) model.setCrop({ ...was, x: was.x + p.x - start.x, y: was.y + p.y - start.y });
+      if (grip && from) model.dragCrop(from, grip, p.x - start.x, p.y - start.y);
       else
         model.setCrop({
           x: Math.min(start.x, p.x),
@@ -168,9 +214,11 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
     const up = () => {
       surface.removeEventListener('pointermove', move);
       surface.removeEventListener('pointerup', up);
+      surface.removeEventListener('pointercancel', up);
     };
     surface.addEventListener('pointermove', move);
     surface.addEventListener('pointerup', up);
+    surface.addEventListener('pointercancel', up);
   };
   // the design's keys: arrows move the box a frame pixel (Shift: 10), Alt+arrows its right and bottom edges
   const key = (e: KeyboardEvent) => {
@@ -188,12 +236,20 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
     <div
       data-export-preview=""
       tabIndex={0}
-      aria-label="The frame: drag to crop, arrows move the crop, Delete clears it"
+      aria-label="The frame: drag to crop, drag the crop's edges and corners to resize it, arrows move it, Delete clears it"
       onPointerDown={down}
       onKeyDown={key}
     >
       <Show when={props.image}>{(src) => <img src={src} alt="" draggable={false} />}</Show>
-      <Show when={box}>{(c) => <div data-export-crop="" style={style(c)} />}</Show>
+      <Show when={box}>
+        {(c) => (
+          <div data-export-crop="" style={style(c)}>
+            {CropHandles.map((h) => (
+              <span data-export-handle={h} style={`cursor: ${HandleCursor[h]}`} />
+            ))}
+          </div>
+        )}
+      </Show>
       <span data-export-autocrop="" onPointerDown={(e: PointerEvent) => e.stopPropagation()}>
         <Button size="xs" pressed={model.autoCrop} onClick={() => model.autoCrop.set(!model.autoCrop.value)}>
           Auto-crop

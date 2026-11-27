@@ -9,7 +9,7 @@
 // `models.export`) and run through it; the camera's facts; the session, the state, the upload and the models as
 // their commands. What saves a file and what copies are ports (the view's: a download, the clipboard).
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { fovNormalizedCameraPosition } from '@molstar/core/util/camera';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -104,6 +104,37 @@ export function clampCrop(c: CropBox, min: number | { readonly x: number; readon
     width,
     height,
   };
+}
+
+/** What a drag on the crop holds: an edge, a corner (the compass), or the box itself (`move`). */
+export type CropHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | 'move';
+export const CropHandles: readonly Exclude<CropHandle, 'move'>[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+
+/**
+ * A crop dragged by a handle `dx`, `dy` (fractions of the frame): an edge or a corner moves while the opposite ones stay,
+ * never past the frame nor under `min` a side; `move` shifts the box, kept inside.
+ */
+export function dragCrop(
+  c: CropBox,
+  handle: CropHandle,
+  dx: number,
+  dy: number,
+  min: { readonly x: number; readonly y: number } = { x: 0.02, y: 0.02 },
+): CropBox {
+  if (handle === 'move') return clampCrop({ ...c, x: c.x + dx, y: c.y + dy }, min);
+  let { x, y, width, height } = c;
+  // an axis no edge of the handle is on stays exactly as it was
+  if (handle.includes('w')) {
+    const right = c.x + c.width;
+    x = Math.min(right - min.x, Math.max(0, c.x + dx));
+    width = right - x;
+  } else if (handle.includes('e')) width = Math.max(min.x, Math.min(1 - c.x, c.width + dx));
+  if (handle.includes('n')) {
+    const bottom = c.y + c.height;
+    y = Math.min(bottom - min.y, Math.max(0, c.y + dy));
+    height = bottom - y;
+  } else if (handle.includes('s')) height = Math.max(min.y, Math.min(1 - c.y, c.height + dy));
+  return { x, y, width, height };
 }
 
 /**
@@ -520,8 +551,11 @@ export class ExportImageModel {
   }
 
   setCrop(box: CropBox | undefined) {
-    this.autoCrop.set(false);
-    this.crop.set(box && clampCrop(box, this.#minCrop()));
+    const c = box && clampCrop(box, this.#minCrop());
+    batch(() => {
+      this.autoCrop.set(false);
+      this.crop.set(c);
+    });
   }
 
   /** v5's Reset crop: the whole frame, Auto-crop off. */
@@ -553,10 +587,27 @@ export class ExportImageModel {
     const c = this.crop.value;
     if (!c) return;
     const f = this.#frame();
-    const min = this.#minCrop();
-    const width = Math.min(1 - c.x, Math.max(min.x, c.width + dwPx / f.width));
-    const height = Math.min(1 - c.y, Math.max(min.y, c.height + dhPx / f.height));
-    this.crop.set({ ...c, width, height });
+    this.crop.set(dragCrop(c, 'se', dwPx / f.width, dhPx / f.height, this.#minCrop()));
+  }
+
+  /**
+   * The box shown on the preview: Auto-crop's once claimed (a settled preview's), else the drawn one; none while Auto
+   * waits for its preview, nor with the whole frame.
+   */
+  shownCrop(): CropBox | undefined {
+    return this.autoCrop.value ? this.autoBox.value : this.crop.value;
+  }
+
+  /**
+   * A drag on the preview from `from` (the box shown when it started) by a handle, `dx`, `dy` fractions of the frame:
+   * an edge or a corner resizes, `move` moves. The box is then a drawn one: Auto-crop off (one state for the crop).
+   */
+  dragCrop(from: CropBox, handle: CropHandle, dx: number, dy: number) {
+    const box = dragCrop(from, handle, dx, dy, this.#minCrop());
+    batch(() => {
+      this.autoCrop.set(false);
+      this.crop.set(box);
+    });
   }
 
   /** Asks the command (its dry run) whether it can run now: what the footer greys Download with. */
