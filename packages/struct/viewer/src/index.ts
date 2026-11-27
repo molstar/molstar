@@ -35,6 +35,7 @@ export {
   type SectionPart,
   type SectionPlace,
   type StagePanePart,
+  type StageTopPart,
   type StructViewContext,
   type StructViewerLayoutSpec,
   type StructViewerSpec,
@@ -42,11 +43,12 @@ export {
   type UiTheme,
   UiThemes,
 } from './spec.js';
-export { bindStage, StructStage, toolbarGroups } from './stage.js';
+export { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 export { statusBridge } from './status.js';
 export { nextTheme, setTheme, themeState, ViewerCss, ViewerRoot } from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
 export { DefaultParts } from './views.js';
+export { loadSequenceBand, mountSequenceBand, sequenceBandShown } from './views/sequence/sequence-band.js';
 export { loadSnapshotsPanel } from './views/snapshots/snapshots-tab.js';
 export {
   loadStoryCard,
