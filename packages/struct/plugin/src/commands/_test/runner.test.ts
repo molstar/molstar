@@ -62,6 +62,13 @@ describe('the runner', () => {
     expect(plugin.models.history.steps.value).toHaveLength(0);
   });
 
+  it('a failed run’s log entry offers Retry: its command and arguments (plugin › Reporting › Log)', async () => {
+    await plugin.commands.run('test.fail', { label: 'x' });
+    plugin.models.log.flush();
+    const entry = plugin.models.log.entries.value.filter((e) => e.code === 'struct.test.failed').at(-1);
+    expect(entry?.action).toEqual({ label: 'Retry', command: 'test.fail', params: { label: 'x' } });
+  });
+
   it('an aborted run restores its checkpoint and is `aborted`', async () => {
     const ac = new AbortController();
     const started = feature.slowStarted();

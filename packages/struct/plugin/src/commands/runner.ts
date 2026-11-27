@@ -396,6 +396,8 @@ export class CommandRunner {
             kind: 'error',
             source: def.id.split('.')[0],
             context: { command: def.id, run },
+            // what to do about it from the Log: the same command again (the status line's Retry)
+            action: { label: 'Retry', command: def.id, params: args },
             ...(code ? { code } : {}),
             ...(isCodedError(e) && e.detail ? { detail: e.detail } : {}),
           });

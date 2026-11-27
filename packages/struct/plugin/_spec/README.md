@@ -816,8 +816,8 @@ flow, and a specific code `struct.<area>.<what>` for what exactly happened, cata
   run or open raises the first one's `count` (EC-333, the model's `repeat`); a run that ended starts anew.
 - **An issue is an entry of an open** (`report`): creation is open 0, `beginOpen` starts the next; `plugin.issues` lists
   the current open's issues, cleared by the next open. A feature's `report` inside a run carries the run.
-- A failed run logs its message at error with its code, command and run; engine errors arrive from the bridge as
-  `struct.engine.*` issues.
+- A failed run logs its message at error with its code, command and run, and Retry as its `action` (its command and
+  arguments: the Log's button, as the status line's); engine errors arrive from the bridge as `struct.engine.*` issues.
 
 ## Codes (the catalog)
 

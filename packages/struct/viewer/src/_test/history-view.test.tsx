@@ -182,4 +182,26 @@ describe('History (viewer › History and Log)', () => {
     expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
     plugin.models.log.setFilter({});
   });
+
+  it('a failed command’s entry in the Log has Retry, which runs the command again with its arguments', async () => {
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    plugin.models.log.setFilter({});
+    await plugin.commands.run('view.open', { view: 'core.card.log' });
+    await loadHistoryPanels();
+    await quiet();
+    plugin.models.log.flush();
+    await quiet();
+    const rows = shown('[data-log-panel] [data-kind="error"]');
+    const row = rows.filter((r) => r.textContent?.includes('The load failed')).at(-1)!;
+    const retry = [...row.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!;
+    expect(retry.hidden).toBe(false);
+    const loads: unknown[] = [];
+    const off = plugin.on('command', (e) => {
+      if (e.id === 'data.load-url') loads.push(e.args);
+    });
+    retry.click();
+    await quiet();
+    off();
+    expect(loads).toEqual([{ url: 'fixture:missing.cif' }]);
+  });
 });
