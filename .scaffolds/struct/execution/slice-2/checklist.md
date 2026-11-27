@@ -56,7 +56,7 @@
 - [x] **STATE-TREE** (`briefs/state-tree.md`, a fresh agent; `1bd875fbb`) the state tree page, the cell's column, v5's actions, node selectors
 - [x] **PLACES** (`briefs/places.md`, a fresh agent; `f00e10f4d`) the stage pane, overlays, menu rows, conditional tabs, row parts, editors, sequence tracks, a stand-in in every place; the fake plugin deleted
 - [ ] **VOLUME-2** (the author's look, 2026-11-27) the level rows show and take their value; streamed density's histogram; scrubbing a map's level
-- [ ] **PROGRESS** (the author, 2026-11-27) a download's pill shows its progress (bytes, a bar) from its parts; legends off by default
+- [ ] **PROGRESS** (the author, 2026-11-27) a download's pill shows its progress (bytes, a bar) from its parts; legends off by default; no blink on a panel resize (the canvas sized and drawn in one callback)
 - [ ] **CLIPPING-3** (the author, 2026-11-27; with `clipping/index.ts` split, 810 lines) one representations field (a summary, a checklist with All and None, labels, search) for Through, Cuts through and Selection's Representations
 - [ ] **SELECTION-ANY** (the author, 2026-11-27: "our 'selection manager/model' should be able to persist any kind of selection") a selection of any kind by node, consumers filtering, granularities per kind (`drafts/selection-any.md`, for the author's word)
 - [ ] **SCENE-OTHER** (PLACES' leftover) Scene's other rows: a row kind with its body, Open with Enter or double-click, busy, the inspector's primary action, EC-222, EC-40 (a refresh on outside state), EC-224

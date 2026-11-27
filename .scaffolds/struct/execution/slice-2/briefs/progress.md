@@ -1,4 +1,4 @@
-# Lane PROGRESS: a download's pill shows its progress; legends off by default
+# Lane PROGRESS: a download's pill shows its progress; legends off by default; no blink on a resize
 
 **Model**: fast. **Owner**: a fresh agent (rebuild from TOOLBAR's and HIST-LOG's rows in `findings.md`). **Base**:
 `struct-viewer`, in the worktree given at launch. Branch `struct/progress`. Beside you: the lane named at launch.
@@ -23,7 +23,13 @@ the engine's download progress (the data read's runtime progress, bytes).
    false (`viewer/src/spec.ts` ~348); Show legend in Scene's "…" (LEGENDS) still turns one on with the corner. Proof:
    a test that a fresh viewer draws no legend and one Show legend draws its legend. The design's default is the
    orchestrator's to change (views.md); say where the viewer's spec states it.
-4. **Specs**: the viewer's › Status, › Looks › Legends; ui's status spec where it changed.
+4. **No blink on a resize** (the author, 2026-11-27: "when resizing panels: prism was a smooth resize, here it 'blinks'. aren't we
+   remounting UI?"; measured: no remount, 0 nodes added or removed during a drag): `viewer/src/dom-canvas-host.ts`
+   ~29 sizes the canvas (which clears it) and only `requestResize()`s, drawing a frame later; size and draw in the same
+   `ResizeObserver` callback and never set a size the canvas has (Prism's `sources/canvas-host.ts`, its comment at ~14).
+   Check the band's canvas the same way. Proof: a test that a resize draws in its callback; one that an unchanged size
+   sets nothing.
+5. **Specs**: the viewer's › Status, › Looks › Legends; ui's status spec where it changed.
 
 **How**: headless; the layout rules (`pnpm check:layout --filter struct-viewer-viewer`, never beside a test run);
 nothing new in the plugin's minimal spec (+145.3 of +147 kB) or the app's start: measure.
