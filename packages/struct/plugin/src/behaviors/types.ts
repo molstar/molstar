@@ -22,6 +22,8 @@ export interface CommandRunEvent {
   readonly id: string;
   readonly args: object;
   readonly origin: StructOrigin;
+  /** Run quiet (`StructRunOptions.quiet`: a view's preview): a status line passes over it. */
+  readonly quiet?: true;
   readonly result: StructResult;
   readonly durationMs: number;
 }

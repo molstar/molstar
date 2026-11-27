@@ -120,7 +120,8 @@ plugin's to add.
   scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
-  cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show. Its
+  cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show; a
+  quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing. Its
   messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
   cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
   tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
@@ -766,28 +767,28 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
 - **Image** (`ExportImageModel`): the Image | Animation strip only with `video.export` composed; the request, its plan
   and the preview's state are the plugin's `models.export` (its `edit` on each change, with the whole request: `edit`
   merges, so what the view leaves out is cleared; its `plan` re-resolved with the look and the view's size, its
-  `preview`); the preview (the same `export.image` path, raw RGBA at 320 px on its long side, again 300 ms after the
-  request, the look, the camera or the plan changed, while the section is shown: `watch`): a change marks a settled
-  preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change
-  mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a
-  drag outside it draws one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the
-  opposite edges kept; a drag of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it
-  a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its
-  default prevented, the preview `user-select: none`): the page's selection over the picture was a "selected" tint; v5's
-  Crop fits the settled preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop
-  is `crop: 'auto'`, on for a new export (the author's default: an image without the empty frame around it), and Reset
-  crop (shown while the crop is not Auto) returns to it, not to the whole frame (Auto-crop off): a reset goes back to
-  where an export starts; its box shown only once the preview settled (the content box of its picture, EC-195), and
-  Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself;
-  the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by
-  `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where shown (back and forth
-  keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not
-  for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration
-  time, sent as `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its
-  info, Copy as its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the
-  clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for
-  images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to
-  the status line.
+  `preview`); the preview (the same `export.image` path run quiet: no status message, no task, no busy overlay; raw RGBA
+  at 320 px on its long side, again 300 ms after the request, the look, the camera or the plan changed, while the
+  section is shown: `watch`): a change marks a settled preview `stale`, a render that saw one ends `stale` and renders
+  once more after it (a pending flag: a change mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at
+  least `config.export.crop.minPx` a side; a drag outside it draws one, inside moves it, on a handle (each edge and
+  corner: `dragCrop`) resizes it with the opposite edges kept; a drag of Auto-crop's box makes it a drawn one, Auto off:
+  one state for the crop; arrows move it a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete
+  clears; a press takes no selection (its default prevented, the preview `user-select: none`): the page's selection over
+  the picture was a "selected" tint; v5's Crop fits the settled preview's content box with a tenth around it once, then
+  it is a box like a drawn one); Auto-crop is `crop: 'auto'`, on for a new export (the author's default: an image
+  without the empty frame around it), and Reset crop (shown while the crop is not Auto) returns to it, not to the whole
+  frame (Auto-crop off): a reset goes back to where an export starts; its box shown only once the preview settled (the
+  content box of its picture, EC-195), and Download with it waits for the settle up to
+  `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
+  (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
+  converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
+  (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,
+  Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
+  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
+  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
+  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
+  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera); Copy MVS camera, Save viewport (`camera.snapshot` as
   JSON), Load viewport (ui's file field; checked before `camera.set`: `viewportOf`, a file is untrusted); a value cut
   fades with its whole text a tooltip (`data-tip-overflow`).

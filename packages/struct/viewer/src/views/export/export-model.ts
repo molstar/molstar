@@ -462,7 +462,8 @@ export class ExportImageModel {
     const r = await this.plugin.commands.run(
       'export.image',
       { size: { width, height }, format: 'rgba', ...(transparent ? { transparent } : {}) },
-      { origin: 'person' },
+      // not a person's task (viewer › Export › Image): no status message, no task, nothing held
+      { origin: 'person', quiet: true },
     );
     if (r.ok) this.previewImage.set({ data: r.value as Uint8Array, width, height, transparent: !!transparent });
     this.#exp.setPreview(r.ok && version === this.#version ? 'settled' : 'stale');
@@ -831,10 +832,14 @@ export class ExportFilesModel {
     if (!view || !this.plugin.commands.get('export.image')) return undefined;
     const [w, h] = view.size.value;
     const k = 256 / Math.max(w, h, 1);
-    const r = await this.plugin.commands.run('export.image', {
-      size: { width: Math.max(32, Math.round(w * k)), height: Math.max(32, Math.round(h * k)) },
-      format: 'png',
-    });
+    const r = await this.plugin.commands.run(
+      'export.image',
+      {
+        size: { width: Math.max(32, Math.round(w * k)), height: Math.max(32, Math.round(h * k)) },
+        format: 'png',
+      },
+      { quiet: true },
+    );
     if (!r.ok || !(r.value instanceof Uint8Array)) return undefined;
     return pngDataUrl(r.value);
   }

@@ -46,6 +46,8 @@ export function statusBridge(
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
   const heard = plugin.events.command.subscribe((e) => {
+    // a quiet run (a view's preview) is nobody's task: nothing said, success or not (its failure is in the Log)
+    if (e.quiet) return;
     // the viewer's own navigation succeeds silently (the view it opens says it); its failures show, as every one does
     if (e.id.startsWith('view.') && e.result.ok) return;
     const def = plugin.commands.get(e.id);

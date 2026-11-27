@@ -249,6 +249,31 @@ describe('one image path: export.image and StructView.image', () => {
   });
 });
 
+describe("a quiet run (a view's preview: plugin › Reporting › Tasks)", () => {
+  it('lists no task, holds no queue, and its `command` occurrence says `quiet`; a run without it does all three', async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost([320, 200]), fake).host);
+    const tasks = new Set<string>();
+    const running = new Set<string>();
+    const heard: { id: string; quiet?: true }[] = [];
+    const subs = [
+      p.models.tasks.list.subscribe((l) => {
+        for (const t of l) tasks.add(t.label);
+      }),
+      p.models.export.queue.subscribe((q) => q.running && running.add(q.running.label)),
+      p.plugin.events.command.subscribe((e) => heard.push({ id: e.id, ...(e.quiet ? { quiet: e.quiet } : {}) })),
+    ];
+    const args = { size: { width: 64, height: 48 }, format: 'rgba' } as const;
+    expect((await p.plugin.commands.run('export.image', args, { quiet: true })).ok).toBe(true);
+    expect([[...tasks], [...running], heard]).toEqual([[], [], [{ id: 'export.image', quiet: true }]]);
+    expect((await p.plugin.commands.run('export.image', args)).ok).toBe(true);
+    expect([...tasks]).toEqual(['Export image']);
+    expect([...running]).toEqual(['Image 64 × 48']);
+    expect(heard.at(-1)).toEqual({ id: 'export.image' });
+    for (const s of subs) s.unsubscribe();
+  });
+});
+
 describe('one export at a time', () => {
   it('`queue: wait` runs a second after the first; `refuse` blocks it while one runs', async () => {
     const q = await sceneTestPlugin({ config: { export: { queue: 'refuse' } } });

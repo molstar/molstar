@@ -60,6 +60,11 @@ export interface StructRunOptions extends CommandRunOptions {
   origin?: StructOrigin;
   /** The scope its reads are judged in; default `{ origin }` (plugin › Commands › Runner). */
   scope?: RunScope;
+  /**
+   * A run nobody waits on (a view's preview): no task in `models.tasks`, and its `command` occurrence says so (`quiet`)
+   * for a status line to pass over (plugin › Reporting › Tasks). Its failures are logged as any run's.
+   */
+  quiet?: boolean;
 }
 
 /**

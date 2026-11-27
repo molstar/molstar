@@ -7,6 +7,7 @@
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { statusBridge } from '../status.js';
 import { ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
@@ -129,6 +130,40 @@ describe('the view’s plan and preview are the plugin’s export model’s (EC-
     expect(await quick.settled()).toBe(true);
     m.dispose();
     quick.dispose();
+  });
+});
+
+describe('a quiet preview: an option’s change is no person’s task (viewer › Export › Image)', () => {
+  it('toggling Transparent three times posts nothing, lists no task, holds nothing; Download reports', async () => {
+    const due: (() => void)[] = [];
+    const timers = { setTimeout: (f: () => void) => due.push(f), clearTimeout: () => {} };
+    const bridge = statusBridge(plugin, { timers });
+    const m = new ExportImageModel(plugin, ports);
+    const tasks: unknown[] = [];
+    const busy: unknown[] = [];
+    const subs = [
+      plugin.models.tasks.list.subscribe((l) => l.length && tasks.push(...l)),
+      bridge.busy.subscribe((b) => b && busy.push(b)),
+    ];
+    for (const on of [true, false, true]) {
+      m.form.set('transparent', on);
+      await m.renderPreview();
+      // past every wait: a task would show now
+      for (const f of due.splice(0)) f();
+      expect(m.preview.value).toBe('settled');
+    }
+    expect(bridge.status.current.value).toBeUndefined();
+    expect(bridge.status.tasks.value).toEqual([]);
+    expect(tasks).toEqual([]);
+    expect(busy).toEqual([]);
+    // Download is the person's: its run reports
+    m.autoCrop.set(false);
+    expect(await m.download()).toBe('Saved molstar-image.png');
+    expect(bridge.status.current.value?.text).toBe('320 × 200');
+    expect(tasks.length).toBeGreaterThan(0);
+    for (const s of subs) s.unsubscribe();
+    m.dispose();
+    bridge.dispose();
   });
 });
 

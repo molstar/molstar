@@ -189,7 +189,8 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
             ...planEnv(ctx),
             canvas3d,
             onTile: (done, of) => {
-              model.setQueue({ ...model.queue.value, running: { label, done, of, unit: 'tiles' } });
+              // a quiet run (the view's preview) holds nothing: not the queue's running export (the busy overlay's)
+              if (!options.quiet) model.setQueue({ ...model.queue.value, running: { label, done, of, unit: 'tiles' } });
               options.onProgress?.({ current: done, max: of, label: `Rendering ${done + 1} of ${of} tiles` });
             },
             warn: (off) =>
