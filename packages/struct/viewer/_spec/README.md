@@ -704,7 +704,8 @@ enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`expor
   file, a link, a script, you), what it changed (the step's `target`) and its time; undone steps muted after the
   position with Redo to; the unsafe ones' reason ("Too old to undo") and the large-scene note once checkpoints are off.
   Every control is a command (`history.undo`, `history.redo`, `history.go { step }`, Start `step: 0`), so the status
-  line says each result. Empty: "Nothing has happened yet.". Its header's Log button opens the Log.
+  line says each result. Empty: "Nothing has happened yet.". Its header's Log button opens the Log, whole (`LogAll`: a
+  failure's Show may have left it at the problems).
 - **The Log** (`core.card.log`, a card in the panel's place, Back to where it was opened): ui's `LogView` over
   `plugin.models.log` (ui log §3): every message with its detail and code, the filters (All, Info, Success, Warnings,
   Errors; Messages and a source each), a text filter, a repeat one entry with its count (the plugin's merge), an entry's

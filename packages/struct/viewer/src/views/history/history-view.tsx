@@ -15,6 +15,7 @@ import { derive } from '@molstar/core/reactive';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { domView, Show } from '@molstar/ui/dom';
 import { DefaultHistoryOriginIcons, DefaultHistoryViewLabels, HistoryView } from '@molstar/ui/history/history-view';
+import { LogAll } from '@molstar/ui/log/log-model';
 import { LogView } from '@molstar/ui/log/log-view';
 import { TaskList } from '@molstar/ui/status/task-list';
 import type { StructViewContext } from '../../spec.js';
@@ -56,7 +57,11 @@ export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin 
         empty: 'Nothing has happened yet.',
         origin: (kind) => OriginNames[kind] ?? DefaultHistoryViewLabels.origin(kind),
       }}
-      onOpenLog={() => void viewer.run('view.open', { view: LogCard })}
+      // the whole log from here: a failure's Show may have left it at the problems
+      onOpenLog={() => {
+        plugin.models.log.setFilter(LogAll);
+        void viewer.run('view.open', { view: LogCard });
+      }}
     />
   </div>
 ));

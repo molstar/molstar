@@ -204,4 +204,17 @@ describe('History (viewer › History and Log)', () => {
     off();
     expect(loads).toEqual([{ url: 'fixture:missing.cif' }]);
   });
+
+  it('History’s header opens the whole Log, after a failure’s Show left it at the problems', async () => {
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    await quiet();
+    viewer.status.current.value!.actions!.find((a) => a.label === 'Show')!.run();
+    await quiet();
+    expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
+    await openTab();
+    button(panel(), 'Log')!.click();
+    await quiet();
+    expect(opened.at(-1)).toBe('core.card.log');
+    expect(plugin.models.log.filter.value).toEqual({});
+  });
 });
