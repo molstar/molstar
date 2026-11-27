@@ -160,6 +160,10 @@ describe('the Snapshots tab (viewer › Snapshots)', () => {
     await settle();
     expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['snapshot-1', 'ligand', 'site']);
     keyInput.blur();
+    flush();
+    // the refused text goes with the focus: the field says the step's key again
+    expect(keyInput.value).toBe('site');
+    expect(editor.textContent).not.toContain('is taken by');
     // the preview: the link drawn, a click runs nothing
     const link = editor.querySelector<HTMLAnchorElement>('[data-snapshots-preview] a')!;
     expect(link.textContent).toBe('the start');
@@ -169,6 +173,26 @@ describe('the Snapshots tab (viewer › Snapshots)', () => {
     await settle();
     expect(ran).toEqual([]);
     expect(plugin.models.snapshots.current.value).toBe('site');
+  });
+
+  it('a key typed letter by letter is one rename, set when the field commits (Enter or leaving it)', async () => {
+    const editor = panel().querySelector<HTMLElement>('[data-snapshots-editor]')!;
+    const keyInput = [...editor.querySelectorAll<HTMLInputElement>('input')].find(
+      (i) => document.getElementById(i.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() === 'Key',
+    )!;
+    ran.length = 0;
+    keyInput.focus();
+    for (const text of ['i', 'in', 'int', 'intr', 'intro']) {
+      keyInput.value = text;
+      keyInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    await settle();
+    expect(ran).toEqual([]);
+    keyInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(ran).toEqual(['snapshot.set-key']);
+    expect(plugin.models.snapshots.current.value).toBe('intro');
+    keyInput.blur();
   });
 
   it('More: Save session, Save state, Open session…, Share a link (greyed with why without a state server)', () => {

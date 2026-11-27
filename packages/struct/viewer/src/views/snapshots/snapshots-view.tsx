@@ -436,6 +436,12 @@ function Editor(props: { model: SnapshotsPanelModel; host: MarkdownHost }) {
                 if (label?.textContent?.trim() !== 'Key') return;
                 form.setError('key', input.value === model.current.value ? undefined : model.keyProblem(input.value));
               });
+              // a refused key left behind: the field shows the step's key again
+              el.addEventListener('focusout', () => {
+                if (!form.errors.value.key) return;
+                form.setError('key', undefined);
+                form.load(values());
+              });
             }}
           >
             <ParamsForm form={form} units={{ showFor: 's' }} />
