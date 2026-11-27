@@ -22,6 +22,8 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
+import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
+import { FramedStructures, isPickedGroup, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
 import type { VolumeRows } from '../volume/volume-rows.js';
 import { densityKey, densityOf } from '../volume/volume-words.js';
@@ -96,6 +98,8 @@ export class SceneTreeModel {
   readonly #watched = new Map<ReadonlyState<unknown>, () => void>();
   readonly #lists = new Map<string, ReadonlyState<readonly SceneNode[]>>();
   readonly #factStates = new Map<Ref, ReturnType<SceneTreeModel['factsOf']>>();
+  /** Which structures have frames (the frame row's), followed per structure and let go when one goes. */
+  readonly framed: FramedStructures;
   /** What the flatten in progress read: the rest is let go after it. */
   #touched = new Set<ReadonlyState<unknown>>();
   readonly #kept = new Map<string, SceneRow>();
@@ -135,9 +139,10 @@ export class SceneTreeModel {
   volumesLoaded: Promise<void> = Promise.resolve();
   #volumesAsked = false;
 
-  constructor(private readonly host: SceneTreeHost) {
+  constructor(readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
     this.focus = hasFocus(host.plugin) ? new SceneFocus(host) : undefined;
+    this.framed = new FramedStructures(host.plugin);
     this.picked = this.#picked.asReadonly;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
       roots.length === 0 ? 'nothing' : rows.length === 0 && q.trim() ? 'no-match' : undefined,
@@ -243,7 +248,8 @@ export class SceneTreeModel {
       row({ type: 'group', key: `${structure}/${g}`, level, expandable, group: g, structure });
     const structure = (s: SceneNode, level: number) => {
       const facts = this.#facts(s.id);
-      if (facts !== 'pending' && facts.models > 1) group(s.id, 'trajectory', level, false);
+      // the frame row first, while it has frames (viewer › Trajectory; EC-110: one frame, no row)
+      if (this.framed.has(s.id, (st) => this.#watch(st))) group(s.id, 'trajectory', level, false);
       if (group(s.id, 'entities', level, true)) {
         const state = scene.group(s.id, 'entities');
         this.#watch(state);
@@ -252,7 +258,7 @@ export class SceneTreeModel {
           row({ type: 'loading', key: `${s.id}/entities:loading`, level: level + 1, expandable: false });
         } else list(`${s.id}/entities`, entities, level + 1, (e) => node(e, level + 1));
       }
-      if (this.host.plugin.models.sequence) group(s.id, 'sequence', level, false);
+      if (hasSequenceNode(this.host.plugin, facts)) group(s.id, 'sequence', level, false);
       const components = this.#children(s.id, 'components');
       if (group(s.id, 'components', level, components.length > 0)) {
         list(`${s.id}/components`, components, level + 1, (c) => node(c, level + 1));
@@ -303,6 +309,7 @@ export class SceneTreeModel {
     }
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
+    this.framed.keep(roots.map((n) => n.id));
     // what this pass did not read (a closed group, a removed node) is let go
     for (const [state, stop] of this.#watched) {
       if (this.#touched.has(state)) continue;
@@ -379,6 +386,7 @@ export class SceneTreeModel {
     if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.type === 'node') this.pickNode(row.id!);
     else if (row.type === 'density') this.pickNode(row.key);
+    else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {
@@ -408,9 +416,15 @@ export class SceneTreeModel {
       // a Density row: picked while its structure is there (it has a node only while streaming is on)
       this.#picked.set(id);
       const structure = this.#scene.node(streamed);
-      this.#stopPicked = listen(structure, () => {
-        if (!structure.value) this.pickNode(undefined);
-      });
+      this.#stopPicked = listen(structure, () => void (structure.value || this.pickNode(undefined)));
+      return;
+    }
+    // a Sequence or frame row: picked while its structure is there (EC-37)
+    const group = pickedGroup(id);
+    if (group && this.#get(group.structure)) {
+      this.#picked.set(id);
+      const structure = this.node(group.structure);
+      this.#stopPicked = listen(structure, () => void (structure.value || this.pickNode(undefined)));
       return;
     }
     if (id !== undefined && !this.#get(id)) id = undefined;
@@ -452,7 +466,7 @@ export class SceneTreeModel {
   /** What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar). */
   familyTarget(): string | undefined {
     const picked = this.#picked.value;
-    const structure = picked ? this.#scene.structureOf(picked) : undefined;
+    const structure = picked ? (pickedGroup(picked)?.structure ?? this.#scene.structureOf(picked)) : undefined;
     return structure ? `@${structure}` : undefined;
   }
 
@@ -537,8 +551,7 @@ export class SceneTreeModel {
       return derive(this.#scene.children(row.structure!, 'components'), (c) => (c.length ? count(c.length) : ''));
     }
     if (row.type === 'group' && row.group === 'sequence') {
-      const seq = this.host.plugin.models.sequence!;
-      return derive(seq.bands, () => plural(seq.band(row.structure!).tracks.length, 'track'));
+      return sequenceFacts(this.host.plugin, this.host.plugin.models.sequence, row.structure!);
     }
     const own = this.volumes?.facts(row);
     if (own) return own;
@@ -570,7 +583,8 @@ export class SceneTreeModel {
       return derive(this.#scene.children(row.structure!, 'components'), (c) => c.some((n) => n.visible));
     }
     if (row.type === 'group' && row.group === 'sequence') {
-      return derive(this.host.plugin.models.sequence!.structure, (s) => s === row.structure);
+      // the band shows this structure (and some style): the eye shows or hides the band
+      return bandShownFor(this.host.plugin.models.sequence, row.structure!);
     }
     if (row.type === 'density') return this.volumes!.densityOn(row.structure!);
     if (row.type !== 'node') return undefined;
@@ -589,7 +603,7 @@ export class SceneTreeModel {
     if (row.type === 'group' && row.group === 'components') {
       void this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
     } else if (row.type === 'group' && row.group === 'sequence') {
-      void this.host.run('sequence.show', { structure: shown ? null : row.structure });
+      toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
     } else if (this.volumes?.toggle(row, shown)) {
       // a Density's or a channel's: the stream's (viewer › Volume › Rows)
     } else {
@@ -625,6 +639,7 @@ export class SceneTreeModel {
   hasMenu(row: SceneRow): boolean {
     if (row.type === 'focus') return row.focus !== 'recent-fold';
     if (row.type === 'density') return true;
+    if (row.type === 'group' && row.group === 'sequence') return true;
     if (row.type !== 'node') return false;
     switch (row.kind) {
       case 'structure':
@@ -652,6 +667,8 @@ export class SceneTreeModel {
   menu(row: SceneRow): ContextMenuItem[] {
     if (row.type === 'focus') return this.focus?.menu(row) ?? [];
     if (row.type === 'density') return this.volumes!.densityMenu(row.structure!);
+    if (row.type === 'group' && row.group === 'sequence')
+      return sequenceMenu(this.host.plugin, (id, args) => this.host.run(id, args), row.structure!);
     if (row.type !== 'node') return [];
     const n = this.#get(row.id!);
     if (!n) return [];

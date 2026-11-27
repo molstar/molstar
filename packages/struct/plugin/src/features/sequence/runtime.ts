@@ -59,6 +59,7 @@ import {
   buildLinkTable,
   DescribedComplex,
   describeStructure,
+  TextView,
   type LinkTable,
   lociOfTarget,
   rebindLinkTable,
@@ -178,6 +179,7 @@ export class SequenceRuntime {
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
     for (const ref of this.#structures()) this.#known.add(ref);
     this.#offs.push(ctx.engineData.listen((change) => this.#follow(change)));
+    this.#offs.push(state.style.listen(() => this.#showStyle()));
   }
 
   // ---- the history (plugin › Sequence, History) ----
@@ -312,11 +314,23 @@ export class SequenceRuntime {
     const name = this.#ctx.models.scene.get(ref)?.label ?? ref;
     this.#unlink();
     this.#setDocument(NoDocument);
-    await this.#quietly(() => this.viewer.load(describeStructure(structure, name, this.#state.bands.value.get(ref))));
+    await this.#quietly(() =>
+      this.viewer.load(describeStructure(structure, name, this.#state.bands.value.get(ref)), this.#viewOptions()),
+    );
     this.#state.source.set('structure');
     this.#state.structure.set(ref);
     this.#state.unlinked.set([]);
     this.#relink();
+  }
+
+  /** The band's style as the view a described structure shows (`text`: the text view; else the first). */
+  #viewOptions(): { view?: string } {
+    return this.#state.style.value === 'text' ? { view: TextView } : {};
+  }
+
+  /** The style changed: a described structure shows its view of it (a view's choice: no change of the spec). */
+  #showStyle(): void {
+    if (this.#state.source.value === 'structure') this.viewer.view.show(this.#viewOptions().view);
   }
 
   // ---- SeqViewSpec (plugin › Sequence, Loading) ----

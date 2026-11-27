@@ -210,6 +210,9 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.sequence.setStyle({ style: 'hidden' });
   // @ts-expect-error: `sequence.add-track` needs its track
   await plugin.api.sequence.addTrack({ structure: 'x' });
+  await plugin.api.sequence.setTracks({ tracks: ['ruler', 'letters'] });
+  // @ts-expect-error: `sequence.set-tracks` takes a list of tracks
+  await plugin.api.sequence.setTracks({ tracks: 'ruler' });
   await plugin.api.sequence.setColors({ theme: 'hydrophobicity' });
   await plugin.api.sequence.setLegend({ visible: false });
   await plugin.api.sequence.follow({ on: true });

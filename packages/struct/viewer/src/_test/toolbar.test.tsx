@@ -67,7 +67,7 @@ describe('the pill, minimal', () => {
       viewer.spec.places.filter((p): p is ToolbarPart => p.place === 'canvas-toolbar'),
     );
 
-  it('is Interact | Select, Reset camera, then More: Spin, Measure, Expand, Canvas settings, Export', () => {
+  it('is Interact | Select, Reset camera, then More: Spin, Measure, Expand, Canvas settings, Export, Sequence', () => {
     const g = groups();
     expect(g.map((x) => [x.id, x.items.map((i) => i.id)])).toEqual([
       ['mode', ['core.toolbar.interact', 'core.toolbar.mode']],
@@ -81,6 +81,7 @@ describe('the pill, minimal', () => {
       'Expand the viewport',
       'Canvas settings',
       'Export image',
+      'Sequence',
     ]);
     // toggles keep their check; a button with a menu is a submenu of its rows
     expect(more[0].pressed).toBeDefined();

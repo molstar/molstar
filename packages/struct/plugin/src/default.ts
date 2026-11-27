@@ -51,7 +51,14 @@ export { Snapshots } from './features/snapshots/index.js';
 export { StateTree } from './features/state-tree/index.js';
 export { Structure } from './features/structure/index.js';
 export { Superposition } from './features/superposition/index.js';
-export { Trajectory } from './features/trajectory/index.js';
+export {
+  type Periodic,
+  type PlaybackMode,
+  Trajectory,
+  type TrajectoryFrame,
+  type TrajectoryFrames,
+  type TrajectoryState,
+} from './features/trajectory/index.js';
 export { Volume } from './features/volume/index.js';
 export { QueryLanguages } from './selection/languages.js';
 export { Session } from './session/index.js';
@@ -87,6 +94,7 @@ export {
   BandTracks,
   type LoadSvsArgs,
   type SequenceBand,
+  type SequenceChain,
   type SequenceChains,
   type SequenceStyle,
   type StructSequenceModel,

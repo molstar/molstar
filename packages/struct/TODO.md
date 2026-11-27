@@ -95,7 +95,9 @@
   (`test:perf` hover case, bisect from HOVER's merge) and bring it back.
 - **Every overlay follows the dismissal rule** (INTERACT, slice-2): Esc and a press outside close the topmost overlay;
   only the command menu is wired so far (cards, popovers next).
-- **Snapshots' gaps against v5** (SNAPSHOTS, slice-2): a thumbnail captured on Add (`snapshots.image` reads one,
-  nothing takes it); v5's play on load and the state server's list, fetch and remove (no plugin commands); a
-  transition editor in the UI (`snapshot.set-transition` is in the command menu only); a ref that resolves to nothing
-  not yet marked inert (EC-362).
+- **Snapshots' gaps against v5** (SNAPSHOTS, slice-2): a thumbnail captured on Add (`snapshots.image` reads one, nothing
+  takes it); v5's play on load and the state server's list, fetch and remove (no plugin commands); a transition editor
+  in the UI (`snapshot.set-transition` is in the command menu only); a ref that resolves to nothing not yet marked inert
+  (EC-362).
+- **Sequence's gaps** (SEQ-BAND, slice-2): one Sequence node for an ensemble group (EC-349, the spec defers it); v5's
+  Everything mode (ligands and water in the band).

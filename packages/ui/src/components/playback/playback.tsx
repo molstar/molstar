@@ -16,7 +16,6 @@ import { Button } from '../button/button.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { Markdown } from '../markdown/markdown.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
-import { Select } from '../select/select.js';
 import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/playback.module.css.js';
 import {
@@ -29,24 +28,18 @@ import {
 } from './bar-model.js';
 import { DefaultPlaybackLabels, type PlaybackLabels } from './labels.js';
 import { headingRepeatsTitle, type StepperModel } from './stepper-model.js';
-import {
-  type TimelineModel,
-  timelineKind,
-  timelinePosition,
-  timelineShown,
-  formatSeconds,
-  timelineValueText,
-} from './timeline-model.js';
+import { formatSeconds } from './timeline-model.js';
 
 /** Up to this many steps, the position is dots; past it, "i / N" opening the list of their titles. */
 export const MaxDots = 7;
 /** From this many steps, the list has a filter. */
 const FilterFrom = 12;
 
-const None: ReadonlyState<undefined> = new State(undefined);
+/** No value (a model's missing optional state): shared with the timeline row. */
+export const None: ReadonlyState<undefined> = new State(undefined);
 
 /** The labels given over the defaults. */
-const labelsOf = (labels: Partial<PlaybackLabels> | undefined): PlaybackLabels =>
+export const labelsOf = (labels: Partial<PlaybackLabels> | undefined): PlaybackLabels =>
   labels ? { ...DefaultPlaybackLabels, ...labels } : DefaultPlaybackLabels;
 
 /**
@@ -346,172 +339,6 @@ function StepList(props: {
   );
 }
 
-/** A timeline row's props. */
-export interface TimelineRowProps {
-  model: TimelineModel;
-  /**
-   * What it plays ("Spin", "Simulation"): the row's name, also shown at its start. Without one the row is named by
-   * its kind (`labels.timeline`, `frames`, `durationless`) and shows no name.
-   */
-  label?: string | ReadonlyState<string>;
-  icon?: IconName;
-  /** Its leading icon (default shown); off where the host's row already has one in its slot (a tree row). */
-  lead?: boolean;
-  labels?: Partial<PlaybackLabels>;
-}
-
-/**
- * A timed, counted or durationless model's row (`timelineKind`). Timed and counted: where it is, a scrubber (said as
- * "1.2 s of 4.0 s", "frame 3 of 10"), previous and next frame (counted), play; shown while it has a length (timed) or
- * more than a frame (counted). Durationless: no scrubber (nothing to seek, no end): play, how long or how far it ran
- * (said as "running, 12 s", "paused at step 340"), one step while paused, restart. Any kind: a speed when it has
- * choices.
- */
-export function TimelineRow(props: TimelineRowProps) {
-  const { model } = props;
-  const kind = timelineKind(model);
-  const shown =
-    kind === 'durationless'
-      ? true
-      : derive(kind === 'timed' ? model.duration! : model.count!, () => timelineShown(model));
-  return (
-    <Show when={shown}>{() => (kind === 'durationless' ? <Durationless {...props} /> : <Scrubbed {...props} />)}</Show>
-  );
-}
-
-function Scrubbed(props: TimelineRowProps) {
-  const { model } = props;
-  const labels = labelsOf(props.labels);
-  const timed = timelineKind(model) === 'timed';
-  const at = (timed ? model.time : model.index) ?? new State(0);
-  const length = (timed ? model.duration : model.count)!;
-  const label = held(props.label, timed ? labels.timeline : labels.frames);
-  const position = derive([at, length], () => timelinePosition(model, labels));
-  const valueText = derive([at, length], () => timelineValueText(model, labels));
-  const max = derive(length, (n) => String(timed ? n : Math.max(0, n - 1)));
-  const progress = derive([at, length], (a, n) => {
-    const end = timed ? n : n - 1;
-    return `${end > 0 ? (100 * Math.min(a, end)) / end : 0}%`;
-  });
-  // Pointer-rate input (dom §3): the scrubber's value is offered at each input and seeks once a frame. Never equal, so
-  // a pick of the value it last sought seeks again after the model moved on.
-  const seeking = frameState<number | undefined>(undefined, () => false);
-  effect(seeking, (v) => {
-    if (v !== undefined) model.seek?.(v);
-  });
-  // One frame back or forth, past the end to the start when periodic.
-  const step = (by: number) => {
-    const n = length.value;
-    if (n < 2) return;
-    const i = at.value + by;
-    model.seek?.(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
-  };
-  return (
-    <div class={classes.bar} role="group" aria-label={label} data-row="">
-      {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
-      {props.label === undefined ? null : <span class={classes.label}>{label}</span>}
-      <span class={classes.counter}>{position}</span>
-      <input
-        class={classes.scrubber}
-        type="range"
-        min="0"
-        max={max}
-        step={timed ? derive(model.step ?? None, (s) => (s && s > 0 ? String(s) : 'any')) : '1'}
-        value={derive(at, String)}
-        style={{ '--msui-progress': progress }}
-        aria-label={timed ? labels.time : labels.frame}
-        aria-valuetext={valueText}
-        disabled={!model.seek}
-        onInput={(e: Event) => seeking.offer(Number((e.currentTarget as HTMLInputElement).value))}
-      />
-      {timed ? null : (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="chevron-left" />}
-          title={labels.previousFrame}
-          onClick={() => step(-1)}
-        />
-      )}
-      <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />
-      {timed ? null : (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="chevron-right" />}
-          title={labels.nextFrame}
-          onClick={() => step(1)}
-        />
-      )}
-      <Speed model={model} labels={labels} />
-    </div>
-  );
-}
-
-function Durationless(props: TimelineRowProps) {
-  const { model } = props;
-  const labels = labelsOf(props.labels);
-  const label = held(props.label, labels.durationless);
-  const sources = [model.playing, model.elapsed ?? None, model.steps ?? None] as const;
-  const position = derive(sources, () => timelinePosition(model, labels));
-  const valueText = derive(sources, () => timelineValueText(model, labels));
-  return (
-    <div class={classes.bar} role="group" aria-label={label} data-row="">
-      {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
-      {props.label === undefined ? null : <span class={classes.label}>{label}</span>}
-      {/* Indeterminate progress (no end): its value said as text, not live (it changes every step). */}
-      <span
-        class={classes.status}
-        role="progressbar"
-        aria-label={derive(label, labels.status)}
-        aria-valuetext={valueText}
-        data-playing={model.playing}
-      >
-        {position}
-      </span>
-      <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />
-      {model.stepOnce ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="step-forward" />}
-          title={derive(model.playing, (p) => (p ? labels.stepOncePlaying : labels.stepOnce))}
-          disabled={model.playing}
-          onClick={() => model.stepOnce?.()}
-        />
-      ) : null}
-      {model.restart ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="rotate-ccw" />}
-          title={labels.restart}
-          onClick={() => model.restart?.()}
-        />
-      ) : null}
-      <Speed model={model} labels={labels} />
-    </div>
-  );
-}
-
-/** A speed choice, when the model has choices. */
-function Speed(props: { model: TimelineModel; labels: PlaybackLabels }) {
-  const { model, labels } = props;
-  if (!model.speed || !model.speeds?.length || !model.setSpeed) return null;
-  return (
-    <span class={classes.speed}>
-      <Select
-        size="sm"
-        aria-label={labels.speed}
-        title={labels.speed}
-        options={model.speeds.map((s) => [String(s), labels.speedValue(s)] as const)}
-        value={derive(model.speed, String)}
-        onChange={(v) => model.setSpeed?.(Number(v))}
-      />
-    </span>
-  );
-}
-
 /** A mute button: the speaker, struck through while muted (pressed). */
 export function MuteButton(props: {
   muted: ReadonlyState<boolean>;
@@ -535,7 +362,7 @@ export function MuteButton(props: {
 }
 
 /** Play and pause in one button: its name says what a press does. */
-function PlayButton(props: { playing: ReadonlyState<boolean>; labels: PlaybackLabels; onClick(): void }) {
+export function PlayButton(props: { playing: ReadonlyState<boolean>; labels: PlaybackLabels; onClick(): void }) {
   const { labels } = props;
   return (
     <Button
@@ -553,7 +380,7 @@ function PlayButton(props: { playing: ReadonlyState<boolean>; labels: PlaybackLa
 }
 
 /** A row's leading icon, in a button's slot. */
-function Lead(props: { icon: IconName }) {
+export function Lead(props: { icon: IconName }) {
   return (
     <span class={classes.lead} aria-hidden="true">
       <Icon name={props.icon} />

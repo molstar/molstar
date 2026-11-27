@@ -19,6 +19,9 @@
       "path": "../plugin"
     },
     {
+      "path": "../../seq/viewer"
+    },
+    {
       "path": "../../ui"
     }
   ]
