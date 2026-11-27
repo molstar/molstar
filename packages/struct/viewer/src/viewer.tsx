@@ -357,6 +357,10 @@ export async function createStructViewer(
       kind();
     });
     platform?.addEventListener('change', kind);
+    // the background follows the theme as the spec says (default on): the host's layer, under the person's kept choice
+    const follows = 'look.behavior.background-follows-ui';
+    if (plugin.behaviors.list().some((b) => b.id === follows))
+      void plugin.behaviors.setEnabled(follows, spec.backgroundFollowsTheme !== false);
     undo.push(() => {
       themeSub.unsubscribe();
       platform?.removeEventListener('change', kind);

@@ -4,12 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The UI's theme (F-THEME-1) and the viewer's styles (F-THEME-2; viewer › Themes). The theme is `@molstar/ui`'s tokens
-// on the viewer's root (`data-msui-theme`), the spec's until the person picks one, then kept in the plugin's `layout`
-// store (`settings.set`, never in a session). Its light or dark is the plugin's `uiTheme`: the canvas's background
-// follows it where the host turns on `look.behavior.background-follows-ui` (the app does), never over a background the
-// person set; the chrome over the canvas follows the canvas's own color (F-SHELL-14). The viewer's own styles are in `@molstar/ui`'s cascade layers and scoped to its root, so a host's
-// unlayered styles win and another Mol* UI on the page is untouched.
+// The UI's theme (F-THEME-1) and the viewer's styles (F-THEME-2; viewer › Themes). The theme is `@molstar/ui`'s
+// tokens on the viewer's root (`data-msui-theme`), the spec's until the person picks one, then kept in the plugin's
+// `layout` store (`settings.set`, never in a session). Its light or dark is the plugin's `uiTheme`: the canvas's
+// background follows it while `look.behavior.background-follows-ui` is on (the viewer spec's `backgroundFollowsTheme`,
+// default on, the host's layer), never over a background the person set; the chrome over the canvas follows the
+// canvas's own color (F-SHELL-14). The viewer's own styles are in `@molstar/ui`'s cascade layers and scoped to its
+// root, so a host's unlayered styles win and another Mol* UI on the page is untouched.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { defineElements } from '@molstar/ui/dom';
@@ -32,7 +33,8 @@ export function themeState(plugin: StructPlugin, fallback: UiTheme = 'auto'): Re
 }
 
 /**
- * Light or dark: what the plugin's `models.settings.uiTheme` takes (the background behavior follows it, viewer › Themes).
+ * Light or dark: what the plugin's `models.settings.uiTheme` takes (the background behavior follows it; viewer ›
+ * Themes).
  * Blue and contrast are dark; auto is the platform's (`prefers-color-scheme`).
  */
 export function themeKind(theme: UiTheme, platformDark: boolean): 'light' | 'dark' {

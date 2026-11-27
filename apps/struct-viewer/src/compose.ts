@@ -29,8 +29,7 @@ import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
 /**
  * The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`), with the
- * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export) and the
- * canvas's background following the UI theme unless the person set one (`look.behavior.background-follows-ui` on).
+ * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export).
  */
 export function appPluginSpec(): StructPluginSpec {
   const spec = DefaultStructPluginSpec();
@@ -38,7 +37,6 @@ export function appPluginSpec(): StructPluginSpec {
     ...spec,
     extensions: [...(spec.extensions ?? []), GeometryExport],
     config: { security: { host: 'app' } },
-    overrides: { ...spec.overrides, 'look.behavior.background-follows-ui': { enabled: true } },
   };
 }
 
