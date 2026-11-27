@@ -130,6 +130,11 @@ export class SelectionPanelModel {
   readonly #label: (ref: Ref) => string;
   /** Why each section's Apply is greyed now, or nothing. */
   readonly reason: Readonly<Record<SelectionSectionId, ReadonlyState<string | undefined>>>;
+  /**
+   * What a section that reads atoms uses when the selection holds other kinds too ("Colors the 2 residues; 14 volume
+   * cells are not colored"), else nothing (viewer › Selection, a selection of any kind).
+   */
+  readonly uses: Readonly<Partial<Record<SelectionSectionId, ReadonlyState<string | undefined>>>>;
   /** The selection's structures (the summary's, the layers', Superpose's). */
   readonly structures: ReadonlyState<readonly Ref[]>;
 
@@ -197,17 +202,21 @@ export class SelectionPanelModel {
     const label = (ref: Ref) => labels.value.get(ref) ?? scene.get(ref)?.label ?? ref;
     this.#label = label;
     this.structures = derive(selection.summary, (s) => s.structures);
-    this.summary = derive([selection.summary, selection.byStructure], (s, by) => {
-      const parts = [...by].filter(([, p]) => p.count.atoms > 0);
+    this.summary = derive([selection.summary, selection.byStructure, selection.nodes], (s, by, nodes) => {
+      // a line per structure, then per node of another kind ("EMD-1832 · 14 volume cells")
+      const parts = [
+        ...[...by].filter(([, p]) => p.count.atoms > 0).map(([ref, p]) => `${label(ref)} · ${words(p.count)}`),
+        ...[...nodes].map(([ref, n]) => `${label(ref)} · ${n.words}`),
+      ];
       return {
-        empty: s.count.atoms === 0,
+        empty: s.empty,
         label: s.label,
-        lines: parts.slice(0, named).map(([ref, p]) => `${label(ref)} · ${words(p.count)}`),
+        lines: parts.slice(0, named),
         more: Math.max(0, parts.length - named),
       };
     });
     this.hint = derive([selection.summary, selection.mode], (s, mode) =>
-      s.count.atoms > 0
+      !s.empty
         ? undefined
         : mode === 'interact'
           ? {
@@ -219,18 +228,35 @@ export class SelectionPanelModel {
               selectOnCanvas: false,
             },
     );
-    const empty = derive(selection.summary, (s) => s.count.atoms === 0);
-    this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
+    const empty = derive(selection.summary, (s) => s.empty);
+    // the sections that read atoms: greyed with why when the selection holds only other kinds
+    const noAtoms = derive(selection.summary, (s) =>
+      s.empty ? Empty : s.atoms ? undefined : `Select atoms first: ${s.others} are not atoms`,
+    );
+    this.needsSelection = noAtoms;
     this.#superposeReference = options.superposeReference;
     const has = (id: string) => plugin.commands.get(id) !== undefined;
     const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
     const ifEmpty = (id: string, what: string) => derive(empty, (e) => missing(id, what) ?? (e ? Empty : undefined));
+    const ifNoAtoms = (id: string, what: string) => derive(noAtoms, (r) => missing(id, what) ?? r);
+    const uses = (verb: string, left: string) =>
+      derive(selection.summary, (s) =>
+        s.atoms && s.others ? `${verb} the ${s.atoms}; ${s.others}: ${left}` : undefined,
+      );
+    this.uses = {
+      color: uses('Colors', 'not colored'),
+      'show-as': uses('Shows', 'not shown as it'),
+      component: uses('Makes a component of', 'left out'),
+      measure: uses('Measures', 'not measured'),
+      move: uses('Moves', 'not moved'),
+      superpose: uses('Superposes', 'not superposed'),
+    };
     const focus = plugin.models.focus;
     this.reason = {
-      color: ifEmpty('representation.color', 'Coloring'),
-      'show-as': ifEmpty('representation.set', 'Show as'),
-      component: derive([empty, this.componentName], (e, n) =>
-        e ? Empty : n.trim() ? missing('component.add', 'Making a component') : 'Name the component',
+      color: ifNoAtoms('representation.color', 'Coloring'),
+      'show-as': ifNoAtoms('representation.set', 'Show as'),
+      component: derive([noAtoms, this.componentName], (r, n) =>
+        r ? r : n.trim() ? missing('component.add', 'Making a component') : 'Name the component',
       ),
       // no Apply: a kind's row adds it (its own reason, `MeasureSectionModel.kinds`)
       measure: derive(empty, () => missing('measurement.add', 'Measuring')),
@@ -387,8 +413,9 @@ export class SelectionPanelModel {
    * Around open their choices. Select all and Invert run with nothing selected; the others are greyed with the reason.
    */
   actions(): ContextMenuItem[] {
-    const empty = this.#host.plugin.models.selection.summary.value.count.atoms === 0;
-    const off = empty ? { disabled: Empty } : {};
+    // Expand to and Around read atoms
+    const why = this.needsSelection.value;
+    const off = why ? { disabled: why } : {};
     const run =
       (id: string, args: object = {}) =>
       () =>

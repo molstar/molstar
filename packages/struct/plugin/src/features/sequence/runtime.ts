@@ -660,7 +660,8 @@ export class SequenceRuntime {
       select: (t) => {
         const l = t && loci(t);
         if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
-        else if (ctx.models.selection.lociOf(ref)) void run('selection.clear', {}, person);
+        // a click on nothing clears the selection of any kind (plugin › Selection › A selection of any kind)
+        else if (!ctx.models.selection.isEmpty) void run('selection.clear', {}, person);
       },
       focus: (t) => {
         const l = loci(t);

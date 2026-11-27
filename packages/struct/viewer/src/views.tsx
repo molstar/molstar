@@ -10,12 +10,12 @@
 // panel its `views/` folder's (Home, Scene, Selection, Snapshots, Export, History, Settings, Help), the canvas settings
 // card `views/looks/`'s; the toolbar's buttons are the shell's and the stage's own, each a command.
 
-import { derive, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { GlassWordmark } from '@molstar/ui/components/logo/glass-wordmark';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
-import type { Granularity } from '@molstar/struct-plugin';
+import type { Granularity, NodeKind, NodeLevel } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution } from './spec.js';
 import { HistoryTabView, LogCardView } from './views/history/history-tab.js';
@@ -51,9 +51,44 @@ const isInstances = (g: Granularity) => g.endsWith('-instances');
 
 const has = (v: StructViewer, id: string) => v.plugin.commands.get(id) !== undefined;
 
-function levelMenu(v: StructViewer): readonly ToolbarMenuRow[] {
-  const granularity = v.plugin.models.selection.granularity;
-  return Levels.map(([level, label, icon]) => ({
+/** The other kinds' levels (viewer › Stage, the level menu): each kind's own group, shown while one is in the scene. */
+const KindLevelRows: readonly (readonly [NodeKind, string, readonly (readonly [NodeLevel, string, IconName])[]])[] = [
+  [
+    'volume',
+    'Volume',
+    [
+      ['cell', 'Cell', 'square'],
+      ['segment', 'Segment', 'layout-grid'],
+      ['whole-volume', 'Whole volume', 'cloud'],
+    ],
+  ],
+  [
+    'shape',
+    'Shape',
+    [
+      ['group', 'Group', 'circle'],
+      ['instance', 'Instance', 'layers'],
+      ['whole-shape', 'Whole shape', 'shapes'],
+    ],
+  ],
+  [
+    'particles',
+    'Particles',
+    [
+      ['particle', 'Particle', 'circle'],
+      ['whole-list', 'Whole list', 'sparkles'],
+    ],
+  ],
+];
+
+/**
+ * The picking levels (viewer › Stage): the structure's, then a group per other kind in the scene (a volume's, a
+ * shape's, a list's), one level kept per kind (`selection.set-granularity { kind, level }`).
+ */
+function levelMenu(v: StructViewer): ReadonlyState<readonly ToolbarMenuRow[]> {
+  const { selection, scene } = v.plugin.models;
+  const levels = selection.levels;
+  const structure: ToolbarMenuRow[] = Levels.map(([level, label, icon]) => ({
     id: level,
     label,
     icon,
@@ -61,9 +96,37 @@ function levelMenu(v: StructViewer): readonly ToolbarMenuRow[] {
       ? { group: 'instances', ...(level === 'element-instances' ? { heading: 'All instances' } : {}) }
       : {}),
     choice: true,
-    pressed: derive(granularity, (g) => g === level),
+    pressed: derive(levels, (l) => l.structure === level),
     run: () => void v.run('selection.set-granularity', { level }),
   }));
+  const kindRows = new Map(
+    KindLevelRows.map(([kind, heading, rows]) => [
+      kind,
+      rows.map(
+        ([level, label, icon], i): ToolbarMenuRow => ({
+          id: `${kind}:${level}`,
+          label,
+          icon,
+          group: kind,
+          ...(i === 0 ? { heading } : {}),
+          choice: true,
+          pressed: derive(levels, (l) => l[kind] === level),
+          run: () => void v.run('selection.set-granularity', { kind, level }),
+        }),
+      ),
+    ]),
+  );
+  return derive(scene.roots, (roots) => {
+    const present = new Set(roots.map((r) => r.kind));
+    const others = KindLevelRows.flatMap(([kind]) => (present.has(kind) ? kindRows.get(kind)! : []));
+    // with other kinds in the scene the structure's levels are a group of their own, headed
+    if (!others.length) return structure;
+    return [
+      { ...structure[0], group: 'structure', heading: 'Structure' },
+      ...structure.slice(1).map((r) => (r.group ? r : { ...r, group: 'structure' })),
+      ...others,
+    ];
+  });
 }
 
 /** The default parts, a fresh list. */

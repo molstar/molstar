@@ -395,7 +395,8 @@ export class ClippingSectionModel {
     const selection = host.plugin.models.selection.summary;
     const canAdd = host.plugin.commands.get('clipping.add') !== undefined;
     this.kinds = derive([selection, this.types, this.chosen, this.keepNew], (s, types, chosen, keep) => {
-      const selected = s.count.atoms > 0;
+      // any part places a cut (a volume's cells too: viewer › Selection › Clipping)
+      const selected = !s.empty;
       const none = selected && types.length > 0 && chosen.length === 0 ? 'needs a type to cut' : undefined;
       return CutKinds.map(([kind, label, icon, through, middle]): CutKindRow => {
         const disabled = !canAdd
@@ -552,7 +553,7 @@ export class ClippingSectionModel {
       if (!this.#settingsBusy() && !this.#gesture) this.settingsForm.load(settings as never);
     }
     this.representations.set((await this.#read<readonly ClippableInfo[]>('clipping.representations')) ?? []);
-    const selected = this.#host.plugin.models.selection.summary.value.count.atoms > 0;
+    const selected = !this.#host.plugin.models.selection.summary.value.empty;
     this.selectedRepresentations.set(
       selected
         ? ((await this.#read<readonly ClippableInfo[]>('clipping.representations', { target: 'selection' })) ?? [])
@@ -631,7 +632,7 @@ export class ClippingSectionModel {
   async add(kind: CutKind = 'front'): Promise<StructResult | undefined> {
     const row = this.kinds.value.find((k) => k.kind === kind);
     if (!row || row.disabled) return undefined;
-    const selected = this.#host.plugin.models.selection.summary.value.count.atoms > 0;
+    const selected = !this.#host.plugin.models.selection.summary.value.empty;
     const all = this.chosen.value.length === this.types.value.length;
     const place = kind === 'front' ? {} : { place: kind };
     const r = await this.#run(

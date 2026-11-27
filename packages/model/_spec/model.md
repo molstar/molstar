@@ -146,3 +146,10 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
   alignment (`alignment/`).
 - **Shape** (`model/shape/`): structural only; graphics builds the renderable one.
 - **Location and Loci unions** (`location.ts`, `loci.ts`): every kind the plugin can pick, label and highlight.
+- **Granularity** (`Loci.Granularity`): the structure levels (element … structure, the `*Instances`) and a level set per
+  other kind: a volume's `cell` (as picked), `segment` (its segmentation's segments holding the cells; as it is without
+  one) and `volume` (the whole, every instance); a shape's `group`, `instance` (every group of the picked instances) and
+  `shape`; a particle list's `particle` and `particleList`. Each level acts on its kind only and returns any other loci
+  as it is. `GranularityOptions` lists the structure levels only (v5's picking menu). Why: a selection of any kind picks
+  at its kind's level; one table keeps them in one place, and the structure levels' dispatch is unchanged (measured:
+  `applyGranularity` interleaved old and new in one process, within noise).

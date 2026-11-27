@@ -75,18 +75,33 @@ export type { LabelFormat } from './events/config.js';
 export { escapeHtml, type LabelContext, type LabelLine, type LabelProvider, lineText } from './models/hover-labels.js';
 export type { HoverState, StructHoverModel } from './models/hover.js';
 export type { HighlightChannel, HighlightMark, StructHighlightModel } from './models/highlight.js';
-export type { NamedSelection, SelectionEntry, StructSelectionModel } from './selection/model.js';
+export type {
+  NamedSelection,
+  NodeSelected,
+  SelectionEntry,
+  SelectionSummary,
+  StructSelectionModel,
+} from './selection/model.js';
 export type {
   Address,
   Counts,
   Granularity,
+  IndexRanges,
+  NodeKind,
+  NodeLevel,
+  NodePart,
+  ParticlesLevel,
   QueryLanguage,
   QueryLanguageEntry,
   ResolvedTarget,
+  SelectionKind,
+  SelectionLevels,
+  ShapeLevel,
   Target,
   TargetInput,
   TargetKeyword,
   TargetReader,
+  VolumeLevel,
 } from './selection/types.js';
 export {
   type BuiltInFeature,

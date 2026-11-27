@@ -27,6 +27,7 @@ import type { TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { CameraModel } from '../camera/model.js';
 import { ClipHandles, ClipTool } from './handles.js';
+import { placeFrom, representationsFrom } from './selected.js';
 import {
   checkParams,
   type ClippableInfo,
@@ -214,6 +215,8 @@ export function clippingCommands(
       return false;
     });
 
+  const under = { structures: underStructures, node: underNode };
+
   /** Toward the viewer: the attached camera's, else the configured. */
   const toward = (): Vec3 => {
     const c = camera()?.view().value;
@@ -317,15 +320,8 @@ export function clippingCommands(
       if (p.representations) reprs = clippable(p.representations);
       else if (args.node !== undefined) reprs = underNode(args.node);
       else if (args.target !== undefined && !args.everything) {
-        const r = targets.resolveLoci(args.target);
-        if (isEmptyResolution(r)) notFound(targets, r);
-        loci = r.loci;
-        reprs = underStructures(new Set(r.loci.keys()));
-        for (const l of r.loci.values()) {
-          if (StructureElement.Loci.isEmpty(l)) continue;
-          const s = StructureElement.Loci.getBoundingSphere(l);
-          around = around ? Sphere3D.expandBySphere(Sphere3D(), around, s) : s;
-        }
+        // any part of the live selection places it (`selected.ts`)
+        ({ reprs, around, loci } = placeFrom(ctx, args.target, under));
       } else reprs = clippableCells(state());
       if (args.types?.length) reprs = reprs.filter((c) => args.types!.includes(typeOf(c)));
       if (!reprs.length) throw codedError('struct.clipping.no-representation', 'There is nothing to cut');
@@ -686,8 +682,7 @@ export function clippingCommands(
     async run(args) {
       let cells = clippableCells(state());
       if (args.target !== undefined) {
-        const r = targets.resolveLoci(args.target);
-        cells = isEmptyResolution(r) ? [] : underStructures(new Set(r.loci.keys()));
+        cells = representationsFrom(ctx, args.target, under);
       }
       const data = cells.map((c) => ({ ref: c.transform.ref, type: typeOf(c), label: nameOf(c) }));
       return { data, message: `${data.length} representation${data.length === 1 ? '' : 's'} can be cut` };

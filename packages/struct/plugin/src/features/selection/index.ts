@@ -8,7 +8,9 @@
 // undo step) and the named selections as `commit` ones, kept in the session's `selections` level.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { KindAdapter } from '../../selection/kinds.js';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
@@ -17,16 +19,28 @@ import { codedError, isCodedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import {
   applyGranularity,
-  countLabel,
+  KindLevels,
+  loadKinds,
   type NamedSelection,
+  type NodeSelected,
   type SelectionOp,
   StructSelectionModel,
 } from '../../selection/model.js';
+import { nodeData, nodeOfPick } from '../../selection/node-parts.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
 import type { CanvasModel } from '../canvas/model.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
-import type { Granularity, Ref, Target, TargetInput } from '../../selection/types.js';
+import type {
+  Granularity,
+  NodeKind,
+  NodeLevel,
+  NodePart,
+  Ref,
+  SelectionKind,
+  Target,
+  TargetInput,
+} from '../../selection/types.js';
 
 declare module '../../commands/types.js' {
   interface StructModels {
@@ -35,20 +49,24 @@ declare module '../../commands/types.js' {
   }
 }
 
-type Picked = { count: number; target: Target };
+/** What a selection op picked: the atoms now selected and the target; for a node part, its count there and the part. */
+type Picked = { count: number; target?: Target; part?: NodePart };
+/** A target (atoms) or a node's part (a volume's, a shape's, a list's), exactly one; the level of its kind. */
+type PickArgs = ({ target: TargetInput; part?: never } | { part: NodePart; target?: never }) & {
+  granularity?: Granularity;
+  level?: NodeLevel;
+};
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
-    'selection.set': Cmd<
-      { target: TargetInput; op?: 'set' | 'add' | 'remove' | 'intersect'; granularity?: Granularity },
-      Picked
-    >;
-    'selection.add': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
-    'selection.remove': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
+    /** `target`: atoms; `part`: a volume's, a shape's or a list's part (plugin › Selection › A selection of any kind). */
+    'selection.set': Cmd<PickArgs & { op?: 'set' | 'add' | 'remove' | 'intersect' }, Picked>;
+    'selection.add': Cmd<PickArgs, Picked>;
+    'selection.remove': Cmd<PickArgs, Picked>;
     /** Cmd/Ctrl+click: removed when all selected, else added. */
-    'selection.toggle': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
+    'selection.toggle': Cmd<PickArgs, Picked>;
     /** Shift+click: the span from the last pick along the structure's order (the target alone with none), removed when all selected, else added. */
-    'selection.extend': Cmd<{ target: TargetInput; granularity?: Granularity }, Picked>;
+    'selection.extend': Cmd<PickArgs, Picked>;
     'selection.all': Cmd<Record<never, never>, { count: number }>;
     'selection.clear': Cmd<Record<never, never>>;
     /** An addition to another place in the order (the measure points'); the selection is unchanged. */
@@ -62,13 +80,17 @@ declare module '../../commands/table.js' {
     'selection.around': Cmd<{ radius?: number; wholeResidues?: boolean }, { count: number }>;
     'selection.expand': Cmd<{ by?: Granularity }, { count: number }>;
     'selection.set-mode': Cmd<{ mode: 'interact' | 'select' }>;
-    'selection.set-granularity': Cmd<{ gesture?: 'select'; level: Granularity }>;
+    /** A kind's level (default structures'): one kept per kind. */
+    'selection.set-granularity': Cmd<{ gesture?: 'select'; kind?: SelectionKind; level: Granularity | NodeLevel }>;
     /** An existing name is replaced (undoable). */
     'selection.save-named': Cmd<{ name: string; target?: TargetInput }, { name: string }>;
     'selection.apply-named': Cmd<{ name: string }, { count: number }>;
     'selection.remove-named': Cmd<{ name: string }>;
   }
 }
+
+const Kinds: readonly SelectionKind[] = ['structure', 'volume', 'shape', 'particles'];
+const NodeLevels: readonly NodeLevel[] = [...KindLevels.volume, ...KindLevels.shape, ...KindLevels.particles];
 
 const Levels: readonly Granularity[] = [
   'element',
@@ -134,26 +156,76 @@ export function isEmptyResolution(r: LociResolution) {
 export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
   const model = () => ctx.models.selection;
   const targets = ctx.targets;
-  const targetParam = () => PD.Value<TargetInput>('selection');
+  const targetParam = () => optional(PD.Value<TargetInput>('selection'));
   const granularityParam = () => optional(PD.Select<Granularity>('residue', PD.arrayToOptions(Levels)));
-  const check = (args: { target?: TargetInput }) => targetRefusal(targets, args.target);
+  const partParams = () => ({
+    part: optional(PD.Value<NodePart>({ node: '' })),
+    level: optional(PD.Select<NodeLevel>('cell', PD.arrayToOptions(NodeLevels))),
+  });
+  /** The kind of a node that holds parts (a volume, a shape, a list), else none. */
+  const kindOf = (ref: Ref): NodeKind | undefined => {
+    const k = ctx.models.scene.get(ref)?.kind;
+    return k === 'volume' || k === 'shape' || k === 'particles' ? k : undefined;
+  };
+  const check = (args: { target?: TargetInput; part?: NodePart; level?: NodeLevel }): CommandRefusal | undefined => {
+    if ((args.target === undefined) === (args.part === undefined)) {
+      return {
+        message: 'Give a target (atoms) or a part (of a volume, a shape or a list)',
+        code: 'struct.target.unreadable',
+        field: 'target',
+      };
+    }
+    if (args.part) {
+      const kind = kindOf(args.part.node);
+      if (!kind) {
+        return {
+          message: `'${args.part.node}' is no volume, shape or particle list`,
+          code: 'struct.scene.not-found',
+          field: 'part',
+        };
+      }
+      if (args.level && !KindLevels[kind].includes(args.level)) {
+        return {
+          message: `A ${kind} has no level '${args.level}'`,
+          code: 'struct.selection.bad-level',
+          field: 'level',
+        };
+      }
+      return undefined;
+    }
+    return targetRefusal(targets, args.target);
+  };
 
-  const op = (
-    id: string,
-    title: string,
-    kind: SelectionOp,
-  ): StructCommand<{ target: TargetInput; granularity?: Granularity }, Picked> => ({
+  const op = (id: string, title: string, kind: SelectionOp): StructCommand<PickArgs, Picked> => ({
     id,
     title,
     category: 'Selection',
     effect: 'view',
     safe: true,
-    params: () => ({ target: targetParam(), granularity: granularityParam() }),
+    params: () => ({ target: targetParam(), granularity: granularityParam(), ...partParams() }),
     check,
     async run(args) {
-      return pick(kind, args.target, args.granularity);
+      return args.part ? pickPart(kind, args.part, args.level) : pick(kind, args.target!, args.granularity);
     },
   });
+
+  /** A node's part at its kind's level (the model's, else `level`), with the kinds' chunk. */
+  const pickPart = async (
+    kind: SelectionOp,
+    part: NodePart,
+    level?: NodeLevel,
+  ): Promise<StructCommandReturn<Picked>> => {
+    const k = kindOf(part.node)!;
+    const kinds = (await loadKinds()).KindAdapters;
+    const data = nodeData(ctx.engine, part.node, k);
+    const loci = data === undefined ? undefined : kinds[k].fromInput(part, data, level ?? model().levels.value[k]);
+    if (!loci || kinds[k].isEmpty(loci)) {
+      throw codedError('struct.target.not-found', `The part selects nothing in '${part.node}'`);
+    }
+    const { changed } = model().applyNode(kind, part.node, loci, kinds, k);
+    const now = model().nodes.value.get(part.node);
+    return { changed, message: now ? `${now.words} selected` : 'Deselected', data: { count: now?.count ?? 0, part } };
+  };
 
   const pick = (kind: SelectionOp, input: TargetInput, g?: Granularity): StructCommandReturn<Picked> => {
     const r = targets.resolveLoci(input);
@@ -164,12 +236,9 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     return { changed, message: `${atoms} atom${atoms === 1 ? '' : 's'} selected`, data };
   };
 
-  const set: StructCommand<
-    { target: TargetInput; op?: 'set' | 'add' | 'remove' | 'intersect'; granularity?: Granularity },
-    Picked
-  > = {
+  const set: StructCommand<PickArgs & { op?: 'set' | 'add' | 'remove' | 'intersect' }, Picked> = {
     id: 'selection.set',
-    needs: ['loaded-structure'],
+    needs: ['loaded'],
     title: 'Select',
     category: 'Selection',
     // in the Select group: its shared mode is this `op` (commands › Menu)
@@ -180,10 +249,12 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       target: targetParam(),
       op: optional(PD.Select('set', PD.arrayToOptions(['set', 'add', 'remove', 'intersect'] as const))),
       granularity: granularityParam(),
+      ...partParams(),
     }),
     check,
     async run(args) {
-      return pick(args.op ?? 'set', args.target, args.granularity);
+      const op = args.op ?? 'set';
+      return args.part ? pickPart(op, args.part, args.level) : pick(op, args.target!, args.granularity);
     },
   };
 
@@ -195,12 +266,22 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const all: StructCommand<object, { count: number }> = {
     id: 'selection.all',
-    needs: ['loaded-structure'],
+    needs: ['loaded'],
     title: 'Select all',
     category: 'Selection',
     effect: 'view',
     safe: true,
     async run() {
+      // within the kinds selected (plugin › Selection › A selection of any kind): each node's whole part, and the
+      // structures' atoms when they hold some or nothing is selected (as before)
+      const nodes = model().nodes.value;
+      if (nodes.size) {
+        const next = await wholeNodes(nodes);
+        // one write, one history entry (atoms and nodes together)
+        const atoms = model().hasAtoms ? nonEmpty(targets.resolveLoci({ select: { all: true } }).loci) : new Map();
+        const count = model().replace(atoms, next);
+        return counted(count, true, 'Selected everything of the kinds selected');
+      }
       const { atoms, changed } = model().apply('set', targets.resolveLoci({ select: { all: true } }), 'element');
       return counted(atoms, changed, 'Selected everything');
     },
@@ -259,8 +340,28 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const restoreRun = (index: number) => {
     const count = model().restore(index);
-    return counted(count, true, `Restored ${countLabel(model().summary.value.count)}`);
+    return counted(count, true, `Restored ${model().summary.value.label}`);
   };
+
+  /** Each node's whole part (Select all), or what it lacks (Invert), with the kinds' chunk. */
+  const nodesBy = async (
+    nodes: ReadonlyMap<Ref, NodeSelected>,
+    f: (whole: Loci, n: NodeSelected, k: KindAdapter) => Loci,
+  ) => {
+    const kinds = (await loadKinds()).KindAdapters;
+    const out = new Map<Ref, NodeSelected>();
+    for (const [ref, n] of nodes) {
+      const data = nodeData(ctx.engine, ref, n.kind);
+      if (data === undefined) continue;
+      const k = kinds[n.kind];
+      const loci = f(k.whole(data), n, k);
+      if (k.isEmpty(loci)) continue;
+      const c = k.count(loci);
+      out.set(ref, { kind: n.kind, loci, count: c.count, words: c.words });
+    }
+    return { out };
+  };
+  const wholeNodes = async (nodes: ReadonlyMap<Ref, NodeSelected>) => (await nodesBy(nodes, (whole) => whole)).out;
   const noHistory = () =>
     model().previous.value.length
       ? true
@@ -295,28 +396,50 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  /** The structures holding atoms of a resolution. */
+  const nonEmpty = (loci: ReadonlyMap<Ref, StructureElement.Loci>) =>
+    new Map([...loci].filter(([, l]) => !StructureElement.Loci.isEmpty(l)));
+
   /** Each structure in scope with the selection's atoms there (none where nothing is). */
   const inScope = () => targets.resolveLoci({ select: { selection: true } }).loci;
+  const invertedAtoms = () => {
+    const next = new Map<Ref, StructureElement.Loci>();
+    for (const [ref, loci] of inScope()) {
+      next.set(ref, StructureElement.Loci.subtract(StructureElement.Loci.all(loci.structure), loci));
+    }
+    return next;
+  };
 
   const invert: StructCommand<object, { count: number }> = {
     id: 'selection.invert',
-    needs: ['loaded-structure'],
+    needs: ['loaded'],
     title: 'Invert selection',
     category: 'Selection',
     effect: 'view',
     safe: true,
     async run() {
-      const next = new Map<Ref, StructureElement.Loci>();
-      for (const [ref, loci] of inScope()) {
-        next.set(ref, StructureElement.Loci.subtract(StructureElement.Loci.all(loci.structure), loci));
+      // within the kinds selected (plugin › Selection › A selection of any kind): a node's part inverted on its node,
+      // the atoms in every structure in scope when atoms are selected or nothing is
+      const nodes = model().nodes.value;
+      if (nodes.size) {
+        const parts = model().hasAtoms ? invertedAtoms() : new Map<Ref, StructureElement.Loci>();
+        const { out } = await nodesBy(nodes, (whole, n, k) => k.subtract(whole, n.loci));
+        // one write, one history entry (atoms and nodes together)
+        const count = model().replace(parts, out);
+        return counted(count, true, `Inverted: ${model().summary.value.label}`);
       }
-      const count = model().replace(next);
-      return counted(count, true, `Inverted: ${countLabel(model().summary.value.count)}`);
+      const count = model().replace(invertedAtoms());
+      return counted(count, true, `Inverted: ${model().summary.value.label}`);
     },
   };
 
   const needsSelection = () =>
-    model().isEmpty ? ({ message: 'Select something first', code: 'struct.selection.empty' } as const) : true;
+    model().hasAtoms
+      ? true
+      : model().isEmpty
+        ? ({ message: 'Select something first', code: 'struct.selection.empty' } as const)
+        : // a volume's or a shape's part only: Around and Expand read atoms (plugin › Selection › A selection of any kind)
+          ({ message: 'Select atoms first', code: 'struct.selection.empty' } as const);
 
   const around: StructCommand<{ radius?: number; wholeResidues?: boolean }, { count: number }> = {
     id: 'selection.around',
@@ -376,7 +499,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  const setGranularity: StructCommand<{ gesture?: 'select'; level: Granularity }> = {
+  const setGranularity: StructCommand<{ gesture?: 'select'; kind?: SelectionKind; level: Granularity | NodeLevel }> = {
     id: 'selection.set-granularity',
     title: 'Set picking level',
     category: 'Selection',
@@ -384,11 +507,23 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     safe: true,
     params: () => ({
       gesture: optional(PD.Select('select', PD.arrayToOptions(['select'] as const))),
-      level: PD.Select<Granularity>('residue', PD.arrayToOptions(Levels)),
+      kind: optional(PD.Select<SelectionKind>('structure', PD.arrayToOptions(Kinds))),
+      level: PD.Select<Granularity | NodeLevel>('residue', PD.arrayToOptions([...Levels, ...NodeLevels])),
     }),
+    // one level kept per kind: a level of another kind is refused on its field
+    check: (args) => {
+      const kind = (args.kind as SelectionKind | undefined) ?? 'structure';
+      const ok =
+        kind === 'structure'
+          ? Levels.includes(args.level as Granularity)
+          : KindLevels[kind].includes(args.level as NodeLevel);
+      return ok
+        ? undefined
+        : { message: `A ${kind} has no level '${args.level}'`, code: 'struct.selection.bad-level', field: 'level' };
+    },
     async run(args) {
       // choosing a level turns Select on (F-SEL-2)
-      const level = model().setGranularity(args.level);
+      const level = model().setLevel(args.kind ?? 'structure', args.level);
       const mode = model().setMode('select');
       if (!level && !mode) return Unchanged(`Already picking by ${args.level}`);
       return { changed: true, message: `Picking by ${args.level}` };
@@ -403,8 +538,10 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'commit',
     params: () => ({ name: PD.Text(''), target: optional(PD.Value<TargetInput>('selection')) }),
     check: (args) => {
-      if (args.target === undefined && model().isEmpty) {
-        return { message: 'Select something first', code: 'struct.selection.empty', field: 'target' };
+      if (args.target === undefined && !model().hasAtoms) {
+        // a named selection is atoms: over other kinds only it says so
+        const message = model().noAtoms() ?? 'Select something first';
+        return { message, code: 'struct.selection.empty', field: 'target' };
       }
       return targetRefusal(targets, args.target as TargetInput | undefined);
     },
@@ -514,6 +651,8 @@ export const Selection: StructFeature = {
       targets: ctx.targets,
       structure: (ref) => ctx.models.scene.structureData(ref),
       maxRanges: () => ctx.config.component.fromSelection.maxRanges,
+      nodeData: (ref, kind) => (ctx.models.scene.get(ref) ? nodeData(ctx.engine, ref, kind) : undefined),
+      nodeOfPick: (loci) => nodeOfPick(ctx.engine, loci, (ref, kind) => ctx.models.scene.get(ref)?.kind === kind),
     });
     return { selection };
   },
@@ -526,6 +665,8 @@ export const Selection: StructFeature = {
       ctx.targets.connect({
         selectionLoci: (ref) => selection.lociOf(ref),
         selectionTarget: () => selection.asTarget(),
+        // a structure reader on a selection of other kinds only says what it reads (plugin › Selection, Consumers)
+        selectionNoAtoms: () => selection.noAtoms(),
         named: (name) => selection.namedTarget(name),
       }),
       ctx.checkpoint.add({

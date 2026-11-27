@@ -1,0 +1,176 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A structure's selected atoms (plugin › Selection): `Sel`, by unit, copy on write, its loci and counts made when read;
+// the span Shift+click extends along, and whether a new structure version keeps the same units. The live selection's
+// (`model.ts`) part per structure.
+
+import { Interval } from '@molstar/core/data/int/interval';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
+import { applyGranularity } from './pick.js';
+import { countsOf } from './reader.js';
+import type { Counts, Granularity, Ref } from './types.js';
+
+export type Parts = ReadonlyMap<Ref, StructureElement.Loci>;
+
+/**
+ * A structure's selected atoms by unit, copy on write: an operation touches only the units of what it applies (a
+ * toggle costs the residue, not the selection), the engine's `Loci` made when read (once a frame for the marks).
+ */
+export class Sel {
+  #loci?: StructureElement.Loci;
+  /** Residues and chains per unit, computed when read and kept for the units an edit did not touch. */
+  readonly #unitCounts: Map<number, { residues: number; chains: number }>;
+  private constructor(
+    readonly structure: Structure,
+    readonly units: ReadonlyMap<number, OrderedSet<UnitIndex>>,
+    readonly atoms: number,
+    unitCounts?: Map<number, { residues: number; chains: number }>,
+  ) {
+    this.#unitCounts = unitCounts ?? new Map();
+  }
+
+  static of(loci: StructureElement.Loci): Sel {
+    const units = new Map<number, OrderedSet<UnitIndex>>();
+    let atoms = 0;
+    for (const e of loci.elements) {
+      if (OrderedSet.size(e.indices) === 0) continue;
+      const cur = units.get(e.unit.id);
+      const next = cur ? OrderedSet.union(cur, e.indices) : e.indices;
+      units.set(e.unit.id, next);
+      atoms += OrderedSet.size(next) - (cur ? OrderedSet.size(cur) : 0);
+    }
+    return new Sel(loci.structure, units, atoms);
+  }
+
+  get loci(): StructureElement.Loci {
+    if (this.#loci) return this.#loci;
+    const s = this.structure;
+    const ids = [...this.units.keys()].sort((a, b) => s.unitIndexMap.get(a) - s.unitIndexMap.get(b));
+    return (this.#loci = StructureElement.Loci(
+      s,
+      ids.map((id) => ({ unit: s.unitMap.get(id), indices: this.units.get(id)! })),
+    ));
+  }
+
+  /** Atoms, residues and chains: each unit counted once and kept (a toggle counts only the units it touched). */
+  get counts(): Counts {
+    let residues = 0;
+    let chains = 0;
+    for (const [id, indices] of this.units) {
+      let c = this.#unitCounts.get(id);
+      if (!c) {
+        const unit = this.structure.unitMap.get(id);
+        const counted = countsOf(StructureElement.Loci(this.structure, [{ unit, indices }]));
+        c = { residues: counted.residues, chains: counted.chains };
+        this.#unitCounts.set(id, c);
+      }
+      residues += c.residues;
+      chains += c.chains;
+    }
+    return { atoms: this.atoms, residues, chains };
+  }
+
+  get isEmpty() {
+    return this.atoms === 0;
+  }
+
+  /** Every element group of `loci` within this selection. */
+  contains(loci: StructureElement.Loci): boolean {
+    for (const e of loci.elements) {
+      if (OrderedSet.size(e.indices) === 0) continue;
+      const cur = this.units.get(e.unit.id);
+      if (!cur || !OrderedSet.isSubset(cur, e.indices)) return false;
+    }
+    return true;
+  }
+
+  /** Exactly the atoms of `loci`. */
+  equals(loci: StructureElement.Loci): boolean {
+    return loci.structure === this.structure && StructureElement.Loci.size(loci) === this.atoms && this.contains(loci);
+  }
+
+  union(loci: StructureElement.Loci): Sel {
+    return this.#edit(loci, (cur, x) => (cur ? OrderedSet.union(cur, x) : x));
+  }
+
+  subtract(loci: StructureElement.Loci): Sel {
+    return this.#edit(loci, (cur, x) => (cur ? OrderedSet.subtract(cur, x) : undefined));
+  }
+
+  intersect(loci: StructureElement.Loci): Sel {
+    const units = new Map<number, OrderedSet<UnitIndex>>();
+    let atoms = 0;
+    for (const e of loci.elements) {
+      const cur = this.units.get(e.unit.id);
+      if (!cur) continue;
+      const next = OrderedSet.intersect(cur, e.indices);
+      const n = OrderedSet.size(next);
+      if (n) {
+        units.set(e.unit.id, next);
+        atoms += n;
+      }
+    }
+    return atoms === this.atoms ? this : new Sel(this.structure, units, atoms);
+  }
+
+  /** Only the units `loci` names change (`new Map` copies natively); nothing changed: this one. */
+  #edit(
+    loci: StructureElement.Loci,
+    f: (cur: OrderedSet<UnitIndex> | undefined, x: OrderedSet<UnitIndex>) => OrderedSet<UnitIndex> | undefined,
+  ): Sel {
+    let units: Map<number, OrderedSet<UnitIndex>> | undefined;
+    let counts: Map<number, { residues: number; chains: number }> | undefined;
+    let atoms = this.atoms;
+    for (const e of loci.elements) {
+      const cur = (units ?? this.units).get(e.unit.id);
+      const next = f(cur, e.indices);
+      const before = cur ? OrderedSet.size(cur) : 0;
+      const after = next ? OrderedSet.size(next) : 0;
+      // union only grows and subtraction only shrinks: the same size is the same set
+      if (after === before) continue;
+      units ??= new Map(this.units);
+      counts ??= new Map(this.#unitCounts);
+      if (after) units.set(e.unit.id, next!);
+      else units.delete(e.unit.id);
+      counts.delete(e.unit.id);
+      atoms += after - before;
+    }
+    return units ? new Sel(this.structure, units, atoms, counts) : this;
+  }
+}
+
+/** Every unit of `loci` is in `s` with the same model and invariant id (a new version of the same units). */
+export function sameUnits(loci: StructureElement.Loci, s: Structure): boolean {
+  for (const e of loci.elements) {
+    const u = s.unitMap.has(e.unit.id) ? s.unitMap.get(e.unit.id) : undefined;
+    if (!u || u.model !== e.unit.model || u.invariantId !== e.unit.invariantId) return false;
+  }
+  return true;
+}
+
+/**
+ * From the last pick to `to` along the structure's order, at `g` (Shift+click): in one unit, every element between
+ * them; across units, `to` alone (a plain add).
+ */
+export function spanBetween(
+  from: StructureElement.Loci,
+  to: StructureElement.Loci,
+  g: Granularity,
+): StructureElement.Loci {
+  const a = from.elements[0];
+  const b = to.elements[0];
+  if (!a || !b || a.unit.id !== b.unit.id) return to;
+  const lo = Math.min(OrderedSet.min(a.indices), OrderedSet.min(b.indices));
+  const hi = Math.max(OrderedSet.max(a.indices), OrderedSet.max(b.indices));
+  const span = StructureElement.Loci(to.structure, [
+    { unit: b.unit, indices: Interval.ofRange(lo as UnitIndex, hi as UnitIndex) as OrderedSet<UnitIndex> },
+  ]);
+  return applyGranularity(span, g);
+}

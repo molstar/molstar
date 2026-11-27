@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultStructPluginSpec } from '../../default.js';
 import type { StructPlugin } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
-import { definitionOf, LoadedStructure } from '../adapter.js';
+import { definitionOf, LoadedAnything, LoadedStructure } from '../adapter.js';
 
 let plugin: StructPlugin;
 beforeAll(async () => {
@@ -34,7 +34,9 @@ describe('a command that needs a loaded structure (EC-6)', () => {
     const greyed: string[] = [];
     const declared: string[] = [];
     for (const c of plugin.commands.commands.value) {
-      if (definitionOf(c)?.needs?.includes(LoadedStructure)) declared.push(c.id);
+      const needs = definitionOf(c)?.needs;
+      // anything loaded (a selection of any kind's): "Nothing is loaded." as well
+      if (needs?.includes(LoadedStructure) || needs?.includes(LoadedAnything)) declared.push(c.id);
       const d = plugin.commands.describe(c.id);
       if (d && !d.available && d.reason === 'Nothing is loaded.') greyed.push(c.id);
     }
