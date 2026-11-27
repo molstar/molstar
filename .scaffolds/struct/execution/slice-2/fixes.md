@@ -37,7 +37,7 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
   - ✓ SCENE-2 (`43b8f3790`): the Focus group "prolly too overcomplicated"; focus from the Entities subtree ("currently
     doesn't work"); Entities' lowest level a ligand's residues, label and auth ids where they differ.
   - ✓ SETTINGS (`73c189a26`): the canvas settings searchable, no heading over a one-item section.
-  - LOOKS-2 (LOOKS' agent, after SETTINGS): Element symbol coloring with carbon colors (v5's); the preset preview for
+  - ✓ LOOKS-2 (`8f164ff48`): Element symbol coloring with carbon colors (v5's); the preset preview for
     large structures and with the menu over the canvas, telling thumbnails; Styles' and Preset's quick rows first;
     the light/dark theme switching the canvas background.
 
@@ -56,15 +56,17 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - **The command menu won't close without its focus** (the author, 2026-11-26: Esc doesn't work once focus left it;
   only refocusing or the opening button closes it). Kind: bug (a shared overlay rule). Owner: INTERACT (item 9): Esc
   and a press outside close the topmost overlay; one Escape order for the viewer.
-- Settings' search finds nothing for look settings ("fog" lives in the canvas card): Settings' search should list matching canvas-card rows with a way there (SETTINGS' question, 2026-11-27; LOOKS-2).
-
-- Settings' Behaviors rows cut their labels to half the row (the switch mid-row, three lines a behavior); a search keeps empty category headings; device labels in Title Case or raw ("Pixel Scale", "Xr") (the orchestrator's look, 2026-11-27). Owner: LOOKS-2 item 0.
-
 - A refused read past the policy's `maxBytes` says "The load failed: nothing was read", losing the bound's reason (HOME-2's finding, 2026-11-27). Owner: a later data lane.
 
 - Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
 
 ## Fixed
+
+LOOKS-2 (`8f164ff48`):
+
+- ✓ Settings' search finds nothing for look settings ("fog" lives in the canvas card): Settings' search should list matching canvas-card rows with a way there (SETTINGS' question, 2026-11-27; LOOKS-2).
+
+- ✓ Settings' Behaviors rows cut their labels to half the row (the switch mid-row, three lines a behavior); a search keeps empty category headings; device labels in Title Case or raw ("Pixel Scale", "Xr") (the orchestrator's look, 2026-11-27). Owner: LOOKS-2 item 0.
 
 SCENE-2 (`43b8f3790`):
 
