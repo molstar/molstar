@@ -702,7 +702,8 @@ SIGINT, SIGTERM). Its fixtures (`fixtures/<rule>.fail[.<case>].html` caught, `<r
 first. The rules:
 
 - **L1 one inset** (`inset`): a section's parts start on its header's text column; a block ending on the trailing column
-  (a footer's actions) may start past it, never before.
+  (a footer's actions) may start past it, never before. A field's help (its `?` opened as any fold) starts at its box,
+  as a control does: on the inset, never full-bleed to the card's edge.
 - **L2 shared columns** (`columns`): a section's labelled rows on one value column (a form's subgrid, or several forms
   in a `FormGroup`), and so are the forms of one stack outside a fold (an inspector's: the focus's options and its
   surroundings, a structure's source); a narrow form, its labels over its values, is its own.

@@ -64,17 +64,16 @@
   }
 }
 
-/* The help, under its row: its text on the label column of the row's level (styles §5), the quiet box reaching a
-   control inset past it on both sides (as a hovered row's), the description then the legend. A subgrid of the form's
-   columns (its negative margin and its padding cancel, so the tracks stay where the rows have them): what it holds
-   spans both, a table legend's entries sit on them. */
+/* The help, under its row: a quiet box on the section's inset (styles §5, L1: the label column of the row's level, to
+   the form's end), as a control's box or a strip's well, never past it to the card's edge; its text a control's inset
+   in, the description then the legend. A subgrid of the form's columns (its padding insets the first and last tracks'
+   content, as a control's text): what it holds spans both, a table legend's entries sit on them. */
 .help {
   display: grid;
   grid-template-columns: subgrid;
   row-gap: var(--msui-space-2);
   margin-block: 0 var(--msui-space-1);
-  margin-inline: calc(var(--msui-params-level, 0) * var(--msui-form-indent) - var(--msui-control-inset))
-    calc(-1 * var(--msui-control-inset));
+  margin-inline: calc(var(--msui-params-level, 0) * var(--msui-form-indent)) 0;
   padding: var(--msui-space-1) var(--msui-control-inset);
   border-radius: var(--msui-radius-md);
   background: color-mix(in oklab, var(--msui-control), transparent 40%);
@@ -101,8 +100,8 @@
   grid-column: 1 / -1;
 }
 
-/* A table legend: its entries two to a line on the form's columns, the label column's and the value column's where
-   controls write (a control inset in, styles §5), so they line up with the rows above and below. */
+/* A table legend: its entries two to a line on the form's columns, each a control's inset in (the box's padding for
+   the first, its own for the second: where controls write, styles §5), so they line up with the rows' values. */
 .help > .table {
   display: grid;
   grid-template-columns: subgrid;
