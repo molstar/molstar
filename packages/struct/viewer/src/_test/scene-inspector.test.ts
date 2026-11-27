@@ -10,6 +10,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { changedPath, NodeInspector, SceneInspectorModel } from '../views/scene/scene-inspector.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
+import { distinctStops, themeSwatch } from '../views/looks/swatch.js';
 
 // Scene's inspector model (viewer › Scene › Inspector), headless: a real plugin. F-SCENE-5 (the picked node's form),
 // F-REPR-1…3 (type, theme, opacity and size), EC-37 (the node goes), EC-38 (a type change in place), EC-42 (an edit in
@@ -231,6 +232,45 @@ describe('the scene inspector', () => {
       args: { ref: id, path: 'colorTheme.name', value: 'uniform' },
     });
     expect(i.theme.value).toBe('uniform');
+  });
+
+  it('the swatches show their theme: element symbol its present elements’ colors as bands, chain ID its chains’', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    const swatch = (v: string) =>
+      i.swatches.value.find((s) => s.value === v) as
+        | { colors: readonly string[]; bands?: boolean; dot?: boolean }
+        | undefined;
+    for (let k = 0; k < 20 && !swatch('element-symbol')?.colors.length; k++) await plugin.settle();
+    const structure = plugin.models.scene.structureOf(id)!;
+    const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+    const legendOf = (theme: string) =>
+      plugin.models.themes.catalog.value
+        .find((t) => t.name === theme)!
+        .legend({ structures: [structure], drawn: [id] })!;
+    // 1CBS: C (its chain's color, the theme's default carbon), N, O, S side by side, never a gradient (a rainbow): the
+    // legend's colors for N, O and S, as its legend over the cartoon lists them
+    const el = swatch('element-symbol')!;
+    expect(el.bands).toBe(true);
+    expect(el.colors).toHaveLength(4);
+    const table = new Map(legendOf('element-symbol').items.map((it) => [it.label, hex(it.color)]));
+    expect(el.colors).toEqual(expect.arrayContaining(['N', 'O', 'S'].map((e) => table.get(e))));
+    // chain ID: the drawn chains' colors, as its legend lists them
+    expect(new Set(swatch('chain-id')!.colors)).toEqual(new Set(legendOf('chain-id').items.map((it) => hex(it.color))));
+    // uniform: the color to set (its dot), painted by the strip with the node's color
+    expect(swatch('uniform')!.dot).toBe(true);
+  });
+
+  it('a theme’s swatch: a gradient theme its ramp, a theme that needs data its table (never fetched, EC-312)', async () => {
+    await load1cbs(plugin);
+    const s = plugin.models.scene.current.value[0];
+    const seq = await themeSwatch(plugin, s, 'sequence-id');
+    expect(seq.bands).toBe(false);
+    expect(seq.colors.length).toBeGreaterThan(1);
+    const ss = await themeSwatch(plugin, s, 'secondary-structure');
+    expect(ss).toMatchObject({ state: 'ready', bands: true });
+    expect(distinctStops([1, 2, 2, 3, 3, 3])).toEqual(['#000003', '#000002', '#000001']);
   });
 
   it('EC-37: the inspected node goes, the inspector closes', async () => {

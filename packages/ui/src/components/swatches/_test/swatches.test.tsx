@@ -78,6 +78,11 @@ describe('Swatches', () => {
     expect(swatchPaint({ colors: ['#fff'] })).toBe('#fff');
     expect(swatchPaint({ colors: ['#000', '#fff'] })).toBe('linear-gradient(90deg, #000, #fff)');
     expect(swatchPaint({ colors: ['#888'], dot: true })).toMatch(/^radial-gradient\(.*\), #888$/);
+    // a theme's categories side by side, never blended into a scale
+    expect(swatchPaint({ colors: ['#909090', '#3050f8', '#ff0d0d'], bands: true })).toBe(
+      'linear-gradient(90deg, #909090 0% 33.33%, #3050f8 33.33% 66.67%, #ff0d0d 66.67% 100%)',
+    );
+    expect(swatchPaint({ colors: ['#909090'], bands: true })).toBe('#909090');
   });
 });
 

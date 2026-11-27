@@ -21,6 +21,7 @@ import { isEntitiesRow } from './scene-labels.js';
 import { StructureSource } from './scene-source.js';
 import { hexOf } from '../volume/volume-words.js';
 import { ParticleThemes, particleTypes } from '../particles/particle-words.js';
+import { themeSwatch } from '../looks/swatch.js';
 
 export interface SceneInspectorHost {
   readonly plugin: StructPlugin;
@@ -247,7 +248,10 @@ export class NodeInspector {
     };
   }
 
-  /** The common themes that apply, each painted from the structure (`models.themes.preview`, off the frame). */
+  /**
+   * The common themes that apply, each painted with what it applies to what this node draws (`themeSwatch`: its legend
+   * over the node's data, Element symbol's present elements as bands, off the frame).
+   */
   async #paint() {
     const themes = this.host.plugin.models.themes;
     const colorDef = this.form?.params.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
@@ -266,7 +270,7 @@ export class NodeInspector {
       .map(([value, label]) => ({
         value: value as string,
         label: label as string,
-        colors: [] as string[],
+        colors: [] as readonly string[],
         dot: value === 'uniform',
       }));
     this.swatches.set(options);
@@ -275,16 +279,12 @@ export class NodeInspector {
       this.swatches.set(options.map((o) => (o.dot ? o : { ...o, colors: listColors(colorDef, o.value) })));
       return;
     }
+    const drawn = [this.node.value.id];
     const painted = await Promise.all(
       options.map(async (o) => {
         if (o.dot) return o;
-        const p = await themes.preview(structure, { kind: 'color', name: o.value }).catch(() => undefined);
-        const colors = p?.colors ?? [];
-        // a few tiles of the sample, in order
-        const step = Math.max(1, Math.floor(colors.length / 4));
-        const picked: string[] = [];
-        for (let i = 0; i < colors.length && picked.length < 4; i += step) picked.push(hexOf(colors[i]));
-        return { ...o, colors: picked };
+        const p = await themeSwatch(this.host.plugin, structure, o.value, { drawn }).catch(() => undefined);
+        return { ...o, colors: p?.colors ?? [], ...(p?.bands ? { bands: true } : {}) };
       }),
     );
     if (!this.#disposed) this.swatches.set(painted);

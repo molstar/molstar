@@ -21,9 +21,14 @@ export interface SwatchOption<T> {
   label: string;
   /**
    * What the tile is painted with (data colors, kept in every theme): one color is a flat tile, several a gradient
-   * across it in their order.
+   * across it in their order, or bands with `bands`.
    */
   colors: readonly string[];
+  /**
+   * The colors are a theme's categories (its elements, its chains): side by side as bands of equal width, not blended.
+   * Why: a gradient between categories reads as a scale (an element theme's C, N, O, S read as a rainbow).
+   */
+  bands?: boolean;
   /**
    * A single color the person picks (a uniform theme): a dot on the tile says it is a color to set, not a scheme. With
    * the strip's `color`, the tile is painted with that color and a press opens its picker.
@@ -70,11 +75,17 @@ export interface SwatchColor {
   column?(): HTMLElement | null | undefined;
 }
 
-/** A tile's paint: a flat color, or a gradient across it; a dot over it for a single color to set. */
-export function swatchPaint(o: Pick<SwatchOption<unknown>, 'colors' | 'dot'>): string {
-  const base = o.colors.length > 1 ? `linear-gradient(90deg, ${o.colors.join(', ')})` : (o.colors[0] ?? 'transparent');
+/** A tile's paint: a flat color, a gradient across it or bands; a dot over it for a single color to set. */
+export function swatchPaint(o: Pick<SwatchOption<unknown>, 'colors' | 'dot' | 'bands'>): string {
+  const n = o.colors.length;
+  const stops = o.bands
+    ? o.colors.map((c, i) => `${c} ${pc((i * 100) / n)} ${pc(((i + 1) * 100) / n)}`)
+    : (o.colors as string[]);
+  const base = n > 1 ? `linear-gradient(90deg, ${stops.join(', ')})` : (o.colors[0] ?? 'transparent');
   return o.dot ? `radial-gradient(circle, var(--msui-surface) 0 3px, transparent 3.5px), ${base}` : base;
 }
+
+const pc = (v: number) => `${Math.round(v * 100) / 100}%`;
 
 /**
  * A strip of painted choices (a color theme, a palette): tiles 32 × 24 in the controls' shape (`--msui-radius-md`, the

@@ -455,20 +455,20 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   closes on the old one (EC-37).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
   ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
-  apply to the structure, `themes.appliesNow`, painted from `themes.preview`; Uniform a dot on its own color,
-  `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its picker, ui's
-  `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color <current>"; opacity
-  (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A theme runs
-  `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
-  `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
-  carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
-  is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
-  switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
-  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its
-  message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme
-  help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks ›
-  Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
-  theme's params are.
+  apply to the structure, `themes.appliesNow`, each painted with what it applies to what the node draws, Looks ›
+  Swatches; Uniform a dot on its own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default;
+  picked, a press opens its picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one
+  gesture) under "Color <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made
+  again for a new type. A theme runs `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷
+  100), size at `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's
+  defaults and what carries over: the params both types have with one default (opacity, quality, …; EC-249); a param
+  whose default differs is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new
+  type's default, so a switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed
+  on purpose carries as a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own,
+  a spacefill's 2). Its message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands
+  › Results). No theme help here: a theme's description, its legend and its canvas toggle are under the full form's
+  Color theme (Looks › Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits;
+  it belongs where a theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
@@ -841,11 +841,19 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   removed, cleared through the four layer commands).
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
-  last; each tile painted from `themes.preview` (16 colors of its strip as a gradient; a placeholder until painted, or
-  for a theme that needs data), one preview at a time; the picked theme's help under the tiles. Element symbol is a tile
+  last; each tile painted with what it applies (Swatches, below; a placeholder until painted, or for a theme with
+  neither data nor a table), one preview at a time; the picked theme's help under the tiles. Element symbol is a tile
   per carbon color (v5's `carbonColor`: by chain, its default; by entity, uniform, by element), each painted with its
   params and run as `params` (the picked tile read back from them, `tileKey`). The theme's own params stay in the
   Options fold (v5's every param).
+- **Swatches** (`swatch.ts`, `themeSwatch`: the Color by tiles and the inspector's): a theme's swatch paints what it
+  applies on the structure. Its legend (`ThemeInfo.legend`, the source the legends read) says what it is: a table's
+  categories are bands (ui's `SwatchOption.bands`) of the distinct colors it gives a sample of the structure
+  (`themes.preview`), the most drawn first, at most 16 (Element symbol on 1CBS: carbon by chain, N, O, S; Chain ID: the
+  chains'); a gradient's ramp a gradient; a theme with no legend its strip's 16 colors. A theme that needs data
+  (`themes.preview`'s placeholder, never fetched: EC-312) paints its table as its legend reads it (secondary structure's
+  kinds). Why the colors given over the table's: a theme's params (carbon by chain, a palette) color what its table does
+  not list; why bands: a gradient between categories reads as a scale (C, N, O, S read as a rainbow).
 - **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen, the chosen theme's description,
   then its legend over what is drawn (the plugin's one source, `ThemeInfo.legend`, plugin › Themes › Legends), then
   "Show on canvas" or "Hide on canvas". In Color by's form, under the tiles: ui's Legend over the structure, folding to

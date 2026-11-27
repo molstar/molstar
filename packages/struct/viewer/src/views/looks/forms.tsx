@@ -65,6 +65,7 @@ export const ColorByForm: CommandFormView = {
                 value: t.name,
                 label: t.needs ? `${t.label} (needs ${t.needs})` : t.label,
                 colors: t.colors,
+                ...(t.bands ? { bands: true } : {}),
               }))}
               value={picked}
               onChange={pick}

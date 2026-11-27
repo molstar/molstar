@@ -277,6 +277,9 @@ describe('the theme picker as painted tiles (viewer › Looks)', () => {
     expect(of('element-symbol/uniform').params).toEqual(carbonParams('uniform'));
     // painted from their own colors: carbon uniform is not carbon by chain
     expect(of('element-symbol/uniform').colors).not.toEqual(of('element-symbol').colors);
+    // a table's categories as bands, never a gradient read as a scale: carbon by chain, N, O, S
+    expect(of('element-symbol').bands).toBe(true);
+    expect(of('element-symbol').colors).toHaveLength(4);
     // the picked tile from the theme and its params, and back
     expect(tileKey('element-symbol', carbonParams('entity-id'))).toBe('element-symbol/entity-id');
     expect(tileKey('element-symbol', carbonParams('chain-id'))).toBe('element-symbol');

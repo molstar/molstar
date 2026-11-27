@@ -5,9 +5,9 @@
  */
 
 // The looks' models, with no DOM (viewer › Looks): the theme picker's tiles (every theme of the engine, v5's list, by
-// category, "Applies to some" last, element symbol with its carbon colors as tiles of their own, each painted from the
-// colors it gives this structure, `themes.preview`, filling in as they come), the palettes painted from their colors,
-// and a legend as `@molstar/ui`'s `Legend` draws it.
+// category, "Applies to some" last, element symbol with its carbon colors as tiles of their own, each painted with what
+// it applies on this structure, `themeSwatch`, filling in as they come), the palettes painted from their colors, and a
+// legend as `@molstar/ui`'s `Legend` draws it.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -18,18 +18,9 @@ import type { Legend, ThemeApplies } from '@molstar/struct-plugin/features/look/
 import type { PaletteValue } from '@molstar/struct-plugin/models/look-config';
 import { paletteColors } from '@molstar/struct-plugin/features/look/themes';
 
-export const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+import { hex, SwatchStops as TileStops, themeSwatch } from './swatch.js';
 
-/** At most this many colors paint a tile (a gradient across it): a strip of 512 samples reads the same. */
-const TileStops = 16;
-
-/** A sample of `colors`, in order, at most `TileStops`. */
-export function tileColors(colors: readonly number[]): string[] {
-  if (colors.length <= TileStops) return colors.map(hex);
-  const out: string[] = [];
-  for (let i = 0; i < TileStops; i++) out.push(hex(colors[Math.floor((i * (colors.length - 1)) / (TileStops - 1))]));
-  return out;
-}
+export { hex };
 
 /** A theme's tile: painted from its preview, a quiet placeholder until then (or for a theme that needs data). */
 export interface ThemeTile {
@@ -43,6 +34,8 @@ export interface ThemeTile {
   readonly category: string;
   readonly applies: ThemeApplies;
   readonly colors: readonly string[];
+  /** Its colors are a table's categories: bands, not a gradient (ui's `SwatchOption.bands`). */
+  readonly bands?: boolean;
   readonly state: 'pending' | 'ready' | 'placeholder';
   /** What it needs before it can paint (a custom property): EC-312. */
   readonly needs?: string;
@@ -98,7 +91,10 @@ export function tileKey(theme: string | undefined, params: unknown): string | un
 export class ThemeTilesModel {
   readonly #groups = new State<readonly ThemeTileGroup[]>([]);
   readonly groups: ReadonlyState<readonly ThemeTileGroup[]> = this.#groups.asReadonly;
-  readonly #painted = new Map<string, { colors: readonly string[]; state: ThemeTile['state']; needs?: string }>();
+  readonly #painted = new Map<
+    string,
+    { colors: readonly string[]; bands?: boolean; state: ThemeTile['state']; needs?: string }
+  >();
   #disposed = false;
   #painting: Promise<void> | undefined;
   readonly #sub: { unsubscribe(): void };
@@ -136,13 +132,10 @@ export class ThemeTilesModel {
         if (this.#disposed) return;
         if (this.#painted.has(t.name)) continue;
         try {
-          const p = await this.plugin.models.themes.preview(s, {
-            kind: 'color',
-            name: t.theme,
-            ...(t.params ? { params: t.params } : {}),
-          });
+          const p = await themeSwatch(this.plugin, s, t.theme, t.params ? { params: t.params } : {});
           this.#painted.set(t.name, {
-            colors: p.state === 'ready' ? tileColors(p.colors) : Placeholder,
+            colors: p.state === 'ready' ? p.colors : Placeholder,
+            ...(p.bands ? { bands: true } : {}),
             state: p.state,
             ...(p.needs ? { needs: p.needs } : {}),
           });
@@ -169,6 +162,7 @@ export class ThemeTilesModel {
           label: v.label,
           ...(v.params ? { params: v.params } : {}),
           colors: painted?.colors ?? Placeholder,
+          ...(painted?.bands ? { bands: true } : {}),
           state: painted?.state ?? 'pending',
           ...(painted?.needs ? { needs: painted.needs } : {}),
         };

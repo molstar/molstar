@@ -215,8 +215,10 @@ Things that belong together visually share a column; each column is a token, so 
 - **Picked tiles** (`Swatches`, any strip of painted choices): the picked one is ringed by `--msui-picked-ring` (2px of
   `--msui-focus`) at `--msui-picked-offset` (2px) outside it, an outline, so it follows the tile's radius and corner
   shape (concentric); tiles are two units apart, so a ring keeps a unit clear of its neighbour. Tiles take the controls'
-  shape (`--msui-radius-md`), 32 × 24 (a header by a row), in a strip padded a unit above and below. Why: a thick box
-  around a tile outweighs the colors it marks; a thin concentric ring marks it without covering them.
+  shape (`--msui-radius-md`), 32 × 24 (a header by a row), in a strip padded a unit above and below. A tile's paint
+  (`swatchPaint`): one color flat, several a gradient (a scale), or with `bands` side by side in equal bands (a theme's
+  categories: a gradient between them reads as a scale). Why: a thick box around a tile outweighs the colors it marks; a
+  thin concentric ring marks it without covering them.
 - **A color to set is set in place** (`Swatches`' `color`): the `dot` tile (a single color the person sets: Uniform) is
   painted with that color; its first press picks it, a press on it picked (Enter or Space too) opens `ColorPicker` in a
   `Popover` from the tile, over the panel's column, as a `ColorTile`'s does; Escape closes it, the focus back on the
