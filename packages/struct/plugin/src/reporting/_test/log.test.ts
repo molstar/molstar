@@ -57,6 +57,18 @@ describe('the log (plugin › Reporting › Log)', () => {
     expect(l.entries.value.map((e) => e.count)).toEqual([3, undefined, undefined]);
   });
 
+  it('two issues of one code and source with different text are two entries, both in `issues`', () => {
+    const l = log();
+    l.report({ code: 'struct.test.a', severity: 'warning', message: 'Skipped residue 12', source: '1cbs' });
+    l.report({ code: 'struct.test.a', severity: 'warning', message: 'Skipped residue 40', source: '1cbs' });
+    l.report({ code: 'struct.test.a', severity: 'warning', message: 'Skipped residue 40', source: '1cbs' });
+    expect(l.entries.value.map((e) => [e.text, e.count])).toEqual([
+      ['Skipped residue 12', undefined],
+      ['Skipped residue 40', 2],
+    ]);
+    expect(l.issues.value.map((i) => i.message)).toEqual(['Skipped residue 12', 'Skipped residue 40']);
+  });
+
   it('`mergeRepeats: off` keeps every entry; debug entries only with `debug`', () => {
     const l = log({ mergeRepeats: 'off' });
     for (let i = 0; i < 2; i++) l.write({ text: 'x', code: 'struct.test.x', context: { run: 1 } });

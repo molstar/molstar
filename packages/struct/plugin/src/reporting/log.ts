@@ -7,7 +7,7 @@
 // One log, issues as its entries (plugin › Reporting › Log). `plugin.models.log` is `@molstar/ui`'s `LogModel`, what
 // the default UI and a custom one bind; an entry carries the fields reporting adds (`code`, `context`, `action`,
 // `count`: ui's entry has them). A repeated entry (the same code, source and run or open) is one entry with its
-// `count` (`config.reporting.log.mergeRepeats`, the model's `repeat`).
+// `count` (`config.reporting.log.mergeRepeats`, the model's `repeat`); the same text too, so two issues stay two.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { type LogEntry, type LogInput, type LogKind, LogModel } from '@molstar/ui/log/log-model';
@@ -149,6 +149,7 @@ export class StructLog {
     if (this.#options.mergeRepeats === 'off' || input.code === undefined) return undefined;
     const c = input.context;
     if (c?.run === undefined && c?.open === undefined) return undefined;
-    return `${input.code}|${input.source ?? ''}|${c.run ?? ''}|${c.open ?? ''}|${input.kind ?? 'info'}`;
+    // the text too: two issues of one code and source (two residues skipped) are two entries, not a count
+    return `${input.code}|${input.source ?? ''}|${c.run ?? ''}|${c.open ?? ''}|${input.kind ?? 'info'}|${input.text}`;
   }
 }

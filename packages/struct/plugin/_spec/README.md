@@ -813,8 +813,8 @@ flow, and a specific code `struct.<area>.<what>` for what exactly happened, cata
 - **One log**: `plugin.models.log` is `@molstar/ui`'s `LogModel` (bounded, `config.reporting.log.max`); an entry carries
   `code`, `context` `{ command, run, open }`, `action` and `count` (ui's `LogEntry`; `StructLog.entries` is the model's,
   typed). Debug entries only with `config.reporting.log.debug`.
-- **A repeated entry is one entry** (`config.reporting.log.mergeRepeats`, `per-run`): the same code, source, kind and
-  run or open raises the first one's `count` (EC-333, the model's `repeat`); a run that ended starts anew.
+- **A repeated entry is one entry** (`config.reporting.log.mergeRepeats`, `per-run`): the same code, source, kind, text
+  and run or open raises the first one's `count` (EC-333, the model's `repeat`); a run that ended starts anew.
 - **An issue is an entry of an open** (`report`): creation is open 0, `beginOpen` starts the next; `plugin.issues` lists
   the current open's issues, cleared by the next open. A feature's `report` inside a run carries the run.
 - A failed run logs its message at error with its code, command and run, and Retry as its `action` (its command and
