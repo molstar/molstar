@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/** @jsxImportSource @molstar/ui/dom */
 
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
@@ -12,10 +13,12 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '@molstar/struct-viewer';
-import { flush } from '@molstar/ui/dom';
+import { flush, render } from '@molstar/ui/dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CommandLanguage, ConsoleTabId } from '../struct-plugin.js';
 import { CommandLanguageViews, loadConsole } from '../struct-viewer.js';
+import { ConsoleModel } from '../struct/console-model.js';
+import { ConsoleView } from '../struct/console-view.js';
 import { commandLanguageModels } from '../struct/plugin.js';
 
 // The Console on Struct* (_spec §11.2), drawn in jsdom over the default plugin and viewer with the extension's two
@@ -251,5 +254,36 @@ describe('the Console on Struct*', () => {
     await tick();
     expect(el.querySelectorAll('[data-console-entry]')).toHaveLength(1);
     expect(el.querySelector('[data-console-entry]')!.textContent).toContain('color blue');
+  });
+
+  it("past maxEntries the oldest go and the transcript says how many; a run's end copies no transcript", async () => {
+    const { model: made } = await open();
+    const model = new ConsoleModel({ ...made.options, maxEntries: 3 });
+    let sets = 0;
+    const sub = model.entries.subscribe(() => void sets++);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <ConsoleView model={model} />, host);
+    try {
+      sets = 0;
+      for (let i = 1; i <= 5; i++) await model.submit(`color red, chain A\n# ${i}`);
+      await tick();
+      // one set a submission (its entry pushed); its end set the entry's own result
+      expect(sets).toBe(5);
+      expect(model.entries.value).toHaveLength(3);
+      expect(model.entries.value.map((e) => e.input.split('# ')[1])).toEqual(['3', '4', '5']);
+      expect(model.entries.value.every((e) => e.state === 'done')).toBe(true);
+      expect(model.dropped.value).toBe(2);
+      expect(host.querySelector('[data-console-dropped]')?.textContent).toContain('2 earlier entries cleared');
+      expect(host.querySelectorAll('[data-console-entry][data-state="done"]')).toHaveLength(3);
+      model.clear();
+      flush();
+      expect(model.dropped.value).toBe(0);
+      expect(host.querySelector('[data-console-dropped]')).toBeNull();
+    } finally {
+      sub.unsubscribe();
+      dispose();
+      host.remove();
+    }
   });
 });

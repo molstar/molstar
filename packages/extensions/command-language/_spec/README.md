@@ -300,7 +300,11 @@ Struct\* packages (Biome). The Prism entries stay until Prism goes.
 - The bar: the dialect (a `Segmented` of two words, kept at 180 px), Import, Clear (greyed "Nothing to clear").
 - The transcript: each submission's status mark, dialect, command (wrapped when it failed), time, what it said (did,
   values in a well, warnings and errors with their hints), Edit for a typed line; empty: one muted line and the
-  dialect's examples (a press fills the field, nothing runs). Compact: the last entry only.
+  dialect's examples (a press fills the field, nothing runs). Compact: the last entry only. It keeps
+  `ConsoleDefaults.maxEntries` (500, a `ConsoleModelOptions` override); past it the oldest go and a muted first line
+  says how many ("… N earlier entries cleared", until Clear). A run's end sets its entry's own `result` state, so it
+  copies no transcript; a push copies at most the cap. Why: a long session's transcript stays bounded, its updates
+  cheap. (The plugin's config has no extension areas, so the default is the extension's.)
 - The composer (`ViewToolbar` with a field of two to eight lines, then it scrolls; the field is the same node as it
   grows, so the focus stays): the files given with it as chips until Enter; Run, greyed with its reason (empty, or the
   line does not read). The live line, one row: the keys while the field is empty, else "Enter will …" or the first

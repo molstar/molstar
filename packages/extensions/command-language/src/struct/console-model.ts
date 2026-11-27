@@ -30,6 +30,12 @@ import type { ScriptFile } from './stub.js';
 
 const HistoryMax = 200;
 
+/** The console's defaults (a host's `ConsoleModelOptions` override them). */
+export const ConsoleDefaults = {
+  /** 500 entries kept; past it the oldest go, and the transcript says how many went. */
+  maxEntries: 500,
+} as const;
+
 export type ConsoleLineKind = 'did' | 'value' | 'warning' | 'note' | 'error';
 
 export interface ConsoleLine {
@@ -39,17 +45,56 @@ export interface ConsoleLine {
   readonly hint?: string;
 }
 
-export interface ConsoleEntry {
-  readonly id: number;
-  readonly dialect: Dialect;
-  /** What ran: the text, or the script's name. */
-  readonly input: string;
+/** What a run came to: running, then done or failed with what it said. */
+export interface ConsoleEntryResult {
   readonly state: 'running' | 'done' | 'failed';
   readonly lines: readonly ConsoleLine[];
   /** How long it ran (ms), once done. */
   readonly ms?: number;
+}
+
+export interface ConsoleEntry extends ConsoleEntryResult {
+  readonly id: number;
+  readonly dialect: Dialect;
+  /** What ran: the text, or the script's name. */
+  readonly input: string;
   /** It ran a script file, not a typed line (not editable). */
   readonly file?: true;
+  /** Its result as it changes (`state`, `lines`, `ms` read it now): a run's end sets it, not the transcript. */
+  readonly result: ReadonlyState<ConsoleEntryResult>;
+}
+
+/** An entry: what ran, fixed; what it came to, its own state (so a run's end copies no transcript). */
+class Entry implements ConsoleEntry {
+  readonly #result: State<ConsoleEntryResult>;
+  readonly started: number;
+  constructor(
+    readonly id: number,
+    readonly dialect: Dialect,
+    readonly input: string,
+    file: boolean,
+    started: number,
+  ) {
+    if (file) (this as { file?: true }).file = true;
+    this.started = started;
+    this.#result = new State<ConsoleEntryResult>({ state: 'running', lines: [] });
+  }
+  get result(): ReadonlyState<ConsoleEntryResult> {
+    return this.#result;
+  }
+  get state() {
+    return this.#result.value.state;
+  }
+  get lines() {
+    return this.#result.value.lines;
+  }
+  get ms() {
+    return this.#result.value.ms;
+  }
+  finish(result: ConsoleEntryResult): this {
+    this.#result.set(result);
+    return this;
+  }
 }
 
 /** What Enter will do, read as the draft is typed (the composer's live line). */
@@ -110,11 +155,14 @@ export interface ConsoleModelOptions {
   readonly session: ScriptSession;
   /** The clock a run's time is read from (ms). */
   readonly now?: () => number;
+  /** The entries kept (`ConsoleDefaults.maxEntries`); past it the oldest go. */
+  readonly maxEntries?: number;
 }
 
 export class ConsoleModel {
   readonly #dialect = new State<Dialect>('pymol');
   readonly #entries = new State<readonly ConsoleEntry[]>([]);
+  readonly #dropped = new State(0);
   readonly #draft = new State('');
   readonly #files = new State<readonly ScriptFile[]>([]);
   readonly #default = new State<Dialect | undefined>(undefined);
@@ -136,6 +184,10 @@ export class ConsoleModel {
   }
   get entries(): ReadonlyState<readonly ConsoleEntry[]> {
     return this.#entries;
+  }
+  /** How many of the oldest entries went past `maxEntries` (since the last Clear). */
+  get dropped(): ReadonlyState<number> {
+    return this.#dropped;
   }
   get draft(): ReadonlyState<string> {
     return this.#draft;
@@ -196,6 +248,7 @@ export class ConsoleModel {
 
   clear(): void {
     this.#entries.set([]);
+    this.#dropped.set(0);
   }
 
   /** What names mean now: for the preview and completion (no run). */
@@ -283,13 +336,13 @@ export class ConsoleModel {
     files: readonly ScriptFile[],
     file = false,
   ): Promise<ConsoleEntry> {
-    const id = this.#push({ dialect, input, state: 'running', lines: [], ...(file ? { file: true as const } : {}) });
+    const entry = this.#push(dialect, input, file);
     // Everything that does not read, at once, before anything runs (the run would say only the first).
     const preview = this.preview(text, dialect, files);
     const errors = preview.diagnostics.filter((d) => d.severity === 'error');
     if (errors.length) {
       return this.#finish(
-        id,
+        entry,
         'failed',
         errors.map((d) => ({
           kind: 'error',
@@ -302,7 +355,7 @@ export class ConsoleModel {
     const commands = this.options.commands;
     if (lone?.kind === 'history') {
       const r = await commands.run(`history.${lone.action}`, {}, { origin: 'person' });
-      return this.#finish(id, r.ok ? 'done' : 'failed', [
+      return this.#finish(entry, r.ok ? 'done' : 'failed', [
         { kind: r.ok ? 'did' : 'error', text: r.ok ? r.message || `Did ${lone.action}.` : r.message },
       ]);
     }
@@ -316,36 +369,30 @@ export class ConsoleModel {
       | undefined;
     const lines: ConsoleLine[] = (value?.outputs ?? []).map((o) => ({ kind: o.kind, text: o.text }));
     if (!r.ok) {
-      return this.#finish(id, 'failed', [
+      return this.#finish(entry, 'failed', [
         ...lines,
         { kind: 'error', text: r.message, ...(r.hint ? { hint: r.hint } : {}) },
       ]);
     }
-    return this.#finish(id, 'done', lines.length ? lines : [{ kind: 'did', text: r.message || 'Done.' }]);
+    return this.#finish(entry, 'done', lines.length ? lines : [{ kind: 'did', text: r.message || 'Done.' }]);
   }
 
-  #push(e: Omit<ConsoleEntry, 'id'>): number {
-    const id = this.#next++;
-    this.#entries.set([...this.#entries.value, { ...e, id }]);
-    this.#started.set(id, this.#now());
-    return id;
+  /** A new entry, running, at the end; past `maxEntries` the oldest go (the copy is at most that long). */
+  #push(dialect: Dialect, input: string, file: boolean): Entry {
+    const entry = new Entry(this.#next++, dialect, input, file, this.#now());
+    const list = this.#entries.value;
+    const max = Math.max(1, this.options.maxEntries ?? ConsoleDefaults.maxEntries);
+    const over = list.length + 1 - max;
+    if (over > 0) {
+      this.#entries.set([...list.slice(over), entry]);
+      this.#dropped.set(this.#dropped.value + over);
+    } else this.#entries.set([...list, entry]);
+    return entry;
   }
 
-  readonly #started = new Map<number, number>();
-
-  #finish(id: number, state: ConsoleEntry['state'], lines: readonly ConsoleLine[]): ConsoleEntry {
-    let done: ConsoleEntry | undefined;
-    const started = this.#started.get(id);
-    this.#started.delete(id);
-    const ms = started === undefined ? undefined : Math.max(0, Math.round(this.#now() - started));
-    this.#entries.set(
-      this.#entries.value.map((e) => {
-        if (e.id !== id) return e;
-        done = { ...e, state, lines, ...(ms !== undefined ? { ms } : {}) };
-        return done;
-      }),
-    );
-    return done!;
+  /** Its result, set on the entry alone. */
+  #finish(entry: Entry, state: ConsoleEntry['state'], lines: readonly ConsoleLine[]): ConsoleEntry {
+    return entry.finish({ state, lines, ms: Math.max(0, Math.round(this.#now() - entry.started)) });
   }
 
   /** What Enter will do with a line (the chips' scripts first), or why it will not; nothing runs. */

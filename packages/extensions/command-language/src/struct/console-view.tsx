@@ -97,17 +97,22 @@ function LineView(props: { line: ConsoleLine }) {
 
 function EntryView(props: { entry: ConsoleEntry; model: ConsoleModel; onSize: () => void }) {
   const { entry, model } = props;
+  const state = derive(entry.result, (r) => r.state);
   const el = (
-    <div class={classes.entry} data-state={entry.state} data-console-entry="">
+    <div class={classes.entry} data-state={state} data-console-entry="">
       <div class={classes.head}>
-        <span class={classes.mark} role="img" aria-label={MarkNames[entry.state]} data-tip={MarkNames[entry.state]}>
-          <Icon name={Marks[entry.state]} />
-        </span>
+        <Show when={state}>
+          {(st) => (
+            <span class={classes.mark} role="img" aria-label={MarkNames[st]} data-tip={MarkNames[st]}>
+              <Icon name={Marks[st]} />
+            </span>
+          )}
+        </Show>
         <span class={classes.chip}>{DialectNames[entry.dialect]}</span>
         <span class={classes.code} data-tip={entry.input}>
           {entry.input}
         </span>
-        <span class={classes.time}>{timeOf(entry.ms)}</span>
+        <span class={classes.time}>{derive(entry.result, (r) => timeOf(r.ms))}</span>
         {entry.file ? null : (
           <Button
             variant="ghost"
@@ -118,13 +123,15 @@ function EntryView(props: { entry: ConsoleEntry; model: ConsoleModel; onSize: ()
           />
         )}
       </div>
-      {entry.lines.length ? (
-        <div class={classes.lines}>
-          {entry.lines.map((l) => (
-            <LineView line={l} />
-          ))}
-        </div>
-      ) : null}
+      <Show when={derive(entry.result, (r) => (r.lines.length ? r.lines : undefined))}>
+        {(lines) => (
+          <div class={classes.lines}>
+            {lines.map((l) => (
+              <LineView line={l} />
+            ))}
+          </div>
+        )}
+      </Show>
     </div>
   ) as HTMLElement;
   // Its size, from its first layout and as what it said comes in: the transcript follows.
@@ -227,6 +234,13 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
   const shownEntries = derive([model.entries, compact], (entries, c) => (c ? entries.slice(-1) : entries));
   const list = (
     <div class={classes.output} role="log" aria-live="off" aria-label="Console output" data-console-output="">
+      <Show when={derive([model.dropped, compact], (n, c) => (n && !c ? n : undefined))}>
+        {(n) => (
+          <div class={classes.dropped} data-console-dropped="">
+            … {n === 1 ? 'one earlier entry' : `${n} earlier entries`} cleared
+          </div>
+        )}
+      </Show>
       <For each={shownEntries} fallback={() => <EmptyView model={model} onPick={(t) => fill(t)} />}>
         {(e) => <EntryView entry={e} model={model} onSize={() => stick()} />}
       </For>

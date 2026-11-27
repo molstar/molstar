@@ -20,6 +20,7 @@ export const classes = {
   examplesTitle: 'mscl-console-examples-title',
   examples: 'mscl-console-examples',
   example: 'mscl-console-example',
+  dropped: 'mscl-console-dropped',
   entry: 'mscl-console-entry',
   head: 'mscl-console-head',
   mark: 'mscl-console-mark',
@@ -67,6 +68,7 @@ defineStyles(
 }
 .mscl-console-empty { display: grid; gap: var(--msui-space-1); }
 .mscl-console-examples-title { padding-inline: var(--msui-inner); color: var(--msui-text-muted); font-size: var(--msui-text-xs); }
+.mscl-console-dropped { padding-inline: var(--msui-inner); color: var(--msui-text-muted); font-size: var(--msui-text-xs); }
 .mscl-console-examples { display: flex; flex-direction: column; align-items: start; padding-inline: var(--msui-inner); }
 .mscl-console-example { font-family: var(--msui-font-mono); }
 .mscl-console-entry { display: grid; gap: var(--msui-space-1); padding-inline: var(--msui-inner); min-width: 0; }
