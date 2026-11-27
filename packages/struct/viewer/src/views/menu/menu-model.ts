@@ -8,7 +8,7 @@
 // alone), the plugin's menu model (the formats, the groups shown from `groupMin`, the prefixes, the commands' own
 // forms), where a command lives (Open in, ⌥↵). The view draws `@molstar/ui`'s `CommandMenu` over the stage from it.
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import type { CommandFormView } from '@molstar/ui/components/command-menu/types';
@@ -72,6 +72,20 @@ export class CommandMenuModel {
   /** Values every sentence opened from this menu starts with, where its params take them (a family's target). */
   #values: Readonly<Record<string, unknown>> | undefined;
   readonly #activeSub: { unsubscribe(): void };
+
+  /**
+   * A preset's preview drawn on the canvas now (`models.lookMenu.preview`, not skipped): the menu steps aside meanwhile
+   * (viewer › Command menu), so the structure under it shows.
+   */
+  get previewing(): ReadonlyState<boolean> {
+    this.#previewing ??= derive(
+      (this.plugin.models as { lookMenu?: StructPlugin['models']['lookMenu'] }).lookMenu?.preview ??
+        new State(undefined),
+      (p) => !!p && !p.skipped,
+    );
+    return this.#previewing;
+  }
+  #previewing: ReadonlyState<boolean> | undefined;
 
   constructor(
     readonly plugin: StructPlugin,

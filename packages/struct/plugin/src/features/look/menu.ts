@@ -156,16 +156,26 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
             count: (a: { target?: TargetInput }) => {
               let n = 0;
               let any = false;
+              let coarse = false;
+              let large: number | undefined;
               for (const s of structures(a.target)) {
                 const data = ctx.models.scene.structureData(s);
-                if (!data || data.elementCount > ctx.config.preview.maxAtoms) continue;
+                if (!data) continue;
+                if (data.elementCount > ctx.config.preview.maxAtoms) {
+                  large ??= data.elementCount;
+                  continue;
+                }
                 const slow = preview.slow(info.id, s);
                 if (slow) return slow;
+                coarse ||= preview.coarse(info.id, s);
                 const { result } = presets.resolve(s, info.id);
                 if (result) n += shownComponents(ctx, data, result.nodes).length;
                 any = true;
               }
-              return any ? `${n} component${n === 1 ? '' : 's'}` : undefined;
+              // past the size bound: said, never built per hover
+              if (!any && large !== undefined)
+                return `No preview: ${large.toLocaleString('en-US')} atoms, over the ${ctx.config.preview.maxAtoms.toLocaleString('en-US')} bound`;
+              return any ? `${n} component${n === 1 ? '' : 's'}${coarse ? ' · coarse preview' : ''}` : undefined;
             },
           }
         : {}),

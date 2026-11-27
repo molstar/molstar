@@ -75,6 +75,15 @@ export const ViewerCss = `@layer msui.components {
     max-width: 16rem;
     pointer-events: none;
   }
+  [${ViewerRoot}] [data-struct-menu-layer] {
+    display: contents;
+  }
+  [${ViewerRoot}] [data-struct-menu-layer] > * {
+    transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  }
+  [${ViewerRoot}] [data-struct-menu-layer][data-previewing] > * {
+    opacity: 0.3;
+  }
   [${ViewerRoot}] [data-struct-legend],
   [${ViewerRoot}] [data-struct-preview-chip] {
     padding: var(--msui-space-2);

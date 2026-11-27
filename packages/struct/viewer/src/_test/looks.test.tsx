@@ -13,7 +13,7 @@ import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canv
 import { flush, render } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { StructViewer } from '../index.js';
+import { type StructViewer, ViewerCss } from '../index.js';
 import { DefaultMenuForms } from '../views/menu/forms.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -551,6 +551,32 @@ describe('Preset and Styles act on the menu’s target', () => {
     expect(menuValues(plugin.commands)).toBeUndefined();
     expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({});
     expect('scope' in plugin.models.lookMenu).toBe(false);
+  });
+
+  it('while a preset’s preview is drawn the menu steps aside (dimmed), the structure under it shows; back after', async () => {
+    await loadCommandMenu();
+    viewer.menu.open({ group: 'preset' });
+    await microtasks();
+    flush();
+    const layer = () => el.querySelector<HTMLElement>('[data-struct-menu-layer]')!;
+    expect(layer()).toBeTruthy();
+    expect(layer().hasAttribute('data-previewing')).toBe(false);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      plugin.commands.children('preset');
+      plugin.commands.browse('structure.apply-preset.polymer-cartoon');
+      await vi.advanceTimersByTimeAsync(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    flush();
+    expect(layer().hasAttribute('data-previewing')).toBe(true);
+    expect(ViewerCss).toContain('[data-struct-menu-layer][data-previewing] > *');
+    plugin.commands.browse(undefined);
+    flush();
+    expect(layer().hasAttribute('data-previewing')).toBe(false);
+    viewer.menu.close();
+    flush();
   });
 
   it("a resting preset row's chip says what is previewed; gone when the highlight moves", async () => {

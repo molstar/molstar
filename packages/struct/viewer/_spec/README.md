@@ -536,11 +536,13 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 - **Preset and Styles**: the command menu at the `preset` and `styles` groups (Scene's toolbar, Command menu). Preset's
   rows are the plugin's (`structure.apply-preset.<id>`): the presets' groups as captions, each row's painted thumbnail
   and description in ui's row, the mode as the group's toggle in the menu's head; a pure row's rest previews it on the
-  canvas, and the stage's corner says "Preview: <title>" while it shows. Styles: Color by, Color, the palette, a style
-  layer, Wiggle (v5's Dynamics, Uncertainty, Clear), the quick styles' rows (Default, Illustrative, Stylized). Save look
-  as preset is `preset.save-current`'s sentence. A style layer (`representation.add-layer`) lists the layers the current
-  structures already have under its sentence, as ui's layer list (`views/looks/layer-list.ts`, `StructLayerList`: the
-  Selection panel's model too; edited in place, dragged, removed, cleared through the four layer commands).
+  canvas, and the stage's corner says "Preview: <title>" while it shows; while it is drawn the menu steps aside (dimmed
+  to 0.3, `CommandMenuModel.previewing`, `ViewerCss`) so the structure under it shows. Preset opens on the presets,
+  Styles on the quick styles' rows (Default, Illustrative, Stylized), then Color by, Color, the palette, a style layer,
+  Wiggle (v5's Dynamics, Uncertainty, Clear). Save look as preset is `preset.save-current`'s sentence. A style layer
+  (`representation.add-layer`) lists the layers the current structures already have under its sentence, as ui's layer
+  list (`views/looks/layer-list.ts`, `StructLayerList`: the Selection panel's model too; edited in place, dragged,
+  removed, cleared through the four layer commands).
 - **The theme picker** (Color by's own form): `ThemeTilesModel` lists every theme of the engine (`look.load-themes`
   first: v5's list) that applies to the first current structure, a ui `Swatches` row per category, "Applies to some (n)"
   last; each tile painted from `themes.preview` (16 colors of its strip as a gradient; a placeholder until painted, or
