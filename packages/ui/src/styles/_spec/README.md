@@ -346,6 +346,13 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **No heading over one row**: a section or a form that shows one row (`shownRows`) draws no heading over it; the row's
   own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
   says it twice and costs a line. `SettingsView` and the forms apply it.
+- **Parts stacked in a view** (a tree over its inspector) are a `ViewDivider` apart: the footer's hairline across the
+  view's width, the part under it a step below it (its header on the inset). Why: the author, "maybe add border between
+  the scene tree and inspect? and adjust padding accordingly?"; one pattern for every view that stacks parts. A
+  resizable split stays the shell's (its layout's splitters), not a view's.
+- **SNFG symbols** (`SnfgGlyph`, `components/icon/snfg.ts`): a saccharide's symbol as an inline SVG from a shape and
+  colors (a divided shape in two, SNFG's halves), outlined in `currentColor`, sized as an icon (§4.1); the mapping from
+  a residue to its symbol is the host's (no model in ui), so a tree row, a sequence band and a hover label share it.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on

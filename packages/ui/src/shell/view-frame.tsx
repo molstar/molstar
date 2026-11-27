@@ -303,6 +303,14 @@ export function ViewEmpty(props: { children: Child; action?: Child }) {
   );
 }
 
+/**
+ * A hairline between two parts of a view stacked in it (a tree over its inspector, styles §8.4): the footer's line,
+ * across the view's width; the part under it starts its content a step below (its header on the view's inset).
+ */
+export function ViewDivider() {
+  return <div class={classes.divider} role="separator" aria-orientation="horizontal" />;
+}
+
 /** An error in the content (not a toast): a line at the inset, in the danger color, with what to do. */
 export function ViewError(props: { children: Child; action?: Child }) {
   return (
