@@ -33,6 +33,15 @@ export interface ExportPorts {
   copyText?(text: string): Promise<void>;
 }
 
+/** The request's options a view may leave out, each cleared when it does (`ExportModel.edit` merges). */
+const cleared: Pick<ImageRequest, 'crop' | 'transparent' | 'overlays' | 'quality' | 'illumination'> = {
+  crop: undefined,
+  transparent: undefined,
+  overlays: undefined,
+  quality: undefined,
+  illumination: undefined,
+};
+
 export type Resolution = 'viewport' | 'hd' | 'full-hd' | 'uhd' | '8k' | 'custom' | 'print';
 export const Resolutions: readonly (readonly [Resolution, string])[] = [
   ['viewport', 'Viewport'],
@@ -324,8 +333,11 @@ export class ExportImageModel {
     // the view's edits are the plugin's export model's (plugin › Canvas › Export): its plan follows the request, the
     // look and the view's size, its preview's state is this view's
     this.#exp = exp;
-    exp.edit({ ...this.request.value, output: this.mode.value });
-    this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit({ ...r, output: this.mode.value }))));
+    // the request is whole and `edit` merges: an option the request leaves out (a crop reset, Transparent off) is
+    // cleared, never the last view's left in the plugin's request
+    const whole = (r: ImageRequest) => ({ ...cleared, ...r, output: this.mode.value });
+    exp.edit(whole(this.request.value));
+    this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit(whole(r)))));
     this.plan = derive(exp.plan, (p) => {
       const q = p ?? exp.resolve(this.request.value);
       return 'refused' in q ? { refused: q.refused } : q;

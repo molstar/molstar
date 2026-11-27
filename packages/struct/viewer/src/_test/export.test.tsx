@@ -125,6 +125,18 @@ describe('the image’s options (viewer › Export › Image)', () => {
     expect(await m.check()).toBe('No view is attached');
   });
 
+  it('a crop reset and Transparent off reach the plugin’s request (its edit merges; the view’s request is whole)', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.setCrop({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
+    m.form.set('transparent', true);
+    expect(plugin.models.export.request.value).toMatchObject({ crop: { x: 0.25 }, transparent: true });
+    m.resetCrop();
+    m.form.set('transparent', false);
+    expect(plugin.models.export.request.value.crop).toBeUndefined();
+    expect(plugin.models.export.request.value.transparent).toBeUndefined();
+    m.dispose();
+  });
+
   it('a crop stays inside the frame; mm and inches convert both ways', () => {
     expect(clampCrop({ x: 0.9, y: -1, width: 0.5, height: 2 })).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 });
     expect(convertPrint({ width: 1, height: 2, unit: 'in', dpi: 300 }, 'mm')).toEqual({
