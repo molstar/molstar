@@ -47,6 +47,8 @@ export class MoveSectionModel {
   readonly #off: (() => void)[] = [];
   #disposed = false;
   #gesture: string | undefined;
+  /** An axis typed while the turn is 0 (an identity reads back as the default axis): kept for that model until it turns. */
+  #typed: { ref: Ref; axis: Vec3 } | undefined;
 
   /** The models that can be moved (`move.list`). */
   readonly models = new State<readonly MoveInfo[]>([]);
@@ -83,6 +85,7 @@ export class MoveSectionModel {
       onChange: (next, changed) => {
         const ref = this.shown.value?.ref;
         if (!ref) return;
+        if (changed === 'axis') this.#typed = { ref, axis: Vec3.clone(next.axis) };
         const args =
           changed === 'position'
             ? { ref, position: Array.from(next.position) }
@@ -118,9 +121,11 @@ export class MoveSectionModel {
     const m = this.shown.value;
     if (!m || this.#gesture) return;
     const { position, rotation } = m.pose;
+    const typed = this.#typed?.ref === m.ref && rotation.angle === 0 ? this.#typed.axis : undefined;
+    if (!typed) this.#typed = undefined;
     this.pose.load({
       position: Vec3.create(position[0], position[1], position[2]),
-      axis: Vec3.create(rotation.axis[0], rotation.axis[1], rotation.axis[2]),
+      axis: typed ?? Vec3.create(rotation.axis[0], rotation.axis[1], rotation.axis[2]),
       angle: rotation.angle,
     });
   }
