@@ -67,11 +67,15 @@ function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormG
 function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: BehaviorRow; say(t: string): void }) {
   const { model, row } = props;
   const shown = model.behaviorShown(props.group, row);
-  const params = new State<ParamsFormModel | undefined | 'none'>(undefined);
+  const params = new State<ParamsFormModel | 'none' | { readonly failed: string } | undefined>(undefined);
   const unfolded = new State(false);
+  const read = () => {
+    params.set(undefined);
+    void model.paramsOf(row.id).then((f) => params.set(f ?? 'none'));
+  };
   const unfold = () => {
     unfolded.set(!unfolded.value);
-    if (params.value === undefined) void model.paramsOf(row.id).then((f) => params.set(f ?? 'none'));
+    if (params.value === undefined || (typeof params.value === 'object' && 'failed' in params.value)) read();
   };
   return (
     <FormGroupSection
@@ -109,6 +113,13 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
                 <p class="msui-muted msui-block" data-settings-note="">
                   No options.
                 </p>
+              ) : 'failed' in form ? (
+                <div class="msui-block" data-settings-behavior-params-failed="">
+                  <span class="msui-muted">{`Its options could not be read: ${form.failed}`}</span>
+                  <Button size="xs" onClick={read}>
+                    Try again
+                  </Button>
+                </div>
               ) : (
                 <ParamsForm form={form} />
               )

@@ -111,7 +111,7 @@ export class SettingsViewModel {
   /** Forget everything asks once, inline: true while it asks. */
   readonly confirming = new State(false);
   readonly #rows = new Map<string, BehaviorRow>();
-  readonly #params = new Map<string, Promise<ParamsFormModel | undefined>>();
+  readonly #params = new Map<string, Promise<ParamsFormModel | undefined | { readonly failed: string }>>();
   readonly #subs: { unsubscribe(): void }[] = [];
 
   constructor(
@@ -232,11 +232,16 @@ export class SettingsViewModel {
    * A behavior's params' form, asked at its first unfold (`behavior.params`: read from the engine then); an edit is one
    * `behavior.update` with the changed param. None when it has no params.
    */
-  paramsOf(id: string): Promise<ParamsFormModel | undefined> {
+  paramsOf(id: string): Promise<ParamsFormModel | undefined | { readonly failed: string }> {
     let p = this.#params.get(id);
     if (!p) {
       p = this.#run('behavior.params', { id }).then((r) => {
-        const params = r.ok ? (r.value as PD.Params) : undefined;
+        // a failed read is not kept: the next unfold (Try again) asks again
+        if (!r.ok) {
+          this.#params.delete(id);
+          return { failed: r.message };
+        }
+        const params = r.value as PD.Params | undefined;
         if (!params || !Object.keys(params).length) return undefined;
         const info = this.#row(id).info;
         const values = { ...PD.getDefaultValues(params), ...(info.value.params as object) };

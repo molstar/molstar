@@ -6,7 +6,7 @@
 
 import { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DefaultStructViewerSpec } from '../spec.js';
 import { DeviceSettingsGroups, SettingsViewModel } from '../views/settings/settings-model.js';
 import { defaultPlugin } from './fixture.js';
@@ -190,6 +190,28 @@ describe('Behaviors as they come and go', () => {
     expect(camera.rows.value.map((r) => r.id)).toContain('test.behavior.late');
     await plugin.commands.run('behavior.unregister', { id: 'test.behavior.late' });
     expect(camera.rows.value).toHaveLength(before);
+  });
+
+  it('options that could not be read say why, and are asked again', async () => {
+    let fail = true;
+    await plugin.commands.run('behavior.register', {
+      behavior: { ...bad('test.behavior.params', 'test'), params: undefined },
+    });
+    const run = plugin.commands.run.bind(plugin.commands);
+    const spy = vi
+      .spyOn(plugin.commands, 'run')
+      .mockImplementation(((id: string, args: object, o?: object) =>
+        id === 'behavior.params' && fail
+          ? Promise.resolve({ ok: false, code: 'failed', message: 'unreadable' })
+          : run(id as never, args as never, o as never)) as never);
+    try {
+      expect(await m.paramsOf('test.behavior.params')).toEqual({ failed: 'unreadable' });
+      fail = false;
+      expect(await m.paramsOf('test.behavior.params')).not.toEqual({ failed: 'unreadable' });
+    } finally {
+      spy.mockRestore();
+      await plugin.commands.run('behavior.unregister', { id: 'test.behavior.params' });
+    }
   });
 });
 
