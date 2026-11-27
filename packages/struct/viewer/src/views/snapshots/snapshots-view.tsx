@@ -6,14 +6,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Snapshots tab (viewer › Snapshots): its toolbar (Add with what it includes, Play, the list's view), "Removed … · Restore", the numbered rows in their compact or expanded view (click or Enter applies;
+// The Snapshots tab (viewer › Snapshots): its toolbar (Add with what it includes, Play, the Story card, the list's
+// view, More: Save, Open, Share), the share link once made, "Removed … · Restore", the numbered rows in their compact or expanded view (click or Enter applies;
 // Retake and "…" on hover; drag or Alt+↑/↓ reorders), and the current step's editor under them (name, key, show for,
 // the description with its preview, whose links run nothing). A chunk of its own (`snapshots-tab.ts`).
 
 import { derive, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Markdown, type MarkdownHost } from '@molstar/ui/components/markdown/markdown';
@@ -28,6 +29,8 @@ import { PinnedHeader, ViewDivider, ViewEmpty, ViewRow, ViewStack, ViewToolbar }
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
 import { createMarkdownHost } from '../../markdown.js';
 import type { StructViewContext } from '../../spec.js';
+import { browserPorts } from '../export/browser-ports.js';
+import { readFiles } from '../home/home-model.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
 
 /** The editor's height under the list (the list fills the rest). */
@@ -173,9 +176,41 @@ function IncludePopover(props: { model: SnapshotsPanelModel; anchor: HTMLElement
   );
 }
 
+/** More: Save the session (archive or state), Open a session, Share a link (the state server). */
+function moreMenu(model: SnapshotsPanelModel, pick: () => void): ContextMenuItem[] {
+  const share = model.shareReason();
+  return [
+    { id: 'save', label: 'Save session', icon: 'save', run: () => void model.save('archive') },
+    { id: 'save-state', label: 'Save state', icon: 'download', run: () => void model.save('tree') },
+    { id: 'open', label: 'Open session…', icon: 'folder-open', run: pick },
+    {
+      id: 'share',
+      label: 'Share a link',
+      icon: 'share-2',
+      separated: true,
+      ...(share ? { disabled: share } : {}),
+      run: () => void model.shareLink(),
+    },
+  ];
+}
+
 function Toolbar(props: { model: SnapshotsPanelModel }) {
   const { model } = props;
   const anchor = new State<HTMLElement | undefined>(undefined);
+  const file = (
+    <input
+      type="file"
+      hidden
+      accept={model.accept}
+      aria-label="Open a session"
+      onChange={async (e: Event) => {
+        const input = e.currentTarget as HTMLInputElement;
+        const [read] = await readFiles([...(input.files ?? [])]);
+        input.value = '';
+        if (read) void model.open(read);
+      }}
+    />
+  ) as HTMLInputElement;
   const view = new State<ListView>(model.listView.value);
   watch([model.listView], () => view.set(model.listView.value));
   return (
@@ -236,6 +271,24 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
             { value: 'expanded', label: 'Expanded: the pictures', icon: 'layout-list' },
           ]}
         />
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<Icon name="ellipsis" />}
+          title={derive(model.busy, (b) => b ?? 'Save, open, share')}
+          aria-label="Save, open, share"
+          aria-haspopup="menu"
+          disabled={derive(model.busy, (b) => b !== undefined)}
+          onClick={(e: MouseEvent) => {
+            const at = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            openContextMenu(
+              rootOf(e.currentTarget as HTMLElement),
+              { x: at.left, y: at.bottom },
+              moreMenu(model, () => file.click()),
+            );
+          }}
+        />
+        {file}
       </ViewToolbar>
       <Show when={anchor}>
         {(a) => <IncludePopover model={model} anchor={a} onClose={() => anchor.set(undefined)} />}
@@ -264,6 +317,46 @@ function RestoreRow(props: { model: SnapshotsPanelModel }) {
               >
                 Restore
               </Button>
+            }
+          />
+        </div>
+      )}
+    </Show>
+  );
+}
+
+/** The share link made (the state server's state, opened by the page's `?snapshot-url=`): Copy, Close. */
+function ShareRow(props: { model: SnapshotsPanelModel; copy?: (text: string) => Promise<void> }) {
+  const { model } = props;
+  return (
+    <Show when={model.share}>
+      {(link) => (
+        <div class="msui-list" data-snapshots-share="">
+          <ViewRow
+            icon="link"
+            label="Share link"
+            description={link}
+            trailing={
+              <>
+                {props.copy ? (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    rowState
+                    title="Copy the link"
+                    icon={<Icon name="copy" />}
+                    onClick={() => void props.copy!(link).catch(() => undefined)}
+                  />
+                ) : null}
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  rowState
+                  title="Close"
+                  icon={<Icon name="x" />}
+                  onClick={() => model.closeShare()}
+                />
+              </>
             }
           />
         </div>
@@ -375,10 +468,14 @@ interface PersonRun {
 
 /** The Snapshots tab (a `rail-tab` part's view, `fill`: the list fills, the editor keeps its height). */
 export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
+  const ports = browserPorts();
   const model = new SnapshotsPanelModel({
     plugin: ctx.plugin,
     run: (id, args = {}) => (ctx.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person' }),
     ...(ctx.viewer.spec.restoreMs !== undefined ? { restoreMs: ctx.viewer.spec.restoreMs } : {}),
+    save: (file) => ports.save(file as never),
+    ...(ports.copyText ? { copyText: ports.copyText } : {}),
+    page: () => (typeof location !== 'undefined' ? location.href : undefined),
   });
   onCleanup(() => model.dispose());
   // the preview draws links and runs none (viewer › Markdown, `inert`)
@@ -387,6 +484,7 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
     <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;" data-snapshots-panel="">
       <Toolbar model={model} />
       <RestoreRow model={model} />
+      <ShareRow model={model} {...(ports.copyText ? { copy: ports.copyText } : {})} />
       <Show
         when={derive(model.count, (n) => n > 0)}
         fallback={() => (

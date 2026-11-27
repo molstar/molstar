@@ -639,6 +639,12 @@ edits are saved, never undone (plugin › Session › Snapshots).
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
+- **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
+  its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
+  `.molsx`, `.molsj`: `session.open { file }`), each with its story; Share a link: `session.upload` (greyed with its
+  `when`: no state server, not https, nothing loaded), then the page with `?snapshot-url=` (the app opens it first),
+  copied where the page has a clipboard and shown under the toolbar (Copy, Close). While one runs, More is greyed with
+  what runs.
 - **Editor** (the current step's, under the list at a fixed height, its header the step and "n of N"): Name
   (`snapshot.rename`), Key (`snapshot.set-key`: the `#key` and `apply-snapshot=` links to it renamed in every
   description in the same edit), Show for in seconds (`snapshot.set-duration`; the list's delay is `null`), Description
@@ -914,7 +920,8 @@ had passed.
 
 `apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `DefaultStructPluginSpec()`; `appPorts`:
 `domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec, embedded by `?embedded=1`
-only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?pdb=` ids),
+only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?snapshot-url=`,
+a saved state opened first with `session.open { url }`: the Snapshots tab's share link, v5's; then `?pdb=` ids),
 `index.ts` the page (`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest:
 `build/struct-viewer.js`, one ES module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page
 imports it and calls `composeApp(element, search)`; its smoke page `smoke/browser/struct/`,

@@ -7,7 +7,7 @@
 // The Snapshots tab's model, with no DOM (viewer › Snapshots): the rows over `plugin.models.snapshots`, the list's view
 // and what Add includes (both kept per viewer in the `layout` store, never in a session or a snapshot), the current
 // step's editor (a key checked as it is typed, EC-181), the last removal's Restore for `viewerSpec.restoreMs`, the
-// rows' menu. Every action runs its command as the person's.
+// rows' menu, and the session's Save, Open and share link. Every action runs its command as the person's.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -53,12 +53,17 @@ export interface Removed {
   readonly title: string;
 }
 
-/** What the page gives the model: its runs, the timers. */
+/** What the page gives the model: its runs, files and clipboard, the page's address, the timers. */
 export interface SnapshotsHost {
   readonly plugin: StructPlugin;
   run(id: string, args?: object): Promise<StructResult>;
   /** How long Restore stays after a removal (ms; `viewerSpec.restoreMs`, 8,000). */
   readonly restoreMs?: number;
+  /** A file the plugin made, to the person (the page's download). */
+  save?(file: { readonly name: string; readonly bytes: Uint8Array }): void | Promise<void>;
+  copyText?(text: string): Promise<void>;
+  /** The page's address: a share link opens it with the state (`?snapshot-url=`). */
+  readonly page?: () => string | undefined;
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
 }
 
@@ -77,15 +82,29 @@ export function firstLine(markdown: string): string {
     .trim();
 }
 
+/**
+ * The page's address with a state to open (v5's remote state's link): its query replaced by `snapshot-url`, which the
+ * app reads first (viewer › The app).
+ */
+export function shareLink(page: string, stateUrl: string): string {
+  const base = page.replace(/[?#].*$/, '');
+  return `${base}?snapshot-url=${encodeURIComponent(stateUrl)}`;
+}
+
 /** The `layout` store's part of the tab: the list's view and what Add includes. */
 interface Kept {
   readonly view?: ListView;
   readonly include?: readonly SessionLevel[];
 }
 
+/** The session files Open takes (v5's and v6's, archive and tree). */
+const Accept = '.molx,.molj,.molsx,.molsj';
+
 export class SnapshotsPanelModel {
   readonly #host: SnapshotsHost;
   readonly #removed = new State<Removed | undefined>(undefined);
+  readonly #share = new State<string | undefined>(undefined);
+  readonly #busy = new State<string | undefined>(undefined);
   #timer: unknown;
   readonly #timers: NonNullable<SnapshotsHost['timers']>;
 
@@ -102,6 +121,12 @@ export class SnapshotsPanelModel {
   readonly editor: ReadonlyState<EditorValues | undefined>;
   /** "Removed … · Restore" while it can be restored (`viewerSpec.restoreMs`). */
   readonly removed: ReadonlyState<Removed | undefined> = this.#removed.asReadonly;
+  /** The last share link made (until closed). */
+  readonly share: ReadonlyState<string | undefined> = this.#share.asReadonly;
+  /** What runs now (a save, an open, an upload): its words. */
+  readonly busy: ReadonlyState<string | undefined> = this.#busy.asReadonly;
+  /** The files Open takes. */
+  readonly accept = Accept;
 
   constructor(host: SnapshotsHost) {
     this.#host = host;
@@ -297,6 +322,62 @@ export class SnapshotsPanelModel {
       key,
       ms: ms === this.#host.plugin.config.snapshot.playDelayMs ? null : ms,
     });
+  }
+
+  // --- The session: Save, Open, share ---
+
+  async #busyWith<T>(what: string, fn: () => Promise<T>): Promise<T> {
+    this.#busy.set(what);
+    try {
+      return await fn();
+    } finally {
+      this.#busy.set(undefined);
+    }
+  }
+
+  /**
+   * The session with its snapshots: an archive with its data (`archive`, v5's Session) or the tree (`tree`, v5's
+   * State), to the page's download.
+   */
+  save(form: 'archive' | 'tree') {
+    return this.#busyWith('Saving…', async () => {
+      const r = await this.#run('session.save', { form });
+      if (r.ok) await this.#host.save?.(r.value as { name: string; bytes: Uint8Array });
+      return r;
+    });
+  }
+
+  /** A session file, its snapshots with it (`session.open`: one undo step). */
+  open(file: { readonly name: string; readonly bytes: Uint8Array }) {
+    return this.#busyWith('Opening…', () => this.#run('session.open', { file }));
+  }
+
+  /** Why Share cannot run now (no state server, not https, nothing loaded), or none. */
+  shareReason(): string | undefined {
+    const d = this.#host.plugin.commands.describe('session.upload');
+    if (!d) return 'This viewer has no state server';
+    return d.available ? undefined : d.reason;
+  }
+
+  /**
+   * The state uploaded to the state server (`session.upload`, v5's remote states' Upload: a name and a description),
+   * then its link: the page with `?snapshot-url=` (v5's "open in a new tab"), copied where the page has a clipboard.
+   */
+  shareLink(options: { name?: string; description?: string } = {}) {
+    return this.#busyWith('Uploading…', async () => {
+      const r = await this.#run('session.upload', options);
+      if (!r.ok) return r;
+      const url = (r.value as { url: string }).url;
+      const page = this.#host.page?.();
+      const link = page ? shareLink(page, url) : url;
+      this.#share.set(link);
+      await this.#host.copyText?.(link).catch(() => undefined);
+      return r;
+    });
+  }
+
+  closeShare() {
+    this.#share.set(undefined);
   }
 
   dispose() {

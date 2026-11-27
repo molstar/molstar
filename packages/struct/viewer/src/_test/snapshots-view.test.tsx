@@ -159,4 +159,20 @@ describe('the Snapshots tab (viewer › Snapshots)', () => {
     expect(ran).toEqual([]);
     expect(plugin.models.snapshots.current.value).toBe('site');
   });
+
+  it('More: Save session, Save state, Open session…, Share a link (greyed with why without a state server)', () => {
+    button(panel(), 'Save, open, share')!.click();
+    flush();
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map((i) => i.textContent?.trim().split('No state')[0])).toEqual([
+      'Save session',
+      'Save state',
+      'Open session…',
+      'Share a link',
+    ]);
+    expect(items[3].getAttribute('aria-disabled')).toBe('true');
+    expect(panel().querySelector<HTMLInputElement>('input[type="file"]')?.accept).toBe('.molx,.molj,.molsx,.molsj');
+    key(menu, 'Escape');
+  });
 });
