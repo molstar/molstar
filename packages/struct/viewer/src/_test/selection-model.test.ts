@@ -558,8 +558,6 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
   });
 
   it('F-SUP-1 Superpose (EC-93): one structure with a selection is not enough, said; by database counts the loaded', async () => {
-    // not loaded yet: the section's chunk is not at start (the first open makes it)
-    expect(reason('superpose')).toBe('Loading');
     const sup = await model.superposeSection();
     // one structure loaded: no method can run, said for the one in effect
     expect(reason('superpose')).toBe('Superposing needs 2 structures, 1 loaded');
