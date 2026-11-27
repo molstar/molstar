@@ -12,6 +12,7 @@ export const classes = {
   'button': 'msui-markdown-button',
   'markdown': 'msui-markdown-markdown',
   'media': 'msui-markdown-media',
+  'muted': 'msui-markdown-muted',
   'table': 'msui-markdown-table',
 } as const;
 
@@ -106,6 +107,20 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
     max-width: 100%;
   }
 
+  & img[data-bounded] {
+    max-height: var(--md-image-max);
+    cursor: zoom-in;
+
+    &[aria-expanded="true"] {
+      cursor: zoom-out;
+      max-height: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--msui-focus);
+    }
+  }
+
   & a {
     color: var(--msui-accent);
     text-decoration: none;
@@ -118,6 +133,16 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
       border-radius: var(--msui-radius-sm);
       outline: 2px solid var(--msui-focus);
     }
+  }
+}
+
+.msui-markdown-muted {
+  color: var(--msui-text-muted);
+  cursor: default;
+
+  &:focus-visible {
+    border-radius: var(--msui-radius-sm);
+    outline: 2px solid var(--msui-focus);
   }
 }
 

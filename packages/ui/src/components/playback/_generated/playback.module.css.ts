@@ -41,6 +41,8 @@ export const classes = {
   'scrubber': 'msui-playback-scrubber',
   'speed': 'msui-playback-speed',
   'status': 'msui-playback-status',
+  'stepFooter': 'msui-playback-stepFooter',
+  'stepRow': 'msui-playback-stepRow',
   'title': 'msui-playback-title',
 } as const;
 
@@ -78,6 +80,20 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   min-height: 0;
   display: flex;
   overflow: clip;
+}
+
+.msui-playback-stepRow {
+  min-width: 0;
+  padding: 0 var(--msui-surface-pad) var(--msui-space-2);
+  align-items: center;
+  display: flex;
+}
+
+.msui-playback-stepFooter {
+  min-width: 0;
+  padding: var(--msui-space-1) var(--msui-surface-pad);
+  box-shadow: inset 0 1px var(--msui-line);
+  flex: none;
 }
 
 .msui-playback-bare {
