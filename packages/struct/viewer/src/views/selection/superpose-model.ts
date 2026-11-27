@@ -250,6 +250,13 @@ export class SuperposeSectionModel {
     // the superpositions are read by `superposition.list`: again after each step (an undo too)
     this.#off.push(plugin.on('history', () => void this.refresh()));
     // the structures' chains and ligands are read only while the section is open (a survey of each structure)
+    // a pick of a structure that left is gone with it (one back under the same ref, an undo, starts again)
+    const prune = () => {
+      const here = new Set(loaded.value);
+      const kept = [...this.#chosen.value].filter(([key]) => here.has(key.slice(key.indexOf('|') + 1)));
+      if (kept.length !== this.#chosen.value.size) this.#chosen.set(new Map(kept));
+    };
+    this.#off.push(loaded.listen(prune));
     const follow = () => this.#follow(loaded.value);
     this.#off.push(loaded.listen(follow), this.#watching.listen(follow));
   }

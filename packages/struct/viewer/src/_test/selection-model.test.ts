@@ -12,7 +12,8 @@ import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { SelectionPanelModel, SuperposeListed } from '../views/selection/selection-model.js';
+import { SelectionPanelModel } from '../views/selection/selection-model.js';
+import { SuperposeListed } from '../views/selection/superpose-model.js';
 import { defaultPlugin, fakeFont, load1cbs } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -556,12 +557,16 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await model.clipping.refresh();
   });
 
-  it('F-SUP-1 Superpose (EC-93): one structure with a selection is not enough, said; by database counts the loaded', () => {
+  it('F-SUP-1 Superpose (EC-93): one structure with a selection is not enough, said; by database counts the loaded', async () => {
+    // not loaded yet: the section's chunk is not at start (the first open makes it)
+    expect(reason('superpose')).toBe('Loading');
+    const sup = await model.superposeSection();
     // one structure loaded: no method can run, said for the one in effect
     expect(reason('superpose')).toBe('Superposing needs 2 structures, 1 loaded');
-    model.method.set('by-database');
+    sup.method.set('by-database');
+    flush();
     expect(reason('superpose')).toBe('Superposing needs 2 structures, 1 loaded');
-    model.method.set('by-chains');
+    sup.method.set('by-chains');
   });
 
   it('Focus and Keep this view', async () => {
@@ -620,9 +625,8 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
   });
 
   it('EC-93, EC-368: each structure’s row says its part and why; the reference first; most-atoms picks the larger', async () => {
-    expect(model.superposeRows.value).toEqual([
-      expect.objectContaining({ role: 'out', why: 'nothing selected in it' }),
-    ]);
+    const sup = await model.superposeSection();
+    expect(sup.rows.value).toEqual([expect.objectContaining({ role: 'out', why: 'nothing selected in it' })]);
     const cif = readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8');
     for (let i = 0; i < 5; i++)
       await plugin.api.data.loadData({ data: cif, format: 'mmcif', copy: true } as never, { origin: 'host' });
@@ -631,18 +635,18 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const [, second, third] = all;
     await plugin.api.selection.set({ target: { structures: [second], select: { address: 'A:1-5' } } });
     await plugin.api.selection.add({ target: { structures: [third], select: { address: 'A:1-20' } } });
-    const rows = model.superposeRows.value;
+    const rows = sup.rows.value;
     expect(rows.length).toBe(6);
     expect(rows[0]).toMatchObject({ ref: second, role: 'reference', why: '5 residues', label: '1CBS (2)' });
     expect(rows[1]).toMatchObject({ ref: third, role: 'moves', why: '20 residues' });
     expect(rows.filter((r) => r.role === 'out').every((r) => r.why === 'nothing selected in it')).toBe(true);
     expect(SuperposeListed).toBe(5);
     const big = new SelectionPanelModel({ plugin, run }, { superposeReference: 'most-atoms' });
-    expect(big.superposeRows.value[0].ref).toBe(third);
-    big.dispose();
-    model.reference.set(third);
-    expect(model.superposeStructures()).toEqual([third, second]);
-    model.reference.set(undefined);
+    expect((await big.superposeSection()).rows.value[0].ref).toBe(third);
+    await big.dispose();
+    sup.reference.set(third);
+    expect(sup.structures()).toEqual([third, second]);
+    sup.reference.set(undefined);
     await plugin.api.selection.clear();
     for (const ref of all.slice(1)) await plugin.api.structure.remove({ structure: ref });
   });

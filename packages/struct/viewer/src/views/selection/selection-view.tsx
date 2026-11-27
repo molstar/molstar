@@ -29,7 +29,7 @@ import type { StructViewContext } from '../../spec.js';
 import { ClippingBody } from './clipping-view.js';
 import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
-import { SuperposeBody } from './superpose-view.js';
+import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
 import {
   LayerColors,
   LayerKinds,
@@ -286,6 +286,16 @@ function LazyMove(props: { model: SelectionPanelModel }) {
   return <Show when={loaded}>{(l) => <l.Body model={l.model} />}</Show>;
 }
 
+/** Superpose's body, its model and view loaded the first time the section opens (their own chunk). */
+function LazySuperpose(props: { model: SelectionPanelModel }) {
+  type Loaded = { model: Awaited<ReturnType<SelectionPanelModel['superposeSection']>>; Body: typeof SuperposeBodyFn };
+  const loaded = new State<Loaded | undefined>(undefined);
+  void Promise.all([props.model.superposeSection(), import('./superpose-view.js')]).then(([model, { SuperposeBody }]) =>
+    loaded.set({ model, Body: SuperposeBody }),
+  );
+  return <Show when={loaded}>{(l) => <l.Body model={l.model} />}</Show>;
+}
+
 /** The panel's sections in order: each its form and Apply. */
 function Sections(props: { model: SelectionPanelModel }) {
   const { model } = props;
@@ -345,10 +355,10 @@ function Sections(props: { model: SelectionPanelModel }) {
         model={model}
         id="superpose"
         label="Superpose"
-        apply={() => model.superposeSection.superpose()}
-        trailing={count(model.superposeSection.superposed)}
+        apply={() => model.superpose()}
+        trailing={count(model.superposed)}
       >
-        {() => <SuperposeBody model={model.superposeSection} />}
+        {() => <LazySuperpose model={model} />}
       </Section>
       <Section
         model={model}

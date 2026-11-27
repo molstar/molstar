@@ -28,7 +28,7 @@ const run = (id: string, args: object = {}, options?: { gesture?: string }): Pro
   );
 };
 let model: SelectionPanelModel;
-let sup: SelectionPanelModel['superposeSection'];
+let sup: Awaited<ReturnType<SelectionPanelModel['superposeSection']>>;
 let a: string;
 let b: string;
 let realFont: () => void;
@@ -42,7 +42,7 @@ beforeAll(async () => {
   await plugin.settle();
   [a, b] = plugin.models.scene.roots.value.filter((n) => n.kind === 'structure').map((n) => n.id);
   model = new SelectionPanelModel({ plugin, run });
-  sup = model.superposeSection;
+  sup = await model.superposeSection();
 });
 afterAll(async () => {
   await model.dispose();
@@ -141,6 +141,21 @@ describe('by chains (v5: a chain per structure)', () => {
   });
 });
 
+describe('stale picks', () => {
+  it('a pick of a structure that left does not come back with it (an undo puts it back under its ref)', async () => {
+    await open();
+    sup.choose(a, row(a).options[1][0]);
+    expect(row(a).choice).not.toBe('auto');
+    await plugin.api.structure.remove({ structure: a });
+    await plugin.settle();
+    flush();
+    await plugin.api.history.undo();
+    await plugin.settle();
+    flush();
+    expect(row(a).choice).toBe('auto');
+  });
+});
+
 describe('by ligands (v5: a ligand per structure)', () => {
   it('lists the ligand residues of each structure, as the Entities rows name them', async () => {
     await open();
@@ -220,10 +235,10 @@ describe('by database and the methods', () => {
       plugin: one,
       run: (id, args) => one.commands.run(id, args as never) as never,
     });
-    expect(alone.superposeSection.methods.value.map((m) => m.disabled)).toEqual(
+    expect((await alone.superposeSection()).methods.value.map((m) => m.disabled)).toEqual(
       Array(5).fill('Superposing needs 2 structures, 1 loaded'),
     );
-    expect(alone.superposeSection.reason.value).toBe('Superposing needs 2 structures, 1 loaded');
+    expect((await alone.superposeSection()).reason.value).toBe('Superposing needs 2 structures, 1 loaded');
     await alone.dispose();
     await one.dispose();
   });

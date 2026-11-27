@@ -26,9 +26,9 @@ import { StructLayerList } from '../looks/layer-list.js';
 import { ClippingSectionModel, latestWins } from './clipping-model.js';
 import { MeasureSectionModel } from './measure-model.js';
 import type { MoveSectionModel } from './move-model.js';
-import { SuperposeSectionModel, type SuperposeOptions } from './superpose-model.js';
+import type { SuperposeOptions, SuperposeSectionModel } from './superpose-model.js';
 
-export { SuperposeListed, SuperposeMethods, type SuperposeMethod } from './superpose-model.js';
+export type { SuperposeMethod } from './superpose-model.js';
 
 /** The action sections, in their order (viewer › Selection). */
 export type SelectionSectionId =
@@ -177,12 +177,13 @@ export class SelectionPanelModel {
   #move: Promise<MoveSectionModel> | undefined;
   /** The Move section made, else none. */
   #moveMade: MoveSectionModel | undefined;
-  /** The Superpose section (its own model: viewer › Selection › Panel, Superpose). */
-  readonly superposeSection: SuperposeSectionModel;
-  /** The section's method, reference and rows (the panel's aliases for them). */
-  readonly method: SuperposeSectionModel['method'];
-  readonly reference: SuperposeSectionModel['reference'];
-  readonly superposeRows: SuperposeSectionModel['rows'];
+  /** The Superpose section, made the first time it is asked for (its own model and chunk: viewer › Selection › Panel, Superpose). */
+  #superpose: Promise<SuperposeSectionModel> | undefined;
+  #superposeMade: SuperposeSectionModel | undefined;
+  readonly #superposeReference: SuperposeOptions['reference'];
+  /** The section's results while it is made (the header's count). */
+  readonly superposed = new State<readonly { readonly structure: Ref; readonly rmsd: number }[]>([]);
+  readonly #superposeReason = new State<string | undefined>('Loading');
 
   /** "Save as…" open with its name. */
   readonly saving = new State<string | undefined>(undefined);
@@ -224,13 +225,7 @@ export class SelectionPanelModel {
     );
     const empty = derive(selection.summary, (s) => s.count.atoms === 0);
     this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
-    this.superposeSection = new SuperposeSectionModel(
-      { plugin, run: (id, args, o) => host.run(id, args, o), label },
-      { reference: options.superposeReference },
-    );
-    this.method = this.superposeSection.method;
-    this.reference = this.superposeSection.reference;
-    this.superposeRows = this.superposeSection.rows;
+    this.#superposeReference = options.superposeReference;
     const has = (id: string) => plugin.commands.get(id) !== undefined;
     const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
     const ifEmpty = (id: string, what: string) => derive(empty, (e) => missing(id, what) ?? (e ? Empty : undefined));
@@ -253,7 +248,7 @@ export class SelectionPanelModel {
       // no Apply: its numbers and handles are its actions
       move: derive(empty, () => missing('move.set', 'Moving')),
       // its own model's: why it cannot superpose now
-      superpose: this.superposeSection.reason,
+      superpose: this.#superposeReason,
       focus: focus ? ifEmpty('focus.set', 'Focus') : derive(empty, () => 'Focus is not part of this viewer'),
     };
     // the layers of the selection's structures, else of every current one (one list model for every view, viewer › Looks)
@@ -280,12 +275,7 @@ export class SelectionPanelModel {
   #disposed = false;
 
   async #reread(): Promise<void> {
-    await Promise.all([
-      this.clipping.refresh(),
-      this.measure.refresh(),
-      this.superposeSection.refresh(),
-      this.#moveMade?.refresh(),
-    ]);
+    await Promise.all([this.clipping.refresh(), this.measure.refresh(), this.#moveMade?.refresh()]);
   }
 
   /** The Move section's model, loaded and made once (the start bundle carries none of it). */
@@ -303,6 +293,35 @@ export class SelectionPanelModel {
       return m;
     });
     return this.#move;
+  }
+
+  /** The Superpose section's model, loaded and made once (the start bundle carries none of it). */
+  superposeSection(): Promise<SuperposeSectionModel> {
+    this.#superpose ??= import('./superpose-model.js').then(async ({ SuperposeSectionModel }) => {
+      const { plugin } = this.#host;
+      const m = new SuperposeSectionModel(
+        { plugin, run: (id, args, o) => this.#host.run(id, args, o), label: this.#label },
+        { reference: this.#superposeReference },
+      );
+      this.#superposeMade = m;
+      if (this.#disposed) {
+        await m.dispose();
+        return m;
+      }
+      this.#off.push(
+        m.reason.listen((r) => this.#superposeReason.set(r)),
+        m.superposed.listen((l) => this.superposed.set(l)),
+      );
+      this.#superposeReason.set(m.reason.value);
+      await m.refresh();
+      this.superposed.set(m.superposed.value);
+      return m;
+    });
+    return this.#superpose;
+  }
+
+  async superpose(): Promise<StructResult> {
+    return (await this.superposeSection()).superpose();
   }
 
   /** Opens a section (the bar's "Measure…", `view.show-section`); with `oneOpen` the others fold. */
@@ -572,9 +591,6 @@ export class SelectionPanelModel {
     if (!this.componentName.value.trim()) this.componentName.set(this.summary.value.label);
   }
 
-  /** The structures that take part in Superpose, the reference first. */
-  superposeStructures = () => this.superposeSection.structures();
-
   keepView = () => this.#run('focus.keep');
   /** Where the focus's options live: Scene's Focus group (viewer › Scene › Focus). */
   focusOptions = () => this.#run('view.open', { view: 'scene' });
@@ -587,7 +603,7 @@ export class SelectionPanelModel {
     await this.#refresh.idle();
     await this.clipping.dispose();
     await this.measure.dispose();
-    await this.superposeSection.dispose();
+    await (this.#superposeMade ?? (await this.#superpose))?.dispose();
     await (this.#moveMade ?? (await this.#move))?.dispose();
   }
 }

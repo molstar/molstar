@@ -64,6 +64,11 @@ async function open() {
   await m.viewer.run('view.open', { view: 'selection' });
   await m.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'superpose' });
   await settle();
+  // the section's chunk loads on the first open
+  for (let i = 0; i < 50 && !m.el.querySelector('[data-section="superpose"] [data-superpose]'); i++) {
+    await new Promise((r) => setTimeout(r, 20));
+    await settle();
+  }
 }
 
 const section = () => m!.el.querySelector<HTMLElement>('[data-section="superpose"]')!;
