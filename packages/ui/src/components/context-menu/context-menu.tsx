@@ -197,6 +197,9 @@ function openMenu(
     const icons = list.some((i) => i.icon || i.picture);
     const title = depth === 0 ? options.title : undefined;
     const checks = list.some((i) => i.checked !== undefined);
+    // a choice's rows keep the check's slot on every row (the labels hold their column); an on-off row's slot is its
+    // own: a menu with one toggle gives the other rows no empty column
+    const radios = list.some((i) => i.checked !== undefined && !i.toggle);
     const rowOf = new Map<Element, ContextMenuItem>();
     const choose = (item: ContextMenuItem, row: HTMLElement, fromKeys: boolean) => {
       if (item.disabled) return;
@@ -295,7 +298,7 @@ function openMenu(
                 <span class={classes.check} data-submenu-arrow="">
                   <Icon name="chevron-right" />
                 </span>
-              ) : checks ? (
+              ) : checks && (radios || item.checked !== undefined) ? (
                 <span class={classes.check}>{item.checked ? <Icon name="check" /> : null}</span>
               ) : (
                 <span />

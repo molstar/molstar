@@ -209,6 +209,10 @@ describe('openMenuBeside', () => {
     expect(box.querySelector('svg, [data-icon]')).not.toBeNull();
     expect(root.querySelector('[role="menuitemradio"]')).toBeNull();
     expect(document.activeElement?.textContent).toContain('Select');
+    // the check's slot is the toggle's own: the other row keeps no empty column
+    const plain = root.querySelector<HTMLElement>('[role="menuitem"]')!;
+    expect(plain.lastElementChild?.className ?? '').not.toContain('check');
+    expect(box.lastElementChild?.className).toContain('check');
     box.click();
     expect(run).toHaveBeenCalledOnce();
     close();
