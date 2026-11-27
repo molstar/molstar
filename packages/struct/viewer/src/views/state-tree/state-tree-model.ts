@@ -14,6 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { flattenTree, keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { StateApplicable, StateNode, StateParams } from '@molstar/struct-plugin/default';
 
@@ -21,6 +22,8 @@ import type { StateApplicable, StateNode, StateParams } from '@molstar/struct-pl
 export interface StateTreeHost {
   readonly plugin: StructPlugin;
   run(id: string, args?: object): Promise<StructResult>;
+  /** The viewer's editor registry (viewer › Places, Editor): the cell's form draws its params with it. */
+  readonly editors?: ParamsEditors;
 }
 
 /** One shown row: its cell, level and place among its siblings (its open state is `expanded`'s). */

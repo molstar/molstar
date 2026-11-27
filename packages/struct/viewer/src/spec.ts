@@ -11,6 +11,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
+import type { ParamEditor, ParamEditorKey } from '@molstar/ui/components/params/params-editors';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
@@ -170,6 +171,30 @@ export interface MenuRowPart {
   when?(on: MenuRowContext): boolean;
 }
 
+/**
+ * A part of the scene tree's node rows (viewer › Places, Scene row part): an eye, a badge, a value, drawn before the
+ * row's own eye on each node row `when(node)` holds for; its view gets the node. One whose view throws draws nothing.
+ */
+export interface SceneRowPart {
+  readonly place: 'scene-row-part';
+  readonly id: string;
+  readonly label: string;
+  when?(node: SceneNode): boolean;
+  readonly view: ViewRenderer<StructViewContext & { readonly node: SceneNode }>;
+}
+
+/**
+ * An editor (viewer › Places, Editor): a control for a param wherever a form draws it (the inspector, the state tree),
+ * by its provider (`representation:<name>`, `color-theme:<name>`, `preset:<id>`, …), its field format or its type, in
+ * the viewer's one registry (`viewer.editors`). One that throws leaves the row to its own control (EC-250), said once.
+ */
+export interface EditorPart {
+  readonly place: 'editor';
+  readonly id: string;
+  readonly key: ParamEditorKey;
+  readonly editor: ParamEditor;
+}
+
 /** The places whose parts are sections of a view (F-SHELL-16): the slot is the place's name. */
 export type SectionPlace =
   | 'home-import'
@@ -201,6 +226,8 @@ export type PlaceContribution =
   | RailItemPart
   | CanvasOverlayPart
   | MenuRowPart
+  | EditorPart
+  | SceneRowPart
   | SectionPart;
 
 /** Ids of a place's entries in order; `'...'` every entry not named, in the places' order (at most one). */

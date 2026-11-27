@@ -12,6 +12,7 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { Child } from '@molstar/ui/dom';
 import {
   type Ref,
   type SceneNode,
@@ -69,6 +70,8 @@ export interface SceneTreeHost {
   readonly showAllAfter?: number;
   /** Extensions' rows of a node's menu, after its own (viewer › Places, Menu rows). */
   rows?(node: SceneNode): ContextMenuItem[];
+  /** Extensions' parts of a node's row, before its eye (viewer › Places, Scene row part). */
+  parts?(node: SceneNode): Child;
 }
 
 /**

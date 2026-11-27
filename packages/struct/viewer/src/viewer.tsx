@@ -20,6 +20,7 @@ import '@molstar/ui/styles/base';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
+import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import type { StatusModel } from '@molstar/ui/status/status-model';
 import {
   type CanvasHost,
@@ -33,7 +34,7 @@ import { viewerExtension } from './commands.js';
 import { conditionalTabs, LayoutKeeper } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
-import { partIdsOf, placeState, type ResolvedPlaces, resolvePlaces } from './places.js';
+import { partIdsOf, placeEditors, placeState, type ResolvedPlaces, resolvePlaces } from './places.js';
 import {
   DefaultStagePaneBox,
   DefaultStructViewerSpec,
@@ -91,6 +92,8 @@ export interface StructViewer {
   readonly menu: CommandMenuModel;
   /** The spec's places resolved (viewer › Composition): overrides applied, the order lists' order. */
   readonly places: ResolvedPlaces;
+  /** The one editor registry every form of the viewer draws with (viewer › Places, Editor). */
+  readonly editors: ParamsEditors;
   /**
    * Runs a command by id as the person would (a part's button). `gesture`: the runs of one drag with it are one undo
    * step (a command that coalesces). A gesture's id is unique to it (a new text per press); it ends when a command
@@ -196,6 +199,7 @@ export async function createStructViewer(
       root,
       menu,
       places,
+      editors: placeEditors(plugin, places.editors),
       get view() {
         return view;
       },

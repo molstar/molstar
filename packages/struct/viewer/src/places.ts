@@ -12,16 +12,19 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ViewRenderer, ViewScope } from '@molstar/ui/dom';
 import { codedError } from '@molstar/struct-plugin';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type {
   CanvasOverlayPart,
   CardPart,
+  EditorPart,
   MenuRowContext,
   MenuRowPart,
   PlaceContribution,
   PlaceOrder,
   RailItemPart,
   RailTabPart,
+  SceneRowPart,
   SectionPart,
   PagePart,
   SectionPlace,
@@ -41,6 +44,8 @@ export interface ResolvedPlaces {
   readonly items: readonly RailItemPart[];
   readonly overlays: readonly CanvasOverlayPart[];
   readonly rows: readonly MenuRowPart[];
+  readonly editors: readonly EditorPart[];
+  readonly rowParts: readonly SceneRowPart[];
   readonly sections: readonly SectionPart[];
 }
 
@@ -110,6 +115,8 @@ export function resolvePlaces(spec: StructViewerSpec): ResolvedPlaces {
     tops: of('stage-top'),
     items: of('rail-item'),
     overlays: of('canvas-overlay'),
+    editors: of('editor'),
+    rowParts: of('scene-row-part'),
     rows: places.filter(
       (p): p is MenuRowPart => p.place === 'atom-menu' || p.place === 'summary-menu' || p.place === 'node-menu',
     ),
@@ -267,4 +274,22 @@ export function chunkView<C>(load: () => Promise<ViewRenderer<C>>, what: string)
       };
     },
   };
+}
+
+/**
+ * The viewer's editor registry (viewer › Places, Editor): the places' editors, each guarded: one that throws is said
+ * once (`struct.place.view-threw`) and the form draws the row's own control (EC-250).
+ */
+export function placeEditors(plugin: StructPlugin, parts: readonly EditorPart[]): ParamsEditors {
+  const editors = new ParamsEditors();
+  for (const p of parts)
+    editors.register(p.key, (ctx) => {
+      try {
+        return p.editor(ctx);
+      } catch (e) {
+        warnOnce(plugin, p.id, 'view', e);
+        return null;
+      }
+    });
+  return editors;
 }

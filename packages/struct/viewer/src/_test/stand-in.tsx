@@ -158,5 +158,18 @@ export function standInPlaces(on: StandInSwitches): PlaceContribution[] {
     section('export-section'),
     section('canvas-section'),
     section('inspector-section'),
+    {
+      place: 'scene-row-part',
+      id: 'stand.row-part.badge',
+      label: 'Stand-in badge',
+      when: (n) => n.kind === 'structure',
+      view: drawn('stand.row-part.badge'),
+    },
+    {
+      place: 'editor',
+      id: 'stand.editor.uniform',
+      key: { provider: 'color-theme:uniform' },
+      editor: (c) => <span data-stand="stand.editor">Stand-in {c.label}</span>,
+    },
   ];
 }

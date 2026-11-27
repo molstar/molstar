@@ -243,6 +243,39 @@ describe('the stand-in in every place', () => {
   });
 });
 
+describe('the scene places and the editors', () => {
+  it("a node row's parts: on each row `when` holds for, before its eye", async () => {
+    const m = await mount();
+    await m.open('core.tab.scene');
+    const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!;
+    const row = m.el.querySelector(`[data-scene-key="${structure.id}"]`)!;
+    expect(row.querySelector('[data-struct-row-part="stand.row-part.badge"] [data-stand]')).toBeTruthy();
+    expect(m.el.querySelectorAll('[data-struct-row-part]')).toHaveLength(1);
+  });
+
+  it("an editor in the viewer's one registry (the inspector's and the state tree's forms draw with it); one that throws gives the row back", async () => {
+    const m = await mount({
+      places: [
+        {
+          place: 'editor',
+          id: 'bad.editor',
+          key: { provider: 'color-theme:bad' },
+          editor: () => {
+            throw new Error('boom');
+          },
+        },
+      ],
+    });
+    const draw = (provider: string) =>
+      m.viewer.editors.find({ type: 'select', provider })?.({ label: 'Color' } as never) as Element | null;
+    expect(draw('color-theme:uniform')?.textContent).toBe('Stand-in Color');
+    expect(draw('color-theme:bad')).toBeNull();
+    expect(draw('color-theme:bad')).toBeNull();
+    plugin.models.log.flush();
+    expect(plugin.models.log.entries.value.filter((e) => e.source === 'bad.editor')).toHaveLength(1);
+  });
+});
+
 describe('the places, their edges', () => {
   it('"Fewer" goes once the corner holds no more than its cap', async () => {
     const m = await mount();
