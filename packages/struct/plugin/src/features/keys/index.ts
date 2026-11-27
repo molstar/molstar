@@ -31,7 +31,7 @@ import {
   typesNoText,
 } from './keymap.js';
 
-export { DefaultKeys, type KeyBinding, type KeyConflict, type Keymap, keyId } from './keymap.js';
+export { DefaultKeys, type KeyBinding, type KeyConflict, type Keymap, type KeyShadow, keyId } from './keymap.js';
 
 declare module '../../behaviors/types.js' {
   interface StructBehaviorTable {

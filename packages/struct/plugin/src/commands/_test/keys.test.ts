@@ -355,6 +355,19 @@ describe('the keys’ layers', () => {
     expect(plugin.commands.shortcuts(back)).toEqual([{ key: 'b' }, { key: 'arrowleft', alt: true }]);
   });
 
+  it('a scoped key over a global one is no conflict but a shadow: inside its scope it runs first', () => {
+    const k = buildKeymap(
+      [
+        { id: 'a', shortcut: { key: 'x' } },
+        { id: 'b', shortcut: { key: 'x' }, scope: 'canvas' },
+        { id: 'c', shortcut: { key: 'y' } },
+      ],
+      {},
+    );
+    expect(k.conflicts).toEqual([]);
+    expect(k.shadows).toEqual([{ key: 'x', scope: 'canvas', runs: 'b', shadowed: ['a'] }]);
+  });
+
   it('the keymap alone: candidates nearest first, a table entry for an id not registered binds only when accepted', () => {
     const commands = [
       { id: 'a', shortcut: { key: 'x' } },

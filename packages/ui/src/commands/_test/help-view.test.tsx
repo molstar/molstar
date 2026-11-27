@@ -285,4 +285,21 @@ describe('the help view', () => {
     flush();
     expect(table()!.textContent).toContain('Inspect');
   });
+
+  it('says a key a scoped command takes before a global one, under the conflicts', () => {
+    const p = setup();
+    p.manager.register([
+      {
+        id: 'frame',
+        title: 'Frame',
+        category: 'Camera',
+        scope: 'canvas',
+        shortcut: { key: 'ArrowRight' },
+        run: () => ({}),
+      },
+    ]);
+    flush();
+    const note = p.container.querySelector('[aria-label="Shortcut conflicts"] [data-help-shadow]');
+    expect(note?.textContent).toBe('→ runs Frame on the canvas, Next step elsewhere.');
+  });
 });

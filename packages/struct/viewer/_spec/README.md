@@ -702,8 +702,9 @@ its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays whil
   sentence, the keys of its commands as the keymap has them now (a remap shows), and a button that runs its command as
   the person's (`view.open` Home, `selection.set-mode`, `view.export`, `view.open-commands`, `history.undo`).
 - **The keys** by area (a command's category) and scope (the plugin's keymap's: a default's scope too, so the canvas's
-  keys are told apart, "on the canvas"), several keys per command with "or" between, conflicts first, naming the one
-  that runs (plugin › Keys › Conflicts: the table's over a command's own over a default, then the order).
+  keys are told apart, "on the canvas"), several keys per command with "or" between, conflicts first (and under them the
+  shadows: a canvas key that a global command has too), naming the one that runs (plugin › Keys › Conflicts: the table's
+  over a command's own over a default, then the order).
 - **Change keys** (`pluginKeyEdits`): Change, Add (one more key), Clear, Reset, Give a key to…, Reset all; each one
   `behavior.update` of `core.behavior.keys`'s table as the person's (`remapUpdate`; Reset the entry as `undefined`, so
   the host's or the command's own shows again), so a remap is kept like any preference and the keymap follows. What a

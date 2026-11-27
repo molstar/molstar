@@ -41,6 +41,7 @@ export {
 export {
   type KeyConflict,
   KeyIndex,
+  type KeyShadow,
   Keymap,
   type KeymapLayers,
   type KeymapOptions,

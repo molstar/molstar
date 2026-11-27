@@ -126,6 +126,17 @@ describe('Help’s keys and Basics (viewer › Help)', () => {
     }
   });
 
+  it('a canvas key over a global one is listed as a shadow under the conflicts', async () => {
+    const keys = model.keys;
+    keys.record('history.undo');
+    await keys.recorded({ key: 'f' });
+    const s = keys.shadows.value.find((x) => x.shadowed.some((c) => c.id === 'history.undo'));
+    expect(s?.scope).toBe('canvas');
+    expect(s?.runs.id).toBe('camera.frame');
+    await keys.resetAll();
+    expect(keys.shadows.value.some((x) => x.shadowed.some((c) => c.id === 'history.undo'))).toBe(false);
+  });
+
   it('a remap is read at the next start (a preference), and Reset all forgets every one', async () => {
     const kept = new MemoryStorageArea();
     const first = await make({ storage: memoryStorage({ area: kept }) });

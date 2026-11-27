@@ -11,7 +11,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { searchTakes } from './match.js';
 import { chordId, chordKeys, formatChord } from './keys.js';
-import type { Keymap, KeyConflict } from './keymap.js';
+import type { Keymap, KeyConflict, KeyShadow } from './keymap.js';
 import type { CommandManager } from './manager.js';
 import type { CommandDefinition, KeyChord } from './types.js';
 
@@ -77,6 +77,8 @@ export interface KeyEdits {
   resetAll(): void | Promise<unknown>;
   /** Commands on one key in one scope, the one that runs first; without it, the keymap's (registration order). */
   readonly conflicts?: ReadonlyState<readonly KeyConflict<any>[]>;
+  /** Keys a scoped command takes before the global ones; without it, the keymap's. */
+  readonly shadows?: ReadonlyState<readonly KeyShadow<any>[]>;
   /** Where a command's keys work when the app's keymap says so, not the command (`scope`); undefined: the command's. */
   scopeOf?(id: string): string | undefined;
 }
@@ -168,6 +170,8 @@ export class KeysModel<Ctx> {
   readonly areas: ReadonlyState<readonly KeyArea<Ctx>[]>;
   /** Commands on one key in one scope (commands §6.4), the one that runs first. */
   readonly conflicts: ReadonlyState<readonly KeyConflict<Ctx>[]>;
+  /** Keys a scoped command takes inside its scope before the global ones on them (commands §6.4): said, not conflicts. */
+  readonly shadows: ReadonlyState<readonly KeyShadow<Ctx>[]>;
   /** Commands with no key now, by title: what a key can be given to. */
   readonly keyless: ReadonlyState<readonly CommandDefinition<Ctx>[]>;
 
@@ -200,6 +204,9 @@ export class KeysModel<Ctx> {
     this.conflicts = edits.conflicts
       ? (edits.conflicts as ReadonlyState<readonly KeyConflict<Ctx>[]>)
       : derive([manager.commands, keymap.layers], (all) => keymap.conflicts(all), sameList);
+    this.shadows = edits.shadows
+      ? (edits.shadows as ReadonlyState<readonly KeyShadow<Ctx>[]>)
+      : derive([manager.commands, keymap.layers], (all) => keymap.shadows(all));
     this.keyless = derive([manager.commands, keymap.layers], (all) =>
       all.filter((c) => manager.shortcuts(c).length === 0).sort((a, b) => a.title.localeCompare(b.title)),
     );

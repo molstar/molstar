@@ -493,7 +493,9 @@ layers and one `shortcut` on the command: a command names its everyday key, an a
 
 `keymap.conflicts(commands)`: commands on one key in one scope, each key of a command apart, the one that runs first
 (registration order); a scoped one over a global one is not a conflict. `sharing(id, chord, commands)`: what a remap
-would collide with. Help names the one that runs ("only the first that can run takes it").
+would collide with. `shadows(commands)`: a scoped command's key a global one has too (inside the scope the scoped one
+runs first): not a conflict, said under the conflicts. Help names the one that runs ("only the first that can run takes
+it").
 
 ### 6.5 Chords
 

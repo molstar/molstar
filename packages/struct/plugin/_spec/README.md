@@ -704,6 +704,8 @@ viewer reacts (EC-240).
   then the global ones; the first that can run (`describe`) takes it, so a scoped one that cannot run never swallows the
   global one (EC-20). None can: a key that never types (⌘/Ctrl without Alt) runs the nearest, refused with its reason
   (the behavior's `last`); a plain key goes on as a `key` event.
+- **Shadows** (`keymap.shadows`): a key a scoped command has and a global one too; inside the scope the scoped one runs
+  first, the global one elsewhere: not a conflict, but Help says it.
 - **Conflicts** (`keymap.conflicts`): commands on one key in one scope; the one that runs is the table's over a
   command's own over a default, then the registration order. Between behaviors, a nearer scope's key behavior takes a
   key first and the shadowed one is said (`struct.behavior.shadowed`, B-5).

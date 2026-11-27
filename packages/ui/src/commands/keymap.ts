@@ -35,6 +35,14 @@ export interface KeyConflict<Ctx> {
 
 type Keyed = Pick<CommandDefinition<unknown>, 'id' | 'shortcut'>;
 
+/** One key in a scope and globally: inside the scope `runs` takes it first, `shadowed` only elsewhere (commands §6.4). */
+export interface KeyShadow<Ctx> {
+  chord: KeyChord;
+  scope: string;
+  runs: CommandDefinition<Ctx>;
+  shadowed: readonly CommandDefinition<Ctx>[];
+}
+
 /** Where a command's key works: `global` unless it names a scope. */
 export function scopeOf(command: { scope?: string }): string {
   return command.scope && command.scope !== 'global' ? command.scope : 'global';
@@ -158,6 +166,33 @@ export class Keymap {
       }
     }
     return [...by.values()].filter((x) => x.commands.length > 1);
+  }
+
+  /** Keys a scoped command takes inside its scope before the global commands on them (not conflicts). */
+  shadows<Ctx>(commands: readonly CommandDefinition<Ctx>[]): KeyShadow<Ctx>[] {
+    const global = new Map<string, CommandDefinition<Ctx>[]>();
+    for (const c of commands)
+      if (scopeOf(c) === 'global')
+        for (const k of this.shortcuts(c)) {
+          const id = chordId(k);
+          const at = global.get(id);
+          if (at) at.push(c);
+          else global.set(id, [c]);
+        }
+    const out: KeyShadow<Ctx>[] = [];
+    const seen = new Set<string>();
+    for (const c of commands) {
+      const scope = scopeOf(c);
+      if (scope === 'global') continue;
+      for (const chord of this.shortcuts(c)) {
+        const id = chordId(chord);
+        const shadowed = global.get(id);
+        if (!shadowed || seen.has(`${scope} ${id}`)) continue;
+        seen.add(`${scope} ${id}`);
+        out.push({ chord, scope, runs: c, shadowed });
+      }
+    }
+    return out;
   }
 
   /** The other commands that a key would share with this one, in its scope. */

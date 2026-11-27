@@ -14,7 +14,7 @@ import type { Binding } from '@molstar/core/util/binding';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { personKeys, remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { chordId, chordKeys, formatChord, isMac } from '@molstar/ui/commands/keys';
-import type { KeyConflict } from '@molstar/ui/commands/keymap';
+import type { KeyConflict, KeyShadow } from '@molstar/ui/commands/keymap';
 import {
   type InputBinding,
   type InputBindingGroup,
@@ -317,6 +317,15 @@ export function pluginKeyEdits(plugin: StructPlugin, run: HelpRun, readers: Help
         }))
         .filter((c) => c.commands.length > 1),
     ) as ReadonlyState<readonly KeyConflict<object>[]>,
+    shadows: derive([keys.keymap, manager.commands], (k) =>
+      k.shadows.flatMap((x) => {
+        const runs = manager.get(x.runs);
+        const shadowed = x.shadowed
+          .map((id) => manager.get(id))
+          .filter((c): c is CommandDefinition<object> => c !== undefined);
+        return runs && shadowed.length ? [{ chord: chordOfId(x.key), scope: x.scope, runs, shadowed }] : [];
+      }),
+    ) as ReadonlyState<readonly KeyShadow<object>[]>,
   };
 }
 

@@ -28,6 +28,8 @@ export interface HelpLabels {
    * global).
    */
   readonly conflict: (commands: readonly string[], scope: string | undefined) => string;
+  /** After a shadowed key: the command that runs inside its scope, the scope (as `scope` says it), the others. */
+  readonly shadow: (runs: string, scope: string, shadowed: readonly string[]) => string;
   /** A key scope as an area's heading says it after the area (undefined: global, nothing said). */
   readonly scope: (scope: string) => string | undefined;
   /** The input column's header of a bindings table. */
@@ -64,6 +66,7 @@ export const DefaultHelpLabels: HelpLabels = {
   conflicts: 'Shortcut conflicts',
   conflict: (commands, scope) =>
     ` is used by ${commands.join(' and ')}${scope ? ` (in ${scope})` : ''}: ${commands[0]} runs, as only the first that can run takes it.`,
+  shadow: (runs, scope, shadowed) => ` runs ${runs} ${scope}, ${shadowed.join(' and ')} elsewhere.`,
   scope: (scope) =>
     scope === 'global' ? undefined : scope === 'canvas' ? 'on the canvas' : `in ${scope.replace(/^panel:/, '')}`,
   input: 'Input',
@@ -144,7 +147,9 @@ export function HelpView(props: {
 }) {
   const l = { ...DefaultHelpLabels, ...props.labels };
   const model = props.keys;
-  const conflicts = derive(model.conflicts, (c) => (c.length ? c : undefined));
+  const conflicts = derive([model.conflicts, model.shadows], (c, sh) =>
+    c.length || sh.length ? { conflicts: c, shadows: sh } : undefined,
+  );
   const recording = new KeyedSelector(model.recording);
   // Controlled: the command being recorded while it is keyless, else the placeholder again (after a key is taken or
   // the recording is cancelled).
@@ -181,12 +186,22 @@ export function HelpView(props: {
           <section class={classes.conflicts} aria-label={l.conflicts}>
             <Icon name="triangle-alert" />
             <div>
-              {list.map((x) => (
+              {list.conflicts.map((x) => (
                 <p class={classes.conflict}>
                   <Keys input={chordKeys(x.chord)} />
                   {l.conflict(
                     x.commands.map((c) => c.title),
                     x.scope === 'global' ? undefined : x.scope,
+                  )}
+                </p>
+              ))}
+              {list.shadows.map((x) => (
+                <p class={`${classes.conflict} ${classes.or}`} data-help-shadow="">
+                  <Keys input={chordKeys(x.chord)} />
+                  {l.shadow(
+                    x.runs.title,
+                    l.scope(x.scope) ?? x.scope,
+                    x.shadowed.map((c) => c.title),
                   )}
                 </p>
               ))}
