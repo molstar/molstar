@@ -8,7 +8,7 @@
 // structure: the streaming as `volume.get-streaming` reads it (the latest read wins), the row's facts, eye and menu,
 // a channel's level, color and eye, each action a `volume.set-streaming` run as the person's.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
@@ -34,12 +34,27 @@ export class DensityRows {
    */
   readonly #failed = new State<ReadonlyMap<Ref, string>>(new Map());
   #disposed = false;
+  readonly #stop: () => void;
 
   constructor(
     private readonly host: DensityRowsHost,
     /** σ or map units, shared with the volume rows and the inspectors. */
     readonly unit: State<ValueUnit>,
-  ) {}
+  ) {
+    // a new region streamed (no node moves): its structure read again, for the region's histograms (viewer › Volume ›
+    // Density)
+    const regions = host.plugin.models.densityRegions as ReadonlyState<ReadonlyMap<Ref, number>> | undefined;
+    let seen = regions?.value ?? new Map<Ref, number>();
+    this.#stop = regions
+      ? listen(regions, () => {
+          const now = regions.value;
+          for (const [structure, n] of now) {
+            if (seen.get(structure) !== n && this.#streams.value.has(structure)) void this.read(structure);
+          }
+          seen = now;
+        })
+      : () => {};
+  }
 
   get streamState(): ReadonlyState<ReadonlyMap<Ref, StreamingState>> {
     return this.#streams;
@@ -178,5 +193,6 @@ export class DensityRows {
 
   dispose() {
     this.#disposed = true;
+    this.#stop();
   }
 }

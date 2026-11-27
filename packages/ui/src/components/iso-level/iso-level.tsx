@@ -18,6 +18,7 @@ import {
   keySteps,
   PlotHeader,
   plotGesture,
+  statsState,
   UnitSwitch,
   unitState,
   type ValueStats,
@@ -47,7 +48,8 @@ export interface IsoLevelProps {
   title?: string;
   /**
    * The values' statistics: the axis spans [min, max]; σ is counted from the mean. A state or a stream when they change
-   * (another map): the control is drawn again for them.
+   * (another map): the control is drawn again for them, and only for other numbers (`statsState`: a copy of the same
+   * ones, a map read again mid-drag, keeps the control and its drag).
    */
   stats: MaybeReactive<ValueStats>;
   /** Counts of the values; none (yet): an empty well. */
@@ -75,7 +77,7 @@ const BigStep = 1;
  * unit. Model-free: the levels come in as data, a move goes out through `onChange`, the end of a gesture `onCommit`.
  */
 export function IsoLevelControl(props: IsoLevelProps) {
-  const stats = held<ValueStats | undefined>(props.stats, undefined);
+  const stats = statsState(props.stats);
   return <Show when={stats}>{(s) => <IsoLevels {...props} stats={s} />}</Show>;
 }
 

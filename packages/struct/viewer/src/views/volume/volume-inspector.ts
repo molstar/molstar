@@ -14,6 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IsoLevel } from '@molstar/ui/components/iso-level/iso-level';
 import {
   fromSigma,
+  type Histogram,
   sigmaOf,
   type ValueStats,
   type ValueUnit,
@@ -334,6 +335,8 @@ export interface DensityGroup {
   readonly id: string;
   readonly label: string;
   readonly stats: ValueStats;
+  /** The region read now: its values' counts over `stats`' range (none before it arrives). */
+  readonly histogram?: readonly number[];
   readonly channels: readonly StreamingChannel[];
 }
 
@@ -346,7 +349,7 @@ export class DensityModel {
   readonly state: ReadonlyState<StreamingState | undefined>;
   readonly failure: ReadonlyState<string | undefined>;
   readonly unit: State<ValueUnit>;
-  /** A level dragged, by channel: shown at once, run once at the release (each run is a new request). */
+  /** A level dragged, by channel: shown at once, run once at the release (one step; the region is not read again). */
   readonly #drag = new State<ReadonlyMap<string, number>>(new Map());
 
   constructor(
@@ -406,10 +409,73 @@ export class DensityModel {
         const id = groupOf(c.name);
         const g = out.find((x) => x.id === id);
         if (g) (g.channels as StreamingChannel[]).push(c);
-        else out.push({ id, label: GroupWords[id] ?? c.label, stats: c.stats, channels: [c] });
+        else
+          out.push({
+            id,
+            label: GroupWords[id] ?? c.label,
+            stats: c.stats,
+            ...(c.histogram ? { histogram: c.histogram } : {}),
+            channels: [c],
+          });
       }
       return out;
     });
+  }
+
+  /** A group's histogram as the control draws it: the region read now, kept as each new region arrives. */
+  histogramOf(group: DensityGroup): ReadonlyState<Histogram | undefined> {
+    return derive(this.groups, (gs) => {
+      const counts = gs.find((g) => g.id === group.id)?.histogram;
+      return counts ? { min: group.stats.min, max: group.stats.max, counts } : undefined;
+    });
+  }
+
+  /** A channel's level in the map's units (dragged, else the stream's) and its values' statistics. */
+  #levelOf(name: string): ReadonlyState<{ value: number; stats: ValueStats } | undefined> {
+    return derive([this.state, this.#drag], (s, drag) => {
+      const c = s?.channels.find((x) => x.name === name);
+      return c?.stats ? { value: drag.get(name) ?? fromSigma(c.level, c.stats), stats: c.stats } : undefined;
+    });
+  }
+
+  /** A channel's level field in the unit shown, moving with its marker (a drag shown at once). */
+  levelText(name: string): ReadonlyState<string> {
+    return derive([this.#levelOf(name), this.unit], (l, unit) => (l ? levelField(unit, l.value, l.stats) : ''));
+  }
+
+  /** A channel's level in the other unit. */
+  otherUnit(name: string): ReadonlyState<string> {
+    return derive([this.#levelOf(name), this.unit], (l, unit) =>
+      l ? valueText(unit === 'sigma' ? 'absolute' : 'sigma', l.value, l.stats) : '',
+    );
+  }
+
+  /**
+   * A typed level (Enter or leaving the field): one run, one step, written in σ (the stream's unit; a σ typed within the
+   * range kept as typed); text that is no number changes nothing.
+   */
+  setLevelText(name: string, raw: string): boolean {
+    const c = this.state.value?.channels.find((x) => x.name === name);
+    if (!c?.stats || raw.trim() === this.levelText(name).value) return false;
+    const value = parseLevel(raw, this.unit.value, c.stats);
+    if (value === undefined) return false;
+    const typed = Number.parseFloat(raw.replace('−', '-').replace(',', '.'));
+    const level =
+      this.unit.value === 'sigma' && fromSigma(typed, c.stats) === value
+        ? typed
+        : Number(sigmaOf(value, c.stats).toFixed(3));
+    void this.rows.setStreaming({ structure: this.structure, channels: { [name]: { on: c.on, level } } });
+    return true;
+  }
+
+  /** A channel's color tile: its color. */
+  colorOf(name: string): ReadonlyState<number | undefined> {
+    return derive(this.state, (s) => s?.channels.find((x) => x.name === name)?.color);
+  }
+
+  setColor(name: string, color: number) {
+    const c = this.state.value?.channels.find((x) => x.name === name);
+    if (c) void this.rows.setStreaming({ structure: this.structure, channels: { [name]: { on: c.on, color } } });
   }
 
   /** A group's markers: each channel's level (negative ones enclose below, EC-115), its color, hidden when off. */
@@ -433,7 +499,7 @@ export class DensityModel {
     this.#drag.set(next);
   }
 
-  /** The release: the dragged levels in σ, one run (one step, one request). */
+  /** The release: the dragged levels in σ, one run (one step). */
   async commitLevels(group: DensityGroup): Promise<void> {
     const drag = this.#drag.value;
     const channels: Record<string, { on: boolean; level: number }> = {};
