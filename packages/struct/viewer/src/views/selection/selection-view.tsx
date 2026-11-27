@@ -188,6 +188,8 @@ function Section(props: {
   apply?: () => Promise<StructResult | undefined | void>;
   trailing?: Child;
   secondary?: { label: string; onClick(): void };
+  /** A lazy body's state: its footer shows with the body, never alone while the body loads. */
+  ready?: ReadonlyState<boolean>;
   children: () => Child;
 }) {
   const { model, id } = props;
@@ -201,15 +203,18 @@ function Section(props: {
       trailing={props.trailing}
       {...(props.apply
         ? {
-            footer: () => (
-              <ActionFooter
-                label={props.label ?? 'Apply'}
-                disabled={derive(reason, (r) => r !== undefined)}
-                reason={reason}
-                onApply={() => void props.apply?.()}
-                {...(props.secondary ? { secondary: props.secondary } : {})}
-              />
-            ),
+            footer: () => {
+              const footer = () => (
+                <ActionFooter
+                  label={props.label ?? 'Apply'}
+                  disabled={derive(reason, (r) => r !== undefined)}
+                  reason={reason}
+                  onApply={() => void props.apply?.()}
+                  {...(props.secondary ? { secondary: props.secondary } : {})}
+                />
+              );
+              return props.ready ? <Show when={props.ready}>{footer}</Show> : footer();
+            },
           }
         : {})}
     >
@@ -287,18 +292,21 @@ function LazyMove(props: { model: SelectionPanelModel }) {
 }
 
 /** Superpose's body, its model and view loaded the first time the section opens (their own chunk). */
-function LazySuperpose(props: { model: SelectionPanelModel }) {
+function LazySuperpose(props: { model: SelectionPanelModel; ready: State<boolean> }) {
   type Loaded = { model: Awaited<ReturnType<SelectionPanelModel['superposeSection']>>; Body: typeof SuperposeBodyFn };
   const loaded = new State<Loaded | undefined>(undefined);
-  void Promise.all([props.model.superposeSection(), import('./superpose-view.js')]).then(([model, { SuperposeBody }]) =>
-    loaded.set({ model, Body: SuperposeBody }),
-  );
+  void Promise.all([props.model.superposeSection(), import('./superpose-view.js')]).then(([model, { SuperposeBody }]) => {
+    loaded.set({ model, Body: SuperposeBody });
+    props.ready.set(true);
+  });
   return <Show when={loaded}>{(l) => <l.Body model={l.model} />}</Show>;
 }
 
 /** The panel's sections in order: each its form and Apply. */
 function Sections(props: { model: SelectionPanelModel }) {
   const { model } = props;
+  // Superpose's body is loaded the first time it opens: its footer waits for it
+  const superposeReady = new State(false);
   return (
     <ExpandableList>
       <ColorSection model={model} />
@@ -357,8 +365,9 @@ function Sections(props: { model: SelectionPanelModel }) {
         label="Superpose"
         apply={() => model.superpose()}
         trailing={count(model.superposed)}
+        ready={superposeReady}
       >
-        {() => <LazySuperpose model={model} />}
+        {() => <LazySuperpose model={model} ready={superposeReady} />}
       </Section>
       <Section
         model={model}

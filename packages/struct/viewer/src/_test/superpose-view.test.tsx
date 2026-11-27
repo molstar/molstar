@@ -197,4 +197,32 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
       alignSequences: false,
     });
   });
+
+  it('nothing of the body shows while the section is closed, nor its foot alone while the body loads', async () => {
+    m = await mountViewer(plugin);
+    await m.viewer.run('view.open', { view: 'selection' });
+    await settle();
+    const header = () => section().querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    const visible = () =>
+      [...section().querySelectorAll('button, [role=region] *')].filter(
+        (e) => e !== header() && !e.closest('[hidden]') && !e.closest('.msui-expandable-head'),
+      );
+    // never opened: nothing of the body is made
+    expect(visible()).toEqual([]);
+    expect(apply()).toBeNull();
+    // pressed: the body loads in its own chunk; its foot is not there before it
+    header().click();
+    flush();
+    expect(apply()).toBeNull();
+    for (let i = 0; i < 50 && !apply(); i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      await settle();
+    }
+    expect(apply()).not.toBeNull();
+    expect(section().querySelector('button[aria-label="Method"]')).not.toBeNull();
+    // closed again: all of it is hidden
+    header().click();
+    await settle();
+    expect(visible()).toEqual([]);
+  });
 });
