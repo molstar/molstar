@@ -100,8 +100,8 @@ to slice-4. Finalize (the loop's).
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|
-| the plugin, minimal | `node packages/struct/_measure/sizes.mjs` | not grown (+145.3 of +147 kB) | each |
-| the app's start | `pnpm -C apps/struct-viewer build` (`molstar.budgets`) | 4,914,000 B; extensions lazy | each |
+| the plugin, minimal | `node packages/struct/_measure/sizes.mjs` | not grown (+145.9 of +147 kB) | each |
+| the app's start | `pnpm -C apps/struct-viewer build` (`molstar.budgets`) | 4,930,000 B; extensions lazy | each |
 | an extension's chunk | the app build's chunk list | reported per lane | 2, 3 |
 | a video's frames | VIDEO's export of a 1TQN turntable | reported (time a frame, memory) | 3 |
 

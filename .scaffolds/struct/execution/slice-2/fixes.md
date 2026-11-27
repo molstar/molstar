@@ -6,8 +6,6 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 - **A level drag's end says "'Isosurface' is so already"** (the orchestrator's look at VOLUME-2, 2026-11-27): the status line reports the release's own run as a no-op after the drag moved the level. The gesture's last run should be silent, or the drag's one result said. Owner: the fix stage, or VOLUME-2's agent beside a later lane.
 
-- **The structure-only actions on a selection of other kinds** (the orchestrator's look at SELECTION-ANY, 2026-11-27): with one volume cell selected in the app, the chip's Color, Show as and Hide are enabled and Color's Apply does nothing, silently; Selection's head greys Expand to and Around. The viewer's jsdom tests pass. Owner: SELECTION-ANY-2.
-
 - **Clipping's Through chips don't scale and have no All or None** (the author, 2026-11-27, with a screenshot of New cuts: "this might not work very well if there are many representations; and also missing select none/all options"); they show raw type ids ("ball-and-stick"). Owner: CLIPPING-3 (CLIPPING-2's agent): one shared representations field, a summary ("Cartoon, Ball & Stick", "All representations", "2 of 7") opening a checklist with All and None, the registry's labels and a search past a few, the chain picker's pattern; used by New cuts' Through, a cut's Cuts through, and Selection's Representations wherever a list of representations is picked.
 
 - **The atom menu's Color… refused** (the author, 2026-11-27, with a screenshot: "trying to color a residue with right click errors with 'a layer holds a query, never atoms'"): `scene.pick`'s target is a bundle; `selection.layerTarget` writes a bundle as its query only for the live selection; `representation.hide` refuses the same way. Owner: SELECTION-ANY, item 0 (its first commit, merged ahead).
@@ -124,6 +122,10 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 - Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
 
 ## Fixed
+
+SELECTION-ANY-2 (`b3a3b810b`):
+
+- ✓ **The structure-only actions on a selection of other kinds** (the orchestrator's look at SELECTION-ANY, 2026-11-27): with one volume cell selected in the app, the chip's Color, Show as and Hide are enabled and Color's Apply does nothing, silently; Selection's head greys Expand to and Around. The viewer's jsdom tests pass. Owner: SELECTION-ANY-2.
 
 PROGRESS (`4d97a1ed9`):
 

@@ -5,12 +5,12 @@ Branch: `struct-viewer`
 ## Where it stands
 
 Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are all merged; the fix stage runs. Merged in it: SELECT-3, LEGENDS, LOOKS-3, TOOLBAR, FORMS-2, CLIPPING-2 (`db75b4936`).
-Plugin minimal +145.2 of +147 kB (raised at SELECT-3); the app's start about 4,893,000 of 4,914,000.
+Plugin minimal +145.9 of +147 kB (raised at SELECT-3); the app's start 4,914,127 of 4,930,000 (raised at SELECTION-ANY-2).
 
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- SELECTION-ANY-2 (strong, af691ecae5b5505c7): the look's gaps, in `.claude/worktrees/seq-band-3`.
+- None: slice-2's lanes are merged; Finalize next.
 
 ## Next
 
