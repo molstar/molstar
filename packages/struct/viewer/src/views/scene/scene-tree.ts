@@ -30,6 +30,7 @@ import { SceneVolumes } from './scene-density.js';
 import { nodeMenu } from './scene-menus.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
+export { shareScenePicked } from './scene-picked.js';
 
 /** The groups under a structure, in their order. */
 export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other';
