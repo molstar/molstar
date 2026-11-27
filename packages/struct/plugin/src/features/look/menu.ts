@@ -28,7 +28,7 @@ import { type PresetPreview, PresetPreviewModel, shownComponents } from './previ
 import { LayerValueEntries } from './layers.js';
 import { failed, LastStyle, QuickStyles, styleCommands } from './styles.js';
 import { uncertaintyEntries } from './wiggle.js';
-import { type PaintedLook, type PaintedPart, PresetLooks, thumbnailOf } from './thumbnails.js';
+import type { PaintedLook, PaintedPart } from './thumbnails.js';
 
 export type { ThemeLegend } from './legends.js';
 export type { PresetPreview } from './preview.js';
@@ -72,11 +72,32 @@ export const LookGenerated: readonly GeneratedPrefix[] = [
   { prefix: 'structure.apply-style', key: /^[a-z-]+$/ },
 ];
 
-/** A preset's picture: its own thumbnail, the built-in's, a saved one's from what it keeps. */
-function pictureOf(info: PresetInfo, saved: (id: string) => PaintedLook | undefined): string | undefined {
-  if (info.thumbnail) return info.thumbnail;
-  const look = PresetLooks[info.id] ?? saved(info.id);
-  return look ? thumbnailOf(look) : undefined;
+/**
+ * The thumbnails' painter (its reference structure, the presets' looks): a chunk of its own, loaded at the feature's
+ * init, off the start; a row's picture is read when it is drawn, its icon until the painter is in (no row made again).
+ */
+type Painter = typeof import('./thumbnails.js');
+let painter: Painter | undefined;
+let painting: Promise<Painter> | undefined;
+/** @internal The painter, loaded once (the feature's init asks; a test awaits it). */
+export function loadThumbnails(): Promise<Painter> {
+  return (painting ??= import('./thumbnails.js').then((m) => (painter = m)));
+}
+
+/** A row's picture read when drawn: painted once the painter is in, then kept; none (its icon) before. */
+function lazyPicture(paint: (p: Painter) => string | undefined): () => string | undefined {
+  let made: { picture: string | undefined } | undefined;
+  return () => {
+    if (made) return made.picture;
+    if (!painter) return undefined;
+    made = { picture: paint(painter) };
+    return made.picture;
+  };
+}
+
+/** `command` with its `thumbnail` read when drawn (`toDefinition` keeps the getter). */
+function withPicture(command: StructCommand, picture: () => string | undefined): StructCommand {
+  return Object.defineProperty(command, 'thumbnail', { get: picture, enumerable: true, configurable: true });
 }
 
 /** The rows' source: made again when the catalog or the saved presets change. */
@@ -115,99 +136,110 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
       ...(a.target !== undefined ? { target: a.target } : {}),
       ...(a.mode ? { mode: a.mode as PresetApplyMode } : {}),
     });
-    const thumbnail = pictureOf(info, resultLook);
-    return {
-      id: `structure.apply-preset.${info.id}`,
-      title: info.title,
-      category: info.saved ? 'Saved' : (info.group ?? 'Presets'),
-      group: 'preset',
-      // the presets first, the group's other rows (by target, from a file) below (plugin › Presets › Menu)
-      order: -1,
-      icon: info.saved ? 'palette' : 'sparkles',
-      ...(thumbnail ? { thumbnail } : {}),
-      description: `${info.description ?? info.title}${info.adds ? ' Adds beside what is there.' : ''}${pure ? '' : ' Applies on click, no preview.'}`,
-      effect: 'view',
-      queues: true,
-      needs: ['loaded-structure'],
-      // the menu's values: its target
-      defaults: () => {
-        const target = scope();
-        return (target !== undefined ? { target } : {}) as Readonly<Record<string, never>>;
-      },
-      // greyed with its reason where it does not apply (EC-253)
-      when: () => {
-        let refs: readonly Ref[];
-        try {
-          refs = structures();
-        } catch (e) {
-          return e instanceof Error ? e.message : String(e);
-        }
-        for (const s of refs) {
-          const applies = presets.appliesNow(s, info.id);
-          if (applies !== true) return applies;
-        }
-        return true;
-      },
-      ...(pure && ctx.config.presets.preview
-        ? {
-            preview: (a: object) => ({ show: () => preview.show(args(a)) }),
-            // what it makes, under `config.preview.maxAtoms` only (no dry run of a huge structure per hover); a
-            // preview over its budget before says so
-            count: (a: { target?: TargetInput }) => {
-              let n = 0;
-              let any = false;
-              let coarse = false;
-              let large: number | undefined;
-              for (const s of structures(a.target)) {
-                const data = ctx.models.scene.structureData(s);
-                if (!data) continue;
-                if (data.elementCount > ctx.config.preview.maxAtoms) {
-                  large ??= data.elementCount;
-                  continue;
-                }
-                const slow = preview.slow(info.id, s);
-                if (slow) return slow;
-                coarse ||= preview.coarse(info.id, s);
-                const { result } = presets.resolve(s, info.id);
-                if (result) n += shownComponents(ctx, data, result.nodes).length;
-                any = true;
-              }
-              // past the size bound: said, never built per hover
-              if (!any && large !== undefined)
-                return `No preview: ${large.toLocaleString('en-US')} atoms, over the ${ctx.config.preview.maxAtoms.toLocaleString('en-US')} bound`;
-              return any ? `${n} component${n === 1 ? '' : 's'}${coarse ? ' · coarse preview' : ''}` : undefined;
-            },
+    // its own thumbnail, the built-in's, a saved one's from what it keeps (its result painted at the first draw)
+    const picture = info.thumbnail
+      ? () => info.thumbnail
+      : lazyPicture((p) => {
+          const look = p.PresetLooks[info.id] ?? resultLook(info.id);
+          return look ? p.thumbnailOf(look) : undefined;
+        });
+    return withPicture(
+      {
+        id: `structure.apply-preset.${info.id}`,
+        title: info.title,
+        category: info.saved ? 'Saved' : (info.group ?? 'Presets'),
+        group: 'preset',
+        // the presets first, the group's other rows (by target, from a file) below (plugin › Presets › Menu)
+        order: -1,
+        icon: info.saved ? 'palette' : 'sparkles',
+        description: `${info.description ?? info.title}${info.adds ? ' Adds beside what is there.' : ''}${pure ? '' : ' Applies on click, no preview.'}`,
+        effect: 'view',
+        queues: true,
+        needs: ['loaded-structure'],
+        // the menu's values: its target
+        defaults: () => {
+          const target = scope();
+          return (target !== undefined ? { target } : {}) as Readonly<Record<string, never>>;
+        },
+        // greyed with its reason where it does not apply (EC-253)
+        when: () => {
+          let refs: readonly Ref[];
+          try {
+            refs = structures();
+          } catch (e) {
+            return e instanceof Error ? e.message : String(e);
           }
-        : {}),
-      async run(a, _c, signal) {
-        preview.hide();
-        const r = await ctx.commands.run('structure.apply-preset', args(a), { signal });
-        failed(r);
-        // v5's quick styles: the style applied before is applied again (a preset brings its own light)
-        const style = LastStyle.get(ctx.config);
-        if (style) failed(await ctx.commands.run('structure.apply-style', { style }, { signal }));
-        return { message: r.message ?? `Applied ${info.title}`, changed: true };
+          for (const s of refs) {
+            const applies = presets.appliesNow(s, info.id);
+            if (applies !== true) return applies;
+          }
+          return true;
+        },
+        ...(pure && ctx.config.presets.preview
+          ? {
+              preview: (a: object) => ({ show: () => preview.show(args(a)) }),
+              // what it makes, under `config.preview.maxAtoms` only (no dry run of a huge structure per hover); a
+              // preview over its budget before says so
+              count: (a: { target?: TargetInput }) => {
+                let n = 0;
+                let any = false;
+                let coarse = false;
+                let large: number | undefined;
+                for (const s of structures(a.target)) {
+                  const data = ctx.models.scene.structureData(s);
+                  if (!data) continue;
+                  if (data.elementCount > ctx.config.preview.maxAtoms) {
+                    large ??= data.elementCount;
+                    continue;
+                  }
+                  const slow = preview.slow(info.id, s);
+                  if (slow) return slow;
+                  coarse ||= preview.coarse(info.id, s);
+                  const { result } = presets.resolve(s, info.id);
+                  if (result) n += shownComponents(ctx, data, result.nodes).length;
+                  any = true;
+                }
+                // past the size bound: said, never built per hover
+                if (!any && large !== undefined)
+                  return `No preview: ${large.toLocaleString('en-US')} atoms, over the ${ctx.config.preview.maxAtoms.toLocaleString('en-US')} bound`;
+                return any ? `${n} component${n === 1 ? '' : 's'}${coarse ? ' · coarse preview' : ''}` : undefined;
+              },
+            }
+          : {}),
+        async run(a, _c, signal) {
+          preview.hide();
+          const r = await ctx.commands.run('structure.apply-preset', args(a), { signal });
+          failed(r);
+          // v5's quick styles: the style applied before is applied again (a preset brings its own light)
+          const style = LastStyle.get(ctx.config);
+          if (style) failed(await ctx.commands.run('structure.apply-style', { style }, { signal }));
+          return { message: r.message ?? `Applied ${info.title}`, changed: true };
+        },
       },
-    };
+      picture,
+    );
   };
-  const styleRow = (s: (typeof QuickStyles)[number]): StructCommand => ({
-    id: `structure.apply-style.${s.id}`,
-    title: `Style: ${s.title}`,
-    category: 'Quick styles',
-    group: 'styles',
-    // the quick styles first, color by, palette and layers below (plugin › Presets › Menu)
-    order: -1,
-    icon: 'paintbrush',
-    thumbnail: thumbnailOf(s.painted),
-    description: s.description,
-    effect: 'view',
-    queues: true,
-    async run(_a, _c, signal) {
-      const r = await ctx.commands.run('structure.apply-style', { style: s.id }, { signal });
-      failed(r);
-      return { message: r.message ?? `Style: ${s.title}`, changed: true };
-    },
-  });
+  const styleRow = (s: (typeof QuickStyles)[number]): StructCommand =>
+    withPicture(
+      {
+        id: `structure.apply-style.${s.id}`,
+        title: `Style: ${s.title}`,
+        category: 'Quick styles',
+        group: 'styles',
+        // the quick styles first, color by, palette and layers below (plugin › Presets › Menu)
+        order: -1,
+        icon: 'paintbrush',
+        description: s.description,
+        effect: 'view',
+        queues: true,
+        async run(_a, _c, signal) {
+          const r = await ctx.commands.run('structure.apply-style', { style: s.id }, { signal });
+          failed(r);
+          return { message: r.message ?? `Style: ${s.title}`, changed: true };
+        },
+      },
+      lazyPicture((p) => p.thumbnailOf(s.painted)),
+    );
   const source: GeneratedCommands = {
     make() {
       const list = [...presets.catalog.value.filter((p) => p.kind === 'representation'), ...presets.saved.value];
@@ -239,6 +271,7 @@ export const LookMenu: StructFeature = {
     const parts = Previews.get(ctx.config)!;
     // the uncertainty wiggle's levels (v5's), compiled by the layers: a pure function, the same for every plugin
     LayerValueEntries.wiggle = uncertaintyEntries;
+    void loadThumbnails();
     const lazy = ctx.generated.register(lookRows(ctx, parts.preview));
     const offs = [
       ctx.models.presets.saved.listen(() => lazy.stale()),

@@ -97,6 +97,9 @@ export function toDefinition(
       : {}),
   };
   if (base.params) Object.defineProperty(out, 'fields', { get: fieldsOf, enumerable: true });
+  // a picture read when drawn (a lazily painted thumbnail) stays a getter
+  const thumbnail = Object.getOwnPropertyDescriptor(def, 'thumbnail');
+  if (thumbnail?.get) Object.defineProperty(out, 'thumbnail', { get: thumbnail.get, enumerable: true });
   Source.set(out, def);
   return out;
 }
