@@ -328,6 +328,54 @@ describe('ParamsForm', () => {
     expect(help()).toBe(false);
   });
 
+  it("the host's help over a param's own: for its value, a description, a legend and the host's controls", async () => {
+    const theme = PD.Select('chain', [
+      ['chain', 'Chain'],
+      ['uniform', 'Uniform'],
+    ]);
+    const form = new ParamsFormModel({ theme, plain: PD.Boolean(true) });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const asked: string[] = [];
+    render(
+      () => (
+        <ParamsForm
+          form={form}
+          help={(path) => {
+            asked.push(path);
+            return path === 'theme'
+              ? (v: string) =>
+                  v === 'chain'
+                    ? {
+                        description: 'Each chain its color.',
+                        legend: { kind: 'table-legend', table: [['A', 0xff0000]] },
+                        more: () => <button type="button">Show on canvas</button>,
+                      }
+                    : undefined
+              : undefined;
+          }}
+        />
+      ),
+      container,
+    );
+    await flush();
+    expect(asked).toEqual(['theme', 'plain']);
+    const [helped, plain] = [...container.querySelectorAll<HTMLElement>(`.${helpClasses.text}`)];
+    expect(helped.hasAttribute('data-help')).toBe(true);
+    expect(plain.hasAttribute('data-help')).toBe(false);
+    helped.click();
+    await flush();
+    expect(container.textContent).toContain('Each chain its color.');
+    expect(container.textContent).toContain('A');
+    expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Show on canvas')).toBe(true);
+    // a value the host has no help for: none (the ? goes)
+    form.set('theme', 'uniform');
+    await flush();
+    expect(helped.hasAttribute('data-help')).toBe(false);
+    expect(container.textContent).not.toContain('Each chain its color.');
+    container.remove();
+  });
+
   it("writes a number's unit after it and reads it with a slider's value", async () => {
     const form = new ParamsFormModel({
       opacity: PD.Numeric(40, { min: 0, max: 100, step: 1 }),

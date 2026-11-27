@@ -20,16 +20,23 @@ import { classes } from './_generated/help.module.css.js';
 export interface ParamHelp {
   description?: string;
   legend?: MolLegend;
+  /** The host's controls under them (a theme's Show on canvas): drawn while the help is open. */
+  more?: () => Child;
 }
 
 /**
- * A param's help for its current value: its `help(value)` when it has one (a color theme: the chosen theme's
- * description and legend), else its own description and legend; undefined when it has none.
+ * A param's help for its current value: the host's (`host(value)`, the form's `help`) when it gives one, else its
+ * `help(value)` when it has one (a color theme: the chosen theme's description and legend), else its own description
+ * and legend; undefined when it has none.
  */
-export function helpOf(param: PD.Any, value: ReadonlyState<any>): ReadonlyState<ParamHelp | undefined> | undefined {
-  const has = (h: ParamHelp | undefined) => (h && (h.description || h.legend) ? h : undefined);
-  if (param.help) {
-    const help = param.help;
+export function helpOf(
+  param: PD.Any,
+  value: ReadonlyState<any>,
+  host?: (value: any) => ParamHelp | undefined,
+): ReadonlyState<ParamHelp | undefined> | undefined {
+  const has = (h: ParamHelp | undefined) => (h && (h.description || h.legend || h.more) ? h : undefined);
+  if (host || param.help) {
+    const help = host ?? param.help!;
     return derive(
       value,
       (v) => {
@@ -39,7 +46,7 @@ export function helpOf(param: PD.Any, value: ReadonlyState<any>): ReadonlyState<
           return undefined;
         }
       },
-      (a, b) => a?.description === b?.description && a?.legend === b?.legend,
+      (a, b) => a?.description === b?.description && a?.legend === b?.legend && a?.more === b?.more,
     );
   }
   const own = has({ description: param.description, legend: param.legend });
@@ -120,6 +127,7 @@ function HelpBlock(props: { help: ReadonlyState<ParamHelp | undefined>; open: St
             <div class={classes.help}>
               {h.description ? <p class={classes.description}>{described(h.description)}</p> : null}
               {h.legend ? <LegendView legend={h.legend} /> : null}
+              {h.more ? h.more() : null}
             </div>
           )}
         </Show>

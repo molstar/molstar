@@ -109,6 +109,11 @@ export function ParamsForm(props: {
    * the choices that do not are left out (the current one still names the field). Without it every choice is listed.
    */
   choiceWhen?: FormOptions['choiceWhen'];
+  /**
+   * The host's help for a row (`path`: `group/name`), over its param's own: for its value, a description, a legend and
+   * the host's controls under them (a color theme's legend over what is drawn). None: the param's own help.
+   */
+  help?: FormOptions['help'];
 }) {
   const labels = props.labels ? { ...DefaultParamsFormLabels, ...props.labels } : DefaultParamsFormLabels;
   const options: FormOptions = {
@@ -118,6 +123,7 @@ export function ParamsForm(props: {
     elsewhere: props.elsewhere,
     changes: props.changes,
     choiceWhen: props.choiceWhen,
+    help: props.help,
     formId: uniqueId('msui-form'),
   };
   const search = props.search;

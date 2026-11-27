@@ -465,11 +465,15 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
   switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
   a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its
-  message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results).
+  message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme
+  help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks ›
+  Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
+  theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
-  (`changedPath`: the deepest key the values part at, a mapped value's `name`). Only representations have one so far.
+  (`changedPath`: the deepest key the values part at, a mapped value's `name`); Color theme's help is the viewer's
+  (`help`, ui's param help over the engine's: `representationThemeHelp`). Only representations have one so far.
 - **A press is a gesture**: from a press in the quick section or the full form to its release, the runs carry one
   `gesture`, so a slider's drag is one undo step (`coalesce`).
 - **Following** (EC-42): a change from elsewhere loads into the forms, sharing what is equal (`keepSame`), so only the
@@ -839,12 +843,15 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   per carbon color (v5's `carbonColor`: by chain, its default; by entity, uniform, by element), each painted with its
   params and run as `params` (the picked tile read back from them, `tileKey`). The theme's own params stay in the
   Options fold (v5's every param).
-- **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen (Color by's tiles, the Scene
-  inspector's Color row) the chosen theme's description, then its legend over what is drawn (the plugin's one source,
-  `ThemeInfo.legend`: the inspector's over its representation, Color by's over the structure; plugin › Themes ›
-  Legends), as ui's Legend, folding to its title (the fold is `legendFold`, one per theme and plugin, shared with the
-  corner), then "Show on canvas" or "Hide on canvas" (`view.legends`). Uniform has no legend. The Selection panel's
-  color takes a color, not a theme: no help there.
+- **Theme help** (`theme-help.tsx`, v5's color theme help): wherever a theme is chosen, the chosen theme's description,
+  then its legend over what is drawn (the plugin's one source, `ThemeInfo.legend`, plugin › Themes › Legends), then
+  "Show on canvas" or "Hide on canvas". In Color by's form, under the tiles: ui's Legend over the structure, folding to
+  its title (the fold `legendFold`, one per theme and plugin, shared with the corner), the toggle `view.legends`. In a
+  representation's full form, under its Color theme row (ui's param help, its ?; `representationThemeHelp`): the legend
+  over what that representation draws, the toggle that representation's legend (`representation.set-legend`; shown again
+  while every legend is hidden, `view.legends` shows the corner too), as Scene's row menu's Show legend. Uniform has a
+  description and no legend. The quick section has none. The Selection panel's color takes a color, not a theme: no help
+  there.
 - **The palette** (`representation.set-palette`'s own form): Default, Standard (each theme's own: painted as the chain
   theme's list), Colorblind safe, painted from their colors, and Custom: colors typed as text (`#rrggbb`, `rgb()`, a CSS
   name, by commas or spaces), set as a list.
@@ -857,7 +864,8 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
   menu's Hide legends) is kept over it in the settings' `layout.legends`. A legend folds to its title (the ui Legend's
   own: its title a button), the fold kept per theme for the plugin's life (`legendFold`, shared with the theme help;
   never saved), so a theme applied again stays folded. The list is compared by value: the engine's data changing without
-  the colors draws nothing again. Only a legend's title there takes the pointer.
+  the colors draws nothing again. Only a legend's title there takes the pointer. A representation whose legend is hidden
+  (`representation.set-legend`: Scene's Show legend, its full form's Hide on canvas) adds nothing to the corner.
 
 ### Canvas settings
 

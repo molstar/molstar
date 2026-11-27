@@ -10,7 +10,7 @@
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { SceneNode } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import { legendsShown } from '../looks/stage-looks.js';
+import { showRepresentationLegend } from '../looks/theme-help.js';
 import type { SceneRow, SceneTreeModel } from './scene-tree.js';
 
 /** The menu of a node's row (the structure menu: views' Scene). */
@@ -214,12 +214,7 @@ function legendItem(tree: SceneTreeModel, n: SceneNode): ContextMenuItem[] {
       icon: 'swatch-book',
       checked: on,
       toggle: true,
-      run: () =>
-        void (async () => {
-          await tree.host.run('representation.set-legend', { ref: n.id, show: !on });
-          if (!on && tree.has('view.legends') && !legendsShown(plugin).value)
-            await tree.host.run('view.legends', { show: true });
-        })(),
+      run: () => void showRepresentationLegend(plugin, (id, args) => tree.host.run(id, args), n.id, !on),
     },
   ];
 }

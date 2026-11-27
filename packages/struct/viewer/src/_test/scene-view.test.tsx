@@ -183,20 +183,55 @@ describe('Scene', () => {
     expect(header.textContent).not.toContain('Opacity');
   });
 
-  it("the Color row's help: the chosen theme's description and legend; Uniform has no legend", async () => {
+  it('the quick section: Type, the color swatches, Opacity; no theme help, legend or canvas toggle', async () => {
     await open();
     const repr = nodeOf('representation');
     await pick(repr.id);
-    const theme = () => inspector().querySelector<HTMLElement>('[data-struct-theme-help]');
-    const chain = inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Chain Id"]')!;
-    await click(chain);
+    await click(inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Element Symbol"]')!);
     await settle();
-    expect(theme()?.getAttribute('data-struct-theme-help')).toBe('chain-id');
-    expect(theme()?.querySelector('p')?.textContent).toMatch(/chain/i);
-    expect(theme()?.querySelector('[role=group] button')?.textContent).toBe('Chain Id');
+    const swatches = inspector().querySelector<HTMLElement>('[role="radio"][aria-label="Element Symbol"]')!;
+    const quick = swatches.closest('.msui-block') as HTMLElement;
+    expect(quick.querySelector('[data-struct-theme-help], [role=group][aria-label="Legend"]')).toBeNull();
+    expect(quick.textContent).not.toMatch(/on canvas/);
+    expect(inspector().querySelector('[data-struct-theme-help]')).toBeNull();
+    expect(inspector().textContent).toContain('Opacity');
+  });
+
+  it("the full form's Color theme help: the theme's description, its legend over what is drawn, Hide on canvas", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    await click(inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Element Symbol"]')!);
+    await settle();
+    // the label's own text (the row's label holds it and the ?)
+    const label = [...inspector().querySelectorAll<HTMLElement>('span[data-tip-overflow]')].find(
+      (e) => e.textContent === 'Color theme',
+    )!;
+    expect(label.hasAttribute('data-help')).toBe(true);
+    await click(label);
+    // the inspector's only legend: the help's (the quick section has none)
+    const field = inspector();
+    const legend = field.querySelector<HTMLElement>('[role=group][aria-label="Legend"]')!;
+    // the cartoon's elements (1CBS's polymer), never the periodic table
+    expect([...legend.querySelectorAll('span')].map((e) => e.textContent).filter((t) => t)).toEqual([
+      'C',
+      'N',
+      'O',
+      'S',
+    ]);
+    expect(field.textContent).toMatch(/element/i);
+    const toggle = field.querySelector<HTMLButtonElement>('[data-struct-legend-toggle] button')!;
+    expect(toggle.textContent).toBe('Hide on canvas');
+    await click(toggle);
+    expect(ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });
+    expect(toggle.textContent).toBe('Show on canvas');
+    await click(toggle);
+    expect(plugin.models.lookMenu.hiddenLegends.value.has(repr.id)).toBe(false);
+    // Uniform: its description, no legend and no toggle
     await click(inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!);
     await settle();
-    expect(theme()?.querySelector('[role=group]')).toBeFalsy();
+    expect(field.querySelector('[role=group][aria-label="Legend"]')).toBeNull();
+    expect(field.querySelector('[data-struct-legend-toggle]')).toBeNull();
   });
 
   it('L1: a theme from the swatches shows in the full form at once: one state, the focus on the swatch', async () => {

@@ -12,6 +12,7 @@ import { nameToLabel } from '../../forms/labels.js';
 import type { Child } from '../../dom/index.js';
 import type { ParamsFormModel } from '../../forms/params-form.js';
 import { classes } from './_generated/params-form.module.css.js';
+import type { ParamHelp } from './help.js';
 import type { ParamsFormLabels } from './labels.js';
 import type { ParamsEditors } from './params-editors.js';
 import type { ParamsSearch } from './params-search.js';
@@ -51,6 +52,11 @@ export interface FormOptions {
   choiceWhen?: (path: string, option: PD.SelectOption<any>) => boolean;
   /** What a row is, to find its editor by: the param's format, its provider. */
   describe?: (path: string, param: PD.Any) => { format?: string; provider?: string } | undefined;
+  /**
+   * The host's help for a row, over its param's own (`help.tsx`): for its value, a description, a legend and the host's
+   * controls under them (a color theme's legend over what is drawn, its canvas toggle); none: the param's own help.
+   */
+  help?: (path: string, param: PD.Any) => ((value: any) => ParamHelp | undefined) | undefined;
 }
 
 export const at = (place: Place, path: string, deeper = false): Place => ({
