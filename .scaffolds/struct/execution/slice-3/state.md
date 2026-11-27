@@ -5,14 +5,14 @@ recommended"; video export's defaults configurable).
 
 ## In progress
 
-- SCENE-OTHER (strong): `briefs/scene-other.md`, in `.claude/worktrees/scene-other`; alone (stage 1).
+- SYMMETRY and CMDLANG (strong): their briefs; each package wired to Struct* by the orchestrator's first commit.
+- Asked: an extension row's body in the inspector (as built), or under the row.
 
 ## Next
 
-1. SYMMETRY with CMDLANG (briefs to write), after SCENE-OTHER's merge.
-2. MODEL-ARCHIVE with VIDEO.
-3. The author tries the four in the app; Finalize.
+1. MODEL-ARCHIVE with VIDEO.
+2. The author tries the four in the app; Finalize.
 
 ## Verify
 
-Plugin minimal +145.9 of +147 kB; the app's start 4,914,127 of 4,930,000 (under 1 %: trim before the next raise).
+Plugin minimal +145.9 of +147 kB; the app's start 4,919,427 of 4,930,000 (under 1 %: trim before the next raise).

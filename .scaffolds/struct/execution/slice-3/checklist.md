@@ -5,7 +5,7 @@
 - [x] GATE 0: the plan agreed, its four questions answered; video export folded into extensions.md (the author's words in the tick's commit)
 
 <!-- Stage 1: Scene's other rows -->
-- [ ] **SCENE-OTHER** (`briefs/scene-other.md`, strong) Scene's other rows: a row kind with its body, Open, busy, the inspector's primary action, a refresh on outside state; the stand-in moved onto it; the empty Focus group dropped
+- [x] **SCENE-OTHER** (`briefs/scene-other.md`, strong, `8db7f977f`) Scene's other rows: a row kind with its body, Open, busy, the inspector's primary action, a refresh on outside state; the stand-in moved onto it; the empty Focus group dropped
 
 <!-- Stage 2: Assembly symmetry, the command language -->
 - [ ] **SYMMETRY** (`briefs/symmetry.md`, strong) Assembly symmetry: its row (4HHB's C2), axes, Color by cluster, the fetch on the asset manager

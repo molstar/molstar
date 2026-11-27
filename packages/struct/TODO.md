@@ -65,9 +65,8 @@
   `effect` reports two outcomes from the menu or a key (the stub's and the replay's); a mounted stub's generated
   prefixes (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code) and the
   stub commands' `params` and `effect`.
-- **Places (EXTHOST; with slice-3's SCENE-OTHER)**: `PlacesModel` (built and tested in the plugin, imported by nothing:
-  the viewer resolves its places itself) wired to the plugin and the viewer; a lazy viewer part's stub places (`when`,
-  label) fed to it as stubs.
+- **Places, the rest (EXTHOST)**: lazy viewer parts past Scene's other rows (stub places for the other kinds); the shell
+  wired to the places model's `open`, `close`, `active`, `grouped`.
 - **A particle list can't be renamed** (PARTICLES, 2026-11-27): the engine's list cell has no label param; a rename
   needs one there first.
 - **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
