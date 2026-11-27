@@ -19,6 +19,9 @@ import { QueryLanguages } from '../../../selection/languages.js';
 import { Tools } from '../../tools/index.js';
 import { Clipping } from '../index.js';
 import type { CutInfo } from '../index.js';
+import { testStructPlugin } from '../../../testing.js';
+import { Volume } from '../../volume/index.js';
+import { ccp4Map } from '../../volume/_test/fixtures.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
@@ -89,6 +92,45 @@ describe('cuts (F-CLIP-1)', () => {
       code: 'struct.clipping.bad-params',
     });
     await expect(p.run('clipping.add', { place: 'wedge' })).rejects.toMatchObject({ code: 'invalid' });
+    await p.run('clipping.clear');
+  });
+
+  it('a slab is one step: undone it is gone, redone it is back as it was', async () => {
+    const slab = await p.run<{ ref: string }>('clipping.add', { target: 'ligand', place: 'slab' });
+    const made = (await cuts()).find((c) => c.ref === slab.data!.ref)!;
+    await p.run('history.undo');
+    await p.settle();
+    expect(await cuts()).toEqual([]);
+    await p.run('history.redo');
+    await p.settle();
+    expect(await cuts()).toMatchObject([{ ref: made.ref, shape: 'cube', invert: true, scale: made.scale }]);
+    await p.run('clipping.clear');
+  });
+
+  it('place with nothing to place on: an empty selection, no representation of a type, around everything', async () => {
+    // nothing selected: the target resolves to nothing
+    await expect(p.run('clipping.add', { target: 'selection', place: 'slab' })).rejects.toMatchObject({
+      code: 'struct.target.not-found',
+    });
+    // no representation of the types asked for: nothing to cut
+    await expect(
+      p.run('clipping.add', { target: 'polymer', types: ['spacefill'], place: 'around' }),
+    ).rejects.toMatchObject({ code: 'struct.clipping.no-representation' });
+    // around keeps what is around a target: around everything is refused with why
+    for (const args of [{ everything: true, place: 'around' }, { place: 'around' }]) {
+      await expect(p.run('clipping.add', args)).rejects.toMatchObject({
+        code: 'invalid',
+        message: expect.stringContaining('name a target or a node'),
+      });
+    }
+    // a node (the polymer's component): placed on what it draws
+    const node = await p.run<{ ref: string }>('clipping.add', { node: one.polymer, place: 'around' });
+    expect((await cuts()).find((c) => c.ref === node.data!.ref)).toMatchObject({
+      shape: 'sphere',
+      invert: true,
+      representations: [one.cartoon],
+    });
+    expect(await cuts()).toHaveLength(1);
     await p.run('clipping.clear');
   });
 
@@ -408,5 +450,24 @@ describe('the area at Prism’s level (plugin › Tools › Clipping)', () => {
     await p.run('clipping.list');
     await p.run('selection.clear').catch(() => undefined);
     expect(p.plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
+});
+
+describe('place on a volume (plugin › Tools › Clipping, place)', () => {
+  let q: Awaited<ReturnType<typeof testStructPlugin>>;
+  beforeAll(async () => {
+    q = await testStructPlugin({ features: [QueryLanguages, Selection, Tools, Volume, Clipping] });
+  });
+  afterAll(() => q.dispose());
+
+  it('a volume loaded alone: a slab or around on its node is blocked (clipping needs a loaded structure), nothing written', async () => {
+    const r = await q.api.data.loadVolume({ file: ccp4Map('blob.ccp4') });
+    if (!r.ok) throw new Error(r.message);
+    const repr = r.value!.made.find((m) => m.kind === 'volume-representation')!.ref;
+    for (const place of ['slab', 'around'] as const) {
+      const added = await q.api.clipping.add({ node: repr, place });
+      expect(added).toMatchObject({ ok: false, code: 'blocked' });
+    }
+    expect((await q.api.clipping.list()).value).toEqual([]);
   });
 });

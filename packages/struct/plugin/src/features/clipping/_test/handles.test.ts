@@ -148,7 +148,7 @@ describe('the clip tool and a release (plugin › Tools › Clipping, Handles)',
     });
   });
 
-  it('each way out hides the handles and leaves the cut applied: Done, Escape, another tool', async () => {
+  it('the tool’s own ends (Done, Escape, another tool) hide the handles and leave the cut applied, unchanged', async () => {
     const ref = (await p.run<{ ref: string }>('clipping.add', { target: 'polymer', params: { shape: 'sphere' } })).data!
       .ref;
     const before = RepresentationClip.get(p.engine.state.data.cells.get(one.cartoon)!.transform.params)!.objects;

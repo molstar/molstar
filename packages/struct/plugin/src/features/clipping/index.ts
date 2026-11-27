@@ -275,7 +275,15 @@ export function clippingCommands(
       place: optional(PD.Select<CutPlace>('slab', PD.arrayToOptions<CutPlace>([...CutPlaces]))),
       params: optional(PD.Value<CutParams>({})),
     }),
-    check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
+    // around keeps what is around a target: around everything would keep everything (plugin › Tools › Clipping, place)
+    check: (args) =>
+      args.place === 'around' &&
+      (args.everything ||
+        (args.target === undefined &&
+          args.node === undefined &&
+          !(args.params as CutParams | undefined)?.representations))
+        ? 'Around keeps what is around a target: name a target or a node, not everything'
+        : targetRefusal(targets, args.target as TargetInput | undefined),
     async run(args) {
       const p = args.params ?? {};
       // an unknown place is refused by its params' check (`invalid`)

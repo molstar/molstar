@@ -28,6 +28,11 @@ export interface ClippingConfig {
     };
     /** 0.5 Å: positions and sizes within it (and directions within ~2.5 degrees) are the same cut ("the same cut again"). */
     sameWithin: number;
+    /**
+     * 300 atoms: a view keeps a selection whole against a new cut by default up to this size (a ligand, a few
+     * residues); a larger one (a chain) would leave the cut nothing to cut.
+     */
+    keepWholeMaxAtoms: number;
   };
 }
 
@@ -45,6 +50,7 @@ export function ClippingConfigDefaults(): ClippingConfig {
         around: 6,
       },
       sameWithin: 0.5,
+      keepWholeMaxAtoms: 300,
     },
   };
 }
