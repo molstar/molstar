@@ -20,6 +20,7 @@ start fixing"):
 1. The fix stage (PLACES-2 merged, `dc560d9e9`: the quick lane stable), two at a time, in the order of the orchestrator's walk
    (2026-11-27: load, recolor, select, color the selection; `fixes.md` › the walk), the core tasks first:
    - CLIPPING-2's merge after the author's word;
+   - SELECTION-ANY after its draft is agreed (`drafts/selection-any.md`: the author's call, 2026-11-27);
    - SEQ-BAND-2 with HIST-LOG-2; then SCENE-OTHER; then `fixes.md`'s remaining Open.
 3. After the fix stage, the layout check leaves the merge checks and runs by hand at gates (loop.md › Checks).
 4. G1-6 (the heavy lane and the perf tier at a quiet moment), GATE 2, NOVICE, MEASURE, GATE 3, FINALIZE.
