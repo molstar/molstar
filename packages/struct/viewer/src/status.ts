@@ -35,7 +35,7 @@ type ListedTask = StructPlugin['models']['tasks']['list']['value'][number];
 export interface TaskLead {
   /** 0..1; undefined: indeterminate. */
   readonly progress?: number;
-  /** "1.2 of 3.4 MB" for bytes, a line of the work ("Downloading 1.20 MB") for an unsized one; none: the share says it. */
+  /** "1.2 of 3.4 MB" for bytes, the size alone ("1.20 MB") for an unsized download, a line of the work ("Waiting for server") else; none: the share says it. */
   readonly detail?: string;
 }
 
@@ -63,7 +63,7 @@ function bytesWords(current: number, max: number): string {
  * What a root task shows of its progress (viewer › Stage › Status): its own when it reports one, else a part's: the
  * latest-started download's bytes (so a parse part never takes the bar over, and a second download leads once it
  * starts), else the latest download of files ("3 of 12 files"), else the latest part with a total; an unsized
- * download says its line ("Downloading 1.20 MB": a compressed body's length is unknown). `group` is the root and its
+ * download says its size alone ("1.20 MB": a compressed body's length is unknown). `group` is the root and its
  * parts, in the order they started.
  */
 export function taskLead(group: readonly ListedTask[]): TaskLead {
@@ -83,7 +83,10 @@ export function taskLead(group: readonly ListedTask[]): TaskLead {
   const bytes = latest((t) => messageKind(t.message) === 'bytes');
   if (bytes) {
     const p = sized(bytes);
-    return p ? share(bytes, bytesWords(p.current, p.max)) : { detail: lineOf(bytes.message!) };
+    if (p) return share(bytes, bytesWords(p.current, p.max));
+    // the label already says it downloads: the size alone ("25.89 MB"), nothing before one is known
+    const size = lineOf(bytes.message!).replace(/^Downloading\s*/, '');
+    return size ? { detail: size } : {};
   }
   const files = latest((t) => messageKind(t.message) === 'files' && !!sized(t));
   if (files) {

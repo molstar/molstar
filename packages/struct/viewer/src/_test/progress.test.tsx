@@ -115,7 +115,7 @@ describe('a download on the pill', () => {
     expect(root()!.progress).toBeCloseTo(1_200_000 / 3_400_000, 5);
     await d.gate.says('Downloading... 1.20 MB');
     await d.settled();
-    expect(root()).toMatchObject({ detail: 'Downloading 1.20 MB' });
+    expect(root()).toMatchObject({ detail: '1.20 MB' });
     expect(root()!.progress).toBeUndefined();
     await d.finish();
   });
@@ -253,5 +253,14 @@ describe('a long pill keeps clear of the canvas’s bottom middle', () => {
     } finally {
       await wide.close();
     }
+  });
+});
+
+describe('the label and the words', () => {
+  it('an unsized download says its size alone beside the label ("Download structure · 1.20 MB"), never the verb twice; none before a size', () => {
+    const task = (id: string, o: object) => ({ id, label: id, cancellable: true, started: 0, ...o }) as never;
+    const unsized = (message: string) => task('engine:1', { progress: 'indeterminate', message });
+    expect(taskLead([task('run:1', {}), unsized('Downloading... 25.89 MB')])).toEqual({ detail: '25.89 MB' });
+    expect(taskLead([task('run:1', {}), unsized('Downloading...')])).toEqual({});
   });
 });
