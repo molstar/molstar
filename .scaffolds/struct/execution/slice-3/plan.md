@@ -1,6 +1,6 @@
 # Plan: slice-3
 
-The loop is [loop.md](../slice-2/loop.md) (slice-2's, carried); the items are [checklist.md](checklist.md).
+The loop is [loop.md](loop.md) (slice-2's, with its fold-back applied); the items are [checklist.md](checklist.md).
 
 Work id `slice-3`. The first extensions on Struct\*'s places, in full: Assembly symmetry, the command language
 (PyMOL and VMD), Model Archive (quality and the PAE), and video export, with Scene's other rows they need. The
@@ -16,7 +16,7 @@ part of slice 4".
 | slice-1 | the plugin | the headless plugin, its commands, the default composition |
 | slice-2 | the views | every view's first version on the real plugin, the places with a stand-in, the first fixes |
 | slice-3 | the first extensions | Scene's other rows, then Assembly symmetry, Command language, Model Archive, video export |
-| slice-4 | fixing | the author's pass over the composed app, `fixes.md`'s carried Open, GATE 2, the novice, the measurements, GATE 3 |
+| slice-4 | fixing | the author's pass over the composed app, `fixes.md`'s carried Open, CLIPPING-3, HIST-LOG-2, GATE 2, the novice, the measurements (with an outcome column for the edge cases), GATE 3; `packages/sequences` deleted with Prism; CLIPPING-2's section folded into the designs after the volume work; `models.session.summary` |
 
 ## The designs
 
@@ -30,9 +30,9 @@ part of slice 4".
 
 ## How this work runs
 
-- Slice-2's loop as it stands: two lanes at once, a fix round counts as its lane; reviews fresh (fast); owners reused
-  while warm; related work back to back; the orchestrator looks in the app (not only a story) and merges; nothing left
-  running.
+- The loop (slice-2's with its fold-back): two lanes at once, a fix round counts as its lane; reviews fresh (fast);
+  owners reused while warm; related work back to back; the orchestrator looks in the app (not only a story) and
+  merges; nothing left running.
 - Each extension package gains its two exports and their `_test` folders (extensions.md › Consequences), loads lazily
   (Lazy loading), runs every action as a command (`<extension>.<verb>`), and moves its reads onto the asset manager
   (EC-344: until then refused for `url` and `file` origins).

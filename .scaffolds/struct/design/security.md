@@ -93,13 +93,16 @@ interface StructSecurityPolicy {
 |---|---|---|---|---|
 | schemes | `https:`, relative, `blob:`, `data:` (bounded) | the same | `file:` under `root` only | none (the fixture adapter) |
 | hosts for `person`, `host` | any | any | listed only (none by default) | none |
-| hosts for `url`, `file` | any public host | the host's list, else the page's own origin | listed only | none |
+| hosts for `url`, `file`, `link` | any public host | any public host; restricted by the host's list (`hosts`, or `page`) | listed only | none |
 | private network | refused for `url`, `file`, `link`; allowed for `person`, `host` | refused for `url`, `file`, `link` | refused unless listed | — |
 | credentials | `omit` | `omit` unless the host sets it | `omit` | — |
 | redirects | `follow`, re-judged at each hop | `follow`, re-judged | `error` | — |
 | unknown hosts from a file | `ask` (one prompt) | `refuse` | `refuse` | `refuse` |
 | one read | 1 GB, 10 min | 512 MB, 5 min | 1 GB, 10 min | — |
 
+- **Defaults allow; options restrict** (the author, 2026-11-26: "allow things by default, and leave options for people
+  who care about these"): a browser viewer, the app or an embedding, reads any public host; a host restricts by its
+  list; the private network and the server's reads stay strict.
 - **Why any public host in the app**: reading public data without credentials is what the app is for, and the browser
   already isolates it (CORS, no cookies sent); the harm is reaching what only the opener can reach, so private
   addresses are refused from origins the opener did not type. **Why Node lists hosts**: a server fetching what a file

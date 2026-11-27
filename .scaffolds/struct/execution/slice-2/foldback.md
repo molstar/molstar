@@ -242,3 +242,11 @@ slice-2 closes with GATE 3 carried to slice-4; CLIPPING-2's section folded into 
 (slice-4), `models.session.summary` to slice-4; the features table gains a built status at this reconcile, the edge
 cases an outcome column in slice-4's measurements; the brief check fixed (hyphenated lane ids, proofs in Notes), not
 the findings' shape.
+
+Applied, one line each: B1, B8 in `_method/loop.md`'s Lanes at once and `_method/state.md` (Owners); B2, B4, B11 in
+the loop's look; B3, B9, B13 in its merge; B12, B15 in its check; B16 in its review and `_method/findings.md`; B9, B10,
+B12, B15 in `_method/brief.md`'s Checks, B5, B14 in its Items; B5, B6, B13 in the instance's Adaptations; B6 in
+ux-principles.md › 5; B7 in security.md's defaults (the plugin spec already said so); every rule in slice-3's
+`loop.md`. The features table's `built` status (257 rows); the brief check reads hyphenated ids, Notes cells and ranges
+(33 of 48 slice-2 briefs pass; 14 rows keep a count without proofs, CLIPPING-3 has none, carried). Slice-4's items in
+slice-3's plan › Where this is heading.

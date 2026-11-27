@@ -32,6 +32,12 @@ two heavy test runs at once.
   runtimes on untrusted input>) and its independent review keep the strong one. The brief names the model, the
   findings row records it; the orchestrator's look and checks gate both alike.
 - **One agent in the browser pane at a time**; a hidden pane is read by text.
+- **Owners resumed while warm**: a lane in an area someone built goes to that agent (a new brief, worktree and branch,
+  reset first) only while its cache is warm (last turn within about an hour, or a small context); a cold owner's area
+  gets a fresh agent briefed from its records; the queue runs an owner's lanes and an area's follow-ups back to back;
+  reviews stay fresh. Why: rebuilt context cost more than a resume, and a cold resume more than a fresh read.
+- **Nothing left running**: a look's server stops when the look ends, one at a time; each merge sweeps stray dev
+  servers and watchers. Why: background processes piled up (a Storybook ran four days).
 
 ## Each step
 
@@ -61,6 +67,8 @@ two heavy test runs at once.
      review). A red check goes back to the lane once; red twice after a fix stops the lane and comes to the author. A lane that
      touches module-level state (a registry, a layer stack, a config default) has run its package's quick lane three
      times, one shuffled (`--sequence.shuffle`), and the merged tree runs it so again: leaks between files show only so.
+     Green is exit 0: an unhandled error fails the run whatever its test count. The lane ran `file-size`, the
+     workspace check and lint before its review, so the review spends no finding on them.
    - **items landed, not reported**: tick each numbered item of the brief against a test or an output by name in the
      findings row (`features-planned.ts --brief` fails an item the row leaves unanswered); an unticked item goes back to
      the lane or into `fixes.md`. A design's "Built" note lists ticked
@@ -70,9 +78,14 @@ two heavy test runs at once.
      with real pointer events (click, a pointer path for hover, a press that could start a drag, keys) and says what
      each did, compared with the design's mock, gesture by gesture. A screenshot is evidence only
      with a second one after the pointer moved off, or with the DOM or the pixels agreeing.
+     It runs when the review lands, its items joining the review's fix round (a follow-up lane is for the author's
+     later finds), and walks the product's core tasks in the app with live data, beside the lane's stories. Look items
+     are proven by the layout check in a real browser (every story, two widths, both themes) or this look, never by
+     jsdom alone.
    - **review**: a separate reviewer **in a worktree of its own**, given the diff, the designs and the screenshots,
-     never the lane's conclusions; strong for a design's core, fast for a pure split (with the "no behaviour change"
-     check). It checks:
+     never the lane's conclusions; fast by default, strong where the lane designs a command or touches the read policy
+     or the engine (a pure split adds the "no behaviour change" check); aimed at what only a read finds, leaving looks,
+     the composition and sizes to the look and the checks; its cost goes in the findings row. It checks:
      - the design followed: its rules, its Configuration table, its matrix cells;
      - host neutrality: nothing the host owns taken (<the undo stack, the keymap, the chrome, the animation loop>);
      - minimal code and module size (§module-size): reuse before new helpers; a file past 800 lines is a question in
@@ -94,7 +107,10 @@ two heavy test runs at once.
      changes the lane asked for; lower the file-size baseline (`file-size.ts --update`) when a listed file shrank;
      delete the design's mock when this merge lands the built view; install, run the checks (the scaffold's too) on the
      merged tree, remove the lane's worktree and branch. The orchestrator stages by path, never `commit -a` or `.`, and
-     keeps its own scripts in its scratchpad.
+     keeps its own scripts in its scratchpad. The merge checks include the layout and fidelity sweeps where the work
+     has them (a replaced action run with the old defaults, its request compared with the old builder's) and the
+     app's tests for what the app composes. A size raise names its bytes, cause and the trim tried; under about 1 %
+     headroom the next lane that grows the bound trims first.
    - **record**: the lane's row appended to `findings.md` ([findings.md](findings.md)): the model, the items answered
      (`<n> ✓ <proof>` or `<n> ✗ not landed: <where it went>`, one per numbered item, checked by `features-planned.ts
      --brief <brief.md> --findings <findings.md>`), the review's and the look's findings by kind (bug, missing

@@ -128,6 +128,9 @@ without inheriting the look.
 - **The first layer is the common case.** A row shows its name, one line of facts, its eye and its menu; the inspector
   shows quick settings (type, color, opacity, size) above the full form; a load form opens with the one field it needs.
   Options fold under "More options"; a fold's head says what changed, never what did not (visual-language.md, B3).
+- **Nothing the old view had is lost.** A view that replaces a v5 control keeps every parameter, option, default and
+  example reachable, behind a fold if need be; a more capable sibling (Prism's clipping and move) is the bar where one
+  exists. Why: the author, 2026-11-26: "we should not lose 'fidelity' of the details that already worked well in V5".
 - **One density, stepped by room.** `@molstar/ui`'s compact density for panels (one-line rows, 28 px desktop, 44 px
   touch; configurable: `viewerSpec.density.rowPx`), the rail stepping by its own height, the toolbar folding into one
   menu on a narrow stage. Nothing scales text to fit.

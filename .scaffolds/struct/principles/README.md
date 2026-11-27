@@ -105,6 +105,15 @@ applies them.
 - **A typed API has negative probes** (with the code mocks): every typed path of the public API has a `@ts-expect-error`
   probe in the code mocks, and from slice-1 in `@molstar/struct-plugin`'s tests; an API lane keeps a strong review.
   Why: NAMES round 2's mocks compiled while the typed `run` was never picked (slice-0's fold-back, B3).
+- **A look bug is a shared pattern's** (with §single-design-system): a layout or chrome bug is fixed once in
+  `@molstar/ui`'s pattern and every view takes it; a brief names the pattern, not the view. Why: the author, twice in
+  a day: "a common pattern in the packages/ui and applied consistently" (slice-2's fold-back, B5).
+- **A rebuilt view keeps the old one's details**: a view replacing a v5 control keeps every parameter, option, default
+  and example reachable, and a more capable sibling (Prism's) is the bar where one exists. Why: "we should not lose
+  'fidelity' of the details that already worked well in V5" (B6).
+- **Headroom before a raise**: sizes grow (trim, then raise), and a raise names its bytes, cause and the trim tried;
+  under about 1 % headroom the next lane that grows the bound trims first; an extension's start delta is 0 B (lazy).
+  Why: the app's start bound rose five times in a day (B13).
 
 ## Open items
 
