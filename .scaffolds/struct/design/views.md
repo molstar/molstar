@@ -173,7 +173,7 @@ playing trajectory, two tasks): the bar and the toolbar share the bottom row; th
 under 560 px wide (configurable: `viewerSpec.layout.cornerRowBelowPx`) the corner takes its own row. Dark: the chrome's
 ink follows the canvas's color, not the theme. **Mock**: `Struct*/Viewer/Design/Viewer/Viewer` (empty, desktop, compact,
 landscape phone, embedded) and the chrome in `Viewer/Selection` (the mock retired), `Viewer/History` (the mock retired: the status column with a task and its parts) and
-`Mocks/Sequence` (the trajectory bar).
+`Viewer/Sequence` (the trajectory bar; the mock retired).
 
 ### Playback bar (with the snapshots, trajectory or particles feature)
 
@@ -534,7 +534,9 @@ The frame row first under a structure with frames ("Model 3 of 10", scrubber, pr
 (F-TRAJ-1 to F-TRAJ-5). Binds `trajectory.*`. One frame request in flight, the latest wins (EC-111). An ensemble shown
 whole (the structure menu's All models, EC-349) is one group row; the sequence band's hover lights the shown model only.
 **Defaults**: one frame: no row (EC-110); a hundred thousand frames: the scrubber by fraction, the label exact.
-**Mock**: `Mocks/Sequence` (its Trajectory and NMR models stories: the row on screen and off, playing).
+**Mock**: `Viewer/Sequence` (the mock retired: its Trajectory and NMR models stories, the row on screen and off,
+playing). The bar's mode and periodic box menu sit in `TimelineRow`'s `actions`; the frame row's inspector holds
+Mode, Seconds per pass and the periodic box.
 
 ### Volume controls (optional with the volume feature)
 
@@ -831,8 +833,9 @@ is usable. Tracks are listed in the composition's order (the built-ins, then the
 one Sequence node for the group, showing the shown model. Binds Seq\*'s viewer through the plugin's sequence adapter;
 its edits on the one undo stack (F-HIST-2). **Defaults**: no polymer: no band (EC-44); chains set to none: no band until
 one is shown (EC-124); past the size gate (`config.sequence.syncLimits`, its `residues` field) whole chains light and the inspector says
-so in a muted "whole chains" line (EC-125). **Mock**: `Mocks/Sequence` (the band, tracks, a big structure, a
-trajectory, NMR models).
+so in a muted "whole chains" line (EC-125). The band's text and tracks are two views of one description, the style a
+view's choice (never a document change). **Mock**: `Viewer/Sequence` (the mock retired: the band, tracks, a big
+structure, a trajectory, NMR models).
 
 ### State tree (optional, expert, a page)
 

@@ -109,6 +109,34 @@ describe('frames and playback', () => {
     expect(past).toMatchObject({ ok: false, detail: { code: 'struct.trajectory.no-frame' } });
   });
 
+  it("models.frames: a structure's frame follows a frame set and a playback's tick; one frame without any", async () => {
+    const q = await make();
+    const [s] = (await loadProtein(q)).structures;
+    const frame = q.models.frames.of(s);
+    const { frames } = await value<{ frames: number }>(q.api.trajectory.get({ structure: s }));
+    expect(frame.value).toMatchObject({ frame: 0, frames, periodic: 'whole' });
+    await value(q.api.trajectory.setFrame({ structure: s, frame: 3 }));
+    await q.settle();
+    expect(frame.value.frame).toBe(3);
+    await value(q.api.trajectory.setOptions({ secondsPerPass: frames / 10 }));
+    await value(q.api.trajectory.play({ structure: s }));
+    for (let i = 0; i < 3; i++) {
+      clock.step(100);
+      await q.settle({ frames: false });
+    }
+    await value(q.api.trajectory.stop());
+    expect(frame.value.frame).toBe((await value<{ frame: number }>(q.api.trajectory.get({ structure: s }))).frame);
+    expect(frame.value.frame).not.toBe(3);
+    expect(q.models.frames.of('nothing').value).toEqual({ frame: 0, frames: 1 });
+    // a structure gone: one frame, and let go
+    const model = q.models.frames as unknown as { size: number };
+    expect(model.size).toBe(1);
+    await value(q.commands.run('session.clear', { confirm: true }));
+    await q.settle();
+    expect(frame.value).toEqual({ frame: 0, frames: 1 });
+    expect(model.size).toBe(0);
+  });
+
   it('plays on the clock port, a frame per share of a pass; stop ends it; options change how', async () => {
     const q = await make();
     const [s] = (await loadProtein(q)).structures;

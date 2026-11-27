@@ -52,11 +52,12 @@ const chains = (q: StructPluginInternals) => {
   const model = v.spec.model.value;
   return structureFacts({ model, overlay: v.store.currentOverlay(model) }, DescribedComplex)!.units.map((u) => u.chain);
 };
-/** The described view's nodes of a kind: their ids, and the layers' params. */
+/** The described view's nodes of a kind: their ids, and the layers' params (the text view repeats the first's). */
 function nodes(q: StructPluginInternals, kind: string): Node[] {
   const out: Node[] = [];
   const walk = (n: Node) => {
     if (n.kind === kind) out.push(n);
+    if (n.kind === 'view' && n.id === 'text') return;
     for (const c of n.children ?? []) walk(c);
   };
   walk(viewerOf(q).spec.root.value);
@@ -131,6 +132,41 @@ describe('the band: chains, tracks, colors (the document)', () => {
   });
 });
 
+describe('the chains as a state', () => {
+  it('asked as the scene first tells the structure, filled with its data; read again at a rebuild; let go when the structure goes', async () => {
+    p = (await testStructPlugin({ features: [Selection, Focus, Hover, Sequence] })) as StructPluginInternals;
+    const q = p;
+    let early: { value: readonly { id: string }[] } | undefined;
+    let before = -1;
+    // the first root as the scene tells it: the inspector may be opened then
+    const off = q.models.scene.roots.listen((roots) => {
+      if (early || !roots[0]) return;
+      early = q.models.sequence.chainsOf(roots[0].id);
+      before = early.value.length;
+    });
+    const bytes = new Uint8Array(readFileSync(new URL('1tup.bcif', Examples)));
+    const r = await q.commands.run('data.load-files', { files: [{ name: '1tup.bcif', bytes }] });
+    if (!r.ok) throw new Error(r.message);
+    await q.settle();
+    off();
+    expect(before).toBeLessThanOrEqual(5);
+    expect(early!.value.map((c) => c.id)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    const ref = (r.value as LoadResult).structures[0];
+    const list = q.models.sequence.chainsOf(ref);
+    const was = list.value;
+    // a rebuild (another assembly): the list read again from the new data
+    const asm = await q.commands.run('structure.set-assembly', { structure: ref, assembly: 'model' });
+    expect(asm.ok, asm.ok ? '' : asm.message).toBe(true);
+    await q.settle();
+    expect(list.value).not.toBe(was);
+    expect(q.models.sequence.shownChains.value).toBe(list.value);
+    await q.commands.run('session.clear', { confirm: true });
+    await q.settle();
+    expect(list.value).toEqual([]);
+    expect((q.models.sequence as unknown as { chainStates: number }).chainStates).toBe(0);
+  });
+});
+
 describe('the band: style, legend, follow (the view)', () => {
   it('style and legend are view state: no step', async () => {
     const { q } = await make();
@@ -141,6 +177,33 @@ describe('the band: style, legend, follow (the view)', () => {
     expect(q.models.sequence.legend.value).toBe(false);
     expect((await ok(q.commands.run('sequence.set-legend', { visible: false }))).result?.changed).toBe(false);
     expect(steps(q)).toBe(before);
+  });
+
+  it("style shows the description's tracks or text view: a view's choice, no step, the spec unchanged", async () => {
+    const { q } = await make();
+    const shown = () => viewerOf(q).view.view.value;
+    // two views of one description: tracks first, lines of letters second
+    expect(nodes(q, 'view').map((v) => v.params?.layout ?? 'tracks')).toEqual(['tracks', 'text']);
+    expect(shown()).toBeUndefined();
+    const before = steps(q);
+    const root = viewerOf(q).spec.root.value;
+    await ok(q.commands.run('sequence.set-style', { style: 'text' }));
+    expect(shown()).toBe('/views/text');
+    expect(viewerOf(q).spec.root.value).toBe(root);
+    // a structure described again (a chain picked) keeps the style's view
+    await ok(q.commands.run('sequence.set-chains', { chains: ['A'] }));
+    expect(shown()).toBe('/views/text');
+    await ok(q.commands.run('sequence.set-style', { style: 'tracks' }));
+    expect(shown()).toBeUndefined();
+    expect(steps(q)).toBe(before + 1);
+  });
+
+  it("apart: the text view is one section of the complex, never every chain's again", async () => {
+    const { q } = await make();
+    await ok(q.commands.run('sequence.set-chains', { chains: 'all', apart: true }));
+    const views = nodes(q, 'view');
+    const count = (v: Node) => (v.children ?? []).filter((c) => c.kind === 'section').length;
+    expect(views.map(count)).toEqual([5, 1]);
   });
 
   it("follow: a link may not, a host's is held for the run; only a person's is kept", async () => {
@@ -172,11 +235,12 @@ describe('the band conformance', () => {
   it('every band command conforms: params, results, effect, undo (the level a plain record)', async () => {
     const { q, ref } = await make();
     const own = (id: string) =>
-      /^sequence\.(set-chains|add-track|remove-track|set-colors|set-style|set-legend|follow)$/.test(id);
+      /^sequence\.(set-chains|add-track|remove-track|set-tracks|set-colors|set-style|set-legend|follow)$/.test(id);
     const cases: Record<string, object> = {
       'sequence.set-chains': { structure: ref, chains: ['A', 'B'] },
       'sequence.add-track': { structure: ref, track: 'ruler' },
       'sequence.remove-track': { structure: ref, track: 'letters' },
+      'sequence.set-tracks': { structure: ref, tracks: ['ruler', 'letters'] },
       'sequence.set-colors': { structure: ref, theme: 'hydrophobicity' },
       'sequence.set-style': { style: 'text' },
       'sequence.set-legend': { visible: false },

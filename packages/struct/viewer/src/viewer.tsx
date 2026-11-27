@@ -28,6 +28,7 @@ import {
   type StructResult,
   type StructView,
 } from '@molstar/struct-plugin';
+import { bindBand } from './bands.js';
 import { viewerExtension } from './commands.js';
 import { LayoutKeeper } from './layout.js';
 import { StagePanes } from './panes.js';
@@ -42,7 +43,7 @@ import {
   type UiTheme,
   UiThemes,
 } from './spec.js';
-import { bindStage, StructStage, toolbarGroups } from './stage.js';
+import { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 import { statusBridge } from './status.js';
 import {
   defineViewerStyles,
@@ -57,6 +58,7 @@ import { CommandMenuModel } from './views/menu/menu-model.js';
 import { legendsShown, setLegendsShown, StageLooks, topRightOccupied } from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
+import { framesChrome } from './views/trajectory/frames-bar.js';
 import { openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
 import { hostsPromptChrome } from './hosts-prompt.js';
 
@@ -243,8 +245,26 @@ export async function createStructViewer(
         }),
       ),
       ...panes.defs(),
+      // the bands over the canvas: panes of the split stage above it, no header (viewer › Sequence)
+      ...places.tops.map(
+        (t): ShellViewDef => ({
+          id: t.id,
+          title: t.label,
+          icon: t.icon,
+          home: 'top',
+          canvas: true,
+          remember: false,
+          ...(t.heightPx ? { region: { size: t.heightPx } } : {}),
+          render: wrap(t.view, viewer),
+        }),
+      ),
     ];
     undo.push(shell.registerViews(defs));
+    // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
+    for (const t of places.tops) {
+      const band = { id: t.id, shown: t.shown(viewer), ...(t.heightPx ? { heightPx: t.heightPx } : {}) };
+      undo.push(bindBand(plugin, shell, band, options.timers));
+    }
     undo.push(
       shell.registerSections(
         places.sections.map((s) => ({
@@ -337,6 +357,9 @@ export async function createStructViewer(
     // the selection bar, the tool's hint and the canvas's menus (viewer › Selection › Bar, menus)
     const chrome = selectionChrome(viewer);
     undo.push(() => chrome.dispose());
+    // the playing frames' chip and bar (viewer › Trajectory)
+    const frames = framesChrome(viewer, storyBarShown(viewer, storyOpen));
+    undo.push(() => frames.dispose());
     // the unknown-hosts prompt in the bottom row while an open waits for it (viewer › Stage › Hosts)
     const hosts = hostsPromptChrome(plugin, stage);
     undo.push(() => hosts.dispose());
@@ -354,7 +377,8 @@ export async function createStructViewer(
           chrome.attach(el);
         }}
         storyOpen={storyOpen}
-        row={{ ...chrome.row, ...hosts.row }}
+        row={{ ...chrome.row, ...frames.row, ...hosts.row }}
+        framesLead={frames.lead}
         topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
         overlays={
           <>

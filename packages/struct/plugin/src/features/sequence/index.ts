@@ -27,9 +27,25 @@ import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { SequenceRuntime } from './runtime.js';
-import { bandCommands, DefaultBand, type SequenceBand, type SequenceChains, type SequenceStyle } from './band.js';
+import {
+  bandCommands,
+  DefaultBand,
+  polymerChainList,
+  SequenceGroup,
+  type SequenceBand,
+  type SequenceChain,
+  type SequenceChains,
+  type SequenceStyle,
+} from './band.js';
 
-export { BandTracks, DefaultBand, type SequenceBand, type SequenceChains, type SequenceStyle } from './band.js';
+export {
+  BandTracks,
+  DefaultBand,
+  type SequenceBand,
+  type SequenceChain,
+  type SequenceChains,
+  type SequenceStyle,
+} from './band.js';
 
 /** `data.load-svs`: exactly one source (EC-244). */
 export type LoadSvsArgs =
@@ -55,6 +71,12 @@ export interface StructSequenceModel {
   readonly bands: ReadonlyState<ReadonlyMap<Ref, SequenceBand>>;
   /** A structure's band, its defaults when none was set. */
   band(structure: Ref): SequenceBand;
+  /** A structure's polymer chains, what `sequence.set-chains` takes (a checklist's rows); none for no structure. */
+  chains(structure: Ref): readonly SequenceChain[];
+  /** The same as a state: read again when the engine's data changes (a structure rebuilt, its data arriving). */
+  chainsOf(structure: Ref): ReadonlyState<readonly SequenceChain[]>;
+  /** The polymer chains of the structure the band shows (none without one): what the band's showing reads. */
+  readonly shownChains: ReadonlyState<readonly SequenceChain[]>;
   /** No band, text or tracks (`sequence.set-style`): the view's, never saved. */
   readonly style: ReadonlyState<SequenceStyle>;
   /** Whether the band's legend shows (`sequence.set-legend`): the view's, never saved. */
@@ -83,6 +105,8 @@ declare module '../../commands/table.js' {
     /** A built-in track (`ruler`, `letters`) added at the band's end. */
     'sequence.add-track': Cmd<{ structure?: Ref; track: string }>;
     'sequence.remove-track': Cmd<{ structure?: Ref; track: string }>;
+    /** The tracks shown, in order (Show all: every built-in track in one step). */
+    'sequence.set-tracks': Cmd<{ structure?: Ref; tracks: readonly string[] }>;
     /** The letters' color scheme (Seq*'s, by name; `default`: the alphabet's own). */
     'sequence.set-colors': Cmd<{ structure?: Ref; theme: string; params?: object }>;
   }
@@ -102,6 +126,8 @@ export interface SequenceState {
   readonly wholeChains: State<boolean>;
   readonly unlinked: State<readonly string[]>;
   readonly bands: State<ReadonlyMap<Ref, SequenceBand>>;
+  /** The view's style: a structure is described in its layout (`text` or `tracks`). */
+  readonly style: State<SequenceStyle>;
 }
 
 const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
@@ -194,10 +220,11 @@ class SequenceModel implements StructSequenceModel {
     wholeChains: new State(false),
     unlinked: new State<readonly string[]>([]),
     bands: new State<ReadonlyMap<Ref, SequenceBand>>(new Map()),
+    style: new State<SequenceStyle>('tracks'),
   };
   readonly structure = this.state.structure.asReadonly;
   readonly bands = this.state.bands.asReadonly;
-  readonly style = new State<SequenceStyle>('tracks');
+  readonly style = this.state.style;
   readonly legend = new State(true);
   /** The `sequence-bands` level's revision: raised by every band change. */
   bandsRevision = 0;
@@ -214,8 +241,48 @@ class SequenceModel implements StructSequenceModel {
   readonly #ctx: StructFeatureContext;
   #disposed = false;
 
+  /**
+   * The chain lists asked for, by structure (one asked before its data is there waits for it); a structure whose data
+   * was there and is gone leaves the map (its state says none).
+   */
+  readonly #chainStates = new Map<Ref, { state: State<readonly SequenceChain[]>; seen: boolean }>();
+  readonly #shownChains = new State<readonly SequenceChain[]>([]);
+  readonly shownChains = this.#shownChains.asReadonly;
+  readonly #offs: (() => void)[] = [];
+
   constructor(ctx: StructFeatureContext) {
     this.#ctx = ctx;
+    // the lists follow the engine's data and the structure shown (the list is cached by the structure's data: the same
+    // array while it is unchanged, so an unchanged list writes nothing)
+    this.#offs.push(
+      ctx.engineData.listen(() => this.#refreshChains()),
+      this.state.structure.listen(() => this.#refreshChains()),
+    );
+  }
+
+  #refreshChains() {
+    for (const [ref, entry] of this.#chainStates) {
+      entry.state.set(polymerChainList(this.#ctx, ref));
+      if (this.#ctx.models.scene.structureData(ref)) entry.seen = true;
+      else if (entry.seen) this.#chainStates.delete(ref);
+    }
+    const shown = this.state.structure.value;
+    this.#shownChains.set(shown === undefined ? [] : polymerChainList(this.#ctx, shown));
+  }
+
+  chainsOf(structure: Ref): ReadonlyState<readonly SequenceChain[]> {
+    let entry = this.#chainStates.get(structure);
+    if (!entry) {
+      const seen = !!this.#ctx.models.scene.structureData(structure);
+      entry = { state: new State(polymerChainList(this.#ctx, structure)), seen };
+      this.#chainStates.set(structure, entry);
+    }
+    return entry.state.asReadonly;
+  }
+
+  /** Chain lists held (tests: a structure gone leaves none). */
+  get chainStates(): number {
+    return this.#chainStates.size;
   }
 
   get current(): SeqViewer | undefined {
@@ -224,6 +291,10 @@ class SequenceModel implements StructSequenceModel {
 
   band(structure: Ref): SequenceBand {
     return this.state.bands.value.get(structure) ?? DefaultBand;
+  }
+
+  chains(structure: Ref): readonly SequenceChain[] {
+    return polymerChainList(this.#ctx, structure);
   }
 
   setBands(bands: ReadonlyMap<Ref, SequenceBand>) {
@@ -265,6 +336,8 @@ class SequenceModel implements StructSequenceModel {
   /** Synchronous unless a runtime is being made (a plugin that never used the feature disposes in the same tick). */
   dispose(): void | Promise<void> {
     this.#disposed = true;
+    for (const off of this.#offs.splice(0)) off();
+    this.#chainStates.clear();
     if (this.#making && !this.runtime)
       return this.#making.then(
         (r) => r.dispose(),
@@ -354,6 +427,7 @@ export const Sequence: StructFeature = {
   title: 'Sequence',
   depends: ['data-loads', 'scene', 'selection', 'focus'],
   formats: SvsFormats,
+  groups: [SequenceGroup],
   behaviors: [FollowBehavior],
   models: (ctx) => ({ sequence: new SequenceModel(ctx) }),
   commands: sequenceCommands,

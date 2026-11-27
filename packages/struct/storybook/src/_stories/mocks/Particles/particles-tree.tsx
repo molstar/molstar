@@ -15,7 +15,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { colorToHex } from '@molstar/ui/components/color/color-picker';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { TimelineRow } from '@molstar/ui/components/playback/playback';
+import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
 import { ColorTile } from '@molstar/ui/components/swatches/swatches';
 import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { keepRows } from '@molstar/ui/components/virtual-list/virtual-list';

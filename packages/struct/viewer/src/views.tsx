@@ -26,6 +26,7 @@ import { SettingsView } from './views/settings/settings-tab.js';
 import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionView } from './views/selection/selection-view.js';
+import { SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
 import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
 import { StoryCardId, StoryCardView, storyHeading } from './views/story/story-card-view.js';
 import type { StructViewer } from './viewer.js';
@@ -286,6 +287,28 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'more',
       command: 'view.export',
       run: (v) => void v.run('view.export', { section: 'image' }),
+    },
+    // the sequence band (viewer › Sequence): a pane of the split stage above the canvas while the followed structure
+    // has polymers and a chain shown; what it shows is the Sequence node's in Scene
+    {
+      place: 'stage-top',
+      id: 'core.top.sequence',
+      label: 'Sequence',
+      icon: 'sequence',
+      view: SequenceBandView,
+      shown: (v) => sequenceBandShown(v.plugin),
+      heightPx: 96,
+    },
+    // the toolbar's Sequence item: the command menu at the Sequence group (viewer › Sequence)
+    {
+      place: 'canvas-toolbar',
+      id: 'core.toolbar.sequence',
+      label: 'Sequence',
+      icon: 'sequence',
+      group: 'look',
+      where: 'more',
+      command: 'sequence.set-style',
+      run: (v) => void v.run('view.open-commands', { group: 'sequence' }),
     },
     // the rail's corner: the command menu (viewer › Command menu), mod+K
     {

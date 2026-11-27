@@ -42,6 +42,9 @@ import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import type { StructureSource } from './scene-source.js';
 import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
+import { GroupInspectorOr } from '../sequence/group-inspector.js';
+import { Eye } from './scene-eye.js';
+import { frameRowContent } from '../trajectory/frame-row.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 
 /** Scene's own place in the rail. */
@@ -64,28 +67,6 @@ const Providers: Readonly<Record<string, string>> = {
   colorTheme: 'color-theme',
   sizeTheme: 'size-theme',
 };
-
-/** The eye: a ghost button that shows its state; a hidden one stays (a row state, not a hover). */
-function Eye(props: { visible: ReadonlyState<boolean>; label: ReadonlyState<string> | string; onClick(): void }) {
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      title={props.label}
-      aria-label={props.label}
-      rowState={derive(props.visible, (v) => !v)}
-      onClick={(e: MouseEvent) => {
-        e.stopPropagation();
-        props.onClick();
-      }}
-      icon={
-        <Show when={props.visible} fallback={() => <Icon name="eye-off" />}>
-          {() => <Icon name="eye" />}
-        </Show>
-      }
-    />
-  );
-}
 
 /** A mark that is a state, not a button (its own look, loading): always shown, its meaning in its tooltip. */
 function Mark(props: { icon: IconName; tip: string }) {
@@ -170,6 +151,12 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       ) : null}
     </span>
   );
+  // the frame row (viewer › Trajectory): the frames' row in place of its label, its name still the row's
+  const frame =
+    row.type === 'group' && row.group === 'trajectory'
+      ? frameRowContent(model.host.plugin, row.structure!, (id, args) => model.host.run(id, args))
+      : undefined;
+  if (frame) return { icon: <LiveIcon name={model.icon(row)} />, label, content: frame, trailing };
   // a saccharide's SNFG symbol for its icon, its name in the tooltip (viewer › Scene › Tree)
   const sugar = node?.value?.saccharide;
   return {
@@ -758,13 +745,20 @@ function Inspector(props: {
       <Show
         when={derive(props.tree.picked, (p) => p === FocusKey)}
         fallback={() => (
-          <For
-            each={derive(props.model.current, (c) => (c ? [c] : []))}
-            by={(c) => c}
-            fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
-          >
-            {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
-          </For>
+          <GroupInspectorOr
+            picked={props.tree.picked}
+            ctx={props.ctx}
+            run={props.run}
+            fallback={() => (
+              <For
+                each={derive(props.model.current, (c) => (c ? [c] : []))}
+                by={(c) => c}
+                fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+              >
+                {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
+              </For>
+            )}
+          />
         )}
       >
         {() => <FocusView tree={props.tree} ctx={props.ctx} run={props.run} />}

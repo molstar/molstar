@@ -17,6 +17,9 @@ import { optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
+/** The command menu's group of the band's commands. */
+export const SequenceGroup = { id: 'sequence', title: 'Sequence', icon: 'sequence' } as const;
+
 /** The band's built-in tracks (F-SEQ-4) and the layer each draws; secondary structure is not described yet. */
 export const BandTracks = { ruler: 'ruler', letters: 'letters' } as const;
 export type BandTrack = keyof typeof BandTracks;
@@ -61,17 +64,50 @@ export interface BandHost {
 const Styles: readonly SequenceStyle[] = ['none', 'text', 'tracks'];
 const trackNames = Object.keys(BandTracks);
 
+/** A polymer chain the band can show (`sequence.set-chains`' ids), with what a checklist names it by. */
+export interface SequenceChain {
+  /** `label_asym_id`: what `sequence.set-chains` takes. */
+  readonly id: string;
+  /** `auth_asym_id`. */
+  readonly auth: string;
+  /** Its entity's description, else `Entity <id>`. */
+  readonly entity: string;
+}
+
+/** A structure's polymer chains, each once, in its order (cached by the structure's data: a frame keeps its list). */
+const ChainLists = new WeakMap<object, readonly SequenceChain[]>();
+
+const NoChains: readonly SequenceChain[] = [];
+
+export function polymerChainList(ctx: StructFeatureContext, ref: Ref): readonly SequenceChain[] {
+  const s = ctx.models.scene.structureData(ref);
+  if (!s) return NoChains;
+  const cached = ChainLists.get(s);
+  if (cached) return cached;
+  const out: SequenceChain[] = [];
+  const seen = new Set<string>();
+  for (const u of s.units) {
+    if (!Unit.isAtomic(u) || !u.elements.length) continue;
+    const c = u.chainIndex[u.elements[0]];
+    const e = u.model.atomicHierarchy.index.getEntityFromChain(c);
+    if (u.model.entities.data.type.value(e) !== 'polymer') continue;
+    const id = u.model.atomicHierarchy.chains.label_asym_id.value(c);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const description = u.model.entities.data.pdbx_description.value(e).join(', ');
+    out.push({
+      id,
+      auth: u.model.atomicHierarchy.chains.auth_asym_id.value(c),
+      entity: description || `Entity ${u.model.entities.data.id.value(e)}`,
+    });
+  }
+  ChainLists.set(s, out);
+  return out;
+}
+
 /** The polymer chains of a structure (`label_asym_id`), in its order. */
 function polymerChains(ctx: StructFeatureContext, ref: Ref): Set<string> {
-  const out = new Set<string>();
-  const s = ctx.models.scene.structureData(ref);
-  for (const u of s?.units ?? []) {
-    if (!Unit.isAtomic(u) || !u.elements.length) continue;
-    const e = u.model.atomicHierarchy.index.getEntityFromChain(u.chainIndex[u.elements[0]]);
-    if (u.model.entities.data.type.value(e) !== 'polymer') continue;
-    out.add(u.model.atomicHierarchy.chains.label_asym_id.value(u.chainIndex[u.elements[0]]));
-  }
-  return out;
+  return new Set(polymerChainList(ctx, ref).map((c) => c.id));
 }
 
 export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): StructCommand[] {
@@ -93,8 +129,9 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     return { changed: true, message };
   };
   const structureParam = { structure: optional(PD.Text('')) };
-  const base = { category: 'Sequence', effect: 'commit' } as const;
-  const view = { category: 'Sequence', effect: 'view', safe: true } as const;
+  // the command menu's Sequence group: the toolbar's Sequence item opens it (plugin › Sequence, Band)
+  const base = { category: 'Sequence', group: SequenceGroup.id, effect: 'commit' } as const;
+  const view = { category: 'Sequence', group: SequenceGroup.id, effect: 'view', safe: true } as const;
 
   const setChains: StructCommand<SequenceChains> = {
     ...base,
@@ -157,6 +194,25 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
+  const setTracks: StructCommand<{ structure?: Ref; tracks: readonly string[] }> = {
+    ...base,
+    id: 'sequence.set-tracks',
+    title: 'Set tracks',
+    params: () => ({ ...structureParam, tracks: PD.Value<readonly string[]>(['letters']) }),
+    check: (args) => {
+      const unknown = (args.tracks as readonly string[]).filter((t) => !trackNames.includes(t));
+      return unknown.length
+        ? `No track ${unknown.map((t) => `'${t}'`).join(', ')} (${trackNames.join(', ')})`
+        : undefined;
+    },
+    async run(args) {
+      const ref = structureOf(args.structure);
+      const tracks = [...new Set(args.tracks)];
+      const n = `${tracks.length} track${tracks.length === 1 ? '' : 's'}`;
+      return write(ref, { ...host().band(ref), tracks }, `The band shows ${n}`);
+    },
+  };
+
   const setColors: StructCommand<{ structure?: Ref; theme: string; params?: object }> = {
     ...base,
     id: 'sequence.set-colors',
@@ -186,6 +242,7 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
       const s = host().style;
       if (s.value === args.style)
         return Unchanged(`The sequence is ${args.style === 'none' ? 'hidden' : args.style} already`);
+      // text and tracks are two views of the description: the runtime shows the style's (no change of the spec)
       s.set(args.style);
       return { changed: true, message: args.style === 'none' ? 'Sequence hidden' : `Sequence shown as ${args.style}` };
     },
@@ -227,5 +284,5 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
-  return [setChains, addTrack, removeTrack, setColors, setStyle, setLegend, follow];
+  return [setChains, addTrack, removeTrack, setTracks, setColors, setStyle, setLegend, follow];
 }

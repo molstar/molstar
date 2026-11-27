@@ -133,12 +133,28 @@ export interface StructStageProps {
   readonly canvasRef: (el: HTMLElement) => void;
   /** Whether the Story card is open (the playback bar is its step row then, `auto`). */
   readonly storyOpen: ReadonlyState<boolean>;
+  /** The top-left corner's frames bar (viewer › Trajectory), after the story's. */
+  readonly framesLead?: () => Child;
   /** The bottom row's slots by id (the selection bar, a trajectory's chip), shown by `stage.showInRow`. */
   readonly row: Readonly<Record<string, () => Child>>;
   /** The top-right column, under the hover label's `top-right` place (the legends, viewer › Looks). */
   readonly topRight?: Child;
   /** Over the whole stage (the command menu, viewer › Command menu). */
   readonly overlays?: Child;
+}
+
+/**
+ * Whether the story's bar shows in the stage's corner: none for one step with no animation (EC-110), in the corner
+ * unless the Story card holds it; never without the snapshots feature.
+ */
+export function storyBarShown(viewer: StructViewer, storyOpen: ReadonlyState<boolean>): ReadonlyState<boolean> {
+  const { plugin } = viewer;
+  if (!('snapshots' in plugin.models)) return derive(storyOpen, () => false);
+  const place = viewer.spec.playback?.place;
+  return derive(
+    [plugin.models.snapshots.steps, storyOpen],
+    (steps, open) => (steps.length > 1 || steps.some((s) => s.transition)) && playbackPlace(place, open) === 'stage',
+  );
 }
 
 /** The stage over the plugin, with its chrome. */
@@ -148,19 +164,14 @@ export function StructStage(props: StructStageProps) {
   const loaded = derive(stage.empty, (e) => !e);
   let lead: Child = null;
   if ('snapshots' in plugin.models) {
-    const snaps = plugin.models.snapshots;
-    const place = viewer.spec.playback?.place;
-    // none for one step with no animation (EC-110); in the corner unless the Story card holds it
-    const shows = derive(
-      [snaps.steps, props.storyOpen],
-      (steps, open) => (steps.length > 1 || steps.some((s) => s.transition)) && playbackPlace(place, open) === 'stage',
-    );
     lead = (
-      <Show when={shows}>
+      <Show when={storyBarShown(viewer, props.storyOpen)}>
         {() => <StoryPlaybackBar plugin={plugin} options={viewer.spec.playback} variant="floating" />}
       </Show>
     );
   }
+  // the playing frames' bar while their row is off screen and no story holds the corner (viewer › Trajectory)
+  if (props.framesLead) lead = [lead, props.framesLead()];
   return (
     <Stage
       model={stage}

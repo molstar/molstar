@@ -1,0 +1,236 @@
+// @vitest-environment jsdom
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { findView } from '@molstar/ui/shell/layout';
+import { flush } from '@molstar/ui/dom';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { crowdedCif, defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+// The sequence band and the Sequence node's inspector in the viewer (viewer › Sequence): the band a pane of the split
+// stage above the canvas (no header), Seq*'s canvas in it, gone with no band to show (EC-124); the Sequence row's
+// inspector in Scene, its chains' checklist virtual over 1,000 chains, searched by chain id; `mountSequenceBand`.
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  await Promise.all([loadSequenceBand(), loadGroupInspectors()]);
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+
+// jsdom has no canvas: a context that draws nothing for the band (Seq*'s canvas asks for one a canvas)
+const stubCanvas = () => {
+  // every method answers the context again (a gradient, a pattern), text measures a fixed width
+  const ctx: object = new Proxy(
+    {},
+    {
+      get: (_t, k) =>
+        k === 'measureText' ? () => ({ width: 6, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }) : () => ctx,
+      set: () => true,
+    },
+  );
+  // the band's canvases only: the rest keep jsdom's none (the glass mark draws nothing then)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    return (this.closest('[data-struct-sequence-band]') ? ctx : null) as never;
+  });
+};
+
+type Mounted = Awaited<ReturnType<typeof mountViewer>>;
+let m: Mounted | undefined;
+afterEach(async () => {
+  await m?.close();
+  m = undefined;
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.settle();
+});
+
+const settle = async () => {
+  await (m ? m.viewer.settle() : plugin.settle());
+  await microtasks(8);
+};
+const band = () => m!.el.querySelector<HTMLElement>('[data-msui-view="core.top.sequence"]');
+const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
+const sequenceRow = () =>
+  [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.textContent?.startsWith('Sequence'))!;
+const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
+
+describe('the band', () => {
+  it("a pane of the split stage above the canvas, Seq*'s canvas in it, no header; gone with chains none", async () => {
+    stubCanvas();
+    m = await mountViewer(plugin);
+    expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeUndefined();
+    await load1cbs(plugin);
+    await settle();
+    // above the content in the main area's region (shell §2.1, `top: split`)
+    const place = findView(m.viewer.shell.layout.value, 'core.top.sequence');
+    expect(place).toBeDefined();
+    await settle();
+    const pane = band()!;
+    expect(pane).not.toBeNull();
+    expect(
+      pane.querySelector('[data-struct-sequence-band] [role="application"][aria-label="Sequence view"]'),
+    ).not.toBeNull();
+    // no head and no controls of its own: the canvas stack only
+    expect(pane.querySelector('[data-struct-sequence-band] button')).toBeNull();
+    await m.viewer.run('sequence.set-chains', { chains: [] });
+    await settle();
+    expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeUndefined();
+    await m.viewer.run('history.undo');
+    await settle();
+    expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
+  });
+
+  it('its height kept: a resize written to the layout store, shown again at it after EC-124 and a reload', async () => {
+    stubCanvas();
+    const pending: (() => void)[] = [];
+    const timers = {
+      setTimeout: (fn: () => void) => pending.push(fn),
+      clearTimeout: () => {},
+    };
+    const runTimers = () => {
+      for (const fn of pending.splice(0)) fn();
+    };
+    await load1cbs(plugin);
+    m = await mountViewer(plugin, undefined, { timers });
+    await settle();
+    const group = () => findView(m!.viewer.shell.layout.value, 'core.top.sequence')?.group;
+    expect(group()?.size).toBe(96);
+    m.viewer.shell.resize(group()!.id, 150);
+    runTimers();
+    await settle();
+    const kept = () =>
+      (plugin.models.settings.group('layout').value.bands as Record<string, number> | undefined)?.['core.top.sequence'];
+    expect(kept()).toBe(150);
+    // hidden (EC-124: chains none), shown again: at its kept height
+    await m.viewer.run('sequence.set-chains', { chains: [] });
+    await settle();
+    expect(group()).toBeUndefined();
+    await m.viewer.run('history.undo');
+    await settle();
+    expect(group()?.size).toBe(150);
+    // a reload: a new viewer shows it at its kept height
+    await m.close();
+    m = await mountViewer(plugin, undefined, { timers });
+    await settle();
+    expect(group()?.size).toBe(150);
+    await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
+  });
+
+  it('mountSequenceBand: the band alone on any element, taken away by dispose', async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    const el = document.createElement('div');
+    document.body.append(el);
+    const part = mountSequenceBand(plugin, el);
+    await plugin.settle();
+    await microtasks(8);
+    expect(el.querySelector('[role="application"]')).not.toBeNull();
+    part.dispose();
+    expect(el.children).toHaveLength(0);
+    el.remove();
+  });
+});
+
+describe('the Sequence node in Scene', () => {
+  it('its inspector: the facts, Style, Letters, Chains, the checklist, Follow, Legend, the tracks with "1 hidden"', async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    m = await mountViewer(plugin);
+    await m.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    sequenceRow().click();
+    flush();
+    await settle();
+    const i = inspector();
+    expect(i.textContent).toContain('Sequence');
+    expect(i.textContent).toContain('1 track · auto');
+    for (const label of ['Style', 'Letters', 'Chains']) expect(i.textContent).toContain(label);
+    expect(i.querySelectorAll('[role="checkbox"][data-chain]')).toHaveLength(1);
+    expect(i.querySelector('[data-tracks]')?.textContent).toContain('1 hidden');
+    // a track's eye: added, one step
+    const steps = plugin.models.history.steps.value.length;
+    i.querySelector<HTMLElement>('[data-track="ruler"] button')!.click();
+    await settle();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect(inspector().querySelector('[data-tracks]')?.textContent).toContain('none hidden');
+    expect(sequenceRow().textContent).toContain('2 tracks · auto');
+  });
+
+  it('1,000 chains: the checklist is virtual (a window of rows), the search by chain id finds one; a press sets the chains', async () => {
+    stubCanvas();
+    const r = await plugin.api.data.loadData({ data: crowdedCif(1000), format: 'mmcif' }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    const s = r.value.structures[0];
+    await plugin.settle();
+    m = await mountViewer(plugin);
+    await m.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    sequenceRow().click();
+    flush();
+    await settle();
+    const list = () => inspector().querySelector('[data-chain-list]') as HTMLElement;
+    const shown = list().querySelectorAll('[role="checkbox"]').length;
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThan(100);
+    const search = inspector().querySelector<HTMLInputElement>('[data-chain-search] input')!;
+    search.value = 'C777';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    await settle();
+    const rows = [...list().querySelectorAll<HTMLElement>('[role="checkbox"]')];
+    expect(rows.map((e) => e.dataset.chain)).toEqual(['C777']);
+    expect(rows[0].getAttribute('aria-checked')).toBe('true');
+    rows[0].click();
+    await settle();
+    expect((plugin.models.sequence.band(s).chains as readonly string[]).includes('C777')).toBe(false);
+    expect(inspector().textContent).toContain('999 of 1,000');
+  });
+});
+
+describe('EC-125: past the size gate', () => {
+  it('the Sequence row and its inspector say "whole chains", muted', async () => {
+    stubCanvas();
+    // a gate of 10 residues: 1CBS is past it
+    const small = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      config: { sequence: { syncLimits: { residues: 10 } } } as never,
+    });
+    try {
+      await load1cbs(small);
+      const v = await mountViewer(small);
+      try {
+        await v.viewer.run('view.open', { view: 'scene' });
+        await v.viewer.settle();
+        await microtasks(8);
+        expect(small.models.sequence.wholeChains.value).toBe(true);
+        const sceneEl = v.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
+        const row = [...sceneEl.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) =>
+          r.textContent?.startsWith('Sequence'),
+        )!;
+        expect(row.textContent).toContain('1 track · auto · whole chains');
+        row.click();
+        flush();
+        await v.viewer.settle();
+        await microtasks(8);
+        const i = sceneEl.querySelector('[data-scene-inspector]') as HTMLElement;
+        expect(i.querySelector('[data-whole-chains]')?.textContent).toContain('whole chains');
+      } finally {
+        await v.close();
+      }
+    } finally {
+      await small.dispose();
+    }
+  });
+});

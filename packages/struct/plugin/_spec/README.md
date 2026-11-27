@@ -67,7 +67,7 @@ together.
 | `DefaultStructPluginSpec`                                                                                                                                                                                                                            | the default spec, a fresh value                                                                                                                               | `spec-default.ts`                                                      | V    |
 | `Focus`, `Hover`, `Keys`, `Measurement`, `QueryLanguages`, `Selection`, `Snapshots`, `Audio`, `Mvs`, `Trajectory`, `Sequence`, `Volume`, `Particles`, `Shape`, `Clipping`, `Move`, `Superposition`, `StateTree`                                      | the optional features (`Move` is in the default list, none of it in the minimal), and the minimal ones again                                                  | `features/*/index.ts`                                                  | V    |
 | `SnapshotEvent`, `SnapshotStep`, `FocusOptions`, `StructFocusModel`, `AudioModel`, `AudioPlayState`, `LoadSvsArgs`, `StructSequenceModel`                                                                                                            | the optional features' types: their `declare module` rows add models and commands a minimal plugin lacks, so never the root's                                 | `features/*/index.ts`                                                  | T    |
-| `MeasureKind`, `MeasureTool`, `MeasurementInfo`, `MeasurePoint`, `MeasureStyle`, `MoveInfo`, `MoveKind`, `MovePlacement`, `MovePose`, `SequenceBand`, `SequenceChains`, `SequenceStyle`, `BandTracks`                                                | `measurement.add`'s kinds, the measure tool, `measurement.list`'s rows, `move.list`'s and `move.pose`'s; the sequence band's settings and its built-in tracks | `features/measurement/tool.ts`, `read.ts`, `features/sequence/band.ts` | T, V |
+| `MeasureKind`, `MeasureTool`, `MeasurementInfo`, `MeasurePoint`, `MeasureStyle`, `MoveInfo`, `MoveKind`, `MovePlacement`, `MovePose`, `SequenceBand`, `SequenceChain`, `SequenceChains`, `SequenceStyle`, `BandTracks`                               | `measurement.add`'s kinds, the measure tool, `measurement.list`'s rows, `move.list`'s and `move.pose`'s; the sequence band's settings and its built-in tracks | `features/measurement/tool.ts`, `read.ts`, `features/sequence/band.ts` | T, V |
 | `readLink`, `LinkReading`, `LinkContext`                                                                                                                                                                                                             | a link's `href` read through the link table, judged                                                                                                           | `features/snapshots/links.ts`                                          | V, T |
 | **`/loci`**                                                                                                                                                                                                                                          |                                                                                                                                                               |                                                                        |      |
 | `toLoci(plugin, resolved)`                                                                                                                                                                                                                           | a resolved target's atoms as the engine's `StructureElement.Loci`, by structure                                                                               | `loci.ts`                                                              | V    |
@@ -2220,7 +2220,9 @@ host and a link load by one path, with one undo step and one result.
   per pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box: `struct.trajectory.no-box`).
   Playback steps on the clock port, outside a command, and skips a tick while a lane run or group is open (its frame
   would join that step); one frame update in flight, the latest asked wins (EC-111); one frame has nothing to play
-  (EC-110). `plugin.models.trajectory` says what plays.
+  (EC-110). `plugin.models.trajectory` says what plays; `plugin.models.frames.of(structure)` each structure's frame
+  (`{ frame, frames, periodic? }`, one frame without any; `periodic` when its frames have a box), read again at each
+  write of the engine's data while some structure is asked for: what a frame row and the canvas bar show.
 - **`loaded`** (plugin › Behaviors › Events) after a load that made something. A load that composes an open (a session,
   a MolViewSpec) leaves out what that open made: the open announced it with its own camera. Why: one event a thing made,
   so frame-on-load and properties-on-load run once.
@@ -2352,16 +2354,24 @@ and SeqViewSpec loading work with no UI (a host, a test).
 - **Band** (`band.ts`, eager and small; Seq\* loads only when the band shows something): per structure the chains shown
   (`label_asym_id`), apart (a section a chain) or together, the tracks in order (`ruler`, `letters`: the built-in ones;
   default `letters`) and the letters' scheme (Seq\*'s, by name; `default` the alphabet's own).
-  `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the structure's polymers lack: `invalid`),
-  `sequence.add-track`, `sequence.remove-track` (an unknown track: `invalid`),
+  `plugin.models.sequence.chains(structure)`: its polymer chains (`label_asym_id`, author id, entity description), each
+  once in its order, what `set-chains` takes (a checklist's rows; cached by the structure's data); `chainsOf(structure)`
+  the same as a state, read again at each write of the engine's data (one asked before its data waits for it; a
+  structure gone leaves none held), and `shownChains` the shown structure's. The band's commands are the command menu's
+  Sequence group (`sequence`). `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the
+  structure's polymers lack: `invalid`), `sequence.add-track`, `sequence.remove-track`,
+  `sequence.set-tracks { structure?, tracks }` (the tracks in order, one step: Show all; an unknown track: `invalid`),
   `sequence.set-colors { structure?, theme, params? }`: each a `commit` (`plugin.models.sequence.bands`, the
   `sequence-bands` checkpoint level, restored before `sequences` so a description made again reads its band), the
   structure the band shows described again; `structure` defaults to it (none shown and none named:
   `struct.scene.not-found`); a band set for a structure not shown waits for it. `sequence.set-style` (`none`, `text`,
   `tracks`) and `sequence.set-legend { visible }` are the view's (`view`, safe; `plugin.models.sequence.style`,
-  `legend`, never saved): the UI that mounts the viewer draws them. `sequence.follow { on }` is `behavior.set-enabled`
-  of `sequence.behavior.follow`. The scheme's name is not checked (Seq\*'s registry is not in the headless entry): an
-  unknown one is drawn as Seq\* draws it.
+  `legend`, never saved): the UI that mounts the viewer draws them. A described structure has two views of one
+  description, tracks first and `text` (lines of letters) second, the text view one section of the complex whatever
+  `apart` says (one more section, never every chain's again); the style shows one (`viewer.view.show`), so a style is
+  never a change of the spec. Why: the spec is the document (the `sequences` level); a view's run must not move it.
+  `sequence.follow { on }` is `behavior.set-enabled` of `sequence.behavior.follow`. The scheme's name is not checked
+  (Seq\*'s registry is not in the headless entry): an unknown one is drawn as Seq\* draws it.
 - **Not built**: secondary structure and extensions' tracks (F-SEQ-4), track order and visibility apart from removal,
   ensembles (`config.sequence.ensemble`), `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under
   `sequence.*`, ligands and branched units in the description, the `sequences` session level's save and open (the
