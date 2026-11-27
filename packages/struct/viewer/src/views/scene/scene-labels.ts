@@ -67,6 +67,10 @@ export function nodeIcon(n: SceneNode | undefined): string {
     case 'volume':
     case 'volume-representation':
       return 'volume';
+    case 'density':
+      return 'cloud';
+    case 'density-channel':
+      return 'surface';
     case 'measurement':
       return 'measure-distance';
     case 'shape':

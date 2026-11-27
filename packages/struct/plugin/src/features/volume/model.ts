@@ -6,10 +6,12 @@
 
 // `plugin.models.volumes` (plugin › Volumes): each map node with its statistics, its histogram and its
 // representations, over the engine's cells. Read again only when an update touches a volume's cells; a map's histogram
-// is computed once per map object (one pass over its values) and kept with it.
+// is computed once per map object (one pass over its values) and kept with it. A representation's summary (its type,
+// level, color, eye) is what a row shows without reading the node.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { calculateHistogram } from '@molstar/core/math/histogram';
+import type { Grid } from '@molstar/model/model/volume/grid';
 import type { StateObjectCell } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
@@ -23,6 +25,18 @@ export interface VolumeStats {
   readonly sigma: number;
 }
 
+/** A volume representation as its row shows it: its type, level and color, and its eye. */
+export interface VolumeLevelInfo {
+  readonly ref: Ref;
+  /** The engine's type name (`isosurface`, `direct-volume`, `slice`, `dot`, `segment`). */
+  readonly type: string;
+  /** Its iso level in the map's own units, and whether it was set in σ; none for a type without one. */
+  readonly level?: { readonly value: number; readonly sigma: boolean };
+  /** Its uniform color (`0xRRGGBB`); none for a theme that colors by value. */
+  readonly color?: number;
+  readonly visible: boolean;
+}
+
 /** A row of `plugin.models.volumes`. */
 export interface VolumeInfo {
   readonly ref: Ref;
@@ -32,15 +46,28 @@ export interface VolumeInfo {
   readonly histogram: readonly number[];
   /** Its representations' refs, in the tree's order. */
   readonly representations: readonly Ref[];
+  /** The grid's samples along each axis. */
+  readonly grid: readonly [number, number, number];
+  /** A voxel's edge in Å (the grid's first axis). */
+  readonly voxelSize: number;
+  /** Its representations' summaries, in `representations`' order. */
+  readonly levels: readonly VolumeLevelInfo[];
 }
 
 /** What the engine's volume object holds that the model reads. */
 interface GridLike {
-  readonly grid: { readonly stats: VolumeStats; readonly cells: { readonly data: ArrayLike<number> } };
+  readonly grid: Grid & { readonly stats: VolumeStats };
 }
+
+/** What a row's summary is read with: a chunk the feature's `init` loads (none of it in the app's start). */
+export type VolumeSummaries = typeof import('./summaries.js');
 
 export class VolumesModel {
   readonly #state = new State<readonly VolumeInfo[]>([]);
+  /** A map's voxel size, by the map's object: computed once. */
+  readonly #voxels = new WeakMap<object, number>();
+  /** The summaries' code, from `init`'s chunk (before it, no volume exists). */
+  summaries: VolumeSummaries | undefined;
   /** A map's histogram, by the map's object: computed once. */
   readonly #histograms = new WeakMap<object, readonly number[]>();
 
@@ -75,12 +102,21 @@ export class VolumesModel {
       if (!volume?.grid) continue;
       const representations: Ref[] = [];
       collectRepresentations(state.tree.children, ref, cells(state), representations);
+      const stats = { ...volume.grid.stats };
+      const sum = this.summaries;
+      const levels = sum ? representations.map((r) => sum.levelOf(state.cells.get(r)!, stats)) : [];
+      let voxelSize = this.#voxels.get(volume);
+      if (voxelSize === undefined && sum) this.#voxels.set(volume, (voxelSize = sum.voxelSizeOf(volume.grid)));
+      const [nx, ny, nz] = volume.grid.cells.space.dimensions as unknown as number[];
       out.push({
         ref,
         label: cell.obj?.label ?? ref,
-        stats: { ...volume.grid.stats },
+        stats,
         histogram: this.histogramOf(volume),
         representations,
+        grid: [nx, ny, nz],
+        voxelSize: voxelSize ?? 0,
+        levels,
       });
     }
     return out;

@@ -25,10 +25,11 @@ import { formatsOf } from '../data-loads/index.js';
 import { type IsoLevel, volumeSourceId } from './config.js';
 import { type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
+import type { StructSceneModel } from '../../models/scene.js';
 import { securityPartOf } from '../security/index.js';
 
 export type { IsoLevel } from './config.js';
-export type { VolumeInfo } from './model.js';
+export type { VolumeInfo, VolumeLevelInfo } from './model.js';
 
 /** A volume representation's type, in the commands' words (the engine's `dot` and `segment` are `dots`, `segments`). */
 export type VolumeReprType = 'isosurface' | 'direct-volume' | 'slice' | 'dots' | 'segments';
@@ -36,8 +37,62 @@ export type VolumeReprType = 'isosurface' | 'direct-volume' | 'slice' | 'dots' |
 /** A column-major 4×4 matrix as 16 numbers (Mol*'s `Mat4`: the translation in the 13th to 15th). */
 export type Mat4Input = readonly number[];
 
-/** Streaming's channels by name (`2fo-fc`, `fo-fc(+ve)`, `fo-fc(-ve)`, `em`): on, and a level in σ. */
-export type StreamChannels = Readonly<Record<string, { readonly on: boolean; readonly level?: number }>>;
+/**
+ * Streaming's channels by name (`2fo-fc`, `fo-fc(+ve)`, `fo-fc(-ve)`, `em`): on, a level in σ, and v5's channel params
+ * (a color `0xRRGGBB`, an opacity 0 to 1, wireframe).
+ */
+export type StreamChannels = Readonly<
+  Record<
+    string,
+    {
+      readonly on: boolean;
+      readonly level?: number;
+      readonly color?: number;
+      readonly opacity?: number;
+      readonly wireframe?: boolean;
+    }
+  >
+>;
+
+/** A channel of a structure's density as `volume.get-streaming` reads it. */
+export interface StreamingChannel {
+  /** The engine's name (`2fo-fc`) and its words (`2Fo-Fc`). */
+  readonly name: string;
+  readonly label: string;
+  /** Its visual's node (a `density-channel`). */
+  readonly ref?: Ref;
+  readonly on: boolean;
+  /** Its level in σ. */
+  readonly level: number;
+  readonly color: number;
+  readonly opacity: number;
+  readonly wireframe: boolean;
+  /** The server's statistics of its values (the header's), for its histogram's axis. */
+  readonly stats?: { readonly min: number; readonly max: number; readonly mean: number; readonly sigma: number };
+}
+
+/** `volume.get-streaming`: a structure's density streaming, on or off, and whether it is offered (EC-119). */
+export interface StreamingState {
+  readonly structure: Ref;
+  /** The engine judges the structure may have a map (one model, an entry id): the Density row is offered. */
+  readonly offered: boolean;
+  /** Its `density` node, while streaming is on. */
+  readonly ref?: Ref;
+  readonly on: boolean;
+  /** `failed`: the info cell failed (its message); `waiting`: on, its first data not arrived yet. */
+  readonly state: 'off' | 'waiting' | 'on' | 'failed';
+  readonly message?: string;
+  /** `x-ray` or `em`, the entry's id and the server. */
+  readonly kind?: string;
+  readonly entry?: string;
+  readonly server?: string;
+  readonly view?: NonNullable<SetStreamingArgs['view']> | 'off' | 'box';
+  readonly radius?: number;
+  readonly detail?: number;
+  /** The server's detail levels' words, by index. */
+  readonly details: readonly string[];
+  readonly channels: readonly StreamingChannel[];
+}
 
 /**
  * `data.load-volume`: exactly one source (EC-244): a map by `{ source, id }` (`config.data.volume.sources`), a URL,
@@ -86,6 +141,15 @@ export interface SetStreamingArgs {
   readonly retry?: boolean;
 }
 
+export interface SetVolumeRepresentationArgs {
+  readonly ref: Ref;
+  readonly type?: VolumeReprType;
+  readonly params?: object;
+  /** A param's path in the representation's params (`type.params.alpha`, `colorTheme.name`), set to `value`. */
+  readonly path?: string;
+  readonly value?: unknown;
+}
+
 declare module '../../commands/types.js' {
   interface StructModels {
     /** Each map with its statistics and histogram (plugin › Volumes). */
@@ -97,8 +161,11 @@ declare module '../../commands/table.js' {
   interface StructCommandTable {
     'data.load-volume': Cmd<LoadVolumeArgs, LoadResult>;
     'volume.add-representation': Cmd<{ volume: Ref; type: VolumeReprType; params?: object }, { ref: Ref }>;
-    /** A type change keeps what carries over. */
-    'volume.set-representation': Cmd<{ ref: Ref; type?: VolumeReprType; params?: object }>;
+    /**
+     * A type change keeps what carries over; `path` and `value` set one param as `representation.update` does (an
+     * inspector's form).
+     */
+    'volume.set-representation': Cmd<SetVolumeRepresentationArgs>;
     /** A volume (each of its iso levels) or one representation. */
     'volume.set-isovalue': Cmd<{ ref: Ref; value: number; unit: 'sigma' | 'absolute' }>;
     'volume.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
@@ -109,6 +176,8 @@ declare module '../../commands/table.js' {
     'volume.color-from': Cmd<{ ref: Ref; source: Ref | null }>;
     'volume.transform': Cmd<{ ref: Ref; matrix: Mat4Input }>;
     'volume.list': Cmd<NoArgs, readonly { ref: Ref; label: string }[]>;
+    /** A structure's density streaming (a read): the Density row and its form. */
+    'volume.get-streaming': Cmd<{ structure: Ref }, StreamingState>;
   }
 }
 
@@ -285,16 +354,20 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
       },
       (m) => m.addRepresentation,
     ),
-    lazily<{ ref: Ref; type?: VolumeReprType; params?: object }, void>(
+    lazily<SetVolumeRepresentationArgs, void>(
       ctx,
       {
         ...commit,
         id: 'volume.set-representation',
         title: 'Set volume representation',
+        // a slider's drag (a gesture) is one step
+        coalesce: 'volume.set-representation',
         params: () => ({
           ...refParam(),
           type: optional(PD.Select<VolumeReprType>('isosurface', PD.arrayToOptions(ReprTypes))),
           params: optional(PD.Value<object>({})),
+          path: optional(PD.Text('')),
+          value: optional(PD.Value<unknown>(undefined)),
         }),
       },
       (m) => m.setRepresentation,
@@ -376,6 +449,19 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
       },
       (m) => m.transform,
     ),
+    lazily<{ structure: Ref }, StreamingState>(
+      ctx,
+      {
+        id: 'volume.get-streaming',
+        title: 'Density streaming state',
+        category: 'Volume',
+        effect: 'read',
+        safe: true,
+        record: false,
+        params: () => ({ structure: PD.Text('') }),
+      },
+      (m) => m.getStreaming,
+    ),
     {
       id: 'volume.list',
       title: 'Volumes',
@@ -410,8 +496,14 @@ export const Volume: StructFeature = {
   commands: volumeCommands,
   async init(ctx) {
     const { model, streams } = Parts.get(ctx.config)!;
+    // streamed density's nodes (plugin › Volumes › Streaming), their kinds from a chunk (none in the app's start)
+    const { DensityChannelKind, DensityKind } = await import('./kinds.js');
+    const scene = ctx.models.scene as StructSceneModel;
+    const kinds = [scene.registerKind(DensityKind), scene.registerKind(DensityChannelKind)];
     // the readers, representations, themes and transforms from their own chunk; the format list read again
-    const { VolumeEngineEntries, streamOverCamera } = await import('./engine.js');
+    const { VolumeEngineEntries, streamOverCamera, Summaries } = await import('./engine.js');
+    // the rows' summaries (a representation's level and color, a map's voxel size): in the same chunk
+    model.summaries = Summaries;
     const unregister = VolumeEngineEntries.map((entry) => ctx.engine.register(entry));
     // streaming around the camera reads the camera model (the camera feature's, when composed), never the canvas
     const camera = (ctx.models as Partial<StructModels>).camera;
@@ -431,6 +523,7 @@ export const Volume: StructFeature = {
       for (const u of unregister) u();
       formatsOf(ctx.config)?.refresh();
       model.dispose();
+      for (const off of kinds) off();
       Parts.delete(ctx.config);
     };
   },

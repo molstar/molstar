@@ -1,0 +1,487 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The volume inspectors as data (viewer › Volume › Inspector), headless, in the chunk loaded on the first open: a
+// representation's slice plane, level and transfer function over the Scene inspector's `NodeInspector` (its quick
+// section and full form are Scene's), a map's and a channel's facts, and the structure's Density streaming form. Every
+// edit runs a `volume.*` command as the person's; a drag is one step (a gesture, or one run at its release).
+
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { IsoLevel } from '@molstar/ui/components/iso-level/iso-level';
+import {
+  fromSigma,
+  sigmaOf,
+  type ValueStats,
+  type ValueUnit,
+  valueText,
+} from '@molstar/ui/components/histogram/histogram';
+import type { TransferPoint, TransferPreset } from '@molstar/ui/components/transfer-function/transfer-function';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import type { Ref, StructResult } from '@molstar/struct-plugin';
+import type { StreamingChannel, StreamingState, VolumeInfo } from '@molstar/struct-plugin/default';
+import type { NodeInspector } from '../scene/scene-inspector.js';
+import type { DensityRows } from './density-rows.js';
+import type { VolumeRows } from './volume-rows.js';
+import { hexOf, VolumeTypeWords } from './volume-words.js';
+import { clamp } from '@molstar/core/math/interpolate';
+
+type Values = Record<string, unknown>;
+type Run = (id: string, args?: object, options?: { gesture?: string }) => Promise<StructResult>;
+type Iso = { kind: 'relative'; relativeValue: number } | { kind: 'absolute'; absoluteValue: number };
+export type Axis = 'x' | 'y' | 'z';
+const Axes: readonly Axis[] = ['x', 'y', 'z'];
+
+/** A typed level in a unit to the map's own units; undefined for text that is no number. */
+export function parseLevel(raw: string, unit: ValueUnit, stats: ValueStats): number | undefined {
+  const n = Number.parseFloat(raw.replace('−', '-').replace(',', '.'));
+  if (!Number.isFinite(n)) return undefined;
+  return clamp(unit === 'sigma' ? fromSigma(n, stats) : n, stats.min, stats.max);
+}
+
+/**
+ * A level as the engine's iso value in the unit shown: σ kept relative, map units absolute (v5's two kinds); `typed`,
+ * the number as written in that unit, kept as is (a typed value reads back as typed).
+ */
+export function isoIn(unit: ValueUnit, value: number, stats: ValueStats, typed?: number): Iso {
+  if (unit === 'sigma') return { kind: 'relative', relativeValue: typed ?? Number(sigmaOf(value, stats).toFixed(3)) };
+  return { kind: 'absolute', absoluteValue: typed ?? Number(value.toPrecision(6)) };
+}
+
+/**
+ * A level as the field writes it: σ to three decimals, map units to six significant digits, trailing zeros dropped, so
+ * what was typed reads back as typed (ui's `formatValue` rounds for display: two decimals, three digits).
+ */
+export function levelField(unit: ValueUnit, value: number, stats: ValueStats): string {
+  const n = unit === 'sigma' ? Number(sigmaOf(value, stats).toFixed(3)) : Number(value.toPrecision(6));
+  return String(n).replace('-', '−');
+}
+
+/** An iso value in the map's own units. */
+export function absoluteOf(iso: Iso | undefined, stats: ValueStats): number | undefined {
+  if (!iso) return undefined;
+  return iso.kind === 'relative' ? fromSigma(iso.relativeValue, stats) : iso.absoluteValue;
+}
+
+/** A color list's color at `t` (0 to 1): entries evenly spread, or at their own offsets. */
+export function listColorAt(colors: readonly (number | readonly [number, number])[], t: number): number {
+  if (!colors.length) return 0xcccccc;
+  const stops = colors.map((c, i): [number, number] =>
+    Array.isArray(c) ? [c[0], c[1]] : [c as number, colors.length === 1 ? 0 : i / (colors.length - 1)],
+  );
+  if (t <= stops[0][1]) return stops[0][0];
+  for (let i = 1; i < stops.length; i++) {
+    const [c1, o1] = stops[i];
+    if (t > o1) continue;
+    const [c0, o0] = stops[i - 1];
+    const f = o1 === o0 ? 1 : (t - o0) / (o1 - o0);
+    const mix = (s: number) => Math.round(((c0 >> s) & 255) * (1 - f) + ((c1 >> s) & 255) * f) << s;
+    return mix(16) | mix(8) | mix(0);
+  }
+  return stops[stops.length - 1][0];
+}
+
+/** A map's facts on one line: grid, voxel size, σ. */
+export function volumeFacts(v: VolumeInfo): string {
+  return `${v.grid.join(' × ')} · ${Number(v.voxelSize.toPrecision(3))} Å · σ ${Number(v.stats.sigma.toPrecision(3))}`;
+}
+
+/** A volume representation's own controls (viewer › Volume › Inspector): its slice plane, level, transfer function. */
+export class VolumeReprModel {
+  readonly ref: Ref;
+  readonly info: ReadonlyState<VolumeInfo | undefined>;
+  readonly unit: State<ValueUnit>;
+  readonly #params: ReadonlyState<Values | undefined>;
+  /** A level dragged: shown at once, until the node is read again after the release. */
+  readonly #drag = new State<number | undefined>(undefined);
+  /** A curve edited: shown at once, until it is committed and read again. */
+  readonly #points = new State<readonly TransferPoint[] | undefined>(undefined);
+  readonly #stop: () => void;
+
+  constructor(
+    readonly i: NodeInspector,
+    rows: VolumeRows,
+    private readonly run: Run,
+  ) {
+    this.ref = i.node.value.id;
+    this.info = rows.info(this.ref);
+    this.unit = rows.unit;
+    this.#params = derive(i.values, (v) => (v?.type as { params?: Values } | undefined)?.params);
+    // the node read again: what was dragged is what it holds now
+    this.#stop = listen(i.values, () => this.#drag.set(undefined));
+  }
+
+  // --- a slice's plane (grid mode: frame and plane slices are placed by their form) ---
+
+  /** The slice's axis, position and the grid's planes along it; none for another type or mode. */
+  get slice(): ReadonlyState<{ axis: Axis; index: number; count: number } | undefined> {
+    return derive([this.i.type, this.#params, this.info], (type, p, v) => {
+      if (type !== 'slice' || !p || !v || (p.mode ?? 'grid') !== 'grid') return undefined;
+      const d = p.dimension as { name: string; params: number } | undefined;
+      const axis = (Axes as readonly string[]).includes(d?.name ?? '') ? (d!.name as Axis) : 'x';
+      const count = v.grid[Axes.indexOf(axis)];
+      return { axis, index: d?.name === axis ? d.params : 0, count };
+    });
+  }
+
+  /** Another axis: the same place along it, as a fraction of the grid (the middle stays the middle). */
+  setAxis(axis: Axis) {
+    const s = this.slice.value;
+    const v = this.info.value;
+    if (!s || !v || axis === s.axis) return;
+    const count = v.grid[Axes.indexOf(axis)];
+    const index = Math.round((s.index / Math.max(1, s.count - 1)) * (count - 1));
+    this.i.edit('type.params.dimension', { name: axis, params: index });
+  }
+
+  setPosition(index: number) {
+    const s = this.slice.value;
+    if (!s) return;
+    const at = clamp(Math.round(index), 0, s.count - 1);
+    if (at !== s.index) this.i.edit('type.params.dimension', { name: s.axis, params: at });
+  }
+
+  // --- the level ---
+
+  /** The level in the map's units (dragged, else the node's); none for a type without one (a direct volume). */
+  get level(): ReadonlyState<number | undefined> {
+    return derive(
+      [this.#params, this.info, this.#drag],
+      (p, v, drag) => drag ?? (v ? absoluteOf(p?.isoValue as Iso | undefined, v.stats) : undefined),
+    );
+  }
+
+  /** The histogram's markers: this level, the volume's other levels quiet (faded). */
+  get levels(): ReadonlyState<readonly IsoLevel[]> {
+    return derive(
+      [this.level, this.info, this.i.type, this.i.uniform, this.i.theme],
+      (value, v, type, color, theme) => {
+        if (value === undefined || !v) return [];
+        const own: IsoLevel = {
+          id: this.ref,
+          label: VolumeTypeWords[type ?? ''] ?? type ?? '',
+          value,
+          ...(theme === 'uniform' ? { color } : {}),
+        };
+        const others = v.levels
+          .filter((l) => l.ref !== this.ref && l.level)
+          .map(
+            (l): IsoLevel => ({
+              id: l.ref,
+              label: VolumeTypeWords[l.type] ?? l.type,
+              value: l.level!.value,
+              ...(l.color !== undefined ? { color: l.color } : {}),
+              hidden: true,
+            }),
+          );
+        return [own, ...others];
+      },
+    );
+  }
+
+  /**
+   * A marker moved (pointer rate): shown at once and run within the press's gesture (one step). Once its run settles
+   * the node's value is shown again: the read that follows a change, at once for one that changed nothing (a drag back
+   * to where it was) or failed.
+   */
+  moveLevel(id: string, value: number) {
+    const v = this.info.value;
+    if (id !== this.ref || !v) return;
+    this.#drag.set(value);
+    void this.i.edit('type.params.isoValue', isoIn(this.unit.value, value, v.stats))?.then((r) => {
+      const changed = r.ok && (r as { result?: { changed?: boolean } }).result?.changed !== false;
+      if (!changed && this.#drag.value === value) this.#drag.set(undefined);
+    });
+  }
+
+  /** The level's field in the unit shown: its text, and the value in the other unit. */
+  get levelText(): ReadonlyState<string> {
+    return derive([this.level, this.info, this.unit], (value, v, unit) =>
+      value === undefined || !v ? '' : levelField(unit, value, v.stats),
+    );
+  }
+
+  get otherUnit(): ReadonlyState<string> {
+    return derive([this.level, this.info, this.unit], (value, v, unit) =>
+      value === undefined || !v ? '' : valueText(unit === 'sigma' ? 'absolute' : 'sigma', value, v.stats),
+    );
+  }
+
+  /** A typed level (Enter or leaving the field): one step; text that is no number changes nothing. */
+  setLevelText(raw: string): boolean {
+    const v = this.info.value;
+    if (!v || raw.trim() === this.levelText.value) return false;
+    const value = parseLevel(raw, this.unit.value, v.stats);
+    if (value === undefined) return false;
+    // within the map's range, the number kept as typed
+    const typed = Number.parseFloat(raw.replace('−', '-').replace(',', '.'));
+    const exact = (this.unit.value === 'sigma' ? fromSigma(typed, v.stats) : typed) === value ? typed : undefined;
+    void this.i.edit('type.params.isoValue', isoIn(this.unit.value, value, v.stats, exact));
+    return true;
+  }
+
+  /** The level's tile: its uniform color, else its theme's tiles. */
+  get tile(): ReadonlyState<readonly string[]> {
+    return derive([this.i.theme, this.i.uniform, this.i.swatches], (theme, color, swatches) =>
+      theme === 'uniform' ? [hexOf(color)] : (swatches.find((s) => s.value === theme)?.colors ?? [hexOf(color)]),
+    );
+  }
+
+  setColor(color: number) {
+    this.i.setUniform(color);
+  }
+
+  // --- a direct volume's transfer function ---
+
+  get isCurve(): ReadonlyState<boolean> {
+    return derive(this.i.type, (t) => t === 'direct-volume');
+  }
+
+  /** The curve's points in the map's units: its control points, colored by its Volume Value theme. */
+  get points(): ReadonlyState<readonly TransferPoint[]> {
+    return derive([this.#params, this.i.values, this.info, this.#points], (p, values, v, edited) => {
+      if (edited) return edited;
+      if (!p || !v) return [];
+      const cps = (p.controlPoints ?? []) as readonly (readonly number[])[];
+      const theme = values?.colorTheme as { name: string; params?: Values } | undefined;
+      const list =
+        theme?.name === 'volume-value'
+          ? ((theme.params?.colorList as { colors?: (number | [number, number])[] } | undefined)?.colors ?? [])
+          : [];
+      const span = v.stats.max - v.stats.min || 1;
+      return cps.map((c) => ({
+        x: v.stats.min + c[0] * span,
+        alpha: c[1],
+        color: list.length ? listColorAt(list, c[0]) : 0xcccccc,
+      }));
+    });
+  }
+
+  /** The curves to start from: the engine's presets for this map (ramp, contours, projections). */
+  get presets(): readonly TransferPreset[] {
+    const v = this.info.value;
+    const def = this.i.inspection.definition?.type as PD.Mapped<PD.NamedParams> | undefined;
+    const choice = def?.type === 'mapped' ? def.map('direct-volume') : undefined;
+    const cps = choice?.type === 'group' ? (choice.params.controlPoints as { getPresets?(): unknown }) : undefined;
+    const presets = (cps?.getPresets?.() ?? []) as [readonly (readonly number[])[], string][];
+    if (!v) return [];
+    const span = v.stats.max - v.stats.min || 1;
+    return presets.map(([points, label]) => ({
+      label,
+      points: points.map((c) => ({ x: v.stats.min + c[0] * span, alpha: c[1] })),
+    }));
+  }
+
+  /** The curve changed (pointer rate): shown at once. */
+  changePoints(points: readonly TransferPoint[]) {
+    this.#points.set(points);
+  }
+
+  /**
+   * The end of a curve's gesture: one step, its points and colors (the Volume Value theme over the map's range, so the
+   * colors are the curve's), kept inline in the node's params and so in a session.
+   */
+  async commitPoints(): Promise<void> {
+    const points = this.#points.value;
+    const v = this.info.value;
+    if (!points || !v) return;
+    const span = v.stats.max - v.stats.min || 1;
+    const at = (x: number) => Number(clamp((x - v.stats.min) / span, 0, 1).toFixed(4));
+    const def = this.i.inspection.definition?.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
+    const choice = def?.type === 'mapped' ? def.map('volume-value') : undefined;
+    const theme = this.i.values.value?.colorTheme as { name: string; params?: Values } | undefined;
+    const base =
+      theme?.name === 'volume-value'
+        ? theme.params
+        : choice?.type === 'group'
+          ? (PD.getDefaultValues(choice.params) as Values)
+          : {};
+    const sorted = [...points].sort((a, b) => a.x - b.x);
+    // the edited curve shown until the run ends, then the node's (what it holds, the run done or failed)
+    try {
+      await this.run('volume.set-representation', {
+        ref: this.ref,
+        params: {
+          controlPoints: sorted.map((p) => [at(p.x), Number(p.alpha.toFixed(4))]),
+          colorTheme: {
+            name: 'volume-value',
+            params: {
+              ...base,
+              colorList: { kind: 'interpolate', colors: sorted.map((p) => [p.color, at(p.x)]) },
+              domain: { name: 'custom', params: [v.stats.min, v.stats.max] },
+            },
+          },
+        },
+      });
+    } finally {
+      this.#points.set(undefined);
+    }
+  }
+
+  dispose() {
+    this.#stop();
+  }
+}
+
+/** A channel's histogram group: Fo-Fc's two levels share one (its values' statistics). */
+const groupOf = (name: string) => (name.startsWith('fo-fc') ? 'fo-fc' : name);
+const GroupWords: Readonly<Record<string, string>> = { '2fo-fc': '2Fo-Fc', 'fo-fc': 'Fo-Fc', em: 'EM' };
+
+export interface DensityGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly stats: ValueStats;
+  readonly channels: readonly StreamingChannel[];
+}
+
+/**
+ * A structure's Density (viewer › Volume › Density): the streaming form (view, radius, detail), each channel's levels
+ * over its values' histogram axis and its params (v5's: shown, level in σ, color, opacity, wireframe), every change a
+ * `volume.set-streaming`; the eye on and off, Retry after a failure.
+ */
+export class DensityModel {
+  readonly state: ReadonlyState<StreamingState | undefined>;
+  readonly failure: ReadonlyState<string | undefined>;
+  readonly unit: State<ValueUnit>;
+  /** A level dragged, by channel: shown at once, run once at the release (each run is a new request). */
+  readonly #drag = new State<ReadonlyMap<string, number>>(new Map());
+
+  constructor(
+    private readonly rows: DensityRows,
+    readonly structure: Ref,
+  ) {
+    this.state = derive(rows.streamState, (s) => s.get(structure));
+    this.failure = derive([rows.failures, this.state], (f, s) =>
+      s?.state === 'failed' ? (s.message ?? 'failed') : s?.on ? undefined : f.get(structure),
+    );
+    this.unit = rows.unit;
+    void rows.read(structure);
+  }
+
+  /** The form's params for this state: the server's detail levels by their words. */
+  formFor(s: StreamingState): ParamsFormModel {
+    const params: PD.Params = {
+      view: PD.Select<string>(
+        'auto',
+        [
+          ['auto', 'Auto'],
+          ['selection', 'Around the focus'],
+          ['camera-target', 'Around the camera'],
+          ['cell', 'Whole cell'],
+        ],
+        { label: 'View', description: 'Which region is streamed.' },
+      ),
+      // a radius bounds the box around the focus: the other views have none
+      radius: PD.Numeric(
+        5,
+        { min: 0, max: 50, step: 0.5 },
+        {
+          label: 'Radius',
+          description: 'Å around the focus.',
+          hideIf: (p: Values) => p.view !== 'auto' && p.view !== 'selection',
+        },
+      ),
+      detail: PD.Select<number>(
+        s.detail ?? 0,
+        s.details.map((d, i): [number, string] => [i, d]),
+        { label: 'Detail' },
+      ),
+    };
+    const values = { view: s.view ?? 'auto', radius: s.radius ?? 5, detail: s.detail ?? 0 };
+    return new ParamsFormModel(params, values as never, {
+      onChange: (next, changed) =>
+        void this.rows.setStreaming({ structure: this.structure, [changed]: (next as Values)[changed] }),
+    });
+  }
+
+  /** The channels by their values' histogram (2Fo-Fc; Fo-Fc's two levels; EM), with the server's statistics. */
+  get groups(): ReadonlyState<readonly DensityGroup[]> {
+    return derive(this.state, (s) => {
+      const out: DensityGroup[] = [];
+      for (const c of s?.channels ?? []) {
+        if (!c.stats) continue;
+        const id = groupOf(c.name);
+        const g = out.find((x) => x.id === id);
+        if (g) (g.channels as StreamingChannel[]).push(c);
+        else out.push({ id, label: GroupWords[id] ?? c.label, stats: c.stats, channels: [c] });
+      }
+      return out;
+    });
+  }
+
+  /** A group's markers: each channel's level (negative ones enclose below, EC-115), its color, hidden when off. */
+  levelsOf(group: DensityGroup): ReadonlyState<readonly IsoLevel[]> {
+    return derive([this.state, this.#drag], (s, drag) =>
+      (s?.channels ?? [])
+        .filter((c) => groupOf(c.name) === group.id)
+        .map((c) => ({
+          id: c.name,
+          label: c.label,
+          value: drag.get(c.name) ?? fromSigma(c.level, group.stats),
+          color: c.color,
+          hidden: !c.on,
+        })),
+    );
+  }
+
+  moveLevel(name: string, value: number) {
+    const next = new Map(this.#drag.value);
+    next.set(name, value);
+    this.#drag.set(next);
+  }
+
+  /** The release: the dragged levels in σ, one run (one step, one request). */
+  async commitLevels(group: DensityGroup): Promise<void> {
+    const drag = this.#drag.value;
+    const channels: Record<string, { on: boolean; level: number }> = {};
+    for (const c of this.state.value?.channels ?? []) {
+      const v = drag.get(c.name);
+      if (v !== undefined && groupOf(c.name) === group.id)
+        channels[c.name] = { on: c.on, level: Number(sigmaOf(v, group.stats).toFixed(2)) };
+    }
+    try {
+      if (Object.keys(channels).length) await this.rows.setStreaming({ structure: this.structure, channels });
+    } finally {
+      this.#drag.set(new Map());
+    }
+  }
+
+  /** A channel's params (v5's): shown, level in σ, color, opacity, wireframe. */
+  channelForm(c: StreamingChannel): ParamsFormModel {
+    const params: PD.Params = {
+      on: PD.Boolean(true, { label: 'Shown' }),
+      level: PD.Numeric(1.5, { min: -10, max: 10, step: 0.1 }, { label: 'Level' }),
+      color: PD.Color(0x3362b2 as never, { label: 'Color' }),
+      opacity: PD.Numeric(0.3, { min: 0, max: 1, step: 0.01 }, { label: 'Opacity' }),
+      wireframe: PD.Boolean(false, { label: 'Wireframe' }),
+    };
+    const values = {
+      on: c.on,
+      level: Number(c.level.toFixed(2)),
+      color: c.color,
+      opacity: c.opacity,
+      wireframe: c.wireframe,
+    };
+    return new ParamsFormModel(params, values as never, {
+      onChange: (next, changed) => {
+        const n = next as Values;
+        void this.rows.setStreaming({
+          structure: this.structure,
+          channels: { [c.name]: { on: n.on as boolean, [changed]: n[changed] } },
+        });
+      },
+    });
+  }
+
+  /** The eye (on, off; Retry after a failure). */
+  toggle(): Promise<StructResult> {
+    return this.rows.toggle(this.structure);
+  }
+
+  retry(): Promise<StructResult> {
+    return this.rows.setStreaming({ structure: this.structure, retry: true });
+  }
+}

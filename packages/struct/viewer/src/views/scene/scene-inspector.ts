@@ -19,6 +19,7 @@ import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from
 import type {} from '@molstar/struct-plugin/default';
 import { isEntitiesRow } from './scene-labels.js';
 import { StructureSource } from './scene-source.js';
+import { hexOf } from '../volume/volume-words.js';
 
 export interface SceneInspectorHost {
   readonly plugin: StructPlugin;
@@ -44,6 +45,9 @@ export const CommonThemes: readonly string[] = [
   'secondary-structure',
   'uniform',
 ];
+/** A volume representation's Show as strip and swatches (viewer › Volume › Inspector). */
+export const VolumeTypes: readonly string[] = ['isosurface', 'direct-volume', 'slice', 'dot'];
+export const VolumeThemes: readonly string[] = ['uniform', 'volume-value'];
 
 /** A node kind's word on the header's right. */
 const KindWords: Partial<Record<string, string>> = {
@@ -62,7 +66,10 @@ export const kindWord = (n: SceneNode) =>
   KindWords[n.kind] ?? (n.kind.startsWith('ext:') ? 'Extension' : n.kind.charAt(0).toUpperCase() + n.kind.slice(1));
 
 /** The kinds the full form edits, and the command each edits through (`{ ref, path, value }`). */
-const Updates: Partial<Record<string, string>> = { representation: 'representation.update' };
+const Updates: Partial<Record<string, string>> = {
+  representation: 'representation.update',
+  'volume-representation': 'volume.set-representation',
+};
 
 type Mapped = { name: string; params: Record<string, unknown> };
 
@@ -116,8 +123,6 @@ export function keepSame<T>(prev: unknown, next: T): T {
   return (deepEqual(prev, next) ? prev : next) as T;
 }
 
-const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
-
 /** The inspector of one node: what the view draws while that node is picked. */
 export class NodeInspector {
   readonly node: ReadonlyState<SceneNode>;
@@ -135,6 +140,8 @@ export class NodeInspector {
    */
   readonly uniform: ReadonlyState<number>;
   readonly types: readonly { value: string; label: string }[];
+  /** The node's params as last read (a view of its own kind reads them: a volume's level, a slice's plane). */
+  readonly values: ReadonlyState<Readonly<Record<string, unknown>> | undefined>;
   /** A structure's source controls (v5's Source panel: type, model, custom properties); none for another kind. */
   readonly source: StructureSource | undefined;
   readonly swatches = new State<readonly SwatchOption<string>[]>([]);
@@ -168,6 +175,8 @@ export class NodeInspector {
         : undefined;
     this.#last = this.form?.values.value;
     const values = derive(this.#inspection, (i) => i.params as Values | undefined);
+    this.values = values;
+    const volume = first.node.kind === 'volume-representation';
     this.type = derive(values, (v) => (v?.type as Mapped | undefined)?.name);
     this.theme = derive(values, (v) => (v?.colorTheme as Mapped | undefined)?.name);
     const colorDef = definition?.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
@@ -179,7 +188,7 @@ export class NodeInspector {
       return typeof own === 'number' ? own : (fallback ?? 0xcccccc);
     });
     const typeDef = definition?.type as PD.Mapped<PD.NamedParams> | undefined;
-    const common = host.commonTypes ?? CommonTypes;
+    const common = volume ? VolumeTypes : (host.commonTypes ?? CommonTypes);
     this.types =
       this.form && typeDef?.type === 'mapped'
         ? typeDef.select.options
@@ -199,7 +208,9 @@ export class NodeInspector {
     this.#quickType = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
     const quick = this.#quickValues(i);
     const params: PD.Params = { opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }, { label: 'Opacity' }) };
-    if (quick.size !== undefined) params.size = PD.Numeric(1, { min: 0.1, max: 3, step: 0.05 }, { label: 'Size' });
+    // a volume representation's quick section is Opacity only: its size factor is a line's, in the full form
+    if (quick.size !== undefined && i.node.kind !== 'volume-representation')
+      params.size = PD.Numeric(1, { min: 0.1, max: 3, step: 0.05 }, { label: 'Size' });
     return new ParamsFormModel(params, quick as never, {
       onChange: (next, changed) => {
         const v = (next as Values)[changed] as number;
@@ -225,7 +236,8 @@ export class NodeInspector {
     const colorDef = this.form?.params.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
     if (!themes || colorDef?.type !== 'mapped') return;
     const structure = this.host.plugin.models.scene.structureOf(this.node.value.id);
-    const common = this.host.commonThemes ?? CommonThemes;
+    const common =
+      this.node.value.kind === 'volume-representation' ? VolumeThemes : (this.host.commonThemes ?? CommonThemes);
     const listed = colorDef.select.options.filter(([v]) => common.includes(v as string));
     const options = listed
       .filter(([v]) => !structure || themes.appliesNow([structure], v as string) !== 'none')
@@ -236,7 +248,11 @@ export class NodeInspector {
         dot: value === 'uniform',
       }));
     this.swatches.set(options);
-    if (!structure) return;
+    if (!structure) {
+      // no structure to paint from (a volume's): a theme's tiles its default color list's
+      this.swatches.set(options.map((o) => (o.dot ? o : { ...o, colors: listColors(colorDef, o.value) })));
+      return;
+    }
     const painted = await Promise.all(
       options.map(async (o) => {
         if (o.dot) return o;
@@ -245,7 +261,7 @@ export class NodeInspector {
         // a few tiles of the sample, in order
         const step = Math.max(1, Math.floor(colors.length / 4));
         const picked: string[] = [];
-        for (let i = 0; i < colors.length && picked.length < 4; i += step) picked.push(hex(colors[i]));
+        for (let i = 0; i < colors.length && picked.length < 4; i += step) picked.push(hexOf(colors[i]));
         return { ...o, colors: picked };
       }),
     );
@@ -306,6 +322,14 @@ export class NodeInspector {
   endGesture() {
     this.#gesture = undefined;
     this.#release();
+  }
+
+  /**
+   * One param by its path through the kind's update command (a view of the kind's own: a volume's level, a slice's
+   * plane), a press's runs one gesture.
+   */
+  edit(path: string, value: unknown): Promise<StructResult> | undefined {
+    return this.#run(path, value);
   }
 
   /** A type from the strip (EC-38: the form is the same, its rows made again in place). */
@@ -380,8 +404,8 @@ export class NodeInspector {
       );
   }
 
-  #run(path: string, value: unknown) {
-    if (!this.#update) return;
+  #run(path: string, value: unknown): Promise<StructResult> | undefined {
+    if (!this.#update) return undefined;
     // EC-249: a type switched keeps what carries over (opacity, quality, …: the params both types have)
     const carried = path === 'type.name' ? this.#carry(value as string) : undefined;
     const args = carried
@@ -392,6 +416,7 @@ export class NodeInspector {
     void done.then((r) => {
       if (!r.ok && !this.#disposed) this.#load(this.#inspection.value);
     });
+    return done;
   }
 
   dispose() {
@@ -481,6 +506,17 @@ export class SceneInspectorModel {
     this.#reads++;
     this.#current.value?.dispose();
   }
+}
+
+/** A theme's tiles from its default color list (a few, in order); none for a theme without one. */
+function listColors(def: PD.Mapped<PD.NamedParams>, name: string): string[] {
+  const choice = def.map(name);
+  const list = choice.type === 'group' ? (choice.params.colorList?.defaultValue as { colors?: unknown[] }) : undefined;
+  const colors = (list?.colors ?? []).map((c) => (Array.isArray(c) ? c[0] : c) as number);
+  const step = Math.max(1, Math.floor(colors.length / 4));
+  const out: string[] = [];
+  for (let i = 0; i < colors.length && out.length < 4; i += step) out.push(hexOf(colors[i]));
+  return out;
 }
 
 /** A type's own scale: a value changed on purpose carries as a ratio to the old type's default (EC-249). */

@@ -25,6 +25,9 @@ import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
 import { FramedStructures, isPickedGroup, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
+import { densityKey, densityOf } from '../volume/volume-words.js';
+import { SceneVolumes } from './scene-density.js';
+import { nodeMenu } from './scene-menus.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 
@@ -35,7 +38,8 @@ export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' |
 
 /** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
 export interface SceneRow {
-  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus';
+  /** `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on. */
+  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density';
   readonly key: string;
   readonly level: number;
   /** It opens (it has children, or may: a lazy group). */
@@ -63,12 +67,15 @@ export interface SceneTreeHost {
   readonly showAllAfter?: number;
 }
 
-/** Rows open until the person closes them: a structure, its Components, each component, a section. */
+/**
+ * Rows open until the person closes them: a structure, its Components, each component, a section, a volume, a Density.
+ */
 const OpenByDefault = (r: SceneRow) =>
   (r.type === 'section' && r.section !== 'focus') ||
   (r.type === 'group' && r.group === 'components') ||
   (r.type === 'node' && r.level === 0) ||
-  (r.type === 'node' && r.kind === 'component');
+  (r.type === 'node' && (r.kind === 'component' || r.kind === 'volume')) ||
+  r.type === 'density';
 
 const sameRow = (a: SceneRow, b: SceneRow) =>
   a.type === b.type &&
@@ -102,6 +109,10 @@ export class SceneTreeModel {
   readonly #lazyNodes = new Map<Ref, ReadonlyState<SceneNode | undefined>>();
   /** The representation types the plugin has (read once from a representation's definition): Add representation. */
   #types: readonly { value: string; label: string }[] = [];
+  /** The types a component's Add representation offers (read once). */
+  get types() {
+    return this.#types;
+  }
   #typesAsked = false;
   #dirty = false;
   #disposed = false;
@@ -124,10 +135,17 @@ export class SceneTreeModel {
   readonly empty: ReadonlyState<'nothing' | 'no-match' | undefined>;
   /** The focus, with the focus feature (viewer › Scene › Focus). */
   readonly focus: SceneFocus | undefined;
+  /** The volume and Density rows, from their chunks (viewer › Volume › Rows). */
+  readonly volumes: SceneVolumes;
 
   constructor(readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
     this.focus = hasFocus(host.plugin) ? new SceneFocus(host) : undefined;
+    // a chunk arrived: every row drawn anew (its words, facts and marks are the chunk's from now on)
+    this.volumes = new SceneVolumes(host, () => {
+      this.#kept.clear();
+      this.#invalidate();
+    });
     this.framed = new FramedStructures(host.plugin);
     this.picked = this.#picked.asReadonly;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
@@ -190,6 +208,7 @@ export class SceneTreeModel {
     const scene = this.#scene;
     this.#watch(scene.roots);
     const roots = scene.roots.value;
+    this.volumes.need(roots);
     const q = this.query.value.trim().toLowerCase();
     const row = (r: SceneRow) => {
       const old = this.#kept.get(r.key);
@@ -236,9 +255,26 @@ export class SceneTreeModel {
       if (group(s.id, 'components', level, components.length > 0)) {
         list(`${s.id}/components`, components, level + 1, (c) => node(c, level + 1));
       }
-      const other = this.#children(s.id, 'other');
-      if (other.length && group(s.id, 'other', level, true)) {
+      // a structure's Density (viewer › Volume › Rows): offered, on or failed; its channels under it
+      const all = this.#children(s.id, 'other');
+      const { other, density, streamed } = this.volumes.density?.split(s, all, (st) => this.#watch(st)) ?? {
+        other: all,
+        streamed: false,
+      };
+      if ((other.length || streamed) && group(s.id, 'other', level, true)) {
         list(`${s.id}/other`, other, level + 1, (c) => node(c, level + 1));
+        if (streamed) {
+          const channels = density ? this.#children(density.id) : [];
+          const d = {
+            type: 'density',
+            key: densityKey(s.id),
+            level: level + 1,
+            expandable: channels.length > 0,
+            structure: s.id,
+          } as const;
+          if (row(density ? { ...d, id: density.id } : d))
+            list(density!.id, channels, level + 2, (c) => node(c, level + 2));
+        }
       }
     };
     if (q) {
@@ -340,6 +376,7 @@ export class SceneTreeModel {
   pick(row: SceneRow, add = false) {
     if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.type === 'node') this.pickNode(row.id!);
+    else if (row.type === 'density') this.pickNode(row.key);
     else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
@@ -365,11 +402,11 @@ export class SceneTreeModel {
       });
       return;
     }
-    // a Sequence or frame row: picked while its structure is there (EC-37)
-    const group = pickedGroup(id);
-    if (group && this.#get(group.structure)) {
+    // a Sequence, frame or Density row (no node of its own): picked while its structure is there (EC-37)
+    const of = densityOf(id) ?? pickedGroup(id)?.structure;
+    if (of && this.#get(of)) {
       this.#picked.set(id);
-      const structure = this.node(group.structure);
+      const structure = this.node(of);
       this.#stopPicked = listen(structure, () => void (structure.value || this.pickNode(undefined)));
       return;
     }
@@ -432,6 +469,11 @@ export class SceneTreeModel {
     });
   }
 
+  /** The plugin has this command. */
+  has(id: string) {
+    return this.#has(id);
+  }
+
   #has(id: string) {
     return this.host.plugin.commands.get(id) !== undefined;
   }
@@ -479,8 +521,12 @@ export class SceneTreeModel {
     if (row.type === 'section') return new State(SectionLabels[row.section!]);
     if (row.type === 'show-all') return new State(`Show all (${count(row.count!)})`);
     if (row.type === 'loading') return new State('Loading…');
+    if (row.type === 'density') return new State('Density');
     const node = this.node(row.id!);
-    return derive([this.#labels, node], (labels, n) => labels.get(row.id!) ?? n?.label ?? '');
+    return (
+      this.volumes.label(row, node) ??
+      derive([this.#labels, node], (labels, n) => labels.get(row.id!) ?? n?.label ?? '')
+    );
   }
 
   /** The facts on the label's line (B6): a structure's counts, a group's size, a node's state. */
@@ -496,7 +542,8 @@ export class SceneTreeModel {
     if (row.type === 'group' && row.group === 'sequence') {
       return sequenceFacts(this.host.plugin, this.host.plugin.models.sequence, row.structure!);
     }
-    if (row.type !== 'node') return new State('');
+    const own = this.volumes.facts(row);
+    if (own || row.type !== 'node') return own ?? new State('');
     const node = this.#scene.node(row.id!);
     if (node.value?.kind === 'structure') {
       return derive([this.factsOf(row.id!), node], (f, n) =>
@@ -527,8 +574,14 @@ export class SceneTreeModel {
       // the band shows this structure (and some style): the eye shows or hides the band
       return bandShownFor(this.host.plugin.models.sequence, row.structure!);
     }
+    if (row.type === 'density') return this.volumes.density?.on(row.structure!);
     if (row.type !== 'node') return undefined;
     return derive(this.node(row.id!), (n) => !!n?.visible);
+  }
+
+  /** A row's color mark (a volume representation's, a density channel's): none for the rest. */
+  color(row: SceneRow): ReadonlyState<string | undefined> | undefined {
+    return this.volumes.color(row);
   }
 
   /** The eye: a node's (`scene.set-visibility`; an Entities row's, `contents.set-visibility`), a group's. */
@@ -539,7 +592,7 @@ export class SceneTreeModel {
       void this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
     } else if (row.type === 'group' && row.group === 'sequence') {
       toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
-    } else {
+    } else if (!this.volumes.toggle(row, shown)) {
       const n = this.#get(row.id!);
       if (!n) return;
       if (isEntitiesRow(n.kind)) {
@@ -560,7 +613,8 @@ export class SceneTreeModel {
   /** The row's kind icon, following its node (a representation's type: its label after a type change). */
   icon(row: SceneRow): ReadonlyState<string> {
     if (row.type === 'focus') return new State(this.focus!.icon(row));
-    if (row.type !== 'node') return new State(GroupIcons[row.group ?? row.section ?? ''] ?? 'box');
+    const own = this.volumes.icon(row);
+    if (own || row.type !== 'node') return own ?? new State(GroupIcons[row.group ?? row.section ?? ''] ?? 'box');
     return derive(this.node(row.id!), nodeIcon);
   }
 
@@ -569,6 +623,7 @@ export class SceneTreeModel {
   /** Whether the row has a "…" menu: by its kind, without making the menu (a 2,000-row list draws it per row). */
   hasMenu(row: SceneRow): boolean {
     if (row.type === 'focus') return row.focus !== 'recent-fold';
+    if (row.type === 'density') return true;
     if (row.type === 'group' && row.group === 'sequence') return true;
     if (row.type !== 'node') return false;
     switch (row.kind) {
@@ -582,6 +637,8 @@ export class SceneTreeModel {
         return this.#has('focus.set') || this.#has('selection.set');
       case 'volume':
         return this.#has('volume.remove') || this.#has('clipping.add') || this.#has('move.start');
+      case 'volume-representation':
+        return this.#has('volume.remove');
       case 'shape':
         return this.#has('move.start');
       case 'measurement':
@@ -594,175 +651,12 @@ export class SceneTreeModel {
   /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */
   menu(row: SceneRow): ContextMenuItem[] {
     if (row.type === 'focus') return this.focus?.menu(row) ?? [];
+    if (row.type === 'density') return this.volumes.menu(row);
     if (row.type === 'group' && row.group === 'sequence')
       return sequenceMenu(this.host.plugin, (id, args) => this.host.run(id, args), row.structure!);
     if (row.type !== 'node') return [];
     const n = this.#get(row.id!);
-    if (!n) return [];
-    const run = (id: string, args: object) => () => void this.host.run(id, args);
-    const focus: ContextMenuItem = {
-      id: 'focus',
-      label: 'Focus',
-      icon: 'focus',
-      run: run('focus.set', { target: `@${n.id}` }),
-    };
-    const has = (id: string) => this.#has(id);
-    // Clip this…: a plane through what the row draws, active (its editor open in Selection's Clipping, its handles
-    // shown), the selection left as it is
-    const clip: ContextMenuItem[] = has('clipping.add')
-      ? [{ id: 'clip', label: 'Clip this…', icon: 'scissors', run: () => void this.clipThis(n.id) }]
-      : [];
-    // Move…: the move tool on the row's model, Selection's Move open (viewer › Scene › Tree)
-    const move: ContextMenuItem[] = has('move.start')
-      ? [{ id: 'move', label: 'Move…', icon: 'move-3d', run: () => void this.moveThis(n.id) }]
-      : [];
-    const target = this.target(row);
-    const select: ContextMenuItem[] =
-      target && has('selection.set')
-        ? [{ id: 'select', label: 'Select', icon: 'mouse-pointer-click', run: run('selection.set', { target }) }]
-        : [];
-    switch (n.kind) {
-      case 'structure': {
-        const presets = this.host.plugin.models.presets?.catalog.value.filter((p) => p.kind === 'representation') ?? [];
-        return [
-          ...(presets.length
-            ? [
-                {
-                  id: 'preset',
-                  label: 'Preset',
-                  icon: 'sparkles' as const,
-                  run: () => {},
-                  items: presets.map(
-                    (p, i): ContextMenuItem => ({
-                      id: `preset:${p.id}`,
-                      label: p.title,
-                      separated: i > 0 && p.group !== presets[i - 1].group,
-                      run: run('structure.apply-preset', { target: `@${n.id}`, preset: p.id }),
-                    }),
-                  ),
-                },
-              ]
-            : []),
-          ...(has('focus.set') ? [focus] : []),
-          ...select,
-          ...(has('selection.set')
-            ? [
-                {
-                  id: 'add-component',
-                  label: 'Add a component of the selection',
-                  icon: 'plus' as const,
-                  run: run('component.add', { target: 'selection', structures: [n.id] }),
-                },
-              ]
-            : []),
-          ...move,
-          {
-            id: 'reset-transform',
-            label: 'Reset transform',
-            run: run('structure.reset-transform', { structure: n.id }),
-          },
-          {
-            id: 'remove',
-            label: 'Remove',
-            icon: 'trash-2',
-            separated: true,
-            run: run('structure.remove', { structure: n.id }),
-          },
-        ];
-      }
-      case 'component': {
-        const structure = this.#scene.structureOf(n.id);
-        const themes = this.host.plugin.models.themes;
-        const colors = themes
-          ? themes.catalog.value.filter((t) => !structure || themes.appliesNow([structure], t.name) !== 'none')
-          : [];
-        const modify: ContextMenuItem[] = has('selection.set')
-          ? (
-              [
-                ['union', 'Include the selection', 'squares-unite'],
-                ['subtract', 'Subtract the selection', 'squares-subtract'],
-                ['intersect', 'Intersect with the selection', 'squares-intersect'],
-              ] as const
-            ).map(([by, label, icon], i) => ({
-              id: `modify:${by}`,
-              label,
-              icon,
-              separated: i === 0,
-              run: run('component.modify', { ref: n.id, by, target: 'selection' }),
-            }))
-          : [];
-        return [
-          ...(has('focus.set') ? [focus] : []),
-          ...select,
-          ...(this.#types.length
-            ? [
-                {
-                  id: 'add-representation',
-                  label: 'Add representation',
-                  icon: 'plus' as const,
-                  run: () => {},
-                  items: this.#types.map((t) => ({
-                    id: `type:${t.value}`,
-                    label: t.label,
-                    run: run('representation.set', { target: `@${n.id}`, type: t.value }),
-                  })),
-                },
-              ]
-            : []),
-          ...(colors.length && has('representation.color-by')
-            ? [
-                {
-                  id: 'color',
-                  label: 'Set coloring',
-                  icon: 'palette' as const,
-                  run: () => {},
-                  items: colors.map((t) => ({
-                    id: `color:${t.name}`,
-                    label: t.label,
-                    run: run('representation.color-by', { target: `@${n.id}`, theme: t.name }),
-                  })),
-                },
-              ]
-            : []),
-          ...modify,
-          ...clip,
-          { id: 'rename', label: 'Rename', icon: 'pencil', run: () => this.renaming.set(n.id) },
-          {
-            id: 'remove',
-            label: 'Remove',
-            icon: 'trash-2',
-            separated: true,
-            run: run('component.remove', { ref: n.id }),
-          },
-        ];
-      }
-      case 'representation':
-        return [
-          ...select,
-          ...clip,
-          { id: 'remove', label: 'Remove', icon: 'trash-2', run: run('representation.remove', { ref: n.id }) },
-        ];
-      case 'entity':
-      case 'chain':
-      case 'residue':
-        return [...(this.focus?.entitiesMenu(n, this.#get(n.parent ?? '')?.label) ?? []), ...select];
-      case 'volume':
-        return [
-          ...move,
-          ...clip,
-          ...(has('volume.remove')
-            ? [{ id: 'remove', label: 'Remove', icon: 'trash-2' as const, run: run('volume.remove', { ref: n.id }) }]
-            : []),
-        ];
-      case 'shape':
-        return move;
-      case 'measurement':
-        return has('measurement.remove')
-          ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('measurement.remove', { ref: n.id }) }]
-          : [];
-      default:
-        return [];
-    }
+    return n ? nodeMenu(this, n, row) : [];
   }
 
   /** Clip this…: a plane through what the node draws, made the active cut and shown in Selection's Clipping. */
@@ -791,6 +685,7 @@ export class SceneTreeModel {
   dispose() {
     this.#disposed = true;
     this.focus?.dispose();
+    this.volumes.dispose();
     this.#stopPicked?.();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();

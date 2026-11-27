@@ -46,6 +46,7 @@ import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
+import { DensityOr, RowColor, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -59,6 +60,7 @@ const TypeIcons: Record<string, IconName> = {
   spacefill: 'spacefill',
   'molecular-surface': 'surface',
   'gaussian-surface': 'surface',
+  ...(VolumeTypeIcons as Record<string, IconName>),
 };
 
 /** The editor registry's provider kinds of the full form's choices. */
@@ -108,6 +110,7 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   const own = model.ownLook(row);
   const trailing = (
     <span style="display: contents;" data-scene-key={row.key}>
+      <RowColor color={model.color(row)} label={label} />
       {pending ? <Show when={pending}>{() => <Mark icon="loader-circle" tip="Loading" />}</Show> : null}
       <Show when={own}>{() => <Mark icon="palette" tip="Has its own look" />}</Show>
       {visible ? (
@@ -474,6 +477,8 @@ function NodeView(props: {
   ctx: StructViewContext;
   editors: ParamsEditors;
   elsewhere: (node: string) => (path: string, param: PD.Any) => (() => void) | undefined;
+  tree: SceneTreeModel;
+  run: SceneFocusHost['run'];
 }) {
   const { i, ctx } = props;
   const node = i.node;
@@ -482,10 +487,11 @@ function NodeView(props: {
   const name = new State(n0.label);
   // a representation is named by its component ("Polymer"), its type by the caption below (B3)
   const scene = ctx.plugin.models.scene;
-  const title = derive(node, (n) =>
-    n.kind === 'representation' && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
-  );
   const typeLabel = derive(i.type, (t) => i.types.find((x) => x.value === t)?.label ?? t ?? '');
+  const volumeRepr = n0.kind === 'volume-representation'; // titled by its type (viewer › Volume › Inspector)
+  const title = derive([node, typeLabel], (n, t) =>
+    volumeRepr ? t : n.kind === 'representation' && n.parent ? (scene.get(n.parent)?.label ?? n.label) : n.label,
+  );
   const themes = derive(i.swatches, (s) => [s]);
   // the chosen theme's help under the Color row (v5's theme help): its description and legend, with its params
   const themeParams = i.form
@@ -526,7 +532,7 @@ function NodeView(props: {
     <ViewStack gap="blocks">
       <div class="msui-block" style="display: grid;">
         <Segmented
-          label="Type"
+          label={volumeRepr ? 'Show as' : 'Type'}
           valueLabel={typeLabel}
           options={i.types.map((t) => ({ value: t.value, label: t.label, icon: TypeIcons[t.value] ?? 'shapes' }))}
           value={i.type}
@@ -602,6 +608,7 @@ function NodeView(props: {
       }}
     >
       {quick}
+      <VolumeSection i={i} tree={props.tree} run={props.run} />
       {fullHeld}
     </div>
   );
@@ -736,6 +743,23 @@ function Inspector(props: {
 }) {
   const editors = new ParamsEditors();
   const elsewhere = whereItLives(props.ctx);
+  const view = { ctx: props.ctx, editors, elsewhere, tree: props.tree, run: props.run };
+  const nodes = () => (
+    <GroupInspectorOr
+      picked={props.tree.picked}
+      ctx={props.ctx}
+      run={props.run}
+      fallback={() => (
+        <For
+          each={derive(props.model.current, (c) => (c ? [c] : []))}
+          by={(c) => c}
+          fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+        >
+          {(i) => <NodeView i={i} {...view} />}
+        </For>
+      )}
+    />
+  );
   return (
     <section
       aria-label="Inspector"
@@ -744,22 +768,7 @@ function Inspector(props: {
     >
       <Show
         when={derive(props.tree.picked, (p) => p === FocusKey)}
-        fallback={() => (
-          <GroupInspectorOr
-            picked={props.tree.picked}
-            ctx={props.ctx}
-            run={props.run}
-            fallback={() => (
-              <For
-                each={derive(props.model.current, (c) => (c ? [c] : []))}
-                by={(c) => c}
-                fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
-              >
-                {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
-              </For>
-            )}
-          />
-        )}
+        fallback={() => <DensityOr tree={props.tree} fallback={nodes} />}
       >
         {() => <FocusView tree={props.tree} ctx={props.ctx} run={props.run} />}
       </Show>
