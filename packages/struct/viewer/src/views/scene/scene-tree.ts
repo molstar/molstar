@@ -5,7 +5,8 @@
  */
 
 // Scene's tree as data (viewer › Scene › Tree), headless: the rows of `plugin.models.scene` flattened by what is open
-// (each structure with its trajectory row, Entities (lazy), Sequence, Components with their representations, Other;
+// (each structure with its trajectory row, Entities (lazy), Sequence, Components with their representations, Other
+// with its extensions' rows;
 // then Volumes, Particles (each list with its frame row), Shapes, Measurements, Focus), the first few of a long list and "Show all (N)", a Loading row in a
 // lazy group, the search's matches; each row's label, facts, eye, own-look dot and menu, every action a command run as
 // the person's. The view draws it (`scene-view.tsx`).
@@ -23,6 +24,7 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
+import { type OtherItem, placeKey, placeOf, SceneOther, type SceneOtherHost, sameItem } from './scene-other.js';
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
 import { FramedStructures, isPickedGroup, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
@@ -42,7 +44,7 @@ export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' |
 /** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
 export interface SceneRow {
   /** `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on. */
-  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density';
+  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density' | 'place';
   readonly key: string;
   readonly level: number;
   /** It opens (it has children, or may: a lazy group). */
@@ -60,9 +62,11 @@ export interface SceneRow {
   /** A Focus row (viewer › Scene › Focus): what is focused, the Recent fold, a recent focus. */
   readonly focus?: 'current' | 'recent-fold' | 'recent';
   readonly recent?: RecentFocus;
+  /** An extension's row of the Other group (viewer › Scene › Other rows), or its lazy part's placeholder. */
+  readonly place?: OtherItem;
 }
 
-export interface SceneTreeHost {
+export interface SceneTreeHost extends SceneOtherHost {
   readonly plugin: StructPlugin;
   /** Runs a command as the person's (the viewer's `run`). */
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
@@ -90,7 +94,8 @@ const sameRow = (a: SceneRow, b: SceneRow) =>
   a.level === b.level &&
   a.expandable === b.expandable &&
   a.count === b.count &&
-  a.recent?.key === b.recent?.key;
+  a.recent?.key === b.recent?.key &&
+  sameItem(a.place, b.place);
 
 const count = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
@@ -147,6 +152,8 @@ export class SceneTreeModel {
   readonly volumes: SceneVolumes;
   /** The particle rows, from their chunk, and the lists' frame rows (viewer › Particles › Rows). */
   readonly particles: SceneParticles;
+  /** The extensions' rows of each Other group, from their chunk (viewer › Scene › Other rows). */
+  readonly other: SceneOther;
 
   constructor(readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
@@ -158,6 +165,7 @@ export class SceneTreeModel {
     };
     this.volumes = new SceneVolumes(host, arrived);
     this.particles = new SceneParticles(host, arrived);
+    this.other = new SceneOther(host, arrived);
     this.framed = new FramedStructures(host.plugin);
     this.picked = this.#picked.asReadonly;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
@@ -277,7 +285,8 @@ export class SceneTreeModel {
         other: all,
         streamed: false,
       };
-      if ((other.length || streamed) && group(s.id, 'other', level, true)) {
+      const places = this.other.items(s.id, (st) => this.#watch(st));
+      if ((other.length || streamed || places.length) && group(s.id, 'other', level, true)) {
         list(`${s.id}/other`, other, level + 1, (c) => node(c, level + 1));
         if (streamed) {
           const channels = density ? this.#children(density.id) : [];
@@ -291,6 +300,15 @@ export class SceneTreeModel {
           if (row(density ? { ...d, id: density.id } : d))
             list(density!.id, channels, level + 2, (c) => node(c, level + 2));
         }
+        for (const p of places)
+          row({
+            type: 'place',
+            key: placeKey(s.id, p.entry.id),
+            level: level + 1,
+            expandable: false,
+            structure: s.id,
+            place: p,
+          });
       }
     };
     if (q) {
@@ -329,6 +347,9 @@ export class SceneTreeModel {
     this.#labels.set(labels);
     this.#expanded.set(open);
     this.#rows.set(out);
+    // an other row gone (its `when` false, its structure removed): unpicked, its body unmounts (EC-222, EC-224)
+    const picked = this.#picked.value;
+    if (!q && placeOf(picked) && !this.#kept.has(picked!)) this.pickNode(undefined);
   }
 
   /** The matches of a search, in tree order: every node, and the rows a lazy group computed (EC-36). */
@@ -394,7 +415,10 @@ export class SceneTreeModel {
     if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.type === 'node') this.pickNode(row.id!);
     else if (row.type === 'density') this.pickNode(row.key);
-    else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
+    else if (row.type === 'place') {
+      this.pickNode(row.key);
+      this.other.rows?.picked(row);
+    } else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
     // a list's frame row: its list (the playback is in the list's inspector)
     else if (row.type === 'group' && row.group === 'frames') this.pickNode(row.structure);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
@@ -422,7 +446,7 @@ export class SceneTreeModel {
       return;
     }
     // a Sequence, frame or Density row (no node of its own): picked while its structure is there (EC-37)
-    const of = densityOf(id) ?? pickedGroup(id)?.structure;
+    const of = densityOf(id) ?? pickedGroup(id)?.structure ?? placeOf(id)?.structure;
     if (of && this.#get(of)) {
       this.#picked.set(id);
       const structure = this.node(of);
@@ -445,6 +469,7 @@ export class SceneTreeModel {
 
   /** Enter or a double-click: the camera to the row's target (`focus.set`); a row with no target, its own view. */
   activate(row: SceneRow) {
+    if (row.type === 'place') return void this.other.rows?.open(row);
     const target = this.target(row);
     const n = row.type === 'node' ? this.#get(row.id!) : undefined;
     if (target && n && isEntitiesRow(n.kind) && this.focus) {
@@ -546,6 +571,7 @@ export class SceneTreeModel {
     if (row.type === 'show-all') return new State(`Show all (${count(row.count!)})`);
     if (row.type === 'loading') return new State('Loading…');
     if (row.type === 'density') return new State('Density');
+    if (row.type === 'place') return new State(row.place!.entry.label ?? '');
     const node = this.node(row.id!);
     return (
       this.particles.label(row) ??
@@ -721,6 +747,7 @@ export class SceneTreeModel {
     this.focus?.dispose();
     this.volumes.dispose();
     this.particles.dispose();
+    this.other.dispose();
     this.#stopPicked?.();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();

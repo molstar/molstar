@@ -44,6 +44,7 @@ import { ParticleSection } from '../particles/particle-section.js';
 import { ParticleTypeIcons } from '../particles/particle-words.js';
 import { menuRows } from '../../places.js';
 import { rowParts } from './scene-places.js';
+import { placeOf } from './scene-other.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
@@ -101,6 +102,7 @@ function LiveIcon(props: { name: ReadonlyState<string> }) {
 function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   if (row.type === 'loading') return { icon: 'loader-circle', label: 'Loading…', busy: true };
   if (row.type === 'show-all') return { label: model.label(row) };
+  if (row.type === 'place') return model.other.rows!.view(row);
   const node = row.id ? model.node(row.id) : undefined;
   const visible = model.visible(row);
   const label = model.label(row);
@@ -677,6 +679,14 @@ function Inspector(props: {
       )}
     />
   );
+  // an other row picked: its own inspector, drawn anew when its row is (a placeholder's entry loaded over it)
+  const tree = props.tree;
+  const other = derive([tree.picked, tree.rows], (p) => (placeOf(p) && tree.rowOf(p!)?.place ? [tree.rowOf(p!)!] : []));
+  const orNodes = () => (
+    <For each={other} by={(r) => r} fallback={nodes}>
+      {(r) => tree.other.rows!.inspector(r, props.ctx)}
+    </For>
+  );
   return (
     <section
       aria-label="Inspector"
@@ -685,7 +695,7 @@ function Inspector(props: {
     >
       <Show
         when={derive(props.tree.picked, (p) => p === FocusKey)}
-        fallback={() => <DensityOr tree={props.tree} fallback={nodes} />}
+        fallback={() => <DensityOr tree={props.tree} fallback={orNodes} />}
       >
         {() => <FocusView tree={props.tree} ctx={props.ctx} run={props.run} />}
       </Show>
@@ -700,6 +710,7 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     (ctx.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person', ...options });
   const tree = new SceneTreeModel({
     plugin: ctx.plugin,
+    places: ctx.viewer.places.model,
     run,
     rows: (node) => menuRows(ctx.viewer, 'node-menu', { node }),
     parts: (node) => rowParts(ctx, node),
