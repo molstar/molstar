@@ -11,6 +11,8 @@
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
 import { Interactions } from '@molstar/plugin/behavior/dynamic/custom-props/computed/interactions';
+import { InteractionsRepresentationProvider } from '@molstar/graphics/props/computed/representations/interactions';
+import { InteractionTypeColorThemeProvider } from '@molstar/graphics/props/computed/themes/interaction-type';
 import {
   StructureFocusRepresentation,
   StructureFocusRepresentationTags,
@@ -23,8 +25,21 @@ import type { FocusOptions } from './index.js';
 /** The engine behavior's params the focus's options set: not the person's to set twice. */
 const FromFocus = ['expandRadius', 'components'] as const;
 
-/** v5's params of the focus representation, but those the focus's options give. */
+/** The engines whose registries hold the interactions representation and its theme for the surroundings. */
+const registered = new WeakSet<PluginContext>();
+
+/**
+ * v5's params of the focus representation, but those the focus's options give. Their `nciParams` default is the
+ * interactions representation, an option only once registered: registered first (once per engine, counted by the
+ * registries, so the Interactions part's own add and remove leave it), so the defaults pass their own check whatever
+ * the composition registered (plugin › Focus › Surroundings).
+ */
 export function surroundingsParams(engine: PluginContext): PD.Params {
+  if (!registered.has(engine)) {
+    registered.add(engine);
+    engine.representation.structure.registry.add(InteractionsRepresentationProvider);
+    engine.representation.structure.themes.colorThemeRegistry.add(InteractionTypeColorThemeProvider);
+  }
   const all = StructureFocusRepresentation.definition.params!(undefined, engine) as PD.Params;
   const out: PD.Params = {};
   for (const [k, p] of Object.entries(all)) if (!(FromFocus as readonly string[]).includes(k)) out[k] = p;

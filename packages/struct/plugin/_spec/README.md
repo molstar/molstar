@@ -1501,7 +1501,10 @@ Behaviors › What is not a behavior), each change one engine update counted by 
 before the engine goes. Its cells are transient (plugin › Engine › Transient cells). An engine focus representation
 someone else composed (an extension's) draws instead: this one stands aside and touches none of its cells; an
 Interactions behavior already there is reused. v5's defaults: the radius 5 Å, 1–10 by 1, the interactions on, the
-Interactions part's own (its tooltip on). `focus.keep` still makes a real component.
+Interactions part's own (its tooltip on). `focus.keep` still makes a real component. **Valid defaults**: the
+interactions' group defaults to the interactions representation, an option only once registered; the params' reading
+registers it and its color theme first (once per engine; the registries count, so the Interactions part's own add and
+remove leave them). Why: the defaults failed their own check without the Interactions part (Settings' edit refused).
 
 ## Measurements
 
