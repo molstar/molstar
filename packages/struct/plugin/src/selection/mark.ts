@@ -231,6 +231,8 @@ export function selectionMarkContrast(
       },
     }),
   ];
+  // the selection there when it starts (its chunk loaded at the first selection)
+  schedule();
   return () => {
     disposed = true;
     for (const off of offs) off();

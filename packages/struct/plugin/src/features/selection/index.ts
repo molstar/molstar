@@ -24,7 +24,6 @@ import {
 } from '../../selection/model.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
-import { selectionMarkContrast } from '../../selection/mark.js';
 import type { CanvasModel } from '../canvas/model.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Granularity, Ref, Target, TargetInput } from '../../selection/types.js';
@@ -539,7 +538,7 @@ export const Selection: StructFeature = {
       selectionMarks(ctx.engine, selection, ctx.settle, ctx.engineRepresentations, ctx.views),
       // the mark kept readable on what the selection is drawn in (plugin › Selection › Marks); a composition without
       // the canvas draws no mark
-      canvas ? selectionMarkContrast(ctx.engine, selection, canvas, ctx.engineData, ctx.settle) : () => {},
+      canvas ? lazyMarkContrast(ctx, canvas) : () => {},
       currentFollowsSelection(ctx.models.scene, { selection: selection.structures }),
       // the generated `selection.set.<kind>.<id>`, made again on the next read after the data or the current change
       generatedFollowsScene(ctx),
@@ -549,6 +548,47 @@ export const Selection: StructFeature = {
     };
   },
 };
+
+/**
+ * The mark's reaction (plugin › Selection › Marks), a chunk of its own loaded at the first selection: a session that
+ * never selects never loads it; settle waits for the load.
+ */
+function lazyMarkContrast(ctx: StructFeatureContext, canvas: CanvasModel): () => void {
+  const selection = ctx.models.selection;
+  let off: (() => void) | undefined;
+  let loading = false;
+  let disposed = false;
+  const changed = new Set<() => void>();
+  const offSettle = ctx.settle.add({
+    collect: (out) => {
+      if (loading) out.push({ kind: 'lazy', label: 'selection: the mark’s contrast' });
+    },
+    onChange: (fn) => {
+      changed.add(fn);
+      return () => changed.delete(fn);
+    },
+  });
+  const offFirst = selection.parts.listen((parts) => {
+    if (loading || off || parts.size === 0) return;
+    loading = true;
+    for (const fn of changed) fn();
+    void import('../../selection/mark.js')
+      .then((m) => {
+        if (!disposed) off = m.selectionMarkContrast(ctx.engine, selection, canvas, ctx.engineData, ctx.settle);
+      })
+      .finally(() => {
+        loading = false;
+        offFirst();
+        for (const fn of changed) fn();
+      });
+  });
+  return () => {
+    disposed = true;
+    offFirst();
+    off?.();
+    offSettle();
+  };
+}
 
 /** The selection's generated commands, stale when the engine's data or the current structures change. */
 function generatedFollowsScene(ctx: StructFeatureContext): () => void {

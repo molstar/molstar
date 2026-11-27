@@ -1481,8 +1481,9 @@ selections are the saved form.
 
 ### Marks
 
-The selection's mark keeps its contrast on any color (`src/selection/mark.ts`, `selectionMarkContrast`, a reaction): on
-the selection's atoms, an engine update or the look, once a microtask (a settle source while pending), up to 24 selected
+The selection's mark keeps its contrast on any color (`src/selection/mark.ts`, `selectionMarkContrast`, a reaction in a
+chunk of its own loaded at the first selection, settle waiting for the load: the start bundle does not carry it): on the
+selection's atoms, an engine update or the look, once a microtask (a settle source while pending), up to 24 selected
 atoms are sampled in every visible representation drawing them (the representation's color theme under its overpaint
 layers, the last layer holding the atom wins); the look's selection color is kept when its hue (CIE LCh) is at least 60°
 from every sampled color's (`MarkHueGap`; a grey, chroma under 20, takes any hue), else the first of amber, sky blue,
