@@ -12,7 +12,7 @@
 // "N hidden", Show all). Every control a command through `SequenceInspectorModel`. In the group inspectors' chunk
 // (`inspectors.ts`): loaded at the first pick of a Sequence row.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
@@ -22,40 +22,12 @@ import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { PinnedHeader, SwitchRow, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SequenceChain, SequenceStyle } from '@molstar/struct-plugin/default';
-import {
-  type ChainsMode,
-  LetterSchemes,
-  SequenceInspectorModel,
-  StyleOptions,
-  type TrackRow,
-} from './sequence-inspector-model.js';
+import { Eye } from '../scene/scene-eye.js';
+import { type ChainsMode, SequenceInspectorModel, type TrackRow } from './sequence-inspector-model.js';
+import { bandShownFor, LetterSchemes, StyleOptions, toggleBand } from './sequence-menu.js';
 
 /** The checklist's height (px): seven rows, then it scrolls (a long list never pushes the tracks away). */
 export const ChecklistHeightPx = 7 * 24;
-
-/** An eye button: its state shown, a hidden one stays (a row state). */
-function Eye(props: { visible: ReadonlyState<boolean>; label: MaybeLabel; onClick(): void }) {
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      title={props.label}
-      aria-label={props.label}
-      rowState={derive(props.visible, (v) => !v)}
-      onClick={(e: MouseEvent) => {
-        e.stopPropagation();
-        props.onClick();
-      }}
-      icon={
-        <Show when={props.visible} fallback={() => <Icon name="eye-off" />}>
-          {() => <Icon name="eye" />}
-        </Show>
-      }
-    />
-  );
-}
-
-type MaybeLabel = string | ReadonlyState<string>;
 
 /** A chain of the checklist: a check where it sits, its chain ids, its entity muted; a press turns it on or off. */
 function ChainRow(props: { model: SequenceInspectorModel; chain: SequenceChain }) {
@@ -108,14 +80,8 @@ export function SequenceInspector(props: {
 }): Child {
   const model = new SequenceInspectorModel({ plugin: props.plugin, run: props.run }, props.structure);
   const seq = model.seq;
-  const shown = derive([seq.structure, seq.style], (s, style) => s === props.structure && style !== 'none');
-  const toggleBand = () => {
-    if (shown.value) void props.run('sequence.show', { structure: null });
-    else {
-      if (seq.style.value === 'none') void props.run('sequence.set-style', { style: 'tracks' });
-      void props.run('sequence.show', { structure: props.structure });
-    }
-  };
+  const shown = bandShownFor(seq, props.structure);
+  const toggle = () => toggleBand(seq, props.run, props.structure);
   const style = derive(model.style, (s): Exclude<SequenceStyle, 'none'> | undefined => (s === 'none' ? undefined : s));
   const chainsMode = derive(model.chainsMode, (m): Exclude<ChainsMode, 'some'> | undefined =>
     m === 'some' ? undefined : m,
@@ -126,7 +92,7 @@ export function SequenceInspector(props: {
         icon="sequence"
         label="Sequence"
         description={model.facts}
-        trailing={<Eye visible={shown} label="Show or hide the band" onClick={toggleBand} />}
+        trailing={<Eye visible={shown} label="Show or hide the band" onClick={toggle} />}
       />
     </div>
   );
@@ -148,7 +114,7 @@ export function SequenceInspector(props: {
           <div class="msui-block" style="display: grid;">
             <Segmented
               label="Style"
-              options={StyleOptions.map(([value, label]) => ({
+              options={StyleOptions.filter(([value]) => value !== 'none').map(([value, label]) => ({
                 value,
                 label,
                 icon: value === 'tracks' ? ('chart-gantt' as const) : ('align-left' as const),

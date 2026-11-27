@@ -22,8 +22,8 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
-import { sequenceOf } from '../sequence/sequence-band.js';
-import { followsState, sequenceFacts, TrackLabels, TrackOrder } from '../sequence/sequence-facts.js';
+import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
+import { FramedStructures, isPickedGroup, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
@@ -77,17 +77,6 @@ const sameRow = (a: SceneRow, b: SceneRow) =>
   a.count === b.count &&
   a.recent?.key === b.recent?.key;
 
-/** The groups a row of which is picked as a node is (its inspector: viewer › Sequence, Trajectory). */
-const PickedGroups: readonly SceneGroup[] = ['sequence', 'trajectory'];
-
-/** A picked group row's key (`<structure>/<group>`) read back; undefined for a node's id. */
-export function pickedGroup(key: string | undefined): { structure: Ref; group: SceneGroup } | undefined {
-  if (!key) return undefined;
-  const i = key.lastIndexOf('/');
-  const group = key.slice(i + 1) as SceneGroup;
-  return i > 0 && PickedGroups.includes(group) ? { structure: key.slice(0, i), group } : undefined;
-}
-
 const count = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
 
@@ -103,8 +92,8 @@ export class SceneTreeModel {
   readonly #watched = new Map<ReadonlyState<unknown>, () => void>();
   readonly #lists = new Map<string, ReadonlyState<readonly SceneNode[]>>();
   readonly #factStates = new Map<Ref, ReturnType<SceneTreeModel['factsOf']>>();
-  /** Whether a structure has frames (the frames model's count past one): a state that moves only when that does. */
-  readonly #framed = new Map<Ref, ReadonlyState<boolean>>();
+  /** Which structures have frames (the frame row's), followed per structure and let go when one goes. */
+  readonly framed: FramedStructures;
   /** What the flatten in progress read: the rest is let go after it. */
   #touched = new Set<ReadonlyState<unknown>>();
   readonly #kept = new Map<string, SceneRow>();
@@ -139,6 +128,7 @@ export class SceneTreeModel {
   constructor(readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
     this.focus = hasFocus(host.plugin) ? new SceneFocus(host) : undefined;
+    this.framed = new FramedStructures(host.plugin);
     this.picked = this.#picked.asReadonly;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
       roots.length === 0 ? 'nothing' : rows.length === 0 && q.trim() ? 'no-match' : undefined,
@@ -191,11 +181,6 @@ export class SceneTreeModel {
     return this.#open.get(row.key) ?? (focused || OpenByDefault(row));
   }
 
-  /** Structures whose frames the tree follows (tests: a structure gone is let go). */
-  get framedCount(): number {
-    return this.#framed.size;
-  }
-
   /** The rows again, now (the view and the tests call it after a change they made). */
   #flatten() {
     this.#touched = new Set();
@@ -237,7 +222,7 @@ export class SceneTreeModel {
     const structure = (s: SceneNode, level: number) => {
       const facts = this.#facts(s.id);
       // the frame row first, while it has frames (viewer › Trajectory; EC-110: one frame, no row)
-      if (this.#hasFrames(s.id)) group(s.id, 'trajectory', level, false);
+      if (this.framed.has(s.id, (st) => this.#watch(st))) group(s.id, 'trajectory', level, false);
       if (group(s.id, 'entities', level, true)) {
         const state = scene.group(s.id, 'entities');
         this.#watch(state);
@@ -246,9 +231,7 @@ export class SceneTreeModel {
           row({ type: 'loading', key: `${s.id}/entities:loading`, level: level + 1, expandable: false });
         } else list(`${s.id}/entities`, entities, level + 1, (e) => node(e, level + 1));
       }
-      // the Sequence node while it has polymers (EC-44: none, no node)
-      if (sequenceOf(this.host.plugin) && facts !== 'pending' && facts.entities.some((e) => e.kind === 'polymer'))
-        group(s.id, 'sequence', level, false);
+      if (hasSequenceNode(this.host.plugin, facts)) group(s.id, 'sequence', level, false);
       const components = this.#children(s.id, 'components');
       if (group(s.id, 'components', level, components.length > 0)) {
         list(`${s.id}/components`, components, level + 1, (c) => node(c, level + 1));
@@ -281,9 +264,7 @@ export class SceneTreeModel {
     }
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
-    // a structure gone: its frames' state let go
-    const structures = new Set(roots.map((n) => n.id));
-    for (const ref of this.#framed.keys()) if (!structures.has(ref)) this.#framed.delete(ref);
+    this.framed.keep(roots.map((n) => n.id));
     // what this pass did not read (a closed group, a removed node) is let go
     for (const [state, stop] of this.#watched) {
       if (this.#touched.has(state)) continue;
@@ -325,19 +306,6 @@ export class SceneTreeModel {
     return facts.value;
   }
 
-  /** Whether a structure has frames (the trajectory feature's frames model), watched by the flatten. */
-  #hasFrames(structure: Ref): boolean {
-    const frames = (this.host.plugin.models as { frames?: { of(s: Ref): ReadonlyState<{ frames: number }> } }).frames;
-    if (!frames) return false;
-    let framed = this.#framed.get(structure);
-    if (!framed) {
-      framed = derive(frames.of(structure), (f) => f.frames > 1);
-      this.#framed.set(structure, framed);
-    }
-    this.#watch(framed);
-    return framed.value;
-  }
-
   /** A structure's facts (counted off the frame; `pending` until then). */
   factsOf(structure: Ref) {
     return this.#scene.facts(structure);
@@ -372,7 +340,7 @@ export class SceneTreeModel {
   pick(row: SceneRow, add = false) {
     if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.type === 'node') this.pickNode(row.id!);
-    else if (row.type === 'group' && row.group && PickedGroups.includes(row.group)) this.pickNode(row.key);
+    else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {
@@ -402,9 +370,7 @@ export class SceneTreeModel {
     if (group && this.#get(group.structure)) {
       this.#picked.set(id);
       const structure = this.node(group.structure);
-      this.#stopPicked = listen(structure, () => {
-        if (!structure.value) this.pickNode(undefined);
-      });
+      this.#stopPicked = listen(structure, () => void (structure.value || this.pickNode(undefined)));
       return;
     }
     if (id !== undefined && !this.#get(id)) id = undefined;
@@ -559,8 +525,7 @@ export class SceneTreeModel {
     }
     if (row.type === 'group' && row.group === 'sequence') {
       // the band shows this structure (and some style): the eye shows or hides the band
-      const seq = this.host.plugin.models.sequence;
-      return derive([seq.structure, seq.style], (s, style) => s === row.structure && style !== 'none');
+      return bandShownFor(this.host.plugin.models.sequence, row.structure!);
     }
     if (row.type !== 'node') return undefined;
     return derive(this.node(row.id!), (n) => !!n?.visible);
@@ -573,12 +538,7 @@ export class SceneTreeModel {
     if (row.type === 'group' && row.group === 'components') {
       void this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
     } else if (row.type === 'group' && row.group === 'sequence') {
-      if (shown) void this.host.run('sequence.show', { structure: null });
-      else {
-        if (this.host.plugin.models.sequence.style.value === 'none')
-          void this.host.run('sequence.set-style', { style: 'tracks' });
-        void this.host.run('sequence.show', { structure: row.structure });
-      }
+      toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
     } else {
       const n = this.#get(row.id!);
       if (!n) return;
@@ -631,116 +591,11 @@ export class SceneTreeModel {
     }
   }
 
-  /**
-   * The Sequence row's "…" (F-SEQ-3; viewer › Sequence): Add track, Style, Letter colors, Chains (with Every chain
-   * apart), Follow automatically, Legend; each its command, on this structure.
-   */
-  #sequenceMenu(structure: Ref): ContextMenuItem[] {
-    const seq = this.host.plugin.models.sequence;
-    const band = seq.band(structure);
-    const run = (id: string, args: object) => () => void this.host.run(id, args);
-    const hidden = TrackOrder.filter((t) => !band.tracks.includes(t));
-    const style = seq.style.value;
-    const colors = band.colors?.theme ?? 'default';
-    const chains = band.chains;
-    return [
-      {
-        id: 'add-track',
-        label: 'Add track',
-        icon: 'plus',
-        run: () => {},
-        ...(hidden.length ? {} : { disabled: 'Every track shows' }),
-        items: hidden.map((t) => ({
-          id: `track:${t}`,
-          label: TrackLabels[t] ?? t,
-          run: run('sequence.add-track', { structure, track: t }),
-        })),
-      },
-      {
-        id: 'style',
-        label: 'Style',
-        icon: 'chart-gantt',
-        run: () => {},
-        items: (
-          [
-            ['tracks', 'Tracks'],
-            ['text', 'Text'],
-            ['none', 'None'],
-          ] as const
-        ).map(([value, label]) => ({
-          id: `style:${value}`,
-          label,
-          checked: style === value,
-          run: run('sequence.set-style', { style: value }),
-        })),
-      },
-      {
-        id: 'colors',
-        label: 'Letter colors',
-        icon: 'palette',
-        run: () => {},
-        items: (
-          [
-            ['default', 'Plain'],
-            ['classes', 'Residue classes'],
-            ['hydrophobicity', 'Hydrophobicity'],
-          ] as const
-        ).map(([theme, label]) => ({
-          id: `colors:${theme}`,
-          label,
-          checked: colors === theme,
-          run: run('sequence.set-colors', { structure, theme }),
-        })),
-      },
-      {
-        id: 'chains',
-        label: 'Chains',
-        icon: 'link',
-        run: () => {},
-        items: [
-          {
-            id: 'chains:all',
-            label: 'All',
-            checked: chains === 'all',
-            run: run('sequence.set-chains', { structure, chains: 'all' }),
-          },
-          {
-            id: 'chains:none',
-            label: 'None',
-            checked: chains !== 'all' && chains.length === 0,
-            run: run('sequence.set-chains', { structure, chains: [] }),
-          },
-          {
-            id: 'chains:apart',
-            label: 'Every chain apart',
-            separated: true,
-            run: run('sequence.set-chains', { structure, chains, apart: !band.apart }),
-            ...(band.apart ? { checked: true } : {}),
-          },
-        ],
-      },
-      {
-        id: 'follow',
-        label: 'Follow automatically',
-        icon: 'focus',
-        separated: true,
-        ...(followsState(this.host.plugin).value ? { checked: true } : {}),
-        run: run('sequence.follow', { on: !followsState(this.host.plugin).value }),
-      },
-      {
-        id: 'legend',
-        label: 'Legend',
-        icon: 'list',
-        ...(seq.legend.value ? { checked: true } : {}),
-        run: run('sequence.set-legend', { visible: !seq.legend.value }),
-      },
-    ];
-  }
-
   /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */
   menu(row: SceneRow): ContextMenuItem[] {
     if (row.type === 'focus') return this.focus?.menu(row) ?? [];
-    if (row.type === 'group' && row.group === 'sequence') return this.#sequenceMenu(row.structure!);
+    if (row.type === 'group' && row.group === 'sequence')
+      return sequenceMenu(this.host.plugin, (id, args) => this.host.run(id, args), row.structure!);
     if (row.type !== 'node') return [];
     const n = this.#get(row.id!);
     if (!n) return [];

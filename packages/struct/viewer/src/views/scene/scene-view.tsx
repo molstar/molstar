@@ -41,10 +41,10 @@ import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import type { StructureSource } from './scene-source.js';
 import { FocusKey, FocusOptionsModel, FocusSurroundingsModel, type SceneFocusHost } from './scene-focus.js';
-import { nodeIcon, pickedGroup, type SceneRow, SceneTreeModel } from './scene-tree.js';
-import { loadGroupInspectors } from '../sequence/sequence-band.js';
-import { framesTimeline } from '../trajectory/frames.js';
-import { FramesViews, needFramesViews } from '../trajectory/frames-bar.js';
+import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
+import { GroupInspectorOr } from '../sequence/group-inspector.js';
+import { Eye } from './scene-eye.js';
+import { frameRowContent } from '../trajectory/frame-row.js';
 import { ThemeHelp, themeHelp } from '../looks/theme-help.js';
 
 /** Scene's own place in the rail. */
@@ -67,28 +67,6 @@ const Providers: Readonly<Record<string, string>> = {
   colorTheme: 'color-theme',
   sizeTheme: 'size-theme',
 };
-
-/** The eye: a ghost button that shows its state; a hidden one stays (a row state, not a hover). */
-function Eye(props: { visible: ReadonlyState<boolean>; label: ReadonlyState<string> | string; onClick(): void }) {
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      title={props.label}
-      aria-label={props.label}
-      rowState={derive(props.visible, (v) => !v)}
-      onClick={(e: MouseEvent) => {
-        e.stopPropagation();
-        props.onClick();
-      }}
-      icon={
-        <Show when={props.visible} fallback={() => <Icon name="eye-off" />}>
-          {() => <Icon name="eye" />}
-        </Show>
-      }
-    />
-  );
-}
 
 /** A mark that is a state, not a button (its own look, loading): always shown, its meaning in its tooltip. */
 function Mark(props: { icon: IconName; tip: string }) {
@@ -174,22 +152,11 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
     </span>
   );
   // the frame row (viewer › Trajectory): the frames' row in place of its label, its name still the row's
-  const frames =
+  const frame =
     row.type === 'group' && row.group === 'trajectory'
-      ? framesTimeline(model.host.plugin, row.structure!, (id, args) => model.host.run(id, args))
+      ? frameRowContent(model.host.plugin, row.structure!, (id, args) => model.host.run(id, args))
       : undefined;
-  if (frames) {
-    return {
-      icon: <LiveIcon name={model.icon(row)} />,
-      label,
-      // the row's content from the frames' chunk, loaded at the first frame row
-      content: (() => {
-        needFramesViews();
-        return <Show when={FramesViews}>{(m) => <m.FrameRowContent timeline={frames} />}</Show>;
-      })(),
-      trailing,
-    };
-  }
+  if (frame) return { icon: <LiveIcon name={model.icon(row)} />, label, content: frame, trailing };
   // a saccharide's SNFG symbol for its icon, its name in the tooltip (viewer › Scene › Tree)
   const sugar = node?.value?.saccharide;
   return {
@@ -760,31 +727,6 @@ function FocusSurroundings(props: { ctx: StructViewContext; run: SceneFocusHost[
   );
 }
 
-/** The loaded group inspectors' chunk (once a viewer picked a Sequence or frame row). */
-const GroupInspectors = new State<Awaited<ReturnType<typeof loadGroupInspectors>> | undefined>(undefined);
-
-/** A Sequence or frame row's inspector (viewer › Sequence, Trajectory): its chunk loaded at the first pick. */
-function GroupInspector(props: {
-  ctx: StructViewContext;
-  structure: string;
-  group: string;
-  run: SceneFocusHost['run'];
-}) {
-  if (!GroupInspectors.value) void loadGroupInspectors().then((m) => GroupInspectors.set(m));
-  const run = (id: string, args: object = {}) => props.run(id, args);
-  return (
-    <Show when={GroupInspectors}>
-      {(m) =>
-        props.group === 'sequence' ? (
-          <m.SequenceInspector plugin={props.ctx.plugin} structure={props.structure} run={run} />
-        ) : (
-          <m.FramesInspector plugin={props.ctx.plugin} structure={props.structure} run={run} />
-        )
-      }
-    </Show>
-  );
-}
-
 /** The inspector at a fixed height: the picked node's, a hint when none is; it closes when the node goes (EC-37). */
 function Inspector(props: {
   model: SceneInspectorModel;
@@ -803,12 +745,10 @@ function Inspector(props: {
       <Show
         when={derive(props.tree.picked, (p) => p === FocusKey)}
         fallback={() => (
-          <For
-            each={derive(props.tree.picked, (p) => {
-              const g = pickedGroup(p);
-              return g ? [`${g.structure}/${g.group}`] : [];
-            })}
-            by={(k) => k}
+          <GroupInspectorOr
+            picked={props.tree.picked}
+            ctx={props.ctx}
+            run={props.run}
             fallback={() => (
               <For
                 each={derive(props.model.current, (c) => (c ? [c] : []))}
@@ -818,12 +758,7 @@ function Inspector(props: {
                 {(i) => <NodeView i={i} ctx={props.ctx} editors={editors} elsewhere={elsewhere} />}
               </For>
             )}
-          >
-            {(key) => {
-              const g = pickedGroup(key)!;
-              return <GroupInspector ctx={props.ctx} structure={g.structure} group={g.group} run={props.run} />;
-            }}
-          </For>
+          />
         )}
       >
         {() => <FocusView tree={props.tree} ctx={props.ctx} run={props.run} />}

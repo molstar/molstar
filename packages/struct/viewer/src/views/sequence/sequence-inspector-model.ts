@@ -13,7 +13,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SequenceBand, SequenceChain, SequenceStyle, StructSequenceModel } from '@molstar/struct-plugin/default';
-import { followsState, sequenceFacts, TrackLabels, TrackOrder } from './sequence-facts.js';
+import { followsState, sequenceFacts, TrackLabels, TrackOrder } from './sequence-menu.js';
 
 export interface SequenceInspectorHost {
   readonly plugin: StructPlugin;
@@ -23,18 +23,6 @@ export interface SequenceInspectorHost {
 
 /** The chains shown: every polymer chain, none (EC-124: no band), or those the checklist picked. */
 export type ChainsMode = 'all' | 'none' | 'some';
-
-/** The letters' color schemes offered (Seq*'s, by name; `default` the alphabet's own). */
-export const LetterSchemes: readonly (readonly [string, string])[] = [
-  ['default', 'Plain'],
-  ['classes', 'Residue classes'],
-  ['hydrophobicity', 'Hydrophobicity'],
-];
-
-export const StyleOptions: readonly (readonly [Exclude<SequenceStyle, 'none'>, string])[] = [
-  ['tracks', 'Tracks'],
-  ['text', 'Text'],
-];
 
 /** A track's row: its name and whether it shows. */
 export interface TrackRow {

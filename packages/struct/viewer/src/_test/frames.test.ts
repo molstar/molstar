@@ -68,7 +68,7 @@ describe('the frame row', () => {
     const n = await tree();
     expect(n.rows.value.some((r) => r.group === 'trajectory')).toBe(false);
     // the removed trajectory's frames are let go by the tree and by the plugin's model (1CBS's alone held)
-    expect(m.framedCount).toBe(1);
+    expect(m.framed.count).toBe(1);
     expect((plugin.models.frames as unknown as { size: number }).size).toBe(1);
   });
 

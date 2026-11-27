@@ -4,28 +4,29 @@
 shell and stage. This spec is the behaviour and its reasons; code comments cite its sections (`viewer › Layout`). The
 code is the truth for how. Its views' sections land with their lanes (Home, Scene, Selection, …).
 
-| File                | What                                                                                                                               |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `spec.ts`           | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)                                                      |
-| `places.ts`         | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition)                                                            |
-| `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                          |
-| `commands.ts`       | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                  |
-| `layout.ts`         | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                     |
-| `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                               |
-| `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                     |
-| `views/scene/`      | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                           |
-| `views/menu/`       | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                  |
-| `views/selection/`  | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection) |
-| `views/help/`       | Help: `help-model.ts`, `help-view.tsx`, the chunk's `help-tab.ts` (Help)                                                           |
-| `views/sequence/`   | the band (`sequence-band.ts`, its chunk `band-view.ts`), the Sequence node (`sequence-facts.ts`, `sequence-inspector*`) (Sequence) |
-| `views/trajectory/` | the frames' timeline (`frames.ts`), the frame row's inspector, the chip and the canvas bar (`frames-bar.tsx`) (Trajectory)         |
-| `stage.tsx`         | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                |
-| `status.ts`         | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                         |
-| `playback.tsx`      | the playback bar's host pieces (Stage › Playback)                                                                                  |
-| `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                   |
-| `theme.ts`          | the UI theme, the viewer's CSS (Themes)                                                                                            |
-| `_lint/`            | the visual language's lint-able subset (Visual language › Lint)                                                                    |
-| `_layout/`          | the layout check in Chrome over the stories, its fixtures (Visual language › Layout)                                               |
+| File                | What                                                                                                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.ts`           | `StructViewerSpec`, the parts' kinds, `DefaultStructViewerSpec` (Composition)                                                                                                                                           |
+| `places.ts`         | `resolvePlaces`: overrides, the three order lists, EC-221 (Composition)                                                                                                                                                 |
+| `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                                                                                                               |
+| `commands.ts`       | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                                                                                                       |
+| `layout.ts`         | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                                                                                                          |
+| `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                                                                                                                    |
+| `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                                                                                                          |
+| `views/scene/`      | Scene: `scene-tree.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                                                                                                                |
+| `views/menu/`       | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                                                                                                       |
+| `views/selection/`  | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection)                                                                                      |
+| `views/help/`       | Help: `help-model.ts`, `help-view.tsx`, the chunk's `help-tab.ts` (Help)                                                                                                                                                |
+| `views/sequence/`   | the band (`sequence-band.ts`, its chunk `band-view.ts`), the Sequence node's words and menu (`sequence-menu.ts`), its inspector (`sequence-inspector*`, `group-inspector.tsx`) (Sequence)                               |
+| `views/trajectory/` | the frames' timeline (`frames.ts`), the picked group rows and framed structures (`frame-rows.ts`), the frame row (`frame-row.tsx`), its inspector, the chip and bar (`frames-bar.tsx`, `frames-views.tsx`) (Trajectory) |
+| `stage.tsx`         | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                                                                                                     |
+| `bands.ts`          | the bands over the canvas: shown, closed, their kept height (Stage)                                                                                                                                                     |
+| `status.ts`         | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                                                                                                              |
+| `playback.tsx`      | the playback bar's host pieces (Stage › Playback)                                                                                                                                                                       |
+| `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                                                                                                        |
+| `theme.ts`          | the UI theme, the viewer's CSS (Themes)                                                                                                                                                                                 |
+| `_lint/`            | the visual language's lint-able subset (Visual language › Lint)                                                                                                                                                         |
+| `_layout/`          | the layout check in Chrome over the stories, its fixtures (Visual language › Layout)                                                                                                                                    |
 
 ## Names
 
