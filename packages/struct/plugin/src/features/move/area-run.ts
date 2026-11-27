@@ -75,6 +75,25 @@ export function placementOfIn(
 ): { node: SceneNode; kind: MoveKind; placement: Placement } {
   const { engine } = ctx;
   const has = (id: string) => ctx.commands.commands.value.some((c) => c.id === id);
+  const streamed = ctx.models.scene.get(ref);
+  if (streamed?.kind === 'density' || streamed?.kind === 'density-channel') {
+    // a streamed density's node (its Density, a channel): fetched for the structure in its frame, it moves with it
+    // (plugin › Tools › Move, EC-102)
+    const structure = streamedFor(engine, ref) ?? '';
+    const name = ctx.models.scene.get(structure)?.label ?? structure;
+    const reason = `it is streamed for '${name}': move the structure`;
+    throw codedError(
+      'struct.move.not-movable',
+      `'${streamed.label}' cannot be moved: ${reason}`,
+      undefined,
+      undefined,
+      {
+        label: streamed.label,
+        reason,
+        structure,
+      },
+    );
+  }
   const node = nodeOf(ctx.models.scene, ref, Kinds, 'structure, shape, volume or particle list');
   const kind = node.kind as MoveKind;
   const notMovable = (reason: string, values: object = {}) =>

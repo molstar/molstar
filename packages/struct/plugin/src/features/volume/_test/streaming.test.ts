@@ -17,6 +17,10 @@ import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
 import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
+import { Move } from '../../move/index.js';
+import { Shape } from '../../shape/index.js';
+import { Tools } from '../../tools/index.js';
+import type { StructFeature } from '../../../spec.js';
 import { testSecurityDefaults } from '../../../security/policy.js';
 import { fetchData } from '@molstar/core/util/data-source';
 import { densityHeader } from './fixtures.js';
@@ -106,12 +110,12 @@ const grantedToPerson = () => {
   return { ...testSecurityDefaults(), person: open.person, host: open.host };
 };
 
-async function make(server: string | null = 'fixture:ds') {
+async function make(server: string | null = 'fixture:ds', extra: readonly StructFeature[] = []) {
   const assets = new StreamingAssets(server ?? 'fixture:ds');
   const spec = MinimalStructPluginSpec();
   p = (await createStructPlugin(
     {
-      features: [...spec.features, Volume],
+      features: [...spec.features, Volume, ...extra],
       config: {
         security: { host: 'test', ...(server === Granted ? { test: grantedToPerson() } : {}) },
         volume: { streaming: { server } },
@@ -197,7 +201,7 @@ describe('volume.set-streaming', () => {
 
 describe('streamed density in the scene and its read (the Density row, plugin › Volumes › Streaming)', () => {
   it('its structure’s Density node in Other with a channel node each; the read gives the form its values', async () => {
-    const { q, assets } = await make();
+    const { q, assets } = await make('fixture:ds', [Shape, Tools, Move]);
     const structure = await load1cbs(q);
     const read = async () => {
       const r = await q.commands.run('volume.get-streaming', { structure });
@@ -237,6 +241,10 @@ describe('streamed density in the scene and its read (the Density row, plugin �
     ]);
     expect(on.channels.map((c) => c.ref)).toEqual(channels.map((c) => c.id));
     expect(on.channels[1].stats).toEqual({ min: -1, max: 1, mean: 0, sigma: 0.25 });
+    // a channel moves with its structure, never on its own (EC-102)
+    const moved = await q.commands.run('move.start', { ref: channels[0].id });
+    expect(moved).toMatchObject({ ok: false, detail: { code: 'struct.move.not-movable' } });
+    expect(moved.message).toContain("streamed for '1CBS': move the structure");
 
     // v5's channel params: color, opacity, wireframe; a channel's eye
     await q.api.volume.setStreaming({

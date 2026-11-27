@@ -1661,9 +1661,10 @@ run and the first model shown with a canvas (plugin › Commands › Lazy).
   of their own, the volumes loaded on their own, the particle lists not read in tiles. Refused, said why
   (`struct.move.not-movable`): a kind whose transform command is not composed, a volume streamed for a structure
   (`volume.transform`'s own refusal, found by a structure or model above the volume; its structure named: "move the
-  structure"), a shape without its provider (a unit cell), a list read in tiles, a shape not drawn yet. Why the streamed
-  volume: streamed density is fetched for the structure in its frame, a region at a time; moved apart it no longer fits,
-  and what is fetched next is placed by the structure.
+  structure"; a streamed density's `density` and `density-channel` nodes alike, EC-102), a shape without its provider (a
+  unit cell), a list read in tiles, a shape not drawn yet. Why the streamed volume: streamed density is fetched for the
+  structure in its frame, a region at a time; moved apart it no longer fits, and what is fetched next is placed by the
+  structure.
 - `move.pose { ref }` (read): the pose, the center, the matrix (16 numbers, column-major: v5's).
 - `move.set { ref, position?, rotation?, matrix? }`: a pose (what is not given stays) or v5's matrix from as loaded (not
   beside a pose); `move.nudge { ref, by?, turn? }`: a move by `by` (the scene's axes) and a turn about the center as
