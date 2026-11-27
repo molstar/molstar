@@ -341,7 +341,9 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
       const hidden = new Set(hiddenIn(engine, node.id).flatMap((h) => (h.id ? [h.id] : [])));
       const rows = entityRows(node, survey, hidden);
       const entities = rows.entities.map((e) => {
-        const kind = survey.facts.entities.find((x) => `${node.id}/entities/${x.id}` === e.id)?.kind ?? 'unknown';
+        const kind =
+          survey.facts.entities.find((x) => `${node.id}/entities/${encodeURIComponent(x.id)}` === e.id)?.kind ??
+          'unknown';
         const chains = (rows.chains.get(e.id) ?? []).map((c) => ({ id: c.id, label: c.label, visible: c.visible }));
         return { id: e.id, label: e.label, kind, visible: e.visible, chains };
       });

@@ -1306,7 +1306,8 @@ the selection's structures (`connectCurrent`).
 - **Entities** is a lazy group: `children(id, 'entities')` starts it (a Loading row meanwhile, EC-36), entity rows
   (`<structure>/entities/<entity>`) with their leaves under them; an expanded group is computed again for a new version.
   2,000 chains list under a frame once computed (heavy). The leaves: a polymer's and water's `chain` rows
-  (`…/<label_asym_id>[ <operator>]`, v5's `B [auth A]` where the label and author ids differ), a non-polymer's and a
+  (`…/<label_asym_id>[ <operator>]`, each part of an id URI-encoded so a `/` or a space in an operator (a composite
+  `1_555 2_555`) never splits it; v5's `B [auth A]` where the label and author ids differ), a non-polymer's and a
   branched entity's `residue` rows, one per instance (`…/<auth_seq_id><ins>`, v5's `HEM 508 | B [auth A]`). Why (the
   author): a ligand's chain told nothing, its residues are what one picks; a unit may hold several chains (the engine
   joins waters), so the pass walks chains, not units. A branched entity without a description is named by its

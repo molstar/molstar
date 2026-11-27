@@ -14,6 +14,7 @@ import {
 import { Color } from '@molstar/core/util/color';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import type { SceneNode } from '../../models/scene-types.js';
+import { entitiesChainKey, entitiesRowSelect } from '../../models/scene-facts.js';
 import { HiddenContentsTag, hiddenContents } from '../../models/scene.js';
 import type { StructFeature } from '../../spec.js';
 import { DefaultStructPluginSpec } from '../../spec-default.js';
@@ -210,5 +211,17 @@ describe("an older session's hidden chains", () => {
     await p.run('contents.set-visibility', { structure: s, target: `@${water.id}`, visible: true });
     expect(hiddenContents(p.engine.state.data.cells.get(s)!.transform.tags)).toEqual([]);
     expect((await entities(s)).leaves.get('water')!.every((n) => n.visible)).toBe(true);
+  });
+});
+
+describe("an Entities row's id parts", () => {
+  it('a composite operator (a space) or a `/` in a part: encoded, read back whole', () => {
+    const key = entitiesChainKey('A/1', '1_555 2_555');
+    const select = entitiesRowSelect(`s1/entities/1/${key}/508`) as { expression: { args: Record<string, unknown> } };
+    const text = JSON.stringify(select.expression.args['chain-test']);
+    expect(text).toContain('"A/1"');
+    expect(text).toContain('"1_555 2_555"');
+    expect(entitiesRowSelect('s1/entities/1/A 1_555 2_555')).toBeUndefined();
+    expect(entitiesChainKey('B')).toBe('B');
   });
 });

@@ -116,7 +116,7 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       }
 
       // the leaves: a chain instance, but a ligand's or a saccharide's residues (one per instance)
-      const chainKey = op.isIdentity ? labelAsym : `${labelAsym} ${op.name}`;
+      const chainKey = entitiesChainKey(labelAsym, op.isIdentity ? undefined : op.name);
       const chainText = chainWords(labelAsym, chainId);
       const perResidue = entityKind === 'non-polymer' || entityKind === 'branched';
       if (!perResidue) {
@@ -140,7 +140,7 @@ export function surveyStructure(structure: Structure): StructureSurvey {
         const hasSeq = residueTable.label_seq_id.valueKind(r) === Column.ValueKinds.Present;
         const seq = hasSeq ? residueTable.label_seq_id.value(r) : auth;
         const ins = residueTable.pdbx_PDB_ins_code.value(r);
-        const leafKey = `${chainKey}/${auth}${ins}`;
+        const leafKey = `${chainKey}/${auth}${encodeURIComponent(ins)}`;
         const id = `${entityId}/${leafKey}`;
         if (leaves.has(id)) continue;
         const component = sugars ? (sugars.get(name) ?? UnknownSaccharideComponent) : undefined;
@@ -237,8 +237,17 @@ export function hiddenIdsOf(structure: string, survey: StructureSurvey, id: stri
   if (!id.startsWith(prefix)) return [id];
   const [entity, chain] = id.slice(prefix.length).split('/');
   if (!chain) return [id];
-  const leaf = survey.leaves.find((l) => l.entity === entity && l.key.split('/')[0] === chain);
+  const leaf = survey.leaves.find((l) => encodeURIComponent(l.entity) === entity && l.key.split('/')[0] === chain);
   return leaf ? [id, `${prefix}${entity}/${leaf.legacy}`] : [id];
+}
+
+/**
+ * A chain's id segment in an Entities row's id: its label id and operator, each URI-encoded so neither a `/` nor a
+ * space in them (a composite operator, `1_555 2_555`) breaks the id apart (`entitiesRowSelect` decodes them).
+ */
+export function entitiesChainKey(labelAsym: string, operator?: string): string {
+  const asym = encodeURIComponent(labelAsym);
+  return operator === undefined ? asym : `${asym} ${encodeURIComponent(operator)}`;
 }
 
 /** The structure of an Entities row's id (`<structure>/entities/…`), undefined for any other id. */
@@ -255,7 +264,10 @@ export function entitiesRowStructure(id: string): string | undefined {
 export function entitiesRowSelect(id: string): Address | undefined {
   const structure = entitiesRowStructure(id);
   if (structure === undefined) return undefined;
-  const [entity, chain, residue] = id.slice(structure.length + '/entities/'.length).split('/');
+  // the parts are URI-encoded (`entitiesChainKey`): a `/` or a space splits only between them
+  const parts = id.slice(structure.length + '/entities/'.length).split('/');
+  if (parts.length > 3) return undefined;
+  const [entity, chain, residue] = parts.map((p, i) => (i === 1 ? p : decodeURIComponent(p)));
   if (!entity) return undefined;
   const prop = (property: string) => ({ head: { name: `structure-query.atom-property.${property}` } });
   const eq = (property: string, value: string | number) => ({
@@ -265,7 +277,8 @@ export function entitiesRowSelect(id: string): Address | undefined {
   const and = (tests: object[]) => (tests.length === 1 ? tests[0] : { head: { name: 'core.logic.and' }, args: tests });
   const args: Record<string, unknown> = { 'entity-test': eq('macromolecular.label_entity_id', entity) };
   if (chain) {
-    const [asym, op] = chain.split(' ');
+    const [asym, op, more] = chain.split(' ').map(decodeURIComponent);
+    if (more !== undefined) return undefined;
     const tests = [eq('macromolecular.label_asym_id', asym)];
     if (op) tests.push(eq('core.operator-name', op));
     args['chain-test'] = and(tests);
@@ -285,7 +298,8 @@ export function entitiesRowSelect(id: string): Address | undefined {
  * The Entities group's rows of a structure node (F-SCENE-7): an `entity` row per entity, its leaves under it
  * (`children(<entity row>)`): a polymer's or water's chains (`<label> [auth <auth>]` where they differ), a ligand's or a
  * branched entity's residues, one per instance (`HEM 508 | B [auth A]`; a saccharide with its SNFG symbol). Ids are
- * `<structure>/entities/<entity>`, `…/<label_asym_id>[ <operator>]` and `…/<auth_seq_id><ins>`.
+ * `<structure>/entities/<entity>`, `…/<label_asym_id>[ <operator>]` and `…/<auth_seq_id><ins>`, each part URI-encoded
+ * (`entitiesChainKey`).
  */
 export function entityRows(
   structure: SceneNode,
@@ -295,13 +309,13 @@ export function entityRows(
   const entities: SceneNode[] = [];
   const chains = new Map<string, SceneNode[]>();
   for (const e of survey.facts.entities) {
-    const id = `${structure.id}/entities/${e.id}`;
+    const id = `${structure.id}/entities/${encodeURIComponent(e.id)}`;
     if (chains.has(id)) continue;
     entities.push(row(id, 'entity', structure, structure.id, e.label, !hidden.has(id)));
     chains.set(id, []);
   }
   for (const leaf of survey.leaves) {
-    const parent = `${structure.id}/entities/${leaf.entity}`;
+    const parent = `${structure.id}/entities/${encodeURIComponent(leaf.entity)}`;
     const list = chains.get(parent);
     if (!list) continue;
     const id = `${parent}/${leaf.key}`;
