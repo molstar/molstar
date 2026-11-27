@@ -74,8 +74,7 @@ async function open() {
 const section = () => m!.el.querySelector<HTMLElement>('[data-section="superpose"]')!;
 const apply = () => section().querySelector<HTMLButtonElement>('.msui-action-footer-apply')!;
 /** The structures' rows (a row each, then the pick under it), as text. */
-const structures = () =>
-  [...section().querySelectorAll('[data-superpose]')].map((e) => e.textContent).join(' ');
+const structures = () => [...section().querySelectorAll('[data-superpose]')].map((e) => e.textContent).join(' ');
 const select = (name: string) => section().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
 /** A select's option picked by its text: opened, then clicked. */
 async function pickOption(name: string, text: string) {

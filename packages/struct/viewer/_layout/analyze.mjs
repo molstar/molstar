@@ -404,11 +404,13 @@ export function analyzeLayout(options) {
     ) {
       const row = el.closest('[data-field], .msui-row, .msui-params-params-form-row');
       if (row && !row.closest(Skip)) {
-        const controls = [...row.querySelectorAll('button, select, textarea, input, [role="combobox"], [role="listbox"]')];
+        const controls = [
+          ...row.querySelectorAll('button, select, textarea, input, [role="combobox"], [role="listbox"]'),
+        ];
         const label = [...row.querySelectorAll('*')].some(
           (t) => visible(t) && !controls.some((c) => c === t || c.contains(t)) && ownText(t).length > 0,
         );
-        if (!label) report('field-unlabelled', el, 'a field with no label in its row\'s label column');
+        if (!label) report('field-unlabelled', el, "a field with no label in its row's label column");
       }
     }
 

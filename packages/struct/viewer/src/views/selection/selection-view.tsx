@@ -295,10 +295,12 @@ function LazyMove(props: { model: SelectionPanelModel }) {
 function LazySuperpose(props: { model: SelectionPanelModel; ready: State<boolean> }) {
   type Loaded = { model: Awaited<ReturnType<SelectionPanelModel['superposeSection']>>; Body: typeof SuperposeBodyFn };
   const loaded = new State<Loaded | undefined>(undefined);
-  void Promise.all([props.model.superposeSection(), import('./superpose-view.js')]).then(([model, { SuperposeBody }]) => {
-    loaded.set({ model, Body: SuperposeBody });
-    props.ready.set(true);
-  });
+  void Promise.all([props.model.superposeSection(), import('./superpose-view.js')]).then(
+    ([model, { SuperposeBody }]) => {
+      loaded.set({ model, Body: SuperposeBody });
+      props.ready.set(true);
+    },
+  );
   return <Show when={loaded}>{(l) => <l.Body model={l.model} />}</Show>;
 }
 

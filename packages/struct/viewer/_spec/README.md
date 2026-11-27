@@ -504,14 +504,15 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     (fewer than two structures; by ligands, fewer than two with a ligand) stays listed and gives Apply its reason; the
     Reference select labelled; folded under "Options" (closed, after the structures, as v5 folds them) C-alpha trace or
     all atoms (`traceOnly`: chains, TM-align, database) and by chains "Pair residues by" Sequence alignment or Residue
-    order (`alignSequences`, v5's option): selects too. Its foot shows with its body (the lazy chunk), never alone. A row per loaded structure
-    (EC-93): the reference first, then those moved onto it, then those left out, each with its part and why; five, then
-    "Show all (N)" (EC-368). What a structure contributes is picked in a select labelled "Contributes" under its row, per method: by chains and
-    TM-align, the Selection (default: "Selection · 8 residues", or "Selection (nothing selected)", which leaves it out),
-    each polymer chain, Leave out; by ligands the same over its ligand residues; the chains and ligands are the
-    structure's Entities rows (`scene.children`), read while the section is open (a survey of each structure) and sent
-    as `targets { <ref>: { structures: [ref], select: { node: <row> } } }`; the pick is kept per kind (chains, ligands).
-    By atoms the single atoms picked (the selection's additions of one atom, in the order picked: Measure's points) per
+    order (`alignSequences`, v5's option): selects too. Its foot shows with its body (the lazy chunk), never alone. A
+    row per loaded structure (EC-93): the reference first, then those moved onto it, then those left out, each with its
+    part and why; five, then "Show all (N)" (EC-368). What a structure contributes is picked in a select labelled
+    "Contributes" under its row, per method: by chains and TM-align, the Selection (default: "Selection · 8 residues",
+    or "Selection (nothing selected)", which leaves it out), each polymer chain, Leave out; by ligands the same over its
+    ligand residues; the chains and ligands are the structure's Entities rows (`scene.children`), read while the section
+    is open (a survey of each structure) and sent as
+    `targets { <ref>: { structures: [ref], select: { node: <row> } } }`; the pick is kept per kind (chains, ligands). By
+    atoms the single atoms picked (the selection's additions of one atom, in the order picked: Measure's points) per
     structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔ CA · ILE 10 · A", a dash where a structure has no
     partner); Apply sends them as `atoms { <ref>: targets }` (the plugin pairs them in that order, v5's one-atom history
     entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the counts differ and "3 atoms per structure are needed, 2
