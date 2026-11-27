@@ -20,6 +20,22 @@ import type { ExportPreview } from '@molstar/struct-plugin/features/export/index
 import type { ExportPlan, ImageRequest } from '@molstar/struct-plugin/features/export/plan';
 import { contentBox } from '@molstar/struct-plugin/features/export/render';
 import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
+import {
+  clampCrop,
+  type CropBox,
+  type CropHandle,
+  convertPrint,
+  dragCrop,
+  Formats,
+  type ImageFormat,
+  ImageParams,
+  type ImageValues,
+  imageParams,
+  type PrintSize,
+  type PrintUnit,
+  type Resolution,
+  shownPrint,
+} from './image-options.js';
 
 /** What the view lends the models: saving a file, copying an image or text. */
 export interface ExportPorts {
@@ -42,175 +58,25 @@ const cleared: Pick<ImageRequest, 'crop' | 'transparent' | 'overlays' | 'quality
   illumination: undefined,
 };
 
-export type Resolution = 'viewport' | 'hd' | 'full-hd' | 'uhd' | '8k' | 'custom' | 'print';
-export const Resolutions: readonly (readonly [Resolution, string])[] = [
-  ['viewport', 'Viewport'],
-  ['hd', 'HD'],
-  ['full-hd', 'Full HD'],
-  ['uhd', '4K'],
-  ['8k', '8K'],
-  ['custom', 'Custom'],
-  ['print', 'Print'],
-];
-
-export type ImageFormat = 'png' | 'jpeg' | 'webp';
-export const Formats: readonly (readonly [ImageFormat, string])[] = [
-  ['png', 'PNG'],
-  ['jpeg', 'JPEG'],
-  ['webp', 'WebP'],
-];
-
-export type PrintUnit = 'mm' | 'in';
-export interface PrintSize {
-  readonly width: number;
-  readonly height: number;
-  readonly unit: PrintUnit;
-  readonly dpi: number;
-}
-
-/** A crop as fractions of the frame. */
-export interface CropBox {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-const MmPerIn = 25.4;
-const round = (v: number, step: number) => Math.round(v / step) * step;
-
-/** A print size in the other unit: the same paper, exact (rounded only where shown, `shownPrint`). */
-export function convertPrint(p: PrintSize, unit: PrintUnit): PrintSize {
-  if (p.unit === unit) return p;
-  const k = unit === 'in' ? 1 / MmPerIn : MmPerIn;
-  return { ...p, unit, width: p.width * k, height: p.height * k };
-}
-
-/** A print size as the form shows it: mm to a tenth, inches to a hundredth. */
-export function shownPrint(p: PrintSize): PrintSize {
-  const step = p.unit === 'in' ? 0.01 : 0.1;
-  return { ...p, width: +round(p.width, step).toFixed(2), height: +round(p.height, step).toFixed(2) };
-}
-
-/** A crop kept inside the frame, at least `min` of it a side (a fraction, or one an axis: `minPx` of the frame). */
-export function clampCrop(c: CropBox, min: number | { readonly x: number; readonly y: number } = 0.02): CropBox {
-  const mx = typeof min === 'number' ? min : min.x;
-  const my = typeof min === 'number' ? min : min.y;
-  const width = Math.min(1, Math.max(mx, c.width));
-  const height = Math.min(1, Math.max(my, c.height));
-  return {
-    x: Math.min(1 - width, Math.max(0, c.x)),
-    y: Math.min(1 - height, Math.max(0, c.y)),
-    width,
-    height,
-  };
-}
-
-/** What a drag on the crop holds: an edge, a corner (the compass), or the box itself (`move`). */
-export type CropHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | 'move';
-export const CropHandles: readonly Exclude<CropHandle, 'move'>[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-
-/**
- * A crop dragged by a handle `dx`, `dy` (fractions of the frame): an edge or a corner moves while the opposite ones stay,
- * never past the frame nor under `min` a side; `move` shifts the box, kept inside.
- */
-export function dragCrop(
-  c: CropBox,
-  handle: CropHandle,
-  dx: number,
-  dy: number,
-  min: { readonly x: number; readonly y: number } = { x: 0.02, y: 0.02 },
-): CropBox {
-  if (handle === 'move') return clampCrop({ ...c, x: c.x + dx, y: c.y + dy }, min);
-  let { x, y, width, height } = c;
-  // an axis no edge of the handle is on stays exactly as it was
-  if (handle.includes('w')) {
-    const right = c.x + c.width;
-    x = Math.min(right - min.x, Math.max(0, c.x + dx));
-    width = right - x;
-  } else if (handle.includes('e')) width = Math.max(min.x, Math.min(1 - c.x, c.width + dx));
-  if (handle.includes('n')) {
-    const bottom = c.y + c.height;
-    y = Math.min(bottom - min.y, Math.max(0, c.y + dy));
-    height = bottom - y;
-  } else if (handle.includes('s')) height = Math.max(min.y, Math.min(1 - c.y, c.height + dy));
-  return { x, y, width, height };
-}
-
-/**
- * The image's options as one form (v5's screenshot params, the design's order): Resolution with its Custom and Print
- * rows shown for their case, Format and its quality, Transparent, Axes, Scale, Legend, Name.
- */
-export function imageParams(formats: readonly ImageFormat[] = ['png', 'jpeg', 'webp']) {
-  return {
-    resolution: PD.Select<Resolution>('viewport', Resolutions as [Resolution, string][], { label: 'Resolution' }),
-    width: PD.Numeric(
-      1920,
-      // v5's minimum
-      { min: 128, max: 16384, step: 1 },
-      { label: 'Width (px)', hideIf: (v: any) => v.resolution !== 'custom' },
-    ),
-    height: PD.Numeric(
-      1080,
-      { min: 128, max: 16384, step: 1 },
-      { label: 'Height (px)', hideIf: (v: any) => v.resolution !== 'custom' },
-    ),
-    printWidth: PD.Numeric(
-      180,
-      { min: 1, max: 2000, step: 0.1 },
-      { label: 'Width', hideIf: (v: any) => v.resolution !== 'print' },
-    ),
-    printHeight: PD.Numeric(
-      120,
-      { min: 1, max: 2000, step: 0.1 },
-      { label: 'Height', hideIf: (v: any) => v.resolution !== 'print' },
-    ),
-    unit: PD.Select<PrintUnit>(
-      'mm',
-      [
-        ['mm', 'mm'],
-        ['in', 'in'],
-      ],
-      { label: 'Unit', hideIf: (v: any) => v.resolution !== 'print' },
-    ),
-    dpi: PD.Numeric(
-      300,
-      { min: 36, max: 2400, step: 1 },
-      { label: 'DPI', hideIf: (v: any) => v.resolution !== 'print' },
-    ),
-    // only the formats the platform encodes (WebP where the browser writes it)
-    format: PD.Select<ImageFormat>('png', Formats.filter(([f]) => formats.includes(f)) as [ImageFormat, string][], {
-      label: 'Format',
-    }),
-    quality: PD.Numeric(
-      0.9,
-      { min: 0, max: 1, step: 0.01 },
-      { label: 'Quality', hideIf: (v: any) => v.format === 'png' },
-    ),
-    transparent: PD.Boolean(false, { label: 'Transparent', hideIf: (v: any) => v.format === 'jpeg' }),
-    axes: PD.Boolean(false, { label: 'Axes' }),
-    scale: PD.Boolean(false, { label: 'Scale' }),
-    legend: PD.Boolean(false, { label: 'Legend', description: 'The color themes in use' }),
-    name: PD.Text('', { label: 'Name', placeholder: 'molstar-image' }),
-    // v5's path tracer options, for an image with the look's illumination on
-    extraIterations: PD.Numeric(
-      1,
-      { min: 0, max: 5, step: 1 },
-      {
-        label: 'Extra iterations',
-        description: "The path tracer's iterations doubled this many times (with the look's illumination on)",
-      },
-    ),
-    targetIterationTimeMs: PD.Numeric(
-      300,
-      { min: 100, max: 3000, step: 10 },
-      { label: 'Iteration time (ms)', description: 'How long an iteration of the path tracer may take' },
-    ),
-  };
-}
-/** The image's options with every format (the platform's are `imageParams(formats)`). */
-export const ImageParams = imageParams();
-export type ImageValues = PD.Values<typeof ImageParams>;
+// the image's options, from their own module (`image-options.ts`)
+export {
+  type Resolution,
+  Resolutions,
+  type ImageFormat,
+  Formats,
+  type PrintUnit,
+  type PrintSize,
+  type CropBox,
+  convertPrint,
+  shownPrint,
+  clampCrop,
+  type CropHandle,
+  CropHandles,
+  dragCrop,
+  imageParams,
+  ImageParams,
+  type ImageValues,
+} from './image-options.js';
 
 /** The Image section's options (the viewer spec's `export`). */
 export interface ExportImageOptions {
