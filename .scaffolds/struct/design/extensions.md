@@ -239,7 +239,7 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   Enter on a line whose live line is an error keeps the line and runs nothing. A console run posts no toast (the
   transcript says it); the command menu's runs are not in the transcript. The dialect switch, Clear and Import are the
   Console's view state, not commands. Compact: the composer and the last entry.
-- **Details** (from the deleted mock), to confirm: the tab's label "PyMOL / VMD console" (the mock's; "Console" alone
+- **Details** (from the deleted mock; the author, 2026-11-27: "Keep them"): the tab's label "PyMOL / VMD console" (the mock's; "Console" alone
   reads as a log); empty: one muted line, then the dialect's lines under "Examples" as options (a press puts the line
   in the field, nothing runs; PyMOL | VMD swaps them and the placeholder); the live line, while the field is empty,
   says the keys ("Enter runs", Shift+Enter, Tab, ⌘I, ↑ ↓); Run greyed with its reason, Clear greyed "Nothing to
@@ -334,7 +334,7 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   the pane (the picker and the atom menu row). Confidence keeps its fixed bands (cut-offs later).
 - **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
   `url` and `file` origins, EC-344).
-- **Details** (from the deleted mock), to confirm: the pair line "A 12 · B 40 · 3.2 Å" (highlight written only when
+- **Details** (from the deleted mock; the author, 2026-11-27: "Keep them"): the pair line "A 12 · B 40 · 3.2 Å" (highlight written only when
   the cell changes); the axes by chain letter with residue numbers every 20 and a longer tick where a chain starts; the
   box's aligned range yellow and its scored range orange (its outline and left-axis range yellow, its top-axis range and
   diagonal orange), its handles at corners and edges' middles with resize cursors, its summary ("Aligned A 47–89",

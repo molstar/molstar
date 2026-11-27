@@ -4,6 +4,8 @@ Slice-1's three carried items (`../slice-1/fixes.md`, Open) fixed here, below.
 
 ## Open
 
+- **The floating stage pane covers the sequence band and the overlays** (the orchestrator's look at PLACES, 2026-11-27): it opens at the stage's top-left over the band, and the band's divider line is drawn over the pane (the stacking order). Keep it inside the canvas below the band by default, above every stage chrome. Owner: SEQ-BAND-2 or the fix stage's layout lane.
+
 - `state.run-action`/`state.apply` with bad params before the lazy part has loaded are refused as `failed` (`struct.state.bad-params`), not `invalid` (STATE-TREE's fix round, 2026-11-27): `check` reads the part's definitions. Owner: the next lane in the state tree.
 
 - **Particles' inspector words** (the orchestrator's look at PARTICLES, 2026-11-27): a failed target's line says "failed" without its reason; a list's facts list every kind with "none" (Entities, Compartments, Fibers); the list's row label repeats "(frame 0)" beside its frame row. Owner: the fix stage (FORMS-2 or LOOKS-3).

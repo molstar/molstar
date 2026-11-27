@@ -4,26 +4,26 @@ Branch: `struct-viewer`
 
 ## Where it stands
 
-Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are merged up to STATE-TREE (`1bd875fbb`). Plugin minimal
-+144.8 of +145 kB; the app's start budget raised to 4,914,000 (STATE-TREE's command shells; PLACES trims 34.7 kB).
+Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are all merged: VOLUME, PARTICLES, STATE-TREE, PLACES (`f00e10f4d`).
+Plugin minimal +144.8 of +145 kB; the app's start 4,882,379 of 4,914,000.
 
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- PLACES (strong, a257e36f2fbe7ff89): in its fix round (the review's guards and marks, the four unbuilt places, the
-  fake plugin deleted, the deleted mocks' design checked against extensions.md).
+- PLACES-2 (PLACES' agent): since PLACES' merge the quick lane fails one test a run (`frames-view`, `move-view`),
+  likely the lazy Selection panel; fixed at its cause before the fix stage.
 
 ## Next
 
 Order (the author, 2026-11-27: "finish initial versions of these [VOLUME, PARTICLES, STATE-TREE, PLACES] and then
 start fixing"):
-1. PLACES' look and merge.
+1. The orchestrator's walk of the core tasks in `apps/struct-viewer`, to order the fix stage.
 2. The fix stage, in an order set by the orchestrator's walk of the core tasks in `apps/struct-viewer`: SELECT-3,
-   CLIPPING-2, SEQ-BAND-2, TOOLBAR, LOOKS-3, HIST-LOG-2, FORMS-2, LEGENDS, and `fixes.md`'s Open.
+   CLIPPING-2, SEQ-BAND-2, TOOLBAR, LOOKS-3, HIST-LOG-2, FORMS-2, LEGENDS, SCENE-OTHER, and `fixes.md`'s Open.
 3. After the fix stage, the layout check leaves the merge checks and runs by hand at gates (loop.md › Checks).
 4. G1-6 (the heavy lane and the perf tier at a quiet moment), GATE 2, NOVICE, MEASURE, GATE 3, FINALIZE.
 
-Agents (reuse only while warm): STATE-TREE a50a1a2c41cd5faa9, PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
+Agents (reuse only while warm): PLACES a257e36f2fbe7ff89, STATE-TREE a50a1a2c41cd5faa9, PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
 HELP abc081ff21a8dc22b, layout rules a5602eac5d42b8630, HIST-LOG a6abddaa646f6505a, SUPERPOSE a01aa23c267cb3f31.
 
 ## Carried from slice-1
