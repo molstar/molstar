@@ -26,6 +26,8 @@ type SectionBuilder = ReturnType<ViewBuilder['section']>;
 
 /** The complex a described structure is, in the spec `describeStructure` makes. */
 export const DescribedComplex = '/data/structure';
+/** The described text view's address: the band's `text` style shows it, `tracks` the first view. */
+export const TextView = '/views/text';
 
 const alphabetOf = (s: Sequence): 'protein' | 'dna' | 'rna' =>
   s.kind === Sequence.Kind.DNA ? 'dna' : s.kind === Sequence.Kind.RNA ? 'rna' : 'protein';
@@ -93,11 +95,15 @@ export function describeStructure(structure: Structure, name: string, band: Sequ
       s.track(t).layer(t, { type: BandTracks[t as BandTrack] ?? t, ...color } as never);
     }
   };
-  b.views.view('main', (v) => {
+  const sections = (v: ViewBuilder) => {
     if (!band.apart) v.section('structure', { of: complex }, tracks);
     // every chain apart: a section each
     else addresses.forEach((a, i) => v.section(`u${i}`, { of: a }, tracks));
-  });
+  };
+  // the band's two styles are two views of one description (plugin › Sequence, Band): tracks, and lines of letters;
+  // the style shows one (`TextView`), the view's choice, so a style is never a change of the document
+  b.views.view('main', sections);
+  b.views.view('text', { layout: 'text' }, sections);
   return b.build();
 }
 

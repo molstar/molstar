@@ -102,6 +102,8 @@ export interface SequenceState {
   readonly wholeChains: State<boolean>;
   readonly unlinked: State<readonly string[]>;
   readonly bands: State<ReadonlyMap<Ref, SequenceBand>>;
+  /** The view's style: a structure is described in its layout (`text` or `tracks`). */
+  readonly style: State<SequenceStyle>;
 }
 
 const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
@@ -194,10 +196,11 @@ class SequenceModel implements StructSequenceModel {
     wholeChains: new State(false),
     unlinked: new State<readonly string[]>([]),
     bands: new State<ReadonlyMap<Ref, SequenceBand>>(new Map()),
+    style: new State<SequenceStyle>('tracks'),
   };
   readonly structure = this.state.structure.asReadonly;
   readonly bands = this.state.bands.asReadonly;
-  readonly style = new State<SequenceStyle>('tracks');
+  readonly style = this.state.style;
   readonly legend = new State(true);
   /** The `sequence-bands` level's revision: raised by every band change. */
   bandsRevision = 0;

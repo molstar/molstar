@@ -2220,7 +2220,9 @@ host and a link load by one path, with one undo step and one result.
   per pass), `get` (read), `set-periodic` (a commit: whole, box, no jumps, off; no box: `struct.trajectory.no-box`).
   Playback steps on the clock port, outside a command, and skips a tick while a lane run or group is open (its frame
   would join that step); one frame update in flight, the latest asked wins (EC-111); one frame has nothing to play
-  (EC-110). `plugin.models.trajectory` says what plays.
+  (EC-110). `plugin.models.trajectory` says what plays; `plugin.models.frames.of(structure)` each structure's frame
+  (`{ frame, frames, periodic? }`, one frame without any; `periodic` when its frames have a box), read again at each
+  write of the engine's data while some structure is asked for: what a frame row and the canvas bar show.
 - **`loaded`** (plugin › Behaviors › Events) after a load that made something. A load that composes an open (a session,
   a MolViewSpec) leaves out what that open made: the open announced it with its own camera. Why: one event a thing made,
   so frame-on-load and properties-on-load run once.
@@ -2359,9 +2361,11 @@ and SeqViewSpec loading work with no UI (a host, a test).
   structure the band shows described again; `structure` defaults to it (none shown and none named:
   `struct.scene.not-found`); a band set for a structure not shown waits for it. `sequence.set-style` (`none`, `text`,
   `tracks`) and `sequence.set-legend { visible }` are the view's (`view`, safe; `plugin.models.sequence.style`,
-  `legend`, never saved): the UI that mounts the viewer draws them. `sequence.follow { on }` is `behavior.set-enabled`
-  of `sequence.behavior.follow`. The scheme's name is not checked (Seq\*'s registry is not in the headless entry): an
-  unknown one is drawn as Seq\* draws it.
+  `legend`, never saved): the UI that mounts the viewer draws them. A described structure has two views of one
+  description, tracks first and `text` (lines of letters) second; the style shows one (`viewer.view.show`), so a style
+  is never a change of the spec. Why: the spec is the document (the `sequences` level); a view's run must not move it.
+  `sequence.follow { on }` is `behavior.set-enabled` of `sequence.behavior.follow`. The scheme's name is not checked
+  (Seq\*'s registry is not in the headless entry): an unknown one is drawn as Seq\* draws it.
 - **Not built**: secondary structure and extensions' tracks (F-SEQ-4), track order and visibility apart from removal,
   ensembles (`config.sequence.ensemble`), `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under
   `sequence.*`, ligands and branched units in the description, the `sequences` session level's save and open (the

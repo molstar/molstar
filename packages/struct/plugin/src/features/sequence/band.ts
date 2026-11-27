@@ -186,6 +186,7 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
       const s = host().style;
       if (s.value === args.style)
         return Unchanged(`The sequence is ${args.style === 'none' ? 'hidden' : args.style} already`);
+      // text and tracks are two views of the description: the runtime shows the style's (no change of the spec)
       s.set(args.style);
       return { changed: true, message: args.style === 'none' ? 'Sequence hidden' : `Sequence shown as ${args.style}` };
     },

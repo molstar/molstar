@@ -52,11 +52,12 @@ const chains = (q: StructPluginInternals) => {
   const model = v.spec.model.value;
   return structureFacts({ model, overlay: v.store.currentOverlay(model) }, DescribedComplex)!.units.map((u) => u.chain);
 };
-/** The described view's nodes of a kind: their ids, and the layers' params. */
+/** The described view's nodes of a kind: their ids, and the layers' params (the text view repeats the first's). */
 function nodes(q: StructPluginInternals, kind: string): Node[] {
   const out: Node[] = [];
   const walk = (n: Node) => {
     if (n.kind === kind) out.push(n);
+    if (n.kind === 'view' && n.id === 'text') return;
     for (const c of n.children ?? []) walk(c);
   };
   walk(viewerOf(q).spec.root.value);
@@ -141,6 +142,25 @@ describe('the band: style, legend, follow (the view)', () => {
     expect(q.models.sequence.legend.value).toBe(false);
     expect((await ok(q.commands.run('sequence.set-legend', { visible: false }))).result?.changed).toBe(false);
     expect(steps(q)).toBe(before);
+  });
+
+  it("style shows the description's tracks or text view: a view's choice, no step, the spec unchanged", async () => {
+    const { q } = await make();
+    const shown = () => viewerOf(q).view.view.value;
+    // two views of one description: tracks first, lines of letters second
+    expect(nodes(q, 'view').map((v) => v.params?.layout ?? 'tracks')).toEqual(['tracks', 'text']);
+    expect(shown()).toBeUndefined();
+    const before = steps(q);
+    const root = viewerOf(q).spec.root.value;
+    await ok(q.commands.run('sequence.set-style', { style: 'text' }));
+    expect(shown()).toBe('/views/text');
+    expect(viewerOf(q).spec.root.value).toBe(root);
+    // a structure described again (a chain picked) keeps the style's view
+    await ok(q.commands.run('sequence.set-chains', { chains: ['A'] }));
+    expect(shown()).toBe('/views/text');
+    await ok(q.commands.run('sequence.set-style', { style: 'tracks' }));
+    expect(shown()).toBeUndefined();
+    expect(steps(q)).toBe(before + 1);
   });
 
   it("follow: a link may not, a host's is held for the run; only a person's is kept", async () => {

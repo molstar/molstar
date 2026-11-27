@@ -37,10 +37,25 @@ export interface TrajectoryState {
   readonly secondsPerPass: number;
 }
 
+/** A structure's frame (0-based) of its frames: one frame for a structure without any. */
+export interface TrajectoryFrame {
+  readonly frame: number;
+  readonly frames: number;
+  /** Its periodic box's treatment (`trajectory.set-periodic`), when its frames have a box. */
+  readonly periodic?: Periodic;
+}
+
+/** `plugin.models.frames`: each structure's frame, following the engine's data (a frame shown, a playback's tick). */
+export interface TrajectoryFrames {
+  of(structure: Ref): ReadonlyState<TrajectoryFrame>;
+}
+
 declare module '../../commands/types.js' {
   interface StructModels {
     /** What plays (plugin › Loading › Trajectories). */
     readonly trajectory: ReadonlyState<TrajectoryState>;
+    /** Each structure's frame (plugin › Loading › Trajectories): what a frame row and the canvas bar show. */
+    readonly frames: TrajectoryFrames;
   }
 }
 
@@ -187,6 +202,53 @@ export class TrajectoryPlayback {
   }
 }
 
+const OneFrame: TrajectoryFrame = { frame: 0, frames: 1 };
+
+/**
+ * The frames model: a state a structure asked for, read again at each write of the engine's data (a few cells walked
+ * a structure; nothing while none is asked for).
+ */
+export class FramesModel implements TrajectoryFrames {
+  readonly #states = new Map<Ref, State<TrajectoryFrame>>();
+  #off: (() => void) | undefined;
+
+  constructor(
+    private readonly engine: PluginContext,
+    private readonly data: ReadonlyState<unknown>,
+  ) {}
+
+  #read(structure: Ref): TrajectoryFrame {
+    const f = framesOf(this.engine, structure);
+    if (!f) return OneFrame;
+    const box = f.trajectory && ModelPeriodicity.isApplicable(f.trajectory.representative);
+    return { frame: f.frame, frames: f.frames, ...(box ? { periodic: f.params.periodic ?? 'whole' } : {}) };
+  }
+
+  of(structure: Ref): ReadonlyState<TrajectoryFrame> {
+    let state = this.#states.get(structure);
+    if (!state) {
+      state = new State(this.#read(structure));
+      this.#states.set(structure, state);
+      this.#off ??= this.data.listen(() => this.#refresh());
+    }
+    return state.asReadonly;
+  }
+
+  #refresh() {
+    for (const [ref, state] of this.#states) {
+      const next = this.#read(ref);
+      const now = state.value;
+      if (next.frame !== now.frame || next.frames !== now.frames || next.periodic !== now.periodic) state.set(next);
+    }
+  }
+
+  dispose() {
+    this.#off?.();
+    this.#off = undefined;
+    this.#states.clear();
+  }
+}
+
 export function trajectoryCommands(ctx: StructFeatureContext, playback: TrajectoryPlayback): StructCommand[] {
   const { engine } = ctx;
   /** The structure named, else the playing one, else the first current structure with frames. */
@@ -315,6 +377,7 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
 }
 
 const Parts = new WeakMap<object, TrajectoryPlayback>();
+const FrameModels = new WeakMap<object, FramesModel>();
 
 export const Trajectory: StructFeature = {
   id: 'trajectory',
@@ -328,7 +391,9 @@ export const Trajectory: StructFeature = {
       () => ctx.runs.scope() !== undefined,
     );
     Parts.set(ctx.config, playback);
-    return { trajectory: playback.state };
+    const frames = new FramesModel(ctx.engine, ctx.engineData);
+    FrameModels.set(ctx.config, frames);
+    return { trajectory: playback.state, frames };
   },
   commands(ctx) {
     return trajectoryCommands(ctx, Parts.get(ctx.config)!);
@@ -345,7 +410,9 @@ export const Trajectory: StructFeature = {
       formatsOf(ctx.config)?.refresh();
       off();
       playback.dispose();
+      FrameModels.get(ctx.config)?.dispose();
       Parts.delete(ctx.config);
+      FrameModels.delete(ctx.config);
     };
   },
 };
