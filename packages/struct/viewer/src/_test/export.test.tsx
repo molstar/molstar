@@ -410,6 +410,21 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     expect(crop()).toBeNull();
   });
 
+  it('a pointercancel ends the drag: later moves change nothing', async () => {
+    const { surface, drag, crop } = await preview();
+    drag(surface, [20, 20], [60, 60]);
+    const was = crop()!.getAttribute('style');
+    const fire = (type: string, x: number) =>
+      surface.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
+    fire('pointerdown', 40);
+    fire('pointercancel', 40);
+    fire('pointermove', 70);
+    flush();
+    expect(crop()!.getAttribute('style')).toBe(was);
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+  });
+
   it('dragging Auto-crop’s box makes it a drawn one (one state for the crop: Auto off)', async () => {
     const { surface, drag, crop, handle } = await preview();
     const m = new ExportImageModel(plugin, ports);

@@ -6,7 +6,7 @@
 
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { statusBridge } from '../status.js';
 import { ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
@@ -173,12 +173,38 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     const m = new ExportImageModel(plugin, ports, { debounceMs: 5 });
     const runs: string[] = [];
     const sub = plugin.events.command.subscribe((e) => e.id === 'export.image' && runs.push(e.id));
+    // what the preview follows while watched: the look, the camera, the plan; each subscription seen and its release
+    const followed = [
+      plugin.models.canvas.look('main'),
+      (plugin.models as unknown as { camera: { view(id: string): object } }).camera.view('main'),
+      plugin.models.export.plan,
+    ] as unknown as { subscribe(f: (v: unknown) => void): { unsubscribe(): void } }[];
+    const live = new Set<object>();
+    const spies = followed.map((state) => {
+      const original = state.subscribe.bind(state);
+      return vi.spyOn(state, 'subscribe').mockImplementation((f) => {
+        const s = original(f);
+        const token = {};
+        live.add(token);
+        return {
+          unsubscribe: () => {
+            live.delete(token);
+            s.unsubscribe();
+          },
+        };
+      });
+    });
     let stop = m.watch();
+    expect(live.size).toBe(3);
     await wait(40);
     await plugin.settle();
     expect(runs).toHaveLength(1);
     stop();
+    // released: nothing of the preview's still follows them
+    expect(live.size).toBe(0);
     runs.length = 0;
+    const calls = fake.calls.length;
+    const shown = m.previewImage.value;
     expect(
       (await plugin.commands.run('representation.color', { target: 'polymer', color: '#ff8800' } as never)).ok,
     ).toBe(true);
@@ -187,6 +213,10 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     await wait(40);
     await plugin.settle();
     expect(runs).toEqual([]);
+    // nothing rendered while hidden: no pass call, the picture the same, no render in flight
+    expect(fake.calls.length).toBe(calls);
+    expect(m.previewImage.value).toBe(shown);
+    expect(m.preview.value).not.toBe('rendering');
     // shown again: what changed meanwhile, once
     stop = m.watch();
     await wait(40);
@@ -194,8 +224,33 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     expect(runs).toHaveLength(1);
     expect(m.preview.value).toBe('settled');
     stop();
+    expect(live.size).toBe(0);
+    for (const spy of spies) spy.mockRestore();
     sub.unsubscribe();
     m.dispose();
+  });
+
+  it('a failing quiet preview is logged (the runner’s entry), never posted on the status line', async () => {
+    const due: (() => void)[] = [];
+    const bridge = statusBridge(plugin, {
+      timers: { setTimeout: (f: () => void) => due.push(f), clearTimeout: () => {} },
+    });
+    plugin.models.log.flush();
+    const before = plugin.models.log.entries.value.length;
+    // JPEG has no encoder in Node: the run fails
+    const r = await plugin.commands.run(
+      'export.image',
+      { size: { width: 64, height: 48 }, format: 'jpeg' },
+      { origin: 'person', quiet: true },
+    );
+    expect(r.ok).toBe(false);
+    for (const f of due.splice(0)) f();
+    plugin.models.log.flush();
+    const added = plugin.models.log.entries.value.slice(before);
+    expect(added.map((e) => [e.kind, e.code])).toEqual([['error', 'struct.export.format-unsupported']]);
+    expect(bridge.status.current.value).toBeUndefined();
+    expect(bridge.status.tasks.value).toEqual([]);
+    bridge.dispose();
   });
 });
 
