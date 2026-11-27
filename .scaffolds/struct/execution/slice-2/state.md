@@ -4,14 +4,14 @@ Branch: `struct-viewer`
 
 ## Where it stands
 
-Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are all merged; the fix stage runs. Merged in it: SELECT-3, LEGENDS, LOOKS-3, TOOLBAR, FORMS-2 (`642c5bd67`).
+Gate 0 passed; stage A merged; GATE 1 answered. Stage B's first versions are all merged; the fix stage runs. Merged in it: SELECT-3, LEGENDS, LOOKS-3, TOOLBAR, FORMS-2, CLIPPING-2 (`db75b4936`).
 Plugin minimal +145.2 of +147 kB (raised at SELECT-3); the app's start about 4,893,000 of 4,914,000.
 
 ## In progress
 
 Two lanes at once (loop.md), each in `.claude/worktrees/<lane>` on `struct/<lane>`:
-- CLIPPING-2 (strong, a9d79df1f92851548): in its fix round (Keep whole's default, the reopen race). Its draft
-  (`drafts/clipping.md`) waits for the author's word on three asks.
+- SEQ-BAND-2 (strong, a569838253b881236): `briefs/seq-band-2.md`, with the author's ruler on top and the complex on one track.
+- SELECTION-ANY (strong, af691ecae5b5505c7): `briefs/selection-any.md`; item 0 the atom menu's Color (merged ahead).
 
 ## Next
 
@@ -20,12 +20,11 @@ start fixing"):
 1. The fix stage (PLACES-2 merged, `dc560d9e9`: the quick lane stable), two at a time, in the order of the orchestrator's walk
    (2026-11-27: load, recolor, select, color the selection; `fixes.md` › the walk), the core tasks first:
    - CLIPPING-3 at the next free slot (the representations field: Through's chips, All and None);
-   - SELECTION-ANY after its draft is agreed (`drafts/selection-any.md`: the author's call, 2026-11-27);
    - SEQ-BAND-2 with HIST-LOG-2; then SCENE-OTHER; then `fixes.md`'s remaining Open.
 3. After the fix stage, the layout check leaves the merge checks and runs by hand at gates (loop.md › Checks).
 4. G1-6 (the heavy lane and the perf tier at a quiet moment), GATE 2, NOVICE, MEASURE, GATE 3, FINALIZE.
 
-Agents (reuse only while warm): FORMS-2 a8dc104d2231c3d72, TOOLBAR a94a924f9304d1bd8, LOOKS-3 a7cdd4fe6bf05b647, SELECT-3 a7619704bfce52ec4, LEGENDS a3d4dc21bd9da820c, PLACES a257e36f2fbe7ff89, STATE-TREE a50a1a2c41cd5faa9, PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
+Agents (reuse only while warm): CLIPPING-2 a9d79df1f92851548, FORMS-2 a8dc104d2231c3d72, TOOLBAR a94a924f9304d1bd8, LOOKS-3 a7cdd4fe6bf05b647, SELECT-3 a7619704bfce52ec4, LEGENDS a3d4dc21bd9da820c, PLACES a257e36f2fbe7ff89, STATE-TREE a50a1a2c41cd5faa9, PARTICLES a4749ae01020e0a19, EXPORT a5a2f6b8c865635d3, VOLUME aafdc068fa71ef980, SEQ-BAND a1486c6866ea5030c, SNAPSHOTS a741a4ed7bc824355,
 HELP abc081ff21a8dc22b, layout rules a5602eac5d42b8630, HIST-LOG a6abddaa646f6505a, SUPERPOSE a01aa23c267cb3f31.
 
 ## Carried from slice-1

@@ -42,7 +42,7 @@
 - [x] **EXPORT-2** (`briefs/export-2.md`, `616ca33a7`; the author's look, 2026-11-27) a resizable crop, Auto-crop by default, a quiet preview, the busy overlay's threshold, a slot for Animation
 - [ ] **ORDER-FIX-3** SNAPSHOTS' tests in shuffled orders (snapshots-view, story-card, story-open) and an unshuffled cross-file failure
 - [x] **SELECT-3** (`briefs/select-3.md`, `eb0239b2c`; the author, 2026-11-27) Select mode additive, a click toggles (v5's); the color picker's lost swatches
-- [ ] **CLIPPING-2** (the author, 2026-11-27) the handles end with the section; the section redone from the core tasks
+- [x] **CLIPPING-2** (`briefs/clipping-2.md`, `db75b4936`; the author, 2026-11-27) the handles end with the section; the section redone from the core tasks
 - [ ] **SEQ-BAND-2** (the author, 2026-11-27) Prism's band on the canvas's ink in its own section
 - [x] **TOOLBAR** (`briefs/toolbar.md`, `8bc9f017d`; the author, 2026-11-27) Clear focus on the toolbar while focused; Esc clears the focus and the selection; Expand on the toolbar; a telling icon for More
 - [x] **LOOKS-3** (`briefs/looks-3.md`, `7f632c11a`; the author, 2026-11-27) preset previews at the applied quality; the tooltip off the preview
@@ -55,7 +55,7 @@
 - [x] **PARTICLES** (`briefs/particles.md`, a fresh agent; `12ea18efd`) particle lists in Scene: rows, targets, inspectors, frames
 - [x] **STATE-TREE** (`briefs/state-tree.md`, a fresh agent; `1bd875fbb`) the state tree page, the cell's column, v5's actions, node selectors
 - [x] **PLACES** (`briefs/places.md`, a fresh agent; `f00e10f4d`) the stage pane, overlays, menu rows, conditional tabs, row parts, editors, sequence tracks, a stand-in in every place; the fake plugin deleted
-- [ ] **CLIPPING-3** (the author, 2026-11-27) one representations field (a summary, a checklist with All and None, labels, search) for Through, Cuts through and Selection's Representations
+- [ ] **CLIPPING-3** (the author, 2026-11-27; with `clipping/index.ts` split, 810 lines) one representations field (a summary, a checklist with All and None, labels, search) for Through, Cuts through and Selection's Representations
 - [ ] **SELECTION-ANY** (the author, 2026-11-27: "our 'selection manager/model' should be able to persist any kind of selection") a selection of any kind by node, consumers filtering, granularities per kind (`drafts/selection-any.md`, for the author's word)
 - [ ] **SCENE-OTHER** (PLACES' leftover) Scene's other rows: a row kind with its body, Open with Enter or double-click, busy, the inspector's primary action, EC-222, EC-40 (a refresh on outside state), EC-224
 - [ ] GATE 2
