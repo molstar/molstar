@@ -49,6 +49,7 @@ const StandIn: StructExtension = {
       },
     } as unknown as StructCommand,
   ],
+  sequenceTracks: [{ id: 'stand.track', label: 'Stand-in track', layer: () => ({ type: 'ruler' }) }],
   labels: [{ id: 'ext:stand.line', priority: 1, line: () => ({ format: 'text', text: 'Stand-in line' }) }],
   menu: {
     prefixes: () => [
@@ -150,6 +151,27 @@ function standInPlaces(): PlaceContribution[] {
     section('export-section'),
     section('canvas-section'),
     section('inspector-section'),
+    {
+      place: 'scene-row-part',
+      id: 'stand.row-part.badge',
+      label: 'Stand-in badge',
+      when: (n) => n.kind === 'structure',
+      view: domView(() => (
+        <span class="msui-muted" data-tip="The stand-in's row part">
+          stand-in
+        </span>
+      )),
+    },
+    {
+      place: 'editor',
+      id: 'stand.editor.uniform',
+      key: { provider: 'color-theme:uniform' },
+      editor: (c) => (
+        <span class="msui-muted" id={c.labelId + '-stand'}>
+          The stand-in's editor for {c.label}
+        </span>
+      ),
+    },
   ];
 }
 
@@ -214,6 +236,7 @@ const common = [
   'check: the stand-in in every place: its rail tab (after Export), the pill’s Stand-in block and More’s "Stand-in more", Overlay 1 and 2 at the top left with "1 more", a Stand-in section in Home, Selection, Settings, Export, Canvas settings and a picked node’s inspector.',
   'gesture: right-click an atom: "Stand-in on this atom" after Copy address; the selection’s summary menu: "Stand-in on the selection" before More in Selection; a node’s "…": "Stand-in on this node" last. Each runs `stand.ping` (the strip).',
   'gesture: the command menu, type "!": the stand-in’s prefix rows; hover an atom: "Stand-in line" in the label.',
+  'check: Scene: the structure’s row carries the muted "stand-in" part before its eye; its Sequence row’s Add track lists "Stand-in track" (a ruler once added); a representation colored Uniform shows the stand-in’s editor in place of the color choice’s params (Scene’s inspector, the state tree).',
 ];
 
 /** Every place with the stand-in; its tab open. */

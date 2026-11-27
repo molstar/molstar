@@ -117,10 +117,11 @@ The viewer's places (`spec.ts`' parts; the design's list, plugin › Extensions 
 `id` reaches it in the order lists and the overrides (`null` removes; a patch keeps the part's `id` and `place`). A
 host's or an extension's viewer part is entries in `viewerSpec.places`, after the built-ins. `viewer.places` is the
 resolution. Built: `rail-tab` (Layout), `card`, `stage-pane` (Layout), `stage-top` (Stage), `canvas-toolbar` (Stage),
-`rail-item`, `canvas-overlay`, the menu rows, and the sections (`home-import`, `selection-section`, `settings-section`,
-`export-section`, `export-output`, `canvas-section`, `inspector-section`: a view's `SectionList`). The plugin's own
-places are its parts' (palette prefixes: `menu.prefixes`; label lines: `labels`; load options: `formats`; tool modes:
-`tools`). Not built yet: scene other rows, scene row parts, sequence tracks, provider editors (TODO).
+`rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections (`home-import`,
+`selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`, `inspector-section`: a
+view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`; label lines: `labels`;
+load options: `formats`; tool modes: `tools`; sequence tracks: `sequenceTracks`, plugin › Sequence). Not built yet:
+scene other rows (TODO).
 
 - **Extensions are trusted** (plugin › Extensions › Trust): their views run in the page as the person, no sandbox; the
   places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
@@ -136,6 +137,14 @@ places are its parts' (palette prefixes: `menu.prefixes`; label lines: `labels`;
   narrow stage (`StageModel.compact`), the rest behind the corner's "N more" (pressed: all, "Fewer"). Never in the image
   export: the export draws the engine's overlays (axes, scale, legend); an extension's overlay into the image is open
   (TODO). Why a cap: a corner never covers the structure.
+- **Scene row part** (`scene-row-part`, `views/scene/scene-places.tsx`): a view on each node row its `when(node)` holds
+  for, before the row's eye (a badge, a value, an eye of its own); its context the view's with `node`.
+- **Editor** (`editor`): a `ParamEditor` by key (`{ provider }`: `representation:<name>`, `color-theme:<name>`, …;
+  `{ format }`; `{ type }`) in the viewer's one registry, `viewer.editors`, which every form of the viewer draws with
+  (Scene's inspector, the state tree's cell form). One that throws gives the row back to its own control (EC-250), said
+  once (`struct.place.view-threw`).
+- **Sequence track** (the plugin part's `sequenceTracks`, plugin › Sequence): the Sequence row's Add track and the
+  inspector's track list read `plugin.models.sequence.tracks` (the built-ins, then the extensions').
 - **Menu rows** (`atom-menu`, `summary-menu`, `node-menu`; `menuRows`): a label, an icon, a `command` run with
   `args(on)` as the person's, `when(on)` on the target (`{ target }`: the atom's, the selection) or the node
   (`{ node }`); left out when its command is not composed. The atom menu's after its own rows (Copy address), the

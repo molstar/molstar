@@ -873,8 +873,9 @@ lines.
 Built in slice 2 (the viewer's `_spec` › Places): the rail's tabs (a conditional one giving way, EC-209), cards, the
 stage pane (docked, floating, the sheet when compact; its chrome a chunk), the canvas overlay (a corner's stack past
 `viewerSpec.overlay.maxPerCorner` behind "N more", one on a narrow stage), the menus' rows (atom, the selection
-summary's, a node's), the toolbar's items, the view sections, and the plugin's prefixes, label lines and load options.
-Not yet: Scene other rows and row parts, sequence tracks, provider editors, a lazy viewer part's placeholder.
+summary's, a node's), the toolbar's items, the view sections, Scene row parts, editors (the viewer's one registry),
+sequence tracks, and the plugin's prefixes, label lines and load options. Not yet: Scene other rows, a lazy viewer
+part's placeholder.
 
 ### Parts a custom UI can mount alone
 
