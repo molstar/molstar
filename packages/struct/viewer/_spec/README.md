@@ -541,6 +541,8 @@ code: `@molstar/struct-plugin/testing-picks`).
   engine does not list for it greyed with why: EC-375), the swatches the common particle themes its definition lists
   (`particle-index`, `-entity`, `-compartment`, `-hierarchy`, Uniform), Opacity and Size; then the full form.
 - **A cell's inspector**: its kind "Unit cell", Color and Opacity (`particles.set-unit-cell` on its list, a step).
+- **A drag is one step**: a press in a list's forms or a cell's carries one gesture until its release (`FormGesture`),
+  which the commands coalesce (`set-source`, `set-tiles`, `set-unit-cell`).
 
 ## Sequence
 

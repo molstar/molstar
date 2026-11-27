@@ -22,11 +22,33 @@ import type { ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import type { RunCommand } from '../trajectory/frames.js';
 import { ParticleFrameWord, particleTimeline } from './particle-frames.js';
 import {
+  type FormGesture,
   ParticleCellInspector,
   type ParticleInspectorHost,
   ParticleListInspector,
   targetSourceText,
 } from './particle-inspector.js';
+
+/** A press in the forms is one gesture until its release (a slider's drag: one undo step). */
+function Pressed(props: { gesture: FormGesture; children: Child }) {
+  return (
+    <div
+      style="display: grid;"
+      onPointerDown={() => {
+        props.gesture.begin();
+        const end = () => {
+          window.removeEventListener('pointerup', end, true);
+          window.removeEventListener('pointercancel', end, true);
+          props.gesture.end();
+        };
+        window.addEventListener('pointerup', end, true);
+        window.addEventListener('pointercancel', end, true);
+      }}
+    >
+      {props.children}
+    </div>
+  );
+}
 
 /** A target's mark: a spinner while it loads, the warning when it failed, else its kind. */
 function targetIcon(t: ParticleTargetInfo): IconName {
@@ -165,29 +187,31 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
           ) : null
         }
       </Show>
-      <FormGroup>
-        <Show when={i.source}>
-          {(f) => (
-            <FormGroupSection label="Source" data={{ 'particle-section': 'source' }}>
-              <ParamsForm form={f} />
-            </FormGroupSection>
-          )}
-        </Show>
-        <Show when={i.tiles}>
-          {(f) => (
-            <FormGroupSection label="Tiles" data={{ 'particle-section': 'tiles' }}>
-              <ParamsForm form={f} />
-            </FormGroupSection>
-          )}
-        </Show>
-        <Show when={i.playback}>
-          {(f) => (
-            <FormGroupSection label="Playback" data={{ 'particle-section': 'playback' }}>
-              <ParamsForm form={f} />
-            </FormGroupSection>
-          )}
-        </Show>
-      </FormGroup>
+      <Pressed gesture={i.gesture}>
+        <FormGroup>
+          <Show when={i.source}>
+            {(f) => (
+              <FormGroupSection label="Source" data={{ 'particle-section': 'source' }}>
+                <ParamsForm form={f} />
+              </FormGroupSection>
+            )}
+          </Show>
+          <Show when={i.tiles}>
+            {(f) => (
+              <FormGroupSection label="Tiles" data={{ 'particle-section': 'tiles' }}>
+                <ParamsForm form={f} />
+              </FormGroupSection>
+            )}
+          </Show>
+          <Show when={i.playback}>
+            {(f) => (
+              <FormGroupSection label="Playback" data={{ 'particle-section': 'playback' }}>
+                <ParamsForm form={f} />
+              </FormGroupSection>
+            )}
+          </Show>
+        </FormGroup>
+      </Pressed>
     </ViewStack>
   );
 }
@@ -201,5 +225,9 @@ export function ParticleCellBody(props: {
   const cell = new ParticleCellInspector(props.host, props.list, props.values.value);
   const sub = props.values.subscribe((v) => cell.follow(v));
   onCleanup(() => sub.unsubscribe());
-  return <ParamsForm form={cell.form} units={{ opacity: '%' }} />;
+  return (
+    <Pressed gesture={cell.gesture}>
+      <ParamsForm form={cell.form} units={{ opacity: '%' }} />
+    </Pressed>
+  );
 }

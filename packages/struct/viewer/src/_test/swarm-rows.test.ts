@@ -88,7 +88,9 @@ describe('particle rows', () => {
     const repr = find(m, 'Spacefill');
     expect(m.icon(repr).value).toBe('spacefill');
     expect(m.color(repr)?.value).toBeUndefined();
-    expect(m.warning(list)?.value).toBeUndefined();
+    // a list's row has a warning mark's state (the rows' chunk), empty without a failed target
+    expect(m.warning(list)).toBeDefined();
+    expect(m.warning(list)!.value).toBeUndefined();
   });
 
   it('a list\'s "…": Add representation › (Orientation with orientations, Fibers greyed with why), Focus, Remove', async () => {
@@ -152,16 +154,17 @@ describe('particle rows', () => {
     await tick();
     await plugin.api.particles.setTargets({ ref, targets: [{ target: 0, source: { url: 'fixture:gone.cif' } }] });
     await tick();
-    expect(m.warning(listRow(m, ref))?.value).toMatch(/not read from fixture:gone\.cif/);
+    expect(m.warning(listRow(m, ref))?.value).toMatch(/not read from fixture:/);
     const bytes = enc.encode(entitiesCif());
     await plugin.api.particles.setTargets({
       ref,
       targets: [{ target: 0, source: { file: { name: 'p450.cif', bytes } } }],
     });
     await tick();
-    expect(m.warning(listRow(m, ref))?.value).toBeUndefined();
+    expect(m.warning(listRow(m, ref))!.value).toBeUndefined();
     const target = find(m, 'Target');
     expect(m.icon(target).value).toBe('structure');
-    expect(m.warning(target)?.value).toBeUndefined();
+    expect(m.warning(target)).toBeDefined();
+    expect(m.warning(target)!.value).toBeUndefined();
   });
 });

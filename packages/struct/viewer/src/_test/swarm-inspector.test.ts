@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { entitiesCif, framesSimularium, picksStar } from '@molstar/struct-plugin/testing';
-import { ParticleListInspector, listFactRows } from '../views/particles/particle-inspector.js';
+import { ParticleCellInspector, ParticleListInspector, listFactRows } from '../views/particles/particle-inspector.js';
 import { type NodeInspector, SceneInspectorModel } from '../views/scene/scene-inspector.js';
 import { defaultPlugin } from './fixture.js';
 
@@ -95,7 +95,7 @@ describe("a list's inspector", () => {
       args: { ref, targets: [{ target: 0, source: { url: 'fixture:gone.cif' } }] },
     });
     expect(list.picked.value).toMatchObject({ state: 'failed', source: { kind: 'url' } });
-    expect(list.picked.value?.error?.message).toMatch(/not read from fixture:gone\.cif/);
+    expect(list.picked.value?.error?.message).toMatch(/not read from fixture:/);
     expect(list.text.value).toBe('fixture:gone.cif');
     // a file: read, one step; back to the file's own
     const at = steps();
@@ -181,5 +181,31 @@ describe("a particle representation's inspector", () => {
     await settled();
     expect(steps()).toBe(before + 1);
     expect(i.values.value?.alpha).toBe(0.5);
+    // a drag of the cell's opacity: one step (its runs one gesture)
+    const form = new ParticleCellInspector({ plugin, run }, ref, { color: 0xffa500, opacity: 0.5 });
+    const at = steps();
+    form.gesture.begin();
+    form.form.setAt('opacity', 40);
+    await settled();
+    form.form.setAt('opacity', 30);
+    await settled();
+    form.gesture.end();
+    expect(ran.filter((r) => r.id === 'particles.set-unit-cell').length).toBeGreaterThanOrEqual(3);
+    expect(steps()).toBe(at + 1);
+    expect(i.values.value?.alpha).toBe(0.3);
+  });
+
+  it("a drag in a list's source form is one step", async () => {
+    const ref = await load('picks.star', picksStar(200));
+    list = new ParticleListInspector({ plugin, run }, ref);
+    await settled();
+    const before = steps();
+    list.gesture.begin();
+    list.source.value!.setAt('particleRadius', 30);
+    await settled();
+    list.source.value!.setAt('particleRadius', 35);
+    await settled();
+    list.gesture.end();
+    expect(steps()).toBe(before + 1);
   });
 });

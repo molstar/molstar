@@ -25,6 +25,26 @@ export interface ParticleInspectorHost {
   readonly showAllAfter?: number;
 }
 
+let gestures = 0;
+
+/**
+ * A press in a form (a slider's drag): its runs carry one gesture, so the command's `coalesce` makes them one step.
+ * The view begins it at the press and ends it at the release.
+ */
+export class FormGesture {
+  #id: string | undefined;
+  begin() {
+    this.#id = `particle-inspector:${++gestures}`;
+  }
+  end() {
+    this.#id = undefined;
+  }
+  /** The run's options while a press lasts. */
+  get options(): { gesture: string } | undefined {
+    return this.#id ? { gesture: this.#id } : undefined;
+  }
+}
+
 /** The formats in people's words. */
 const FormatWords: Readonly<Record<string, string>> = {
   star: 'RELION STAR',
@@ -101,6 +121,8 @@ export class ParticleListInspector {
   readonly playback = new State<ParamsFormModel<typeof playbackParams> | undefined>(undefined);
   /** The last read (tests and the view await it). */
   reading: Promise<void> = Promise.resolve();
+  /** A press in the forms: one step for a drag. */
+  readonly gesture = new FormGesture();
   #definition: PD.Params | undefined;
   #reads = 0;
   readonly #stop: (() => void)[] = [];
@@ -186,10 +208,11 @@ export class ParticleListInspector {
       this.source.set(
         new ParamsFormModel(src.definition, src.params as never, {
           onChange: (v, changed) =>
-            void this.host.run('particles.set-source', {
-              ref: this.ref,
-              params: { [changed]: (v as Record<string, unknown>)[changed] },
-            }),
+            void this.host.run(
+              'particles.set-source',
+              { ref: this.ref, params: { [changed]: (v as Record<string, unknown>)[changed] } },
+              this.gesture.options,
+            ),
         }),
       );
     } else if (src) this.source.value?.load(src.params as never);
@@ -198,7 +221,7 @@ export class ParticleListInspector {
         this.tiles.set(
           new ParamsFormModel(tilesParams, forms.tiles, {
             onChange: (v, changed) =>
-              void this.host.run('particles.set-tiles', { ref: this.ref, [changed]: v[changed] }),
+              void this.host.run('particles.set-tiles', { ref: this.ref, [changed]: v[changed] }, this.gesture.options),
           }),
         );
       } else this.tiles.value.load(forms.tiles);
@@ -228,6 +251,8 @@ const cellParams = (color: number) => ({
 });
 
 export class ParticleCellInspector {
+  /** A press in the form: one step for a drag. */
+  readonly gesture = new FormGesture();
   readonly form: ParamsFormModel<ReturnType<typeof cellParams>>;
 
   constructor(
@@ -243,6 +268,7 @@ export class ParticleCellInspector {
           void this.host.run(
             'particles.set-unit-cell',
             changed === 'color' ? { ref: list, color: v.color as number } : { ref: list, opacity: v.opacity / 100 },
+            this.gesture.options,
           ),
       },
     );
