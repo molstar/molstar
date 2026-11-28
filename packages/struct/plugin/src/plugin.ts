@@ -62,6 +62,7 @@ import {
   type StructAssetsContext,
   type StructExtension,
   type StructExtensionContext,
+  type StructRunById,
   type StructFeature,
   type StructFeatureContext,
   type StructPluginSpec,
@@ -438,6 +439,13 @@ export async function createStructPlugin(
       runs: { scope: () => runner.scope() },
       behaviors: behaviorsOf('host'),
       canvasClicks: { take: (take) => input.takeCanvasClicks(take) },
+      // the manager's runs and groups by id (plugin › Extensions)
+      commands: {
+        run: (id, args, o) => (commands.run as StructRunById)(id, args, o),
+        group: (label, fn, hooks, o) => commands.group(label, fn as never, hooks, o),
+        registered: (id) => commands.registered(id),
+      },
+      checkpoint: { add: (level) => runner.levels.add(level) },
     };
     // The features' own settle sources (plugin › Settle): the runner's first.
     const settleSources: SettleSource[] = [runner.settleSource, input.settleSource];
@@ -493,8 +501,8 @@ export async function createStructPlugin(
         },
       },
     };
-    // An extension sees the narrower context: no engine, no guards, no checkpoint levels (plugin › Composition); each
-    // part registers its own behaviors through its own.
+    // An extension sees the narrower context: no engine, no guards, only checkpoint levels added (plugin › Composition);
+    // each part registers its own behaviors through its own.
     const contexts = new Map<string, StructFeatureContext>();
     const contextOf = (part: StructFeature): StructFeatureContext => {
       let c = contexts.get(part.id);

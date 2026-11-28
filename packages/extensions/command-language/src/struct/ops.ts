@@ -1,0 +1,232 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { State as EngineState, StateObjectCell } from '@molstar/core/state';
+import type { Structure, StructureElement } from '@molstar/model/model/structure';
+import type { Ref, StructResult, StructRunOptions, Target } from '@molstar/struct-plugin';
+import { ensureLookNames } from '@molstar/struct-plugin/features/look/index';
+import type { StructSceneModel } from '@molstar/struct-plugin/models/scene';
+import type { Sel } from '../language/ir.js';
+import { selectionOn } from '../language/selection.js';
+import { atomCount, compactExpression, componentLoci, lociOf } from './atoms.js';
+import { type NamesModel, objectsOf, type StructObject } from './names.js';
+
+// What the Struct* host's parts share (_spec §11.1): the group's runs (every change is a Struct* command run in
+// `script.run`'s group, so it joins its one step), the names, and reads of the engine's tree (the extension's engine
+// hook, its only route to the engine: plugin › Extensions › Engine hook). The tree is read, never written: the scene
+// model is derived once a group's transaction ends, the tree is what the runs before left.
+
+export class HostFailure extends Error {
+  constructor(
+    message: string,
+    readonly hint?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** The engine as the host reads it: its data tree. */
+export interface EngineTree {
+  readonly state: { readonly data: EngineState };
+}
+
+/** A run by id in the group (its scope's `run`). */
+export type RunInGroup = (id: string, args?: object, options?: StructRunOptions) => Promise<StructResult>;
+
+/** A selection's atoms on one structure. */
+export interface Where {
+  readonly object: string;
+  readonly ref: Ref;
+  readonly data: Structure;
+  readonly loci: StructureElement.Loci;
+}
+
+/** A representation in the tree: its ref, its type and params. */
+export interface TreeRepresentation {
+  readonly ref: Ref;
+  readonly type: string;
+  readonly params: RepresentationParams;
+}
+
+export interface RepresentationParams {
+  readonly type?: { readonly name: string; readonly params?: Readonly<Record<string, unknown>> };
+  readonly colorTheme?: { readonly name: string; readonly params?: Readonly<Record<string, unknown>> };
+  readonly sizeTheme?: { readonly name: string; readonly params?: Readonly<Record<string, unknown>> };
+}
+
+/** A component in the tree, its representations in tree order. */
+export interface TreeComponent {
+  readonly ref: Ref;
+  readonly label: string;
+  readonly data: Structure | undefined;
+  readonly representations: readonly TreeRepresentation[];
+}
+
+const ComponentTransformer = 'ms-plugin.structure-component';
+const RepresentationTransformer = 'ms-plugin.structure-representation-3d';
+
+/** A target of a selection's part on one structure: its own MolQL there (no second parse). */
+export function targetOf(sel: Sel, w: Pick<Where, 'object' | 'ref'>): Target {
+  return { structures: [w.ref], select: { expression: selectionOn(sel, w.object) as never } };
+}
+
+/** A target of exact atoms on one structure: short MolQL by their place in the file, so it outlives the run. */
+export function atomsTarget(ref: Ref, loci: StructureElement.Loci): Target {
+  return { structures: [ref], select: { expression: compactExpression(loci) as never } };
+}
+
+/** The camera of the main view, as the plugin's camera model holds it. */
+export interface CameraNow {
+  readonly position: readonly number[];
+  readonly target: readonly number[];
+  readonly up: readonly number[];
+  readonly fov: number;
+  readonly projection: string;
+}
+
+export class Ops {
+  constructor(
+    readonly engine: EngineTree,
+    readonly scene: StructSceneModel,
+    readonly names: NamesModel,
+    readonly runInGroup: RunInGroup,
+    /** The camera now (a read: `get_view`, `$sel` reads), none without a camera model. */
+    readonly cameraNow: () => CameraNow | undefined = () => undefined,
+    /** The composed config: the look's registry is found by it. */
+    readonly config?: object,
+  ) {
+    this.#cells = new Set(engine.state.data.cells.keys());
+  }
+
+  /** The tree's cells as the last run left them. */
+  #cells: ReadonlySet<Ref>;
+
+  /** Runs a command in the group (its step); a failure stops the command with its message. */
+  async run<T = unknown>(id: string, args: object = {}): Promise<{ message: string; value: T | undefined }> {
+    // quiet: the submission says what it did (its own run's message, the Console's transcript), not each command
+    const r = await this.runInGroup(id, args, { quiet: true });
+    if (!r.ok) throw new HostFailure(r.message, r.hint);
+    this.#derive();
+    return { message: r.message ?? '', value: r.value as T | undefined };
+  }
+
+  /**
+   * The cells a run made or removed derived into the scene now (plugin › Scene, `deriveNow`): a group's engine updates
+   * reach the scene at its transaction's end, and the next command names what the one before made (a component's ref).
+   */
+  #derive(): void {
+    const cells = this.engine.state.data.cells;
+    const now = new Set<Ref>(cells.keys());
+    const changed: Ref[] = [];
+    for (const ref of now) if (!this.#cells.has(ref)) changed.push(ref);
+    for (const ref of this.#cells) if (!now.has(ref)) changed.push(ref);
+    this.#cells = now;
+    if (changed.length) this.scene.deriveNow(changed);
+  }
+
+  /** Representation types and color themes registered on demand (the look's registry: plugin › Themes › On demand). */
+  async ensureNames(names: { representations?: readonly string[]; colorThemes?: readonly string[] }): Promise<void> {
+    if (this.config) await ensureLookNames(this.config, names);
+  }
+
+  objects(): StructObject[] {
+    return objectsOf(this.scene, this.names.value).filter((o) => !!this.structureData(o.ref));
+  }
+
+  /** The structure's data as the tree holds it now. */
+  structureData(ref: Ref): Structure | undefined {
+    const data = this.engine.state.data.cells.get(ref)?.obj?.data as Structure | undefined;
+    return data && typeof (data as Structure).elementCount === 'number' ? data : undefined;
+  }
+
+  /** The structure ref of an object. */
+  ref(object: string): Ref {
+    const lower = object.toLowerCase();
+    const o = this.objects().find((x) => x.name.toLowerCase() === lower);
+    if (!o) {
+      const all =
+        this.objects()
+          .map((x) => x.name)
+          .join(', ') || 'none';
+      throw new HostFailure(`There is no object '${object}'.`, `Objects: ${all}.`);
+    }
+    return o.ref;
+  }
+
+  /** A selection's atoms on each structure where it selects some. */
+  where(sel: Sel): Where[] {
+    const out: Where[] = [];
+    for (const o of this.objects()) {
+      const data = this.structureData(o.ref);
+      if (!data) continue;
+      const loci = lociOf(sel, o.name, data);
+      if (atomCount(loci) > 0) out.push({ object: o.name, ref: o.ref, data, loci });
+    }
+    return out;
+  }
+
+  /** As `where`, failing when the selection selects nothing anywhere. */
+  some(sel: Sel): Where[] {
+    const w = this.where(sel);
+    if (!w.length) {
+      const loaded = this.objects().length > 0;
+      throw new HostFailure(
+        `'${sel.text}' selects nothing${loaded ? '' : ': nothing is loaded'}.`,
+        loaded ? 'Check the selection.' : 'Load a structure first: fetch 1cbs.',
+      );
+    }
+    return w;
+  }
+
+  /** A structure's components and their representations, in tree order (under it, or its conformation transform). */
+  components(structure: Ref): TreeComponent[] {
+    const state = this.engine.state.data;
+    const out: TreeComponent[] = [];
+    const visit = (ref: Ref) => {
+      const children = state.tree.children.get(ref);
+      if (!children) return;
+      children.forEach((child: Ref) => {
+        const cell = state.cells.get(child);
+        if (!cell) return;
+        const transformer = cell.transform.transformer.id;
+        if (transformer === ComponentTransformer) {
+          out.push(this.#component(cell));
+          return;
+        }
+        // through a decorator (the conformation transform), never into another structure's subtree
+        if (cell.obj?.data && cell.obj.data === state.cells.get(ref)?.obj?.data) return;
+        if (/transform|conformation/.test(transformer)) visit(child);
+      });
+    };
+    visit(structure);
+    return out;
+  }
+
+  #component(cell: StateObjectCell): TreeComponent {
+    const state = this.engine.state.data;
+    const representations: TreeRepresentation[] = [];
+    state.tree.children.get(cell.transform.ref)?.forEach((child: Ref) => {
+      const c = state.cells.get(child);
+      if (!c || c.transform.transformer.id !== RepresentationTransformer) return;
+      const params = (c.transform.params ?? {}) as RepresentationParams;
+      representations.push({ ref: child, type: params.type?.name ?? '', params });
+    });
+    const params = cell.transform.params as { label?: string } | undefined;
+    return {
+      ref: cell.transform.ref,
+      label: params?.label || cell.obj?.label || '',
+      data: cell.obj?.data as Structure | undefined,
+      representations,
+    };
+  }
+
+  /** A component's atoms on its structure. */
+  componentAtoms(c: TreeComponent, parent: Structure): StructureElement.Loci {
+    return componentLoci(c.data, parent);
+  }
+}
+
+export const count = (where: readonly Where[]) => where.reduce((n, w) => n + atomCount(w.loci), 0);

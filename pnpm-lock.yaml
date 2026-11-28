@@ -3890,6 +3890,9 @@ importers:
 
   packages/struct/storybook:
     dependencies:
+      '@molstar/command-language-extension':
+        specifier: workspace:*
+        version: link:../../extensions/command-language
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core

@@ -408,9 +408,9 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
   keeps the rest's height. Not `VirtualList`: rows and captions mix, and the highlighted option must exist for
   `aria-activedescendant` without a layout pass.
 - **The list's filter is a frame state** (dom §3): keys faster than frames filter once.
-- **Prefixes and `?`**: a prefix's items replace the rows (`{ text }` from an item edits the line); `?` lists the app's
-  help first when it gives one (`help`: opens its `HelpView`, the menu closes), the prefixes (picking one types it),
-  then every command with a key.
+- **Prefixes and `?`**: a prefix's items replace the rows (`{ text }` from an item edits the line), read again when its
+  `changed` state moves (a lazy part that lands: no keystroke needed); `?` lists the app's help first when it gives one
+  (`help`: opens its `HelpView`, the menu closes), the prefixes (picking one types it), then every command with a key.
 - **The Ask row** (`CommandMenuAssistant`: `ready`, `propose`, `ask`, `setup`), only when the host gives one: ⌘↵, or ↵
   when nothing matches (it is then drawn as the default). A proposal opens its sentence filled in, under a line saying
   where it came from; nothing runs until Enter. Not ready: a quiet row to the setup.
