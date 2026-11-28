@@ -238,6 +238,11 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 
 ## Not started
 
+- [ssao-scales.md](ssao-scales.md): planned: multi-scale SSAO as a lattice of radii in a window that slides with the
+  pixel size (CSS pixels): no loss of occlusion at any distance, levels faded in and out (no jumps); the depth-aware
+  upsampling with a range kernel relative to the pixel footprint and a nearest-depth fallback (JBU's range term, same
+  four reads).
+
 - [mesoscale-lod.md](mesoscale-lod.md): proposed: levels of detail for mesoscale scenes: one metric (error on screen
   in CSS pixels), bands (several representations of a target over one instance source, chosen by the cull), exact
   dithered crossfades (nested sphere levels by a geomorph), fades in time for loads, proxies a particle, instance
