@@ -155,6 +155,32 @@ describe("assembly symmetry's Scene other row", () => {
     expect(symmetryRow()!.textContent).toContain('C1 only');
   });
 
+  it("the stub's `when` follows one state a structure: asked again, the tree settles (no re-derivation loop)", async () => {
+    await open(hemoglobinCif(), HemoglobinSymmetry);
+    const on = { plugin: plugin!, structure: structure() };
+    const when = AssemblySymmetryViews.stub.places[0].when!;
+    expect(when(on)).toBe(when(on));
+    // the tree asked it a bounded number of times: after a settle, no more asks without a change
+    let asked = 0;
+    const counted = { ...AssemblySymmetryViews.stub.places[0], when: (o: typeof on) => (asked++, when(o)) };
+    await viewer!.dispose();
+    el!.remove();
+    el = document.createElement('div');
+    document.body.append(el);
+    viewer = await createStructViewer(plugin!, el, {
+      ...DefaultStructViewerSpec(),
+      extensions: [{ ...AssemblySymmetryViews, stub: { places: [counted] } }],
+    });
+    await viewer.run('view.open', { view: 'scene' });
+    await settle();
+    rowOf(`${structure()}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
+    await settle();
+    const after = asked;
+    for (let i = 0; i < 5; i++) await settle();
+    expect(symmetryRow()).toBeTruthy();
+    expect(asked).toBe(after);
+  });
+
   it('EC-222: no row for a structure of one polymer chain (1TQN-like)', async () => {
     await open(hemeCif());
     expect(rowOf(`${structure()}/other`)).toBeUndefined();

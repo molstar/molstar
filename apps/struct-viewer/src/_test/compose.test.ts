@@ -214,6 +214,90 @@ describe("the app's assembly symmetry (lazy)", () => {
   const example = (name: string) =>
     readFileSync(resolve(import.meta.dirname, `../../../../data/examples/${name}`), 'utf8');
 
+  /** 4HHB in a few atoms (hemoglobin's assembly 1: alpha A, C and beta B, D; a heme each): what PDBe serves, in short. */
+  const hemoglobin = () => {
+    const chains: [string, number][] = [
+      ['A', 1],
+      ['B', 2],
+      ['C', 1],
+      ['D', 2],
+    ];
+    const atoms = chains.flatMap(([asym, entity], c) =>
+      [1, 2, 3].map((r) => `ATOM ? C CA ALA ${asym} ${entity} ${r} ${r * 3.8} ${c * 10} 0 ${asym} ${r} 1`),
+    );
+    const hems = chains.map(([asym], c) => `HETATM ? FE FE HEM ${'EFGH'[c]} 3 . ${c * 10} 5 0 ${asym} 142 1`);
+    return [
+      'data_4HHB',
+      '_entry.id 4HHB',
+      'loop_',
+      '_entity.id',
+      '_entity.type',
+      '_entity.pdbx_description',
+      "1 polymer 'Hemoglobin (deoxy) (alpha chain)'",
+      "2 polymer 'Hemoglobin (deoxy) (beta chain)'",
+      "3 non-polymer 'PROTOPORPHYRIN IX CONTAINING FE'",
+      '_pdbx_struct_assembly.id 1',
+      '_pdbx_struct_assembly.details author_and_software_defined_assembly',
+      '_pdbx_struct_assembly_gen.assembly_id 1',
+      '_pdbx_struct_assembly_gen.oper_expression 1',
+      '_pdbx_struct_assembly_gen.asym_id_list A,B,C,D,E,F,G,H',
+      '_pdbx_struct_oper_list.id 1',
+      "_pdbx_struct_oper_list.type 'identity operation'",
+      ...['1_1 1', '1_2 0', '1_3 0', '2_1 0', '2_2 1', '2_3 0', '3_1 0', '3_2 0', '3_3 1'].map(
+        (m) => `_pdbx_struct_oper_list.matrix[${m[0]}][${m[2]}] ${m.slice(4)}`,
+      ),
+      ...[1, 2, 3].map((k) => `_pdbx_struct_oper_list.vector[${k}] 0`),
+      'loop_',
+      ...['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_comp_id', 'label_asym_id', 'label_entity_id']
+        .concat(['label_seq_id', 'Cartn_x', 'Cartn_y', 'Cartn_z', 'auth_asym_id', 'auth_seq_id', 'pdbx_PDB_model_num'])
+        .map((c) => `_atom_site.${c}`),
+      ...[...atoms, ...hems].map((l, i) => l.replace('?', String(i + 1))),
+      '',
+    ].join('\n');
+  };
+
+  it("4HHB by the default path (`?pdb=4hhb`, PDBe's file): the row in its Other group, the C2 axes by its eye", async () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const c2 = answer.replace('Homo 2-mer', 'Hetero 4-mer').replace('"A2"', '"A2","B2"');
+    const assets = recordingAssets((url) =>
+      url.endsWith('/4hhb.bcif') ? hemoglobin() : url === 'https://data.rcsb.org/graphql' ? c2 : undefined,
+    );
+    const { plugin, viewer, loaded } = await composeApp(el, '?pdb=4hhb', {
+      ports: { assets, clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    try {
+      expect(await loaded).toBe(true);
+      const { flush } = await import('@molstar/ui/dom');
+      const settle = async () => {
+        await viewer.settle();
+        for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
+        flush();
+      };
+      const rowOf = (key: string) =>
+        el.querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
+      await viewer.run('view.open', { view: 'scene' });
+      await settle();
+      const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+      rowOf(`${structure}/other`)!.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
+      await settle();
+      const row = () => rowOf(`${structure}/place:assembly-symmetry.row.symmetry`);
+      expect(row()!.textContent).toContain('Assembly symmetry');
+      row()!.click();
+      await settle();
+      expect(await plugin.extensions.load('assembly-symmetry')).toEqual({ ok: true });
+      await settle();
+      row()!.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]')!.click();
+      await settle();
+      expect(row()!.textContent).toContain('C2 axes');
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+
   it("composes both parts as stubs; 1GRM's assembly gets the row, its eye the C2 axes; 1CBS none", async () => {
     expect(appPluginSpec().extensions?.map((e) => e.id)).toContain('assembly-symmetry');
     expect(appViewerSpec(readUrlOptions('')).extensions?.map((e) => e.id)).toContain('assembly-symmetry');

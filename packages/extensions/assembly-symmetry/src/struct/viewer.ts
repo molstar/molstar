@@ -59,9 +59,13 @@ function Choice(props: { row: ReadonlyState<SymmetryRow>; run(id: string, args: 
     value,
     onChange: (v: string) => run(Ids.set, { structure, symmetry: Number(v) }),
   });
+  // a row of the group's own columns (the viewer's field rows): the row itself on the inset, never wrapped, so the
+  // select takes the control column's width
+  const field = jsx(Row, { head: 'Symmetry', children: select }) as HTMLElement;
+  field.classList.add('msui-block');
   return jsx(FormGroup, {
     children: [
-      jsx('div', { class: 'msui-block', children: jsx(Row, { head: 'Symmetry', children: select }) }),
+      field,
       jsx(SwitchRow, {
         label: 'Color by cluster',
         on: derive(row, (r) => r.colorByCluster),
@@ -106,6 +110,17 @@ const Body = domView<SceneOtherRowContext>(({ ctx }) => {
 
 const rowOf = (on: SceneOtherRowOn) => modelOf(on.plugin).row(on.structure);
 
+/** One derived state a plugin, structure and kind: a view asking again follows the same state (no re-derivation). */
+const Derived = new WeakMap<object, Map<string, ReadonlyState<unknown>>>();
+function once<T>(on: SceneOtherRowOn, kind: string, make: () => ReadonlyState<T>): ReadonlyState<T> {
+  let m = Derived.get(on.plugin);
+  if (!m) Derived.set(on.plugin, (m = new Map()));
+  const key = `${kind}\0${on.structure}`;
+  let s = m.get(key) as ReadonlyState<T> | undefined;
+  if (!s) m.set(key, (s = make()));
+  return s;
+}
+
 /** The Scene other row (viewer › Places, Scene other row). */
 export const SymmetryOtherRow: SceneOtherRowPart = {
   place: 'scene-other-row',
@@ -113,8 +128,8 @@ export const SymmetryOtherRow: SceneOtherRowPart = {
   label: 'Assembly symmetry',
   icon: 'axis-3d',
   when: (on) => modelOf(on.plugin).applies(on.structure),
-  line: (on) => derive(rowOf(on), rowLine),
-  eye: { shown: (on) => derive(rowOf(on), (r) => r.shown), command: Ids.show },
+  line: (on) => once(on, 'line', () => derive(rowOf(on), rowLine)),
+  eye: { shown: (on) => once(on, 'shown', () => derive(rowOf(on), (r) => r.shown)), command: Ids.show },
   view: Body,
 };
 
