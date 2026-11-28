@@ -44,19 +44,7 @@ export function CommandMenuLayer(props: {
   const waiting = derive([model.opened, loaded], (at, v) => !!at && !v);
   // the stand-in while the chunk loads, and what had the focus before it took it
   let opener: HTMLElement | undefined;
-  const standIn = (
-    <input
-      type="text"
-      aria-label="Search commands"
-      aria-busy="true"
-      autocomplete="off"
-      data-struct-menu-standin=""
-      style="position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none;"
-      onKeyDown={(e) => {
-        if ((e as KeyboardEvent).key === 'Escape') model.close();
-      }}
-    />
-  ) as HTMLInputElement;
+  const standIn = standInField(() => model.close());
   effect(model.opened, (at) => {
     // closed before the view came: the focus back where it was
     if (!at && !loaded.value && opener) {
@@ -119,4 +107,21 @@ export function CommandMenuLayer(props: {
       </Show>
     </>
   );
+}
+
+/** The field that holds the focus and what is typed while the menu's chunk loads (hidden; Escape closes the menu). */
+function standInField(close: () => void): HTMLInputElement {
+  const attrs = {
+    type: 'text',
+    'aria-label': 'Search commands',
+    'aria-busy': 'true',
+    autocomplete: 'off',
+    'data-struct-menu-standin': '',
+    style: 'position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none;',
+    onKeyDown: (e: Event) => {
+      if ((e as KeyboardEvent).key === 'Escape') close();
+    },
+  };
+  // visual-language-ignore: a hidden focus stand-in while the chunk loads; the menu's own field is the control
+  return (<input {...attrs} />) as HTMLInputElement;
 }
