@@ -9,7 +9,7 @@
 
 <!-- Stage 2: Assembly symmetry, the command language -->
 - [ ] **SYMMETRY** (`briefs/symmetry.md`, strong) Assembly symmetry: its row (4HHB's C2), axes, Color by cluster, the fetch on the asset manager
-- [ ] **CMDLANG** (`briefs/cmdlang.md`, strong) the Console tab, `script.run`, `pymol `, `vmd `, `!` in the command menu, scripts from Open files
+- [x] **CMDLANG** (`briefs/cmdlang.md`, strong, `2826144a5`) the Console tab, `script.run`, `pymol `, `vmd `, `!` in the command menu, scripts from Open files
 
 <!-- Stage 3: Model Archive, video export -->
 - [ ] **MODEL-ARCHIVE** (`briefs/model-archive.md`, strong) the confidence and QMEAN themes, the quality preset, the band's confidence track, the PAE pane, its toolbar button, other row and atom menu row
