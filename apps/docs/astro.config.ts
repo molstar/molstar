@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { unified } from '@astrojs/markdown-remark';
@@ -67,6 +68,10 @@ export default defineConfig({
                 { slug: 'v6/prism-viewer/extensions', label: 'Extensions' },
                 { slug: 'v6/prism-viewer/assistant', label: 'Assistant' },
               ],
+            },
+            {
+              label: 'Representations',
+              items: [{ slug: 'v6/representations/blob-surface', label: 'Blob surface' }],
             },
           ],
         },

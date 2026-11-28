@@ -10,6 +10,13 @@ here.
 
 ## [Unreleased]
 
+- Fix blob surfaces' `clustering` assigning atoms to the nearest cluster centre of the first non-empty grid cell within
+  `blobSize / 3` (none beyond, so most atoms stayed in their grid bin) instead of the nearest centre; its default is 1
+  iteration (was 2)
+- Fix generated distinct color palettes (`distinctColors`, "Generate Distinct") repeating colors from about 30 colors on
+  (12 of 75, 31 of 150; more in a narrow hue range): the clustering is plain k-means over the samples. Palettes of 2–8,
+  11 and 12 colors change little (mean ΔE under 1), 9 and 10 more (mean 3.6 and 1.4), larger ones change; 75 colors: 77
+  → 1.3 ms
 - `cameraClipping.near` (`Camera.Snapshot.clipNear`, default on), as `far`: off, the clipping radius moves only the far
   plane, so a scene can be cut behind a plane with its front intact (#2067)
 - Fix unit transforms (Unwind Assembly, Explode) not moving the representations whose symmetry groups are not the

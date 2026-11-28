@@ -84,6 +84,9 @@ export function blobSurfaceTargetGeometryPropsChanged(
     (newProps.blobMethod.name === 'clustering' &&
       oldProps.blobMethod.name === 'clustering' &&
       newProps.blobMethod.params.iterations !== oldProps.blobMethod.params.iterations) ||
+    (newProps.blobMethod.name === 'emeans' &&
+      oldProps.blobMethod.name === 'emeans' &&
+      newProps.blobMethod.params.epochs !== oldProps.blobMethod.params.epochs) ||
     newProps.resolution !== oldProps.resolution ||
     newProps.adjustResolution !== oldProps.adjustResolution ||
     newProps.blobShape.name !== oldProps.blobShape.name ||

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
@@ -36,31 +36,71 @@ namespace PrincipalAxes {
       );
     }
 
-    const points = Matrix.fromArray(positions, 3, positions.length / 3);
-    const n = points.rows;
-    const n3 = n / 3;
-    const A = Matrix.create(3, 3);
-    const W = Matrix.create(1, 3);
-    const U = Matrix.create(3, 3);
-    const V = Matrix.create(3, 3);
+    const n = positions.length / 3;
+    let mx = 0,
+      my = 0,
+      mz = 0;
+    for (let i = 0, il = positions.length; i < il; i += 3) {
+      mx += positions[i];
+      my += positions[i + 1];
+      mz += positions[i + 2];
+    }
+    const mean = Vec3.create(mx / n, my / n, mz / n);
 
-    // calculate
-    const mean = Matrix.meanRows(points);
-    const pointsM = Matrix.subRows(Matrix.clone(points), mean);
-    const pointsT = Matrix.transpose(Matrix.create(n, 3), pointsM);
-    Matrix.multiplyABt(A, pointsT, pointsT);
-    svd(A, W, U, V);
+    const c = tmpCovariance;
+    c.fill(0);
+    for (let i = 0, il = positions.length; i < il; i += 3) {
+      const dx = Math.fround(positions[i] - mean[0]),
+        dy = Math.fround(positions[i + 1] - mean[1]),
+        dz = Math.fround(positions[i + 2] - mean[2]);
+      c[0] += dx * dx;
+      c[1] += dx * dy;
+      c[2] += dx * dz;
+      c[3] += dy * dy;
+      c[4] += dy * dz;
+      c[5] += dz * dz;
+    }
+    return momentsAxesOfCovariance(mean, c, n);
+  }
 
-    // origin
-    const origin = Vec3.create(mean[0], mean[1], mean[2]);
+  const tmpCovariance = new Float64Array(6);
+  const tmpA = Matrix.create(3, 3);
+  const tmpW = Matrix.create(1, 3);
+  const tmpU = Matrix.create(3, 3);
+  const tmpV = Matrix.create(3, 3);
 
-    // directions
-    const dirA = Vec3.create(U.data[0], U.data[3], U.data[6]);
-    const dirB = Vec3.create(U.data[1], U.data[4], U.data[7]);
-    const dirC = Vec3.create(U.data[2], U.data[5], U.data[8]);
-    Vec3.scale(dirA, dirA, Math.sqrt(W.data[0] / n3));
-    Vec3.scale(dirB, dirB, Math.sqrt(W.data[1] / n3));
-    Vec3.scale(dirC, dirC, Math.sqrt(W.data[2] / n3));
+  /**
+   * The moments axes of `count` (more than one) points from their `mean` and their unnormalised
+   * covariance `[xx, xy, xz, yy, yz, zz]` (sums of products of the coordinates minus the mean),
+   * for callers that accumulate it without building a positions array (a group of atoms read
+   * through their indices). `calculateMomentsAxes` rounds the centred coordinates to float32
+   * (`Math.fround`) before the products; a caller doing the same gets the same axes.
+   */
+  export function momentsAxesOfCovariance(mean: Vec3, covariance: ArrayLike<number>, count: number): Axes3D {
+    // the covariance and `svd`'s matrices are float32 (`Matrix.create`'s default)
+    const A = tmpA.data;
+    A[0] = covariance[0];
+    A[1] = covariance[1];
+    A[2] = covariance[2];
+    A[3] = covariance[1];
+    A[4] = covariance[3];
+    A[5] = covariance[4];
+    A[6] = covariance[2];
+    A[7] = covariance[4];
+    A[8] = covariance[5];
+    // `svd` only writes `W`, `U` and `V`, so they are reused
+    svd(tmpA, tmpW, tmpU, tmpV);
+    const U = tmpU.data,
+      W = tmpW.data;
+    const n3 = count / 3;
+
+    const origin = Vec3.clone(mean);
+    const dirA = Vec3.create(U[0], U[3], U[6]);
+    const dirB = Vec3.create(U[1], U[4], U[7]);
+    const dirC = Vec3.create(U[2], U[5], U[8]);
+    Vec3.scale(dirA, dirA, Math.sqrt(W[0] / n3));
+    Vec3.scale(dirB, dirB, Math.sqrt(W[1] / n3));
+    Vec3.scale(dirC, dirC, Math.sqrt(W[2] / n3));
 
     return Axes3D.create(origin, dirA, dirB, dirC);
   }
