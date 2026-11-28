@@ -5,7 +5,7 @@
 Proposed; nothing built. Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
 live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings, sessions and
 MVS. Built as an extension (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to
-it in graphics. One open question at the end.
+it in graphics. Decisions taken.
 
 ## Question
 
@@ -34,7 +34,7 @@ it be an extension on what exists? And what does a live background cost a frame,
 - No GLSL↔WGSL translator (wgsl-strategy.md: Mol\*'s own programs hand-written; `.v6/designs/webgpu.md`: none at
   runtime).
 
-## Decisions (proposed)
+## Decisions
 
 1. **An extension, on the effect API: no new background variant, no background extension point.** A background
    effect (`ShaderBackgroundEffect`, in a package of its own, `extensions/shader-backgrounds`: its wrappers, presets
@@ -99,7 +99,8 @@ it be an extension on what exists? And what does a live background cost a frame,
    settings or set through the API runs. Custom and `url` sources arriving with a session, MVS or a URL state run too,
    guarded: a context loss within a few frames of a new source turns it off and the settings say so; a plugin option
    (`ShaderBackgrounds.FromState`: `run` | `presets-only` | `off`) lets an app that shows untrusted state restrict
-   them. No confirmation prompt by default (open question).
+   them. No confirmation prompt: a heavy session can hang a tab as well, and a prompt on every shared session gets
+   clicked through.
 
 ## Steps
 
@@ -131,9 +132,3 @@ it be an extension on what exists? And what does a live background cost a frame,
    show for a source turned off or restricted. Unit: a restricted app loads a session's custom source as off.
 8. **Later.** Textures as inputs (images, the skybox cube); MVS support (a proposal for its spec: `preset` and `url`
    first).
-
-## Open questions
-
-- A confirmation prompt before running custom or `url` sources from loaded state (decision 9)? Proposed: none; the
-  turn-off after a context loss and the `FromState` option instead, since a heavy session can hang a tab as well and
-  a prompt on every shared session gets clicked through.
