@@ -1502,6 +1502,8 @@ namespace Canvas3D {
     let height = 128;
 
     let forceNextRender = false;
+    /** only the output-phase effects asked for a frame (`EffectView.requestOutputFrame`): not the scene */
+    let outputFrameRequested = false;
     let currentTime = 0;
 
     // The idle state (`isIdle`): set by a tick that found nothing to do, cleared, with one `wake`, by whatever gives the
@@ -1723,6 +1725,8 @@ namespace Canvas3D {
       const activeAnimation = renderer.props.enableAnimation && scene.hasAnimation;
       const shouldRender = force || cameraChanged || resized || forceNextRender || xrChanged || activeAnimation;
       forceNextRender = false;
+      const outputOnly = outputFrameRequested && !shouldRender;
+      outputFrameRequested = false;
 
       // only a new frameId when something that can affect culling actually changed, so idle
       // ticks (e.g. temporal multi-sample accumulation on a resting camera) reuse the last cull
@@ -1731,7 +1735,7 @@ namespace Canvas3D {
         if (isDebugMode) console.log('New frame');
       }
 
-      const didRender = renderFrame(shouldRender, cameraChanged, xrChanged, xrFrame, markingUpdated, plan);
+      const didRender = renderFrame(shouldRender, cameraChanged, xrChanged, xrFrame, markingUpdated, plan, outputOnly);
 
       if (didRender && retiredPasses) {
         retiredPasses.dispose();
@@ -1803,6 +1807,10 @@ namespace Canvas3D {
       isMarkingHelperUpdated: () => marks.helperUpdated,
       requestFrame: () => {
         forceNextRender = true;
+      },
+      requestOutputFrame: () => {
+        outputFrameRequested = true;
+        busy();
       },
       didDrawFrame: (drawn) => {
         products = drawn;
@@ -1918,6 +1926,7 @@ namespace Canvas3D {
     /** whether a tick would draw: requested, changes pending, moving, accumulating (`Canvas3D.wantsFrames`) */
     function wantsDraw() {
       if (forceNextRender || forceDrawAfterAllCommited || cameraReset.requested || resizeRequested) return true;
+      if (outputFrameRequested) return true;
       if (marks.pending || scene.needsCommit) return true;
       if (camera.transition.inTransition || controls.isAnimating || controls.isMoving || isActivelyInteracting) {
         return true;
@@ -2413,6 +2422,17 @@ namespace Canvas3D {
 
     const ctxContextChangedSub = ctx.contextChanged?.subscribe(setContext);
 
+    /** a move of the pointer: the frame the effects reading it ask for (`readsPointer`) */
+    function pointerMoved() {
+      const reads = readsPointer(effects.screen, p.postprocessing, scene);
+      if (reads === 'frame') {
+        requestDraw();
+      } else if (reads === 'output') {
+        outputFrameRequested = true;
+        busy();
+      }
+    }
+
     // Monitor user interactions
     let isDragging = false;
     let isActivelyInteracting = false;
@@ -2457,13 +2477,12 @@ namespace Canvas3D {
       camera.stateChanged.subscribe(busy),
       // the pointer for the effects reading it: a frame again where one draws (`ScreenEffect.readsPointer`)
       input.move.subscribe((e) => {
-        if (!updatePointer(pointer, e.x, e.y, e.buttons, e.inside, input.pixelRatio)) return;
-        if (readsPointer(effects.screen, p.postprocessing, scene)) requestDraw();
+        if (updatePointer(pointer, e.x, e.y, e.buttons, e.inside, input.pixelRatio)) pointerMoved();
       }),
       input.leave.subscribe(() => {
         if (!pointer.inside) return;
         pointer.inside = false;
-        if (readsPointer(effects.screen, p.postprocessing, scene)) requestDraw();
+        pointerMoved();
       }),
     ];
 

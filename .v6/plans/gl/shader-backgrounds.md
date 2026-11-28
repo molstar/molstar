@@ -2,7 +2,7 @@
 
 ## Status
 
-Steps 1–3 done (underlays, the pointer, runtime programs in graphics; the effect in its package). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
+Steps 1–4 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its package). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
 live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings, sessions and
 MVS. Built as an extension (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to
 it in graphics. Decisions taken.
@@ -73,14 +73,17 @@ it be an extension on what exists? And what does a live background cost a frame,
    applies the post-steps (opacity, the composite of the scene); a line offset maps errors to the user's lines. The
    colours returned are display values, decoded where the space is linear, unless the source asks for linear output
    (`output: 'linear'`, light above 1 kept in the HDR chain).
-4. **A live background reruns the chain, not the scene.** Today `requestFrame` draws the scene again each frame and
-   restarts accumulation (temporal multi-sampling and illumination never converge). With `phase: 'output'` the effect
-   runs once on the accumulated image; a frame requested only by output-phase effects (`requestFrame({ chain: true })`
-   or a per-effect `isAnimated(props)`) reruns the chain from the kept input: no scene draw, accumulation kept. A
-   camera move or a scene change draws everything as now. To check: an image-stage effect runs per sample where the
-   helpers' overlay is drawn (`ScreenEffect.phase` docs); the background must not be forced per sample by it (the
-   overlay drawn over the chain's result, or the background effect's stage exempted). Measured on a 4V6X
-   ball-and-stick and PetWorld: ms a frame with a live background, before and after.
+4. **A live background reruns the output, not the scene.** `requestFrame` draws the scene again and restarts
+   accumulation (temporal multi-sampling and illumination would never converge). `EffectView.requestOutputFrame()`
+   asks for the `output` effects alone (`'output'` frames, `Canvas3DFrame.kind`): while multi-sampling or illumination
+   accumulate, their frames go on (the output effects drawn with them); once done, `presentOutput` of either draws the
+   output effects again over the kept average (multi-sampling's compose target, `kept`; illumination's 'on' average or
+   its last composite, the whole chain over it), then the host's layer and marking (its layer kept, composited). A
+   single sample keeps no image before its effects: a whole frame. A camera move or a scene change draws everything as
+   now. Underlays keep their phase where the helpers show and are not under them (`underHelpers`): the helpers are drawn
+   with the scene, over the underlay; with depth of field per sample an `output` underlay stays sharp. A pointer move
+   asks for an output frame where only `output` effects read it (`readsPointer`). The request wakes an idle canvas
+   (the effect's timer calls it: `requestFrame` alone did not).
 5. **Live only where the source reads time.** A source that names no time input (checked on the user code, comments
    stripped) draws once; one that reads `pointer` draws on moves only. Otherwise the effect asks for frames, capped
    (`frameRate`, default 30) and switchable (`animate`, `speed`, a frozen `time` for exports and tests).
@@ -141,10 +144,23 @@ it be an extension on what exists? And what does a live background cost a frame,
    pixel checks on Dawn in place of a visual case (as the screen effects'), no WebGL rendering test yet (no native
    `gl` here); `resolution` below 1 moved to step 4 (a target of its own); the URL load by `fetch`, not the asset
    manager (an effect gets none; the plugin may pass one later).
-4. **Graphics: chain-only frames (decision 4), before the settings**: without them a live background draws the whole
-   scene a frame and stops accumulation. The kept chain input, frames asked for by output-phase effects only, the
-   overlay check; measured before and after. And `resolution` (0.25–1): the background drawn into a target of its own
-   at a fraction of the view, composited by a second quad.
+4. **Graphics: output-only frames (decision 4)** (done), before the settings. Measured on Dawn (headless, 1280x800,
+   this machine's GPU), ms a frame from the tick to the GPU done, median of 40, the animated `waves` preset:
+
+   | scene, multi-sampling            | no background | whole frames (before) | output frames |
+   | -------------------------------- | ------------- | --------------------- | ------------- |
+   | 4V6X ball-and-stick, temporal    | 1.91          | 1.99                  | 0.31          |
+   | 3j3q spacefill, temporal         | 1.87          | 1.96                  | 0.32          |
+   | either, off (whole frames still) | 1.7           | 1.8                   | 1.8           |
+
+   PetWorld not measured (not on this machine). `resolution` (0.25–1, the extension): the background drawn into a
+   target of its own at the fraction, the scene composited over it by `shader-background-composite`; for the cheap
+   `waves` no gain (0.36 ms at 0.5: the second quad costs what the smaller one saves), for costly shaders. Fixed on the
+   way: the background's time counted from its first frame on a context (the canvas's clock is absolute: after days of
+   uptime, times the speed, single precision dropped the frames' steps). Tests: Dawn (headless): output frames once
+   temporal multi-sampling and once illumination converged, the background moving and the block as it was; whole
+   frames without multi-sampling; half resolution about the full one, not equal; unit: `readsPointer`'s frame kind, the
+   wrapper without the scene. Deterministic: the effect's timer faked (`setTimeout` only), the canvas's clock by hand.
 5. **Settings.** The effect in Prism's canvas settings, shown in the background section (by class `background`) with
    the source's choice (the registered presets with their params, custom code in a code field with "edit a copy" of a
    preset, a URL), the compile or load status; the classic UI the same; `canvas-theme.ts`'s luminance for an

@@ -55,9 +55,12 @@ export function isImageStage(stage: EffectStage) {
   return stage === 'optics' || stage === 'color' || stage === 'look';
 }
 
-/** Whether the helpers are drawn over `effect`'s result (`ScreenEffect.belowHelpers`, the image stages) */
+/**
+ * Whether the helpers are drawn over `effect`'s result (`ScreenEffect.belowHelpers`, the image stages); not an
+ * underlay's: the helpers are drawn with the scene, the underlay beneath both
+ */
 export function underHelpers(effect: ScreenEffect) {
-  return isImageStage(effect.stage) || !!effect.belowHelpers;
+  return !effect.underlay && (isImageStage(effect.stage) || !!effect.belowHelpers);
 }
 
 /**
@@ -129,7 +132,7 @@ export interface ScreenEffect<V = any> {
   readonly reads: readonly FrameProductKey[];
   /**
    * whether it reads the pointer with `props` (`EffectView.pointer`): a move of the pointer then draws the view again
-   * while it draws
+   * while it draws (its output-phase effects only where all effects reading it are output-phase, `readsPointer`)
    */
   readsPointer?(props: V): boolean;
   /** its programs: unsupported where the backend lacks one */
@@ -205,6 +208,13 @@ export interface EffectView {
    * (motion blur once the camera stops)
    */
   requestFrame(): void;
+  /**
+   * Asks for a frame of the output-phase effects only (`ScreenEffect.phase` `'output'`), the scene not drawn again: an
+   * effect changing on its own (a live background). Over the kept image where the view keeps one (multi-sampling's or
+   * illumination's average: their accumulation goes on, not restarted), else a whole frame. Wakes an idle canvas: may be
+   * called outside a frame (a timer)
+   */
+  requestOutputFrame(): void;
 }
 
 /**
@@ -257,15 +267,26 @@ export function updatePointer(
   return true;
 }
 
-/** Whether an effect of `effects` reading the pointer (`ScreenEffect.readsPointer`) draws with `props` */
-export function readsPointer(effects: readonly ScreenEffect[], props: { readonly enabled: boolean }, scene: Scene) {
+/**
+ * The frame a move of the pointer asks for with `props`: none where no effect of `effects` reading it
+ * (`ScreenEffect.readsPointer`) draws, `'output'` where only output-phase ones do (`EffectView.requestOutputFrame`),
+ * else `'frame'`
+ */
+export function readsPointer(
+  effects: readonly ScreenEffect[],
+  props: { readonly enabled: boolean },
+  scene: Scene,
+): false | 'output' | 'frame' {
   if (!props.enabled) return false;
+  let reads: false | 'output' | 'frame' = false;
   for (const effect of effects) {
     if (!effect.readsPointer) continue;
     const value = (props as unknown as Record<string, unknown>)[effect.id];
-    if (value !== undefined && effect.isEnabled(value, scene) && effect.readsPointer(value)) return true;
+    if (value === undefined || !effect.isEnabled(value, scene) || !effect.readsPointer(value)) continue;
+    if (effect.phase !== 'output') return 'frame';
+    reads = 'output';
   }
-  return false;
+  return reads;
 }
 
 /** The effects' face of the pass builder (`PassBuilder`) */

@@ -45,7 +45,7 @@ const custom = (glsl: string, wgsl: string): Partial<ShaderBackgroundValues> => 
 const pixel = (image: Uint8Array, x: number, y: number) =>
   Array.from(image.subarray((y * Size + x) * 4, (y * Size + x) * 4 + 4));
 
-async function setup() {
+async function setup(multiSample: 'off' | 'temporal' = 'off') {
   const plugin = await HeadlessPluginContext.create(
     { webgpu: WebGPU.module! },
     DefaultPluginSpec(),
@@ -78,7 +78,7 @@ async function setup() {
   });
   const canvas = plugin.canvas3d!;
   const graphics = canvas.graphics as WebGPUContext;
-  canvas.setProps((p) => ({ multiSample: { ...p.multiSample, mode: 'off' } }));
+  canvas.setProps((p) => ({ multiSample: { ...p.multiSample, mode: multiSample } }));
   canvas.requestCameraReset({ durationMs: 0 });
   const image = async (value: ShaderBackgroundProps) => {
     canvas.setProps(effectProps(ShaderBackgroundEffect, value));
@@ -94,10 +94,90 @@ async function setup() {
     plugin.canvas3dEffects.remove(ShaderBackgroundEffect);
     plugin.dispose();
   };
-  return { graphics, image, dispose };
+  /**
+   * The kinds of the frames drawn over `ticks` ticks of 10 ms of the canvas's clock, the effect's timer run as far
+   * (fake: `setTimeout` only, Dawn's work real), and the image at the end
+   */
+  let time = now();
+  const run = async (ticks: number) => {
+    const kinds: string[] = [];
+    const sub = canvas.frameDrawn.subscribe((f) => kinds.push(f.kind));
+    for (let i = 0; i < ticks; ++i) {
+      vi.advanceTimersByTime(10);
+      time += 10;
+      canvas.tick(time, { isSynchronous: true });
+      await graphics.resources.pending.whenReady();
+    }
+    sub.unsubscribe();
+    return { kinds, image: new Uint8Array((await graphics.readDrawingBuffer()).data) };
+  };
+  return { canvas, graphics, image, run, dispose };
 }
 
 describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
+  it('moves with the time without drawing the scene again once temporal multi-sampling is done', {
+    timeout: 60_000,
+  }, async () => {
+    const { graphics, image, run, dispose } = await setup('temporal');
+    const waves = { name: 'preset' as const, params: { id: 'waves' } };
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      await image(on({ source: waves, frameRate: 100, speed: 50 }));
+      // the samples accumulate, then the output alone again and again
+      const settling = await run(40);
+      expect(settling.kinds).toContain('scene');
+      const before = settling.image;
+      const live = await run(10);
+      expect(live.kinds).toEqual(Array(10).fill('output'));
+      // the background moved (its top row: one pixel may come back to its value), the block over it as it was
+      expect(Array.from(live.image.subarray(0, Size * 4))).not.toEqual(Array.from(before.subarray(0, Size * 4)));
+      expect(pixel(live.image, Center, Center)).toEqual(pixel(before, Center, Center));
+      expect(graphics.takeErrors()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+      dispose();
+    }
+  });
+
+  it('moves with the time over the converged image of illumination, not tracing it again', {
+    timeout: 60_000,
+  }, async () => {
+    const { canvas, graphics, image, run, dispose } = await setup('off');
+    const waves = { name: 'preset' as const, params: { id: 'waves' } };
+    try {
+      canvas.setProps((p) => ({ illumination: { ...p.illumination, enabled: true, maxIterations: 2 } }));
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      await image(on({ source: waves, frameRate: 100, speed: 50 }));
+      // its iterations, then the output alone
+      const settling = await run(40);
+      expect(settling.kinds).toContain('scene');
+      const live = await run(10);
+      expect(live.kinds).toEqual(Array(10).fill('output'));
+      expect(Array.from(live.image.subarray(0, Size * 4))).not.toEqual(
+        Array.from(settling.image.subarray(0, Size * 4)),
+      );
+      expect(graphics.takeErrors()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+      dispose();
+    }
+  });
+
+  it('draws whole frames where a single sample keeps no image', { timeout: 60_000 }, async () => {
+    const { graphics, image, run, dispose } = await setup('off');
+    const waves = { name: 'preset' as const, params: { id: 'waves' } };
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      await image(on({ source: waves, frameRate: 100 }));
+      const live = await run(5);
+      expect(live.kinds).toEqual(Array(5).fill('scene'));
+      expect(graphics.takeErrors()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+      dispose();
+    }
+  });
+
   it('draws beneath the scene: the sky preset around the block, the block as it was', { timeout: 60_000 }, async () => {
     const { graphics, image, dispose } = await setup();
     try {
@@ -115,6 +195,34 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
       expect(corner[3]).toBe(255);
       // the block over it, as it was
       expect(pixel(sky, Center, Center)).toEqual(pixel(plain, Center, Center));
+      expect(graphics.takeErrors()).toEqual([]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it('draws at a fraction of the view, scaled up: the smooth sky about as at full size, the block as it was', {
+    timeout: 60_000,
+  }, async () => {
+    const { graphics, image, dispose } = await setup();
+    try {
+      const plain = await image({ name: 'off', params: {} });
+      const full = await image(on({}));
+      const half = await image(on({ resolution: 0.5 }));
+      expect(getShaderBackgroundState(graphics).state).toBe('ready');
+      for (const [x, y] of [
+        [0, 0],
+        [Size - 1, 0],
+        [0, Size - 1],
+        [Size - 1, Size - 1],
+      ]) {
+        const a = pixel(full, x, y);
+        const b = pixel(half, x, y);
+        for (let i = 0; i < 4; ++i) expect(Math.abs(a[i] - b[i]), `${x} ${y} ${i}`).toBeLessThanOrEqual(3);
+      }
+      // drawn smaller indeed: scaled up, not every pixel as at full size
+      expect(Array.from(half)).not.toEqual(Array.from(full));
+      expect(pixel(half, Center, Center)).toEqual(pixel(plain, Center, Center));
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       dispose();

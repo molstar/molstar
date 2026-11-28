@@ -180,17 +180,25 @@ export const UserLineOffset: Readonly<Record<BackgroundLanguage, number>> = {
   wgsl: countLineBreaks(WgslPrefix),
 };
 
-/** The fragment stage of the runtime program for the user's `code` in `language` */
-export function wrapSource(language: BackgroundLanguage, code: string) {
-  return language === 'glsl' ? `${GlslPrefix}${code}${GlslSuffix}` : `${WgslPrefix}${code}${WgslSuffix}`;
-}
+const GlslComposite = `    vec4 scene = texture2D(tColor, gl_FragCoord.xy * uTexSizeInv);
+    gl_FragColor = scene + color * (1.0 - scene.a);
+`;
+const WgslComposite = `    let scene = textureLoad(tColor, vec2<i32>(in.position.xy), 0);
+    return scene + premultiplied * (1.0 - scene.a);
+`;
 
-/** The fragment stages of the runtime program for `sources` (the languages given) */
-export function wrapSources(sources: BackgroundSources) {
-  return {
-    glsl: sources.glsl !== undefined ? wrapSource('glsl', sources.glsl) : undefined,
-    wgsl: sources.wgsl !== undefined ? wrapSource('wgsl', sources.wgsl) : undefined,
-  };
+/**
+ * The fragment stage of the runtime program for the user's `code` in `language`: the scene composited over the colour
+ * (`composite`), or the colour alone, premultiplied (into a target of its own: `resolution` below 1, the scene
+ * composited by `shader-background-composite`)
+ */
+export function wrapSource(language: BackgroundLanguage, code: string, composite = true) {
+  if (language === 'glsl') {
+    const suffix = composite ? GlslSuffix : GlslSuffix.replace(GlslComposite, '    gl_FragColor = color;\n');
+    return `${GlslPrefix}${code}${suffix}`;
+  }
+  const suffix = composite ? WgslSuffix : WgslSuffix.replace(WgslComposite, '    return premultiplied;\n');
+  return `${WgslPrefix}${code}${suffix}`;
 }
 
 /**

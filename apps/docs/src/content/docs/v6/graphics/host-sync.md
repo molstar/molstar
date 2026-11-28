@@ -95,15 +95,15 @@ it. The plan is called once per eye in stereo.
 
 `frameStarted` fires before a frame records its passes, `frameDrawn` after. Both pass a `Canvas3DFrame`:
 
-| Field        | What                                                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `kind`       | `'scene'`: the scene drawn; `'marking'`: the highlight drawn again over the last scene frame (a hover)                  |
-| `frameId`    | the scene frame's number; a marking redraw has the number of the frame it is over                                       |
-| `time`       | the time of the tick                                                                                                    |
-| `views`      | one view, or the two eyes' in stereo: `viewport`, `view`, `projection`, `projectionView`, `near`, `far`, `orthographic` |
-| `pixelRatio` | drawing buffer pixels per CSS pixel                                                                                     |
-| `output`     | `'drawing-buffer'`, or the target frames are drawn into (`Canvas3D.setOutput`)                                          |
-| `products`   | in `frameDrawn` only: what the frame drew (its colour, depths, SSAO), with encodings and generations                    |
+| Field        | What                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `kind`       | `'scene'`: the scene drawn; `'marking'`: the highlight drawn again over the last scene frame (a hover); `'output'`: the output effects drawn again over it (a live background) |
+| `frameId`    | the scene frame's number; a marking or output redraw has the number of the frame it is over                                                                                    |
+| `time`       | the time of the tick                                                                                                                                                           |
+| `views`      | one view, or the two eyes' in stereo: `viewport`, `view`, `projection`, `projectionView`, `near`, `far`, `orthographic`                                                        |
+| `pixelRatio` | drawing buffer pixels per CSS pixel                                                                                                                                            |
+| `output`     | `'drawing-buffer'`, or the target frames are drawn into (`Canvas3D.setOutput`)                                                                                                 |
+| `products`   | in `frameDrawn` only: what the frame drew (its colour, depths, SSAO), with encodings and generations                                                                           |
 
 The views' cameras are the frame's without the samples' jitter: content placed with them stays still while an image
 accumulates. The viewport is in drawing buffer pixels with a top-left origin.

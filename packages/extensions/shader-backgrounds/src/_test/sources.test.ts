@@ -37,6 +37,11 @@ describe('the wrapper', () => {
     }
     expect(wrapSource('glsl', 'x')).toContain('background(i)');
     expect(wrapSource('wgsl', 'x')).toContain('@fragment');
+    // the colour alone, for a target of its own: the scene not read
+    for (const language of ['glsl', 'wgsl'] as const) {
+      expect(wrapSource(language, 'x')).toContain('tColor');
+      expect(wrapSource(language, 'x', false)).not.toContain('tColor');
+    }
   });
 });
 

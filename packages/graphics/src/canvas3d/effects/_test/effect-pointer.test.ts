@@ -12,12 +12,13 @@ import { createEffectPointer, readsPointer, type ScreenEffect, updatePointer } f
 const scene = {} as Scene;
 
 /** an effect on where its value is true, reading the pointer where `reads` */
-function effect(id: string, reads?: boolean): ScreenEffect<boolean> {
+function effect(id: string, reads?: boolean, phase?: 'sample' | 'output'): ScreenEffect<boolean> {
   return {
     id,
     param: PD.Boolean(false),
     stage: 'optics',
     order: 0,
+    phase,
     reads: [],
     readsPointer: reads === undefined ? undefined : () => reads,
     programs: [],
@@ -54,9 +55,18 @@ describe('the pointer of the effects', () => {
     const still = effect('still', false);
     const other = effect('other');
     const props = { enabled: true, sky: true, still: true, other: true };
-    expect(readsPointer([sky, still, other], props, scene)).toBe(true);
+    expect(readsPointer([sky, still, other], props, scene)).toBe('frame');
     expect(readsPointer([sky, still, other], { ...props, sky: false }, scene)).toBe(false);
     expect(readsPointer([still, other], props, scene)).toBe(false);
     expect(readsPointer([sky], { ...props, enabled: false }, scene)).toBe(false);
+  });
+
+  it('asks for an output frame where only output-phase effects read it, else a whole frame', () => {
+    const background = effect('background', true, 'output');
+    const sampled = effect('sampled', true, 'sample');
+    const props = { enabled: true, background: true, sampled: true };
+    expect(readsPointer([background], props, scene)).toBe('output');
+    expect(readsPointer([background, sampled], props, scene)).toBe('frame');
+    expect(readsPointer([background, sampled], { ...props, sampled: false }, scene)).toBe('output');
   });
 });

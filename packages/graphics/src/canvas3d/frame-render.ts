@@ -34,6 +34,8 @@ export interface Canvas3DFrameRenderHost {
   isMarkingHelperUpdated(): boolean;
   /** another frame drawn at the next tick, also where nothing changed */
   requestFrame(): void;
+  /** a frame of the output-phase effects at the next tick (`EffectView.requestOutputFrame`), waking an idle canvas */
+  requestOutputFrame(): void;
   /** a frame of the scene was drawn (not a marking-only redraw over the last one), what it drew `products` */
   didDrawFrame(products: FrameProducts): void;
   /** the frame events, told of every frame drawn, marking's redraws included */
@@ -48,7 +50,7 @@ export interface Canvas3DFrameRenderHost {
  * Draws a frame of the canvas (`Canvas3D` render loop): a marking-only redraw over the last image where that is all
  * that changed, else illumination or the draw pass (multi-sampled where on), the Hi-Z levels of its depth, and more
  * marking samples while the scene rests; returns whether it drew. When to draw is the canvas's. What changed, as the
- * render loop found it (arguments, not an object: a frame each tick): `shouldRender` the scene is drawn again (forced,
+ * render loop found it (arguments, not an object: a frame each tick): `renderAsked` the scene is drawn again (forced,
  * the camera, a resize, an XR view or an animation changed), `xrChanged` the XR views (drawn with the stereo camera),
  * `markingUpdated` the marks changed what marking draws
  */
@@ -85,6 +87,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     previous: undefined,
     pointer: host.pointer,
     requestFrame: () => host.requestFrame(),
+    requestOutputFrame: () => host.requestOutputFrame(),
   };
   /**
    * the view at the frame's time, of `camera` as the frame begins (unjittered); its previous frame where the frame is of
@@ -130,6 +133,38 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     redrawMarking(illuminationEnabled, markingOffsets, false, markingOffsets.length);
   }
 
+  /**
+   * The output-phase effects drawn again over the kept image of the view's accumulation (`presentOutput` of
+   * illumination or multi-sampling), then the host's layer after the frame; false where it keeps none
+   */
+  function presentOutput(illuminationEnabled: boolean) {
+    const { graphics, renderer, passes, scene, helper, camera, frame, history, effects, props: p } = parts;
+    passes.draw.useEffects(effects, p.postprocessing.priority);
+    passes.claim(history, finishMarking);
+    host.events.started('output', frameId, host.time(), camera, graphics.pixelRatio, parts.output);
+    const ctx = {
+      renderer,
+      camera,
+      scene,
+      helper,
+      frame,
+      output: parts.output,
+      frameId,
+      history,
+      effects,
+      view: viewOf(true, camera),
+    };
+    if (isTimingMode) graphics.timer.group('Canvas3D.render', { captureStats: true });
+    const drawn = illuminationEnabled
+      ? passes.illumination!.presentOutput(ctx, p)
+      : passes.multiSample!.presentOutput(ctx, p);
+    if (isTimingMode) graphics.timer.groupEnd('Canvas3D.render');
+    if (!drawn) return false;
+    drawAfterFrame(camera);
+    host.events.drawn(lastProducts);
+    return true;
+  }
+
   /** Marking drawn again over the last image (`restart`: from its first sample), as the last full render culled */
   function redrawMarking(
     illuminationEnabled: boolean,
@@ -162,13 +197,18 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
   }
 
   return function renderFrame(
-    shouldRender: boolean,
+    renderAsked: boolean,
     cameraChanged: boolean,
     xrChanged: boolean,
     xrFrame: XRFrame | undefined,
     markingUpdated: boolean,
     /** the host's frame in place of the default one (`Canvas3D.renderView`), drawn whole */
     plan?: ViewPlan,
+    /**
+     * only the output-phase effects asked for the frame (`EffectView.requestOutputFrame`), nothing else changed: drawn
+     * over the kept image where there is one, the accumulation going on; else a whole frame
+     */
+    outputOnly = false,
   ): boolean {
     const {
       graphics,
@@ -213,6 +253,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     hiZ.setOccluder(occluder, occluderClip);
     const { stereoCamera, props: p } = parts;
     let didRender = false;
+    /** the scene drawn again: asked for, or an output-only frame that keeps no image to draw over */
+    let shouldRender = renderAsked;
 
     const illuminationEnabled = !!illumination?.supported && p.illumination.enabled && !xrFrame && !plan;
     const multiSampleEnabled =
@@ -221,6 +263,22 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     const markingOffsets = (illuminationEnabled ? p.multiSample.mode === 'on' : multiSampleEnabled)
       ? getJitterOffsets(p.multiSample.sampleLevel)
       : SingleSample;
+
+    // the output-phase effects again over the kept image (a live background): while multi-sampling or illumination
+    // accumulate, their next frame draws them with the rest; once done, over their average. Not a host's frame, XR or
+    // stereo, and a single sample keeps no image before its effects: a whole frame
+    if (outputOnly && !shouldRender && !markingUpdated) {
+      const kept = !plan && ownsTargets && !xrFrame && p.camera.stereo.name !== 'on';
+      const accumulating = illuminationEnabled
+        ? illumination.shouldRender(p.illumination, history)
+        : multiSampleEnabled && p.multiSample.mode === 'temporal' && multiSampleHelper.nextSample !== -2;
+      if (kept && (illuminationEnabled || multiSampleEnabled) && !accumulating) {
+        if (presentOutput(illuminationEnabled)) return true;
+        shouldRender = true;
+      } else if (!kept || !accumulating) {
+        shouldRender = true;
+      }
+    }
 
     // marking-only changes are redrawn over the image of the last render, avoiding a full
     // re-render; the per-object color marker is part of that image, so it needs a re-render

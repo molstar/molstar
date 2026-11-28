@@ -30,10 +30,11 @@ export interface Canvas3DFrameView {
 /**
  * A frame of a canvas (`Canvas3D.frameStarted`, `frameDrawn`): one object per canvas filled per frame, valid in the
  * callback only (copy what is kept)
- * - `kind`: `'scene'` the scene drawn, `'marking'` marking drawn again over the last scene frame (hover, more samples)
+ * - `kind`: `'scene'` the scene drawn, `'marking'` marking drawn again over the last scene frame (hover, more samples),
+ *   `'output'` the output-phase effects drawn again over it (`EffectView.requestOutputFrame`: a live background)
  */
 export interface Canvas3DFrame {
-  readonly kind: 'scene' | 'marking';
+  readonly kind: 'scene' | 'marking' | 'output';
   /** the scene frame (`RenderContext.frameId`, `FrameProducts.frameId`): a marking redraw's is the frame it is over */
   readonly frameId: number;
   /** the canvas's time of the tick (`Canvas3D.tick`) */

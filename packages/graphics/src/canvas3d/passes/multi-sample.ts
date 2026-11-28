@@ -85,6 +85,11 @@ class MultiSampleHistory implements ViewHistoryEntry {
    * which a later frame seeds from and whose occlusion its samples reuse, is drawn again
    */
   inputStale = false;
+  /**
+   * whether the compose target holds the frame's image whole (the average of the samples drawn so far): what
+   * `presentOutput` draws the output effects over; not after a lazy first frame (presented from the color target)
+   */
+  kept = false;
 
   constructor(targets: PassTargets, width: number, height: number, type: RenderTargetType) {
     this.composeTarget = targets.createRenderTarget(width, height, 'none', type);
@@ -283,7 +288,10 @@ export class MultiSamplePass {
     }
 
     drawPass.postprocessing.setOcclusionOffset(0, 0);
-    if (b.drawing) clearJitter(camera);
+    if (b.drawing) {
+      clearJitter(camera);
+      this.current.kept = true;
+    }
 
     // the output gets a copy of the compose target (`MarkingPass.present`); in place, marking needs a copy of
     // its own. The chain's `output` effects draw the average into the color target
@@ -410,6 +418,7 @@ export class MultiSamplePass {
     if (b.drawing) {
       clearJitter(camera);
       this.current.inputStale = false;
+      this.current.kept = !lazy;
     }
 
     // the compose target holds the average of the samples so far; the output gets a copy of it
@@ -436,6 +445,37 @@ export class MultiSamplePass {
     if (timing) graphics.timer.groupEnd('MultiSamplePass.renderTemporalMultiSample');
 
     return sampleIndex >= offsetList.length ? -2 : sampleIndex;
+  }
+
+  /**
+   * The chain's `output` effects drawn again over the kept average (a frame only they asked for,
+   * `EffectView.requestOutputFrame`: a live background), then the host's layer and marking over them (its layer kept,
+   * composited again); the accumulation as it was. False where nothing is kept (a lazy first frame, another view's
+   * draws since) or no output effect draws: the caller draws a frame
+   */
+  presentOutput(ctx: RenderContext, props: Props): boolean {
+    this.use(ctx.history);
+    const { current } = this;
+    if (!current.kept || current.inputStale) return false;
+    const b = this.renderBuilder;
+    this.syncSize();
+    this.drawPass.useEffects(ctx.effects, props.postprocessing.priority);
+    if (!this.planOutputEffects(b, ctx, props, this.composeTarget)) return false;
+    const { drawPass, colorTarget: base } = this;
+    this.setProducts(base, this.isLinear);
+    drawPass.drawLayer(b, ctx, 'afterChain', base, 'read-only', this.products);
+    this.presentMarking(b, ctx, props, {
+      base,
+      output: ctx.output,
+      offsets: getJitterOffsets(props.multiSample.sampleLevel),
+      restart: false,
+      samples: 0,
+      shading: drawPass.getMarkingShading(ctx.scene, props.postprocessing),
+      transparentDepth: drawPass.getMarkingTransparentDepth(ctx.scene, props.postprocessing),
+      opaqueDepth: drawPass.getMarkingOpaqueDepth(),
+      opaqueDepthJitter: drawPass.getMarkingOpaqueDepthJitter(),
+    });
+    return true;
   }
 
   /**

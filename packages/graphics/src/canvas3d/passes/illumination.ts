@@ -919,6 +919,44 @@ export class IlluminationPass {
     if (timing) graphics.timer.groupEnd('IlluminationPass.renderMultiSample');
   }
 
+  /**
+   * The chain's output drawn again over the kept image (a frame only output-phase effects asked for,
+   * `EffectView.requestOutputFrame`: a live background), then the host's layer and marking (its layer kept, composited
+   * again); the iterations as they were. In 'on' multi-sampling the `output` effects over the samples' average, else
+   * the chain over the last iteration's composite. False where nothing is kept (no iteration yet, another view's draws
+   * since) or no effect draws: the caller draws a frame
+   */
+  presentOutput(ctx: RenderContext<Camera>, props: Props): boolean {
+    if (!this._supported || !this.initialized) return false;
+    const current = this.use(ctx.history);
+    if (current.iteration === 0 || current.inputStale) return false;
+    const b = this.renderBuilder;
+    const pp = props.postprocessing;
+    const { drawPass } = this;
+    drawPass.useEffects(ctx.effects, pp.priority);
+    const overlay = OverlayPass.isEnabled(ctx.helper);
+    const multiSample = props.multiSample.mode === 'on';
+    const phase = multiSample ? 'output' : undefined;
+    if (!drawPass.chain.isEnabled(pp, ctx.scene, undefined, phase, overlay)) return false;
+    const input = multiSample ? this.multiSampleComposeTarget : this.tracing.composeTarget;
+    const image = drawPass.planChain(b, ctx, input, this.planned, pp, this.outputTarget, phase, true);
+    // never the drawing buffer: the output is a target
+    this._colorTarget = image!;
+    this.setColorProduct(this._colorTarget, true, drawPass.chainLinear);
+    drawPass.drawLayer(b, ctx, 'afterChain', this._colorTarget, 'read-only', this.planned, true);
+    drawPass.marking.present(b, ctx, props, {
+      base: this._colorTarget,
+      output: ctx.output,
+      offsets: multiSample ? getJitterOffsets(props.multiSample.sampleLevel) : SingleSample,
+      restart: false,
+      samples: 0,
+      shading: this.markingShading,
+      transparentDepth: null,
+    });
+    this._products.copyFrom(this.planned);
+    return true;
+  }
+
   /** The products of the iteration's scene: the depths of its input (`inputFrameId`), not the image yet */
   private setSceneProducts(ctx: RenderContext<Camera>, drawing: boolean) {
     const products = this.planned;

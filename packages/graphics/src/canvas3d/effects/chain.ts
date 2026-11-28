@@ -260,13 +260,14 @@ export class EffectChain {
       if (instance.isSupported && !instance.isSupported(value)) continue;
       drawing.push(effect);
     }
-    // where the overlay is drawn: after the last effect under it, those up to it per sample
+    // where the overlay is drawn: after the last effect under it, those up to it per sample; an underlay in its own
+    // phase (beneath the scene and its helpers, drawn once on an accumulated image where it says so)
     let cut = -1;
     if (overlay) for (let i = 0; i < drawing.length; ++i) if (underHelpers(drawing[i])) cut = i;
     for (let i = 0; i < drawing.length; ++i) {
       const effect = drawing[i];
       if (stages && !stages.includes(effect.stage)) continue;
-      if (phase && this.phaseOf(effect, overlay, i <= cut) !== phase) continue;
+      if (phase && this.phaseOf(effect, overlay, i <= cut && !effect.underlay) !== phase) continue;
       active.push(effect);
     }
     return active;
