@@ -139,11 +139,13 @@ describe('the Canvas card', () => {
     const { v, props } = await withCanvas();
     const ui = canvasSettingsUI({ api: v.api.as({ kind: 'person' }), sources: v.sources, managers: v.managers });
     const section = ui.sections!.find((s) => s.id === 'canvas-settings.section.effects')!;
-    expect(section.when!()).toBe(false);
+    // the section's condition reads the canvas's sources, not the view's context
+    const shown = () => section.when!({} as never);
+    expect(shown()).toBe(false);
     const effects = v.plugin.canvas3dEffects;
     effects.add(Glow);
     try {
-      await until(() => section.when!());
+      await until(() => shown());
       expect(v.sources.canvas.value!.outsideEffects.glow).toBe(Glow.param);
       const host = document.createElement('div');
       document.body.append(host);
@@ -158,7 +160,7 @@ describe('the Canvas card', () => {
     } finally {
       effects.remove(Glow);
     }
-    await until(() => !section.when!());
+    await until(() => !shown());
   });
 
   it("hides the passes the context does not compose, shows what the device can't draw disabled", async () => {

@@ -186,7 +186,9 @@ describe('canvas settings', () => {
         "This device can't draw glow: not supported by the graphics backend (webgl).",
       );
       // not turned on (the canvas turned it off as one it can't draw)
-      expect((props.postprocessing as Record<string, { name: string }>).glow?.name).not.toBe('on');
+      expect((props.postprocessing as unknown as Record<string, { name: string } | undefined>).glow?.name).not.toBe(
+        'on',
+      );
     } finally {
       effects.remove(Unsupported);
     }

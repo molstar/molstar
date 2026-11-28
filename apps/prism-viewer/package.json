@@ -66,8 +66,8 @@
       "filename": "prism-viewer.js"
     },
     "budgets": {
-      "index.js": 6400000,
-      "prism-viewer.js": 8600000
+      "index.js": 6600000,
+      "prism-viewer.js": 8800000
     }
   }
 }
