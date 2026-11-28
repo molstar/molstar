@@ -848,6 +848,9 @@ importers:
       '@molstar/screen-effects-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/screen-effects
+      '@molstar/shader-backgrounds-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/shader-backgrounds
       '@molstar/video-export-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/video-export
@@ -948,6 +951,9 @@ importers:
       '@molstar/screen-effects-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/screen-effects
+      '@molstar/shader-backgrounds-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/shader-backgrounds
       '@molstar/video-export-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/video-export

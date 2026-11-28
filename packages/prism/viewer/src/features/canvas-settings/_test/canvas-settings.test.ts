@@ -169,6 +169,39 @@ describe('canvas settings', () => {
     expect(sectionParams('effects', effects)).toEqual({});
   });
 
+  it('edits an underlay (a background drawn by a shader) in the Background section, not the Effects section', async () => {
+    const { v, props } = await withCanvas();
+    const effects = v.plugin.canvas3dEffects;
+    const Sky: ScreenEffect = { ...Glow, id: 'sky', stage: 'optics', underlay: true };
+    expect(sectionParams('background', effects)).toBe(CanvasSections.background.params);
+    effects.add(Sky);
+    effects.add(Glow);
+    try {
+      const params = sectionParams('background', effects);
+      expect(Object.keys(params)).toEqual([...Object.keys(CanvasSections.background.params), 'sky']);
+      expect(sectionParams('background', effects)).toBe(params);
+      expect(Object.keys(sectionParams('effects', effects))).toEqual(['glow']);
+
+      const on = { name: 'on', params: { strength: 2 } };
+      expect(sectionValues('background', props, params).sky).toEqual(Sky.param.defaultValue);
+      expectOk(await v.api.run('canvas.settings', { section: 'background', values: { sky: on } }));
+      expect((props.postprocessing as Record<string, unknown>).sky).toEqual(on);
+      expect(sectionValues('background', props, params)).toMatchObject({
+        sky: on,
+        style: props.postprocessing.background,
+      });
+      // the fixed fields as they were
+      expect(sectionProps('background', sectionValues('background', props, params))).toMatchObject({
+        renderer: { backgroundColor: props.renderer.backgroundColor },
+        postprocessing: { background: props.postprocessing.background, sky: on },
+      });
+    } finally {
+      effects.remove(Glow);
+      effects.remove(Sky);
+    }
+    expect(sectionParams('background', effects)).toBe(CanvasSections.background.params);
+  });
+
   it("refuses to change an effect not built in that the device can't draw, the reason given", async () => {
     const { v, props } = await withCanvas();
     const effects = v.plugin.canvas3dEffects;

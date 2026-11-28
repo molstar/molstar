@@ -163,6 +163,67 @@ describe('the Canvas card', () => {
     await until(() => !shown());
   });
 
+  it("shows an underlay in the Background section, and where it fails its code's errors by line", async () => {
+    const { v, props } = await withCanvas();
+    // the stand-in canvas with a graphics context to ask the effects' statuses on
+    const canvas = v.plugin.canvas3d as unknown as { props: Canvas3DProps };
+    Object.defineProperty(v.plugin, 'canvas3d', {
+      value: {
+        get props() {
+          return canvas.props;
+        },
+        setProps: () => {},
+        dispose() {},
+        graphics: { capabilities: { backend: 'webgl' }, isProgramSupported: () => true },
+      },
+      configurable: true,
+    });
+    const Sky: ScreenEffect = {
+      ...Glow,
+      id: 'sky',
+      param: PD.MappedStatic(
+        'off',
+        { on: PD.Group({ code: PD.Text('', { multiline: true }) }), off: PD.Group({}) },
+        { label: 'Shader sky' },
+      ),
+      stage: 'optics',
+      underlay: true,
+      status: (_graphics, p) =>
+        p.name === 'on'
+          ? {
+              state: 'error',
+              message: 'The WGSL code does not compile.',
+              errors: [{ message: "unresolved value 'missing'", line: 2, column: 5 }],
+            }
+          : undefined,
+    };
+    const effects = v.plugin.canvas3dEffects;
+    effects.add(Sky);
+    try {
+      await until(() => !!v.sources.canvas.value?.underlays.sky);
+      const ui = canvasSettingsUI({ api: v.api.as({ kind: 'person' }), sources: v.sources, managers: v.managers });
+      const section = ui.sections!.find((s) => s.id === 'canvas-settings.section.background')!;
+      const host = document.createElement('div');
+      document.body.append(host);
+      section.render.mount(host, { shell: new ShellModel() } as never, undefined as never);
+      expect(host.textContent).toContain('Shader sky');
+      expect(host.querySelector('[role="status"]')).toBeNull();
+      // turned on: its status after the next frame (here the settings' change)
+      (props.postprocessing as Record<string, unknown>).sky = { name: 'on', params: { code: 'x' } };
+      v.plugin.events.canvas3d.settingsUpdated.next(void 0);
+      await until(() => host.querySelector('[role="status"]') !== null);
+      const status = host.querySelector('[role="status"]')!;
+      expect(status.textContent).toContain('Shader sky: The WGSL code does not compile.');
+      expect(status.textContent).toContain("Line 2:5: unresolved value 'missing'");
+      // off: nothing said
+      (props.postprocessing as Record<string, unknown>).sky = { name: 'off', params: {} };
+      v.plugin.events.canvas3d.settingsUpdated.next(void 0);
+      await until(() => host.querySelector('[role="status"]') === null);
+    } finally {
+      effects.remove(Sky);
+    }
+  });
+
   it("hides the passes the context does not compose, shows what the device can't draw disabled", async () => {
     const { v } = await withCanvas();
     const ui = canvasSettingsUI({ api: v.api.as({ kind: 'person' }), sources: v.sources, managers: v.managers });

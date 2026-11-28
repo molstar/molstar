@@ -22,7 +22,7 @@ import { checkValues } from '../../api/run.js';
 import { changeWords } from '../../api/change-words.js';
 import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
 import type { ColorSpace } from '@molstar/graphics/gl/renderer';
-import { graphicsBackendIds, outsideEffectParams } from '../../sources/viewer-sources.js';
+import { graphicsBackendIds, outsideEffectParams, underlayEffectParams } from '../../sources/viewer-sources.js';
 
 // The `canvas-settings` feature's operations (api.md §2, the `canvas` row; viewer-spec.md §3.1): added to the
 // core's `canvas` area, as only built-in features may. The card's sections edit through `canvas.settings` (one section's
@@ -78,10 +78,15 @@ const PassFields: Partial<Record<CanvasSection, Readonly<Record<string, string>>
   advanced: { illumination: 'illumination', multiSample: 'multiSample', volumeResolutionScale: 'volume' },
 };
 
+/** Whether `field` is one of the Background section's underlays (an extension's, not of its fixed fields) */
+function isUnderlayField(section: CanvasSection, field: string) {
+  return section === 'background' && !(field in CanvasSections.background.params);
+}
+
 /** The features of a section's fields the device may not draw (`CanvasState.unsupported`), by field */
 function featureOf(section: CanvasSection, field: string): string | undefined {
-  // the Effects section's fields are effects, by their ids
-  if (section === 'effects' || EffectFields[section]?.includes(field)) return field;
+  // the Effects section's fields are effects, by their ids, as the Background section's underlays
+  if (section === 'effects' || isUnderlayField(section, field) || EffectFields[section]?.includes(field)) return field;
   const pass = PassFields[section]?.[field];
   return pass === 'volume' ? undefined : pass;
 }
@@ -137,12 +142,28 @@ export function canvasSectionParams(
   return out;
 }
 
+const backgroundParamsCache = new WeakMap<PD.Params, PD.Params>();
+
+/**
+ * The Background section's params: its fixed ones, then the listed underlays' (`underlays`: `underlayEffectParams`, a
+ * background drawn by a shader); the same object for the same underlays
+ */
+export function backgroundSectionParams(underlays: PD.Params): PD.Params {
+  const fixed = CanvasSections.background.params as PD.Params;
+  if (Object.keys(underlays).length === 0) return fixed;
+  let params = backgroundParamsCache.get(underlays);
+  if (!params) backgroundParamsCache.set(underlays, (params = { ...fixed, ...underlays }));
+  return params;
+}
+
 /**
  * A section's params: the fixed ones, the Effects section's those of the effects listed not built in (`effects`: the
- * canvas's list, `PluginContext.canvas3dEffects`)
+ * canvas's list, `PluginContext.canvas3dEffects`), the Background section's with the listed underlays
  */
 export function sectionParams(section: CanvasSection, effects: EffectList): PD.Params {
-  return section === 'effects' ? outsideEffectParams(effects) : (CanvasSections[section].params as PD.Params);
+  if (section === 'effects') return outsideEffectParams(effects);
+  if (section === 'background') return backgroundSectionParams(underlayEffectParams(effects));
+  return CanvasSections[section].params as PD.Params;
 }
 
 /**
@@ -196,7 +217,9 @@ function checkDrawn(
   const fields =
     section === 'effects'
       ? Object.keys(params)
-      : [...(EffectFields[section] ?? []), ...Object.keys(PassFields[section] ?? {})];
+      : section === 'background'
+        ? Object.keys(params).filter((id) => isUnderlayField(section, id))
+        : [...(EffectFields[section] ?? []), ...Object.keys(PassFields[section] ?? {})];
   for (const id of fields) {
     if (!(id in given) || PD.isParamEqual(params[id], current[id], given[id])) continue;
     const reason = unavailable(section, id, ctx, params[id].label?.toLowerCase());
@@ -232,12 +255,19 @@ export function sectionValues(
   displayRange: DisplayRangeSetting = 'standard',
 ): Record<string, unknown> {
   switch (section) {
-    case 'background':
-      return {
+    case 'background': {
+      const values: Record<string, unknown> = {
         color: p.renderer.backgroundColor,
         transparent: p.transparentBackground,
         style: p.postprocessing.background,
       };
+      // the listed underlays' values, their defaults where not set (off until set)
+      const pp = p.postprocessing as Record<string, unknown>;
+      for (const [id, param] of Object.entries(params ?? {})) {
+        if (isUnderlayField(section, id)) values[id] = pp[id] ?? param.defaultValue;
+      }
+      return values;
+    }
     case 'lighting':
       return {
         light: getLightMode(p, displayRange),
@@ -278,12 +308,15 @@ export function sectionValues(
 /** The canvas props a section's values set. */
 export function sectionProps(section: CanvasSection, v: Record<string, any>): PartialCanvas3DProps {
   switch (section) {
-    case 'background':
+    case 'background': {
+      // the underlays' values (an extension's: their keys in the post-processing props)
+      const { color, transparent, style, ...underlays } = v;
       return {
-        renderer: { backgroundColor: v.color },
-        transparentBackground: v.transparent,
-        postprocessing: { background: v.style },
+        renderer: { backgroundColor: color },
+        transparentBackground: transparent,
+        postprocessing: { background: style, ...underlays } as PartialCanvas3DProps['postprocessing'],
       };
+    }
     case 'lighting': {
       // the light mode's canvas props (a preset: set again as they are where it is unchanged; none for custom); its
       // display range the context's (`sectionContextProps`)

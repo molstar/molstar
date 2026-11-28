@@ -27,6 +27,7 @@ Numbered rows (code cites `§1, row 2`); files under `src/sources/` unless a pat
 | 15  | trajectory frames                                          | `trajectory.ts` → the scene's `SceneTrajectory`, the canvas chip  |
 | 16  | `managers.animation`, procedural animation                 | `features/animation/source.ts` → `AnimationModel`                 |
 | 17  | `canvas3d.props`, `canvas3dEffects`                        | `viewer-sources.ts`, `settings.ts` → Canvas card, Settings        |
+| 17a | effects' statuses (`ScreenEffect.status`), after frames    | `viewer-sources.ts` `effectStatus` → Canvas card's Background     |
 | 18  | `canvas3d.xr`                                              | `xr.ts` → toolbar XR item                                         |
 | 19  | `managers.camera`                                          | `framing.ts`, `features/export-image/source.ts`                   |
 | 20  | `helpers.viewportScreenshot`                               | `features/export-image/operations.ts` → `ImageExportModel`        |

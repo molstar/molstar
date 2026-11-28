@@ -47,7 +47,11 @@ import of the plugin.
   not list and an optional pass the context does not compose (`PluginContext.canvas3dPasses`: illumination,
   multi-sampling, volumes' resolution) have no field; what the device can't draw (`CanvasState.unsupported`) is shown
   disabled with the reason, its change refused (`unavailable`). The effects not built in (an extension's) are its
-  Effects section, where there are any; the effects' order is in the Settings tab, not the card.
+  Effects section, where there are any; but the underlays (`ScreenEffect.underlay`: a background drawn by a shader),
+  which are the Background section's, after its fixed fields: under them, an underlay that waits or fails says so
+  (`ScreenEffect.status`, the `effectStatus` source: compiling, its code's errors by line), and the chrome over the
+  canvas follows an underlay's luminance where it tells it (`ScreenEffect.luminance`, `CanvasState.underlayLuminance`).
+  The effects' order is in the Settings tab, not the card.
 - Extension settings are the extension's own group (`ViewerExtension.settings`, reserved), not here.
 
 ### 2.3 `sequence`: the one sequence viewer

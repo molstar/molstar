@@ -22,6 +22,7 @@ import { RandomCoilIndexColorThemeProvider } from '@molstar/rcsb-extension/valid
 import { SbNcbrPartialChargesColorThemeProvider } from '@molstar/sb-ncbr-extension/partial-charges/color';
 import { SbNcbrPartialCharges } from '@molstar/sb-ncbr-extension/partial-charges/behavior';
 import { ScreenEffects } from '@molstar/screen-effects-extension';
+import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
 import { wwPDBChemicalComponentDictionary } from '@molstar/wwpdb-extension/ccd/behavior';
 
 // Mol*'s data-only extensions in the Prism viewer (parity.md §6, README decision 27): what each registered
@@ -142,5 +143,12 @@ export const DataOnlyExtensions: readonly ViewerExtension[] = [
     // a vignette, colour vision simulation), each off until turned on (the Canvas card's Effects section, `canvas`
     // operations).
     plugin: { registry: [ScreenEffects], behaviors: [] },
+  },
+  {
+    id: 'shader-backgrounds',
+    title: 'Shader backgrounds',
+    // A background drawn by a shader (`ShaderBackground`: a preset's, custom code or a file's), off until turned on (the
+    // Canvas card's Background section, `canvas` operations).
+    plugin: { registry: [ShaderBackground], behaviors: [] },
   },
 ];

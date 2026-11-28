@@ -1,0 +1,28 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+/* Where a section's effects are (`ScreenEffect.status`): under the section's form, quiet; an error's lines listed. */
+.status {
+  display: grid;
+  gap: var(--msp-space-1);
+  margin: var(--msp-space-1) 0 0;
+  color: var(--msp-color-text-muted);
+  font-size: var(--msp-font-size-xs);
+  line-height: 1.45;
+}
+
+.error {
+  color: var(--msp-color-danger);
+}
+
+.errors {
+  display: grid;
+  gap: var(--msp-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--msp-font-mono);
+}

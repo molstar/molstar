@@ -212,10 +212,13 @@ export async function mountShell(core: ViewerCore, target: HTMLElement): Promise
           .join(' ');
       });
 
-    // The ink follows the plugin's canvas props (the background); white until the canvas exists.
+    // The ink follows the plugin's canvas props (the background, an underlay's luminance where it tells it); white until
+    // the canvas exists.
     const inkProps = observableState<CanvasBackgroundProps>({ renderer: { backgroundColor: 0xffffff } });
     const inkSub = sources.canvas.subscribe((c) => {
-      if (c) inkProps.set(c.props as unknown as CanvasBackgroundProps);
+      if (!c) return;
+      const props = c.props as unknown as CanvasBackgroundProps;
+      inkProps.set(c.underlayLuminance === undefined ? props : { ...props, underlayLuminance: c.underlayLuminance });
     });
     const ink = canvasInk(inkProps.asReadonly);
 

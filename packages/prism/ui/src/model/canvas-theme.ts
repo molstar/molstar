@@ -53,16 +53,22 @@ export interface CanvasBackgroundProps {
         | { name: 'skybox'; params?: unknown };
     };
   };
+  /**
+   * The luminance of what an underlay effect draws beneath the scene (a background drawn by a shader), where its
+   * effect tells it: the background seen where no background variant covers it
+   */
+  underlayLuminance?: number;
 }
 
 /**
- * The background's luminance as the chrome sees it: the background color, with a gradient's two colors averaged
- * over it by the gradient's opacity. Images and skyboxes count as the background color for now (sampling the
- * rendered frame would be more exact). `undefined` for a transparent canvas: the host page decides.
+ * The background's luminance as the chrome sees it: the background color (an underlay's luminance where one tells it),
+ * with a gradient's two colors averaged over it by the gradient's opacity. Images and skyboxes count as the background
+ * color for now (sampling the rendered frame would be more exact). `undefined` for a transparent canvas: the host page
+ * decides.
  */
 export function backgroundLuminance(props: CanvasBackgroundProps): number | undefined {
   if (props.transparentBackground) return undefined;
-  const base = luminance(props.renderer.backgroundColor);
+  const base = props.underlayLuminance ?? luminance(props.renderer.backgroundColor);
   const variant = props.postprocessing?.background?.variant;
   if (!variant || variant.name === 'off' || variant.name === 'image' || variant.name === 'skybox') return base;
   const [a, b] =

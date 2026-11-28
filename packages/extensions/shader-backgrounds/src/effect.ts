@@ -11,6 +11,7 @@ import type { ICamera } from '@molstar/graphics/canvas3d/camera';
 import type { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import {
   type EffectIO,
+  type EffectStatus,
   type EffectView,
   type ScreenEffect,
   updateBounds,
@@ -104,6 +105,34 @@ export type ShaderBackgroundState =
 
 const Off: ShaderBackgroundState = { state: 'off' };
 const States = new WeakMap<GraphicsContext, ShaderBackgroundState>();
+
+const Languages: Readonly<Record<BackgroundLanguage, string>> = { glsl: 'GLSL', wgsl: 'WGSL' };
+const Backends: Readonly<Record<BackgroundLanguage, string>> = { glsl: 'WebGL', wgsl: 'WebGPU' };
+
+/** The state said for the settings (`ScreenEffect.status`): undefined where it draws or is off */
+export function statusOf(state: ShaderBackgroundState): EffectStatus | undefined {
+  switch (state.state) {
+    case 'off':
+    case 'ready':
+      return undefined;
+    case 'loading':
+      return { state: 'pending', message: 'Loading the code.' };
+    case 'compiling':
+      return { state: 'pending', message: 'Compiling the shader.' };
+    case 'unsupported':
+      return {
+        state: 'error',
+        message: `No ${Languages[state.language]} code: this canvas draws with ${Backends[state.language]}.`,
+      };
+    case 'error': {
+      const compiled = state.language !== undefined;
+      const message = compiled
+        ? `The ${Languages[state.language!]} code does not compile.`
+        : `${state.errors[0]?.message ?? 'The code cannot be used'}.`.replace(/\.\.$/, '.');
+      return compiled ? { state: 'error', message, errors: state.errors } : { state: 'error', message };
+    }
+  }
+}
 
 /** Where the shader background of the canvas of `graphics` is (its last frame's): for the settings */
 export function getShaderBackgroundState(graphics: GraphicsContext): ShaderBackgroundState {
@@ -295,6 +324,13 @@ export function createShaderBackgroundEffect(
       if (resolved.state !== 'ready') return false;
       const { glsl, wgsl } = resolved.sources;
       return (glsl !== undefined && getReads(glsl).pointer) || (wgsl !== undefined && getReads(wgsl).pointer);
+    },
+    status: (graphics, props) => (props.name === 'on' ? statusOf(getShaderBackgroundState(graphics)) : undefined),
+    // a preset's, where it tells it; custom code or a file's unknown
+    luminance: (props) => {
+      if (props.name !== 'on' || props.params.source.name !== 'preset') return undefined;
+      const { id } = props.params.source.params;
+      return presets.find((p) => p.id === id)?.luminance;
     },
     create(ctx) {
       const { graphics } = ctx;

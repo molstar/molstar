@@ -51,6 +51,23 @@ describe('canvas theme', () => {
     expect(canvasThemeOf({ ...solid(0xffffff), transparentBackground: true }, 'dark')).toBe('dark');
   });
 
+  it("uses an underlay's luminance in place of the background color, under a gradient too", () => {
+    // a dark shader background on a white canvas color: dark; a light one on black: light
+    expect(canvasThemeOf({ ...solid(0xffffff), underlayLuminance: 0.05 })).toBe('dark');
+    expect(canvasThemeOf({ ...solid(0x000000), underlayLuminance: 0.6 })).toBe('light');
+    const faint = (underlayLuminance: number): CanvasBackgroundProps => ({
+      renderer: { backgroundColor: 0xffffff },
+      underlayLuminance,
+      postprocessing: {
+        background: {
+          variant: { name: 'radialGradient', params: { centerColor: 0xffffff, edgeColor: 0xffffff, opacity: 0.1 } },
+        },
+      },
+    });
+    expect(canvasThemeOf(faint(0.01))).toBe('dark');
+    expect(canvasThemeOf({ ...solid(0x000000), underlayLuminance: 0.6, transparentBackground: true })).toBe('light');
+  });
+
   it('follows the props, emitting only changes', () => {
     const props = new Subject<CanvasBackgroundProps>();
     const seen: string[] = [];

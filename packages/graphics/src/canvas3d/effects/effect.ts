@@ -88,6 +88,15 @@ export function readsProduct(
   return false;
 }
 
+/** Where an effect is on a context, for the settings (`ScreenEffect.status`) */
+export interface EffectStatus {
+  readonly state: 'pending' | 'error';
+  /** what it waits for or why it fails, a sentence */
+  readonly message: string;
+  /** the errors of the user's code (a shader's), `line` and `column` 1-based in it where known */
+  readonly errors?: readonly { readonly message: string; readonly line?: number; readonly column?: number }[];
+}
+
 /**
  * A full-screen effect of the output chain (`EffectChain`): a descriptor, its instances made per chain (`create`).
  * `id` is its key in `Canvas3DProps.postprocessing`, `param` the definition of its value there (`V`)
@@ -135,6 +144,17 @@ export interface ScreenEffect<V = any> {
    * while it draws (its output-phase effects only where all effects reading it are output-phase, `readsPointer`)
    */
   readsPointer?(props: V): boolean;
+  /**
+   * where it is on `graphics` with `props`, for the settings: what keeps it from drawing for now (`pending`: a load, a
+   * compile) or why it can't (`error`, with the lines of the user's code where it has one); undefined where it draws,
+   * is off or has nothing to tell. Asked after a frame: it may change without the props (a compile settles)
+   */
+  status?(graphics: GraphicsContext, props: V): EffectStatus | undefined;
+  /**
+   * the luminance (0–1) of what it draws with `props`, where known: an underlay's, for what follows the background's
+   * look (a UI's chrome over the canvas)
+   */
+  luminance?(props: V): number | undefined;
   /** its programs: unsupported where the backend lacks one */
   readonly programs: readonly ShaderCode[];
   /** the programs it draws `props` with, where not all of `programs` (FXAA's or SMAA's) */

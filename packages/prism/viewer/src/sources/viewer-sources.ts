@@ -17,13 +17,14 @@ import {
   getPostprocessingParams,
 } from '@molstar/graphics/canvas3d/canvas3d';
 import { describeDisplayRange, getLightMode, type LightMode } from '@molstar/graphics/canvas3d/light-mode';
-import type { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import type { EffectStatus } from '@molstar/graphics/canvas3d/effects/effect';
+import { type EffectList, isScreenEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { PostprocessingParams } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import { PassKinds } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { ReadonlyState } from '@molstar/prism-ui/core';
-import { merge } from 'rxjs';
+import { EMPTY, merge, switchMap } from 'rxjs';
 import { createInteractionSources, type InteractionSources } from './interaction.js';
 import { createMarksSource, type MarksSource, type MarksView, marksView } from './marks.js';
 import { structureNames } from './naming.js';
@@ -56,6 +57,16 @@ export interface CanvasState {
    * Canvas card's Effects section; the same object while the effects listed are the same.
    */
   readonly outsideEffects: PD.Params;
+  /**
+   * The settings of the listed underlays (`ScreenEffect.underlay`: an extension's background drawn by a shader), by id
+   * (`underlayEffectParams`): the Canvas card's Background section, not its Effects section
+   */
+  readonly underlays: PD.Params;
+  /**
+   * The luminance of an underlay drawing (`ScreenEffect.luminance`: a shader background's preset tells it), where known:
+   * what the chrome over the canvas follows in place of the background color (`CanvasBackgroundProps`)
+   */
+  readonly underlayLuminance: number | undefined;
   /**
    * The optional passes the context draws with, by kind (`PluginContext.canvas3dPasses`: `illumination`,
    * `multiSample`, `volume`, ...): the settings of the others are not shown
@@ -126,6 +137,11 @@ export interface ViewerSources {
   readonly layers: ReadonlyState<readonly StyleLayerInfo[]>;
   /** A view's marks and hover on the scene (marks.md): in the 3D view and the sequence, never a history step. */
   readonly marks: MarksView;
+  /**
+   * Where the listed effects that tell it are, by id (`ScreenEffect.status`: a shader background compiling, its code's
+   * errors): only those pending or failing; followed only while subscribed, re-read after the canvas's frames
+   */
+  readonly effectStatus: ReadonlyState<Readonly<Record<string, EffectStatus>>>;
 }
 
 /** The sources as the API's areas have them: the marks with their writers (`highlight`). */
@@ -176,7 +192,10 @@ export function createViewerSources(plugin: PluginContext): ViewerSourcesHost {
         // By value: `canvas3d.props` is a new object at each read, and `settingsUpdated` fires for a camera focus too;
         // the outside effects' values too (not of `Canvas3DParams`)
         PD.areEqual(Canvas3DParams, a.props, b.props) &&
-        sameOutsideEffects(b.outsideEffects, a.props, b.props)),
+        sameOutsideEffects(b.outsideEffects, a.props, b.props) &&
+        a.underlays === b.underlays &&
+        a.underlayLuminance === b.underlayLuminance &&
+        sameOutsideEffects(b.underlays, a.props, b.props)),
   );
   const structures = fromChanged(
     scope,
@@ -209,6 +228,16 @@ export function createViewerSources(plugin: PluginContext): ViewerSourcesHost {
   const interaction = createInteractionSources(scope, plugin);
   const settings = createSettingsSources(plugin);
   const memo = {};
+  // the canvas's frames (a compile settles, then the frame after draws), its settings, a new canvas
+  const effectStatus = watchedState(
+    () => effectStatuses(plugin),
+    () => [
+      plugin.events.canvas3d.settingsUpdated,
+      plugin.events.canvas3d.backendChanged,
+      plugin.behaviors.canvas3d.initialized.pipe(switchMap(() => plugin.canvas3d?.frameDrawn ?? EMPTY)),
+    ],
+    { compare: sameStatuses },
+  );
   const layers = watchedState(
     () => readStyleLayers(plugin, memo),
     () => [plugin.state.data.events.changed, plugin.managers.structure.hierarchy.behaviors.selection],
@@ -217,6 +246,7 @@ export function createViewerSources(plugin: PluginContext): ViewerSourcesHost {
   return {
     sources: {
       canvas,
+      effectStatus,
       structures,
       empty,
       busy,
@@ -252,17 +282,83 @@ export function isOutsideEffect(id: string) {
   return !BuiltInPostprocessing.has(id);
 }
 
-const outsideEffectParamsCache = new WeakMap<EffectList, { version: number; params: PD.Params }>();
-/** The settings of the listed effects not built in, by id; the same object while the list is unchanged */
-export function outsideEffectParams(effects: EffectList): PD.Params {
+/** Whether the listed effect `id` is an underlay (`ScreenEffect.underlay`) */
+function isUnderlay(effects: EffectList, id: string) {
+  const effect = effects.get(id);
+  return !!effect && isScreenEffect(effect) && !!effect.underlay;
+}
+
+const outsideEffectParamsCache = new WeakMap<
+  EffectList,
+  { version: number; params: PD.Params; underlays: PD.Params }
+>();
+function outsideEffectGroups(effects: EffectList) {
   const cached = outsideEffectParamsCache.get(effects);
-  if (cached?.version === effects.version) return cached.params;
+  if (cached?.version === effects.version) return cached;
   const params: PD.Params = {};
+  const underlays: PD.Params = {};
   for (const [id, param] of Object.entries(getPostprocessingParams(effects))) {
-    if (isOutsideEffect(id)) params[id] = param;
+    if (!isOutsideEffect(id)) continue;
+    if (isUnderlay(effects, id)) underlays[id] = param;
+    else params[id] = param;
   }
-  outsideEffectParamsCache.set(effects, { version: effects.version, params });
-  return params;
+  const entry = { version: effects.version, params, underlays };
+  outsideEffectParamsCache.set(effects, entry);
+  return entry;
+}
+
+/**
+ * The settings of the listed effects not built in, by id, but the underlays (`underlayEffectParams`); the same object
+ * while the list is unchanged
+ */
+export function outsideEffectParams(effects: EffectList): PD.Params {
+  return outsideEffectGroups(effects).params;
+}
+
+/** The settings of the listed underlays, by id (the Background section's); the same object while the list is unchanged */
+export function underlayEffectParams(effects: EffectList): PD.Params {
+  return outsideEffectGroups(effects).underlays;
+}
+
+/**
+ * The luminance of the first underlay that tells it with `props` (`ScreenEffect.luminance`: undefined where it is off)
+ */
+function underlayLuminanceOf(effects: EffectList, props: Canvas3DProps): number | undefined {
+  const pp = props.postprocessing as Record<string, unknown>;
+  for (const id of Object.keys(underlayEffectParams(effects))) {
+    const effect = effects.get(id);
+    const value = pp[id];
+    if (!effect || !isScreenEffect(effect) || value === undefined) continue;
+    const l = effect.luminance?.(value);
+    if (l !== undefined) return l;
+  }
+  return undefined;
+}
+
+const NoStatus: Readonly<Record<string, EffectStatus>> = {};
+
+/**
+ * The statuses of the listed effects that tell one with the canvas's props (`ScreenEffect.status`), by id: those
+ * pending or failing
+ */
+function effectStatuses(plugin: PluginContext): Readonly<Record<string, EffectStatus>> {
+  const graphics = plugin.canvas3d?.graphics;
+  const pp = plugin.canvas3d?.props.postprocessing as Record<string, unknown> | undefined;
+  if (!graphics || !pp) return NoStatus;
+  let out: Record<string, EffectStatus> | undefined;
+  for (const effect of plugin.canvas3dEffects.screen) {
+    const value = pp[effect.id];
+    if (!effect.status || value === undefined) continue;
+    const status = effect.status(graphics, value);
+    if (status) (out ??= {})[effect.id] = status;
+  }
+  return out ?? NoStatus;
+}
+
+function sameStatuses(a: Readonly<Record<string, EffectStatus>>, b: Readonly<Record<string, EffectStatus>>) {
+  if (a === b) return true;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 }
 
 function sameReasons(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) {
@@ -294,6 +390,8 @@ function canvasState(plugin: PluginContext): CanvasState | undefined {
     backends: graphicsBackendIds(plugin),
     effects: plugin.canvas3dEffects.ids,
     outsideEffects: outsideEffectParams(plugin.canvas3dEffects),
+    underlays: underlayEffectParams(plugin.canvas3dEffects),
+    underlayLuminance: underlayLuminanceOf(plugin.canvas3dEffects, props),
     passes: PassKinds.filter((k) => plugin.canvas3dPasses.has(k)),
     unsupported: plugin.canvas3d?.graphics
       ? getUnsupportedReasons(plugin.canvas3d.graphics, plugin.canvas3dEffects.all, plugin.canvas3dPasses)

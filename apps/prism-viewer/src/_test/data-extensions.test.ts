@@ -13,6 +13,7 @@ import { createPrismViewerHeadless } from '@molstar/prism-viewer/headless';
 import type { PrismViewer } from '@molstar/prism-viewer/viewer';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ScreenEffects } from '@molstar/screen-effects-extension';
+import { ShaderBackgroundId } from '@molstar/shader-backgrounds-extension';
 import { DataOnlyExtensions } from '../data-extensions.js';
 
 // Mol*'s data-only extensions (parity.md §6) on a headless viewer: they register what the v5 behaviors did, and what a
@@ -51,7 +52,13 @@ describe('the data-only extensions in the Prism viewer', () => {
       'g3d',
       'backgrounds',
       'screen-effects',
+      'shader-backgrounds',
     ]);
+  });
+
+  it('lists the shader background for the canvas, off', async () => {
+    const v = await viewer();
+    expect(v.plugin.canvas3dEffects.get(ShaderBackgroundId)?.param.defaultValue.name).toBe('off');
   });
 
   it('lists every screen effect for the canvas (the Canvas card shows them in its Effects section), off', async () => {

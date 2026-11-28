@@ -16,10 +16,14 @@ import { ParamsFormModel } from '@molstar/prism-ui/forms/params-form';
 import type { IconName } from '@molstar/prism-ui/core';
 import type { ViewerExtensionUI, ViewerUIContext } from '../../spec.js';
 import type { CanvasState } from '../../sources/viewer-sources.js';
+import type { EffectStatus } from '@molstar/graphics/canvas3d/effects/effect';
+import { For } from '@molstar/prism-ui/dom/control-flow';
+import { classes } from './_generated/status.module.css.js';
 import { debounce } from '../../ui/debounce.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   BackendLabels,
+  backgroundSectionParams,
   type CanvasSection,
   canvasSectionDisabled,
   canvasSectionParams,
@@ -55,20 +59,68 @@ function viewOf(section: CanvasSection, canvas: CanvasState | undefined): Sectio
   const params =
     section === 'effects'
       ? (canvas?.outsideEffects ?? {})
-      : canvasSectionParams(section, canvas?.effects, canvas?.passes, canvas?.hdr);
+      : section === 'background'
+        ? backgroundSectionParams(canvas?.underlays ?? {})
+        : canvasSectionParams(section, canvas?.effects, canvas?.passes, canvas?.hdr);
   const disabled: Record<string, string> = {};
-  if (section === 'effects') {
-    for (const id of Object.keys(params)) {
-      const reason = canvas?.unsupported[id];
-      if (reason) disabled[id] = `${reason[0].toUpperCase()}${reason.slice(1)}.`;
-    }
-  } else Object.assign(disabled, canvasSectionDisabled(section, canvas?.unsupported));
+  // the effects not built in (the Effects section's, the Background section's underlays): what the device can't draw
+  const outside = section === 'effects' ? params : section === 'background' ? (canvas?.underlays ?? {}) : {};
+  for (const id of Object.keys(outside)) {
+    const reason = canvas?.unsupported[id];
+    if (reason) disabled[id] = `${reason[0].toUpperCase()}${reason.slice(1)}.`;
+  }
+  if (section !== 'effects') Object.assign(disabled, canvasSectionDisabled(section, canvas?.unsupported));
   const key = JSON.stringify(disabled);
   let views = sectionViews.get(params);
   if (!views) sectionViews.set(params, (views = new Map()));
   let view = views.get(key);
   if (!view) views.set(key, (view = { params, disabled }));
   return view;
+}
+
+/** An underlay's status as the Background section says it: its label, what it waits for or why it fails, its errors */
+interface UnderlayStatusLine {
+  readonly label: string;
+  readonly status: EffectStatus;
+}
+
+const sameLines = (a: readonly UnderlayStatusLine[], b: readonly UnderlayStatusLine[]) =>
+  a.length === b.length && a.every((l, i) => l.label === b[i].label && l.status === b[i].status);
+
+/**
+ * The Background section's underlays that wait or fail (`ApiSources.effectStatus`: a shader background compiling, its
+ * code's errors by line), under its form; nothing where they draw
+ */
+function UnderlayStatus(props: { ctx: ViewerUIContext }) {
+  const { ctx } = props;
+  const lines = derive(
+    [ctx.sources.effectStatus, ctx.sources.canvas],
+    (status, canvas): readonly UnderlayStatusLine[] => {
+      const underlays = canvas?.underlays ?? {};
+      const out: UnderlayStatusLine[] = [];
+      for (const [id, param] of Object.entries(underlays)) {
+        if (status[id]) out.push({ label: param.label ?? id, status: status[id] });
+      }
+      return out;
+    },
+    sameLines,
+  );
+  return (
+    <For each={lines} by={(l) => l.status}>
+      {({ label, status }) => (
+        <div class={status.state === 'error' ? `${classes.status} ${classes.error}` : classes.status} role="status">
+          <span>{`${label}: ${status.message}`}</span>
+          {status.errors?.length ? (
+            <ul class={classes.errors}>
+              {status.errors.map((e) => (
+                <li>{`${e.line !== undefined ? `Line ${e.line}${e.column !== undefined ? `:${e.column}` : ''}: ` : ''}${e.message}`}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      )}
+    </For>
+  );
 }
 
 /**
@@ -192,6 +244,15 @@ export function canvasSettingsUI(ctx: ViewerUIContext): ViewerExtensionUI {
             return component;
           };
           const component = derive(view, componentOf);
+          // the Background section's underlays: where they wait or fail, under the form
+          if (s.id === 'background') {
+            return (
+              <>
+                <Dynamic component={component} />
+                <UnderlayStatus ctx={ctx} />
+              </>
+            );
+          }
           return <Dynamic component={component} />;
         }),
       })),

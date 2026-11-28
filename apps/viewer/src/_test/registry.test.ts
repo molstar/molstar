@@ -14,6 +14,7 @@ import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
 import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { ChromaticAberrationEffect, MotionBlurEffect, ScreenEffects } from '@molstar/screen-effects-extension';
+import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { getCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { createViewerRegistry } from '@molstar/viewer/registry';
@@ -32,9 +33,9 @@ async function createPlugin(customFormats?: [string, DataFormatProvider.Unnamed]
 }
 
 describe('createViewerRegistry', () => {
-  it('lists DefaultRegistry, ParticlesRegistry and the screen effects followed by the custom formats entry', async () => {
+  it('lists DefaultRegistry, ParticlesRegistry, the screen effects and the shader background, then the custom formats', async () => {
     const { registry, plugin } = await createPlugin([['extra', customProvider('Custom extra')]]);
-    expect(registry.slice(0, -1)).toEqual([...DefaultRegistry, ...ParticlesRegistry, ScreenEffects]);
+    expect(registry.slice(0, -1)).toEqual([...DefaultRegistry, ...ParticlesRegistry, ScreenEffects, ShaderBackground]);
     // particles, as the Viewer read them in 5.12
     expect(plugin.dataFormats.has('relion_star_particles')).toBe(true);
     expect(plugin.representation.particles.registry.list.length).toBeGreaterThan(0);

@@ -2,7 +2,7 @@
 
 ## Status
 
-Steps 1–4 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its package). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
+Steps 1–5 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its package; its settings in both viewers). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
 live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings, sessions and
 MVS. Built as an extension (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to
 it in graphics. Decisions taken.
@@ -161,10 +161,18 @@ it be an extension on what exists? And what does a live background cost a frame,
    temporal multi-sampling and once illumination converged, the background moving and the block as it was; whole
    frames without multi-sampling; half resolution about the full one, not equal; unit: `readsPointer`'s frame kind, the
    wrapper without the scene. Deterministic: the effect's timer faked (`setTimeout` only), the canvas's clock by hand.
-5. **Settings.** The effect in Prism's canvas settings, shown in the background section (by class `background`) with
-   the source's choice (the registered presets with their params, custom code in a code field with "edit a copy" of a
-   preset, a URL), the compile or load status; the classic UI the same; `canvas-theme.ts`'s luminance for an
-   underlay effect (the base colour or a declared hint); a changelog entry file in `.v6/changelogs/`.
+5. **Settings** (done). Both apps list `ShaderBackground` (the Viewer's registry, the Prism viewer's data extensions).
+   Graphics: `ScreenEffect.status(graphics, props)` (pending or error, the user's code's errors by line) and
+   `ScreenEffect.luminance(props)`, generic, so a UI reads them without importing the extension. Prism: the underlays
+   are the Canvas card's Background section's, after its fixed fields (`underlayEffectParams`, `CanvasState.underlays`;
+   not the Effects section), edited through `canvas.settings`; under the section an underlay that waits or fails says
+   so (the `effectStatus` source, a `watchedState` re-read after frames; `UnderlayStatus`); the chrome follows an
+   underlay's luminance (`CanvasState.underlayLuminance`, `CanvasBackgroundProps.underlayLuminance`). The code is a
+   multiline text field (Prism's textarea). The classic Viewer shows the effect in its full settings with the other
+   effects, without the status line. Changelog: `.v6/changelogs/shader-backgrounds.md`. Tests: Prism unit (the
+   Background section's params, values and props; the status line with an error's line; the theme), the extension's
+   `statusOf` and luminance, both apps' registries. Left: "edit a copy" of a preset (the custom code starts as the first
+   preset's), params per preset, a code editor with highlighting.
 6. **Presets.** A few written for Mol\* (a starfield turning with `ray`, slow noise clouds, an aurora, a glow
    following the pointer), each in both languages with its own params and luminance hint, registered by the
    package's entry; a visual case each.
