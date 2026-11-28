@@ -219,8 +219,8 @@ function story(options: Options, notes: readonly string[]): StoryObj {
           if (options.step !== 'row') await r.plugin.extensions.load('assembly-symmetry');
           await r.plugin.api.data.loadData({ data: hemoglobinCif(), format: 'mmcif' }, { origin: 'host' });
           await r.plugin.settle();
-          // the band hidden: a band of four chains, in Select mode (the layout check's toolbar popup), squeezes Scene's
-          // panel past its toolbar: a shell finding of its own, not this row's
+          // the band hidden: with it and this extension composed, Select mode (the layout check's toolbar popup)
+          // squeezes Scene's panel past its toolbar; open, in the extension's TODO
           await viewer.run('sequence.show', { structure: null });
           await viewer.run('view.open', { view: 'scene' });
           await walk(r.plugin, host, options.step);
