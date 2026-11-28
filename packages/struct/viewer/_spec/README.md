@@ -537,7 +537,8 @@ one look, and a row's buttons are where every row has them.
   runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click
   runs `opens`. Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is
   said in the log (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with
-  the row. Its key `<structure>/place:<id>`.
+  the row; its eye state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no
+  eye). Its key `<structure>/place:<id>`.
 - **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
   lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and `opens.title` as
   the primary action (`ActionFooter`). The body is mounted only while picked and unfolded;

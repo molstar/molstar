@@ -202,16 +202,15 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   computing.
 - **Mock**: `Struct*/Extensions/Anvil/Mock`.
 
-#### Assembly symmetry — planned, F-EXT-SYMM-1
+#### Assembly symmetry — built, F-EXT-SYMM-1
 
 - **Adds**: symmetry annotations of PDB assemblies (fetched), axes representation, cluster color theme, preset.
 - **Place**: scene other row "Assembly symmetry" under PDB assemblies.
 - **UI**: eye shows the axes; line "C2 axes" / "3 symmetries" / "From RCSB PDB"; body: a symmetry select (C1 left out;
   `D3 · global · A3B3`), Color by cluster; a hint before the fetch, an empty state "RCSB PDB lists no symmetry but C1";
   busy and error naming the service (EC-223).
-- **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
-  `url` and `file` origins, EC-344).
-- **Mock**: `Struct*/Extensions/Assembly symmetry/Mock`.
+- **Reads**: on the asset manager (the run's, judged by its origin); EC-344 lifted.
+- **Built**: both entries lazy; the package's `_spec`.
 
 #### Backgrounds — planned, F-EXT-BG-1
 

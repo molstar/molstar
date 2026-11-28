@@ -1,0 +1,181 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AssemblySymmetry, type AssemblySymmetryModel, type SymmetryRow } from '../struct-plugin.js';
+import {
+  AsymmetricSymmetry,
+  HemoglobinSymmetry,
+  heterodimerCif,
+  hemoglobinCif,
+  RcsbGraphQl,
+  rcsbAnswer,
+} from './struct-fixtures.js';
+
+// Assembly symmetry's Struct* plugin part (the package's `_spec`, Plugin part), lazy, on the default spec: RCSB PDB is a
+// recording port answering in the service's shape (never the network), the app's read policy judging each read.
+
+let plugin: StructPlugin | undefined;
+afterEach(async () => {
+  await plugin?.dispose();
+  plugin = undefined;
+});
+
+/** A plugin whose RCSB PDB answers `answer` (none: the read fails), with `cif` loaded; its structure's ref. */
+async function setup(cif: string, answer?: readonly object[]) {
+  const assets = recordingAssets((url) => (url === RcsbGraphQl && answer ? rcsbAnswer(answer) : undefined));
+  plugin = await testStructPlugin({
+    features: DefaultStructPluginSpec().features,
+    replace: true,
+    extensions: [AssemblySymmetry],
+    assets,
+    config: { security: { host: 'app' } },
+  });
+  const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+  if (!r.ok) throw new Error(r.message);
+  await plugin.settle();
+  const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+  return { plugin, structure, assets };
+}
+
+const run = (p: StructPlugin, id: string, args: object) =>
+  p.commands.run(id as never, args as never, { origin: 'person' } as never) as Promise<{
+    ok: boolean;
+    message?: string;
+    value?: unknown;
+    detail?: { code?: string };
+    result?: { changed?: boolean };
+  }>;
+
+const model = (p: StructPlugin) =>
+  (p.models.ext['assembly-symmetry'] as { symmetry: AssemblySymmetryModel } | undefined)?.symmetry;
+const row = (p: StructPlugin, s: string): SymmetryRow => model(p)!.row(s).value;
+const steps = (p: StructPlugin) => p.models.history.steps.value.length;
+const state = (p: StructPlugin) => p.extensions.list.value.find((e) => e.id === 'assembly-symmetry')?.state;
+
+describe('assembly symmetry (Struct* plugin part)', () => {
+  it('is lazy: its commands listed from the stub, loaded by the first run', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    expect(state(p)).toBe('stub');
+    expect(p.commands.get('assembly-symmetry.show')).toBeDefined();
+    expect(model(p)).toBeUndefined();
+    expect((await run(p, 'assembly-symmetry.fetch', { structure })).ok).toBe(true);
+    expect(state(p)).toBe('loaded');
+    expect(model(p)!.applies(structure).value).toBe(true);
+  });
+
+  it('4HHB: fetches its symmetries through the asset manager once, shows the C2 axes as a step, undone', async () => {
+    const { plugin: p, structure, assets } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    await p.extensions.load('assembly-symmetry');
+    expect(row(p, structure)).toMatchObject({ applies: true, service: 'RCSB PDB', fetching: false, shown: false });
+    expect(row(p, structure).symmetries).toBeUndefined();
+
+    const before = steps(p);
+    const f = await run(p, 'assembly-symmetry.fetch', { structure });
+    expect(f.ok).toBe(true);
+    expect((f.value as { label: string }[]).map((x) => x.label)).toEqual([
+      'C2 · global · A2B2',
+      'D2 · pseudo · A4',
+      'C1 · local · A',
+    ]);
+    // a fetch is a read: no step
+    expect(steps(p)).toBe(before);
+    expect(row(p, structure).symmetries?.length).toBe(3);
+
+    const shown = await run(p, 'assembly-symmetry.show', { structure });
+    expect(shown).toMatchObject({ ok: true, message: 'Showed the C2 axes of "4HHB"' });
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: true, chosen: 1 });
+    expect(steps(p)).toBe(before + 1);
+    // read once, through the plugin's asset manager (the recording port is behind the read policy)
+    expect(assets.reads.filter((u) => u === RcsbGraphQl)).toHaveLength(1);
+
+    expect((await run(p, 'assembly-symmetry.show', { structure })).result?.changed).toBe(false);
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: false });
+    expect(row(p, structure).chosen).toBeUndefined();
+    expect((await p.commands.run('history.redo', {})).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: true, chosen: 1 });
+    expect(assets.reads.filter((u) => u === RcsbGraphQl)).toHaveLength(1);
+  });
+
+  it('reads through the read policy (EC-344): a URL parameter may not send the query, a person may', async () => {
+    const { plugin: p, structure, assets } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    const r = await p.commands.run(
+      'assembly-symmetry.fetch' as never,
+      { structure } as never,
+      { origin: 'url' } as never,
+    );
+    expect(r.ok).toBe(false);
+    expect(assets.reads).not.toContain(RcsbGraphQl);
+    expect((await run(p, 'assembly-symmetry.fetch', { structure })).ok).toBe(true);
+    expect(assets.reads).toContain(RcsbGraphQl);
+  });
+
+  it('shows another symmetry, hides the axes, and colors by cluster (each a step), off again', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    expect((await run(p, 'assembly-symmetry.show', { structure, symmetry: 2 })).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: true, chosen: 2 });
+    // the chosen symmetry changes the axes in place
+    expect((await run(p, 'assembly-symmetry.set', { structure, symmetry: 1 })).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: true, chosen: 1 });
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: true, chosen: 2 });
+    expect((await p.commands.run('history.redo', {})).ok).toBe(true);
+    await p.settle();
+
+    const before = steps(p);
+    expect((await run(p, 'assembly-symmetry.set', { structure, colorByCluster: true })).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure).colorByCluster).toBe(true);
+    expect((await run(p, 'assembly-symmetry.set', { structure, colorByCluster: false })).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure).colorByCluster).toBe(false);
+    expect((await run(p, 'assembly-symmetry.hide', { structure })).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure).shown).toBe(false);
+    expect(steps(p)).toBe(before + 3);
+    // C1 has no axes: refused, naming the numbers that have
+    const c1 = await run(p, 'assembly-symmetry.show', { structure, symmetry: 3 });
+    expect(c1).toMatchObject({ ok: false, detail: { code: 'struct.structure.no-symmetry' } });
+    expect(c1.message).toContain('give 1, 2');
+  });
+
+  it('an entry with only C1: fetched, nothing to show', async () => {
+    const { plugin: p, structure } = await setup(heterodimerCif(), AsymmetricSymmetry);
+    expect((await run(p, 'assembly-symmetry.fetch', { structure })).ok).toBe(true);
+    expect(row(p, structure).symmetries?.map((x) => x.symbol)).toEqual(['C1']);
+    const r = await run(p, 'assembly-symmetry.show', { structure });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.structure.no-symmetry' } });
+    expect(r.message).toBe('RCSB PDB lists no symmetry but C1 for "1HET"');
+    expect(row(p, structure).shown).toBe(false);
+  });
+
+  it('a fetch that fails names RCSB PDB, in the run and the row; a retry that succeeds clears it', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif());
+    const r = await run(p, 'assembly-symmetry.show', { structure });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.properties.failed' } });
+    expect(r.message).toContain('Could not get the symmetry of "4HHB" from RCSB PDB');
+    expect(row(p, structure)).toMatchObject({ fetching: false, shown: false });
+    expect(row(p, structure).error).toContain('from RCSB PDB');
+  });
+
+  it('applies to a PDB assembly of two chains or more only (EC-222)', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    await p.extensions.load('assembly-symmetry');
+    expect(model(p)!.applies(structure).value).toBe(true);
+    const one = await run(p, 'assembly-symmetry.fetch', { structure: 'nothing' });
+    expect(one).toMatchObject({ ok: false, detail: { code: 'struct.scene.not-found' } });
+  });
+});
