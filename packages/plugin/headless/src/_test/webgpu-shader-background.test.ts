@@ -11,9 +11,12 @@ import { effectProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import {
+  createShaderBackgroundEffect,
   DefaultShaderBackgroundPresets,
   getShaderBackgroundState,
+  type ShaderBackgroundPreset,
   ShaderBackgroundEffect,
   type ShaderBackgroundProps,
   type ShaderBackgroundValues,
@@ -38,9 +41,14 @@ const on = (p: Partial<ShaderBackgroundValues>): ShaderBackgroundProps => ({
   name: 'on',
   params: { ...Defaults, ...p },
 });
-const custom = (glsl: string, wgsl: string): Partial<ShaderBackgroundValues> => ({
-  source: { name: 'custom', params: { glsl, wgsl } },
-});
+/** An app's own effect, its list with a preset whose WGSL fails on its second line (its GLSL fine) */
+const Broken: ShaderBackgroundPreset = {
+  id: 'broken',
+  label: 'Broken',
+  glsl: 'vec4 background(BackgroundInput i) {\n    return vec4(1.0);\n}',
+  wgsl: 'fn background(i: BackgroundInput) -> vec4<f32> {\n    return vec4<f32>(missing);\n}',
+};
+const AppEffect = createShaderBackgroundEffect([...DefaultShaderBackgroundPresets, Broken]);
 
 /** The relative luminance (WCAG) of an sRGB pixel */
 const pixelLuminance = (rgba: number[]) => {
@@ -58,7 +66,10 @@ const ThemeThreshold = 0.179;
 const pixel = (image: Uint8Array, x: number, y: number) =>
   Array.from(image.subarray((y * Size + x) * 4, (y * Size + x) * 4 + 4));
 
-async function setup(multiSample: 'off' | 'temporal' = 'off') {
+async function setup(
+  multiSample: 'off' | 'temporal' = 'off',
+  effect: ScreenEffect<ShaderBackgroundProps> = ShaderBackgroundEffect,
+) {
   const plugin = await HeadlessPluginContext.create(
     { webgpu: WebGPU.module! },
     DefaultPluginSpec(),
@@ -79,7 +90,7 @@ async function setup(multiSample: 'off' | 'temporal' = 'off') {
     );
   }
   await plugin.init();
-  plugin.canvas3dEffects.add(ShaderBackgroundEffect);
+  plugin.canvas3dEffects.add(effect);
   const data = await plugin.builders.data.rawData({ data: Pdb, label: 'block' });
   const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
   const model = await plugin.builders.structure.createModel(trajectory);
@@ -94,7 +105,7 @@ async function setup(multiSample: 'off' | 'temporal' = 'off') {
   canvas.setProps((p) => ({ multiSample: { ...p.multiSample, mode: multiSample } }));
   canvas.requestCameraReset({ durationMs: 0 });
   const image = async (value: ShaderBackgroundProps) => {
-    canvas.setProps(effectProps(ShaderBackgroundEffect, value));
+    canvas.setProps(effectProps(effect, value));
     // the program compiles in the background: frames until it settled
     for (let i = 0; i < 6; ++i) {
       canvas.requestDraw();
@@ -104,7 +115,7 @@ async function setup(multiSample: 'off' | 'temporal' = 'off') {
     return new Uint8Array((await graphics.readDrawingBuffer()).data);
   };
   const dispose = () => {
-    plugin.canvas3dEffects.remove(ShaderBackgroundEffect);
+    plugin.canvas3dEffects.remove(effect);
     plugin.dispose();
   };
   /**
@@ -132,10 +143,9 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
     timeout: 60_000,
   }, async () => {
     const { graphics, image, run, dispose } = await setup('temporal');
-    const waves = { name: 'preset' as const, params: { id: 'waves' } };
     try {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      await image(on({ source: waves, frameRate: 100, speed: 50 }));
+      await image(on({ preset: 'waves', frameRate: 100, speed: 50 }));
       // the samples accumulate, then the output alone again and again
       const settling = await run(40);
       expect(settling.kinds).toContain('scene');
@@ -156,11 +166,10 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
     timeout: 60_000,
   }, async () => {
     const { canvas, graphics, image, run, dispose } = await setup('off');
-    const waves = { name: 'preset' as const, params: { id: 'waves' } };
     try {
       canvas.setProps((p) => ({ illumination: { ...p.illumination, enabled: true, maxIterations: 2 } }));
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      await image(on({ source: waves, frameRate: 100, speed: 50 }));
+      await image(on({ preset: 'waves', frameRate: 100, speed: 50 }));
       // its iterations, then the output alone
       const settling = await run(40);
       expect(settling.kinds).toContain('scene');
@@ -178,10 +187,9 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
 
   it('draws whole frames where a single sample keeps no image', { timeout: 60_000 }, async () => {
     const { graphics, image, run, dispose } = await setup('off');
-    const waves = { name: 'preset' as const, params: { id: 'waves' } };
     try {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      await image(on({ source: waves, frameRate: 100 }));
+      await image(on({ preset: 'waves', frameRate: 100 }));
       const live = await run(5);
       expect(live.kinds).toEqual(Array(5).fill('scene'));
       expect(graphics.takeErrors()).toEqual([]);
@@ -198,9 +206,7 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
     try {
       const plain = await image({ name: 'off', params: {} });
       for (const preset of DefaultShaderBackgroundPresets) {
-        const drawn = await image(
-          on({ source: { name: 'preset', params: { id: preset.id } }, animate: false, time: 3 }),
-        );
+        const drawn = await image(on({ preset: preset.id, animate: false, time: 3 }));
         expect(getShaderBackgroundState(graphics).state, preset.id).toBe('ready');
         expect(pixel(drawn, Center, Center), preset.id).toEqual(pixel(plain, Center, Center));
         // the background's rows above and below the block: drawn, and on the side of the theme its hint is
@@ -277,11 +283,10 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
 
   it('shows the time given where not animated: another time, another image', { timeout: 60_000 }, async () => {
     const { graphics, image, dispose } = await setup();
-    const waves = { name: 'preset' as const, params: { id: 'waves' } };
     try {
-      const at0 = await image(on({ source: waves, animate: false, time: 0 }));
-      const at0Again = await image(on({ source: waves, animate: false, time: 0 }));
-      const at5 = await image(on({ source: waves, animate: false, time: 5 }));
+      const at0 = await image(on({ preset: 'waves', animate: false, time: 0 }));
+      const at0Again = await image(on({ preset: 'waves', animate: false, time: 0 }));
+      const at5 = await image(on({ preset: 'waves', animate: false, time: 5 }));
       expect(pixel(at0Again, 0, 0)).toEqual(pixel(at0, 0, 0));
       expect(pixel(at5, 0, 0)).not.toEqual(pixel(at0, 0, 0));
       expect(graphics.takeErrors()).toEqual([]);
@@ -290,27 +295,25 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
     }
   });
 
-  it("fails in the lines of the user's code, drawing nothing; skips code of the other language", {
+  it("fails in the lines of an app's preset, drawing nothing; a preset not listed said so", {
     timeout: 60_000,
   }, async () => {
-    const { graphics, image, dispose } = await setup();
+    const { graphics, image, dispose } = await setup('off', AppEffect);
     try {
       const plain = await image({ name: 'off', params: {} });
-      const failed = await image(
-        on(custom('', 'fn background(i: BackgroundInput) -> vec4<f32> {\n    return vec4<f32>(missing);\n}')),
-      );
+      const failed = await image(on({ preset: 'broken' }));
       const state = getShaderBackgroundState(graphics);
       expect(state.state).toBe('error');
-      if (state.state === 'error')
+      if (state.state === 'error') {
         expect(state.errors.some((e) => e.line === 2 && /missing/.test(e.message))).toBe(true);
+      }
       expect(pixel(failed, 0, 0)).toEqual(pixel(plain, 0, 0));
       expect(pixel(failed, Center, Center)).toEqual(pixel(plain, Center, Center));
 
-      const glslOnly = await image(
-        on(custom('vec4 background(BackgroundInput i) { return vec4(1.0, 0.0, 0.0, 1.0); }', '')),
-      );
-      expect(getShaderBackgroundState(graphics)).toEqual({ state: 'unsupported', language: 'wgsl' });
-      expect(pixel(glslOnly, 0, 0)).toEqual(pixel(plain, 0, 0));
+      // a session's preset of an app not here
+      const gone = await image(on({ preset: 'gone' }));
+      expect(getShaderBackgroundState(graphics)).toEqual({ state: 'error', errors: [{ message: "no preset 'gone'" }] });
+      expect(pixel(gone, 0, 0)).toEqual(pixel(plain, 0, 0));
     } finally {
       dispose();
     }

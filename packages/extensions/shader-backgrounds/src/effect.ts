@@ -25,7 +25,6 @@ import { TextureSpec, UniformSpec, type Values } from '@molstar/graphics/gl/rend
 import { acquireRuntimeProgram, type RuntimeProgram } from '@molstar/graphics/gl/runtime-program';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
 import { DefaultShaderBackgroundPresets, type ShaderBackgroundPreset } from './presets.js';
-import { type ResolvedSource, resolveSource, type ShaderBackgroundSource } from './sources.js';
 import { type BackgroundLanguage, getSourceReads, type SourceReads, toUserLine, wrapSource } from './wrapper.js';
 // the composite of a background drawn at a fraction of the view, per backend (a build of one backend stubs the other's)
 import './composite.glsl-programs.js';
@@ -37,33 +36,10 @@ export const ShaderBackgroundId = 'shaderBackground';
 function getParams(presets: readonly ShaderBackgroundPreset[]) {
   const first = presets[0];
   return {
-    source: PD.MappedStatic(
-      'preset',
-      {
-        preset: PD.Group({
-          id: PD.Select(
-            first?.id ?? '',
-            presets.map((p) => [p.id, p.label] as [string, string]),
-            { description: 'The background, by name: a session keeps the name, not the code' },
-          ),
-        }),
-        custom: PD.Group({
-          glsl: PD.Text(first?.glsl ?? '', {
-            multiline: true,
-            label: 'GLSL',
-            description: 'For WebGL: `vec4 background(BackgroundInput i)`',
-          }),
-          wgsl: PD.Text(first?.wgsl ?? '', {
-            multiline: true,
-            label: 'WGSL',
-            description: 'For WebGPU: `fn background(i: BackgroundInput) -> vec4<f32>`',
-          }),
-        }),
-        url: PD.Group({
-          url: PD.Text('', { description: 'A .glsl, .wgsl or .json ({ glsl, wgsl }) file' }),
-        }),
-      },
-      { description: 'A preset, code of your own, or a file' },
+    preset: PD.Select(
+      first?.id ?? '',
+      presets.map((p) => [p.id, p.label] as [string, string]),
+      { description: 'The background: a session keeps its name, not its code' },
     ),
     animate: PD.Boolean(true, { description: 'Runs with the time: off, it shows the time below' }),
     speed: PD.Numeric(1, { min: 0, max: 10, step: 0.05 }, { hideIf: (p) => !p.animate, immediateUpdate: true }),
@@ -89,13 +65,11 @@ export type ShaderBackgroundValues = PD.Values<ShaderBackgroundParams>;
 export type ShaderBackgroundProps = { name: 'on'; params: ShaderBackgroundValues } | { name: 'off'; params: {} };
 
 /**
- * Where a canvas's shader background is (`getShaderBackgroundState`): its code loading, unsupported by the backend (no
- * code in its language), compiling, ready (what the code reads), or an error (loading, a check, or the compile: the
- * lines in the user's code)
+ * Where a canvas's shader background is (`getShaderBackgroundState`): compiling, ready (what the code reads), or an
+ * error (a preset not listed, or the compile: the lines in the preset's code, for an app's own presets)
  */
 export type ShaderBackgroundState =
-  | { readonly state: 'off' | 'loading' | 'compiling' }
-  | { readonly state: 'unsupported'; readonly language: BackgroundLanguage }
+  | { readonly state: 'off' | 'compiling' }
   | { readonly state: 'ready'; readonly language: BackgroundLanguage; readonly reads: SourceReads }
   | {
       readonly state: 'error';
@@ -107,7 +81,6 @@ const Off: ShaderBackgroundState = { state: 'off' };
 const States = new WeakMap<GraphicsContext, ShaderBackgroundState>();
 
 const Languages: Readonly<Record<BackgroundLanguage, string>> = { glsl: 'GLSL', wgsl: 'WGSL' };
-const Backends: Readonly<Record<BackgroundLanguage, string>> = { glsl: 'WebGL', wgsl: 'WebGPU' };
 
 /** The state said for the settings (`ScreenEffect.status`): undefined where it draws or is off */
 export function statusOf(state: ShaderBackgroundState): EffectStatus | undefined {
@@ -115,15 +88,8 @@ export function statusOf(state: ShaderBackgroundState): EffectStatus | undefined
     case 'off':
     case 'ready':
       return undefined;
-    case 'loading':
-      return { state: 'pending', message: 'Loading the code.' };
     case 'compiling':
       return { state: 'pending', message: 'Compiling the shader.' };
-    case 'unsupported':
-      return {
-        state: 'error',
-        message: `No ${Languages[state.language]} code: this canvas draws with ${Backends[state.language]}.`,
-      };
     case 'error': {
       const compiled = state.language !== undefined;
       const message = compiled
@@ -272,12 +238,12 @@ interface Drawn {
 }
 
 /**
- * A background drawn by a fragment shader of the user's (a preset, custom code, or a file): an underlay
- * (`ScreenEffect.underlay`), the scene composited over it; live where its code reads the time, drawn again on pointer
- * moves where it reads the pointer. Its code is a `background` function of a `BackgroundInput` (`wrapper.ts`) per
- * language: GLSL on WebGL, WGSL on WebGPU; a backend without code in its language skips it. It draws once its
- * program compiled (`GraphicsContext.getProgramStatus`), never blocking a frame; its state for the settings:
- * `getShaderBackgroundState`. `presets` are the ones its `source: preset` offers
+ * A background drawn by a fragment shader, one of `presets` (the default's, or an app's own: code that ships with it,
+ * never a user's): an underlay (`ScreenEffect.underlay`), the scene composited over it; live where its code reads the
+ * time, drawn again on pointer moves where it reads the pointer. A preset's code is a `background` function of a
+ * `BackgroundInput` (`wrapper.ts`) in GLSL for WebGL and WGSL for WebGPU. It draws once its program compiled
+ * (`GraphicsContext.getProgramStatus`), never blocking a frame; its state for the settings:
+ * `getShaderBackgroundState`
  */
 export function createShaderBackgroundEffect(
   presets: readonly ShaderBackgroundPreset[] = DefaultShaderBackgroundPresets,
@@ -289,23 +255,15 @@ export function createShaderBackgroundEffect(
     {
       cycle: true,
       label: 'Shader Background',
-      description: "A background drawn by a shader: a preset's, your own code or a file's",
+      description: 'A background drawn by a shader: a sky, stars, clouds, ...',
       hideIf: (p) => p.enabled === false,
     },
   );
 
-  const noTrack = () => {};
-  /** the code's reads by code (the pointer's, asked per move) */
-  const readsOf = new Map<string, SourceReads>();
-  const getReads = (code: string) => {
-    let reads = readsOf.get(code);
-    if (!reads) {
-      if (readsOf.size > 32) readsOf.clear();
-      reads = getSourceReads(code);
-      readsOf.set(code, reads);
-    }
-    return reads;
-  };
+  const byId = new Map(presets.map((p) => [p.id, p]));
+  /** what each preset's code reads, made once (the pointer's asked per move) */
+  const readsOf = new Map(presets.map((p) => [p, getSourceReads(p.wgsl)]));
+  const presetOf = (props: ShaderBackgroundProps) => (props.name === 'on' ? byId.get(props.params.preset) : undefined);
 
   return {
     id: ShaderBackgroundId,
@@ -319,25 +277,15 @@ export function createShaderBackgroundEffect(
     programs: [],
     isEnabled: (props) => props.name === 'on',
     readsPointer: (props) => {
-      if (props.name !== 'on') return false;
-      const resolved = resolveSource(props.params.source as ShaderBackgroundSource, presets, noTrack);
-      if (resolved.state !== 'ready') return false;
-      const { glsl, wgsl } = resolved.sources;
-      return (glsl !== undefined && getReads(glsl).pointer) || (wgsl !== undefined && getReads(wgsl).pointer);
+      const preset = presetOf(props);
+      return !!preset && readsOf.get(preset)!.pointer;
     },
     status: (graphics, props) => (props.name === 'on' ? statusOf(getShaderBackgroundState(graphics)) : undefined),
-    // a preset's, where it tells it; custom code or a file's unknown
-    luminance: (props) => {
-      if (props.name !== 'on' || props.params.source.name !== 'preset') return undefined;
-      const { id } = props.params.source.params;
-      return presets.find((p) => p.id === id)?.luminance;
-    },
+    // the preset's, where it tells it
+    luminance: (props) => presetOf(props)?.luminance,
     create(ctx) {
       const { graphics } = ctx;
       const language: BackgroundLanguage = graphics.capabilities.backend === 'webgpu' ? 'wgsl' : 'glsl';
-      const track = (promise: Promise<void>) => {
-        graphics.resources.pending.track(promise, 'shader background source');
-      };
       let drawn: Drawn | undefined;
       /** the background's target at a fraction of the view, and the composite reading it (made on first use) */
       let low: RenderTarget | undefined;
@@ -357,7 +305,7 @@ export function createShaderBackgroundEffect(
         drawn = undefined;
       };
 
-      const make = (code: string, composite: boolean): Drawn => {
+      const make = (code: string, reads: SourceReads, composite: boolean): Drawn => {
         const source = wrapSource(language, code, composite);
         const program = acquireRuntimeProgram('shader-background', { [language]: source });
         const values = createValues(ctx.input, width, height);
@@ -367,7 +315,7 @@ export function createShaderBackgroundEffect(
           composite,
           language,
           lineCount: code.split('\n').length,
-          reads: getReads(code),
+          reads,
           program,
           renderable: createComputeRenderable(item, values),
           values,
@@ -380,33 +328,22 @@ export function createShaderBackgroundEffect(
           setState(Off);
           return undefined;
         }
-        const resolved: ResolvedSource = resolveSource(props.params.source as ShaderBackgroundSource, presets, track);
-        if (resolved.state === 'loading') {
-          setState({ state: 'loading' });
-          return undefined;
-        }
-        if (resolved.state === 'error') {
+        const preset = byId.get(props.params.preset);
+        if (!preset) {
+          // a session's preset of an app or extension not here
           release();
-          setState({ state: 'error', errors: [{ message: resolved.message }] });
+          setState({ state: 'error', errors: [{ message: `no preset '${props.params.preset}'` }] });
           return undefined;
         }
-        const code = resolved.sources[language];
-        if (code === undefined) {
-          release();
-          setState({ state: 'unsupported', language });
-          return undefined;
-        }
-        const composite = props.params.resolution >= 1;
+        const code = preset[language];
+        // at a fraction of the view where its composite is there (both backends have it): else at full size
+        const composite = props.params.resolution >= 1 || !getCompositor();
         if (drawn?.code !== code || drawn.composite !== composite) {
           if (drawn?.code !== code) frame = 0;
           release();
-          drawn = make(code, composite);
+          drawn = make(code, readsOf.get(preset)!, composite);
         }
         const { shaderCode } = drawn.program;
-        if (!composite && !getCompositor()) {
-          setState({ state: 'unsupported', language });
-          return undefined;
-        }
         const compositeStatus = () => (composite ? 'ready' : graphics.getProgramStatus(CompositeShaderCode).state);
         let status = graphics.getProgramStatus(shaderCode);
         // WebGPU makes its programs on the first draw or ahead of it: ahead, so that no draw is skipped half-done

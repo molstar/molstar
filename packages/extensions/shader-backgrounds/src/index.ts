@@ -30,12 +30,10 @@ export {
   StarsPreset,
   WavesPreset,
 } from './presets.js';
-export { parseSourceFile, type ResolvedSource, resolveSource, type ShaderBackgroundSource } from './sources.js';
 export {
   type BackgroundLanguage,
   type BackgroundSources,
   getSourceReads,
-  MaxSourceLength,
   type SourceReads,
   wrapSource,
 } from './wrapper.js';

@@ -29,18 +29,13 @@ describe('the shader background for the settings', () => {
     expect(statusOf({ state: 'off' })).toBeUndefined();
     expect(statusOf({ state: 'ready', language: 'wgsl', reads: { time: false, pointer: false } })).toBeUndefined();
     expect(statusOf({ state: 'compiling' })).toEqual({ state: 'pending', message: 'Compiling the shader.' });
-    expect(statusOf({ state: 'loading' })).toEqual({ state: 'pending', message: 'Loading the code.' });
-    expect(statusOf({ state: 'unsupported', language: 'wgsl' })).toEqual({
-      state: 'error',
-      message: 'No WGSL code: this canvas draws with WebGPU.',
-    });
     const errors = [{ message: "unresolved value 'missing'", line: 2, column: 5 }];
     expect(statusOf({ state: 'error', language: 'glsl', errors })).toEqual({
       state: 'error',
       message: 'The GLSL code does not compile.',
       errors,
     });
-    // a source's error (a load, the cap): its message
+    // a preset not listed (a session's, of an app not here): its message
     expect(statusOf({ state: 'error', errors: [{ message: "no preset 'gone'" }] })).toEqual({
       state: 'error',
       message: "no preset 'gone'.",
@@ -54,11 +49,9 @@ describe('the shader background for the settings', () => {
     expect(ShaderBackgroundEffect.status!(graphics, off)).toBeUndefined();
   });
 
-  it("tells a preset's luminance, none for custom code or while off", () => {
+  it("tells a preset's luminance, none for a preset not listed or while off", () => {
     expect(ShaderBackgroundEffect.luminance!(on({}))).toBe(SkyPreset.luminance);
-    expect(ShaderBackgroundEffect.luminance!(on({ source: { name: 'custom', params: { glsl: 'x', wgsl: '' } } }))).toBe(
-      undefined,
-    );
+    expect(ShaderBackgroundEffect.luminance!(on({ preset: 'gone' }))).toBeUndefined();
     expect(ShaderBackgroundEffect.luminance!(off)).toBeUndefined();
   });
 });

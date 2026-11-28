@@ -1,13 +1,12 @@
 ## Graphics: shader backgrounds
 
-- A background drawn by a shader of your own: the `@molstar/shader-backgrounds-extension` (`ShaderBackground`, in the
-  Viewer and the Prism viewer, off until turned on). Its code is a `background` function of a `BackgroundInput` (the
-  position in the view, the ray through the pixel, the time, the pointer, the camera) in GLSL for WebGL and WGSL for
-  WebGPU: a preset's (`sky` and `stars`, turning with the view; `clouds`, `aurora` and `waves`, animated;
-  `spotlight`, following the pointer), your own, or a file's (`.glsl`, `.wgsl`, `.json`). It is live only where its
-  code reads the time, and draws once its program compiled, never holding a frame; its compile errors are shown in the
-  lines of your code (the Prism viewer's Canvas card, Background section).
-  `resolution` draws it at a fraction of the view for costly shaders.
+- A background drawn by a shader: the `@molstar/shader-backgrounds-extension` (`ShaderBackground`, in the Viewer and
+  the Prism viewer's Canvas card, Background section; off until turned on), a choice of presets: `sky` and `stars`,
+  turning with the view; `clouds`, `aurora` and `waves`, animated; `spotlight`, following the pointer. It is live only
+  where its code reads the time, and draws once its program compiled, never holding a frame. `resolution` draws it at
+  a fraction of the view for costly shaders. An app adds presets of its own (`createShaderBackgroundEffect`): a
+  `background` function of a `BackgroundInput` (the position in the view, the ray through the pixel, the time, the
+  pointer, the camera) in GLSL for WebGL and WGSL for WebGPU, its compile errors shown in its lines.
 - A live background no longer draws the scene again: once multi-sampling or illumination converged, its frames draw
   the output effects alone over the kept image (4V6X ball-and-stick, 1280×800: 1.99 → 0.31 ms a frame), and the
   accumulation goes on instead of restarting.

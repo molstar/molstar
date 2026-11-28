@@ -147,8 +147,8 @@ export const DataOnlyExtensions: readonly ViewerExtension[] = [
   {
     id: 'shader-backgrounds',
     title: 'Shader backgrounds',
-    // A background drawn by a shader (`ShaderBackground`: a preset's, custom code or a file's), off until turned on (the
-    // Canvas card's Background section, `canvas` operations).
+    // A background drawn by a shader (`ShaderBackground`: a choice of presets), off until turned on (the Canvas card's
+    // Background section, `canvas` operations).
     plugin: { registry: [ShaderBackground], behaviors: [] },
   },
 ];

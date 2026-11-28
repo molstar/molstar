@@ -10,16 +10,13 @@
 
 import { countLineBreaks } from '@molstar/graphics/gl/runtime-program';
 
-/** The user's code, per language: a `background` function of a `BackgroundInput` returning the colour (rgba) */
+/** A preset's code, per language: a `background` function of a `BackgroundInput` returning the colour (rgba) */
 export interface BackgroundSources {
   readonly glsl?: string;
   readonly wgsl?: string;
 }
 
 export type BackgroundLanguage = keyof BackgroundSources;
-
-/** The most characters of a source per language (a session holds custom code inline) */
-export const MaxSourceLength = 64 * 1024;
 
 /** What the user's code reads of the inputs: whether it changes with time, or with the pointer */
 export interface SourceReads {
