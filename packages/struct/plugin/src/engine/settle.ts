@@ -98,7 +98,8 @@ export function engineSettleSources(
     {
       collect(out, frames) {
         if (!clock.paused) toldPaused = false;
-        if (!frames || !loop.hasWork) return;
+        // a held clock's frames are its holder's to step (plugin › Ports, The held clock)
+        if (!frames || !loop.hasWork || (clock as { held?: boolean }).held) return;
         if (!clock.paused) {
           out.push({ kind: 'frame', label: 'a frame asked for' });
         } else if (!toldPaused) {
@@ -107,7 +108,7 @@ export function engineSettleSources(
         }
       },
       drive(frames) {
-        if (!frames || !loop.hasWork || clock.paused) return;
+        if (!frames || !loop.hasWork || clock.paused || (clock as { held?: boolean }).held) return;
         loop.requestFrame();
         if (isManualClock(clock)) clock.step(config.frameMs);
       },

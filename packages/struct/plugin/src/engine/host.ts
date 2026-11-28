@@ -8,7 +8,15 @@ import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginSpec } from '@molstar/plugin/spec';
 import { EngineBridge, type EngineBridgeOptions } from './bridge.js';
 import { EngineLoop } from './loop.js';
-import { type AssetManagerProvider, type AssetReadSeam, assetsPort, manualClock, type StructClock } from './ports.js';
+import {
+  type AssetManagerProvider,
+  type AssetReadSeam,
+  assetsPort,
+  type HoldableClock,
+  holdableClock,
+  manualClock,
+  type StructClock,
+} from './ports.js';
 import {
   DefaultSettleConfig,
   engineSettleSources,
@@ -31,7 +39,8 @@ export interface EngineHost {
   readonly bridge: EngineBridge;
   readonly loop: EngineLoop;
   readonly views: EngineViews;
-  readonly clock: StructClock;
+  /** The clock port, holdable (plugin › Ports, The held clock); its stepper's settle is bound by the plugin. */
+  readonly clock: HoldableClock & { settle?: (signal?: AbortSignal) => Promise<void> };
   /** Each dynamic behavior with the parts that list it. */
   readonly behaviors: readonly { readonly id: string; readonly by: readonly string[] }[];
   /** Waits for the engine's sources and `extra` (the plugin's own: its commands, lazy parts, properties). */
@@ -62,7 +71,7 @@ export async function createEngineHost(options: EngineHostOptions): Promise<Engi
     finalize: options.finalize,
   });
   const engine = await createEngine(composed.spec);
-  const clock = options.clock ?? manualClock();
+  const clock = holdableClock(options.clock ?? manualClock());
   const settleConfig = { ...DefaultSettleConfig, ...options.settle };
   const bridge = new EngineBridge(engine, options.clickSlopPx ? { clickSlopPx: options.clickSlopPx } : {});
   const loop = new EngineLoop(engine, clock, bridge.canvas);

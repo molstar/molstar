@@ -446,9 +446,15 @@ export async function createStructPlugin(
         registered: (id) => commands.registered(id),
       },
       checkpoint: { add: (level) => runner.levels.add(level) },
+      clock: host.clock,
     };
     // The features' own settle sources (plugin › Settle): the runner's first.
     const settleSources: SettleSource[] = [runner.settleSource, input.settleSource];
+    // a held clock's step waits for the features' and the engine's work, never the runs in flight (its holder's is one)
+    // nor the pointer's frames (plugin › Ports, The held clock)
+    host.clock.settle = async (signal) => {
+      await host.settle({ frames: false, ...(signal ? { signal } : {}) }, settleSources.slice(2));
+    };
     const featureContext: StructFeatureContext = {
       ...extensionContext,
       engine: host.engine,
@@ -464,7 +470,6 @@ export async function createStructPlugin(
       checkpoint: { add: (level) => runner.levels.add(level), list: () => runner.levels.list },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
       lazy: composition.parts.filter(isLazy),
-      clock: host.clock,
       ...(options.media ? { media: options.media } : {}),
       events: {
         wants: (kind) => registry.wants(kind),

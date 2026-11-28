@@ -66,6 +66,96 @@ export function isManualClock(clock: StructClock): clock is ManualClock {
   return typeof (clock as Partial<ManualClock>).step === 'function';
 }
 
+/** A held clock's stepper (plugin › Ports, The held clock): frames run only by `step`, until `release`. */
+export interface ClockStepper {
+  /** The held frame time: the clock's `now` at the hold, moved only by `step`. */
+  readonly time: number;
+  /**
+   * Moves frame time by `ms`, runs the frames asked for before it once each, then waits for the plugin's pending work
+   * (its features' and the engine's, not the frames nor the commands in flight: the holder's own run is one).
+   */
+  step(ms: number, signal?: AbortSignal): Promise<void>;
+  /** Gives the frames back to the clock (those asked for while held asked of it again); again: nothing. */
+  release(): void;
+}
+
+/** The plugin's clock (`StructFeatureContext.clock`): the port, which one run at a time may hold. */
+export interface HoldableClock extends StructClock {
+  /** A run holds it: the port's own frames ignored until released; a second hold throws while one is held. */
+  hold(): ClockStepper;
+  readonly held: boolean;
+}
+
+/**
+ * The port wrapped so one run can hold it (plugin › Ports, The held clock): while held, `now` is the held time, frames
+ * asked for wait for the stepper (the port's own, asked before, are dropped and asked again at the release); settle
+ * neither lists nor drives a frame. A manual port keeps its `step` (inert while held). `settle` is bound by the plugin.
+ */
+export function holdableClock(base: StructClock): HoldableClock & { settle?: (signal?: AbortSignal) => Promise<void> } {
+  type Entry = { fn: (time: number) => void; cancel?: () => void };
+  const asked = new Set<Entry>();
+  let held: { time: number } | undefined;
+  const ask = (e: Entry) => {
+    e.cancel = base.requestFrame((t) => {
+      e.cancel = undefined;
+      if (held) return;
+      asked.delete(e);
+      e.fn(t);
+    });
+  };
+  const clock: HoldableClock & { settle?: (signal?: AbortSignal) => Promise<void> } = {
+    now: () => (held ? held.time : base.now()),
+    get paused() {
+      return base.paused;
+    },
+    get held() {
+      return !!held;
+    },
+    requestFrame(fn) {
+      const e: Entry = { fn };
+      asked.add(e);
+      if (!held) ask(e);
+      return () => {
+        asked.delete(e);
+        e.cancel?.();
+        e.cancel = undefined;
+      };
+    },
+    hold() {
+      if (held) throw new Error('The clock is held by another run');
+      for (const e of asked) {
+        e.cancel?.();
+        e.cancel = undefined;
+      }
+      const h = (held = { time: base.now() });
+      return {
+        get time() {
+          return h.time;
+        },
+        async step(ms, signal) {
+          if (held !== h) throw new Error('The clock was released');
+          h.time += ms;
+          const frames = [...asked];
+          asked.clear();
+          for (const e of frames) e.fn(h.time);
+          await clock.settle?.(signal);
+        },
+        release() {
+          if (held !== h) return;
+          held = undefined;
+          for (const e of asked) ask(e);
+        },
+      };
+    },
+  };
+  if (isManualClock(base))
+    Object.defineProperties(clock, {
+      step: { value: (ms: number) => (held ? undefined : base.step(ms)) },
+      pendingFrames: { get: () => (held ? asked.size : base.pendingFrames) },
+    });
+  return clock;
+}
+
 // --- storage ------------------------------------------------------------------------------------------------------
 
 // The port and its in-memory default are the persistence part's (plugin › Ports › Storage): one definition.

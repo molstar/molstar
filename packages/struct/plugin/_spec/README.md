@@ -415,6 +415,16 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 - **An idle canvas given work asks for a frame**: the attached canvas's `wake` (a state update's representations, a
   camera move, a resize) and a state animation's start (the bridge's `canvas` events) ask the clock for one. Why: no
   other frame comes; without it a snapshot step's scene waits for the next settle.
+- **The held clock** (`engine/ports.ts`, `holdableClock`): the port is wrapped once (`StructFeatureContext.clock`, an
+  extension's `StructExtensionContext.clock`); a run that renders frame by frame (a video) takes it, `clock.hold()` → a
+  stepper, one holder at a time (a second hold throws; the export lane already serializes them). While held the port's
+  own frames run nothing (those asked before are dropped and asked again at the release), `now` is the held time
+  (the port's `now` at the hold), and settle neither lists nor drives a frame. `step(ms, signal?)` moves the held time,
+  runs the frames asked for before it once each (the loop's tick, a story's, a trajectory's, a transition's), then
+  waits for the features' and the engine's pending work without frames and without the runner's and the pointer's
+  sources (the holder's own run is in flight). `release()` gives the frames back; the holder releases on every
+  outcome. A manual port keeps its `step`, inert while held. Why: a story and a trajectory play on the clock port, and
+  stepping it is the only way they render frame-exact, the same frames on every run (EC-309).
 
 ### Storage
 

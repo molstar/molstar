@@ -206,6 +206,8 @@ export {
   type AssetManagerProvider,
   type AssetReadSeam,
   bytesFileSink,
+  type ClockStepper,
+  type HoldableClock,
   memoryStorage,
   type StructClock,
   type StructFile,
