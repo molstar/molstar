@@ -172,6 +172,9 @@
       "path": "./packages/extensions/screen-effects"
     },
     {
+      "path": "./packages/extensions/shader-backgrounds"
+    },
+    {
       "path": "./packages/extensions/volume-tools"
     },
     {

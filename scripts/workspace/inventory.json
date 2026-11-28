@@ -355,6 +355,12 @@
       "private": false
     },
     {
+      "name": "@molstar/shader-backgrounds-extension",
+      "path": "packages/extensions/shader-backgrounds",
+      "kind": "extension",
+      "private": false
+    },
+    {
       "name": "@molstar/volume-tools-extension",
       "path": "packages/extensions/volume-tools",
       "kind": "extension",

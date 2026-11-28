@@ -102,6 +102,7 @@ import { createBundlePassState, createCaptureEncoder, createPassState, type Pass
 import { getWgslProgram } from './shader/programs.js';
 import type { ShaderCode } from '../shader-code.js';
 import {
+  getRuntimeProgramSources,
   onRuntimeProgramRemoved,
   type ProgramStatus,
   ProgramStatusCompiling,
@@ -1280,7 +1281,10 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   /** Pipeline configurations by key (render state, target formats, draw mode), shared by the programs */
   const pipelineConfigs = new Map<string, PipelineConfig>();
 
-  function onProgramCreated(_program: WebGPUProgram) {
+  function onProgramCreated(program: WebGPUProgram) {
+    // a runtime program's compile known: the frame after draws with it, or knows it failed (`getProgramStatus`); the
+    // others' compiles are their pipelines' (tracked as they are requested)
+    if (getRuntimeProgramSources(program.name)) pending.track(program.whenCompiled, `shader module ${program.name}`);
     stats.resourceCounts.program += 1;
     // its shader module, holding both stages (programs and modules live as long as the context)
     stats.resourceCounts.shader += 1;

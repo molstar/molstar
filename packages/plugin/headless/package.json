@@ -45,7 +45,8 @@
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "@molstar/model": "workspace:*",
-    "@molstar/screen-effects-extension": "workspace:*"
+    "@molstar/screen-effects-extension": "workspace:*",
+    "@molstar/shader-backgrounds-extension": "workspace:*"
   },
   "peerDependencies": {
     "gl": ">=6 <9",

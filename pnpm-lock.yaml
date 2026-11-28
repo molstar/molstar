@@ -2765,6 +2765,31 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  packages/extensions/shader-backgrounds:
+    dependencies:
+      '@molstar/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@molstar/graphics':
+        specifier: workspace:*
+        version: link:../../graphics
+      '@molstar/plugin':
+        specifier: workspace:*
+        version: link:../../plugin/core
+      tslib:
+        specifier: 'catalog:'
+        version: 2.8.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.1
+        version: 22.20.1
+      '@types/webxr':
+        specifier: 'catalog:'
+        version: 0.5.24
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   packages/extensions/video-export:
     dependencies:
       '@molstar/core':
@@ -3188,6 +3213,9 @@ importers:
       '@molstar/screen-effects-extension':
         specifier: workspace:*
         version: link:../../extensions/screen-effects
+      '@molstar/shader-backgrounds-extension':
+        specifier: workspace:*
+        version: link:../../extensions/shader-backgrounds
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24

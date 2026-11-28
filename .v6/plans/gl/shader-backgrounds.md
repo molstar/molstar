@@ -2,7 +2,7 @@
 
 ## Status
 
-Steps 1 and 2 done (underlays, the pointer, runtime programs in graphics). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
+Steps 1–3 done (underlays, the pointer, runtime programs in graphics; the effect in its package). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
 live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings, sessions and
 MVS. Built as an extension (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to
 it in graphics. Decisions taken.
@@ -99,9 +99,11 @@ it be an extension on what exists? And what does a live background cost a frame,
      only `preset` and `url` sources, its length limited.
    - `url`: a `.glsl` or `.wgsl` file (or a JSON with both) loaded through the asset manager, as the image and skybox
      backgrounds load theirs (`Asset`, readiness: an export waits), a load error shown as a compile error.
-   - Presets are registered, not a closed list: a `ShaderBackgroundPreset` (`id`, `label`, code per language, its
-     params, a luminance hint for themes) in a per-plugin registry filled by `PluginRegistryEntry`s, as
-     `Background.Styles` fills the classic UI's background presets; the package's own presets are one such entry.
+   - Presets are not a closed list: a `ShaderBackgroundPreset` (`id`, `label`, code per language, a luminance hint for
+     themes); the effect is made from a list (`createShaderBackgroundEffect(presets)`, the default
+     `ShaderBackgroundEffect` of `DefaultShaderBackgroundPresets`), an app offering more lists its own effect of the
+     same id. Open: a per-plugin registry filled by `PluginRegistryEntry`s (the effect's `param` is built from the list,
+     so it would be rebuilt on a change), and params per preset (colours, scale: uniforms the wrapper passes).
    - Code written by the AI assistant is a `custom` source; the compile status (decision 7) is what it reads back.
 9. **Trust follows the source.** A shader cannot read other origins, tabs or files, only the inputs it is given; its
    risk is a hang (a context loss, on some systems a driver reset). Presets are our code. Custom code typed in the
@@ -124,17 +126,25 @@ it be an extension on what exists? And what does a live background cost a frame,
    quad stage, the removal); Dawn (headless, `webgpu-runtime-program.test.ts`): a WGSL error on its line; medium
    (native GL): a GLSL error on its line, through a comment and a conditional, a failed program drawing nothing (not
    run locally: no native `gl` on this machine).
-3. **The extension: the effect.** Params (`source` as `preset` | `custom` | `url` (decision 8), `animate`, `speed`,
-   `time`, `frameRate`, `resolution` scale, `output`), the GLSL and WGSL wrappers and `BackgroundInput`, the read-time
-   and pointer detection, the preset registry with a default preset in both languages, `url` loading through the
-   asset manager, the size cap, a `PluginRegistryEntry`; the package in
-   `scripts/workspace/inventory.json` and the root `tsconfig.json` references. Unit: the wrapper's output and the
-   detection, a preset's state holding its id and not its code, an unknown id, a `url` source from a fixture
-   (no network), the cap. Quick lane: the default compiles on WebGPU (Dawn); medium: on the native GL backend; a visual case per
-   backend at a fixed time.
+3. **The extension: the effect** (done). `extensions/shader-backgrounds`: `ShaderBackgroundEffect` (id
+   `shaderBackground`, an underlay, `phase: 'output'`, first in `optics`), params `source` (`preset` | `custom` |
+   `url`), `animate`, `speed`, `time`, `frameRate` (a timer asks for the next frame), `output`; the wrappers
+   (`wrapper.ts`: `BackgroundInput`, the scene composited over the colour, the colour decoded where linear); the
+   read-time and pointer detection; presets `sky` (still, turning with `ray`) and `waves` (animated); `url` loads by
+   `fetch`, shared and tracked as the context's pending work (an image waits); the cap (64 KB a language). It draws
+   once its program is `ready`: until then `isSupported` is false, so the chain skips it and the scene is not made
+   transparent; `getShaderBackgroundState(graphics)` gives loading, compiling, ready, unsupported (no code in the
+   backend's language) or the errors in the user's lines. Graphics: a runtime program's WebGPU module compile is
+   pending work (the frame after it draws). Tests: unit (reads, the wrapper's lines, the sources, `url` by a stubbed
+   `fetch`); Dawn (headless, `webgpu-shader-background.test.ts`): the sky around the block, the block as it was, a
+   frozen time, a compile error on the user's line drawing nothing, GLSL-only code skipped. Not as the plan said:
+   pixel checks on Dawn in place of a visual case (as the screen effects'), no WebGL rendering test yet (no native
+   `gl` here); `resolution` below 1 moved to step 4 (a target of its own); the URL load by `fetch`, not the asset
+   manager (an effect gets none; the plugin may pass one later).
 4. **Graphics: chain-only frames (decision 4), before the settings**: without them a live background draws the whole
    scene a frame and stops accumulation. The kept chain input, frames asked for by output-phase effects only, the
-   overlay check; measured before and after.
+   overlay check; measured before and after. And `resolution` (0.25–1): the background drawn into a target of its own
+   at a fraction of the view, composited by a second quad.
 5. **Settings.** The effect in Prism's canvas settings, shown in the background section (by class `background`) with
    the source's choice (the registered presets with their params, custom code in a code field with "edit a copy" of a
    preset, a URL), the compile or load status; the classic UI the same; `canvas-theme.ts`'s luminance for an

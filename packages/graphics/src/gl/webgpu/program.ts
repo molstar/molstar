@@ -247,6 +247,8 @@ export interface WebGPUProgram {
   readonly compiled: boolean;
   /** the module's compile errors, a runtime program's in its fragment source's lines (`WgslProgram.fragmentLines`) */
   readonly errors?: readonly ProgramError[];
+  /** settles once `compiled` (the context's pending work: a status waiting for it is asked again) */
+  readonly whenCompiled: Promise<void>;
   readonly pipelineLayout: GPUPipelineLayout;
   /** one per group, empty where a group has no bindings */
   readonly bindGroupLayouts: readonly GPUBindGroupLayout[];
@@ -313,7 +315,7 @@ export function createWebGPUProgram(
 
   const module = device.createShaderModule({ code, label: name });
   const status: { compiled: boolean; errors?: readonly ProgramError[] } = { compiled: false };
-  module.getCompilationInfo().then((info) => {
+  const whenCompiled = module.getCompilationInfo().then((info) => {
     const lines = code.split('\n');
     const errors: ProgramError[] = [];
     for (const m of info.messages) {
@@ -413,6 +415,7 @@ export function createWebGPUProgram(
     vertexConstants: getOverrideConstants(body, defineValues, 'vertexMain'),
     fragmentConstants: getOverrideConstants(body, defineValues, 'fragmentMain'),
     pipelines: new Map(),
+    whenCompiled,
     get compiled() {
       return status.compiled;
     },
