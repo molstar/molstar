@@ -20,7 +20,16 @@ export {
   type ShaderBackgroundState,
   type ShaderBackgroundValues,
 } from './effect.js';
-export { DefaultShaderBackgroundPresets, type ShaderBackgroundPreset, SkyPreset, WavesPreset } from './presets.js';
+export {
+  AuroraPreset,
+  CloudsPreset,
+  DefaultShaderBackgroundPresets,
+  type ShaderBackgroundPreset,
+  SkyPreset,
+  SpotlightPreset,
+  StarsPreset,
+  WavesPreset,
+} from './presets.js';
 export { parseSourceFile, type ResolvedSource, resolveSource, type ShaderBackgroundSource } from './sources.js';
 export {
   type BackgroundLanguage,

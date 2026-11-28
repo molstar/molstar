@@ -2,7 +2,7 @@
 
 ## Status
 
-Steps 1–5 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its package; its settings in both viewers). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
+Steps 1–6 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its package; its settings in both viewers; presets). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
 live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings, sessions and
 MVS. Built as an extension (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to
 it in graphics. Decisions taken.
@@ -173,9 +173,15 @@ it be an extension on what exists? And what does a live background cost a frame,
    Background section's params, values and props; the status line with an error's line; the theme), the extension's
    `statusOf` and luminance, both apps' registries. Left: "edit a copy" of a preset (the custom code starts as the first
    preset's), params per preset, a code editor with highlighting.
-6. **Presets.** A few written for Mol\* (a starfield turning with `ray`, slow noise clouds, an aurora, a glow
-   following the pointer), each in both languages with its own params and luminance hint, registered by the
-   package's entry; a visual case each.
+6. **Presets** (done). Six, written for Mol\*, each in GLSL and WGSL: `sky` (the default: still, turning with `ray`),
+   `stars` (cells on the sphere of directions, twinkling: turns with the view), `clouds` (value noise in five octaves,
+   drifting), `aurora` (bands waving), `spotlight` (follows the pointer, brighter while pressed: no time, so drawn on
+   moves only), `waves` (animated). Their luminance hints measured on Dawn (the rows around a small scene at the
+   default view). Tests: unit (both languages, unique ids, the same reads in both: still, live, pointer); Dawn (each
+   compiles and draws around the block, on the side of the theme its hint is); medium (native GL,
+   `webgl-shader-background.test.ts`): each preset's GLSL compiles, a GLSL error in the user's line (not run here: no
+   native `gl`; its first run is CI's medium job). Not as the plan said: no params per preset (open, step 5's list), a
+   Dawn pixel check per preset in place of a visual case.
 7. **Trust (decision 9).** The turn-off after a context loss, the `FromState` plugin option and what the settings
    show for a source turned off or restricted. Unit: a restricted app loads a session's custom source as off.
 8. **Later.** Textures as inputs (images, the skybox cube); MVS support (a proposal for its spec: `preset` and `url`

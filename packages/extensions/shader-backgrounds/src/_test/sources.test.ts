@@ -23,6 +23,30 @@ describe('what a background reads', () => {
   });
 });
 
+describe('the presets', () => {
+  it('each have both languages and an id of their own, reading the same inputs in both', () => {
+    const ids = DefaultShaderBackgroundPresets.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids[0]).toBe('sky');
+    for (const p of DefaultShaderBackgroundPresets) {
+      expect(p.glsl, p.id).toMatch(/vec4 background\(BackgroundInput i\)/);
+      expect(p.wgsl, p.id).toMatch(/fn background\(i: BackgroundInput\) -> vec4<f32>/);
+      expect(getSourceReads(p.glsl), p.id).toEqual(getSourceReads(p.wgsl));
+      expect(p.luminance, p.id).toBeGreaterThanOrEqual(0);
+    }
+    const reads = Object.fromEntries(DefaultShaderBackgroundPresets.map((p) => [p.id, getSourceReads(p.wgsl)]));
+    // still ones draw once, the spotlight on pointer moves only
+    expect(reads).toEqual({
+      sky: { time: false, pointer: false },
+      stars: { time: true, pointer: false },
+      clouds: { time: true, pointer: false },
+      aurora: { time: true, pointer: false },
+      spotlight: { time: false, pointer: true },
+      waves: { time: true, pointer: false },
+    });
+  });
+});
+
 describe('the wrapper', () => {
   it("puts the user's code after its declarations, its lines counted out of the errors", () => {
     for (const language of ['glsl', 'wgsl'] as const) {

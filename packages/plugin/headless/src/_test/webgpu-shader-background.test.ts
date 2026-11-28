@@ -12,6 +12,7 @@ import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import {
+  DefaultShaderBackgroundPresets,
   getShaderBackgroundState,
   ShaderBackgroundEffect,
   type ShaderBackgroundProps,
@@ -40,6 +41,18 @@ const on = (p: Partial<ShaderBackgroundValues>): ShaderBackgroundProps => ({
 const custom = (glsl: string, wgsl: string): Partial<ShaderBackgroundValues> => ({
   source: { name: 'custom', params: { glsl, wgsl } },
 });
+
+/** The relative luminance (WCAG) of an sRGB pixel */
+const pixelLuminance = (rgba: number[]) => {
+  const c = (v: number) => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * c(rgba[0]) + 0.7152 * c(rgba[1]) + 0.0722 * c(rgba[2]);
+};
+
+/** where light and dark chrome have the same contrast (`themeForLuminance` of the Prism UI) */
+const ThemeThreshold = 0.179;
 
 /** the rgba at (x, y), rows top to bottom */
 const pixel = (image: Uint8Array, x: number, y: number) =>
@@ -174,6 +187,39 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       vi.useRealTimers();
+      dispose();
+    }
+  });
+
+  it('draws every preset: compiled, around the block, as light or dark as its hint says', {
+    timeout: 120_000,
+  }, async () => {
+    const { graphics, image, dispose } = await setup();
+    try {
+      const plain = await image({ name: 'off', params: {} });
+      for (const preset of DefaultShaderBackgroundPresets) {
+        const drawn = await image(
+          on({ source: { name: 'preset', params: { id: preset.id } }, animate: false, time: 3 }),
+        );
+        expect(getShaderBackgroundState(graphics).state, preset.id).toBe('ready');
+        expect(pixel(drawn, Center, Center), preset.id).toEqual(pixel(plain, Center, Center));
+        // the background's rows above and below the block: drawn, and on the side of the theme its hint is
+        let sum = 0;
+        let n = 0;
+        for (const y of [0, 1, 2, 3, Size - 4, Size - 3, Size - 2, Size - 1]) {
+          for (let x = 0; x < Size; ++x) {
+            sum += pixelLuminance(pixel(drawn, x, y));
+            n += 1;
+          }
+        }
+        const measured = sum / n;
+        expect(measured < ThemeThreshold, `${preset.id}: ${measured.toFixed(3)} vs ${preset.luminance}`).toBe(
+          preset.luminance! < ThemeThreshold,
+        );
+        expect(Array.from(drawn.subarray(0, Size * 4)), preset.id).not.toEqual(Array.from(plain.subarray(0, Size * 4)));
+      }
+      expect(graphics.takeErrors()).toEqual([]);
+    } finally {
       dispose();
     }
   });

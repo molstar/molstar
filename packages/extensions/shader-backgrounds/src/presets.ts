@@ -11,7 +11,10 @@ export interface ShaderBackgroundPreset extends Required<BackgroundSources> {
   readonly id: string;
   readonly label: string;
   readonly description?: string;
-  /** its average luminance (0–1) where known, for themes that adapt to the background */
+  /**
+   * its average luminance (0–1) where known, for themes that adapt to the background: measured on Dawn around a
+   * small scene at the default view (`webgpu-shader-background.test.ts` checks the side of the theme it is on)
+   */
   readonly luminance?: number;
 }
 
@@ -20,7 +23,7 @@ export const SkyPreset: ShaderBackgroundPreset = {
   id: 'sky',
   label: 'Sky',
   description: 'A sky and ground around the scene, turning with the view',
-  luminance: 0.6,
+  luminance: 0.35,
   glsl: `vec4 background(BackgroundInput i) {
     vec3 horizon = vec3(0.86, 0.90, 0.96);
     vec3 zenith = vec3(0.25, 0.45, 0.80);
@@ -46,7 +49,7 @@ export const WavesPreset: ShaderBackgroundPreset = {
   id: 'waves',
   label: 'Waves',
   description: 'Slow dark waves over the view',
-  luminance: 0.15,
+  luminance: 0.04,
   glsl: `vec4 background(BackgroundInput i) {
     vec2 p = i.uv * vec2(i.resolution.x / i.resolution.y, 1.0);
     float t = i.time * 0.2;
@@ -61,5 +64,183 @@ export const WavesPreset: ShaderBackgroundPreset = {
 }`,
 };
 
-/** The presets of the default effect (`ShaderBackgroundEffect`) */
-export const DefaultShaderBackgroundPresets: readonly ShaderBackgroundPreset[] = [SkyPreset, WavesPreset];
+/**
+ * Stars around the scene, turning with the view (by `ray`): three layers of cells on the sphere of directions, a star
+ * in a few of them, twinkling slowly
+ */
+export const StarsPreset: ShaderBackgroundPreset = {
+  id: 'stars',
+  label: 'Stars',
+  description: 'A starfield around the scene, turning with the view',
+  luminance: 0.003,
+  glsl: `float starHash(vec3 q) {
+    vec3 p = fract(q * 0.3183099 + 0.1) * 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+vec4 background(BackgroundInput i) {
+    vec3 color = mix(vec3(0.01, 0.01, 0.03), vec3(0.03, 0.04, 0.09), 0.5 + 0.5 * i.ray.y);
+    for (int layer = 0; layer < 3; layer++) {
+        float l = float(layer);
+        vec3 p = i.ray * (60.0 + 70.0 * l);
+        vec3 cell = floor(p);
+        float h = starHash(cell + l * 17.0);
+        if (h > 0.97) {
+            vec3 offset = vec3(starHash(cell + 1.0), starHash(cell + 2.0), starHash(cell + 3.0)) - 0.5;
+            float d = length(fract(p) - 0.5 - offset * 0.6);
+            float twinkle = 0.75 + 0.25 * sin(i.time * (1.0 + 3.0 * h) + h * 40.0);
+            color += vec3(0.9, 0.95, 1.0) * (1.0 - smoothstep(0.0, 0.12, d)) * twinkle * (h - 0.97) * 33.0;
+        }
+    }
+    return vec4(color, 1.0);
+}`,
+  wgsl: `fn starHash(q: vec3<f32>) -> f32 {
+    let p = fract(q * 0.3183099 + vec3<f32>(0.1)) * 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+fn background(i: BackgroundInput) -> vec4<f32> {
+    var color = mix(vec3<f32>(0.01, 0.01, 0.03), vec3<f32>(0.03, 0.04, 0.09), 0.5 + 0.5 * i.ray.y);
+    for (var layer = 0; layer < 3; layer++) {
+        let l = f32(layer);
+        let p = i.ray * (60.0 + 70.0 * l);
+        let cell = floor(p);
+        let h = starHash(cell + vec3<f32>(l * 17.0));
+        if (h > 0.97) {
+            let offset = vec3<f32>(starHash(cell + vec3<f32>(1.0)), starHash(cell + vec3<f32>(2.0)), starHash(cell + vec3<f32>(3.0))) - vec3<f32>(0.5);
+            let d = length(fract(p) - vec3<f32>(0.5) - offset * 0.6);
+            let twinkle = 0.75 + 0.25 * sin(i.time * (1.0 + 3.0 * h) + h * 40.0);
+            color += vec3<f32>(0.9, 0.95, 1.0) * (1.0 - smoothstep(0.0, 0.12, d)) * twinkle * (h - 0.97) * 33.0;
+        }
+    }
+    return vec4<f32>(color, 1.0);
+}`,
+};
+
+/** Soft clouds drifting over a blue sky: value noise in five octaves */
+export const CloudsPreset: ShaderBackgroundPreset = {
+  id: 'clouds',
+  label: 'Clouds',
+  description: 'Soft clouds drifting over a blue sky',
+  luminance: 0.55,
+  glsl: `float cloudHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float cloudNoise(vec2 p) {
+    vec2 c = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = cloudHash(c);
+    float b = cloudHash(c + vec2(1.0, 0.0));
+    float d = cloudHash(c + vec2(0.0, 1.0));
+    float e = cloudHash(c + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+
+vec4 background(BackgroundInput i) {
+    vec2 p = i.uv * vec2(i.resolution.x / i.resolution.y, 1.0) * 3.0 + vec2(i.time * 0.02, 0.0);
+    float v = 0.0;
+    float amplitude = 0.5;
+    for (int octave = 0; octave < 5; octave++) {
+        v += amplitude * cloudNoise(p);
+        p = p * 2.03 + vec2(1.7, 9.2);
+        amplitude *= 0.5;
+    }
+    vec3 sky = mix(vec3(0.42, 0.62, 0.86), vec3(0.70, 0.82, 0.95), i.uv.y);
+    return vec4(mix(sky, vec3(0.97, 0.97, 0.99), smoothstep(0.45, 0.8, v)), 1.0);
+}`,
+  wgsl: `fn cloudHash(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+
+fn cloudNoise(p: vec2<f32>) -> f32 {
+    let c = floor(p);
+    let f = fract(p);
+    let u = f * f * (vec2<f32>(3.0) - 2.0 * f);
+    let a = cloudHash(c);
+    let b = cloudHash(c + vec2<f32>(1.0, 0.0));
+    let d = cloudHash(c + vec2<f32>(0.0, 1.0));
+    let e = cloudHash(c + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+
+fn background(i: BackgroundInput) -> vec4<f32> {
+    var p = i.uv * vec2<f32>(i.resolution.x / i.resolution.y, 1.0) * 3.0 + vec2<f32>(i.time * 0.02, 0.0);
+    var v = 0.0;
+    var amplitude = 0.5;
+    for (var octave = 0; octave < 5; octave++) {
+        v += amplitude * cloudNoise(p);
+        p = p * 2.03 + vec2<f32>(1.7, 9.2);
+        amplitude *= 0.5;
+    }
+    let sky = mix(vec3<f32>(0.42, 0.62, 0.86), vec3<f32>(0.70, 0.82, 0.95), i.uv.y);
+    return vec4<f32>(mix(sky, vec3<f32>(0.97, 0.97, 0.99), smoothstep(0.45, 0.8, v)), 1.0);
+}`,
+};
+
+/** Green and violet bands waving slowly over a dark sky */
+export const AuroraPreset: ShaderBackgroundPreset = {
+  id: 'aurora',
+  label: 'Aurora',
+  description: 'Green and violet bands waving over a dark sky',
+  luminance: 0.01,
+  glsl: `vec4 background(BackgroundInput i) {
+    vec2 p = i.uv;
+    float t = i.time * 0.15;
+    vec3 color = mix(vec3(0.01, 0.02, 0.05), vec3(0.02, 0.05, 0.10), p.y);
+    for (int band = 0; band < 3; band++) {
+        float k = float(band);
+        float center = 0.55 + 0.12 * k + 0.06 * sin(p.x * (3.0 + k) + t * (1.0 + 0.3 * k)) + 0.03 * sin(p.x * 11.0 - t * 2.0 + k);
+        float d = abs(p.y - center);
+        float glow = exp(-d * d * 400.0) * (0.6 + 0.4 * sin(p.x * 20.0 + t * 3.0 + k * 2.0));
+        color += mix(vec3(0.10, 0.90, 0.50), vec3(0.50, 0.30, 0.90), k / 2.0) * glow * 0.5;
+    }
+    return vec4(color, 1.0);
+}`,
+  wgsl: `fn background(i: BackgroundInput) -> vec4<f32> {
+    let p = i.uv;
+    let t = i.time * 0.15;
+    var color = mix(vec3<f32>(0.01, 0.02, 0.05), vec3<f32>(0.02, 0.05, 0.10), p.y);
+    for (var band = 0; band < 3; band++) {
+        let k = f32(band);
+        let center = 0.55 + 0.12 * k + 0.06 * sin(p.x * (3.0 + k) + t * (1.0 + 0.3 * k)) + 0.03 * sin(p.x * 11.0 - t * 2.0 + k);
+        let d = abs(p.y - center);
+        let glow = exp(-d * d * 400.0) * (0.6 + 0.4 * sin(p.x * 20.0 + t * 3.0 + k * 2.0));
+        color += mix(vec3<f32>(0.10, 0.90, 0.50), vec3<f32>(0.50, 0.30, 0.90), k / 2.0) * glow * 0.5;
+    }
+    return vec4<f32>(color, 1.0);
+}`,
+};
+
+/** A soft light following the pointer over a dark gradient, brighter while a button is held: still otherwise */
+export const SpotlightPreset: ShaderBackgroundPreset = {
+  id: 'spotlight',
+  label: 'Spotlight',
+  description: 'A soft light following the pointer, brighter while a button is held',
+  luminance: 0.02,
+  glsl: `vec4 background(BackgroundInput i) {
+    vec2 aspect = vec2(i.resolution.x / i.resolution.y, 1.0);
+    float d = length((i.uv - i.pointer) * aspect);
+    float strength = i.pointerDown ? 0.55 : 0.35;
+    vec3 base = mix(vec3(0.05, 0.06, 0.09), vec3(0.10, 0.11, 0.15), i.uv.y);
+    return vec4(base + vec3(0.45, 0.55, 0.75) * strength * exp(-d * d * 6.0), 1.0);
+}`,
+  wgsl: `fn background(i: BackgroundInput) -> vec4<f32> {
+    let aspect = vec2<f32>(i.resolution.x / i.resolution.y, 1.0);
+    let d = length((i.uv - i.pointer) * aspect);
+    let strength = select(0.35, 0.55, i.pointerDown);
+    let base = mix(vec3<f32>(0.05, 0.06, 0.09), vec3<f32>(0.10, 0.11, 0.15), i.uv.y);
+    return vec4<f32>(base + vec3<f32>(0.45, 0.55, 0.75) * strength * exp(-d * d * 6.0), 1.0);
+}`,
+};
+
+/** The presets of the default effect (`ShaderBackgroundEffect`), the first its default */
+export const DefaultShaderBackgroundPresets: readonly ShaderBackgroundPreset[] = [
+  SkyPreset,
+  StarsPreset,
+  CloudsPreset,
+  AuroraPreset,
+  SpotlightPreset,
+  WavesPreset,
+];
