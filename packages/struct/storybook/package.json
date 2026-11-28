@@ -21,10 +21,12 @@
     "@molstar/command-language-extension": "workspace:*",
     "@molstar/core": "workspace:*",
     "@molstar/graphics": "workspace:*",
+    "@molstar/model-archive-extension": "workspace:*",
     "@molstar/mvs-stories-example": "workspace:*",
     "@molstar/struct-plugin": "workspace:*",
     "@molstar/struct-viewer": "workspace:*",
-    "@molstar/ui": "workspace:*"
+    "@molstar/ui": "workspace:*",
+    "@molstar/video-export-extension": "workspace:*"
   },
   "devDependencies": {
     "@storybook/addon-docs": "catalog:",

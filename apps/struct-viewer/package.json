@@ -33,9 +33,11 @@
     "@molstar/command-language-extension": "workspace:*",
     "@molstar/core": "workspace:*",
     "@molstar/geo-export-extension": "workspace:*",
+    "@molstar/model-archive-extension": "workspace:*",
     "@molstar/struct-plugin": "workspace:*",
     "@molstar/struct-viewer": "workspace:*",
     "@molstar/ui": "workspace:*",
+    "@molstar/video-export-extension": "workspace:*",
     "tslib": "catalog:"
   },
   "devDependencies": {

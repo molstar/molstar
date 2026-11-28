@@ -30,6 +30,12 @@
     },
     {
       "path": "../../packages/extensions/command-language"
+    },
+    {
+      "path": "../../packages/extensions/model-archive"
+    },
+    {
+      "path": "../../packages/extensions/video-export"
     }
   ]
 }

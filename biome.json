@@ -1364,6 +1364,90 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "packages/extensions/model-archive/src/struct-plugin.ts",
+        "packages/extensions/model-archive/src/struct-viewer.tsx",
+        "packages/extensions/model-archive/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/query-language",
+                      "!@molstar/query-language/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Model Archive's Struct* entries import only core, io, model, graphics, query-language, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-ui or Prism)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/video-export/src/struct-plugin.ts",
+        "packages/extensions/video-export/src/struct-viewer.tsx",
+        "packages/extensions/video-export/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "Video export's Struct* entries import only core, io, model, graphics, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-headless, plugin-ui or Prism)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "javascript": {

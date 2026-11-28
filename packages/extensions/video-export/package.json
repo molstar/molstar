@@ -18,6 +18,16 @@
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
     },
+    "./struct-plugin": {
+      "molstar-src": "./src/struct-plugin.ts",
+      "types": "./lib/struct-plugin.d.ts",
+      "import": "./lib/struct-plugin.js"
+    },
+    "./struct-viewer": {
+      "molstar-src": "./src/struct-viewer.tsx",
+      "types": "./lib/struct-viewer.d.ts",
+      "import": "./lib/struct-viewer.js"
+    },
     "./ui": {
       "molstar-src": "./src/ui.tsx",
       "types": "./lib/ui.d.ts",
@@ -47,7 +57,10 @@
     "@molstar/plugin-ui": "workspace:*",
     "mediabunny": "catalog:",
     "@molstar/prism-viewer": "workspace:*",
-    "@molstar/prism-ui": "workspace:*"
+    "@molstar/prism-ui": "workspace:*",
+    "@molstar/struct-plugin": "workspace:*",
+    "@molstar/struct-viewer": "workspace:*",
+    "@molstar/ui": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

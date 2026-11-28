@@ -888,6 +888,9 @@ importers:
       '@molstar/geo-export-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/geo-export
+      '@molstar/model-archive-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/model-archive
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../../packages/struct/plugin
@@ -897,6 +900,9 @@ importers:
       '@molstar/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@molstar/video-export-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/video-export
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -2562,6 +2568,15 @@ importers:
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../../struct/viewer
+      '@molstar/ui':
+        specifier: workspace:*
+        version: link:../../ui
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -2787,6 +2802,15 @@ importers:
       '@molstar/prism-viewer':
         specifier: workspace:*
         version: link:../../prism/viewer
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../../struct/viewer
+      '@molstar/ui':
+        specifier: workspace:*
+        version: link:../../ui
       h264-mp4-encoder:
         specifier: 'catalog:'
         version: 1.0.12
@@ -3902,6 +3926,9 @@ importers:
       '@molstar/graphics':
         specifier: workspace:*
         version: link:../../graphics
+      '@molstar/model-archive-extension':
+        specifier: workspace:*
+        version: link:../../extensions/model-archive
       '@molstar/mvs-stories-example':
         specifier: workspace:*
         version: link:../../../examples/mvs-stories
@@ -3914,6 +3941,9 @@ importers:
       '@molstar/ui':
         specifier: workspace:*
         version: link:../../ui
+      '@molstar/video-export-extension':
+        specifier: workspace:*
+        version: link:../../extensions/video-export
     devDependencies:
       '@storybook/addon-docs':
         specifier: 'catalog:'
