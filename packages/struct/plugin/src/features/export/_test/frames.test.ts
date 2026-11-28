@@ -1,0 +1,78 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
+import { frameRegion } from '../render.js';
+import { fakeImagePass, pixelAt, withImagePass } from './fake-pass.js';
+
+// The frame renderer below `export.image` (plugin › Canvas › Image, The frame renderer): the plan resolved and the
+// pass prepared once, each frame raw RGBA on demand, the overlays drawn in; for a run that holds the export lane.
+
+let p: SceneTestPlugin;
+beforeAll(async () => {
+  p = await sceneTestPlugin();
+});
+afterAll(() => p.dispose());
+beforeEach(() => p.plugin.detachCanvas());
+
+describe('the frame renderer', () => {
+  it('with no view it rejects (struct.view.none); a refused size rejects with the refusal, before any render', async () => {
+    await expect(p.models.export.frames({ size: 'hd' })).rejects.toMatchObject({ code: 'struct.view.none' });
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    await expect(p.models.export.frames({ size: { width: 9000, height: 9000 } })).rejects.toMatchObject({
+      code: 'struct.export.too-large',
+    });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it('resolves and prepares once; each frame reads the scene again as RGBA, the overlays in the props', async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const frames = await p.models.export.frames({ size: { width: 64, height: 48 }, overlays: { axes: true } });
+    expect([frames.width, frames.height, frames.plan.width]).toEqual([64, 48, 64]);
+    const props = fake.props.length;
+    const a = await frames.frame();
+    const b = await frames.frame();
+    expect(a.length).toBe(64 * 48 * 4);
+    // the content's pixel at the middle is the pass's
+    expect([...a.subarray((24 * 64 + 32) * 4, (24 * 64 + 32) * 4 + 4)]).toEqual([...pixelAt(32, 24)]);
+    expect(b).toEqual(a);
+    // two reads, the props set once (before the first frame)
+    expect(fake.calls).toHaveLength(2);
+    expect(fake.props.length).toBe(props);
+    const axes = (fake.props.at(-1)!.cameraHelper as { axes: { name: string } }).axes;
+    expect(axes.name).not.toBe('off');
+  });
+
+  it("a drawn crop every frame; sides rounded down to the encoder's alignment (1291 → 1290 for H.264)", async () => {
+    expect(frameRegion(1291, 721, 'none', 2)).toEqual({ x: 0, y: 0, width: 1290, height: 720, rounded: true });
+    expect(frameRegion(1290, 720, 'auto', 2)).toEqual({ x: 0, y: 0, width: 1290, height: 720, rounded: false });
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const frames = await p.models.export.frames({
+      size: { width: 201, height: 100 },
+      crop: { x: 0.5, y: 0, width: 0.5, height: 1 },
+      align: 2,
+    });
+    expect([frames.width, frames.height]).toEqual([100, 100]);
+    const px = await frames.frame();
+    expect(px.length).toBe(100 * 100 * 4);
+    expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 101, y: 0, width: 100, height: 100 });
+  });
+
+  it('an aborted signal stops a frame between tiles', async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const frames = await p.models.export.frames({ size: { width: 64, height: 48 } });
+    const stop = new AbortController();
+    stop.abort();
+    await expect(frames.frame(stop.signal)).rejects.toThrow('Aborted');
+  });
+});

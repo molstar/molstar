@@ -2269,6 +2269,14 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
   a TODO.
+- **The frame renderer** (`models.export.frames(request)`, `render.ts`'s `frameRenderer`): for a run that holds the
+  export lane (a video), which cannot run `export.image` per frame (it would wait behind itself) and should not resolve
+  and prepare per frame. The request resolved once (refused with the plan's code, `struct.view.none` with no view),
+  the pass's props set once (what cannot tile turned off with the one warning), the background prepared once; then
+  `frame(signal?)` reads the scene as it is now as raw RGBA, the overlays drawn in, aborted between tiles. The frames'
+  part (`frameRegion`): a drawn crop's box every frame, else the whole frame (an Auto-crop's box would jump, EC-396),
+  its sides rounded down to multiples of the request's `align` (an encoder's even sides, EC-394). The code is the
+  image's chunk; the model's method alone is in the minimal bundle.
 - **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
   listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
   Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`
