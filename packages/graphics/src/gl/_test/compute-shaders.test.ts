@@ -12,8 +12,8 @@ import { GraphicsShaders } from './graphics-shaders.js';
 
 const SourceRoot = 'packages/graphics/src';
 
-/** schema and shader code are generated per call, see the 'grid3d compute' tests */
-const Dynamic = new Set(['gl/webgl/compute/grid3d.ts']);
+/** schema and shader code are generated per call, see the 'grid3d compute' tests; a runtime program's per source */
+const Dynamic = new Set(['gl/webgl/compute/grid3d.ts', 'gl/runtime-program.ts']);
 
 function getSourceFiles(dir: string, files: string[] = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -127,6 +127,22 @@ uniforms, textures and the vertex input are declared from the schema of the rend
 the modules `*.glsl-programs.ts` and `*.wgsl-programs.ts` and import both from the effect's module: a build of one
 backend replaces the other's with an empty stub (`scripts/esbuild/backend-sets.mjs`).
 
+### Programs written at runtime
+
+A program whose source only exists at runtime (a user's shader) is not registered by a module: take it with
+`acquireRuntimeProgram(prefix, { glsl, wgsl })` from `@molstar/graphics/gl/runtime-program`, which imports neither
+backend. It is a full-screen program: the source is the fragment stage alone, the backend adds its quad vertex stage
+(`glsl`: a `main` writing `gl_FragColor`, `gl_FragCoord` from the bottom-left; `wgsl`:
+`@fragment fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32>`, `in.position` from the top-left). A backend
+without its language's source does not support it. The program is named by a hash of its sources, so the same sources
+share one program; `release()` ends a use, and the last one removes it (WebGPU drops its modules and pipelines).
+
+It never blocks a frame and never throws. Ask `graphics.getProgramStatus(program.shaderCode)` before drawing: `unused`
+(no render item has made it; WebGPU makes it on the first draw or `resources.linkPrograms`), `compiling`, `ready`, or
+`error` with its errors, their `line` and `column` in the source you gave (the declarations and the vertex stage before
+it are counted out, the lines of comments and conditionals kept). A failed program draws nothing. The compile is pending
+work, so the canvas draws again when it settles and an image export waits for it.
+
 ## Its instance
 
 `create(ctx)` gets the graphics context, the chain's size and a placeholder input texture, and returns the instance. Its

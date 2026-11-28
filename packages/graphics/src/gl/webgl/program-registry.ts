@@ -5,7 +5,10 @@
  */
 
 // The GLSL programs by name, without the package's own (`programs.ts` registers those): what an extension registers
-// into (`gl/extend/webgl`) imports none of the built-in sources
+// into (`gl/extend/webgl`) imports none of the built-in sources; a runtime program's (`gl/runtime-program`) read by name
+
+import { getRuntimeProgramSources } from '../runtime-program-sources.js';
+import { quad_vert } from './shader/quad.vert.js';
 
 /** Fragment shader output types, only applicable for WebGL2 */
 export type FragOutTypes = { [k in number]: 'vec4' | 'ivec4' };
@@ -15,6 +18,11 @@ export interface GlslProgram {
   readonly vert: string;
   readonly frag: string;
   readonly outTypes: FragOutTypes;
+  /**
+   * the fragment source's lines kept (a runtime program's, not normalized, its conditionals preprocessed line for
+   * line): the compiler's line numbers, less the lines put before it, are the source's
+   */
+  readonly keepLines?: boolean;
 }
 
 const reSingleLineComment = /[ \t]*\/\/.*\n/g;
@@ -50,7 +58,11 @@ export function registerGlslProgram(name: string, vert: string, frag: string, ou
 /** The GLSL sources of the program `name`, throws for unknown programs */
 export function getGlslProgram(name: string): GlslProgram {
   const program = Programs.get(name);
-  if (!program) throw new Error(`no GLSL sources for program '${name}'`);
+  if (!program) {
+    const frag = getRuntimeProgramSources(name)?.glsl;
+    if (frag !== undefined) return { vert: normalizeSource(quad_vert), frag, outTypes: {}, keepLines: true };
+    throw new Error(`no GLSL sources for program '${name}'`);
+  }
   if (!program.normalized) {
     const { vert, frag, outTypes } = program.source;
     program.normalized = { vert: normalizeSource(vert), frag: normalizeSource(frag), outTypes };
@@ -59,7 +71,7 @@ export function getGlslProgram(name: string): GlslProgram {
 }
 
 export function hasGlslProgram(name: string) {
-  return Programs.has(name);
+  return Programs.has(name) || getRuntimeProgramSources(name)?.glsl !== undefined;
 }
 
 /** The names of the registered programs (e.g. for a check that every one compiles) */

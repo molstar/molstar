@@ -2,7 +2,7 @@
 
 ## Status
 
-Step 1 done (underlays and the pointer in graphics). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
+Steps 1 and 2 done (underlays, the pointer, runtime programs in graphics). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
 live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings, sessions and
 MVS. Built as an extension (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to
 it in graphics. Decisions taken.
@@ -55,9 +55,14 @@ it be an extension on what exists? And what does a live background cost a frame,
      neutral convention, as `ICamera.viewport`; the wrapper turns it into the view's uv), the buttons held and where
      the last press began; a move draws the view again only where an effect reading it draws
      (`ScreenEffect.readsPointer(props)`).
-   - Runtime programs (`gl/extend/*`): register a program under a name derived from its source's hash, unregister it
-     on both backends when the last user is disposed, and a compile status per `ShaderCode` (`compiling`, `ready`,
-     `error` with messages and lines) on both backends, compiled asynchronously.
+   - Runtime programs (`gl/runtime-program`, neutral: the sources are strings in `runtime-program-sources.ts`, which
+     the backends' registries read, so an extension imports neither backend): `acquireRuntimeProgram(prefix, { glsl,
+     wgsl })` gives a full-screen program (the fragment stage; the backend adds its quad vertex stage) named by the
+     sources' hash, shared, removed with its last `release()` (WebGPU drops its modules and pipelines; WebGL's
+     reference cache frees with the render items). `GraphicsContext.getProgramStatus(shaderCode)`: `unused`,
+     `compiling`, `ready`, `error` with the errors in the source's lines (the preprocessor's `keepLines`, the GLSL
+     source not normalized, the lines before it counted out). A failed program never draws, on WebGL also a built-in
+     one (the link status checked at finalize). The compile is pending work: drawn when it settles, an export waits.
    - Chain-only frames (decision 4).
 3. **Our own contract, not Shadertoy's.** The user writes one function per language:
    `vec4 background(BackgroundInput i)` in GLSL, `fn background(i: BackgroundInput) -> vec4f` in WGSL, with
@@ -113,9 +118,12 @@ it be an extension on what exists? And what does a live background cost a frame,
    (`updatePointer`, `readsPointer`), the effect docs (`apps/docs/.../v6/graphics/effects.md`). Unit: the pointer
    (device pixels, the press), `readsPointer`, the order, `hasUnderlay`. The scene's transparency under an underlay is
    checked by step 3's visual case.
-2. **Graphics: runtime programs.** Hash-named registration and unregistration on both backends, the compile status
-   with lines, async compile joined to the pass's readiness (resource-readiness.md: an export waits). Unit: a source
-   with an error reports its line; re-registering a changed source draws the new one.
+2. **Graphics: runtime programs** (done). The registry, the backends' lookups, `getProgramStatus`, the line mapping
+   on both backends, failed programs skipped, WebGPU's removal; the effect docs (programs written at runtime). Quick:
+   the registry and the GLSL log parser, WebGPU on a stub device (status, the line through the declarations and the
+   quad stage, the removal); Dawn (headless, `webgpu-runtime-program.test.ts`): a WGSL error on its line; medium
+   (native GL): a GLSL error on its line, through a comment and a conditional, a failed program drawing nothing (not
+   run locally: no native `gl` on this machine).
 3. **The extension: the effect.** Params (`source` as `preset` | `custom` | `url` (decision 8), `animate`, `speed`,
    `time`, `frameRate`, `resolution` scale, `output`), the GLSL and WGSL wrappers and `BackgroundInput`, the read-time
    and pointer detection, the preset registry with a default preset in both languages, `url` loading through the

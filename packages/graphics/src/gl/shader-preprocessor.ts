@@ -25,6 +25,12 @@ export interface PreprocessOptions {
    * otherwise the active `#define`/`#undef` lines are kept for the GLSL compiler
    */
   readonly expandMacros?: boolean;
+  /**
+   * Keep the line count: a line dropped (a directive, an inactive branch) is left empty, so that the compiler's line
+   * numbers are those of `source` (a program written at runtime, its errors shown in its lines); loops unrolled by
+   * `#pragma unroll_loop_start` still change it
+   */
+  readonly keepLines?: boolean;
 }
 
 export class ShaderPreprocessorError extends Error {
@@ -67,6 +73,7 @@ export function preprocessShader(
   options: PreprocessOptions = {},
 ): string {
   const expandMacros = !!options.expandMacros;
+  const keepLines = !!options.keepLines;
   const macros: Macros = new Map();
   for (const [name, value] of defines) macros.set(name, { body: value });
 
@@ -81,8 +88,10 @@ export function preprocessShader(
     const m = line.match(reDirective);
     if (!m) {
       if (isActive()) out.push(expandMacros ? expand(line, macros, new Set(), lineNumber) : line);
+      else if (keepLines) out.push('');
       continue;
     }
+    const before = out.length;
 
     const directive = m[1];
     const rest = m[2].replace(/\/\/.*$/, '').trim();
@@ -164,6 +173,7 @@ export function preprocessShader(
       default:
         throw new ShaderPreprocessorError(`unsupported directive '#${directive}'`, lineNumber);
     }
+    if (keepLines && out.length === before) out.push('');
   }
   if (stack.length > 0) {
     throw new ShaderPreprocessorError('missing #endif', stack[stack.length - 1].line);

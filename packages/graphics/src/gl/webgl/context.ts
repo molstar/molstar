@@ -556,6 +556,7 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
 
     // a program drawn where its GLSL is registered (an outside effect's may have WGSL only)
     isProgramSupported: (shaderCode) => hasGlslProgram(shaderCode.name),
+    getProgramStatus: (shaderCode) => resources.getProgramStatus(shaderCode),
     createGraphicsRenderItem: (drawMode, shaderCode, schema, values, materialId, transparency) => {
       return createGraphicsRenderItem(ctx, drawMode, shaderCode, schema, values, materialId, transparency);
     },

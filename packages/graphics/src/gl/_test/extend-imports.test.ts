@@ -29,10 +29,11 @@ function getRuntimeModules(file: string, seen = new Set<string>()) {
 // An extension registers its programs and kernels without the package's own sources: a WebGL-only build registering an
 // extension's WGSL (or a WebGPU-only one its GLSL) bundles nothing of the other backend but its registry
 describe('the extension modules', () => {
-  // and the chunks of a full-screen pass, modules of strings importing nothing
+  // and the chunks of a full-screen pass and the runtime programs' sources, modules of strings importing nothing
   it('reach only the registries and the full-screen chunks at runtime, no built-in sources nor contexts', () => {
     expect([...getRuntimeModules(path.join(GlSource, 'extend/webgl.ts'))].sort()).toEqual([
       'extend/webgl.ts',
+      'runtime-program-sources.ts',
       'webgl/program-registry.ts',
       'webgl/shader/chunks/bounded-uv.glsl.ts',
       'webgl/shader/chunks/scene-depth.glsl.ts',
@@ -40,6 +41,7 @@ describe('the extension modules', () => {
     ]);
     expect([...getRuntimeModules(path.join(GlSource, 'extend/webgpu.ts'))].sort()).toEqual([
       'extend/webgpu.ts',
+      'runtime-program-sources.ts',
       'webgpu/shader/chunks/quad.wgsl.ts',
       'webgpu/shader/kernel-registry.ts',
       'webgpu/shader/program-registry.ts',

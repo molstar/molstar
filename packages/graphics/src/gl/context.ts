@@ -30,6 +30,7 @@ import type { RenderableSchema, RenderableValues } from './renderable/schema.js'
 import type { Renderbuffer, RenderbufferAttachment, RenderbufferFormat } from './renderbuffer.js';
 import type { ClearValues, RenderState } from './render-state.js';
 import type { DefineValues, ShaderCode } from './shader-code.js';
+import type { ProgramStatus } from './runtime-program.js';
 import type { GraphicsStats, ResourceByteCounts } from './stats.js';
 import type {
   CubeFaces,
@@ -389,6 +390,12 @@ export interface GraphicsContext {
 
   /** Whether the backend implements `shaderCode`; passes whose programs it doesn't are unsupported and fall back */
   isProgramSupported: (shaderCode: ShaderCode) => boolean;
+  /**
+   * Where the programs of `shaderCode` made on this context are, without waiting: `unused` before a render item made
+   * one, `compiling`, `ready`, or `error` with the compile errors (a failed program never draws). A runtime program's
+   * errors are in the lines of its fragment source (`gl/runtime-program`); its draws are skipped while it compiles
+   */
+  getProgramStatus: (shaderCode: ShaderCode) => ProgramStatus;
   createGraphicsRenderItem: (
     drawMode: DrawMode,
     shaderCode: ShaderCode,

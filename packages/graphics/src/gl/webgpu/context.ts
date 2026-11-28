@@ -100,6 +100,14 @@ import { createUniformRing } from './uniform-ring.js';
 import { type BufferPages, createBufferPages } from './buffer-pages.js';
 import { createBundlePassState, createCaptureEncoder, createPassState, type PassState } from './pass-state.js';
 import { getWgslProgram } from './shader/programs.js';
+import type { ShaderCode } from '../shader-code.js';
+import {
+  onRuntimeProgramRemoved,
+  type ProgramStatus,
+  ProgramStatusCompiling,
+  ProgramStatusReady,
+  ProgramStatusUnused,
+} from '../runtime-program.js';
 import type { WgslSampler } from './wgsl-declarations.js';
 import {
   type BackendRenderPassAttachments,
@@ -1331,6 +1339,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     state: RenderState,
     target: WebGPUTargetDescriptor,
   ): GPURenderPipeline | undefined {
+    // a module that failed to compile never draws (a runtime program's errors are its status, `getProgramStatus`)
+    if (program.errors) return undefined;
     const last = program.lastPipeline;
     if (last && last.state === state && last.target === target && last.drawMode === drawMode) return last.pipeline;
     const key = `${getRenderStateId(state)}|${target.key}|${drawMode}`;
@@ -1399,6 +1409,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       depthStencil: config.depthStencil,
     };
     if (failedPipelines.get(program)?.has(key)) {
+      // not while its module's compile is unknown or failed: the pipeline would be invalid
+      if (!program.compiled || program.errors) return undefined;
       const start = isTimingMode ? now() : 0;
       const pipeline = device.createRenderPipeline(descriptor);
       if (isTimingMode)
@@ -1608,6 +1620,24 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   const clearDraw = createClearDraw(device, ring);
 
   const programs = createWebGPUProgramCache(device, onError, onProgramCreated);
+  // a runtime program removed (its last use released): its modules, layouts and pipelines dropped with it
+  const removeRuntimePrograms = onRuntimeProgramRemoved((name) => {
+    const count = programs.deleteName(name);
+    stats.resourceCounts.program -= count;
+    stats.resourceCounts.shader -= count;
+  });
+
+  function getProgramStatus(shaderCode: ShaderCode): ProgramStatus {
+    let any = false;
+    let compiling = false;
+    for (const program of programs.byName(shaderCode.name)) {
+      any = true;
+      if (program.errors) return { state: 'error', errors: program.errors };
+      if (!program.compiled) compiling = true;
+    }
+    if (!any) return ProgramStatusUnused;
+    return compiling ? ProgramStatusCompiling : ProgramStatusReady;
+  }
   /** per variant, the render items not linked for it */
   const pendingLinks = new Map<ProgramVariant, Set<WebGPULinkable>>(AllProgramVariants.map((v) => [v, new Set()]));
   const linkables: WebGPULinkables = {
@@ -1979,6 +2009,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     xr,
 
     isProgramSupported: (shaderCode) => strict || getWgslProgram(shaderCode.name) !== undefined,
+    getProgramStatus,
     createProgramItem: (drawMode, shaderCode, schema, defineValues, linearTextures, transparency) =>
       createWebGPUProgramItem(drawContext, drawMode, shaderCode, schema, defineValues, linearTextures, transparency),
     createGraphicsRenderItem: (drawMode, shaderCode, schema, values, materialId, transparency) =>
@@ -2371,6 +2402,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       preservedColor?.destroy();
       preservedColor = undefined;
       destroyed = true;
+      removeRuntimePrograms();
       pending.clear();
       contextLost.complete();
       // the resources of a lost device are gone with it; its canvas is the one a restored context configures

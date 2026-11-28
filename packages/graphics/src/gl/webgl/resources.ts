@@ -27,6 +27,13 @@ import { createReferenceCache, type ReferenceItem } from '@molstar/core/util/ref
 import type { WebGLParameters } from './context.js';
 import type { GraphicsStats } from '../stats.js';
 import { hashString, hashFnv32a } from '@molstar/core/data/util';
+import {
+  getRuntimeProgramSources,
+  type ProgramStatus,
+  ProgramStatusCompiling,
+  ProgramStatusReady,
+  ProgramStatusUnused,
+} from '../runtime-program.js';
 import type { DefineValues, ShaderCode } from '../shader-code.js';
 import type { RenderableSchema } from '../renderable/schema.js';
 import { asGLRenderbuffer, createRenderbuffer, type GLRenderbuffer } from './renderbuffer.js';
@@ -107,6 +114,8 @@ export interface WebGLResources extends GraphicsResources {
   elements: (array: ElementsType | SegmentedArray, usageHint?: UsageHint) => ElementsBuffer;
   pixelPack: (format: TextureFormat, type: TextureType) => PixelPackBuffer;
   program: (defineValues: DefineValues, shaderCode: ShaderCode, schema: RenderableSchema) => Program;
+  /** Where the programs of `shaderCode` are (`GraphicsContext.getProgramStatus`): finalized here where linked */
+  getProgramStatus: (shaderCode: ShaderCode) => ProgramStatus;
   shader: (type: ShaderType, source: string) => Shader;
   texture: (kind: TextureKind, format: TextureFormat, type: TextureType, filter: TextureFilter) => GLTexture;
   /** a framebuffer of the backend (render pass attachments draw with one each, the WebGL compute its own) */
@@ -258,6 +267,26 @@ export function createResources(
     return hashes;
   }
 
+  /** the programs by name (`ShaderCode.name`), for their status (`getProgramStatus`) */
+  const programsByName = new Map<string, Set<Program>>();
+  const programNames = new Map<Program, string>();
+
+  function getProgramStatus(shaderCode: ShaderCode): ProgramStatus {
+    const programs = programsByName.get(shaderCode.name);
+    if (!programs || programs.size === 0) return ProgramStatusUnused;
+    let compiling = false;
+    for (const p of programs) {
+      // linked in the background (parallel compile): finalized once done, without waiting
+      if (!p.isCompiled() || !p.finalize(false)) {
+        compiling = true;
+        continue;
+      }
+      const errors = p.getErrors();
+      if (errors) return { state: 'error', errors };
+    }
+    return compiling ? ProgramStatusCompiling : ProgramStatusReady;
+  }
+
   const programCache = createReferenceCache(
     (props: ProgramProps) => {
       const array = [props.shaderCode.id];
@@ -276,11 +305,27 @@ export function createResources(
       const program = createProgram(gl, state, extensions, parameters, getShader, props, uniformBlocks);
       if (program.variant !== 'compute') {
         pendingPrograms.add(program);
+      } else if (getRuntimeProgramSources(props.shaderCode.name)) {
+        // a runtime program's compile is pending work: drawn once compiled (an image pass waits), no frame blocks on it
+        trackCompiling(program);
       }
-      return wrap('program', program);
+      const wrapped = wrap('program', program);
+      const { name } = props.shaderCode;
+      let named = programsByName.get(name);
+      if (!named) programsByName.set(name, (named = new Set()));
+      named.add(wrapped);
+      programNames.set(wrapped, name);
+      return wrapped;
     },
     (program: Program) => {
       pendingPrograms.delete(program);
+      const name = programNames.get(program);
+      if (name !== undefined) {
+        programNames.delete(program);
+        const named = programsByName.get(name);
+        named?.delete(program);
+        if (named?.size === 0) programsByName.delete(name);
+      }
       program.destroy();
     },
   );
@@ -412,6 +457,7 @@ export function createResources(
     program: (defineValues: DefineValues, shaderCode: ShaderCode, schema: RenderableSchema) => {
       return wrapCached(programCache.get({ defineValues, shaderCode, schema }));
     },
+    getProgramStatus,
     renderbuffer: (format: RenderbufferFormat, attachment: RenderbufferAttachment, width: number, height: number) => {
       return wrap('renderbuffer', createRenderbuffer(gl, format, attachment, width, height, state));
     },

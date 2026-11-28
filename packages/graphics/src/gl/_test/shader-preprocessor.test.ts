@@ -89,6 +89,17 @@ describe('shader preprocessor', () => {
     expect(run(lines('#ifdef dA', '#define X 1', '#endif', 'X'), [], true)).toBe('X');
   });
 
+  it('keeps the line count where asked: what it drops left empty', () => {
+    const source = lines('#define X 1', '#if defined(dA)', 'a', '#else', 'b', '#endif', 'c X');
+    const kept = preprocessShader(source, new Map(), { expandMacros: true, keepLines: true });
+    expect(kept).toBe(lines('', '', '', '', 'b', '', 'c 1'));
+    expect(kept.split('\n').length).toBe(source.split('\n').length);
+    // the directives the compiler reads kept as they are
+    expect(preprocessShader(source, new Map([['dA', '']]), { keepLines: true })).toBe(
+      lines('#define X 1', '', 'a', '', '', '', 'c X'),
+    );
+  });
+
   it('unrolls loops', () => {
     const source = lines(
       '#pragma unroll_loop_start',
