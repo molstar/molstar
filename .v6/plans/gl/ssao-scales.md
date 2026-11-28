@@ -2,11 +2,32 @@
 
 ## Status
 
-- **Current**: planned (the lattice of option 4, thresholds in CSS pixels, old `levels` lists not mapped). Three
-  problems: multi-scale SSAO loses all occlusion once the camera is further away than the largest level allows, its
-  levels switch on and off abruptly (in time while zooming, and in space across a depth gradient), and the depth-aware
-  upsampling's range weight is absolute and very peaked. Whether a joint bilateral upsampling
+- **Current**: done but for review (steps 1-3, 5-7; step 4 measured and dropped). Three problems: multi-scale SSAO lost
+  all occlusion once the camera was further away than the largest level allowed, its levels switched on and off abruptly
+  (in time while zooming, and in space across a depth gradient), and the depth-aware upsampling's range weight is
+  absolute and very peaked. Whether a joint bilateral upsampling
   ([Kopf et al. 2007](https://johanneskopf.de/publications/jbu/)) helps without costing more is answered below.
+  - **Measured on the ladder** (`occlusion/multi-scale-ladder`, nine cells of one cluster at 24 to 6144 from the camera,
+    scaled with the distance; mean occlusion per cell against the image without occlusion): before, the far cell 1.0 %
+    and 0.3 % a quarter octave further (the others 3-10 %), now 7.8 / 8.9 %; between quarter-octave zoom steps pixels
+    whose occlusion changes by more than 10 %: 446 / 90 / 143 before, 18 / 24 / 10 now.
+  - **The blur had to follow** (not planned): the lattice brought occlusion back far away, but grainy: the blur's taps
+    beyond the nearest stopped at 0.8 Å (`BlurMaxDistance`, against over-blurring single-scale detail at larger view
+    distances) and its depth bias was a fixed 0.5 Å, both narrower than a pixel there. With multi-scale the taps reach
+    `nearThreshold` CSS pixels (the smallest size a level has; reaching the kernel's 7 texels instead doubled the blur's
+    extent on screen at half resolution: 100 instead of 17 pixels off the full-resolution image by more than 16) and the
+    bias is at least twice the tap's distance in view space (slopes to about 63°); single scale unchanged.
+  - **Step 4 dropped**: the relative range kernel with the nearest-depth fallback measured the same as the old weight
+    against full resolution (`multi-scale`: 23 / 364 / 1596 pixels off by more than 16 / 8 / 4, the old 18 / 335 / 1658,
+    RMS 1.37 both; the ladder 223 pixels apart by more than 4, none visible). `1 / (0.001 + |Δz|)` is relative in effect
+    (only its ratios count) and the occlusion is blurred before it is upsampled; the camera it needed in the occlusion
+    effect and a uniform in three programs were not worth it.
+  - **Step 5 kept**: against full-depth sampling, pixels off by more than 8 / RMS: the screen fractions 284 / 1.68
+    (ladder, 384 px), 0 / 0.47 (1536 px); 16 / 32 texels 163 / 1.30, 3 / 0.94; 32 / 64 texels 4 / 0.86, 3 / 0.55, and
+    the rings where the copy changed (faint arcs in the ladder's cells) gone.
+  - **Cost** (step 6; `render/assembly-60-spacefill-ssao-multiscale`, 2560x1440, RTX 4070 Ti, WebGPU, two runs of 21):
+    the SSAO pass 0.16-0.17 → 0.18 ms, the blur 0.03 → 0.04-0.05 ms, the frame 1.70-1.71 → 1.73-1.74 ms; single scale
+    unchanged. WebGL2's timer queries (ANGLE) were too noisy to compare in these runs.
 
 ## Where things stand
 

@@ -26,8 +26,11 @@ override oNSamples: i32 = 32;
 override oLevels: i32 = 3;
 
 const PI = 3.14159265;
-const QuarterThreshold = 0.1;
-const HalfThreshold = 0.05;
+// multi-scale samples this far from the pixel (SSAO texels) read the half and the quarter depth copies: their texels
+// at most 1/16 of the offset wide, as close to the full depth as a fraction of the screen picked them on large screens
+// and closer on small ones, without rings where the copy changes
+const QuarterThreshold = 64.0;
+const HalfThreshold = 32.0;
 
 fn smootherstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     let t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
@@ -87,7 +90,7 @@ fn getLevelDepth(v: vec4<f32>) -> f32 {
 }
 
 fn getMappedDepth(coords: vec2<f32>, selfCoords: vec2<f32>) -> f32 {
-    let d = distance(coords, selfCoords);
+    let d = distance(coords * uObject.uTexSize, selfCoords * uObject.uTexSize);
     if (d > QuarterThreshold) {
         return getLevelDepth(read_tDepthQuarter(coords));
     } else if (d > HalfThreshold) {
@@ -102,7 +105,7 @@ fn getMappedDepth(coords: vec2<f32>, selfCoords: vec2<f32>) -> f32 {
     }
 
     fn getMappedDepthTransparentWithAlpha(coords: vec2<f32>, selfCoords: vec2<f32>) -> vec2<f32> {
-        let d = distance(coords, selfCoords);
+        let d = distance(coords * uObject.uTexSize, selfCoords * uObject.uTexSize);
         if (d > QuarterThreshold) {
             return unpackRGBAToDepthWithAlpha(read_tDepthQuarterTransparent(coords));
         } else if (d > HalfThreshold) {
@@ -222,24 +225,26 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 
     var occlusion = 0.0;
     #if defined(dMultiScale)
-        let pixelSize = getPixelSize(selfCoords, selfDepth);
+        // the levels are radii of a lattice, \`uBaseRadius * 2^(k * uSpacing)\` for any integer k; the \`oLevels\` from
+        // the first whose size on screen (CSS pixels) is at least \`uNearThreshold\` run, each faded in and out over an
+        // octave at the ends of [\`uNearThreshold\`, \`uFarThreshold\`]: continuous with the distance, at any distance
+        let pixelSize = getPixelSize(selfCoords, selfDepth) * uObject.uPixelScale;
+        let firstLevel = ceil(log2(uObject.uNearThreshold * pixelSize / uObject.uBaseRadius) / uObject.uSpacing);
         for (var l = 0; l < oLevels; l++) {
-            let radius = uObject.uLevelRadius[l].x;
-            // TODO: smooth transition
-            if (pixelSize * uObject.uNearThreshold > radius) {
-                continue;
-            }
-            if (pixelSize * uObject.uFarThreshold < radius) {
+            let radius = uObject.uBaseRadius * exp2((firstLevel + f32(l)) * uObject.uSpacing);
+            let levelPixels = radius / pixelSize;
+            let weight = smoothstep(uObject.uNearThreshold, 2.0 * uObject.uNearThreshold, levelPixels) * (1.0 - smoothstep(0.5 * uObject.uFarThreshold, uObject.uFarThreshold, levelPixels));
+            if (weight <= 0.0) {
                 continue;
             }
             var levelOcclusion = 0.0;
             for (var i = 0; i < oNSamples; i++) {
                 let sampleViewPos = selfViewPos + (TBN * uObject.uSamples[i]) * radius;
                 let coords = projectToWindow(sampleViewPos);
-                levelOcclusion += sampleOcclusion(sampleViewPos, coords, selfCoords, selfViewPos.z, radius, uObject.uLevelBias[l].x, true);
+                levelOcclusion += sampleOcclusion(sampleViewPos, coords, selfCoords, selfViewPos.z, radius, 1.0, true);
             }
             levelOcclusion /= f32(oNSamples);
-            occlusion = max(occlusion, levelOcclusion);
+            occlusion = max(occlusion, weight * levelOcclusion);
         }
     #else
         for (var i = 0; i < oNSamples; i++) {

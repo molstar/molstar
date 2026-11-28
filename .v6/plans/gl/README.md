@@ -92,6 +92,10 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 
 ## In progress or paused
 
+- [ssao-scales.md](ssao-scales.md): done but for review: multi-scale SSAO as a lattice of radii in a window that
+  slides with the pixel size (CSS pixels): occlusion at any distance, levels faded in and out (no jumps); its blur and
+  depth-copy picking by size on screen; the JBU range kernel for the upsampling measured no better and dropped.
+
 - [load-time.md](load-time.md): the yeast cell's load, 14.2 s of CPU to the first frame, now first drawn 2.47 s after
   navigation in Prism (the GPU-side structures built on the GPU or not at all, uploads of runs and colors cut, the
   precompile complete); stopped, what is left of the 1.7 s from the data listed in its Status.
@@ -237,11 +241,6 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
   `Canvas3D.asyncIdentify(…).wait()`).
 
 ## Not started
-
-- [ssao-scales.md](ssao-scales.md): planned: multi-scale SSAO as a lattice of radii in a window that slides with the
-  pixel size (CSS pixels): no loss of occlusion at any distance, levels faded in and out (no jumps); the depth-aware
-  upsampling with a range kernel relative to the pixel footprint and a nearest-depth fallback (JBU's range term, same
-  four reads).
 
 - [mesoscale-lod.md](mesoscale-lod.md): proposed: levels of detail for mesoscale scenes: one metric (error on screen
   in CSS pixels), bands (several representations of a target over one instance source, chosen by the cull), exact

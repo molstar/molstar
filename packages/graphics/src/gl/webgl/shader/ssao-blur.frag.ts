@@ -72,7 +72,9 @@ void main(void) {
     const int halfKernelSize = dOcclusionKernelSize / 2;
     // only if kernelSize is odd
     for (int i = -halfKernelSize; i <= halfKernelSize; i++) {
-        if (abs(float(i)) > 1.0 && abs(float(i)) * pixelSize > 0.8) continue;
+        // no taps beyond \`uBlurMaxDistance\` in view space (single scale: the occlusion's detail is of a fixed size)
+        // nor beyond \`uBlurMaxTexels\` (multi-scale: of a size on screen)
+        if (abs(float(i)) > 1.0 && (abs(float(i)) * pixelSize > uBlurMaxDistance || abs(float(i)) > uBlurMaxTexels)) continue;
 
         vec2 sampleCoords = coords + float(i) * offset;
         if (outsideBounds(sampleCoords)) {
@@ -87,7 +89,8 @@ void main(void) {
         }
 
         float sampleViewZ = getViewZ(sampleDepth);
-        if (abs(selfViewZ - sampleViewZ) >= uBlurDepthBias) {
+        // the bias grows with the tap's distance on sloped surfaces (\`uBlurDepthSlope\`, multi-scale)
+        if (abs(selfViewZ - sampleViewZ) >= max(uBlurDepthBias, uBlurDepthSlope * abs(float(i)) * pixelSize)) {
             continue;
         }
 

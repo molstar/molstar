@@ -128,6 +128,28 @@ export function meshPrimitives(): Mesh {
   return MeshBuilder.getMesh(state);
 }
 
+/**
+ * A ladder of distances for a camera at the origin looking down -z (vertical field of view `fov` radians): a 3x3 grid
+ * of the same cluster (a spiked ball in front of a slab), cell `i` (row-major from the top left) at a distance of
+ * `distance * 2^i` and scaled with it, so that every cell looks alike on screen and only what depends on the size in
+ * the world (SSAO's levels) differs from cell to cell
+ */
+export function meshDistanceLadder(distance: number, fov: number): Mesh {
+  const state = MeshBuilder.createState();
+  const t = Math.tan(fov / 2);
+  for (let i = 0; i < 9; ++i) {
+    const d = distance * Math.pow(2, i);
+    const x = (((i % 3) - 1) * 2 * t * d) / 3;
+    const y = ((1 - Math.floor(i / 3)) * 2 * t * d) / 3;
+    state.currentGroup = i;
+    MeshBuilder.addPrimitive(state, translateScale(x, y, -d, 0.1 * t * d), SpikedBall(3));
+    const slab = Mat4.fromTranslation(Mat4(), Vec3.create(x, y, -1.2 * d));
+    Mat4.scale(slab, slab, Vec3.create(0.55 * t * d, 0.55 * t * d, 0.05 * t * d));
+    MeshBuilder.addPrimitive(state, slab, Box());
+  }
+  return MeshBuilder.getMesh(state);
+}
+
 export function meshBox(size: number): Mesh {
   const state = MeshBuilder.createState();
   state.currentGroup = 0;
