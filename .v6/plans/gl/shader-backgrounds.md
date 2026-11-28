@@ -1,0 +1,139 @@
+# Plan: Shader backgrounds
+
+## Status
+
+Proposed; nothing built. Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
+live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings, sessions and
+MVS. Built as an extension (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to
+it in graphics. One open question at the end.
+
+## Question
+
+Does a shader background need a new background variant in graphics, a background extension point of its own, or can
+it be an extension on what exists? And what does a live background cost a frame, and what happens to accumulation?
+
+## Current state
+
+- `BackgroundPass` (`canvas3d/passes/background.ts`): one compute renderable on a full-screen quad,
+  `BackgroundParams.variant` a closed `PD.MappedStatic` (skybox, image, two gradients); drawn by
+  `PostprocessingPass.render` into the compose target beneath the scene, which is composited premultiplied over it
+  (`DrawPass.isTransparentBackground`, `draw.ts:1478`: the scene drawn with a transparent background where the
+  background is enabled, or bloom composites the solid colour). Not extensible.
+- Screen effects (`canvas3d/effects/effect.ts`, `extensions/screen-effects`): descriptors listed per canvas
+  (`Canvas3DOptions.effects`, a `PluginRegistryEntry`), their props built from the list, ordered by stage, class and
+  priority; programs by name through `@molstar/graphics/gl/extend/*`, per props where they vary (`programsFor`);
+  `phase: 'output'` runs once on an accumulated image (multi-sampling, illumination); `EffectView` gives the frame's
+  time, the view-projection and `requestFrame()` (motion blur settling), undefined for an image pass.
+- Pointer: `canvas3d.input` (`InputObserver`, CSS pixels from the canvas's top-left); nothing reaches a pass.
+- Programs: the caches are keyed by the program's name (WebGL `shaderCode.id`, WebGPU `name|defines|schemaKey`), not
+  its source; `unregisterWgslProgram` exists, no GLSL counterpart; compile errors are logged (WebGL `console.warn`,
+  a throw on link; WebGPU `takeErrors`, debug only), not reported to the caller. The only runtime-generated program
+  is grid3d (WebGL).
+- A requested frame (`requestFrame`, `wantsDraw`) draws the whole scene again: there is no frame that only reruns the
+  output chain.
+- No GLSL↔WGSL translator (wgsl-strategy.md: Mol\*'s own programs hand-written; `.v6/designs/webgpu.md`: none at
+  runtime).
+
+## Decisions (proposed)
+
+1. **An extension, on the effect API: no new background variant, no background extension point.** A background
+   effect (`ShaderBackgroundEffect`, in a package of its own, `extensions/shader-backgrounds`: its wrappers, presets
+   and settings are more than a screen effect's) draws its shader and composites the effect's input (the scene, premultiplied, with a
+   transparent background) over it. As an effect it gets, without new code: listing and bundling per app, props in the
+   canvas's settings, the order (first in `optics`, before the `focus` class: depth of field blurs it as it blurs the
+   background today), stereo eyes and view rectangles (`io.viewport`), the image pass, the HDR chain's linear input
+   (`io.linear`), time and `requestFrame`, and `phase: 'output'` (decision 4). A separate background extension point
+   would repeat all of that. The built-in variants stay in `BackgroundPass`; with both on, the effect covers the
+   built-in one (documented, not prevented).
+2. **Graphics gets generic additions only**, each useful beyond backgrounds:
+   - `ScreenEffect.underlay` (or `composites: 'background'`): the effect replaces the background, so the scene is drawn
+     premultiplied with a transparent background while it is enabled (one more term in `isTransparentBackground`, as
+     bloom's).
+   - `EffectView.pointer`: the pointer over the view, in device pixels from the view's bottom-left, with buttons and
+     the last press; a move wakes the view only for effects that declare they read it (`reads: ['pointer']` or a flag).
+   - Runtime programs (`gl/extend/*`): register a program under a name derived from its source's hash, unregister it
+     on both backends when the last user is disposed, and a compile status per `ShaderCode` (`compiling`, `ready`,
+     `error` with messages and lines) on both backends, compiled asynchronously.
+   - Chain-only frames (decision 4).
+3. **Our own contract, not Shadertoy's.** The user writes one function per language:
+   `vec4 background(BackgroundInput i)` in GLSL, `fn background(i: BackgroundInput) -> vec4f` in WGSL, with
+   `BackgroundInput` holding `uv` (0–1 in the view, bottom-left), `pixel` (device pixels), `resolution`, `ray` (the
+   world direction through the pixel, a perspective copy for orthographic cameras, as the skybox), `time`, `delta`,
+   `frame`, `pointer` (uv) and `pointerDown`, and the camera (`position`, `direction`, `up`, `view`, `projection`,
+   `near`, `far`, `fov`). The wrapper declares the inputs from the schema, builds the struct, calls the function and
+   applies the post-steps (opacity, the composite of the scene); a line offset maps errors to the user's lines. The
+   colours returned are display values, decoded where the space is linear, unless the source asks for linear output
+   (`output: 'linear'`, light above 1 kept in the HDR chain).
+4. **A live background reruns the chain, not the scene.** Today `requestFrame` draws the scene again each frame and
+   restarts accumulation (temporal multi-sampling and illumination never converge). With `phase: 'output'` the effect
+   runs once on the accumulated image; a frame requested only by output-phase effects (`requestFrame({ chain: true })`
+   or a per-effect `isAnimated(props)`) reruns the chain from the kept input: no scene draw, accumulation kept. A
+   camera move or a scene change draws everything as now. To check: an image-stage effect runs per sample where the
+   helpers' overlay is drawn (`ScreenEffect.phase` docs); the background must not be forced per sample by it (the
+   overlay drawn over the chain's result, or the background effect's stage exempted). Measured on a 4V6X
+   ball-and-stick and PetWorld: ms a frame with a live background, before and after.
+5. **Live only where the source reads time.** A source that names no time input (checked on the user code, comments
+   stripped) draws once; one that reads `pointer` draws on moves only. Otherwise the effect asks for frames, capped
+   (`frameRate`, default 30) and switchable (`animate`, `speed`, a frozen `time` for exports and tests).
+6. **Two languages, no translator.** GLSL on WebGL, WGSL on WebGPU; a source in only the other language is
+   unsupported on that backend (`isSupported` false: the built-in background or the colour, the settings saying why).
+   A source may carry both; the presets do. No GLSL↔WGSL translation, as for Mol\*'s own programs
+   (wgsl-strategy.md).
+7. **Errors are state.** The effect exposes the compile (or load) status of its current source (decision 2) for the settings
+   form; a failing source draws nothing (the background underneath shows) and never throws out of the draw.
+8. **Sources: a preset, custom code or a URL** (`source: PD.MappedStatic`):
+   - `preset`: a registered preset by id, its params (each preset declares its own: colours, speed, scale) beside it.
+     The state stores the id and the params, not the code: a session keeps following an improved preset. An unknown id
+     (a preset of an extension not bundled) draws nothing and the settings say which id is missing.
+   - `custom`: the code inline, per language (`glsl`, `wgsl`), stored in the state; the settings offer a preset's code
+     as its start ("edit a copy"). Capped in size (64 KB a language) where it goes into a session; a URL state takes
+     only `preset` and `url` sources, its length limited.
+   - `url`: a `.glsl` or `.wgsl` file (or a JSON with both) loaded through the asset manager, as the image and skybox
+     backgrounds load theirs (`Asset`, readiness: an export waits), a load error shown as a compile error.
+   - Presets are registered, not a closed list: a `ShaderBackgroundPreset` (`id`, `label`, code per language, its
+     params, a luminance hint for themes) in a per-plugin registry filled by `PluginRegistryEntry`s, as
+     `Background.Styles` fills the classic UI's background presets; the package's own presets are one such entry.
+   - Code written by the AI assistant is a `custom` source; the compile status (decision 7) is what it reads back.
+9. **Trust follows the source.** A shader cannot read other origins, tabs or files, only the inputs it is given; its
+   risk is a hang (a context loss, on some systems a driver reset). Presets are our code. Custom code typed in the
+   settings or set through the API runs. Custom and `url` sources arriving with a session, MVS or a URL state run too,
+   guarded: a context loss within a few frames of a new source turns it off and the settings say so; a plugin option
+   (`ShaderBackgrounds.FromState`: `run` | `presets-only` | `off`) lets an app that shows untrusted state restrict
+   them. No confirmation prompt by default (open question).
+
+## Steps
+
+1. **Graphics: `underlay` and `pointer`.** The effect flag in `isTransparentBackground`; `EffectView.pointer` from
+   `canvas3d.input` (`pixelRatio`, the view rectangle, stereo eyes), waking the view on moves for effects that read
+   it. Unit: the pointer conversion; the scene's transparency with an underlay effect on.
+2. **Graphics: runtime programs.** Hash-named registration and unregistration on both backends, the compile status
+   with lines, async compile joined to the pass's readiness (resource-readiness.md: an export waits). Unit: a source
+   with an error reports its line; re-registering a changed source draws the new one.
+3. **The extension: the effect.** Params (`source` as `preset` | `custom` | `url` (decision 8), `animate`, `speed`,
+   `time`, `frameRate`, `resolution` scale, `output`), the GLSL and WGSL wrappers and `BackgroundInput`, the read-time
+   and pointer detection, the preset registry with a default preset in both languages, `url` loading through the
+   asset manager, the size cap, a `PluginRegistryEntry`; the package in
+   `scripts/workspace/inventory.json` and the root `tsconfig.json` references. Unit: the wrapper's output and the
+   detection, a preset's state holding its id and not its code, an unknown id, a `url` source from a fixture
+   (no network), the cap. Quick lane: the default compiles on WebGPU (Dawn); medium: on the native GL backend; a visual case per
+   backend at a fixed time.
+4. **Graphics: chain-only frames (decision 4), before the settings**: without them a live background draws the whole
+   scene a frame and stops accumulation. The kept chain input, frames asked for by output-phase effects only, the
+   overlay check; measured before and after.
+5. **Settings.** The effect in Prism's canvas settings, shown in the background section (by class `background`) with
+   the source's choice (the registered presets with their params, custom code in a code field with "edit a copy" of a
+   preset, a URL), the compile or load status; the classic UI the same; `canvas-theme.ts`'s luminance for an
+   underlay effect (the base colour or a declared hint); a changelog entry file in `.v6/changelogs/`.
+6. **Presets.** A few written for Mol\* (a starfield turning with `ray`, slow noise clouds, an aurora, a glow
+   following the pointer), each in both languages with its own params and luminance hint, registered by the
+   package's entry; a visual case each.
+7. **Trust (decision 9).** The turn-off after a context loss, the `FromState` plugin option and what the settings
+   show for a source turned off or restricted. Unit: a restricted app loads a session's custom source as off.
+8. **Later.** Textures as inputs (images, the skybox cube); MVS support (a proposal for its spec: `preset` and `url`
+   first).
+
+## Open questions
+
+- A confirmation prompt before running custom or `url` sources from loaded state (decision 9)? Proposed: none; the
+  turn-off after a context loss and the `FromState` option instead, since a heavy session can hang a tab as well and
+  a prompt on every shared session gets clicked through.
