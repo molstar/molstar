@@ -8,7 +8,7 @@
 - [x] **SCENE-OTHER** (`briefs/scene-other.md`, strong, `8db7f977f`) Scene's other rows: a row kind with its body, Open, busy, the inspector's primary action, a refresh on outside state; the stand-in moved onto it; the empty Focus group dropped
 
 <!-- Stage 2: Assembly symmetry, the command language -->
-- [ ] **SYMMETRY** (`briefs/symmetry.md`, strong) Assembly symmetry: its row (4HHB's C2), axes, Color by cluster, the fetch on the asset manager
+- [x] **SYMMETRY** (`briefs/symmetry.md`, strong, `c068d3e94`) Assembly symmetry: its row (4HHB's C2), axes, Color by cluster, the fetch on the asset manager
 - [x] **CMDLANG** (`briefs/cmdlang.md`, strong, `2826144a5`) the Console tab, `script.run`, `pymol `, `vmd `, `!` in the command menu, scripts from Open files
 
 <!-- Stage 3: Model Archive, video export -->
