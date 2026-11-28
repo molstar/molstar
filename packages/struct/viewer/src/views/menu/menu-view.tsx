@@ -115,7 +115,7 @@ function standInField(close: () => void): HTMLInputElement {
     type: 'text',
     'aria-label': 'Search commands',
     'aria-busy': 'true',
-    autocomplete: 'off',
+    autocomplete: 'off' as const,
     'data-struct-menu-standin': '',
     style: 'position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none;',
     onKeyDown: (e: Event) => {
