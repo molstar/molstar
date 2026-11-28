@@ -44,15 +44,14 @@ export const SsaoParams = {
           { description: 'A radius of the levels is 2^x, the others 2^(x + k * spacing) for any whole k' },
         ),
         spacing: PD.Numeric(3, { min: 1, max: 8, step: 0.5 }, { description: 'Octaves between the levels' }),
-        nearThreshold: PD.Numeric(
-          10,
-          { min: 1, max: 50, step: 1 },
-          { description: 'Levels smaller on screen (CSS pixels) are left out, faded over an octave above' },
-        ),
-        farThreshold: PD.Numeric(
-          1500,
-          { min: 100, max: 10000, step: 100 },
-          { description: 'Levels larger on screen (CSS pixels) are left out, faded over an octave below' },
+        reach: PD.Numeric(
+          3,
+          { min: 0.25, max: 3, step: 0.25 },
+          {
+            description:
+              'The largest level on screen, in viewport heights: levels run at full weight up to half of it and fade ' +
+              "out by it (beyond 3 most of a level's samples would fall off screen)",
+          },
         ),
       }),
       off: PD.Group({}),
@@ -119,15 +118,34 @@ const MaxBlurBound = 1e30;
 const MaxLevels = 16;
 
 /**
- * The multi-scale levels' thresholds, clamped so that the fades (an octave at each end of the window) don't overlap,
- * and how many lattice radii, `spacing` octaves apart, fit into the window: the levels a pixel runs
+ * The smallest multi-scale level on screen, in CSS pixels and in SSAO texels (the larger applies): half of the kernel's
+ * samples lie within a third of its radius (`getSamples`), and a level only measures occlusion with them at least ~2.5
+ * texels out, beyond the pixel's own upsampling footprint and rotation tile; 16 CSS pixels are those 8 texels at the
+ * default resolution scale and a pixel ratio of 1, so that the levels don't change with the pixel ratio
  */
-function getLevelWindow(nearThreshold: number, farThreshold: number, spacing: number) {
-  const near = Math.max(1, nearThreshold);
-  const far = Math.max(4 * near, farThreshold);
-  const s = Math.max(0.5, spacing);
-  const count = Math.min(MaxLevels, Math.floor(Math.log2(far / near) / s) + 1);
-  return { near, far, spacing: s, count };
+const NearCssPixels = 16;
+const NearTexels = 8;
+
+/** the tallest viewport (CSS pixels) the multi-scale level count allows for, so that a resize doesn't recompile */
+const MaxViewportCssPixels = 4000;
+
+/**
+ * The window of the multi-scale levels' sizes on screen (CSS pixels): from `NearCssPixels` (or `NearTexels`) to
+ * `reach` viewport heights, at least two octaves apart so that the fades (an octave at each end) don't overlap
+ */
+function getLevelWindow(reach: number, texelsPerCssPixel: number, viewportCssHeight: number) {
+  const near = Math.max(NearCssPixels, NearTexels / texelsPerCssPixel);
+  const far = Math.max(4 * near, reach * viewportCssHeight);
+  return { near, far };
+}
+
+/**
+ * How many lattice radii, `spacing` octaves apart, fit into the widest window (the smallest near threshold, the
+ * tallest viewport): the levels a pixel runs, those outside a narrower window skipped by their weight
+ */
+function getLevelCount(reach: number, spacing: number) {
+  const far = Math.max(4 * NearCssPixels, reach * MaxViewportCssPixels);
+  return Math.min(MaxLevels, Math.floor(Math.log2(far / NearCssPixels) / spacing) + 1);
 }
 
 export class SsaoPass {
@@ -449,16 +467,15 @@ export class SsaoPass {
 
     if (props.multiScale.name === 'on') {
       const mp = props.multiScale.params;
-      const levelWindow = getLevelWindow(mp.nearThreshold, mp.farThreshold, mp.spacing);
-      if (this.renderable.values.dLevels.ref.value !== levelWindow.count) {
+      const spacing = Math.max(0.5, mp.spacing);
+      const levelCount = getLevelCount(mp.reach, spacing);
+      if (this.renderable.values.dLevels.ref.value !== levelCount) {
         needsUpdateSsao = true;
 
-        ValueCell.update(this.renderable.values.dLevels, levelWindow.count);
+        ValueCell.update(this.renderable.values.dLevels, levelCount);
       }
       ValueCell.updateIfChanged(this.renderable.values.uBaseRadius, Math.pow(2, mp.baseRadius) * camera.scale);
-      ValueCell.updateIfChanged(this.renderable.values.uSpacing, levelWindow.spacing);
-      ValueCell.updateIfChanged(this.renderable.values.uNearThreshold, levelWindow.near);
-      ValueCell.updateIfChanged(this.renderable.values.uFarThreshold, levelWindow.far);
+      ValueCell.updateIfChanged(this.renderable.values.uSpacing, spacing);
     } else {
       ValueCell.updateIfChanged(this.renderable.values.uRadius, Math.pow(2, props.radius) * camera.scale);
     }
@@ -551,8 +568,15 @@ export class SsaoPass {
     const texelsPerCssPixel = h > 0 ? (texHeight / h) * this.graphics.pixelRatio : 1;
     ValueCell.updateIfChanged(this.renderable.values.uPixelScale, texelsPerCssPixel);
 
+    if (props.multiScale.name === 'on') {
+      const viewportCssHeight = (v.height > 0 ? v.height : h) / this.graphics.pixelRatio;
+      const levelWindow = getLevelWindow(props.multiScale.params.reach, texelsPerCssPixel, viewportCssHeight);
+      ValueCell.updateIfChanged(this.renderable.values.uNearThreshold, levelWindow.near);
+      ValueCell.updateIfChanged(this.renderable.values.uFarThreshold, levelWindow.far);
+    }
+
     // multi-scale levels are chosen by their size on screen, so is the blur: its taps within the smallest size a level
-    // has (`nearThreshold`, CSS pixels), not within a view space distance, and a depth bias that grows on sloped
+    // has (the near threshold, CSS pixels), not within a view space distance, and a depth bias that grows on sloped
     // surfaces (to about 63°) rather than a fixed one (far away a pixel is wider than it)
     const multiScaleBlur = props.multiScale.name === 'on';
     const blurMaxDistance = multiScaleBlur ? MaxBlurBound : BlurMaxDistance;
@@ -701,14 +725,14 @@ export const SsaoSchema = {
   uBias: UniformSpec('f'),
 
   dMultiScale: DefineSpec('boolean'),
-  /** the levels a pixel runs (`getLevelWindow`), of the lattice `uBaseRadius * 2^(k * uSpacing)` */
+  /** the levels a pixel runs (`getLevelCount`), of the lattice `uBaseRadius * 2^(k * uSpacing)` */
   dLevels: DefineSpec('number'),
   uBaseRadius: UniformSpec('f'),
   uSpacing: UniformSpec('f'),
-  /** the window of the levels' sizes on screen, in CSS pixels */
+  /** the window of the levels' sizes on screen, in CSS pixels (`getLevelWindow`) */
   uNearThreshold: UniformSpec('f'),
   uFarThreshold: UniformSpec('f'),
-  /** CSS pixels per SSAO texel */
+  /** SSAO texels per CSS pixel */
   uPixelScale: UniformSpec('f'),
 };
 export const SsaoShaderCode = ShaderCode('ssao');
@@ -754,13 +778,13 @@ function getSsaoRenderable(
     uBias: ValueCell.create(0.8),
 
     dMultiScale: ValueCell.create(false),
-    dLevels: ValueCell.create(3),
+    dLevels: ValueCell.create(4),
     uBaseRadius: ValueCell.create(Math.pow(2, 2)),
     uSpacing: ValueCell.create(3),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),
-    uNearThreshold: ValueCell.create(10.0),
-    uFarThreshold: ValueCell.create(1500.0),
+    uNearThreshold: ValueCell.create(NearCssPixels),
+    uFarThreshold: ValueCell.create(3000),
     uPixelScale: ValueCell.create(1),
   };
 

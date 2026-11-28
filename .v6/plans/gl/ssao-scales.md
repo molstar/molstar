@@ -14,9 +14,9 @@
   - **The blur had to follow** (not planned): the lattice brought occlusion back far away, but grainy: the blur's taps
     beyond the nearest stopped at 0.8 Å (`BlurMaxDistance`, against over-blurring single-scale detail at larger view
     distances) and its depth bias was a fixed 0.5 Å, both narrower than a pixel there. With multi-scale the taps reach
-    `nearThreshold` CSS pixels (the smallest size a level has; reaching the kernel's 7 texels instead doubled the blur's
-    extent on screen at half resolution: 100 instead of 17 pixels off the full-resolution image by more than 16) and the
-    bias is at least twice the tap's distance in view space (slopes to about 63°); single scale unchanged.
+    the near threshold (the smallest size a level has; reaching the kernel's 7 texels instead doubled the blur's extent
+    on screen at half resolution: 100 instead of 17 pixels off the full-resolution image by more than 16) and the bias
+    is at least twice the tap's distance in view space (slopes to about 63°); single scale unchanged.
   - **Step 4 dropped**: the relative range kernel with the nearest-depth fallback measured the same as the old weight
     against full resolution (`multi-scale`: 23 / 364 / 1596 pixels off by more than 16 / 8 / 4, the old 18 / 335 / 1658,
     RMS 1.37 both; the ladder 223 pixels apart by more than 4, none visible). `1 / (0.001 + |Δz|)` is relative in effect
@@ -25,9 +25,18 @@
   - **Step 5 kept**: against full-depth sampling, pixels off by more than 8 / RMS: the screen fractions 284 / 1.68
     (ladder, 384 px), 0 / 0.47 (1536 px); 16 / 32 texels 163 / 1.30, 3 / 0.94; 32 / 64 texels 4 / 0.86, 3 / 0.55, and
     the rings where the copy changed (faint arcs in the ladder's cells) gone.
-  - **Cost** (step 6; `render/assembly-60-spacefill-ssao-multiscale`, 2560x1440, RTX 4070 Ti, WebGPU, two runs of 21):
-    the SSAO pass 0.16-0.17 → 0.18 ms, the blur 0.03 → 0.04-0.05 ms, the frame 1.70-1.71 → 1.73-1.74 ms; single scale
-    unchanged. WebGL2's timer queries (ANGLE) were too noisy to compare in these runs.
+  - **Thresholds by pixel size** (after review, option 8): the near threshold derived, the far one `reach` viewport
+    heights. On the ladder (spacing 3): the near threshold at 6 / 10 / 16 CSS pixels (3 / 5 / 8 texels at pixel ratio
+    1. 120 / 87 / 44 pixels jumping by more than 10 % over seven zoom steps; with `reach` the cells' occlusion at pixel
+       ratio 2 (384 CSS px, 768 px) within 0.3 points of ratio 1's, at 1440 px within 0.5 of 384 px's. `reach` 1 lowers
+       the far cells' occlusion from 7-11 % to 5-7 %. Spacing 2 is smoother (31 against 52 jumping pixels, the cells
+       8.7-11.1 % against 6.3-11.0 %) but costs 0.29 ms against 0.16 at 2560x1440 (a fourth level in the window of a
+       tall viewport): spacing stays 3.
+  - **Cost** (step 6; `render/assembly-60-spacefill-ssao-multiscale`, 2560x1440, RTX 4070 Ti, three runs of 41): WebGPU
+    the SSAO pass 0.16 ms as before (0.18 with the thresholds of 10 and 1500 CSS pixels), the blur 0.03 → 0.04-0.05 ms;
+    WebGL2 the SSAO pass 0.17-0.18 → 0.18-0.19 ms, the blur 0.03 → 0.06 ms; single scale unchanged. WebGL2's GPU timings
+    hold for the passes; the timer of the whole SSAO group swings 0.3-2.2 ms between runs (ANGLE), as does a page's
+    first case.
 
 ## Where things stand
 
@@ -82,11 +91,10 @@
 4. **A lattice of radii sliding with the pixel size** (chosen): the levels are not a list but every radius
    `R_k = R_0 * 2^(k * s)` for integer `k` (unbounded both ways; `R_0` the anchor, `s` the spacing in octaves, default
    2^2 Å and 3: the lattice holds today's 4, 32, 256, 2048 Å). Per pixel only the radii whose size on screen
-   `r_k = R_k / pixelSize` (CSS pixels, option 7) lies in `[nearThreshold, farThreshold]` run: the first is
-   `k_0 = ceil((log2(nearThreshold * pixelSize / R_0)) / s)`, then a fixed count
-   `dLevels = ceil(log2(far / near) / s) + 1` (3 with the defaults: 7.2 octaves at 3 apart), a constant loop bound
-   (WebGL1). Each level fades in and out over one octave at the ends of the window,
-   `w = smoothstep(near, 2 near, r) * (1 - smoothstep(far / 2, far, r))`, and
+   `r_k = R_k / pixelSize` (CSS pixels, option 7) lies in `[near, far]` (option 8) run: the first is
+   `k_0 = ceil((log2(near * pixelSize / R_0)) / s)`, then a fixed count `dLevels = floor(log2(far / near) / s) + 1` for
+   the widest window (4 with the defaults), a constant loop bound (WebGL1). Each level fades in and out over one octave
+   at the ends of the window, `w = smoothstep(near, 2 near, r) * (1 - smoothstep(far / 2, far, r))`, and
    `occlusion = max(occlusion, w * levelOcclusion)`.
    - **Continuous**: the window slides with `log2(pixelSize)`; a level enters at weight 0 and leaves at weight 0, in
      time (zoom) and in space (receding surfaces).
@@ -97,8 +105,8 @@
    - **Cost**: at most `dLevels` levels a pixel, as today's maximum within the band (3 of 4 with the defaults); far away
      no longer free (it computed nothing). Two `log2` and a few ALU per pixel.
    - **Params** (a v6 break of `SsaoParams.multiScale.on`, recorded in `breaking-v6-changes.md`): `levels` (the list of
-     radius and bias) becomes `baseRadius` (`R_0` as 2^x), `spacing` (`s`, octaves) and one `bias`; `nearThreshold`,
-     `farThreshold` stay, in CSS pixels. The per-level bias goes (the defaults are all 1; a bias by `k` if needed
+     radius and bias) becomes `baseRadius` (`R_0` as 2^x), `spacing` (`s`, octaves) and one `bias`; `nearThreshold` and
+     `farThreshold` become `reach` (option 8). The per-level bias goes (the defaults are all 1; a bias by `k` if needed
      later). The MVS and Prism params that mirror the list follow.
 5. **Fades and a growing largest level on the fixed list** (the minimal fix): the fades of option 4 on the four levels,
    the largest level's radius `max(R, pixelSize * nearThreshold)` so it never drops out (the smallest's
@@ -114,6 +122,15 @@
    the SSAO target's; the level choice no longer depends on `resolutionScale`, the canvas resolution or the pixel ratio.
    The default multi-scale image changes (back to how it looked at `resolutionScale` 1 and pixel ratio 1); the visual
    images are updated.
+8. **The window by pixel size, one param** (decided after review): `near = max(16 CSS px, 8 SSAO texels)`, not a param:
+   half of the kernel's samples lie within a third of its radius (`getSamples`), and they measure occlusion only at
+   least ~2.5 texels out, beyond the pixel's own upsampling footprint and rotation tile; 16 CSS pixels are those 8
+   texels at the default resolution scale and pixel ratio 1 (the same look at ratio 2), the texels bound a lower
+   resolution scale. `far = reach * viewport height` (`reach` default and max 3): samples off screen clamp to its edge,
+   and a level at full weight (up to `far / 2`) keeps half of its samples on screen up to 1.5 viewport heights; a fixed
+   number of CSS pixels was a different reach on every viewport. The level count is for a viewport up to 4000 CSS
+   pixels, so a resize does not recompile. New name, so the old states' `nearThreshold` / `farThreshold` (pixels) are
+   dropped, not read as viewport heights.
 
 ## Steps
 

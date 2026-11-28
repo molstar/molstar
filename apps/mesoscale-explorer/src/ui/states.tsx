@@ -90,8 +90,7 @@ function adjustPluginProps(ctx: PluginContext) {
             params: {
               baseRadius: 2,
               spacing: 3,
-              nearThreshold: 10,
-              farThreshold: 1500,
+              reach: 3,
             },
           },
           radius: 5,

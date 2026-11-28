@@ -30,16 +30,16 @@ const multiScale: (typeof ssao)['multiScale'] = {
   params: {
     baseRadius: 2,
     spacing: 3,
-    nearThreshold: 10,
-    farThreshold: 1500,
+    reach: 3,
   },
 };
 
 /**
  * Multi-scale SSAO by the distance (`meshDistanceLadder`, 24 to 6144 from the camera, times `2^(step / 4)`): the cells
  * look alike but for the levels that run; at 384 px (the field of view 45°) a CSS pixel is about `0.0022 * distance`
- * wide, so a level of the lattice (4, 32, 256, 2048 ...) runs from about 750 / 1500 px down to 20 / 10 px, the largest
- * cells by levels beyond the old list's; the `step`s a quarter octave apart, as frames of a zoom, change little
+ * wide, so a level of the lattice (4, 32, 256, 2048 ...) runs at full weight from 32 px (faded in from 16, the SSAO
+ * texture's 8 texels at half resolution) to 576 px (faded out by 1152, three viewport heights), the largest cells by
+ * levels beyond the old list's; the `step`s a quarter octave apart, as frames of a zoom, change little
  */
 function multiScaleLadderCase(step: number): VisualTestCase {
   const fov = Math.PI / 4;

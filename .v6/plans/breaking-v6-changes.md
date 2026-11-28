@@ -1616,6 +1616,8 @@ on getting the first member's bytes alone, or partial bytes from a damaged file,
 `SsaoParams.multiScale.on` (`PostprocessingProps.occlusion`) has `baseRadius` and `spacing` instead of `levels` (a
 list of `{ radius, bias }`): the levels are every radius `2^(baseRadius + k * spacing)`, those a pixel runs chosen by
 their size on screen, so occlusion stays at any distance. The per-level bias is gone, the top-level `bias` applies.
-`nearThreshold` and `farThreshold` count CSS pixels (they counted SSAO texels) and are bounded below (1, 100). Code
-setting `levels` sets `baseRadius` (the smallest radius's exponent) and `spacing` (the exponents' step); the old
-default list is `baseRadius: 2, spacing: 3`. A stored `levels` list is ignored.
+`nearThreshold` and `farThreshold` (SSAO texels) are gone: the smallest level on screen follows from the kernel's
+resolution (16 CSS pixels, at least 8 SSAO texels), the largest is `reach` viewport heights (default 3). Code setting
+`levels` sets `baseRadius` (the smallest radius's exponent) and `spacing` (the exponents' step); the old default list
+is `baseRadius: 2, spacing: 3`; code setting `farThreshold` sets `reach` (or leaves the default). A stored `levels`
+list and stored thresholds are ignored.

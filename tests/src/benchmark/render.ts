@@ -807,7 +807,7 @@ export const RenderCases: BenchmarkCase<any>[] = [
   ),
   renderCase(
     'render/assembly-60-spacefill-ssao-multiscale',
-    '60 instanced copies of 7qpd as spacefill with multi-scale SSAO (four levels), 2560x1440',
+    '60 instanced copies of 7qpd as spacefill with multi-scale SSAO (the default levels), 2560x1440',
     async () => {
       const s = await getAssembly();
       const ssao = PD.getDefaultValues(SsaoParams);
