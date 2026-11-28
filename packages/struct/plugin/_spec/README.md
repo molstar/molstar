@@ -101,11 +101,12 @@ section names its own models as they land.
   Lazy).
 - **Two contexts.** An extension's (`StructExtensionContext`): the models, `settings` (the composed features' settings
   params' values, by feature id), `report(issue)` (in the run in flight), and, amendments, `config`, the `storage` port
-  and its `persistKey`, `runs.scope` (plugin › Commands › Runner). A built-in's (`StructFeatureContext`) adds the
-  engine, `runs.guard`, `checkpoint.add` (plugin › History › Checkpoint), `engineData` (the bridge's write of each
-  update: what a derived model follows, plugin › Scene) and `settle.add` (a source of its own pending work `settle`
-  waits for). Why: the engine, the guards and the checkpoint are the plugin's insides; an extension reaches the engine
-  through its `engineHook` only (plugin › Extensions).
+  and its `persistKey`, `runs.scope` (plugin › Commands › Runner), `commands` (the manager untyped by id: `run`,
+  `group`, `registered`; slice 3, for a lane command that composes others, the command language's `script.run`). A
+  built-in's (`StructFeatureContext`) adds the engine, `runs.guard`, `checkpoint.add` (plugin › History › Checkpoint),
+  `engineData` (the bridge's write of each update: what a derived model follows, plugin › Scene) and `settle.add` (a
+  source of its own pending work `settle` waits for). Why: the engine, the guards and the checkpoint are the plugin's
+  insides; an extension reaches the engine through its `engineHook` only (plugin › Extensions).
 - **`Feature.with(options)`** (`featureWithOptions`): a built-in narrowed by its own options, checked against its PD
   params (`checkArgs`, as a run's args): an unknown key or a value of another kind throws
   `struct.compose.invalid-options` with `field` and `allowed` in `data`. Why: a typo in a host's composition fails where
@@ -2445,9 +2446,11 @@ at the feature's disposal. Why: the minimal composition carries none of it.
 anything loads; then in one step the first session (the others said, `struct.data.sessions-dropped`, EC-56), then the
 MolViewSpec files (one load: the later files' steps appended, or only the first, `struct.data.mvs-dropped`), then the
 data files, then the SeqViewSpec files (`data.load-svs`, when the `sequence` feature is composed; after the data, so
-they link to what the gesture loaded). A script, or a format whose command is not composed, is
-`struct.data.unsupported-file`; an unknown file is an issue and the rest still load (EC-55); nothing loadable fails as
-the first unknown did. A session sets the camera itself (`LoadEvent.camera`).
+they link to what the gesture loaded), then the scripts whose format's command is composed (an extension's: the command
+language's `script.open`, which puts the script in its console and runs nothing, EC-289). A script whose command is not
+composed, or a format whose command is not, is `struct.data.unsupported-file`; an unknown file is an issue and the rest
+still load (EC-55); nothing loadable fails as the first unknown did. A session sets the camera itself
+(`LoadEvent.camera`).
 
 ## Sequence
 
@@ -3309,8 +3312,11 @@ use and Retry run; never throws: `{ ok }` or `{ ok: false, code, message }`, `co
 creation only when the composition has a lazy part or an eager extension with a hook or a session part, else at the
 first `mount`. Why: a composition without extensions carries only the stub check and the facade.
 
-- **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards, no checkpoint levels;
-  its behaviors' owner is its id. A lazy built-in (a stub in `features`) gets the built-in's context when it loads.
+- **An extension's context is the narrow one** (`StructExtensionContext`): no engine, no guards; `checkpoint.add` only
+  (a level of what its commands keep, so a step's Undo and a failed group put it back; its removal on the part's `init`
+  disposal); its `commands` the manager's `run`, `group` and `registered` by id, so a lane command of its own composes
+  others in a `group` as a feature's does (Commands, Runner); its behaviors' owner is its id. A lazy built-in (a stub in
+  `features`) gets the built-in's context when it loads.
 - **What is applied at run time** (a lazy load, a mount): `engine`, `engineHook`, `models` (`models.ext[id]`),
   `commands` (its overrides applied), its menu part (`groups`, `menu`), `init`, `behaviors` (their overrides applied),
   `formats`, `session`. `settings`, `labels`, `presets` and `loadActions` are read once at creation: an extension
@@ -3351,11 +3357,15 @@ first `mount`. Why: a composition without extensions carries only the stub check
 
 - **A stub composes** (F-COMPOSE-5): `LazyStructExtension.stub` declares its commands (id, title, category, group,
   shortcut, scope, and optionally `params`, their shape, and `effect`), behaviors (id, label), formats, generated
-  prefixes and `session` (`kinds`, the `v5` transformer ids it translates). Its commands are registered as proxies (an
-  override's `null` leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params` are checked
-  before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do. Its formats
-  are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors' overrides are checked at creation and
-  applied when it loads.
+  prefixes, menu prefixes and `session` (`kinds`, the `v5` transformer ids it translates). Its commands are registered
+  as proxies (an override's `null` leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params`
+  are checked before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do.
+  Its formats are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors' overrides are checked at
+  creation and applied when it loads.
+- **Its menu prefixes** (`stub.prefixes`: `char`, `title`, `placeholder`; a palette prefix is a place, its label
+  declared) are the menu's from creation: typing one loads the part (a row says it is loading; a failed load says why,
+  its row retries); its `changed` is `plugin.extensions.list`, so as the part lands its rows are the loaded part's
+  prefix of that char without a keystroke, and none when the loaded part brings no such prefix.
 - **First use loads it**: a run of one of its commands (the plugin's `run` loads first, then runs: one outcome, the
   loaded command's), from the menu, a key or a group (the stub's own run: with a declared `effect`, the runner's run in
   its lane, which loads and runs the loaded command in place, its `check` first: one run, one outcome, its signal, so a

@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@molstar/assembly-symmetry-extension": "workspace:*",
+    "@molstar/command-language-extension": "workspace:*",
     "@molstar/core": "workspace:*",
     "@molstar/graphics": "workspace:*",
     "@molstar/mvs-stories-example": "workspace:*",

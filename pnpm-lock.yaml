@@ -3893,6 +3893,9 @@ importers:
       '@molstar/assembly-symmetry-extension':
         specifier: workspace:*
         version: link:../../extensions/assembly-symmetry
+      '@molstar/command-language-extension':
+        specifier: workspace:*
+        version: link:../../extensions/command-language
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core

@@ -63,8 +63,10 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   const keepSame = keepRows<Row>((r) => `${group.value ?? ''}|${query.value.trim() ? 's' : 'b'}|${rowKey(r)}`, sameRow);
   // Made again when the context changes too: a row's reason it cannot run (`when`) follows it while the menu is open.
   // The same rows (kept objects) are the same list: nothing downstream is told.
+  // and when a prefix says its rows changed (a part loaded)
+  const changed = prefixes.flatMap((p) => (p.changed ? [p.changed] : []));
   const rows = derive(
-    [query, group, manager.commands, manager.groups, manager.context],
+    [query, group, manager.commands, manager.groups, manager.context, ...changed],
     (t, g) => keepSame(listRows(manager, prefixOf, t, g)),
     (a, b) => a.length === b.length && a.every((x, i) => x === b[i]),
   );

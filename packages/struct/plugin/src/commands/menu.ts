@@ -8,7 +8,7 @@
 // menu loads none of it): what `@molstar/ui`'s `CommandMenu` is given besides the manager. The first one installs the
 // formats port (`target` and the parts') and the groups shown from `groupMin` commands; a lazy part that loads later
 // joins both, and every menu's prefixes. Each adds the prefixes (the parts', then the host's: the first char wins, a
-// later one is said once) and the commands' own forms by id (the viewer's views, opaque here: found only while the
+// later one is said once; a lazy part's declared ones until it loads) and the commands' own forms by id (the viewer's views, opaque here: found only while the
 // command is registered).
 
 import type { CommandMenuPrefix } from '@molstar/ui/commands/types';
@@ -42,6 +42,53 @@ export interface StructMenu<F = unknown> {
   setValues(values: Readonly<Record<string, unknown>> | undefined): void;
   /** Its `groupMin` released: the one held before it (another menu's) applies again. */
   dispose(): void;
+}
+
+/**
+ * A lazy part's prefix before it loads (plugin › Extensions › Lazy): its rows the loaded part's own prefix of the same
+ * char once it is in (from the next keystroke: an open menu reads its rows as the text changes); until then one row
+ * that says it is loading, which the first text after the prefix starts; a failed load says why, and its row retries.
+ */
+function stubPrefix(
+  plugin: StructPlugin,
+  host: MenuHost,
+  ctx: StructMenuContext,
+  owner: string,
+  title: string,
+  declared: Pick<CommandMenuPrefix, 'char' | 'title' | 'placeholder'>,
+): CommandMenuPrefix {
+  const real = () => {
+    const part = (host.parts as readonly MenuPart[]).find((p) => p.id === owner);
+    return part?.menu?.prefixes?.({ ...ctx, ...plugin.commands.context.value }).find((p) => p.char === declared.char);
+  };
+  return {
+    ...declared,
+    // the rows read again as the part loads or fails: the loaded part's rows replace "Loading…" as it lands
+    changed: plugin.extensions.list,
+    items: (text) => {
+      const own = real();
+      if (own) return own.items(text);
+      const info = plugin.extensions.list.value.find((e) => e.id === owner);
+      // loaded without this prefix (its stub declared more than it brings): no rows
+      if (info?.state === 'loaded') return [];
+      if (info?.state === 'failed') {
+        return [
+          {
+            id: `${owner}:failed`,
+            label: `${title} could not load: ${info.error?.message ?? ''}`,
+            detail: 'Try again',
+            icon: 'circle-alert',
+            run: () => {
+              void plugin.extensions.load(owner);
+              return true;
+            },
+          },
+        ];
+      }
+      if (info?.state !== 'loading') void plugin.extensions.load(owner);
+      return [{ id: `${owner}:loading`, label: `Loading ${title}…`, icon: 'loader-circle', run: () => true }];
+    },
+  };
 }
 
 /** The formats and the shown groups, once per plugin: the first menu model's. */
@@ -102,6 +149,15 @@ export function createStructMenu<F = unknown>(plugin: StructPlugin, options: Str
       } catch (e) {
         say('struct.menu.prefix-failed', part.id, { message: e instanceof Error ? e.message : String(e) });
       }
+    }
+    // a lazy part's declared prefixes, until it loads: typing one loads it (plugin › Extensions › Lazy)
+    const loaded = new Set(host.parts.map((p) => p.id));
+    for (const part of plugin.spec.extensions ?? []) {
+      if (!('stub' in part) || loaded.has(part.id) || !part.stub.prefixes?.length) continue;
+      add(
+        part.id,
+        part.stub.prefixes.map((p) => stubPrefix(plugin, host, ctx, part.id, part.title, p)),
+      );
     }
     add('host', options.prefixes ?? []);
     return out;

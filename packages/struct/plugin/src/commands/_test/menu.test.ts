@@ -217,6 +217,29 @@ describe('groups, prefixes and forms', () => {
     }
   });
 
+  it('a stub prefix the loaded part does not bring: its row goes once the part loads (no "Loading…" left)', async () => {
+    const q = await testStructPlugin({
+      extensions: [
+        {
+          id: 'menu-stub',
+          title: 'Stub',
+          stub: { prefixes: [{ char: '~', title: 'Tilde' }] },
+          load: async () => ({ id: 'menu-stub', title: 'Stub', version: '1' }),
+        },
+      ],
+    });
+    try {
+      const m = createStructMenu(q);
+      const tilde = m.prefixes.find((p) => p.char === '~')!;
+      expect(tilde.items('x').map((i) => i.label)).toEqual(['Loading Stub…']);
+      expect((await q.extensions.load('menu-stub')).ok).toBe(true);
+      expect(tilde.items('x')).toEqual([]);
+      m.dispose();
+    } finally {
+      await q.dispose();
+    }
+  });
+
   it("F-CMD-9: prefixes are the parts' then the host's; a taken char is said and left out, a throw too", () => {
     const menu = createStructMenu(plugin, { prefixes: [prefix('#', 'Host snapshots'), prefix('pymol ', 'PyMOL')] });
     expect(menu.prefixes.map((p) => `${p.char} ${p.title}`)).toEqual(['@ Nodes', '# Snapshots', 'pymol  PyMOL']);

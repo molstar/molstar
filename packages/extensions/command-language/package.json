@@ -25,6 +25,7 @@
     },
     "./_test/*": null,
     "./prism-viewer/console": null,
+    "./struct/console-view": null,
     "./language/_test/*": null,
     "./prism-viewer/_test/*": null
   },

@@ -161,9 +161,9 @@ host's or an extension's viewer part is entries in `viewerSpec.places`, after th
 resolution. Built: `rail-tab` (Layout), `card`, `stage-pane` (Layout), `stage-top` (Stage), `canvas-toolbar` (Stage),
 `rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections (`home-import`,
 `selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`, `inspector-section`: a
-view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`; label lines: `labels`;
-load options: `formats`; tool modes: `tools`; sequence tracks: `sequenceTracks`, plugin › Sequence), and
-`scene-other-row` (Scene › Other rows).
+view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`, a lazy part's
+`stub.prefixes` before it loads; label lines: `labels`; load options: `formats`; tool modes: `tools`; sequence tracks:
+`sequenceTracks`, plugin › Sequence), and `scene-other-row` (Scene › Other rows).
 
 - **Extensions are trusted** (plugin › Extensions › Trust): their views run in the page as the person, no sandbox; the
   places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
@@ -289,7 +289,9 @@ load options: `formats`; tool modes: `tools`; sequence tracks: `sequenceTracks`,
 `views/menu/`: `@molstar/ui`'s `CommandMenu` (commands §5) over `plugin.commands`. `CommandMenuModel` holds everything,
 with no DOM; `CommandMenuLayer` draws it in the stage's overlays, the menu's view a chunk loaded at the first open
 (`loadCommandMenu`; a failed load closes the menu, the next open tries again). Why: the app's start carries the model
-only (the view measured 42 kB minified).
+only (the view measured 42 kB minified). While it loads, a stand-in field takes the focus and what is typed, the menu
+starts with that text, and the focus goes back to what had it before the menu draws (so closing returns it there). Why:
+a press on a button that takes no focus (Safari) left it in the field that had it, and the line went there.
 
 - **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
   opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, its key as caption),
