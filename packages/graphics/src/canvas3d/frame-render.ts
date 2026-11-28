@@ -19,7 +19,7 @@ import { isStereoPyramidOf } from './passes/hi-z.js';
 import type { FrameProducts } from './passes/products.js';
 import type { Canvas3DFrameEvents } from './frame-events.js';
 import type { ViewPlan } from './passes/draw.js';
-import type { EffectView } from './effects/effect.js';
+import type { EffectPointer, EffectView } from './effects/effect.js';
 
 /** What the frame render reads besides the canvas's parts */
 export interface Canvas3DFrameRenderHost {
@@ -40,6 +40,8 @@ export interface Canvas3DFrameRenderHost {
   readonly events: Canvas3DFrameEvents;
   /** the canvas's time of the tick */
   time(): number;
+  /** the pointer over the canvas (`EffectView.pointer`), updated in place */
+  readonly pointer: EffectPointer;
 }
 
 /**
@@ -81,6 +83,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     time: 0,
     viewProjection: Mat4(),
     previous: undefined,
+    pointer: host.pointer,
     requestFrame: () => host.requestFrame(),
   };
   /**

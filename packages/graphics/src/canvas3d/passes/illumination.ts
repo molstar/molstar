@@ -555,7 +555,7 @@ export class IlluminationPass {
     this.tracing.render(
       b,
       ctx,
-      props.transparentBackground,
+      this.drawPass.isSceneTransparent(ctx.scene, props),
       props.illumination,
       iteration,
       forceRenderInput,
@@ -572,7 +572,7 @@ export class IlluminationPass {
 
   private setupRenderer(ctx: RenderContext<Camera>, props: Props) {
     const { renderer, camera, scene, frame } = ctx;
-    renderer.setTransparentBackground(props.transparentBackground);
+    renderer.setTransparentBackground(this.drawPass.isSceneTransparent(scene, props));
     renderer.setDrawingBufferSize(this.tracing.composeTarget.getWidth(), this.tracing.composeTarget.getHeight());
     renderer.setPixelRatio(this.graphics.pixelRatio);
     const { x, y, width, height } = camera.viewport;
@@ -606,7 +606,7 @@ export class IlluminationPass {
       if (b.drawing) this.current.inputFrameId = ctx.frameId ?? 0;
       // render color & depth
       if (b.drawing) this.setupRenderer(ctx, props);
-      else renderer.setTransparentBackground(props.transparentBackground);
+      else renderer.setTransparentBackground(this.drawPass.isSceneTransparent(scene, props));
       this.renderInput(b, renderer, camera, scene, props, ctx.helper.overlay.isEnabled, clipGhostEnabled, ctx);
       this.renderHelpers(b, ctx);
     }
@@ -708,10 +708,12 @@ export class IlluminationPass {
     this._colorTarget = this.tracing.composeTarget;
 
     const { background } = this.drawPass.postprocessing;
+    // transparent where asked for or beneath an underlay (`DrawPass.isSceneTransparent`)
+    const sceneTransparent = this.drawPass.isSceneTransparent(scene, props);
     if (b.drawing) {
       background.setColorSpace(renderer.props.colorSpace);
       background.update(camera, props.postprocessing.background);
-      background.clear(props.postprocessing.background, props.transparentBackground, renderer.props.backgroundColor);
+      background.clear(props.postprocessing.background, sceneTransparent, renderer.props.backgroundColor);
       background.render(b, props.postprocessing.background);
     } else {
       // the props may be hypothetical (`Canvas3D.prepare`): the live background stays
@@ -723,10 +725,10 @@ export class IlluminationPass {
     // premultiplied scene composited over the background (cleared color or environment) with
     // premultiplied-over — keeps transparency weight (vs SRC_ALPHA's color*a^2) and lets bloom occlude
     const backgroundVariant = this.drawPass.postprocessing.background.isEnabled(props.postprocessing);
-    const compositeBackground = backgroundVariant || (producers.compositesBackground && !props.transparentBackground);
+    const compositeBackground = backgroundVariant || (producers.compositesBackground && !sceneTransparent);
     ValueCell.updateIfChanged(
       this.composeRenderable.values.uTransparentBackground,
-      props.transparentBackground || compositeBackground,
+      sceneTransparent || compositeBackground,
     );
     const programDenoise = props.illumination.denoise && !computeDenoise;
     if (this.composeRenderable.values.dDenoise.ref.value !== programDenoise) {

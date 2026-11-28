@@ -287,6 +287,23 @@ export class EffectChain {
   }
 
   /**
+   * Whether an underlay (`ScreenEffect.underlay`) draws with `props`, in any phase: the scene then composed with a
+   * transparent background (`DrawPass.isSceneTransparent`)
+   */
+  hasUnderlay(props: EffectChainProps, scene: Scene) {
+    if (!props.enabled) return false;
+    for (const effect of this.effects) {
+      if (!effect.underlay) continue;
+      const value = props[effect.id];
+      if (value === undefined || !effect.isEnabled(value, scene)) continue;
+      const instance = this.instanceOf(effect);
+      if (instance.isSupported && !instance.isSupported(value)) continue;
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Whether the chain draws the helpers' overlay with `props` in `phase` (`overlay`: whether there is one): after an
    * effect under it that draws (`underHelpers`); else the caller draws it with the scene's helpers
    */

@@ -82,6 +82,14 @@ export const ChromaticAberrationEffect: ScreenEffect<ChromaticAberrationProps> =
   instead of being changed by it, as for the effects of the image's groups. For an effect of a later group that should
   leave them alone: pixelation keeps its place after antialiasing and sharpening (which would blur or sharpen its
   blocks) and sets it. While helpers show, every effect up to it then runs per sample, so they stay antialiased.
+- **`underlay`**: the effect draws beneath the scene, as a background. While it draws, the scene is composed with a
+  transparent background (premultiplied), which the effect composites over what it draws:
+  `scene + color * (1 - scene.a)`. Underlays run first in the chain, whatever their group, so every other effect (depth
+  of field, motion blur, grading) sees the scene over them. The canvas's own background (the gradients, image or skybox
+  of the settings) belongs to the scene and covers an underlay where it is opaque.
+- **`readsPointer(props)`**: the effect reads the pointer (`io.view.pointer`: the position in device pixels of the
+  drawing buffer from the top-left, the buttons held, where the last press began); while it draws, a move of the pointer
+  draws the view again.
 - **`param`** is a `ParamDefinition`, usually a `PD.MappedStatic` with `on` and `off` cases. A canvas turns an effect it
   does not list off and keeps its value until it is listed. The SSAO, shadow, outline, bloom and glow light effects fold
   into the compose program; that stage is internal and closed to outside effects.
@@ -201,11 +209,12 @@ Camera motion blur, another of the extension's effects (`MotionBlurEffect`), rea
 of its view.
 
 - **`io.view`** is the view's frames: `time` (ms of the canvas's clock), `viewProjection` (this frame's, unjittered),
-  `previous` (the last frame drawn: its view-projection, unjittered, and its time) and `requestFrame()`, which has the
-  canvas draw another frame though nothing changed (the image settles unblurred when the camera stops). Tell a move of
-  the camera by `viewProjection` against `previous`, not by `io.camera`: under multi-sampling that is a sample's,
-  jittered, and every sample would look like a move. `io.view` is undefined for an image pass's images, `previous`
-  before the first frame and in stereo and XR.
+  `previous` (the last frame drawn: its view-projection, unjittered, and its time), `pointer` (see `readsPointer`;
+  relate it to the view's rectangle, `io.viewport`, for stereo's eyes) and `requestFrame()`, which has the canvas draw
+  another frame though nothing changed (the image settles unblurred when the camera stops). Tell a move of the camera by
+  `viewProjection` against `previous`, not by `io.camera`: under multi-sampling that is a sample's, jittered, and every
+  sample would look like a move. `io.view` is undefined for an image pass's images, `previous` before the first frame
+  and in stereo and XR.
 - **Depth** is the `depth` product (`io.products.get('depth')?.texture`), bound as
   `TextureSpec('texture', 'rgba', 'ubyte', 'nearest')`: a depth texture, or depth packed into `rgba` on WebGL without
   depth textures. GLSL reads it with `readSceneDepth(t, uv)` of `scene_depth_glsl` (`gl/extend/webgl`), WGSL with

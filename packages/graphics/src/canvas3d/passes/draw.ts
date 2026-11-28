@@ -1505,7 +1505,7 @@ export class DrawPass {
     this.planned.clear(ctx.frameId ?? 0);
     this.syncPasses();
 
-    this.postprocessing.setTransparentBackground(props.transparentBackground);
+    this.postprocessing.setTransparentBackground(this.isSceneTransparent(scene, props));
     const transparentBackground = this.isTransparentBackground(scene, props);
 
     renderer.setTransparentBackground(transparentBackground);
@@ -1532,15 +1532,25 @@ export class DrawPass {
     return this._products;
   }
 
+  /**
+   * Whether the scene is composed with a transparent background (premultiplied): asked for
+   * (`Canvas3DProps.transparentBackground`), or an underlay draws beneath it (`ScreenEffect.underlay`: the effects of
+   * the view, `useEffects`). The image the canvas shows is transparent only where asked for (marking, the image pass)
+   */
+  isSceneTransparent(scene: Scene, props: Pick<Props, 'transparentBackground' | 'postprocessing'>) {
+    return props.transparentBackground || this.chain.hasUnderlay(props.postprocessing, scene);
+  }
+
   private isTransparentBackground(scene: Scene, props: Props) {
     const pp = props.postprocessing;
+    const sceneTransparent = this.isSceneTransparent(scene, props);
     const backgroundEnabled = this.postprocessing.background.isEnabled(pp);
     // premultiplied scene so bloom can composite the solid background last
     const bloomCompositesBackground =
-      !props.transparentBackground &&
+      !sceneTransparent &&
       !backgroundEnabled &&
       this.postprocessing.producers.isCompositingBackground(pp, this.composeScope(scene));
-    return props.transparentBackground || backgroundEnabled || bloomCompositesBackground;
+    return sceneTransparent || backgroundEnabled || bloomCompositesBackground;
   }
 
   /** the compose producers' scope of this pass in `scene` (`composeIO`, no allocation) */

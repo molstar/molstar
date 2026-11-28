@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed; nothing built. Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
+Step 1 done (underlays and the pointer in graphics). Goal: a background drawn by a user's fragment shader (procedural skies, noise, patterns),
 live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings, sessions and
 MVS. Built as an extension (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to
 it in graphics. Decisions taken.
@@ -40,17 +40,21 @@ it be an extension on what exists? And what does a live background cost a frame,
    effect (`ShaderBackgroundEffect`, in a package of its own, `extensions/shader-backgrounds`: its wrappers, presets
    and settings are more than a screen effect's) draws its shader and composites the effect's input (the scene, premultiplied, with a
    transparent background) over it. As an effect it gets, without new code: listing and bundling per app, props in the
-   canvas's settings, the order (first in `optics`, before the `focus` class: depth of field blurs it as it blurs the
-   background today), stereo eyes and view rectangles (`io.viewport`), the image pass, the HDR chain's linear input
+   canvas's settings, the order (underlays first, decision 2: depth of field blurs it as it blurs the background
+   today), stereo eyes and view rectangles (`io.viewport`), the image pass, the HDR chain's linear input
    (`io.linear`), time and `requestFrame`, and `phase: 'output'` (decision 4). A separate background extension point
-   would repeat all of that. The built-in variants stay in `BackgroundPass`; with both on, the effect covers the
-   built-in one (documented, not prevented).
+   would repeat all of that. The built-in variants stay in `BackgroundPass` and belong to the scene: drawn over an
+   underlay, they cover it where opaque and show it through where their opacity is below 1 (an image at half opacity
+   over a shader); no code keeps them apart.
 2. **Graphics gets generic additions only**, each useful beyond backgrounds:
-   - `ScreenEffect.underlay` (or `composites: 'background'`): the effect replaces the background, so the scene is drawn
-     premultiplied with a transparent background while it is enabled (one more term in `isTransparentBackground`, as
-     bloom's).
-   - `EffectView.pointer`: the pointer over the view, in device pixels from the view's bottom-left, with buttons and
-     the last press; a move wakes the view only for effects that declare they read it (`reads: ['pointer']` or a flag).
+   - `ScreenEffect.underlay`: while one draws, the scene is composed premultiplied with a transparent background
+     (`DrawPass.isSceneTransparent`, used by the draw and illumination passes; `EffectChain.hasUnderlay`), and the
+     underlays run first in the chain whatever their stage (`orderEffects`). What is transparent in the output stays
+     the user's `transparentBackground` (marking, the image pass's unpremultiply).
+   - `EffectView.pointer`: the pointer over the canvas in device pixels of the drawing buffer from the top-left (the
+     neutral convention, as `ICamera.viewport`; the wrapper turns it into the view's uv), the buttons held and where
+     the last press began; a move draws the view again only where an effect reading it draws
+     (`ScreenEffect.readsPointer(props)`).
    - Runtime programs (`gl/extend/*`): register a program under a name derived from its source's hash, unregister it
      on both backends when the last user is disposed, and a compile status per `ShaderCode` (`compiling`, `ready`,
      `error` with messages and lines) on both backends, compiled asynchronously.
@@ -104,9 +108,11 @@ it be an extension on what exists? And what does a live background cost a frame,
 
 ## Steps
 
-1. **Graphics: `underlay` and `pointer`.** The effect flag in `isTransparentBackground`; `EffectView.pointer` from
-   `canvas3d.input` (`pixelRatio`, the view rectangle, stereo eyes), waking the view on moves for effects that read
-   it. Unit: the pointer conversion; the scene's transparency with an underlay effect on.
+1. **Graphics: `underlay` and `pointer`** (done). `ScreenEffect.underlay`, `EffectChain.hasUnderlay`,
+   `DrawPass.isSceneTransparent`, the underlays first in `orderEffects`; `EffectView.pointer` from `canvas3d.input`
+   (`updatePointer`, `readsPointer`), the effect docs (`apps/docs/.../v6/graphics/effects.md`). Unit: the pointer
+   (device pixels, the press), `readsPointer`, the order, `hasUnderlay`. The scene's transparency under an underlay is
+   checked by step 3's visual case.
 2. **Graphics: runtime programs.** Hash-named registration and unregistration on both backends, the compile status
    with lines, async compile joined to the pass's readiness (resource-readiness.md: an export waits). Unit: a source
    with an error reports its line; re-registering a changed source draws the new one.

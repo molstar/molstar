@@ -115,10 +115,23 @@ export interface ScreenEffect<V = any> {
    */
   readonly belowHelpers?: boolean;
   /**
+   * it draws beneath the scene (a background): while it draws, the scene is composed with a transparent background
+   * (premultiplied, `DrawPass.isSceneTransparent`), which it composites over what it draws. The underlays run first of
+   * the chain whatever their stage (`orderEffects`), so that every other effect sees the scene over them; the
+   * background of the post-processing props (`BackgroundParams`) is the scene's, drawn over them. The image the canvas
+   * shows is then theirs (`Canvas3DProps.transparentBackground` asks for an image without it: not where one draws)
+   */
+  readonly underlay?: boolean;
+  /**
    * the products it reads besides its input (`EffectIO.products`); a product drawn only where read (the transparent
    * depth) is drawn for it (`readsProduct`)
    */
   readonly reads: readonly FrameProductKey[];
+  /**
+   * whether it reads the pointer with `props` (`EffectView.pointer`): a move of the pointer then draws the view again
+   * while it draws
+   */
+  readsPointer?(props: V): boolean;
   /** its programs: unsupported where the backend lacks one */
   readonly programs: readonly ShaderCode[];
   /** the programs it draws `props` with, where not all of `programs` (FXAA's or SMAA's) */
@@ -185,11 +198,74 @@ export interface EffectView {
    * in stereo and XR (the eyes have none of their own)
    */
   readonly previous: { readonly viewProjection: Mat4; readonly time: number } | undefined;
+  /** the pointer over the view's canvas (`ScreenEffect.readsPointer`) */
+  readonly pointer: EffectPointer;
   /**
    * Asks for another frame of the view after this one, though nothing else changed: an image that settles over frames
    * (motion blur once the camera stops)
    */
   requestFrame(): void;
+}
+
+/**
+ * The pointer over a canvas (`EffectView.pointer`), in device pixels of its drawing buffer from the top-left, as the
+ * views' rectangles (`ICamera.viewport`): an effect relates it to its view's rectangle (`EffectIO.viewport`)
+ */
+export interface EffectPointer {
+  /** whether it is over the canvas; where not, the position is where it left */
+  readonly inside: boolean;
+  readonly x: number;
+  readonly y: number;
+  /** the buttons held (`ButtonsType` flags), 0 where none */
+  readonly buttons: number;
+  /** where the last press began (the buttons from none to some), as `x` and `y`; the position where none yet */
+  readonly pressX: number;
+  readonly pressY: number;
+}
+
+/** A pointer state to update in place (`updatePointer`) */
+export type MutableEffectPointer = { -readonly [K in keyof EffectPointer]: EffectPointer[K] };
+
+export function createEffectPointer(): MutableEffectPointer {
+  return { inside: false, x: 0, y: 0, buttons: 0, pressX: 0, pressY: 0 };
+}
+
+/**
+ * Sets `pointer` to a move of the pointer at `x`, `y` (CSS pixels from the canvas's top-left, as `InputObserver`'s)
+ * with `buttons` held, `pixelRatio` the device pixels per CSS pixel of the drawing buffer; returns whether it changed
+ */
+export function updatePointer(
+  pointer: MutableEffectPointer,
+  x: number,
+  y: number,
+  buttons: number,
+  inside: boolean,
+  pixelRatio: number,
+) {
+  const px = x * pixelRatio;
+  const py = y * pixelRatio;
+  const pressed = pointer.buttons === 0 && buttons !== 0;
+  if (px === pointer.x && py === pointer.y && buttons === pointer.buttons && inside === pointer.inside) return false;
+  pointer.x = px;
+  pointer.y = py;
+  pointer.inside = inside;
+  if (pressed) {
+    pointer.pressX = px;
+    pointer.pressY = py;
+  }
+  pointer.buttons = buttons;
+  return true;
+}
+
+/** Whether an effect of `effects` reading the pointer (`ScreenEffect.readsPointer`) draws with `props` */
+export function readsPointer(effects: readonly ScreenEffect[], props: { readonly enabled: boolean }, scene: Scene) {
+  if (!props.enabled) return false;
+  for (const effect of effects) {
+    if (!effect.readsPointer) continue;
+    const value = (props as unknown as Record<string, unknown>)[effect.id];
+    if (value !== undefined && effect.isEnabled(value, scene) && effect.readsPointer(value)) return true;
+  }
+  return false;
 }
 
 /** The effects' face of the pass builder (`PassBuilder`) */

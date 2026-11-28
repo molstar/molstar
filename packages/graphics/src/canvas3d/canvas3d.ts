@@ -62,7 +62,7 @@ import { isMaterialColorMarker, MarkingParams } from './passes/marking.js';
 import type { TransparencyMode } from './passes/draw.js';
 import { createSupportedPropsLimiter } from './passes/supported-props.js';
 import { type CanvasEffect, EffectList } from './effects/effect-list.js';
-import type { ScreenEffect } from './effects/effect.js';
+import { createEffectPointer, readsPointer, type ScreenEffect, updatePointer } from './effects/effect.js';
 import { camelCaseToWords } from '@molstar/core/util/string';
 import type { MultiSampleHelper, MultiSamplePass } from './passes/multi-sample.js';
 import { Passes } from './passes/passes.js';
@@ -1793,6 +1793,8 @@ namespace Canvas3D {
     };
     // the recorder made below, read when a prepare plans
     const preparer = createCanvas3DPreparer(parts, () => precompileRecorder.getList());
+    /** the pointer over the canvas, for the effects reading it (`EffectView.pointer`) */
+    const pointer = createEffectPointer();
     const renderFrame = createCanvas3DFrameRender({
       parts,
       getOcclusionPyramid,
@@ -1810,6 +1812,7 @@ namespace Canvas3D {
       },
       events: frameEvents,
       time: () => currentTime,
+      pointer,
     });
     const cameraReset = createCanvas3DCameraReset({
       parts,
@@ -2452,6 +2455,16 @@ namespace Canvas3D {
         input.trackedPointers,
       ).subscribe(busy),
       camera.stateChanged.subscribe(busy),
+      // the pointer for the effects reading it: a frame again where one draws (`ScreenEffect.readsPointer`)
+      input.move.subscribe((e) => {
+        if (!updatePointer(pointer, e.x, e.y, e.buttons, e.inside, input.pixelRatio)) return;
+        if (readsPointer(effects.screen, p.postprocessing, scene)) requestDraw();
+      }),
+      input.leave.subscribe(() => {
+        if (!pointer.inside) return;
+        pointer.inside = false;
+        if (readsPointer(effects.screen, p.postprocessing, scene)) requestDraw();
+      }),
     ];
 
     //

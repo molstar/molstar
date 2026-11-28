@@ -61,7 +61,13 @@ function effect(
   id: string,
   stage: EffectStage,
   draws: Draw[],
-  options: { order?: number; supported?: boolean; phase?: 'sample' | 'output'; belowHelpers?: boolean } = {},
+  options: {
+    order?: number;
+    supported?: boolean;
+    phase?: 'sample' | 'output';
+    belowHelpers?: boolean;
+    underlay?: boolean;
+  } = {},
 ): ScreenEffect<boolean> {
   return {
     id,
@@ -70,6 +76,7 @@ function effect(
     order: options.order ?? 0,
     phase: options.phase,
     belowHelpers: options.belowHelpers,
+    underlay: options.underlay,
     reads: [],
     programs: [],
     isEnabled: (on) => on,
@@ -260,6 +267,17 @@ describe('EffectChain', () => {
     chain.plan(builder, { ...io, phase: 'output' }, all);
     expect(draws.map((d) => d.id)).toEqual(['cas', 'pixelate', 'dither']);
     expect(chain.drawsHelpers({ enabled: true, aa: true, dither: true }, scene, undefined, true)).toBe(false);
+  });
+
+  it('has an underlay where one draws, in any phase; not where off, unsupported or post-processing is off', () => {
+    const sky = effect('sky', 'optics', [], { underlay: true, phase: 'output' });
+    const broken = effect('broken', 'optics', [], { underlay: true, supported: false });
+    const dof = effect('dof', 'optics', []);
+    const chain = new EffectChain(targets, new EffectList([sky, broken, dof]).screen, 8, 8);
+    expect(chain.hasUnderlay({ enabled: true, sky: true }, scene)).toBe(true);
+    expect(chain.hasUnderlay({ enabled: true, sky: false, dof: true }, scene)).toBe(false);
+    expect(chain.hasUnderlay({ enabled: true, broken: true }, scene)).toBe(false);
+    expect(chain.hasUnderlay({ enabled: false, sky: true }, scene)).toBe(false);
   });
 
   it("draws a view's effects (`use`), one instance per effect across views", () => {

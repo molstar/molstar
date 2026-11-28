@@ -15,6 +15,7 @@ type Declared = {
   classes?: EffectClass[];
   after?: EffectClass[];
   before?: EffectClass[];
+  underlay?: boolean;
 };
 
 function effect(id: string, stage: EffectStage, declared: Declared = {}): ScreenEffect {
@@ -26,6 +27,7 @@ function effect(id: string, stage: EffectStage, declared: Declared = {}): Screen
     classes: declared.classes,
     after: declared.after,
     before: declared.before,
+    underlay: declared.underlay,
     reads: [],
     programs: [],
     isEnabled: () => true,
@@ -84,6 +86,27 @@ describe('orderEffects', () => {
     const other = orderEffects([a, b, c], [b, a, c]);
     expect(other.dropped).toEqual([a]);
     expect(ids(other.effects)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('underlays', () => {
+  it('run first, whatever their stage, ordered among themselves as a group', () => {
+    const order = orderEffects([
+      effect('dof', 'optics', { classes: ['focus'] }),
+      effect('sky', 'optics', { underlay: true, order: 2 }),
+      effect('cas', 'final'),
+      effect('stars', 'final', { underlay: true, order: 1 }),
+    ]);
+    expect(ids(order.effects)).toEqual(['stars', 'sky', 'dof', 'cas']);
+  });
+
+  it('are not constrained by the classes of the other groups', () => {
+    const order = orderEffects([
+      effect('dof', 'optics', { classes: ['focus'] }),
+      effect('sky', 'optics', { underlay: true, after: ['focus'] }),
+    ]);
+    expect(ids(order.effects)).toEqual(['sky', 'dof']);
+    expect(order.dropped).toEqual([]);
   });
 });
 

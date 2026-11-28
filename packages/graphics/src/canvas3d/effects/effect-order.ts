@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { EffectStages, type ScreenEffect } from './effect.js';
+import { type EffectStage, EffectStages, type ScreenEffect } from './effect.js';
 
 /** The result of `orderEffects` */
 export interface EffectOrder {
@@ -14,14 +14,17 @@ export interface EffectOrder {
   readonly dropped: readonly ScreenEffect[];
 }
 
+/** The groups of the order: the underlays, then the stages */
+const UnderlayFirst: readonly (EffectStage | 'underlay')[] = ['underlay', ...EffectStages];
+
 /** The user's priorities by effect id (`PostprocessingProps.priority`): in place of `ScreenEffect.order` where given */
 export type EffectPriority = Readonly<Record<string, number>>;
 
 /**
- * The order of `effects` (`listed`: the order they were listed in, for the cycle rule): by group (`EffectStages`);
- * within a group by the class constraints (`after`, `before`: a topological sort), what they leave open by the user's
- * `priority` (the effect's `order` where none) and then id (of the effects whose constraints are met, the first by
- * those runs first: without constraints, exactly that order). A cycle (constraints of effects contradicting) drops
+ * The order of `effects` (`listed`: the order they were listed in, for the cycle rule): by group (the underlays,
+ * `ScreenEffect.underlay`, then `EffectStages`); within a group by the class constraints (`after`, `before`: a
+ * topological sort), what they leave open by the user's `priority` (the effect's `order` where none) and then id (of
+ * the effects whose constraints are met, the first by those runs first: without constraints, exactly that order). A cycle (constraints of effects contradicting) drops
  * every constraint the effect listed last among those left declares, then goes on: the priority does not change which
  */
 export function orderEffects(
@@ -35,8 +38,11 @@ export function orderEffects(
   const rank = (e: ScreenEffect) => priority?.[e.id] ?? e.order;
   const compareBase = (a: ScreenEffect, b: ScreenEffect) =>
     rank(a) - rank(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  for (const stage of EffectStages) {
-    const group = effects.filter((e) => e.stage === stage).sort(compareBase);
+  // the underlays first, whatever their stage (`ScreenEffect.underlay`): every other effect sees the scene over them
+  for (const stage of UnderlayFirst) {
+    const group = effects
+      .filter((e) => (stage === 'underlay' ? !!e.underlay : !e.underlay && e.stage === stage))
+      .sort(compareBase);
     if (group.length === 0) continue;
     // the effects whose declared constraints are dropped (a cycle); `a` before `b`: `b` after a class of `a`, or `a`
     // before a class of `b`
