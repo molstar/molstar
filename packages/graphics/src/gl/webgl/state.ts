@@ -112,10 +112,59 @@ export type WebGLState = {
    * with `ext` being `EXT_clip_control`
    */
   clipControl?: (origin: number, depth: number) => void;
+
+  /**
+   * Forgets every cached value (made unknown, so that the next set applies), the bound program, material, render
+   * item, textures and uniform buffers included: after GL calls past this state (a host's, `GraphicsContext.hostDraw`)
+   */
+  invalidate: () => void;
+  /**
+   * Puts the state Mol* never sets but depends on back to GL's defaults, once after `invalidate` (a host's calls may
+   * have changed it), else nothing: the capabilities rasterizer discard, polygon offset fill, alpha-to-coverage and
+   * sample coverage off, dither on; the depth range 0 to 1; the pixel store but what each upload sets (the pack
+   * alignment; on WebGL2 the row lengths, image height and skips); no pixel buffer bound; no sampler object on any
+   * texture unit. Called before a render pass, a read or copy (the end of a pass) and an upload; a context made over
+   * another's starts so too
+   */
+  restoreUnowned: () => void;
 };
 
 export function createState(gl: GLRenderingContext, e: WebGLExtensions): WebGLState {
   const enabledCapabilities: Record<number, boolean> = {};
+
+  // the state Mol* never sets (`restoreUnowned`): stale from the start (a context of the host's may come changed) and
+  // after each `invalidate`
+  let unownedStale = true;
+  const textureUnits: number = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS);
+  const restoreUnowned = () => {
+    if (!unownedStale) return;
+    unownedStale = false;
+    state.disable(gl.POLYGON_OFFSET_FILL);
+    state.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    state.disable(gl.SAMPLE_COVERAGE);
+    state.enable(gl.DITHER);
+    gl.depthRange(0, 1);
+    gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
+    if (!isWebGL2(gl)) return;
+    state.disable(gl.RASTERIZER_DISCARD);
+    for (const p of [
+      gl.UNPACK_ROW_LENGTH,
+      gl.UNPACK_IMAGE_HEIGHT,
+      gl.UNPACK_SKIP_PIXELS,
+      gl.UNPACK_SKIP_ROWS,
+      gl.UNPACK_SKIP_IMAGES,
+      gl.PACK_ROW_LENGTH,
+      gl.PACK_SKIP_PIXELS,
+      gl.PACK_SKIP_ROWS,
+    ]) {
+      gl.pixelStorei(p, 0);
+    }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+    for (let u = 0; u < textureUnits; ++u) gl.bindSampler(u, null);
+    // not the framebuffer binding (an upload may come inside a pass): the drawing buffer's read buffer is set where it
+    // is read (`readPixels`)
+  };
 
   let currentFrontFace = gl.getParameter(gl.FRONT_FACE);
   let currentCullFace = gl.getParameter(gl.CULL_FACE_MODE);
@@ -161,6 +210,52 @@ export function createState(gl: GLRenderingContext, e: WebGLExtensions): WebGLSt
   let currentClipOrigin = e.clipControl ? gl.getParameter(e.clipControl.CLIP_ORIGIN) : -1;
   let currentClipDepthMode = e.clipControl ? gl.getParameter(e.clipControl.CLIP_DEPTH_MODE) : -1;
 
+  // a value no setter is called with: the next set applies
+  const unknown = Number.NaN;
+  const invalidate = (state: WebGLState) => {
+    for (const cap of Object.keys(enabledCapabilities)) delete enabledCapabilities[cap as unknown as number];
+    currentFrontFace = unknown;
+    currentCullFace = unknown;
+    currentDepthMask = undefined;
+    currentClearDepth = unknown;
+    currentDepthFunc = unknown;
+    currentColorMask.fill(undefined);
+    currentClearColor.fill(unknown);
+    currentBlendSrcRGB = unknown;
+    currentBlendDstRGB = unknown;
+    currentBlendSrcAlpha = unknown;
+    currentBlendDstAlpha = unknown;
+    currentBlendColor.fill(unknown);
+    currentBlendEqRGB = unknown;
+    currentBlendEqAlpha = unknown;
+    currentStencilFunc = unknown;
+    currentStencilValueMask = unknown;
+    currentStencilRef = unknown;
+    currentStencilBackFunc = unknown;
+    currentStencilBackValueMask = unknown;
+    currentStencilBackRef = unknown;
+    currentStencilWriteMask = unknown;
+    currentStencilBackWriteMask = unknown;
+    currentStencilFail = unknown;
+    currentStencilPassDepthPass = unknown;
+    currentStencilPassDepthFail = unknown;
+    currentStencilBackFail = unknown;
+    currentStencilBackPassDepthPass = unknown;
+    currentStencilBackPassDepthFail = unknown;
+    currentClearStencil = unknown;
+    boundUniformBuffers.length = 0;
+    boundUniformOffsets.length = 0;
+    currentViewport.fill(unknown);
+    currentScissor.fill(unknown);
+    currentClipOrigin = unknown;
+    currentClipDepthMode = unknown;
+    state.currentProgramId = -1;
+    state.currentMaterialId = -1;
+    state.currentRenderItemId = -1;
+    state.boundTextures.length = 0;
+    unownedStale = true;
+  };
+
   const clearVertexAttribsState = () => {
     for (let i = 0; i < maxVertexAttribs; ++i) {
       vertexAttribsState[i] = 0;
@@ -168,7 +263,7 @@ export function createState(gl: GLRenderingContext, e: WebGLExtensions): WebGLSt
   };
   clearVertexAttribsState();
 
-  return {
+  const state: WebGLState = {
     currentProgramId: -1,
     currentMaterialId: -1,
     currentRenderItemId: -1,
@@ -512,5 +607,9 @@ export function createState(gl: GLRenderingContext, e: WebGLExtensions): WebGLSt
           }
         }
       : undefined,
+
+    invalidate: () => invalidate(state),
+    restoreUnowned,
   };
+  return state;
 }

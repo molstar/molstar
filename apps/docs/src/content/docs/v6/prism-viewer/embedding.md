@@ -134,8 +134,8 @@ an error naming the feature to add; `viewer.api.area('volume')` and `'scene' in 
 `FullPrismViewerSpec()` is the default spec with Mol\*'s extensions added after the built-in ones. It lives in the app
 (and in `prism-viewer.js`), because the extensions depend on the viewer: model quality
 ([the example](/docs/v6/prism-viewer/extensions/#an-example-model-quality)), model and geometry export, video export and
-Zenodo (lazy), assembly symmetry, membrane orientation, Kinemage and the data-only extensions. The app's own spec is the
-full spec with the URL's options, the assistant and `persist`.
+Zenodo (lazy), assembly symmetry, membrane orientation, Kinemage, screen effects and the data-only extensions. The app's
+own spec is the full spec with the URL's options, the assistant and `persist`.
 
 A spec has these fields, all but `plugin` optional:
 

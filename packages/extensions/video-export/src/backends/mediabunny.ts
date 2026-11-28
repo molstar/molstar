@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import {
@@ -37,6 +38,32 @@ const labels: Record<VideoCodec, string> = {
   prores: 'ProRes',
 };
 
+/**
+ * The encoding of `values` with the hardware preference resolved: `'auto'` prefers hardware where the encoder takes it
+ * for the codec at this size and rate (faster, the same bytes where measured: the video export speed plan), else no
+ * preference (a device without a hardware encoder for it)
+ */
+async function resolveEncodingConfig(values: Record<string, any>, config: VideoRendererConfig) {
+  const encoding = encodingConfig(values);
+  if (values.codec.params.hardwareAcceleration !== 'auto') return encoding;
+  const hardware: VideoEncodingConfig = { ...encoding, hardwareAcceleration: 'prefer-hardware' };
+  try {
+    if (
+      await canEncodeVideo(encoding.codec, {
+        ...hardware,
+        width: config.width,
+        height: config.height,
+        frameRate: config.fps,
+      })
+    ) {
+      return hardware;
+    }
+  } catch {
+    // no hardware encoder for it: no preference below
+  }
+  return { ...encoding, hardwareAcceleration: 'no-preference' } as VideoEncodingConfig;
+}
+
 function encodingConfig(values: Record<string, any>): VideoEncodingConfig {
   const { name: codec, params: p } = values.codec;
   const rate = p.rate;
@@ -48,10 +75,11 @@ function encodingConfig(values: Record<string, any>): VideoEncodingConfig {
     codec,
     quality,
     keyFrameInterval: p.keyFrameInterval,
-    hardwareAcceleration: p.hardwareAcceleration,
+    // `'auto'` resolved by `resolveEncodingConfig`; as no preference where not
+    hardwareAcceleration: p.hardwareAcceleration === 'auto' ? 'no-preference' : p.hardwareAcceleration,
     fullCodecString: p.fullCodecString || undefined,
     alpha: p.alpha ?? 'discard',
-    latencyMode: 'quality',
+    latencyMode: p.latencyMode ?? 'quality',
   };
 }
 
@@ -111,9 +139,10 @@ function codecParams(codec: VideoCodec, container: string): PD.Params {
       },
     ),
     hardwareAcceleration: PD.Select(
-      'no-preference',
+      'auto',
       [
-        ['no-preference', 'Automatic'],
+        ['auto', 'Automatic'],
+        ['no-preference', 'No preference'],
         ['prefer-hardware', 'Prefer hardware'],
         ['prefer-software', 'Prefer software'],
       ],
@@ -122,7 +151,22 @@ function codecParams(codec: VideoCodec, container: string): PD.Params {
         category: 'Advanced',
         help: () => ({
           description:
-            'Automatic lets the encoder choose how to encode. Hardware encoding can be faster and use less CPU; software encoding uses the CPU. These are preferences, not guarantees, and availability depends on the selected codec and device.',
+            'Automatic uses a hardware encoder where the device has one for the codec, else lets the encoder choose. No preference always lets the encoder choose (it may reach the same encoder more slowly). Hardware encoding is usually faster and uses less CPU; software encoding uses the CPU. These are preferences, not guarantees, and availability depends on the selected codec and device.',
+        }),
+      },
+    ),
+    latencyMode: PD.Select(
+      'quality',
+      [
+        ['quality', 'Quality'],
+        ['realtime', 'Realtime'],
+      ],
+      {
+        label: 'Encoding mode',
+        category: 'Advanced',
+        help: () => ({
+          description:
+            'Quality lets the encoder take the time it needs for the best result at the chosen quality. Realtime asks it to keep up with live video: usually faster, sometimes at some cost in quality or size.',
         }),
       },
     ),
@@ -171,6 +215,45 @@ function codecParams(codec: VideoCodec, container: string): PD.Params {
   return params;
 }
 
+/** The sRGB color space Mediabunny gives RGBA samples made from bytes. */
+const RgbaColorSpace: VideoColorSpaceInit = {
+  primaries: 'bt709',
+  transfer: 'iec61966-2-1',
+  matrix: 'rgb',
+  fullRange: true,
+};
+
+/**
+ * A sample of the frame's bytes. Where WebCodecs is, a `VideoFrame` is made from them, the buffer transferred when the
+ * bytes are all of it (taken without a copy, the caller's view detached), and wrapped (a sample made from bytes copies
+ * them, then again into the frame it encodes); else a sample of the bytes.
+ */
+function createSample(
+  data: Uint8Array | Uint8ClampedArray,
+  config: VideoRendererConfig,
+  timestamp: number,
+  duration: number,
+) {
+  const { width: codedWidth, height: codedHeight } = config;
+  if (typeof VideoFrame === 'undefined') {
+    return new VideoSample(data, { format: 'RGBA', codedWidth, codedHeight, timestamp, duration });
+  }
+  const { buffer } = data;
+  const whole = buffer instanceof ArrayBuffer && data.byteOffset === 0 && data.byteLength === buffer.byteLength;
+  const init: VideoFrameBufferInit & { transfer?: ArrayBuffer[] } = {
+    format: 'RGBA',
+    codedWidth,
+    codedHeight,
+    timestamp: Math.trunc(timestamp * 1e6),
+    duration: Math.trunc(duration * 1e6) || undefined,
+    colorSpace: RgbaColorSpace,
+    // in the WebCodecs spec, not yet in TypeScript's DOM types
+    transfer: whole ? [buffer] : undefined,
+  };
+  const frame = new VideoFrame(data, init);
+  return new VideoSample(frame, { timestamp, duration });
+}
+
 /** Includes custom encoders registered with Mediabunny, including server-side ProRes encoders. */
 export const MediabunnyBackend: VideoRendererBackend = {
   name: 'Mediabunny',
@@ -196,7 +279,7 @@ export const MediabunnyBackend: VideoRendererBackend = {
             }
             for (const settings of candidates) {
               try {
-                const encoding = encodingConfig({ codec: { name: codec, params: settings } });
+                const encoding = await resolveEncodingConfig({ codec: { name: codec, params: settings } }, config);
                 if (
                   await canEncodeVideo(codec, {
                     ...encoding,
@@ -296,7 +379,7 @@ export const MediabunnyBackend: VideoRendererBackend = {
       return 'Bitrate must be positive.';
     if (p.keyFrameInterval !== undefined && (!Number.isFinite(p.keyFrameInterval) || p.keyFrameInterval <= 0))
       return 'Keyframe interval must be positive.';
-    const encoding = encodingConfig(values);
+    const encoding = await resolveEncodingConfig(values, config);
     if (
       !(await canEncodeVideo(encoding.codec, {
         ...encoding,
@@ -312,7 +395,7 @@ export const MediabunnyBackend: VideoRendererBackend = {
     const format = formats[values.container as keyof typeof formats]();
     const target = new BufferTarget();
     const output = new Output({ format, target });
-    const source = new VideoSampleSource(encodingConfig(values));
+    const source = new VideoSampleSource(await resolveEncodingConfig(values, config));
     try {
       output.addVideoTrack(source, { frameRate: config.fps });
       await output.start();
@@ -322,13 +405,15 @@ export const MediabunnyBackend: VideoRendererBackend = {
     }
     return {
       async addFrame(data, timestamp, duration) {
-        const sample = new VideoSample(data, {
-          format: 'RGBA',
-          codedWidth: config.width,
-          codedHeight: config.height,
-          timestamp,
-          duration,
-        });
+        const sample = createSample(data, config, timestamp, duration);
+        try {
+          await source.add(sample);
+        } finally {
+          sample.close();
+        }
+      },
+      async addVideoFrame(frame, timestamp, duration) {
+        const sample = new VideoSample(frame, { timestamp, duration });
         try {
           await source.add(sample);
         } finally {

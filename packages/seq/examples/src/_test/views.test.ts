@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createSeqContext } from '@molstar/seqx-core/context/default';
 import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
 import { openModel, recordDrawLists } from '@molstar/seqx-core/render';
+import { CanSymlink } from '@molstar/test-harness/symlinks';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets, PackageFolder } from '../node-assets.js';
 import { GeneFile, geneSeqText, P53 } from '../p53/data.js';
@@ -298,7 +300,7 @@ describe('the Node assets adapter', () => {
     await expect(read('fixtures/p53')).rejects.toThrow();
   });
 
-  it('refuses a link that leads out of the folder, by the real path', async () => {
+  it.skipIf(!CanSymlink)('refuses a link that leads out of the folder, by the real path', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'seqx-assets-'));
     try {
       mkdirSync(join(dir, 'fixtures'));

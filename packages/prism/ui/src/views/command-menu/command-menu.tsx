@@ -6,6 +6,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import type { CommandInvocation, InvocationState } from '../../commands/invocation.js';
@@ -521,7 +522,8 @@ function ListMode(props: CommandMenuProps & { onPropose(words: string): void }) 
           </p>
         )}
       </Show>
-      <span class={classes.srOnly} role="status" aria-live="polite">
+      {/* read by screen readers only: what a search found (a polite status, accessibility.md) */}
+      <span class="msp-visually-hidden" role="status" aria-live="polite">
         {foundText}
       </span>
       <ScrollArea

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The package's folder graph (packages/seq/AGENTS.md, Imports: "inside a package each folder is an entry"): each folder
@@ -41,13 +42,14 @@ function target(spec: string, fromDir: string): string | undefined {
   else if (spec.startsWith('.')) rel = relative(Src, resolve(fromDir, spec));
   else return undefined;
   if (rel.startsWith('..')) return undefined;
-  return rel.split('/')[0].replace(/\.js$/, '');
+  return rel.split(/[\\/]/)[0].replace(/\.js$/, '');
 }
 
 function folderGraph(files: readonly string[], read: (f: string) => string): Graph {
   const graph: Graph = new Map();
   for (const f of files) {
-    const from = relative(Src, f).split('/')[0].replace(/\.ts$/, '');
+    // `relative` joins with the platform's separator (a backslash on Windows)
+    const from = relative(Src, f).split(/[\\/]/)[0].replace(/\.ts$/, '');
     for (const m of read(f).matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) {
       const to = target(m[1], dirname(f));
       if (to === undefined || to === '' || to === from) continue;

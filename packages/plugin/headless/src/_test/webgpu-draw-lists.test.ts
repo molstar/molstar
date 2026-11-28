@@ -245,6 +245,92 @@ describe.skipIf(!WebGPU.module)('draw lists on WebGPU', () => {
     60_000,
   );
 
+  // the items of a material share its block: the first drawn after a change writes its slot, the next ones (writing
+  // the same) the ring for the rest of the submission; a recording binding the ring, replayed in later submissions,
+  // reads what they write there (emissive spheres vanishing or turning transparent)
+  it(
+    'replay a shared material changed with the values of its items, not its ring snapshot',
+    { tags: ['medium'] },
+    async () => {
+      const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+      try {
+        await plugin.init();
+        const data = await plugin.builders.data.rawData({ data: TwoChainsPdb, label: 'test' });
+        const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+        const model = await plugin.builders.structure.createModel(trajectory);
+        const structure = await plugin.builders.structure.createStructure(model);
+        // the spheres of the two chains (units): two items of one material
+        const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
+          type: 'ball-and-stick',
+          typeParams: { emissive: 0.8 },
+        });
+        const canvas = plugin.canvas3d!;
+        canvas.setProps({
+          multiSample: { ...canvas.props.multiSample, mode: 'off' },
+          renderer: { ...canvas.props.renderer, drawLists: true },
+        });
+        const graphics = canvas.graphics as WebGPUContext;
+        const { stats } = graphics;
+        const passes = plugin.renderer.canvas3dContext!.passes;
+        let time = now();
+        const frame = async () => {
+          canvas.commit(true);
+          canvas.requestDraw();
+          canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+          await graphics.resources.pending.whenReady();
+          return Array.from(await graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size));
+        };
+        const setEmissive = async (emissive: number) => {
+          const update = plugin.state.data
+            .build()
+            .to(repr)
+            .update((old) => {
+              old.type.params.emissive = emissive;
+            });
+          await plugin.runTask(plugin.state.data.updateTree(update));
+        };
+        /** frames until replayed, then the last of them */
+        const settle = async () => {
+          const replayed = stats.drawLists.replayed;
+          let image = await frame();
+          for (let i = 0; i < 8 && stats.drawLists.replayed === replayed; ++i) image = await frame();
+          expect(stats.drawLists.replayed).toBeGreaterThan(replayed);
+          return image;
+        };
+        const fresh = async () => {
+          canvas.setProps({ renderer: { ...canvas.props.renderer, drawLists: false } });
+          await frame();
+          canvas.setProps({ renderer: { ...canvas.props.renderer, drawLists: true } });
+          return settle();
+        };
+
+        /**
+         * The value changed: the recording binding the ring is not kept, the frame's later submission records the pass
+         * again instead of replaying it (with the ring of its own)
+         */
+        const change = async (emissive: number) => {
+          await setEmissive(emissive);
+          const { replayed } = stats.drawLists;
+          const image = await frame();
+          expect(stats.drawLists.replayed).toBe(replayed);
+          return image;
+        };
+
+        await settle();
+        const lit = await fresh();
+        const dark = await change(0);
+        expect(dark).not.toEqual(lit);
+        expect(await settle()).toEqual(dark);
+        expect(dark).toEqual(await fresh());
+        expect(await change(0.8)).toEqual(lit);
+        expect(await settle()).toEqual(lit);
+      } finally {
+        plugin.dispose();
+      }
+    },
+    60_000,
+  );
+
   it(
     'replay with changed markers written, not recorded again (hover)',
     { tags: ['medium'] },

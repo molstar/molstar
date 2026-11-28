@@ -10,7 +10,17 @@
 import { Color } from '@molstar/core/util/color';
 import { StateTransform } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Canvas3DParams, type Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import {
+  Canvas3DParams,
+  type Canvas3DProps,
+  type DisplayRangeSetting,
+  getPostprocessingParams,
+} from '@molstar/graphics/canvas3d/canvas3d';
+import { describeDisplayRange, getLightMode, type LightMode } from '@molstar/graphics/canvas3d/light-mode';
+import type { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { PostprocessingParams } from '@molstar/graphics/canvas3d/passes/postprocessing';
+import { PassKinds } from '@molstar/graphics/canvas3d/passes/pass-set';
+import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { ReadonlyState } from '@molstar/prism-ui/core';
 import { merge } from 'rxjs';
@@ -36,8 +46,34 @@ export interface CanvasState {
   readonly backend: string;
   /** The backends it can switch to (`canvas.backend`), the current one among them; one or none: no switch. */
   readonly backends: readonly string[];
+  /**
+   * The post-processing effects it draws, by id (`PluginContext.canvas3dEffects`): the settings of the others are not
+   * shown, their values kept.
+   */
+  readonly effects: readonly string[];
+  /**
+   * The settings of the effects it draws that are not built in (an extension's), by id (`outsideEffectParams`): the
+   * Canvas card's Effects section; the same object while the effects listed are the same.
+   */
+  readonly outsideEffects: PD.Params;
+  /**
+   * The optional passes the context draws with, by kind (`PluginContext.canvas3dPasses`: `illumination`,
+   * `multiSample`, `volume`, ...): the settings of the others are not shown
+   */
+  readonly passes: readonly string[];
+  /**
+   * Why the device can't draw a feature it can't, by feature (an effect's id, a pass's kind; `getUnsupportedReasons`):
+   * its settings shown disabled, with the reason
+   */
+  readonly unsupported: Readonly<Record<string, string>>;
   /** The props themselves, for readers of other parts. */
   readonly props: Canvas3DProps;
+  /** The canvas context's display range (`Canvas3DContext.Props.displayRange`): the light mode's, with `props` */
+  readonly displayRange: DisplayRangeSetting;
+  /** The display range in effect, said (`describeDisplayRange`): "HDR: on (this screen)", "HDR: not available (...)" */
+  readonly hdr: string;
+  /** The light mode the props and the display range make (`getLightMode`): `custom` where they are none of the presets */
+  readonly light: LightMode;
 }
 
 /** A loaded structure, for the scene outline (`structure.get`) and the agent's account. */
@@ -119,6 +155,8 @@ export function createViewerSources(plugin: PluginContext): ViewerSourcesHost {
     merge(
       plugin.events.canvas3d.settingsUpdated,
       plugin.events.canvas3d.backendChanged,
+      // the optional passes composed: their settings shown or not
+      plugin.canvas3dPasses.changed,
       plugin.behaviors.canvas3d.initialized,
     ),
     (a, b) =>
@@ -129,8 +167,16 @@ export function createViewerSources(plugin: PluginContext): ViewerSourcesHost {
         a.transparentBackground === b.transparentBackground &&
         a.illumination === b.illumination &&
         a.backend === b.backend &&
-        // By value: `canvas3d.props` is a new object at each read, and `settingsUpdated` fires for a camera focus too.
-        PD.areEqual(Canvas3DParams, a.props, b.props)),
+        a.displayRange === b.displayRange &&
+        a.hdr === b.hdr &&
+        a.light === b.light &&
+        sameItems(a.effects, b.effects) &&
+        sameItems(a.passes, b.passes) &&
+        sameReasons(a.unsupported, b.unsupported) &&
+        // By value: `canvas3d.props` is a new object at each read, and `settingsUpdated` fires for a camera focus too;
+        // the outside effects' values too (not of `Canvas3DParams`)
+        PD.areEqual(Canvas3DParams, a.props, b.props) &&
+        sameOutsideEffects(b.outsideEffects, a.props, b.props)),
   );
   const structures = fromChanged(
     scope,
@@ -198,16 +244,64 @@ export function graphicsBackendIds(plugin: PluginContext): readonly string[] {
   return Array.from(new Set(plugin.graphicsBackends.map((b) => b.id)));
 }
 
+/** The keys of the post-processing props that are built in: the passes' and the built-in effects' */
+const BuiltInPostprocessing = new Set(Object.keys(PostprocessingParams));
+
+/** Whether `id` is a post-processing key of an effect not built in (an extension's) */
+export function isOutsideEffect(id: string) {
+  return !BuiltInPostprocessing.has(id);
+}
+
+const outsideEffectParamsCache = new WeakMap<EffectList, { version: number; params: PD.Params }>();
+/** The settings of the listed effects not built in, by id; the same object while the list is unchanged */
+export function outsideEffectParams(effects: EffectList): PD.Params {
+  const cached = outsideEffectParamsCache.get(effects);
+  if (cached?.version === effects.version) return cached.params;
+  const params: PD.Params = {};
+  for (const [id, param] of Object.entries(getPostprocessingParams(effects))) {
+    if (isOutsideEffect(id)) params[id] = param;
+  }
+  outsideEffectParamsCache.set(effects, { version: effects.version, params });
+  return params;
+}
+
+function sameReasons(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+}
+
+/** Whether the values of the outside effects of `params` are the same in `a` and `b`; one not set only as not set */
+function sameOutsideEffects(params: PD.Params, a: Canvas3DProps, b: Canvas3DProps) {
+  const pa = a.postprocessing as Record<string, unknown>;
+  const pb = b.postprocessing as Record<string, unknown>;
+  for (const [id, param] of Object.entries(params)) {
+    const va = pa[id];
+    const vb = pb[id];
+    if (va === undefined || vb === undefined ? va !== vb : !PD.isParamEqual(param, va, vb)) return false;
+  }
+  return true;
+}
+
 function canvasState(plugin: PluginContext): CanvasState | undefined {
   const props = plugin.canvas3d?.props;
   if (!props) return undefined;
+  const displayRange = plugin.canvas3dContext?.props.displayRange ?? 'standard';
   return {
     background: Color.toHexStyle(props.renderer.backgroundColor),
     transparentBackground: !!props.transparentBackground,
     illumination: !!props.illumination?.enabled,
     backend: plugin.canvas3d?.graphics?.capabilities.backend ?? '',
     backends: graphicsBackendIds(plugin),
+    effects: plugin.canvas3dEffects.ids,
+    outsideEffects: outsideEffectParams(plugin.canvas3dEffects),
+    passes: PassKinds.filter((k) => plugin.canvas3dPasses.has(k)),
+    unsupported: plugin.canvas3d?.graphics
+      ? getUnsupportedReasons(plugin.canvas3d.graphics, plugin.canvas3dEffects.all, plugin.canvas3dPasses)
+      : {},
     props,
+    displayRange,
+    hdr: describeDisplayRange(displayRange, plugin.canvas3dContext),
+    light: getLightMode(props, displayRange),
   };
 }
 

@@ -12,7 +12,7 @@ import {
   type TransitionTrajectory,
   TransitionTrajectoryParamDefinition,
 } from '@molstar/graphics/canvas3d/camera/transition-functions';
-import { Canvas3DContext, Canvas3DParams, type Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import { Canvas3DContext, type Canvas3DProps, normalizeCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import { type EasingKind, EasingParamDefinition } from '@molstar/core/math/easing';
 import type { Vec3 } from '@molstar/core/math/linear-algebra';
 import { AnimateStateSnapshotTransition } from '@molstar/plugin/state/animation/built-in/state-snapshots';
@@ -281,7 +281,7 @@ class PluginState extends PluginComponent {
     if (snapshot.data) await this.plugin.runTask(this.data.setSnapshot(snapshot.data));
     await this.setCustomState(snapshot);
     if (snapshot.canvas3d?.props) {
-      const settings: Partial<Canvas3DProps> = PD.normalizeParams(Canvas3DParams, snapshot.canvas3d.props, 'children');
+      const settings = normalizeCanvas3DProps(this.plugin.canvas3dEffects, snapshot.canvas3d.props);
       if (snapshot.camera?.current || snapshot.camera?.focus) {
         // Avoid multiple camera transitions (creates ugly cases when camera in old and new snapshot is the same)
         settings.camera = undefined;
@@ -369,7 +369,7 @@ class PluginState extends PluginComponent {
     if (frame.canvas3d?.props && this.plugin.canvas3d) {
       // A scrubbed transition sets every frame's props silently and says so once the scrubbing settles: emitting per
       // frame would wake every settings reader at the scrub's rate.
-      const settings = PD.normalizeParams(Canvas3DParams, frame.canvas3d.props, 'children');
+      const settings = normalizeCanvas3DProps(this.plugin.canvas3dEffects, frame.canvas3d.props);
       this.plugin.canvas3d.setProps(settings);
       clearTimeout(this.settingsUpdatedTimer);
       this.settingsUpdatedTimer = setTimeout(this.emitSettingsUpdated, SettingsUpdatedDebounceMs);

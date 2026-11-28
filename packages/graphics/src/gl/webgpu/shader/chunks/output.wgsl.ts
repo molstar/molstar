@@ -43,12 +43,13 @@ ${extra}
 }
 
 /**
- * Inputs of the path tracer: the shaded `color`, the view space `normal` with `emissive` (8-bit, `packNormalToRGBA`),
+ * Inputs of the path tracer: the shaded `color` (at most 1), the view space `normal` with `emissive` (8-bit, `packNormalToRGBA`),
  * and the unlit material color with the density (to estimate thickness); expects `color`, `material` and `emissive`
  */
 export function tracing_output_wgsl(normal: string) {
   return /* wgsl */ `
-    out.color = color;
+    // the lit colour at most 1, as an 8-bit input stores it (the emission is the normal's alpha)
+    out.color = clamp(color, vec4<f32>(0.0), vec4<f32>(1.0));
     out.normal = packNormalToRGBA(${normal}, emissive);
     out.material = vec4<f32>(material.rgb, uMaterial.uDensity);
 `;
@@ -244,6 +245,9 @@ export const emissive_output_wgsl = /* wgsl */ `
     #endif
     #if defined(dOverpaint)
         emissiveColor = mix(emissiveColor, in.vOverpaint.rgb, in.vOverpaint.a);
+    #endif
+    #if defined(dLinearColor)
+        emissiveColor = sRGBToLinear3(emissiveColor);
     #endif
     let emissiveFactor = emissiveValue * emissiveAlpha;
     var emissiveMaterial = vec4<f32>(emissiveColor * emissiveFactor, emissiveFactor);

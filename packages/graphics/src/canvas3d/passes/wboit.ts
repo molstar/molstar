@@ -20,6 +20,9 @@ import { isDebugMode } from '@molstar/core/util/debug';
 import type { Renderbuffer } from '@molstar/graphics/gl/renderbuffer';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/wboit.glsl-programs.js';
+import './programs/wboit.wgsl-programs.js';
 
 export const EvaluateWboitSchema = {
   ...QuadSchema,

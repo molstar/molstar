@@ -428,6 +428,33 @@ describe('export image', () => {
       }
     });
 
+    it('takes JPEG HDR in the HDR light mode and PNG out of it, until the person picks a format', async () => {
+      const { v } = await track(withHelper());
+      const canvas = new BehaviorSubject<{ light?: string }>({ light: 'classic' });
+      const model = createImageExportModel({
+        api: v.api,
+        sources: { canvas, structures: v.sources.structures } as never,
+        notify: () => {},
+        save: () => {},
+      });
+      const format = () => model.form.values.value.format;
+      try {
+        expect(format().name).toBe('png');
+        canvas.next({ light: 'hdr' });
+        expect(format()).toEqual({ name: 'jpeg-hdr', params: { quality: 0.9, headroom: 4 } });
+        canvas.next({ light: 'natural' });
+        expect(format().name).toBe('png');
+        canvas.next({ light: 'hdr' });
+        // picked: it stays, whatever the light mode
+        model.form.set('format', { name: 'webp', params: { quality: 0.8 } } as never);
+        canvas.next({ light: 'classic' });
+        canvas.next({ light: 'hdr' });
+        expect(format()).toEqual({ name: 'webp', params: { quality: 0.8 } });
+      } finally {
+        model.dispose();
+      }
+    });
+
     it('does nothing while inactive, and previews again when active', async () => {
       const { v, calls } = await track(withHelper());
       const model = make(v);

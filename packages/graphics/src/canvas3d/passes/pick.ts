@@ -76,6 +76,8 @@ export type PickOptions = typeof DefaultPickOptions & {
 //
 
 export class PickPass {
+  /** the helper (a view's `PickHelper`) that drew the targets last: another view's reads them stale */
+  lastOwner: object | undefined = undefined;
   private readonly objectPickTarget: RenderTarget;
   private readonly instancePickTarget: RenderTarget;
   private readonly groupPickTarget: RenderTarget;

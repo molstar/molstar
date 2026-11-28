@@ -44,7 +44,8 @@
     "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "@molstar/model": "workspace:*"
+    "@molstar/model": "workspace:*",
+    "@molstar/screen-effects-extension": "workspace:*"
   },
   "peerDependencies": {
     "gl": ">=6 <9",

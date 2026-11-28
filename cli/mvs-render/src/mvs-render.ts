@@ -3,6 +3,7 @@
  * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  *
  * Command-line application for rendering images from MolViewSpec files
  * Installed package: npm install @molstar/mvs-render-cli gl canvas
@@ -15,6 +16,7 @@ import fs from 'fs';
 import jpegjs from 'jpeg-js';
 import path from 'path';
 import pngjs from 'pngjs';
+import { pathToFileURL } from 'url';
 import { loadNativeModule } from '@molstar/plugin-headless/native';
 
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
@@ -109,7 +111,8 @@ async function main(args: Args): Promise<void> {
     if (input.toLowerCase().endsWith('.mvsj')) {
       const data = fs.readFileSync(input, { encoding: 'utf8' });
       mvsData = MVSData.fromMVSJ(data);
-      sourceUrl = `file://${path.resolve(input)}`;
+      // escaped as a URL (a `%`, `#` or space in a folder's name; a Windows drive): what `fileUrlPath` decodes
+      sourceUrl = pathToFileURL(path.resolve(input)).href;
     } else if (input.toLowerCase().endsWith('.mvsx')) {
       const data = fs.readFileSync(input);
       const mvsx = await plugin.runTask(Task.create('Load MVSX', async (ctx) => loadMVSX(plugin, ctx, data)));

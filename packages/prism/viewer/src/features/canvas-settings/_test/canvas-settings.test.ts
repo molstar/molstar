@@ -15,7 +15,32 @@ import { DefaultPrismViewerSpec } from '../../../default-spec.js';
 import { createPrismViewerHeadless } from '../../../headless.js';
 import type { PrismViewer } from '../../../viewer.js';
 import { CanvasSettingsFeature } from '../index.js';
-import { type CanvasSection, CanvasSections, sectionProps, sectionValues } from '../operations.js';
+import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
+import { ShaderCode } from '@molstar/graphics/gl/shader-code';
+import {
+  type CanvasSection,
+  CanvasSections,
+  canvasSectionDisabled,
+  canvasSectionParams,
+  sectionParams,
+  sectionProps,
+  sectionValues,
+} from '../operations.js';
+
+/** An effect not built in, as an extension's */
+const Glow: ScreenEffect = {
+  id: 'glow',
+  param: PD.MappedStatic('off', {
+    on: PD.Group({ strength: PD.Numeric(1, { min: 0, max: 5, step: 0.1 }) }),
+    off: PD.Group({}),
+  }),
+  stage: 'look',
+  order: 0,
+  reads: [],
+  programs: [],
+  isEnabled: (p) => p.name === 'on',
+  create: () => ({ plan() {}, setSize() {}, getByteCount: () => 0, dispose() {} }),
+};
 
 // The `canvas-settings` feature (viewer-spec.md §3.1): its operations on a stand-in canvas (there is no WebGL here).
 
@@ -103,6 +128,111 @@ describe('canvas settings', () => {
       ok: false,
       code: 'invalid',
     });
+  });
+
+  it('edits the effects not built in through the Effects section: their params those of the effects listed', async () => {
+    const { v, props } = await withCanvas();
+    const effects = v.plugin.canvas3dEffects;
+    expect(sectionParams('effects', effects)).toEqual({});
+    effects.add(Glow);
+    try {
+      const params = sectionParams('effects', effects);
+      expect(Object.keys(params)).toEqual(['glow']);
+      expect(params.glow).toBe(Glow.param);
+      // the same object while the list is the same
+      expect(sectionParams('effects', effects)).toBe(params);
+      // the built-in sections' fixed
+      expect(sectionParams('lighting', effects)).toBe(CanvasSections.lighting.params);
+
+      const on = { name: 'on', params: { strength: 2 } };
+      expectOk(await v.api.run('canvas.settings', { section: 'effects', values: { glow: on } }));
+      expect((props.postprocessing as Record<string, unknown>).glow).toEqual(on);
+      expect(sectionValues('effects', props, params)).toEqual({ glow: on });
+      // a stray key in the props (MVS's camera reset brings some): not of the section, the section still edited
+      Object.assign(props.postprocessing, { camera: { mode: 'perspective' } });
+      expect(sectionValues('effects', props, params)).toEqual({ glow: on });
+      const off = { name: 'off', params: {} };
+      expectOk(await v.api.run('canvas.settings', { section: 'effects', values: { glow: off } }));
+      expect((props.postprocessing as Record<string, unknown>).glow).toEqual(off);
+      expectOk(await v.api.run('canvas.settings', { section: 'effects', values: { glow: on } }));
+      expect(await v.api.run('canvas.settings', { section: 'effects', values: { glow: on } })).toMatchObject({
+        ok: true,
+        unchanged: true,
+      });
+      // a built-in effect, or one not listed: not of the section
+      expect(
+        await v.api.run('canvas.settings', { section: 'effects', values: { dof: { name: 'off', params: {} } } }),
+      ).toMatchObject({ ok: false, code: 'invalid' });
+    } finally {
+      effects.remove(Glow);
+    }
+    expect(sectionParams('effects', effects)).toEqual({});
+  });
+
+  it("refuses to change an effect not built in that the device can't draw, the reason given", async () => {
+    const { v, props } = await withCanvas();
+    const effects = v.plugin.canvas3dEffects;
+    // the effect's program has no source for the backend (WGSL only, on WebGL)
+    const Unsupported: ScreenEffect = { ...Glow, programs: [ShaderCode('glow')] };
+    effects.add(Unsupported);
+    try {
+      Object.assign(v.plugin.canvas3d!, {
+        graphics: { capabilities: { backend: 'webgl' }, isProgramSupported: (c: ShaderCode) => c.name !== 'glow' },
+      });
+      const on = { name: 'on', params: { strength: 2 } };
+      const refused = await v.api.run('canvas.settings', { section: 'effects', values: { glow: on } });
+      expect(refused).toMatchObject({ ok: false, code: 'unavailable' });
+      expect((refused as { message: string }).message).toBe(
+        "This device can't draw glow: not supported by the graphics backend (webgl).",
+      );
+      // not turned on (the canvas turned it off as one it can't draw)
+      expect((props.postprocessing as Record<string, { name: string }>).glow?.name).not.toBe('on');
+    } finally {
+      effects.remove(Unsupported);
+    }
+  });
+
+  it('hides the effects the canvas does not draw and refuses to change them, their values kept', async () => {
+    const { v, props } = await withCanvas();
+    const effects = v.plugin.canvas3dEffects;
+    const shadow = effects.get('shadow')!;
+    expect(shadow).toBeDefined();
+    expect(canvasSectionParams('lighting', effects.ids)).toBe(CanvasSections.lighting.params);
+    effects.remove('shadow');
+    try {
+      const params = canvasSectionParams('lighting', effects.ids);
+      expect(params.shadow.isHidden).toBe(true);
+      expect(params.outline.isHidden).toBeFalsy();
+      // The same object for the same effects: a form is made again only when they change.
+      expect(canvasSectionParams('lighting', [...effects.ids])).toBe(params);
+      expect(canvasSectionParams('advanced', effects.ids)).toBe(CanvasSections.advanced.params);
+
+      expect(await v.api.canvas.lighting!({ shadow: { name: 'on' } })).toMatchObject({
+        ok: false,
+        code: 'unavailable',
+        message: 'This viewer does not draw shadows.',
+      });
+      expectOk(await v.api.canvas.lighting!({ shadow: { name: 'off' }, fog: { name: 'off' } }));
+      // The card sends its whole section, the hidden value as it was: applied; a change of it refused.
+      const values = sectionValues('lighting', props);
+      expectOk(
+        await v.api.run('canvas.settings', {
+          section: 'lighting',
+          values: { ...values, fog: { name: 'on', params: {} } },
+        }),
+      );
+      const on = {
+        name: 'on',
+        params: PD.getDefaultValues((CanvasSections.lighting.params.shadow as any).map('on').params),
+      };
+      expect(await v.api.run('canvas.settings', { section: 'lighting', values: { shadow: on } })).toMatchObject({
+        ok: false,
+        code: 'unavailable',
+      });
+      expect(props.postprocessing.shadow.name).toBe('off');
+    } finally {
+      effects.add(shadow);
+    }
   });
 
   it('sets illumination, the camera and clipping', async () => {
@@ -204,5 +334,42 @@ describe('canvas settings', () => {
     expect(props.camera.mode).toBe(before.camera.mode);
     expect(props.cameraClipping.radius).toBe(before.cameraClipping.radius);
     expect(props.transparentBackground).toBe(before.transparentBackground);
+  });
+
+  it("hides the passes the context does not compose, refusing them; disables what the device can't draw", async () => {
+    const { v, props } = await withCanvas();
+    const passes = v.plugin.canvas3dPasses;
+    const kinds = ['illumination', 'multiSample', 'volume'];
+    expect(canvasSectionParams('advanced', undefined, kinds)).toBe(CanvasSections.advanced.params);
+    const illumination = passes.get('illumination')!;
+    passes.remove({ illumination });
+    try {
+      const params = canvasSectionParams('advanced', undefined, ['multiSample', 'volume']);
+      expect(params.illumination.isHidden).toBe(true);
+      expect(params.multiSample.isHidden).toBeFalsy();
+      expect(await v.api.canvas.lighting!({ illumination: { name: 'on' } })).toMatchObject({
+        ok: false,
+        code: 'unavailable',
+        message: 'This viewer does not draw illumination.',
+      });
+      expect(props.illumination.enabled).toBe(false);
+    } finally {
+      passes.add({ illumination });
+    }
+
+    // composed, the device without what tracing needs: disabled with the reason, turning it on refused
+    expect(canvasSectionDisabled('advanced', { illumination: 'not supported by this device (missing x)' })).toEqual({
+      illumination: 'Not supported by this device (missing x).',
+    });
+    expect(canvasSectionDisabled('lighting', { occlusion: 'not supported by the graphics backend (webgl)' })).toEqual({
+      occlusion: 'Not supported by the graphics backend (webgl).',
+    });
+    Object.assign(v.plugin.canvas3d!, {
+      graphics: { capabilities: { backend: 'webgl' }, isProgramSupported: () => true },
+    });
+    const refused = await v.api.canvas.lighting!({ illumination: { name: 'on' } });
+    expect(refused).toMatchObject({ ok: false, code: 'unavailable' });
+    expect((refused as { message: string }).message).toMatch(/^This device can't draw illumination: not supported/);
+    expect(props.illumination.enabled).toBe(false);
   });
 });

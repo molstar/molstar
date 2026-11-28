@@ -7,28 +7,25 @@
 // A canvas's preparation: the pipelines of its frames and first interaction compiled ahead (`prepare`, the warm-up),
 // those of objects not yet built (`precompile`, `prepareObjects`), and the pass targets no frame draws released
 
-import { getDenoiseKernels, isComputeDenoiseSupported } from '@molstar/graphics/gl/compute/denoise';
 import { prepareLayerSampling } from '@molstar/graphics/gl/compute/layer-sampling';
-import { SphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
-import { isSplatSortSupported, SplatSortKernels } from '@molstar/graphics/gl/compute/splat-sort';
 import { Object3D } from '@molstar/graphics/gl/object3d';
 import {
   createSignatureProgramItem,
+  getSignatureKernels,
   getSignatureKey,
   type ObjectSignature,
   type PrecompileList,
 } from '@molstar/graphics/gl/precompile';
 import type { ProgramItem } from '@molstar/graphics/gl/render-item';
 import { AutoGpuCullingMinRasterSpheres } from '@molstar/graphics/gl/renderable/merged';
-import { MergedCullKernels } from '@molstar/graphics/gl/renderable/merged-culler';
 import { type GlobalDefines, MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
+import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { isDebugMode } from '@molstar/core/util/debug';
 import { now } from '@molstar/core/util/now';
 import type { Canvas3DPrecompileProps, Canvas3DPrepareOptions, Canvas3DProps } from './canvas3d.js';
 import { ShaderManager } from './helper/shader-manager.js';
 import { isMaterialColorMarker, MarkingPass } from './passes/marking.js';
-import { MultiSamplePass } from './passes/multi-sample.js';
 import { createPrepareBuilder, type PassBuilder, type PrepareCollect } from './passes/pass-builder.js';
 import { createTargetCollector } from './passes/pass-targets.js';
 import type { Canvas3DParts } from './parts.js';
@@ -65,7 +62,22 @@ interface PlanSignaturesOptions {
 /** how long prepared objects' items wait for their owners (a build aborted or failed adds nothing) */
 const PreparedObjectsMaxMs = 60_000;
 
-export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
+export function createCanvas3DPreparer(
+  parts: Canvas3DParts,
+  /** the signatures of what the scene drew since the recorder's last reset (`Canvas3D.getPrecompileList`) */
+  getSceneSignatures: () => PrecompileList = () => ({ objects: [] }),
+): Canvas3DPreparer {
+  /**
+   * The renderer as frames with `props` see it: the live one where `props` has its renderer props, else a view of it
+   * with the given ones (its methods its own): the passes read the colour space and the lights from it. The uniforms a
+   * pass sets from it while planned (the background's linear flag, the fog colour) are set again by every frame
+   */
+  function rendererFor(props: Canvas3DProps): Renderer {
+    const { renderer } = parts;
+    if (!props.renderer || props.renderer === parts.props.renderer) return renderer;
+    return Object.create(renderer, { props: { value: { ...renderer.props, ...props.renderer } } }) as Renderer;
+  }
+
   /**
    * the camera frames with `props` draw with: the stereo camera's eyes updated (as `render` does each frame), before
    * the first stereo frame zero matrices (non-invertible)
@@ -78,24 +90,25 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
 
   /** Plans the passes of a frame with `props` (as `render` chooses them, without XR); with `interaction`, hovering */
   function planFrame(b: PassBuilder, props: Canvas3DProps, interaction: boolean) {
-    const { renderer, scene, helper, frame, passes, camera, hiZ, pickHelper, multiSampleHelper } = parts;
+    const { scene, helper, frame, passes, camera, hiZ, pickHelper, multiSampleHelper, history, effects } = parts;
+    const renderer = rendererFor(props);
     const cam = getCamera(props);
-    const ctx = { renderer, camera: cam, scene, helper, frame };
-    const illuminationEnabled = passes.illumination.supported && props.illumination.enabled;
-    if (illuminationEnabled) {
-      passes.illumination.plan(b, { ...ctx, camera }, props, true);
+    const ctx = { renderer, camera: cam, scene, helper, frame, output: parts.output, history, effects };
+    const { illumination } = passes;
+    if (illumination?.supported && props.illumination.enabled) {
+      illumination.plan(b, { ...ctx, camera }, props);
     } else {
-      if (MultiSamplePass.isEnabled(props.multiSample)) {
-        multiSampleHelper.plan(b, ctx, props, true);
+      if (multiSampleHelper && props.multiSample.mode !== 'off') {
+        multiSampleHelper.plan(b, ctx, props);
       } else {
-        passes.draw.plan(b, ctx, props, true);
+        passes.draw.plan(b, ctx, props);
       }
       hiZ.plan(b, camera, props.hiZ);
     }
     if (interaction) {
       // picking, and marking, which draws only marked objects
       pickHelper.plan(b, cam, frame);
-      if (MarkingPass.isEnabled(props.marking)) passes.draw.plan(b, ctx, props, true, false, true);
+      if (MarkingPass.isEnabled(props.marking)) passes.draw.plan(b, ctx, props, false, true);
     }
   }
 
@@ -104,15 +117,31 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
     const { graphics, renderer, scene, helper } = parts;
     const props: Canvas3DProps = options?.props ? { ...parts.props, ...options.props } : parts.props;
     // the variants the props require are linked for every render item when set (`ShaderManager.updateRequired`)
-    graphics.resources.linkPrograms(ShaderManager.getRequired(graphics, scene, helper.overlay, props));
+    graphics.resources.linkPrograms(
+      ShaderManager.getRequired(graphics, scene, helper.overlay, parts.passes.set, parts.effects, props),
+    );
     if (options?.interaction) {
       // the first marking links the marking variant of every render item (see `ShaderManager.updateRequired`)
       graphics.resources.linkPrograms(MarkingPass.isEnabled(props.marking) ? ['pick', 'marking'] : ['pick']);
+    }
+    // the objects' programs under other globals (the colour space, the light count, the colour marker) than the
+    // scene's: its recorded signatures planned with them, as precompile does (the live render items have the scene's)
+    if (!isSameGlobals(getGlobals(props), scene.globals)) {
+      const previous = propsItems;
+      propsItems = new Map();
+      planSignatures(getSceneSignatures(), [options?.props ?? {}], propsItems, previous, {
+        interaction: !!options?.interaction,
+      });
+      for (const [key, item] of previous) if (!propsItems.has(key)) item.destroy();
+      return graphics.resources.pending.whenReady();
     }
     const b = createPrepareBuilder(graphics, renderer);
     planFrame(b, props, !!options?.interaction);
     return b.whenReady();
   }
+
+  /** the program items of the last `prepare` under other globals than the scene's (`prepare`), kept until the next */
+  let propsItems = new Map<string, ProgramItem>();
 
   /**
    * Releases the storage of the pass targets that frames with the current props and scene don't draw into,
@@ -125,7 +154,8 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
       if (parts.disposed || parts.contextLost || targets !== parts.passes.targets) return;
       const b = createTargetCollector();
       planFrame(b, parts.props, true);
-      targets.releaseUnused(b.used);
+      // this view's plan: the targets of other views sharing the passes kept
+      targets.releaseUnused(b.used, parts.history);
     });
   }
 
@@ -136,6 +166,9 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
     precompileItems.clear();
   }
 
+  const isSameGlobals = (a: GlobalDefines, b: GlobalDefines) =>
+    a.dColorMarker === b.dColorMarker && a.dLightCount === b.dLightCount && a.dLinearColor === b.dLinearColor;
+
   /** the scene's globals with `props` (as `setProps` sets them) */
   function getGlobals(props: Canvas3DProps): GlobalDefines {
     const { renderer } = parts;
@@ -145,6 +178,7 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
         props.marking,
       ),
       dLightCount: Math.min(props.renderer?.light?.length ?? renderer.props.light.length, MaxLightCount),
+      dLinearColor: (props.renderer?.colorSpace ?? renderer.props.colorSpace) === 'linear',
     };
   }
 
@@ -173,12 +207,12 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
       const culled = list.objects.some((s) => isCulledOnGpu(s, props.renderer.sphereRaster));
       const transparency = passes.draw.resolveTransparency(mode ?? passes.draw.transparency);
       const globals = getGlobals(props);
-      const primitives: { signature: ObjectSignature; item: ProgramItem }[] = [];
-      const volumes: { signature: ObjectSignature; item: ProgramItem }[] = [];
+      const primitives: Renderer.SignatureItem[] = [];
+      const volumes: Renderer.SignatureItem[] = [];
       for (const signature of list.objects) {
         // splats blended whatever the scene's transparency (their own pass, `GaussianSplatsRenderable`)
         const mode = signature.type === 'gaussian-splats' ? 'blended' : transparency;
-        const key = `${mode}|${globals.dLightCount}|${globals.dColorMarker}|${getSignatureKey(signature)}`;
+        const key = `${mode}|${globals.dLightCount}|${globals.dColorMarker}|${globals.dLinearColor}|${getSignatureKey(signature)}`;
         let item = items.get(key) ?? reuse?.get(key);
         if (!item) {
           try {
@@ -189,7 +223,8 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
           if (!item) continue;
         }
         items.set(key, item);
-        (signature.type === 'direct-volume' ? volumes : primitives).push({ signature, item });
+        const kernels = getSignatureKernels(graphics, signature);
+        (signature.type === 'direct-volume' ? volumes : primitives).push({ signature, item, kernels });
       }
 
       const listPrimitives = group(primitives.length);
@@ -217,7 +252,7 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
       // marking as for the first interaction, with something marked: marking dims the rest (`MarkingPass`, dim)
       const markedScenes = listScenes.map((s) => Object.create(s, { markerAverage: { value: 0.5 } }) as Scene);
       const allItems = [...primitives, ...volumes];
-      const collect: PrepareCollect = (pass, g, target, all) => {
+      const collect: PrepareCollect = (pass, g, target, options) => {
         // the scene's own groups too: the pick helper plans with them
         const items =
           g === listPrimitives || g === scene.primitives
@@ -227,29 +262,41 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
               : g === scene || listScenes.includes(g as Scene) || markedScenes.includes(g as Scene)
                 ? allItems
                 : undefined;
-        return items && renderer.collectSignatures(pass, items, target, { all });
+        return items && renderer.collectSignatures(pass, items, target, options);
       };
 
       const b = createPrepareBuilder(graphics, renderer, collect);
       const cam = getCamera(props);
+      // the passes with the props' renderer settings (the colour space, the lights)
+      const propsRenderer = rendererFor(props);
       passes.draw.withTransparency(transparency, () => {
         for (let i = 0; i < listScenes.length; ++i) {
-          const ctx = { renderer, camera: cam, scene: listScenes[i], helper, frame };
+          const ctx = {
+            renderer: propsRenderer,
+            camera: cam,
+            scene: listScenes[i],
+            helper,
+            frame,
+            output: parts.output,
+            history: parts.history,
+            effects: parts.effects,
+          };
           // as `prepare` with the interaction
-          if (passes.illumination.supported && props.illumination.enabled) {
-            passes.illumination.plan(b, { ...ctx, camera }, props, true);
+          const { illumination } = passes;
+          if (illumination?.supported && props.illumination.enabled) {
+            illumination.plan(b, { ...ctx, camera }, props);
           } else {
-            if (MultiSamplePass.isEnabled(props.multiSample)) {
-              multiSampleHelper.plan(b, ctx, props, true);
+            if (multiSampleHelper && props.multiSample.mode !== 'off') {
+              multiSampleHelper.plan(b, ctx, props);
             } else {
-              passes.draw.plan(b, ctx, props, true);
+              passes.draw.plan(b, ctx, props);
             }
             // as `planFrame`: with the props' Hi-Z (e.g. the Mesoscale Explorer turns it on), built for the GPU's test
             // where the list has objects culled there
             hiZ.plan(b, camera, props.hiZ, culled);
           }
           if (options.interaction && MarkingPass.isEnabled(props.marking)) {
-            passes.draw.plan(b, { ...ctx, scene: markedScenes[i] }, props, true, false, true);
+            passes.draw.plan(b, { ...ctx, scene: markedScenes[i] }, props, false, true);
           }
         }
         if (options.interaction) pickHelper.plan(b, cam, frame);
@@ -272,31 +319,6 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
   }
 
   /**
-   * whether the sphere raster may draw spheres of `list` (`RendererProps.sphereRaster`, a device with it; `auto`: of
-   * objects culled on the GPU)
-   */
-  function hasSphereRaster(list: PrecompileList) {
-    const { graphics } = parts;
-    const mode = parts.renderer.props.sphereRaster;
-    if (mode === 'off' || !graphics.compute || !graphics.capabilities.atomicMinMax64) return false;
-    return list.objects.some(
-      (s) =>
-        s.type === 'spheres' &&
-        s.opaque &&
-        (mode !== 'auto' ||
-          (s.gpuCulled === true &&
-            (s.rasterSpheres === undefined || s.rasterSpheres >= AutoGpuCullingMinRasterSpheres))),
-    );
-  }
-
-  /** the GPU sort's kernels where `list` has splats and compute shaders run, else compiled at their first frame */
-  function prepareSplatSort(list: PrecompileList) {
-    const { compute } = parts.graphics;
-    if (!compute || !list.objects.some((s) => s.type === 'gaussian-splats') || !isSplatSortSupported(compute)) return;
-    return compute.prepareKernels(SplatSortKernels);
-  }
-
-  /**
    * the per-vertex sampling's kernels where `list` has merged meshes, which may smooth a layer per vertex and instance
    * on the GPU where compute shaders run (their visual compiles them once it smooths; whether it does is not in the
    * signature), else compiled once such a visual is made
@@ -308,37 +330,16 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
 
   function precompile(list: PrecompileList, propsList: readonly Canvas3DPrecompileProps[] = [{}]): Promise<void> {
     if (parts.contextLost) return Promise.resolve();
-    const { graphics, passes } = parts;
+    const { graphics } = parts;
     const previous = precompileItems;
     precompileItems = new Map();
-    const gpuCulled = planSignatures(list, propsList, precompileItems, previous, { interaction: true });
+    planSignatures(list, propsList, precompileItems, previous, { interaction: true });
     for (const [key, item] of previous) {
       if (!precompileItems.has(key)) item.destroy();
     }
-    // the culling's kernels of objects culled on the GPU, else compiled once such an object is created
-    const kernels = graphics.compute && gpuCulled ? graphics.compute.prepareKernels(MergedCullKernels) : undefined;
-    // the sphere raster's kernels where it may draw the list's spheres, else compiled at its first frame
-    const raster = hasSphereRaster(list) ? graphics.compute!.prepareKernels(SphereRasterKernels) : undefined;
-    // the illumination's denoiser, a kernel where compute shaders run
-    const denoise =
-      passes.illumination.supported &&
-      isComputeDenoiseSupported(graphics) &&
-      propsList.some((o) => {
-        const { enabled, denoise } = { ...parts.props.illumination, ...o.illumination };
-        return enabled && denoise;
-      })
-        ? graphics.compute.prepareKernels(getDenoiseKernels())
-        : undefined;
-    const splatSort = prepareSplatSort(list);
-    const layerSampling = prepareLayerSamplingOf(list);
-    return Promise.all([
-      graphics.resources.pending.whenReady(),
-      kernels,
-      raster,
-      denoise,
-      splatSort,
-      layerSampling,
-    ]).then(() => {});
+    // the kernels too (the objects' culling, the sphere raster, the denoiser): requested by the plans; the per-vertex
+    // sampling's (not in the signature) apart
+    return Promise.all([graphics.resources.pending.whenReady(), prepareLayerSamplingOf(list)]).then(() => {});
   }
 
   /**
@@ -369,7 +370,7 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
     const requests = preparingObjects;
     preparingObjects = undefined;
     if (!requests || parts.disposed || parts.contextLost) return;
-    const { graphics, scene } = parts;
+    const { scene } = parts;
     const objects: ObjectSignature[] = [];
     requests.forEach((l) => objects.push(...l.objects));
     // the branches the objects and the scene they join take (not every one, as `precompile`): the frame's passes
@@ -387,15 +388,11 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
     const reuse = new Map<string, ProgramItem>();
     for (const entry of preparedObjects) entry.items.forEach((item, key) => reuse.set(key, item));
     const items = new Map<string, ProgramItem>();
-    const gpuCulled = planSignatures({ objects }, [{}], items, reuse, {
+    planSignatures({ objects }, [{}], items, reuse, {
       interaction: false,
       opacity: [...opacity],
       emissive: [...emissive],
     });
-    // the culling's kernels of objects culled on the GPU, as `precompile`
-    if (graphics.compute && gpuCulled) graphics.compute.prepareKernels(MergedCullKernels);
-    if (hasSphereRaster({ objects })) graphics.compute!.prepareKernels(SphereRasterKernels);
-    prepareSplatSort({ objects });
     prepareLayerSamplingOf({ objects });
     // the items this request uses too move to it: with an earlier one's they could go before its owners are added
     for (const entry of preparedObjects) for (const key of items.keys()) entry.items.delete(key);
@@ -477,6 +474,8 @@ export function createCanvas3DPreparer(parts: Canvas3DParts): Canvas3DPreparer {
     destroyItems: () => {
       destroyPrecompileItems();
       destroyPreparedObjects();
+      for (const item of propsItems.values()) item.destroy();
+      propsItems.clear();
     },
   };
 }

@@ -81,6 +81,7 @@ export function CylindersRenderable(
     uObjectId: ValueCell.create(id),
     dLightCount: ValueCell.create(globals.dLightCount),
     dColorMarker: ValueCell.create(globals.dColorMarker),
+    dLinearColor: ValueCell.create(globals.dLinearColor),
   };
   const shaderCode = CylindersShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

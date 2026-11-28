@@ -45,6 +45,25 @@ fn read_${name}(uv: vec2<f32>) -> vec4<f32> {
 }
 
 /**
+ * `read_<name>(uv)` of `texture_read_wgsl` within the view's rectangle (`uBounds`, inset by half a texel of `name`): no
+ * texel of another view sharing the target is read, the clamp at the texture's edge where the view is the whole target
+ */
+export function texture_read_bounded_wgsl(name: string) {
+  return /* wgsl */ `
+fn read_${name}(coords: vec2<f32>) -> vec4<f32> {
+    let h = 0.5 / vec2<f32>(textureDimensions(${name}));
+    let uv = clamp(coords, uObject.uBounds.xy + h, uObject.uBounds.zw - h);
+    #if defined(dLinear_${name})
+        return textureSampleLevel(${name}, sLinear, uv, 0.0);
+    #else
+        let size = vec2<i32>(textureDimensions(${name}));
+        return textureLoad(${name}, clamp(vec2<i32>(floor(uv * vec2<f32>(size))), vec2<i32>(0), size - 1), 0);
+    #endif
+}
+`;
+}
+
+/**
  * `sample_<name>(uv)`: texel of `name` at a uv in upload order, for textures loaded from images or data (both backends
  * store their rows in the same order, unlike render targets); filtered with `dLinear_<name>`, else the nearest texel
  */

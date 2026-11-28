@@ -77,6 +77,8 @@ void main(){
             ${wboit_write}
             ${dpoit_write}
         #elif defined(dRenderVariant_tracing)
+            // the lit colour at most 1, as an 8-bit input stores it (the emission is the normal's alpha)
+            gl_FragColor = clamp(gl_FragColor, 0.0, 1.0);
             gl_FragData[1] = packNormalToRGBA(normalize(vViewPosition), emissive);
             gl_FragData[2] = vec4(material.rgb, uDensity);
         #endif

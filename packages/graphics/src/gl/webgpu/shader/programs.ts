@@ -10,30 +10,15 @@ import { getWgslDefineLookup, getWgslDefines } from '../program.js';
 import { copy_wgsl } from './copy.wgsl.js';
 import { cylinders_wgsl } from './cylinders.wgsl.js';
 import { dim_wgsl, marking_depth_wgsl, overlay_wgsl } from './marking.wgsl.js';
-import { clip_ghost_wgsl } from './clip-ghost.wgsl.js';
-import { evaluate_wboit_wgsl } from './wboit.wgsl.js';
-import { blend_back_dpoit_wgsl, evaluate_dpoit_wgsl } from './dpoit.wgsl.js';
-import { bloom_blur_wgsl, bloom_composite_wgsl, bloom_luminosity_wgsl } from './bloom.wgsl.js';
 import { lines_wgsl } from './lines.wgsl.js';
 import { mesh_wgsl } from './mesh.wgsl.js';
-import { multi_sample_compose_wgsl } from './multi-sample.wgsl.js';
 import { points_wgsl } from './points.wgsl.js';
 import { gaussian_splats_wgsl } from './gaussian-splats.wgsl.js';
 import { background_wgsl } from './background.wgsl.js';
-import { cas_wgsl } from './cas.wgsl.js';
 import { direct_volume_wgsl } from './direct-volume.wgsl.js';
-import { dof_wgsl } from './dof.wgsl.js';
-import { illumination_compose_wgsl, trace_wgsl } from './illumination.wgsl.js';
 import { hi_z_occluder_wgsl, hi_z_wgsl } from './hi-z.wgsl.js';
-import { volume_composite_wgsl } from './volume-composite.wgsl.js';
 import { image_wgsl } from './image.wgsl.js';
-import { fxaa_wgsl } from './fxaa.wgsl.js';
-import { outlines_wgsl } from './outlines.wgsl.js';
 import { postprocessing_wgsl } from './postprocessing.wgsl.js';
-import { shadows_wgsl } from './shadows.wgsl.js';
-import { ssao_blur_wgsl } from './ssao-blur.wgsl.js';
-import { smaa_blend_wgsl, smaa_edges_wgsl, smaa_weights_wgsl } from './smaa.wgsl.js';
-import { ssao_wgsl } from './ssao.wgsl.js';
 import { spheres_wgsl } from './spheres.wgsl.js';
 import { text_wgsl } from './text.wgsl.js';
 
@@ -126,34 +111,12 @@ const Programs: { [name: string]: WgslProgram } = {
     // packing binds depth textures as color, only needed without depth textures, which WebGPU always has
     getUnsupported: (d) => (value(d, 'dPackDepth') ? 'packed depth copies' : undefined),
   },
-  ssao: { source: ssao_wgsl, variants: ['compute'] },
   'hi-z': { source: hi_z_wgsl, variants: ['compute'] },
   'hi-z-occluder': { source: hi_z_occluder_wgsl, variants: ['compute'] },
-  'volume-composite': { source: volume_composite_wgsl, variants: ['compute'] },
-  'evaluate-wboit': { source: evaluate_wboit_wgsl, variants: ['compute'] },
-  'Bloom Luminosity': { source: bloom_luminosity_wgsl, variants: ['compute'] },
-  'Bloom Blur': { source: bloom_blur_wgsl, variants: ['compute'] },
-  'Bloom Composite': { source: bloom_composite_wgsl, variants: ['compute'] },
-  'evaluate-dpoit': { source: evaluate_dpoit_wgsl, variants: ['compute'] },
-  'blend-back-dpoit': { source: blend_back_dpoit_wgsl, variants: ['compute'] },
-  'multi-sample-compose': { source: multi_sample_compose_wgsl, variants: ['compute'] },
-  trace: { source: trace_wgsl, variants: ['compute'] },
-  'illumination-compose': { source: illumination_compose_wgsl, variants: ['compute'] },
-  'illumination-multi-sample-compose': { source: multi_sample_compose_wgsl, variants: ['compute'] },
-  'smaa-edges': { source: smaa_edges_wgsl, variants: ['compute'] },
-  'smaa-weights': { source: smaa_weights_wgsl, variants: ['compute'] },
-  'smaa-blend': { source: smaa_blend_wgsl, variants: ['compute'] },
   dim: { source: dim_wgsl, variants: ['compute'] },
   'marking-depth': { source: marking_depth_wgsl, variants: ['compute'] },
-  'clip-ghost': { source: clip_ghost_wgsl, variants: ['compute'] },
   overlay: { source: overlay_wgsl, variants: ['compute'] },
-  ssao_blur: { source: ssao_blur_wgsl, variants: ['compute'] },
   postprocessing: { source: postprocessing_wgsl, variants: ['compute'] },
-  outlines: { source: outlines_wgsl, variants: ['compute'] },
-  shadows: { source: shadows_wgsl, variants: ['compute'] },
-  dof: { source: dof_wgsl, variants: ['compute'] },
-  fxaa: { source: fxaa_wgsl, variants: ['compute'] },
-  cas: { source: cas_wgsl, variants: ['compute'] },
   background: { source: background_wgsl, variants: ['compute'] },
   lines: {
     source: lines_wgsl,

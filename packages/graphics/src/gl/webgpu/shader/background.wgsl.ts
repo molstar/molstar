@@ -39,6 +39,16 @@ fn lightenColor(c: vec3<f32>, amount: f32) -> vec3<f32> {
     return c + amount;
 }
 
+// in linear light where the scene is (uLinearColor)
+fn backgroundOut(c: vec4<f32>) -> vec4<f32> {
+    if (uObject.uLinearColor == 0u) {
+        return c;
+    }
+    let x = max(c.rgb, vec3<f32>(0.0));
+    let linear = select(pow(x * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), x * 0.0773993808, x <= vec3<f32>(0.04045));
+    return vec4<f32>(linear, c.a);
+}
+
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let texSize = uObject.uTexSize;
@@ -50,7 +60,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #if defined(dVariant_skybox)
         let t = uObject.uViewDirectionProjectionInverse * in.vPosition;
         let color = textureSampleLevel(tSkybox, sLinearMipmap, uObject.uRotation * normalize(t.xyz / t.w), uObject.uBlur * 8.0);
-        return vec4<f32>(lightenColor(saturateColor(color.rgb, uObject.uSaturation), uObject.uLightness), uObject.uOpacity);
+        return backgroundOut(vec4<f32>(lightenColor(saturateColor(color.rgb, uObject.uSaturation), uObject.uLightness), uObject.uOpacity));
     #elif defined(dVariant_image)
         var coords: vec2<f32>;
         if (viewportAdjusted) {
@@ -59,7 +69,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             coords = (fragCoord / uObject.uImageScale) + uObject.uImageOffset;
         }
         let color = textureSampleLevel(tImage, sLinearMipmap, coords, uObject.uBlur * 8.0);
-        return vec4<f32>(lightenColor(saturateColor(color.rgb, uObject.uSaturation), uObject.uLightness), uObject.uOpacity);
+        return backgroundOut(vec4<f32>(lightenColor(saturateColor(color.rgb, uObject.uSaturation), uObject.uLightness), uObject.uOpacity));
     #elif defined(dVariant_horizontalGradient)
         var d: f32;
         // from the bottom
@@ -69,7 +79,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             d = 2.0 - (fragCoord.y / texSize.y) - (uObject.uGradientRatio * 2.0);
         }
         let color = mix(uObject.uGradientColorB, uObject.uGradientColorA, clamp(d, 0.0, 1.0));
-        return vec4<f32>(color + screenSpaceDither(fragCoord), 1.0);
+        return backgroundOut(vec4<f32>(color + screenSpaceDither(fragCoord), 1.0));
     #elif defined(dVariant_radialGradient)
         var d: f32;
         if (viewportAdjusted) {
@@ -78,7 +88,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             d = distance(vec2<f32>(0.5), fragCoord / texSize) + uObject.uGradientRatio - 0.5;
         }
         let color = mix(uObject.uGradientColorB, uObject.uGradientColorA, 1.0 - clamp(d, 0.0, 1.0));
-        return vec4<f32>(color + screenSpaceDither(fragCoord), 1.0);
+        return backgroundOut(vec4<f32>(color + screenSpaceDither(fragCoord), 1.0));
     #else
         return vec4<f32>(0.0);
     #endif

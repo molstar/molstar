@@ -105,4 +105,25 @@ describe('pending work', () => {
     await expect(waiting).resolves.toBeUndefined();
     expect(pending.isReady()).toBe(true);
   });
+
+  it('settles the work pending now (whenSettled), not what is tracked after; also on clear', async () => {
+    const pending = createPendingWork();
+    await expect(pending.whenSettled()).resolves.toBeUndefined();
+    const a = deferred();
+    pending.track(a.promise, 'a');
+    const settled = pending.whenSettled();
+    // tracked after the call: not waited for
+    pending.track(new Promise(() => {}), 'later');
+    let done = false;
+    void settled.then(() => (done = true));
+    await Promise.resolve();
+    expect(done).toBe(false);
+    a.resolve();
+    await settled;
+    expect(pending.isReady()).toBe(false);
+    // what never settles: released by clear
+    const waiting = pending.whenSettled();
+    pending.clear();
+    await expect(waiting).resolves.toBeUndefined();
+  });
 });

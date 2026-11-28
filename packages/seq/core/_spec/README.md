@@ -5585,11 +5585,13 @@ same pieces. Nothing registers on import and there is no global registry.
     read the manager did not end in time, for a manager that falls short; core's `checkAssetManager` is the suite an
     app's manager passes. Why: the policy's claims hold for any manager the application composes.
 - **The headless policy** (`headlessAssetPolicy({ root, hosts })`): files under `root` (an absolute path, a Windows
-  drive path or a `file:` URL; relative locations resolve against it and stay under it) and `https:` locations of the
-  listed `hosts`, nothing else: no network when no host is listed, no `file:` location without a root, with a host, with
-  an encoded separator, userinfo or outside it (`..` and `%2e%2e` are resolved by the URL parser first). Credentials are
-  never sent, redirects are refused, and the size and time bounds are the browser's. `AssetPolicy.root` is the same rule
-  for any policy; the root is a decision on the location, a link in the folder that leads out of it is the reader's to
+  drive path or a `file:` URL; relative locations resolve against it and stay under it; under a `file:` base a Windows
+  drive path is a rooted path, as `/srv/a` is, not a location of the scheme `c:`) and `https:` locations of the listed
+  `hosts`, nothing else: no network when no host is listed, no `file:` location without a root, with a host, with an
+  encoded separator, userinfo, a query or fragment (a reader taking them for part of the path, `x#/../../secret`, would
+  climb past the check) or outside it (`..` and `%2e%2e` are resolved by the URL parser first). Credentials are never
+  sent, redirects are refused, and the size and time bounds are the browser's. `AssetPolicy.root` is the same rule for
+  any policy; the root is a decision on the location, a link in the folder that leads out of it is the reader's to
   refuse. Listed hosts are normalized as the URL parser reads them (case, default port); a root that is no location
   leaves the policy with no file access and no throw. Why: a headless render or a server reads whatever `uri` a spec
   names (server-side request forgery).

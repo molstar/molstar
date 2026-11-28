@@ -14,6 +14,18 @@ import { createWebGLBackend } from '@molstar/graphics/gl/contexts/webgl';
 import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { type Capabilities, type CapabilityReport, getCapabilities, getWebGLCapabilityReport } from './capabilities.js';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import {
+  ChromaticAberrationEffect,
+  ColorGradingEffect,
+  ColorVisionEffect,
+  DepthTintEffect,
+  DitherEffect,
+  MotionBlurEffect,
+  PixelateEffect,
+  VignetteEffect,
+} from '@molstar/screen-effects-extension/index';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 /** Unported features throw, so that their cases are skipped instead of rendering without them */
 
@@ -97,7 +109,22 @@ const ContextOptions = {
   failIfMajorPerformanceCaveat: ContextAttribs.failIfMajorPerformanceCaveat,
   antialias: ContextAttribs.antialias,
   preserveDrawingBuffer: ContextAttribs.preserveDrawingBuffer,
+  // every optional pass, the effects every canvas lists (`Canvas3DOptions.effects`): the cases draw what the defaults do
+  passes: DefaultPasses,
 };
+
+/** The effects every canvas lists: the defaults and the screen-effects extension's (off unless a case turns them on) */
+export const CanvasEffects = [
+  ...DefaultCanvasEffects,
+  MotionBlurEffect,
+  DepthTintEffect,
+  ColorGradingEffect,
+  ChromaticAberrationEffect,
+  VignetteEffect,
+  PixelateEffect,
+  DitherEffect,
+  ColorVisionEffect,
+];
 
 /** WebGL2 (OpenGL ES 3.0) minimum limits, except `UNIFORM_BUFFER_OFFSET_ALIGNMENT` which is a maximum */
 const WebGL2MinimumLimits: { [k: string]: number } = {
@@ -209,7 +236,7 @@ function WebGLProfile(
         return undefined;
       }
       // no idle-time picking warm-up: cases don't hover, and it slows the runs
-      const canvas3d = Canvas3D.create(context, {}, { warmUp: false });
+      const canvas3d = Canvas3D.create(context, {}, { warmUp: false }, { effects: CanvasEffects });
       canvas3d.handleResize();
       const imagePass = canvas3d.getImagePass({});
 
@@ -292,7 +319,7 @@ function WebGPUProfile(
       if (!isWebGPUContext(graphics)) throw new Error('expected a WebGPU context');
       const { device } = graphics;
       // no idle-time picking warm-up: cases don't hover, and it slows the runs
-      const canvas3d = Canvas3D.create(context, {}, { warmUp: false });
+      const canvas3d = Canvas3D.create(context, {}, { warmUp: false }, { effects: CanvasEffects });
       canvas3d.handleResize();
       const imagePass = canvas3d.getImagePass({});
 

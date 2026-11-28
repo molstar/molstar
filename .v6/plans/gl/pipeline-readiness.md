@@ -7,7 +7,8 @@
   representation transform applies or updates): 7a measured (adding: 60–190 ms after the commit to hide, up to 1.1 s;
   updates: frames to hold rather than compiles to start earlier, done); 7b and 7c done: representations prepared with
   their data while they build; 7d (particle targets) done and measured: a mesoscale load compiles nothing after its
-  commit; what it waits for there is the commit's own work.
+  commit; what it waits for there is the commit's own work. Step 8 (the renderer's props in `prepare` and precompile
+  lists) done.
 - Step 6f done, measured in Chrome (RTX 4070 Ti, 1280x800, the Viewer, `kinase-story` and a fade story of three
   snapshots), loading the story and playing it right away:
 
@@ -130,7 +131,8 @@
   props are prepared, and when that started work (pipelines compiling, programs linking) frames are skipped until it is
   ready, the last frame stays shown. Before, switching to illumination for the first time showed frames of only the
   background while its pipelines compiled (the Viewer smoke test reads back every frame after the switch: 13 of 50 such
-  frames without the hold, none with it).
+  frames without the hold, none with it). A commit that switches the colour targets' type (`hdr-chain.md`) holds the same way: the
+  whole scene prepared for the new formats, not only what it added.
 - Timing (timing mode): WebGPU logs each batch of pipelines compiling in the background together (count, wall time from
   the first request to the last ready, the longest with its label; e.g. loading 1grm in the Viewer: 26 pipelines in
   440 ms, the longest 336 ms) and the synchronous creations (the fallback after a failed asynchronous compile, kernel
@@ -140,8 +142,10 @@
   then the frame's passes as `render` chooses them (illumination, else multi-sample or the draw pass, and Hi-Z) planned
   with the prepare builder; with `interaction` also the first hover: the pick and marking variants linked, the pick pass
   (`PickHelper.plan`) and marking as if objects were marked (`DrawPass.plan` with `asIfMarked`, the marking passes
-  collected with `all`). The idle warm-up after scene changes is `prepare()`, then `prepare({ interaction: true })` once
-  the frame's pipelines are ready: requested together, the pick and marking pipelines share the compiler's threads with
+  collected with `all`). The idle warm-up after scene changes, and after props changes (the frames held for their own
+  pipelines only, `holdFramesUntilPrepared`: a hover after a light mode switch compiled the pick and marking pipelines
+  of the new props, their draws skipped; test in `webgpu-precompile.test.ts`), is `prepare()`, then
+  `prepare({ interaction: true })` once the frame's pipelines are ready: requested together, the pick and marking pipelines share the compiler's threads with
   the frame's, which the first frame waits for (WebGPU, Viewer loading 1cbs: first draw 260–280 ms after the state
   update instead of 350–390 ms, 20 pipelines compiling at once before; WebGL2 unchanged, its programs from the browser's
   cache). Precompiling a state update's tree (`getTreePrecompileList`) when the update starts was tried and dropped: the
@@ -600,7 +604,16 @@ Steps:
   25 ms); builds vary by up to 1.3 s between runs, three runs each with and without. PetWorld's spacefill (8 objects, a million
   instances) waited 230–250 ms after its commit for spheres derived as merged and culled on the GPU, drawn unmerged:
   the draws per object count their levels of detail, and the objects' values may not merge (`canMergeRenderObjects`,
-  known once built), so where merging resolves on, both are prepared; now 0 (three runs).
+  known once built), so where merging resolves on, both are prepared; now 0 (three runs). Where the build is shorter
+  (a ligand's ball-and-stick, 1tqn), the commit holds its frames while the prepared pipelines still compile, at most
+  200 ms (`holdFramesWhileCompiling`, `MaxCommitHoldMs`): the representation appears whole instead of its spheres
+  before their cylinders. It waits for work in flight only, without a prepare: planned before the first frame, objects
+  are as they are before it (splats unsorted, their CPU order's pipelines compiled though no frame draws them). Only
+  for the work pending at the commit (`PendingWork.whenSettled`: not an idle warm-up started meanwhile), and counted
+  apart from the props' holds: counted with them, a second commit took it for one and prepared the whole scene, held up
+  to 1 s. Test on
+  Dawn (`webgpu-prepare-representation.test.ts`): the frame after adding 1cbs's ball-and-stick, its pipelines
+  compiling, is held, no draw skipped; 30 skipped without the hold.
 - **7d Particle targets** (done): the particle target representation (`repr/particles/representation/target`:
   particles drawn as the structures, shapes or volumes their targets are, a visual per target, merged by type) has no
   `getSignatures`, so neither precompile lists (mesoscale states, stories) nor `prepareRepresentation` cover it: its
@@ -644,6 +657,27 @@ Steps:
     (PetWorld 255 ms, MG_1184 880 ms, of it the scene commit about 480 ms with 137 ms of buffer writes), and a first
     frame of 70–90 ms. Not prepared, the pipelines are requested after that work and the wait grows by their compile
     (WebGPU 0.3–0.8 s). What is left belongs to the load's work, not to compiling.
+
+## Step 8: the renderer's props in prepare
+
+Why: `Canvas3D.prepare({ props })` and precompile lists with renderer overrides prepare frames of the live renderer's
+props: preparing ahead of a light mode switch (Classic to Natural) compiled nothing the switch needs, the props' hold
+then caught it, frames held.
+
+- **The passes** read the colour space (and the lights) from `ctx.renderer.props`: the frame's colour type, the
+  chain's output step, the background, fog, occlusion and outline colours. Planned with a view of the live renderer
+  whose `props` are the given ones (`Object.create(renderer, { props })`: its methods its own), in `prepare` and in
+  `planSignatures` alike. The uniforms a pass sets while planned (the background's linear flag, the fog colour) are
+  set again by every frame.
+- **The objects' programs** depend on the scene's globals (`dLinearColor`, `dLightCount`, `dColorMarker`): where
+  `getGlobals(props)` differs from the scene's, `prepare` plans the scene's recorded signatures (the precompile
+  recorder) with those globals, as precompile does, instead of the live render items; where they are the same, as
+  before. The recorder holds what it saw since its last reset: a little more prepared than drawn, never less.
+- Done: `rendererFor(props)` and the globals path in `prepare.ts` (the canvas hands the preparer its recorder's
+  list). Test on Dawn (`webgpu-precompile.test.ts`, no idle warm-up): `prepare` or `precompile` (the scene's list) with
+  the linear colour space or a second light, then `setProps` with it compiles no pipeline. Before: `prepare` for linear
+  left 9 pipelines to the switch (the objects' 6 under the new globals, the passes' 3 at the new colour type), a
+  precompile list with it 3 (the passes'); the renderer's view alone is the passes', the globals path the objects'.
 
 ## Open questions
 

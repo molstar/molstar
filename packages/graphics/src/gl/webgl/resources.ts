@@ -185,16 +185,17 @@ export function createResources(
   function wrap<T extends Resource>(name: ResourceName, resource: T) {
     sets[name].add(resource);
     stats.resourceCounts[name] += 1;
-    return {
-      ...resource,
-      destroy: () => {
-        if (!sets[name].has(resource)) return;
-        // deleting objects of a lost context through the restored `gl` is an error (INVALID_OPERATION)
-        if (!isLost()) resource.destroy();
-        sets[name].delete(resource);
-        stats.resourceCounts[name] -= 1;
-      },
+    // the resource's properties as they are, getters too (a spread would read them once: a texture's `type` after
+    // `setType` is a getter's), only `destroy` replaced
+    const wrapped = Object.defineProperties({} as T, Object.getOwnPropertyDescriptors(resource));
+    wrapped.destroy = () => {
+      if (!sets[name].has(resource)) return;
+      // deleting objects of a lost context through the restored `gl` is an error (INVALID_OPERATION)
+      if (!isLost()) resource.destroy();
+      sets[name].delete(resource);
+      stats.resourceCounts[name] -= 1;
     };
+    return wrapped;
   }
 
   const shaderCache = createReferenceCache(

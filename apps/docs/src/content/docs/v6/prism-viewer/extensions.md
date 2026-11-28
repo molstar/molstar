@@ -10,7 +10,7 @@ stability promise beyond the repository's.
 
 <!-- prettier-ignore-start -->
 :::caution[Work in progress]
-`apps/prism-viewer/src/extensions.ts` lists the extensions the app ships: model quality, model and geometry export, video export, Zenodo, assembly symmetry, membrane orientation, Kinemage and the data-only ones.
+`apps/prism-viewer/src/extensions.ts` lists the extensions the app ships: model quality, model and geometry export, video export, Zenodo, assembly symmetry, membrane orientation, Kinemage, screen effects (chromatic aberration, camera motion blur) and the data-only ones.
 :::
 <!-- prettier-ignore-end -->
 

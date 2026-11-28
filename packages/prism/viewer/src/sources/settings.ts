@@ -9,7 +9,13 @@
 
 import { StateTransform, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Canvas3DContext, Canvas3DParams, type Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import {
+  Canvas3DContext,
+  Canvas3DParams,
+  type Canvas3DProps,
+  getPostprocessingParams,
+} from '@molstar/graphics/canvas3d/canvas3d';
+import type { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
 import type { PluginContext } from '@molstar/plugin/context';
 import { InteractivityManager } from '@molstar/plugin/state/manager/interactivity';
@@ -222,6 +228,21 @@ function paramsOfCanvasGroup(id: SettingsGroupId): PD.Params {
   return params;
 }
 
+// A group's params with the canvas's post-processing as it draws it (`getPostprocessingParams`: the effects it lists,
+// an outside one among them), by the list: the same object until the list changes, so the source emits on change only.
+const withEffectsCache = new WeakMap<EffectList, { version: number; own: PD.Params; params: PD.Params }>();
+function withEffects(own: PD.Params, effects: EffectList): PD.Params {
+  if (!own.postprocessing) return own;
+  const cached = withEffectsCache.get(effects);
+  if (cached?.version === effects.version && cached.own === own) return cached.params;
+  const params = {
+    ...own,
+    postprocessing: PD.Group(getPostprocessingParams(effects), { label: own.postprocessing.label }),
+  };
+  withEffectsCache.set(effects, { version: effects.version, own, params });
+  return params;
+}
+
 /** A group's values from the props they live in: a group param's own children only. */
 function pickValues(params: PD.Params, from: Record<string, any>, into: Record<string, unknown>) {
   for (const [key, p] of Object.entries(params)) {
@@ -343,7 +364,7 @@ export function readSettings(plugin: PluginContext, checkpointing: boolean): Set
     const canvasKeys: string[] = [];
     const contextKeys: string[] = [];
     const interactivityKeys: string[] = [];
-    const own = paramsOfCanvasGroup(def.id);
+    const own = withEffects(paramsOfCanvasGroup(def.id), plugin.canvas3dEffects);
     Object.assign(params, own);
     canvasKeys.push(...Object.keys(own));
     pickValues(own, canvas, values);

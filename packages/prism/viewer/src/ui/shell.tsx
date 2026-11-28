@@ -186,12 +186,7 @@ export async function mountShell(core: ViewerCore, target: HTMLElement): Promise
     // Its text alternative (accessibility.md): what is loaded and what is selected, in words, for a screen reader; kept
     // in step with the scene, coalesced (one update per settle), and never announced (a description, not a live
     // region).
-    const canvasText = (
-      <div
-        id="msp-canvas-text"
-        style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"
-      />
-    ) as HTMLElement;
+    const canvasText = (<div id="msp-canvas-text" class="msp-visually-hidden" />) as HTMLElement;
     const canvasHost = (
       <div
         style="position: absolute; inset: 0"

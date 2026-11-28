@@ -79,6 +79,9 @@
       "path": "./examples/bond-providers"
     },
     {
+      "path": "./examples/canvas-host"
+    },
+    {
       "path": "./examples/minimal-prism-viewer"
     },
     {
@@ -164,6 +167,9 @@
     },
     {
       "path": "./packages/extensions/sb-ncbr"
+    },
+    {
+      "path": "./packages/extensions/screen-effects"
     },
     {
       "path": "./packages/extensions/volume-tools"

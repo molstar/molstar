@@ -44,7 +44,12 @@ void main(){
     ${assign_material_color}
     #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
         // the view-dependent color over the base color, not below 0 (as 3D Gaussian splatting clamps)
-        material.rgb = max(material.rgb + vSplatSh, 0.0);
+        #ifdef dLinearColor
+            // the view-dependent color is in display values: added to the base color there, the sum decoded
+            material.rgb = sRGBToLinear(vec4(max(linearTosRGB(material).rgb + vSplatSh, 0.0), 1.0)).rgb;
+        #else
+            material.rgb = max(material.rgb + vSplatSh, 0.0);
+        #endif
     #endif
 
     // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen)
@@ -88,6 +93,8 @@ void main(){
             ${wboit_write}
             ${dpoit_write}
         #elif defined(dRenderVariant_tracing)
+            // the lit colour at most 1, as an 8-bit input stores it (the emission is the normal's alpha)
+            gl_FragColor = clamp(gl_FragColor, 0.0, 1.0);
             gl_FragData[1] = packNormalToRGBA(normalize(vViewPosition), emissive);
             gl_FragData[2] = vec4(material.rgb, uDensity);
         #endif

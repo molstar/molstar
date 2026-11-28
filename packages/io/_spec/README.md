@@ -35,6 +35,7 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
 | `src/common/image.ts`                           | images decoded by the browser as stored (`decodeImage`, `decodeImageBitmap`: not premultiplied, no color change)   |
 | `src/common/` (rest)                            | `FileHandle` (random-access reads), `SimpleBuffer` and `IOBuffer` (endian-aware), typed-array reads, ASCII helpers |
 | `src/writer/cif.ts`, `src/writer/cif/`          | `CifWriter`: categories and fields to text or BinaryCIF (cif.md §6)                                                |
+| `src/writer/gain-map-jpeg.ts`                   | the gain-map JPEG (Ultra HDR): the gain map of a standard and an HDR rendition, the file from two encoded JPEGs    |
 | `src/utils/short-string-pool.ts`                | string interning for short strings                                                                                 |
 
 ## Readers: the contract
@@ -76,7 +77,8 @@ MessagePack (the encoder and decoder, and the repr tree's codec on them) is `@mo
 - **Decode on access.** Text values are byte ranges until read; BinaryCIF columns decode on first access (cif.md §4). A
   reader of a big file pays for the columns a model reads, not for the file.
 - **Fixed-column formats count bytes** (`TextByteFixedColumn`): their columns are ASCII, so bytes are characters.
-- **Only CIF is written here** (`CifWriter`); the other formats are read-only in io.
+- **Written here: CIF** (`CifWriter`) **and the gain-map JPEG's container** (`writer/gain-map-jpeg`: the gain map and
+  its metadata around JPEGs encoded elsewhere); the other formats are read-only in io.
 
 ## Tests
 

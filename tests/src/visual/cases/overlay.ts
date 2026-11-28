@@ -6,7 +6,9 @@
 
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { effectProps } from '@molstar/graphics/canvas3d/canvas3d';
 import { DofParams } from '@molstar/graphics/canvas3d/passes/dof';
+import { FxaaParams } from '@molstar/graphics/canvas3d/passes/fxaa';
 import { OutlineParams } from '@molstar/graphics/canvas3d/passes/outline';
 import { SsaoParams } from '@molstar/graphics/canvas3d/passes/ssao';
 import {
@@ -26,6 +28,7 @@ import { transformHandles } from '@molstar/graphics/util/gizmo/transform';
 import { cartesian, mergeRequires, variants } from '../framework/matrix.js';
 import type { SceneContext, VisualTestCase } from '../framework/test-case.js';
 import { meshBox, meshTorus, shapeRepr, sphereGrid } from '../scenes/primitives.js';
+import { PixelateEffect, PixelateParams } from '@molstar/screen-effects-extension/index';
 import { Impostor, ObliqueView } from './geometry.js';
 
 /** How the scene's depth applies to the overlay (`occludedAlpha`) */
@@ -236,6 +239,12 @@ function axesProps(location: (typeof Representation.ScreenEdgeAnchors)[number]):
   } as CameraHelperProps;
 }
 
+/** pixelation in blocks of 12 pixels: under the helpers (`belowHelpers`), the overlay not pixelated */
+const Pixelate = effectProps(PixelateEffect, {
+  name: 'on',
+  params: { ...PD.getDefaultValues(PixelateParams), size: 12 },
+}).postprocessing;
+
 /** DOF that blurs all but a thin slice at the scene's center */
 const StrongDof = { name: 'on', params: { ...PD.getDefaultValues(DofParams), blurSize: 16, PPM: 1 } } as const;
 
@@ -261,6 +270,28 @@ const passes = variants<Pick<VisualTestCase, 'contextProps' | 'canvasProps' | 'c
       canvasProps: { postprocessing: { dof: StrongDof }, illumination: { enabled: true, maxIterations: 3 } },
     },
     'dof-canvas': { capture: 'canvas', canvasProps: { postprocessing: { dof: StrongDof } } },
+    // with the overlay, DOF per sample (not once on their average): the overlay after it, antialiased as the scene
+    'dof-multi-sample': {
+      canvasProps: { postprocessing: { dof: StrongDof }, multiSample: { mode: 'on', sampleLevel: 2 } },
+    },
+    // the scene pixelated, the overlay drawn over the blocks: sharp, not pixelated
+    pixelate: { canvasProps: { postprocessing: Pixelate } },
+    // with the overlay, the pixelation per sample (the blocks on one grid): the overlay antialiased as the scene
+    'pixelate-multi-sample': { canvasProps: { postprocessing: Pixelate, multiSample: { mode: 'on', sampleLevel: 2 } } },
+    // frames drawn into a texture from outside, against the canvas's (`capture: 'output'`)
+    output: { capture: 'output' },
+    'postprocessing-output': {
+      capture: 'output',
+      canvasProps: {
+        postprocessing: {
+          occlusion: { name: 'on', params: PD.getDefaultValues(SsaoParams) },
+          outline: { name: 'on', params: PD.getDefaultValues(OutlineParams) },
+          antialiasing: { name: 'fxaa', params: PD.getDefaultValues(FxaaParams) },
+        },
+      },
+    },
+    'multi-sample-output': { capture: 'output', canvasProps: { multiSample: { mode: 'on', sampleLevel: 2 } } },
+    'dof-output': { capture: 'output', canvasProps: { postprocessing: { dof: StrongDof } } },
   },
   {
     wboit: { requires: ['wboit'] },

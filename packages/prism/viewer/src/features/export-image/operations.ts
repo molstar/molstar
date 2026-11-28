@@ -15,7 +15,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import type { Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import { CameraHelperParams } from '@molstar/graphics/canvas3d/helper/camera-helper';
-import type { ViewportScreenshotHelper } from '@molstar/plugin/util/viewport-screenshot';
+import { HdrHeadroomParam, type ViewportScreenshotHelper } from '@molstar/plugin/util/viewport-screenshot';
 import type { Observable } from 'rxjs';
 import { type ApiContext, ApiArea, ApiResult, type OperationDefinition } from '../../api/area.js';
 import type { CameraValue } from '../../api/camera.js';
@@ -43,7 +43,7 @@ export interface CropBox {
 }
 
 export type ImageSize = 'viewport' | 'hd' | 'full-hd' | 'ultra-hd' | '8k-ultra-hd' | 'custom';
-export type ImageFormat = 'png' | 'jpeg' | 'webp';
+export type ImageFormat = 'png' | 'jpeg' | 'jpeg-hdr' | 'webp';
 
 /**
  * The image's size (api.md §1: a choice with its own settings is a union), as Mol*'s screenshot resolution: a
@@ -88,6 +88,9 @@ export const ImageSizeParam = (info?: PD.Info) =>
     },
   ) as unknown as Omit<PD.Mapped<any>, 'defaultValue'> & { readonly defaultValue: ImageSizeValue };
 
+/** The JPEG HDR's headroom (`ViewportScreenshotHelper`'s): the most light above white the image keeps. */
+export const HeadroomParam = HdrHeadroomParam;
+
 /** What the image is, shared by `export.image`, `export.image-copy` and the preview. */
 const ShotParams = {
   size: ImageSizeParam({ description: "The image's size: a preset, or { name: 'custom', params: { width, height } }" }),
@@ -105,12 +108,21 @@ const ShotParams = {
     isHidden: true,
     description: 'A crop as fractions of the frame ({ x, y, width, height }, 0-1); replaces crop',
   }),
-  format: PD.Select<ImageFormat>('png', [
-    ['png', 'PNG'],
-    ['jpeg', 'JPEG'],
-    ['webp', 'WebP'],
-  ]),
+  format: PD.Select<ImageFormat>(
+    'png',
+    [
+      ['png', 'PNG'],
+      ['jpeg', 'JPEG'],
+      ['jpeg-hdr', 'JPEG HDR (gain map)'],
+      ['webp', 'WebP'],
+    ],
+    {
+      description:
+        'JPEG HDR: a JPEG any viewer shows, with a gain map that shows the light above white on an HDR screen (emitters, bloom)',
+    },
+  ),
   quality: PD.Numeric(0.9, { min: 0, max: 1, step: 0.01 }, { description: 'JPEG and WebP quality' }),
+  headroom: { ...HeadroomParam, description: `JPEG HDR: ${HeadroomParam.description}` },
   axes: PD.Boolean(false, { description: 'Show the orientation axes' }),
   scale: PD.Boolean(false, { description: 'Show the scale line' }),
 };
@@ -223,7 +235,12 @@ function configure(helper: ViewportScreenshotHelper, v: ShotValues): () => void 
   helper.behaviors.values.next({
     ...before.values,
     resolution: (v.size.name === 'custom' ? v.size : { name: v.size.name, params: {} }) as never,
-    format: v.format === 'png' ? { name: 'png', params: {} } : { name: v.format, params: { quality: v.quality } },
+    format:
+      v.format === 'png'
+        ? { name: 'png', params: {} }
+        : v.format === 'jpeg-hdr'
+          ? { name: 'jpeg-hdr', params: { quality: v.quality, headroom: v.headroom } }
+          : { name: v.format, params: { quality: v.quality } },
     transparent: v.transparent,
     axes: (v.axes ? { name: 'on', params: on } : { name: 'off', params: {} }) as never,
     scale: (v.scale ? { name: 'on', params: scaleOn } : { name: 'off', params: {} }) as never,
@@ -251,7 +268,7 @@ const dims = (helper: ViewportScreenshotHelper) => {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-const Extensions: Record<ImageFormat, string> = { png: '.png', jpeg: '.jpg', webp: '.webp' };
+const Extensions: Record<ImageFormat, string> = { png: '.png', jpeg: '.jpg', 'jpeg-hdr': '.jpg', webp: '.webp' };
 
 /** The file name: the person's, with the format's extension unless it has an image one; else the helper's. */
 function fileNameOf(helper: ViewportScreenshotHelper, v: ShotValues & { name?: string }): string {

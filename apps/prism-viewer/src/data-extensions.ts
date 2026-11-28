@@ -4,6 +4,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Backgrounds } from '@molstar/backgrounds-extension';
@@ -20,6 +21,7 @@ import { GeometryQualityColorThemeProvider } from '@molstar/rcsb-extension/valid
 import { RandomCoilIndexColorThemeProvider } from '@molstar/rcsb-extension/validation-report/color/random-coil-index';
 import { SbNcbrPartialChargesColorThemeProvider } from '@molstar/sb-ncbr-extension/partial-charges/color';
 import { SbNcbrPartialCharges } from '@molstar/sb-ncbr-extension/partial-charges/behavior';
+import { ScreenEffects } from '@molstar/screen-effects-extension';
 import { wwPDBChemicalComponentDictionary } from '@molstar/wwpdb-extension/ccd/behavior';
 
 // Mol*'s data-only extensions in the Prism viewer (parity.md §6, README decision 27): what each registered
@@ -132,5 +134,13 @@ export const DataOnlyExtensions: readonly ViewerExtension[] = [
     title: 'Backgrounds',
     // The background styles the canvas offers (a config item), with their images and skybox.
     plugin: { registry: [], behaviors: Behaviors(Backgrounds) },
+  },
+  {
+    id: 'screen-effects',
+    title: 'Screen effects',
+    // Every effect of the extension on the canvas (`ScreenEffects`: motion blur, colour grading, chromatic aberration,
+    // a vignette, colour vision simulation), each off until turned on (the Canvas card's Effects section, `canvas`
+    // operations).
+    plugin: { registry: [ScreenEffects], behaviors: [] },
   },
 ];

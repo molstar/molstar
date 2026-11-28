@@ -2,11 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
+import { CanSymlink } from '@molstar/test-harness/symlinks';
 import { describe, expect, it } from 'vitest';
 import { fixtureFile, seqExampleFixtures } from '../vite.js';
 
@@ -15,7 +17,8 @@ import { fixtureFile, seqExampleFixtures } from '../vite.js';
 describe('seqExampleFixtures', () => {
   it('names the fixture files under /fixtures/ and nothing else', () => {
     const file = fixtureFile('/fixtures/p53/tp53-gene.seq');
-    expect(file?.endsWith('/examples/fixtures/p53/tp53-gene.seq')).toBe(true);
+    // a path of the platform (backslashes on Windows)
+    expect(file?.endsWith(join(sep, 'examples', 'fixtures', 'p53', 'tp53-gene.seq'))).toBe(true);
     expect(fixtureFile('/fixtures/p53/tp53-gene.seq?t=1')).toBe(file);
     expect(fixtureFile('/fixtures/p53/none.seq')).toBeUndefined();
     expect(fixtureFile('/fixtures/p53')).toBeUndefined();
@@ -37,7 +40,7 @@ describe('seqExampleFixtures', () => {
     expect(fixtureFile('/fixtures/p53/tp53-gene.seq?/../..')).toBe(file);
   });
 
-  it('refuses a link that leads out of the folder, by the real path', () => {
+  it.skipIf(!CanSymlink)('refuses a link that leads out of the folder, by the real path', () => {
     const dir = mkdtempSync(join(tmpdir(), 'seqx-fixtures-'));
     try {
       mkdirSync(join(dir, 'root'));

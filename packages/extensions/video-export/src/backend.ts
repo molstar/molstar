@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -19,7 +20,13 @@ export interface VideoResult {
 }
 
 export interface VideoRendererSession {
+  /** The frame's rows top to bottom, straight alpha; the session may take `data`'s buffer (transfer it, detached) */
   addFrame(data: Uint8Array | Uint8ClampedArray, timestamp: number, duration: number): Promise<void> | void;
+  /**
+   * A frame on the GPU (a canvas's: no readback), where the session takes one; it closes `frame`. Without it the frames
+   * are read back (`addFrame`)
+   */
+  addVideoFrame?(frame: VideoFrame, timestamp: number, duration: number): Promise<void> | void;
   finalize(): Promise<VideoResult> | VideoResult;
   dispose(): Promise<void> | void;
 }

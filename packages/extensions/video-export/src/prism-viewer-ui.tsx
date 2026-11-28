@@ -6,6 +6,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -17,12 +18,12 @@ import { downloadBlob } from '@molstar/prism-viewer/ui/download';
 import { VideoOperations, VideoSection } from './prism-viewer-stub.js';
 
 // Animation in the Export card's Image section (parity.md §6, `export.picture`): v5's Export Animation panel as a form
-// over `video.export`'s own params (the animation, its length, frame rate, format, quality), Render, and Cancel while it
+// over `video.export`'s own params (the animation, its length, frame rate, format, codec, quality), Render, and Cancel while it
 // renders; the frame (the resolution, the axes) is the section's, shared with the image (its subject, `ExportFrame`).
 // It acts only through the person's API; the file it gets back is saved through the page. The animation's own params
 // (spin speed, axis) stay with the operation's `params`, for commands and the agent.
 
-const FormFields = ['animation', 'duration', 'fps', 'format', 'quality', 'name'] as const;
+const FormFields = ['animation', 'duration', 'fps', 'format', 'codec', 'quality', 'name'] as const;
 
 /** The operation's params as the form shows them (the frame is the section's). */
 function formParams(ctx: ViewerUIContext): PD.Params {

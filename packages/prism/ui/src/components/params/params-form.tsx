@@ -6,6 +6,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -222,8 +223,25 @@ function ParamRow(props: {
   const sources: WatchSource[] = [];
   if (visible) sources.push(visible);
   if (filter) sources.push(filter);
+  // shown, not to be changed (`ParamsFormOptions.disabled`, by the row's path below the form): dimmed and inert, the
+  // reason under it, naming the field to screen readers (the inert row is out of the accessibility tree)
+  const disabled = place.form.options.disabled?.[place.path.replace(/^\//, '')];
   const wrapper = (...children: Child[]) => {
-    const el = (<div>{children}</div>) as HTMLElement;
+    const el = (
+      disabled ? (
+        <div>
+          <div class={classes.disabled} inert>
+            {children}
+          </div>
+          <div class={classes.disabledReason}>
+            <span class="msp-visually-hidden">{label}: </span>
+            {disabled}
+          </div>
+        </div>
+      ) : (
+        <div>{children}</div>
+      )
+    ) as HTMLElement;
     if (sources.length)
       watch(sources, () =>
         setAttr(el, 'hidden', !((visible?.value ?? true) && matches(name, param, filter?.value ?? ''))),
@@ -824,6 +842,8 @@ function OnOffControl(props: {
   };
   const inner = param.map('on');
   const hasSettings = inner.type === 'group' && hasRows(inner.params);
+  // the settings' presets (an effect's, e.g. the colour vision simulation's), a row before them as a flat group's
+  const innerPresets = inner.type === 'group' ? (inner as PD.Group<any>).presets : undefined;
   const paramsBinding: FieldBinding = {
     value: derive(binding.value, (v) => v?.params),
     get: () => binding.get()?.params,
@@ -852,6 +872,14 @@ function OnOffControl(props: {
         <Show when={derive([on, open.asReadonly], (a, b) => a && b)}>
           {() => (
             <div class={classes.subSettings}>
+              {innerPresets ? (
+                <PresetsRow
+                  label={props.label}
+                  presets={innerPresets}
+                  current={derive(paramsBinding.value, (v) => presetIndex(innerPresets, v, true))}
+                  onPick={(value) => paramsBinding.set({ ...(paramsBinding.get() ?? {}), ...(value as object) })}
+                />
+              ) : null}
               <GroupFields
                 params={(inner as PD.Group<any>).params}
                 binding={paramsBinding}

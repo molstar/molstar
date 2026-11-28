@@ -7,6 +7,7 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
+import { updateBounds } from '../effects/effect.js';
 import type { PassBuilder } from './pass-builder.js';
 import { QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
 import { TextureSpec, type Values, UniformSpec, DefineSpec } from '@molstar/graphics/gl/renderable/schema';
@@ -16,27 +17,23 @@ import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
-import { Mat4, Vec2 } from '@molstar/core/math/linear-algebra';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Mat4, Vec2, Vec4 } from '@molstar/core/math/linear-algebra';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { ICamera } from '../camera.js';
-import { Color } from '@molstar/core/util/color';
 import type { PostprocessingProps } from './postprocessing.js';
 import type { PassTargets } from './pass-targets.js';
+import { OutlineParams, type OutlineProps } from './params.js';
+import { isOutlineEnabled } from '../effects/params.js';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/outline.glsl-programs.js';
+import './programs/outline.wgsl-programs.js';
 
-export const OutlineParams = {
-  scale: PD.Numeric(1, { min: 1, max: 5, step: 1 }),
-  threshold: PD.Numeric(0.33, { min: 0.01, max: 1, step: 0.01 }),
-  color: PD.Color(Color(0x000000)),
-  includeTransparent: PD.Boolean(true, { description: 'Whether to show outline for transparent objects' }),
-};
-
-export type OutlineProps = PD.Values<typeof OutlineParams>;
+export { OutlineParams, type OutlineProps };
 
 export class OutlinePass {
   private readonly graphics: GraphicsContext;
   static isEnabled(props: PostprocessingProps) {
-    return props.enabled && props.outline.name !== 'off';
+    return isOutlineEnabled(props);
   }
 
   readonly target: RenderTarget;
@@ -84,6 +81,9 @@ export class OutlinePass {
     ValueCell.updateIfChanged(this.renderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.renderable.values.uFar, camera.far);
     ValueCell.update(this.renderable.values.uInvProjection, invProjection);
+    // the depth read within the view (stereo's eyes share the targets)
+    const [w, h] = this.renderable.values.uTexSize.ref.value;
+    updateBounds(this.renderable.values.uBounds, camera.viewport, w, h);
     if (this.renderable.values.dTransparentOutline.ref.value !== transparentOutline) {
       needsUpdate = true;
       ValueCell.update(this.renderable.values.dTransparentOutline, transparentOutline);
@@ -121,6 +121,7 @@ export const OutlinesSchema = {
   tDepthOpaque: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   uTexSize: UniformSpec('v2'),
+  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
 
   dOrthographic: DefineSpec('number'),
   uNear: UniformSpec('f'),
@@ -147,6 +148,7 @@ export function getOutlinesRenderable(
     tDepthOpaque: ValueCell.create(depthTextureOpaque),
     tDepthTransparent: ValueCell.create(depthTextureTransparent),
     uTexSize: ValueCell.create(Vec2.create(width, height)),
+    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
 
     dOrthographic: ValueCell.create(0),
     uNear: ValueCell.create(1),

@@ -27,14 +27,17 @@ import type { Viewport } from '../camera/util.js';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { Color } from '@molstar/core/util/color';
 import { isTimingMode } from '@molstar/core/util/debug';
-import { AntialiasingPass, type PostprocessingProps } from './postprocessing.js';
+import type { PostprocessingProps } from './postprocessing.js';
+import { EffectChain } from '../effects/chain.js';
+import type { EffectStage, ScreenEffect } from '../effects/effect.js';
+import { FrameProductTable } from './products.js';
 import { Camera, type ICamera } from '../camera.js';
 import { StereoCamera } from '../camera/stereo.js';
 import type { RendererProps } from '@molstar/graphics/gl/renderer';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { clearJitter, setJitter } from './jitter.js';
 import type { RenderContext as BaseRenderContext } from '../util.js';
-import { updateOcclusionUpsample } from './ssao.js';
+import { updateOcclusionUpsample } from './occlusion-upsample.js';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 
@@ -84,7 +87,8 @@ type Props = {
 export type MarkingPresentOptions = {
   /** image to blend the marking over */
   base: RenderTarget;
-  toDrawingBuffer: boolean;
+  /** where the image goes (`RenderContext.output`), none: blended over `base` in place */
+  output: RenderContext['output'];
   /** jitter offsets the layer is accumulated from */
   offsets: number[][];
   /** start the layer over instead of adding to it */
@@ -114,6 +118,11 @@ export type MarkingShading =
 
 type RenderContext = BaseRenderContext<ICamera | StereoCamera>;
 
+/** no sharpening, it would break decoding the coverage from the mask */
+const AntialiasStage: readonly EffectStage[] = ['antialias'];
+/** the mask's antialiasing reads none */
+const NoProducts = new FrameProductTable();
+
 export class MarkingPass {
   private readonly graphics: GraphicsContext;
   static isEnabled(props: MarkingProps) {
@@ -139,8 +148,9 @@ export class MarkingPass {
   /** where the sample drawn reads the scene's depth, in pixels from its own (their jitters' difference) */
   private readonly sceneDepthShift = Vec2();
 
-  // the mask is antialiased with the same method as the rest of the image, created on first use
-  private antialiasing: AntialiasingPass | null = null;
+  // the mask is antialiased with the same method as the rest of the image (the chain's antialias stage), created on
+  // first use
+  private antialiasing: EffectChain | null = null;
 
   /** coverage of the visible unmarked geometry, created on first use */
   private dim: { target: RenderTarget; aaTarget: RenderTarget; renderable: DimRenderable } | null = null;
@@ -150,8 +160,10 @@ export class MarkingPass {
   /** number of offsets the layer holds samples for, 0 if it is not valid */
   private sampleCount = 0;
 
-  /** image of the last render to the drawing buffer, before marking was blended over it */
+  /** image of the last render to an output, before marking was blended over it */
   private base: RenderTarget | undefined = undefined;
+  /** the output `base` was presented to, where redraws go */
+  private output: RenderContext['output'] = undefined;
   /** shading of `base` */
   private baseShading: MarkingShading | null = null;
   private baseTransparentDepth: Texture | null = null;
@@ -285,6 +297,7 @@ export class MarkingPass {
       dimColor,
       dimStrength,
       backgroundColor,
+      colorSpace,
     } = rendererProps;
     const fill = colorMarker && !isMaterialColorMarker(rendererProps, props.marking);
     ValueCell.update(
@@ -352,6 +365,12 @@ export class MarkingPass {
       ValueCell.update(overlayValues.tTransparentDepth, transparentDepth);
       needsUpdate = true;
     }
+    // the traced shading drawn in the scene's space (linear light where linear), the base encoded: compared in sRGB
+    const shadedLinear = markingShading === 'traced' && colorSpace === 'linear';
+    if (overlayValues.dShadedLinear.ref.value !== shadedLinear) {
+      ValueCell.update(overlayValues.dShadedLinear, shadedLinear);
+      needsUpdate = true;
+    }
     if (needsUpdate) this.overlay.update();
 
     if (markingShading === 'ssao' && occlusionProps.name === 'on') {
@@ -372,9 +391,15 @@ export class MarkingPass {
   /** Forgets the base image, needed when the last render did not go through `present`. */
   invalidate() {
     this.base = undefined;
+    this.output = undefined;
     this.baseShading = null;
     this.baseTransparentDepth = null;
     this.baseOpaqueDepth = null;
+  }
+
+  /** Whether `redraw` draws: a frame stored its base */
+  get canRedraw() {
+    return !!this.base;
   }
 
   /** Whether the layer is still missing samples that can be added by `redraw`. */
@@ -384,21 +409,33 @@ export class MarkingPass {
 
   /**
    * Adds up to `samples` jittered samples to the marking layer (starting over if `restart`)
-   * and blends it over `base`, either into the drawing buffer (remembering `base` for redraws)
+   * and blends it over `base`, either into the output (remembering `base` and the output for redraws)
    * or in place. Preparing (`b.drawing` false) leaves the layer and the remembered base as they are.
    */
+  /**
+   * Antialiases the mask with the antialias stage of `effects` from now on (a view's `EffectList.screen`, the draw
+   * pass's `useEffects`); the others are not planned (no instances of theirs: on WebGL they compile on creation)
+   */
+  useEffects(effects: readonly ScreenEffect[]) {
+    this.effects = effects;
+    this.antialiasing?.use(effects);
+  }
+
+  private effects: readonly ScreenEffect[] = [];
+
   present(b: PassBuilder, ctx: RenderContext, props: Props, options: MarkingPresentOptions) {
-    const { base, toDrawingBuffer, shading, transparentDepth } = options;
+    const { base, output, shading, transparentDepth } = options;
     const { viewport } = ctx.camera;
     const hasMarking = this.updateLayer(b, ctx, props, options);
 
-    if (toDrawingBuffer) this.copyToDrawingBuffer(b, base, viewport);
+    if (output) this.copyToOutput(b, base, output, viewport);
     else if (hasMarking) b.begin(base, { label: 'marking composite' });
     if (hasMarking) this.compositeLayer(b, viewport);
 
     if (!b.drawing) return;
-    if (toDrawingBuffer && !(ctx.camera instanceof StereoCamera)) {
+    if (output && !(ctx.camera instanceof StereoCamera)) {
       this.base = base;
+      this.output = output;
       this.baseShading = shading;
       this.baseTransparentDepth = transparentDepth;
       this.baseOpaqueDepth = options.opaqueDepth ?? null;
@@ -410,7 +447,7 @@ export class MarkingPass {
   }
 
   /**
-   * Redraws marking over the image of the last render to the drawing buffer, without
+   * Redraws marking over the image of the last render to an output, into that output, without
    * re-rendering the scene. Returns false if that image is not available.
    */
   redraw(ctx: RenderContext, props: Props, offsets: number[][], restart: boolean, samples: number): boolean {
@@ -427,7 +464,7 @@ export class MarkingPass {
     if (isTimingMode) this.graphics.timer.group('MarkingPass.redraw');
     this.present(this.renderBuilder, ctx, props, {
       base: this.base,
-      toDrawingBuffer: true,
+      output: this.output,
       offsets,
       restart,
       samples,
@@ -637,17 +674,18 @@ export class MarkingPass {
       );
     }
 
-    this.renderSample(b, camera, props.postprocessing, weight, dim);
+    this.renderSample(b, camera, scene, props.postprocessing, weight, dim);
   }
 
-  private getAntialiasing(props: PostprocessingProps): AntialiasingPass | null {
-    // no sharpening, it would break decoding the coverage from the mask
-    if (!props.enabled || props.antialiasing.name === 'off') return null;
+  /** the chain of the antialias stage's effects (built in or not: those listed and on draw, `antialias`) */
+  private getAntialiasing(props: PostprocessingProps): EffectChain | null {
+    if (!props.enabled) return null;
 
     if (!this.antialiasing) {
       // linear, as the overlay samples the mask between texels for the edges
-      this.antialiasing = new AntialiasingPass(
+      this.antialiasing = new EffectChain(
         this.targets,
+        this.effects,
         this.maskTarget.getWidth(),
         this.maskTarget.getHeight(),
         'linear',
@@ -660,12 +698,14 @@ export class MarkingPass {
   private antialias(
     b: PassBuilder,
     camera: ICamera,
+    scene: Scene,
     props: PostprocessingProps,
     input: RenderTarget,
     output: RenderTarget,
   ): Texture {
     const aa = this.getAntialiasing(props);
-    return aa?.renderAntialiasingOnly(b, camera, input.texture, output, props) ? output.texture : input.texture;
+    const io = { input, output, products: NoProducts, camera, scene };
+    return aa?.plan(b, io, props, AntialiasStage) ? output.texture : input.texture;
   }
 
   private getDim() {
@@ -683,7 +723,7 @@ export class MarkingPass {
   }
 
   /** Renders the antialiased coverage of the visible unmarked geometry, from the depth and raw mask of the current sample. */
-  private renderDim(b: PassBuilder, camera: ICamera, postprocessingProps: PostprocessingProps): Texture {
+  private renderDim(b: PassBuilder, camera: ICamera, scene: Scene, postprocessingProps: PostprocessingProps): Texture {
     const { target, aaTarget, renderable } = this.getDim();
     const { values } = renderable;
     ValueCell.updateIfChanged(values.uIsOrtho, camera.state.mode === 'orthographic' ? 1 : 0);
@@ -700,13 +740,14 @@ export class MarkingPass {
     }
     b.quad(renderable, RenderState.Default);
 
-    return this.antialias(b, camera, postprocessingProps, target, aaTarget);
+    return this.antialias(b, camera, scene, postprocessingProps, target, aaTarget);
   }
 
   /** Blends the marking of the current mask into the layer, with `weight` for the new sample. */
   private renderSample(
     b: PassBuilder,
     camera: ICamera,
+    scene: Scene,
     postprocessingProps: PostprocessingProps,
     weight: number,
     dim: boolean,
@@ -714,10 +755,10 @@ export class MarkingPass {
     const timing = isTimingMode && b.drawing;
     if (timing) this.graphics.timer.group('MarkingPass.renderSample');
 
-    const dimTexture = dim ? this.renderDim(b, camera, postprocessingProps) : this.maskTarget.texture;
+    const dimTexture = dim ? this.renderDim(b, camera, scene, postprocessingProps) : this.maskTarget.texture;
     const aa = this.getAntialiasing(postprocessingProps);
     const maskTexture = aa
-      ? this.antialias(b, camera, postprocessingProps, this.maskTarget, aa.target)
+      ? this.antialias(b, camera, scene, postprocessingProps, this.maskTarget, aa.target)
       : this.maskTarget.texture;
 
     if (this.overlay.values.tMaskTexture.ref.value !== maskTexture) {
@@ -750,9 +791,9 @@ export class MarkingPass {
     b.quad(this.composite, RenderState.Premultiplied);
   }
 
-  private copyToDrawingBuffer(b: PassBuilder, src: RenderTarget, viewport: Viewport) {
+  private copyToOutput(b: PassBuilder, src: RenderTarget, output: 'drawing-buffer' | RenderTarget, viewport: Viewport) {
     const copy = getSharedCopyRenderable(this.graphics, src.texture);
-    b.begin('drawing-buffer', { label: 'copy' });
+    b.begin(output, { label: 'copy' });
     if (b.drawing) this.setViewport(viewport);
     b.quad(copy, RenderState.Default);
   }
@@ -867,6 +908,8 @@ export const OverlaySchema = {
   tBase: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tShaded: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   dMarkingShading: DefineSpec('string', ['off', 'ssao', 'traced']),
+  /** `tShaded` in linear light (the linear colour space): encoded before compared with the base */
+  dShadedLinear: DefineSpec('boolean'),
   tSsaoDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uHasSsaoTransparent: UniformSpec('b'),
   tTransparentDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -915,6 +958,7 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     tBase: ValueCell.create(maskTexture),
     tShaded: ValueCell.create(maskTexture),
     dMarkingShading: ValueCell.create('off'),
+    dShadedLinear: ValueCell.create(false),
     tSsaoDepthTransparent: ValueCell.create(maskTexture),
     uHasSsaoTransparent: ValueCell.create(false),
     tTransparentDepth: ValueCell.create(maskTexture),

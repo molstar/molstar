@@ -43,7 +43,11 @@ import of the plugin.
   entity name) is cut at `--msp-hover-label-height` (16rem) and fades out there; it takes no pointer, so it cannot
   scroll. `ui.xr` (`auto`; `always`, `never`; classic `ShowXR`): the toolbar's XR button, only where WebXR is,
   everywhere (where it is not, clicking says so in a notification), or not at all; never where the `canvas.xr` operation
-  is not. The XR params are the Canvas card's XR section.
+  is not. The XR params are the Canvas card's XR section. The Canvas card shows what the canvas draws: an effect it does
+  not list and an optional pass the context does not compose (`PluginContext.canvas3dPasses`: illumination,
+  multi-sampling, volumes' resolution) have no field; what the device can't draw (`CanvasState.unsupported`) is shown
+  disabled with the reason, its change refused (`unavailable`). The effects not built in (an extension's) are its
+  Effects section, where there are any; the effects' order is in the Settings tab, not the card.
 - Extension settings are the extension's own group (`ViewerExtension.settings`, reserved), not here.
 
 ### 2.3 `sequence`: the one sequence viewer
@@ -175,7 +179,8 @@ framework: every extension lives in this repository, no stability promise beyond
   (`structure.symmetry`, the cells -1 to 1).
 - **Where it lives**: `@molstar/<name>-extension/prism-viewer`, depending on `@molstar/prism-viewer` and prism-ui; a
   lazy stub in a module that imports nothing else. Data-only extensions are `{ id, title, plugin }`
-  (`apps/prism-viewer/src/data-extensions.ts`).
+  (`apps/prism-viewer/src/data-extensions.ts`); screen effects among them, shown by the Canvas card's generic Effects
+  section.
 - **Lazy** (`LazyViewerExtension`): a `stub` declares every part (ids, kinds, slots), operations with their flags,
   commands, skills, and what it `owns` (transformers, formats, file extensions, representations, themes, and a `sniff`
   for files whose extension does not tell: mmCIF holding particles); `load()` brings the real one. First use loads the

@@ -228,6 +228,52 @@ export function createFramebuffer(gl: GLRenderingContext, extensions: WebGLExten
 
 //
 
+/** A target from outside on WebGL, see `OutsideTarget` */
+export type OutsideFramebufferTarget =
+  | { readonly framebuffer: WebGLFramebuffer }
+  | { readonly color: WebGLTexture; readonly depth?: WebGLRenderbuffer | WebGLTexture; readonly stencil?: boolean };
+
+/**
+ * A framebuffer over a target from outside (`GraphicsContext.wrapTarget`): the caller's framebuffer bound as is, or one
+ * made over the caller's textures on the first bind (not while wrapping: a pass may be open), deleted by `destroy`;
+ * the caller's objects stay
+ */
+export function createOutsideFramebuffer(gl: GLRenderingContext, outside: OutsideFramebufferTarget): Framebuffer {
+  let own: WebGLFramebuffer | null = null;
+  const getGLFramebuffer = () => {
+    if ('framebuffer' in outside) return outside.framebuffer;
+    if (own) return own;
+    own = getFramebuffer(gl);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, own);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, outside.color, 0);
+    const { depth } = outside;
+    if (depth) {
+      const attachment = outside.stencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT;
+      // a browser's `isRenderbuffer` throws on a texture: the class tells there; Node's GL has no
+      // `WebGLRenderbuffer` global, and its `isRenderbuffer` takes either (it knows renderbuffers once bound)
+      const renderbuffer =
+        typeof WebGLRenderbuffer !== 'undefined' ? depth instanceof WebGLRenderbuffer : gl.isRenderbuffer(depth);
+      if (renderbuffer) {
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, attachment, gl.RENDERBUFFER, depth as WebGLRenderbuffer);
+      } else {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, attachment, gl.TEXTURE_2D, depth as WebGLTexture, 0);
+      }
+    }
+    checkFramebufferStatus(gl, 'a target from outside');
+    return own;
+  };
+  return {
+    id: getNextFramebufferId(),
+    bind: () => gl.bindFramebuffer(gl.FRAMEBUFFER, getGLFramebuffer()),
+    setDrawBuffers: () => {},
+    getAttachments: () => [],
+    destroy: () => {
+      if (own) gl.deleteFramebuffer(own);
+      own = null;
+    },
+  };
+}
+
 export function createNullFramebuffer(): Framebuffer {
   return {
     id: getNextFramebufferId(),

@@ -15,11 +15,11 @@ import {
   type Values,
 } from '@molstar/graphics/gl/renderable/schema';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { GraphicsContext, RenderTargetType } from '@molstar/graphics/gl/context';
 import { BlendState, RenderState } from '@molstar/graphics/gl/render-state';
 import { ValueCell } from '@molstar/core/util';
 import { isTimingMode } from '@molstar/core/util/debug';
-import type { Renderer } from '@molstar/graphics/gl/renderer';
+import { colorToVec3, type Renderer } from '@molstar/graphics/gl/renderer';
 import type { Camera, ICamera } from '../camera.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
@@ -34,53 +34,49 @@ import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Color } from '@molstar/core/util/color/color';
 import { now } from '@molstar/core/util/now';
 import { clamp } from '@molstar/core/math/interpolate';
 import type { DrawPass } from './draw.js';
 import type { RenderContext } from '../util.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+import type { ViewHistoryEntry } from '../view-history.js';
+import type { PassTargets } from './pass-targets.js';
+import { TracingParams, type TracingProps } from './params.js';
 
-export const TracingParams = {
-  rendersPerFrame: PD.Interval(
-    [1, 16],
-    { min: 1, max: 64, step: 1 },
-    {
-      description:
-        'Number of rays per pixel each frame. May be adjusted to reach targetFps but will stay within given interval.',
-    },
-  ),
-  targetFps: PD.Numeric(
-    30,
-    { min: 0, max: 120, step: 0.1 },
-    { description: 'Target FPS per frame. If observed FPS is lower or higher, some parameters may get adjusted.' },
-  ),
-  steps: PD.Numeric(32, { min: 1, max: 1024, step: 1 }),
-  refineSteps: PD.Numeric(
-    4,
-    { min: 0, max: 8, step: 1 },
-    { description: 'Number of refine steps per ray hit. May be lower to reach targetFps.' },
-  ),
-  rayDistance: PD.Numeric(
-    256,
-    { min: 1, max: 8192, step: 1 },
-    { description: 'Maximum distance a ray can travel (in world units).' },
-  ),
-  thicknessMode: PD.Select('auto', PD.arrayToOptions(['auto', 'fixed'] as const)),
-  minThickness: PD.Numeric(0.5, { min: 0.1, max: 16, step: 0.1 }, { hideIf: (p) => p.thicknessMode === 'fixed' }),
-  thicknessFactor: PD.Numeric(1, { min: 0.1, max: 2, step: 0.05 }, { hideIf: (p) => p.thicknessMode === 'fixed' }),
-  thickness: PD.Numeric(4, { min: 0.1, max: 512, step: 0.1 }, { hideIf: (p) => p.thicknessMode === 'auto' }),
-  bounces: PD.Numeric(4, { min: 1, max: 32, step: 1 }, { description: 'Number of bounces for each ray.' }),
-  shadowEnable: PD.Boolean(false),
-  shadowSoftness: PD.Numeric(0.1, { min: 0.01, max: 1.0, step: 0.01 }),
-  shadowThickness: PD.Numeric(
-    0.5,
-    { min: 0.0, max: 32, step: 0.1 },
-    { description: 'Thickness of the shadow casting geometry. Set to 0.0 for automatic estimation.' },
-  ),
-};
-export type TracingProps = PD.Values<typeof TracingParams>;
+export { TracingParams, type TracingProps };
+
+/**
+ * What tracing keeps of a view across frames (`ViewHistory`, through `IlluminationPass`): the running average of the
+ * traces and the quality adapted to the frame times
+ */
+export class TracingHistory implements ViewHistoryEntry {
+  readonly accumulateTarget: RenderTarget;
+  prevTime = 0;
+  currTime = 0;
+  rendersPerFrame = 1;
+  refineSteps = 1;
+  steps = 16;
+  clearAdjustedProps = true;
+  /** the pass's quality generation adapted from (`TracingPass.resetQuality`) */
+  quality = 0;
+
+  constructor(targets: PassTargets, width: number, height: number) {
+    this.accumulateTarget = targets.createRenderTarget(width, height, 'none', 'float32');
+  }
+
+  setSize(width: number, height: number) {
+    if (width === this.accumulateTarget.getWidth() && height === this.accumulateTarget.getHeight()) return;
+    this.accumulateTarget.setSize(width, height);
+  }
+
+  getByteCount() {
+    return this.accumulateTarget.getByteCount();
+  }
+
+  dispose() {
+    this.accumulateTarget.destroy();
+  }
+}
 
 export class TracingPass {
   /** the tracing input: shaded, normal and color, with the draw pass's opaque depth */
@@ -93,10 +89,29 @@ export class TracingPass {
   readonly shadedTextureOpaque: Texture;
 
   private readonly thicknessTarget: RenderTarget;
-  readonly accumulateTarget: RenderTarget;
   readonly composeTarget: RenderTarget;
+  /** the view traced (`use`) */
+  private h!: TracingHistory;
+  /** the running average of the view traced */
+  get accumulateTarget() {
+    return this.h.accumulateTarget;
+  }
+  /** bumped by `resetQuality`: each view's adapted quality starts over */
+  private quality = 0;
 
   private readonly traceRenderable: TraceRenderable;
+  /** whether the input's colour textures are of their own type (8-bit), not float as the normals' (WebGL1) */
+  private readonly mixedAttachmentFormats: boolean;
+
+  /**
+   * The type of the input's colour and shading (`colorTextureOpaque`, `shadedTextureOpaque`, at most 1): half-float in
+   * linear light (8-bit bands in the darks), where of their own type; float where the attachments share a format
+   */
+  setInputType(b: PassBuilder, type: RenderTargetType) {
+    if (!this.mixedAttachmentFormats) return;
+    b.setType(this.colorTextureOpaque, type);
+    b.setType(this.shadedTextureOpaque, type);
+  }
 
   constructor(
     private readonly graphics: GraphicsContext,
@@ -148,8 +163,8 @@ export class TracingPass {
       [this.thicknessTarget.texture],
       drawPass.depthTargetTransparent.depthRenderbuffer!,
     );
-    this.accumulateTarget = targets.createRenderTarget(width, height, 'none', 'float32');
     this.composeTarget = targets.createRenderTarget(width, height, 'none', 'uint8', 'linear');
+    this.mixedAttachmentFormats = mixedAttachmentFormats;
 
     this.traceRenderable = getTraceRenderable(
       graphics,
@@ -164,7 +179,6 @@ export class TracingPass {
   getByteCount() {
     return (
       this.thicknessTarget.getByteCount() +
-      this.accumulateTarget.getByteCount() +
       this.composeTarget.getByteCount() +
       this.colorTextureOpaque.getByteCount() +
       this.normalTextureOpaque.getByteCount() +
@@ -237,7 +251,6 @@ export class TracingPass {
 
     if (width !== w || height !== h) {
       this.thicknessTarget.setSize(width, height);
-      this.accumulateTarget.setSize(width, height);
       this.composeTarget.setSize(width, height);
 
       this.colorTextureOpaque.define(width, height);
@@ -251,61 +264,69 @@ export class TracingPass {
     }
   }
 
-  private clearAdjustedProps = true;
+  /** Traces for the view of `h` (`IlluminationPass`'s state of it) */
+  use(h: TracingHistory) {
+    this.h = h;
+  }
+
+  /** Every view's quality adapted to the frame times starts over (`TracingParams`' bounds) */
+  resetQuality() {
+    this.quality += 1;
+  }
 
   restart(clearAdjustedProps = false) {
     this.graphics.beginRenderPass(this.accumulateTarget, { label: 'trace clear', clear: { color: [0, 0, 0, 0] } });
     this.graphics.beginRenderPass(this.composeTarget, { label: 'trace clear', clear: { color: [0, 0, 0, 0] } });
 
     if (clearAdjustedProps) {
-      this.prevTime = 0;
-      this.currTime = 0;
-      this.clearAdjustedProps = true;
+      this.h.prevTime = 0;
+      this.h.currTime = 0;
+      this.h.clearAdjustedProps = true;
     }
   }
 
-  private prevTime = 0;
-  private currTime = 0;
-  private rendersPerFrame = 1;
-  private refineSteps = 1;
-  private steps = 16;
-
   private increaseAdjustedProps(props: TracingProps) {
-    this.steps += 1;
-    if (this.steps > props.steps) {
-      this.refineSteps += 1;
+    this.h.steps += 1;
+    if (this.h.steps > props.steps) {
+      this.h.refineSteps += 1;
     }
-    if (this.refineSteps > props.refineSteps) {
-      this.rendersPerFrame += 1;
+    if (this.h.refineSteps > props.refineSteps) {
+      this.h.rendersPerFrame += 1;
     }
   }
 
   private decreaseAdjustedProps(props: TracingProps) {
     const minRefineSteps = Math.min(1, props.refineSteps);
-    this.rendersPerFrame -= 1;
-    if (this.rendersPerFrame < 1) {
-      this.refineSteps -= 1;
+    this.h.rendersPerFrame -= 1;
+    if (this.h.rendersPerFrame < 1) {
+      this.h.refineSteps -= 1;
     }
-    if (this.refineSteps < minRefineSteps) {
-      this.steps -= 1;
+    if (this.h.refineSteps < minRefineSteps) {
+      this.h.steps -= 1;
     }
   }
 
   private getAdjustedProps(props: TracingProps, iteration: number) {
-    this.currTime = now();
+    if (this.h.quality !== this.quality) {
+      this.h.quality = this.quality;
+      this.h.prevTime = 0;
+      this.h.currTime = 0;
+      this.h.clearAdjustedProps = true;
+    }
+    this.h.currTime = now();
     const minRefineSteps = Math.min(1, props.refineSteps);
     const minSteps = Math.round(props.steps / 2);
 
-    if (this.clearAdjustedProps) {
-      this.rendersPerFrame = props.rendersPerFrame[0];
-      this.refineSteps = minRefineSteps;
-      this.steps = minSteps;
-      this.clearAdjustedProps = false;
+    if (this.h.clearAdjustedProps) {
+      this.h.rendersPerFrame = props.rendersPerFrame[0];
+      this.h.refineSteps = minRefineSteps;
+      this.h.steps = minSteps;
+      this.h.clearAdjustedProps = false;
     }
 
     if (iteration > 0) {
       const targetTimeMs = 1000 / props.targetFps;
-      const deltaTime = this.currTime - this.prevTime;
+      const deltaTime = this.h.currTime - this.h.prevTime;
       let f = Math.round(deltaTime / targetTimeMs);
       if (f >= 2) {
         while (f > 0) {
@@ -319,15 +340,15 @@ export class TracingPass {
       }
     }
 
-    this.prevTime = this.currTime;
-    this.rendersPerFrame = clamp(this.rendersPerFrame, props.rendersPerFrame[0], props.rendersPerFrame[1]);
-    this.refineSteps = clamp(this.refineSteps, minRefineSteps, props.refineSteps);
-    this.steps = clamp(this.steps, minSteps, props.steps);
+    this.h.prevTime = this.h.currTime;
+    this.h.rendersPerFrame = clamp(this.h.rendersPerFrame, props.rendersPerFrame[0], props.rendersPerFrame[1]);
+    this.h.refineSteps = clamp(this.h.refineSteps, minRefineSteps, props.refineSteps);
+    this.h.steps = clamp(this.h.steps, minSteps, props.steps);
 
     return {
-      rendersPerFrame: iteration === 0 ? Math.ceil(this.rendersPerFrame / 2) : this.rendersPerFrame,
-      refineSteps: iteration === 0 ? minRefineSteps : this.refineSteps,
-      steps: iteration === 0 ? minSteps : this.steps,
+      rendersPerFrame: iteration === 0 ? Math.ceil(this.h.rendersPerFrame / 2) : this.h.rendersPerFrame,
+      refineSteps: iteration === 0 ? minRefineSteps : this.h.refineSteps,
+      steps: iteration === 0 ? minSteps : this.h.steps,
     };
   }
 
@@ -386,12 +407,8 @@ export class TracingPass {
     const [w, h] = this.traceRenderable.values.uTexSize.ref.value;
     const v = camera.viewport;
 
-    const ambientColor = Vec3();
-    Vec3.scale(
-      ambientColor,
-      Color.toArrayNormalized(renderer.props.ambientColor, ambientColor, 0),
-      renderer.props.ambientIntensity,
-    );
+    // the renderer's, in its colour space (decoded to linear light where linear)
+    const { ambientColor } = renderer;
 
     // trace, blended into the running average: the new frame weighs 1 / (iteration + 1), so the first replaces
     b.begin(this.accumulateTarget, { label: 'trace' });
@@ -419,7 +436,11 @@ export class TracingPass {
     ValueCell.updateIfChanged(this.traceRenderable.values.uFogNear, camera.fogNear);
     ValueCell.update(
       this.traceRenderable.values.uFogColor,
-      Color.toVec3Normalized(this.traceRenderable.values.uFogColor.ref.value, renderer.props.backgroundColor),
+      colorToVec3(
+        this.traceRenderable.values.uFogColor.ref.value,
+        renderer.props.backgroundColor,
+        renderer.props.colorSpace,
+      ),
     );
     if (this.traceRenderable.values.dOrthographic.ref.value !== orthographic) {
       ValueCell.update(this.traceRenderable.values.dOrthographic, orthographic);

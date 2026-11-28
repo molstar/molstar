@@ -17,6 +17,8 @@ import { now } from '@molstar/core/util/now';
 import { isTimingMode } from '@molstar/core/util/debug';
 import type { GraphicsCapabilities } from '../capabilities.js';
 import {
+  type DescribeTargetOptions,
+  type DisplayRange,
   type DrawLists,
   type GraphicsContext,
   type GraphicsDestroyOptions,
@@ -26,6 +28,7 @@ import {
   type PipelineRequest,
   type RenderPassOptions,
   type RenderPassTarget,
+  type RenderTargetType,
   type TargetDescriptor,
 } from '../context.js';
 import {
@@ -48,7 +51,9 @@ import { createWebGPUTimerSource } from './timer.js';
 import { BufferUsage, MapMode, TextureUsage } from './constants.js';
 import { notSupported } from './errors.js';
 import {
+  createOutsideAttachment,
   createWebGPUAttachmentSet,
+  isGPUTexture,
   isWebGPUAttachmentSet,
   type WebGPUAttachment,
   type WebGPUAttachmentSet,
@@ -65,6 +70,7 @@ import {
 } from './render-pass.js';
 import { getColorTargetState, getDepthStencilState, getPrimitiveState, getRenderStateId } from './render-state.js';
 import { createMipmapGenerator } from './mipmap.js';
+import { ReversedZeroToOne } from '../depth-range.js';
 import {
   asWebGPUTexture,
   CubeLayerSides,
@@ -76,7 +82,7 @@ import {
   type WebGPUResourceEnv,
 } from './texture.js';
 import { asWebGPURenderbuffer, createWebGPURenderbuffer } from './renderbuffer.js';
-import { createRenderTargetFromResources, type RenderTarget } from '../render-target.js';
+import { createRenderTargetFromResources, FixedTargetType, type RenderTarget } from '../render-target.js';
 import { type CubeFaces, createNullTexture, decodeImage, type Texture, type TextureAttachment } from '../texture.js';
 import { createSharedTextures, type SharedTextures } from '../shared-texture.js';
 import {
@@ -114,6 +120,14 @@ const DepthStencilFormat: GPUTextureFormat = 'depth24plus-stencil8';
  * The color format of a canvas: the browser's preferred one (`bgra8unorm` on Windows and macOS, `rgba8unorm` on
  * Android), which the compositor takes without a copy per frame
  */
+/** `format` of the channel type of `type` (`rgba8unorm` as `fp16`: `rgba16float`), see `describeTarget`'s `types` */
+function retypedFormat(format: GPUTextureFormat, type: RenderTargetType): GPUTextureFormat {
+  const channels = /^(rgba|rg|r)\d/.exec(format)?.[1];
+  if (!channels) return format;
+  const suffix = type === 'uint8' ? '8unorm' : type === 'fp16' ? '16float' : '32float';
+  return `${channels}${suffix}` as GPUTextureFormat;
+}
+
 function getCanvasFormat(): GPUTextureFormat {
   const preferred = typeof navigator !== 'undefined' ? navigator.gpu?.getPreferredCanvasFormat?.() : undefined;
   return preferred === 'bgra8unorm' ? 'bgra8unorm' : 'rgba8unorm';
@@ -126,6 +140,19 @@ function swapRedBlue(data: Uint8Array) {
     data[i] = data[i + 2];
     data[i + 2] = r;
   }
+}
+
+/**
+ * rgba8 of the `rgba16float` texels in `data` (the extended range's drawing buffer, `setDisplayRange`): clamped to
+ * 0..1, as a standard screen shows them
+ */
+function halfToRgba8(data: Uint8Array) {
+  const half = new Uint16Array(data.buffer, data.byteOffset, data.byteLength >> 1);
+  const out = new Uint8Array(half.length);
+  for (let i = 0, il = half.length; i < il; ++i) {
+    out[i] = Math.round(Math.min(Math.max(fromHalfFloat(half[i]), 0), 1) * 255);
+  }
+  return out;
 }
 
 /** Internals the WebGPU render items draw with */
@@ -231,6 +258,11 @@ export interface WebGPUContext extends GraphicsContext {
    * in the task that rendered the frame (the canvas texture changes per frame).
    */
   readDrawingBuffer: () => Promise<ImageData>;
+  /**
+   * The drawing buffer's values, rgba, rows top to bottom, as `readDrawingBuffer`: in the extended range
+   * (`setDisplayRange`) the values above 1 kept, in 0..1 otherwise
+   */
+  readDrawingBufferData: () => Promise<{ array: Float32Array; width: number; height: number }>;
   /** Submits the recorded commands now (otherwise at the end of the task); the browser presents the canvas texture */
   present: () => void;
   /** Returns and clears device and shader compilation errors */
@@ -445,29 +477,63 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   attachDevice(device);
 
   const canvasContext = options.canvas?.getContext('webgpu') as GPUCanvasContext | null | undefined;
-  const drawingBufferFormat: GPUTextureFormat = canvasContext ? getCanvasFormat() : 'rgba8unorm';
-  /** The drawing buffer's formats, the canvas' (and the zero-size buffer's) or the offscreen buffer's */
-  const drawingBufferTarget: WebGPUTargetDescriptor = {
-    key: getTargetKey([drawingBufferFormat], DepthStencilFormat),
-    colorFormats: [drawingBufferFormat],
+  /** the drawing buffer's format in the standard range: the canvas's, or the offscreen buffer's */
+  const standardFormat: GPUTextureFormat = canvasContext ? getCanvasFormat() : 'rgba8unorm';
+  /** the drawing buffer's range in effect (`setDisplayRange`) */
+  let displayRange: DisplayRange = 'standard';
+  /** the drawing buffer's format: half-float in the extended range (`setDisplayRange`) */
+  let drawingBufferFormat: GPUTextureFormat = standardFormat;
+  const describeDrawingBuffer = (format: GPUTextureFormat): WebGPUTargetDescriptor => ({
+    key: getTargetKey([format], DepthStencilFormat),
+    colorFormats: [format],
     depthFormat: DepthStencilFormat,
     hasStencil: true,
-  };
+  });
+  /** The drawing buffer's formats, the canvas' (and the zero-size buffer's) or the offscreen buffer's */
+  let drawingBufferTarget: WebGPUTargetDescriptor = describeDrawingBuffer(drawingBufferFormat);
   let canvasConfigured = false;
   /**
    * Configures the canvas context for the current device once the canvas has a size: Firefox validates the size in
-   * `configure` (zero-sized canvases fail, e.g. before the page is laid out), Chrome when the frame's texture is taken
+   * `configure` (zero-sized canvases fail, e.g. before the page is laid out), Chrome when the frame's texture is taken.
+   * In the extended range, standard again where the browser does not confirm it (`getConfiguration`: an unknown
+   * `toneMapping` ignored, the half-float canvas then clamped as a standard one)
    */
   function configureCanvas() {
     canvasConfigured = false;
     if (!canvasContext || !options.canvas || options.canvas.width === 0 || options.canvas.height === 0) return;
-    canvasContext.configure({
-      device,
-      format: drawingBufferFormat,
-      usage: TextureUsage.RENDER_ATTACHMENT | TextureUsage.COPY_SRC | TextureUsage.COPY_DST,
-      alphaMode: 'premultiplied',
-    });
+    const configure = () =>
+      canvasContext.configure({
+        device,
+        format: drawingBufferFormat,
+        usage: TextureUsage.RENDER_ATTACHMENT | TextureUsage.COPY_SRC | TextureUsage.COPY_DST,
+        alphaMode: 'premultiplied',
+        ...(displayRange === 'extended' ? { toneMapping: { mode: 'extended' as const } } : {}),
+      });
+    configure();
+    if (displayRange === 'extended' && canvasContext.getConfiguration?.()?.toneMapping?.mode !== 'extended') {
+      useDisplayRange('standard');
+      configure();
+    }
     canvasConfigured = true;
+  }
+
+  /** The drawing buffer of `range` from the next frame: its format, the buffers of the old one released */
+  function useDisplayRange(range: DisplayRange) {
+    displayRange = range;
+    drawingBufferFormat = range === 'extended' ? 'rgba16float' : standardFormat;
+    drawingBufferTarget = describeDrawingBuffer(drawingBufferFormat);
+    if (drawingBuffer && !canvasContext) {
+      release(drawingBuffer.color);
+      release(drawingBuffer.depth);
+    }
+    // a canvas's texture is the next frame's (`getCurrentTexture`); its depth kept where the size is
+    if (!canvasContext) drawingBuffer = undefined;
+    zeroSizeBuffer?.color.destroy();
+    zeroSizeBuffer?.depth.destroy();
+    zeroSizeBuffer = undefined;
+    preservedColor?.destroy();
+    preservedColor = undefined;
+    colorToPreserve = undefined;
   }
   configureCanvas();
   /** drawn into while the canvas has no size (nothing to show) */
@@ -701,10 +767,14 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     return drawingBuffer;
   }
 
-  function describeAttachmentSet(set: WebGPUAttachmentSet): WebGPUTargetDescriptor {
+  function describeAttachmentSet(
+    set: WebGPUAttachmentSet,
+    types?: ReadonlyMap<number, RenderTargetType>,
+  ): WebGPUTargetDescriptor {
     const colorFormats = set.getColorAttachments().map((c) => {
       if (!c) throw new Error('color attachment of the target is missing');
-      return c.format;
+      const type = c.ref.kind === 'texture' ? types?.get(c.ref.id) : undefined;
+      return type ? retypedFormat(c.format, type) : c.format;
     });
     const depth = set.getDepthAttachment();
     return {
@@ -722,20 +792,20 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     }
   }
 
-  function describeTarget(
-    target: RenderPassTarget,
-    options?: Pick<RenderPassOptions, 'depthReadOnly'>,
-  ): WebGPUTargetDescriptor {
-    const descriptor = describeWritableTarget(target);
+  function describeTarget(target: RenderPassTarget, options?: DescribeTargetOptions): WebGPUTargetDescriptor {
+    const descriptor = describeWritableTarget(target, options?.types);
     return options?.depthReadOnly ? withDepthReadOnly(descriptor) : descriptor;
   }
 
-  function describeWritableTarget(passTo: RenderPassTarget): WebGPUTargetDescriptor {
+  function describeWritableTarget(
+    passTo: RenderPassTarget,
+    types?: ReadonlyMap<number, RenderTargetType>,
+  ): WebGPUTargetDescriptor {
     if (passTo === 'drawing-buffer') return drawingBufferTarget;
     const target = isRenderPassAttachments(passTo) ? (passTo as GPURenderPassAttachments).getBackendTarget() : passTo;
     if ('attachments' in target && drawTargets.has(target)) return drawingBufferTarget;
     const set = 'attachments' in target ? (target.attachments as GPURenderPassAttachments).getBackendTarget() : target;
-    if (isWebGPUAttachmentSet(set)) return describeAttachmentSet(set);
+    if (isWebGPUAttachmentSet(set)) return describeAttachmentSet(set, types);
     throw new Error('expected WebGPU render pass attachments or a render target');
   }
 
@@ -797,6 +867,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
 
   /** render targets of the drawing buffer, see `createDrawTarget` */
   const drawTargets = new WeakSet<RenderTarget>();
+  /** the color textures of render targets from outside, see `wrapTarget` (read by `readRenderTarget`) */
+  const outsideColors = new WeakMap<RenderTarget, GPUTexture>();
 
   function getDrawingBufferTarget() {
     return getDrawingBuffer().target;
@@ -817,6 +889,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     bytesPerTexel: number,
     rect = { x: 0, y: 0, width: texture.width, height: texture.height },
   ) {
+    checkNotCallerFrame('a texture read');
     submit();
     const { width, height } = rect;
     const rowSize = width * bytesPerTexel;
@@ -853,7 +926,9 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   /** what the context's texture readers use (`createWebGPUTextureReader`) */
   const textureReadContext: WebGPUTextureReadContext = {
     device,
+    encode: (commands) => encode(commands),
     submit: () => submit(),
+    afterSubmit: (work) => afterSubmit(work),
     getTexture: (texture, format) => {
       const t = asWebGPUTexture(texture);
       const gpuTexture = t.getGPUTexture();
@@ -895,6 +970,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   const release: Release = (resource) => {
     if (commandEncoder) {
       pendingReleases.push(resource);
+    } else if (awaitingCallerSubmit) {
+      afterCallerSubmit.push(() => resource.destroy());
     } else {
       resource.destroy();
       scheduleReclaim();
@@ -926,7 +1003,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     if (computePassLabel === undefined) throw new Error('dispatch outside of a compute pass');
     if (!computePassEncoder) {
       const descriptor: GPUComputePassDescriptor = { label: computePassLabel };
-      const timestampWrites = timerSource?.getTimestampWrites();
+      const timestampWrites = frameScope?.encoder ? undefined : timerSource?.getTimestampWrites();
       if (timestampWrites) descriptor.timestampWrites = timestampWrites;
       computePassEncoder = getCommandEncoder().beginComputePass(descriptor);
     }
@@ -1005,8 +1082,39 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   let viewport: Rect | undefined;
   let scissor: Rect | undefined;
 
+  /** The open frame scope (`beginFrame`), with the caller's encoder where it gave one (`FrameScopeOptions.encoder`) */
+  let frameScope: { encoder?: GPUCommandEncoder } | undefined;
+  /**
+   * The last frame was recorded into a caller's encoder, not known to be submitted until the context is used again
+   * (`FrameScopeOptions.encoder`): what waits for its submit is in `afterCallerSubmit`
+   */
+  let awaitingCallerSubmit = false;
+  /** buffers mapped, resources destroyed and pages reclaimed once the caller's encoder is submitted */
+  const afterCallerSubmit: (() => void)[] = [];
+  /** The context used again after a frame recorded into a caller's encoder: that encoder is submitted */
+  function callerSubmitted() {
+    if (!awaitingCallerSubmit) return;
+    awaitingCallerSubmit = false;
+    for (const work of afterCallerSubmit.splice(0)) work();
+  }
+  /** Runs `work` once the commands recorded so far are submitted: now, or after a caller's submit of its encoder */
+  function afterSubmit(work: () => void) {
+    if (frameScope?.encoder) afterCallerSubmit.push(work);
+    else work();
+  }
+  /** Throws inside a caller's frame scope: `operation` would wait for a submit only the caller can make */
+  function checkNotCallerFrame(operation: string) {
+    if (frameScope?.encoder) {
+      throw new Error(
+        `${operation} inside a frame scope with a caller's encoder: it could not resolve before its submit`,
+      );
+    }
+  }
+
   function getCommandEncoder() {
+    if (frameScope?.encoder) return frameScope.encoder;
     if (!commandEncoder) {
+      callerSubmitted();
       commandEncoder = device.createCommandEncoder();
       // WebGL flushes implicitly: submit what the current task recorded (e.g. a frame), before the canvas is presented
       queueMicrotask(submit);
@@ -1044,7 +1152,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       }
     }
     passClear = NoClear;
-    descriptor.timestampWrites = timerSource?.getTimestampWrites();
+    descriptor.timestampWrites = frameScope?.encoder ? undefined : timerSource?.getTimestampWrites();
     const pass = getCommandEncoder().beginRenderPass(descriptor);
     pass.setBlendConstant(blendConstant);
     if (directPassState) directPassState.rebind(pass);
@@ -1183,7 +1291,27 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     if (recording && fragDepthInBundles !== true && isWritingFragDepth(program)) {
       recording.failed ??= 'a draw writing frag_depth';
     }
-    return getPipelineFor(program, drawMode, renderState, target);
+    const pipeline = getPipelineFor(program, drawMode, renderState, target);
+    if (!pipeline && isDebugMode) warnSkippedDraw(program, drawMode, target);
+    return pipeline;
+  }
+
+  /** the pipelines whose skipped draws were warned about (debug mode), until they are ready */
+  const warnedSkips = new Set<string>();
+  /**
+   * Debug mode: a draw skipped while its pipeline compiles, warned once per pipeline (the frame misses it; the canvas
+   * draws again once ready, `pending`), and said when it is ready
+   */
+  function warnSkippedDraw(program: WebGPUProgram, drawMode: DrawMode, target: WebGPUTargetDescriptor) {
+    const label = `${program.name} ${program.variant} ${getRenderStateId(renderState)}|${target.key}|${drawMode}`;
+    if (warnedSkips.has(label)) return;
+    warnedSkips.add(label);
+    const start = now();
+    console.warn(`WebGPU: draws skipped while their pipeline compiles: ${label}`);
+    void pending.whenReady().then(() => {
+      if (!warnedSkips.delete(label)) return;
+      console.log(`WebGPU: pipeline ready after ${(now() - start).toFixed(0)} ms (skipped draws): ${label}`);
+    });
   }
 
   function preparePipeline(
@@ -1338,6 +1466,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       current.failed ??= `the ${what} changing`;
     });
     const arenaReplacements = ring.arenaReplacements;
+    const arenaRingReads = ring.arenaRingReads;
     const sharedIndices = getSharedIndicesVersion();
     recording = current;
     try {
@@ -1347,6 +1476,9 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     }
     // draws recorded before bind the released buffer
     if (ring.arenaReplacements !== arenaReplacements) current.failed ??= 'a uniform arena growing';
+    // a block changed after a draw of the submission read it binds its ring snapshot, gone with the submission: drawn
+    // directly, recorded again next frame with the block in its slot
+    if (ring.arenaRingReads !== arenaRingReads) current.failed ??= 'a uniform block changing mid-submission';
     // likewise the shared quad or box indices grown by a later draw (`quad-indices.ts`): drawn directly, recorded again
     // next frame with the grown buffer
     if (getSharedIndicesVersion() !== sharedIndices) {
@@ -1452,6 +1584,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   function submit() {
     endPassEncoder();
     endComputePassEncoder();
+    // a caller's encoder is the caller's to submit
+    if (frameScope?.encoder) return;
     if (!commandEncoder) return;
     savePreservedColor(commandEncoder);
     ring.upload();
@@ -1494,6 +1628,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     release,
     encode,
     flush: submit,
+    inCallerFrame: () => !!frameScope?.encoder,
     get generateMipmaps() {
       return generateMipmaps;
     },
@@ -1507,6 +1642,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     release,
     encode,
     flush: submit,
+    afterSubmit,
     getComputePassEncoder,
     beginComputePass,
     endComputePass,
@@ -1560,7 +1696,9 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     setTimeout(() => {
       pageReclaimScheduled = false;
       if (destroyed || isContextLost) return;
-      // commands recorded but not submitted may still read a freed range: those wait for their submission
+      // commands recorded but not submitted may still read a freed range: those wait for their submission (a
+      // caller's encoder: `callerSubmitted` reclaims)
+      if (awaitingCallerSubmit || frameScope?.encoder) return;
       reclaimPages(!commandEncoder);
       // the memory of the pages dropped is freed on a submission
       scheduleReclaim();
@@ -1594,6 +1732,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
 
   const drawContext: WebGPUDrawContext = {
     byteCounts,
+    inCallerFrame: () => !!frameScope?.encoder,
     get generateMipmaps() {
       return generateMipmaps;
     },
@@ -1872,6 +2011,7 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
         id: -1,
         texture: createNullTexture(),
         depthRenderbuffer: null,
+        ...FixedTargetType,
         attachments: createFixedRenderPassAttachments(createWebGPUAttachmentSet()),
         getByteCount: () => 0,
         getWidth: () => drawingBufferWidth,
@@ -1882,10 +2022,83 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       drawTargets.add(target);
       return target;
     },
+    wrapTarget: (outside) => {
+      const color = 'color' in outside ? outside.color : undefined;
+      if (!isGPUTexture(color)) throw new Error('wrapTarget on WebGPU: expected a GPUTexture as color');
+      const depth = 'color' in outside ? outside.depth : undefined;
+      if (depth !== undefined && !isGPUTexture(depth)) {
+        throw new Error('wrapTarget on WebGPU: expected a GPUTexture as depth');
+      }
+      for (const texture of depth ? [color, depth] : [color]) {
+        if (texture.dimension !== '2d' || !(texture.usage & TextureUsage.RENDER_ATTACHMENT)) {
+          throw new Error('wrapTarget on WebGPU: the textures must be 2d with RENDER_ATTACHMENT usage');
+        }
+      }
+      const set = createWebGPUAttachmentSet();
+      set.attach('color0', createOutsideAttachment(color));
+      if (depth) set.attach('depth', createOutsideAttachment(depth));
+      const target: RenderTarget = {
+        id: -1,
+        texture: createNullTexture(),
+        depthRenderbuffer: null,
+        ...FixedTargetType,
+        attachments: createFixedRenderPassAttachments(set),
+        getByteCount: () => 0,
+        getWidth: () => color.width,
+        getHeight: () => color.height,
+        // the size is the texture's own
+        setSize: () => {},
+        destroy: () => set.destroy(),
+      };
+      outsideColors.set(target, color);
+      return target;
+    },
+    createCanvasOutput: (width, height) => {
+      if (typeof OffscreenCanvas === 'undefined') return undefined;
+      const canvas = new OffscreenCanvas(width, height);
+      const canvasContext = canvas.getContext('webgpu') as GPUCanvasContext | null;
+      if (!canvasContext) return undefined;
+      // opaque: a frame's alpha not kept (a video's; one with alpha read back)
+      canvasContext.configure({
+        device,
+        format: getCanvasFormat(),
+        usage: TextureUsage.RENDER_ATTACHMENT,
+        alphaMode: 'opaque',
+      });
+      let wrapped: RenderTarget | undefined;
+      return {
+        canvas,
+        setSize(w, h) {
+          if (canvas.width === w && canvas.height === h) return;
+          canvas.width = w;
+          canvas.height = h;
+        },
+        getTarget() {
+          wrapped?.destroy();
+          wrapped = ctx.wrapTarget({ color: canvasContext.getCurrentTexture() });
+          return wrapped;
+        },
+        destroy() {
+          wrapped?.destroy();
+          wrapped = undefined;
+          canvasContext.unconfigure();
+        },
+      };
+    },
     getDrawingBufferSize: () =>
       options.canvas
         ? { width: options.canvas.width, height: options.canvas.height }
         : { width: drawingBufferWidth, height: drawingBufferHeight },
+    getDisplayRange: () => displayRange,
+    setDisplayRange: (range: DisplayRange) => {
+      if (range === displayRange) return displayRange;
+      // the frame's commands into the old drawing buffer first: its texture is released
+      submit();
+      useDisplayRange(range);
+      // the canvas configured again now where it has a size (the range confirmed), else on its first frame
+      if (canvasContext) configureCanvas();
+      return displayRange;
+    },
     setPreserveDrawingBuffer: (value: boolean) => {
       if (!canvasContext || value === preserveDrawingBuffer) return;
       preserveDrawingBuffer = value;
@@ -1927,6 +2140,34 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
       if (passTarget) timer.passEnd();
       passTarget = undefined;
     },
+    hostDraw: (target, options, draw) => {
+      endComputePass();
+      // the open pass ended, its clears done
+      endPassEncoder();
+      if (passTarget) timer.passEnd();
+      passTarget = undefined;
+      const t = getPassTarget(target);
+      const depth = t.depthView ? options.depth : 'none';
+      draw({
+        backend: 'webgpu',
+        device,
+        encoder: getCommandEncoder(),
+        colorView: t.colorViews[0],
+        colorFormat: t.colorFormats[0],
+        depthView: depth !== 'none' ? t.depthView : undefined,
+        depthFormat: depth !== 'none' ? t.depthFormat : undefined,
+        sampleCount: 1,
+        viewport: options.viewport,
+        width: t.width,
+        height: t.height,
+        depth,
+      });
+    },
+    // no state shared but the encoder and the queue
+    invalidateState: () => {},
+    rawTexture: (texture) => asWebGPUTexture(texture).getGPUTexture(),
+    getCanvas: () => options.canvas,
+    depthRangeConversion: ReversedZeroToOne,
     hasRenderPassStencil: () => !!passTarget?.hasStencil,
 
     setRenderState: (state: RenderState) => {
@@ -1978,23 +2219,47 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
 
     readDrawingBuffer: async () => {
       const { color } = getDrawingBuffer();
-      const data = await readGPUTexture(color, 4);
+      const half = color.format === 'rgba16float';
+      const data = half ? halfToRgba8(await readGPUTexture(color, 8)) : await readGPUTexture(color, 4);
       if (color.format === 'bgra8unorm') swapRedBlue(data);
       return new ImageData(new Uint8ClampedArray(data.buffer), color.width, color.height);
     },
+    readDrawingBufferData: async () => {
+      const { color } = getDrawingBuffer();
+      const { width, height } = color;
+      const array = new Float32Array(width * height * 4);
+      if (color.format === 'rgba16float') {
+        const data = await readGPUTexture(color, 8);
+        const half = new Uint16Array(data.buffer, data.byteOffset, array.length);
+        for (let i = 0; i < array.length; ++i) array[i] = fromHalfFloat(half[i]);
+      } else {
+        const data = await readGPUTexture(color, 4);
+        if (color.format === 'bgra8unorm') swapRedBlue(data);
+        for (let i = 0; i < array.length; ++i) array[i] = data[i] / 255;
+      }
+      return { array, width, height };
+    },
     waitForGpuCommandsComplete: async () => {
+      checkNotCallerFrame('waitForGpuCommandsComplete');
       submit();
       await device.queue.onSubmittedWorkDone();
     },
     readRenderTarget: async (target: RenderTarget, x: number, y: number, width: number, height: number) => {
       const texture = drawTargets.has(target)
         ? getDrawingBuffer().color
-        : asWebGPUTexture(target.texture).getGPUTexture();
+        : (outsideColors.get(target) ?? asWebGPUTexture(target.texture).getGPUTexture());
       if (!texture) throw new Error('render target without texture');
-      if (texture.format !== 'rgba8unorm' && texture.format !== 'bgra8unorm') {
+      // half-float: the drawing buffer in the extended range (`setDisplayRange`)
+      const half = texture.format === 'rgba16float' && drawTargets.has(target);
+      if (texture.format !== 'rgba8unorm' && texture.format !== 'bgra8unorm' && !half) {
         notSupported(`reading render targets of format '${texture.format}'`);
       }
-      const data = await readGPUTexture(texture, 4, { x, y, width, height });
+      // a host's texture (`wrapTarget`) may lack it: the copy would read nothing
+      if (!(texture.usage & TextureUsage.COPY_SRC)) {
+        throw new Error('readRenderTarget: the texture has no COPY_SRC usage (a target wrapped without it)');
+      }
+      const rect = { x, y, width, height };
+      const data = half ? halfToRgba8(await readGPUTexture(texture, 8, rect)) : await readGPUTexture(texture, 4, rect);
       if (texture.format === 'bgra8unorm') swapRedBlue(data);
       return data;
     },
@@ -2034,6 +2299,54 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     present: () => {
       // rendering goes into the canvas texture, which the browser presents
       submit();
+    },
+    beginFrame: (options) => {
+      if (frameScope) throw new Error('beginFrame: a frame scope is open');
+      callerSubmitted();
+      const encoder = options?.encoder;
+      if (encoder) {
+        // what was recorded before runs first
+        submit();
+        commandEncoder = encoder;
+      }
+      const scope = { encoder };
+      frameScope = scope;
+      if (isDebugMode) {
+        queueMicrotask(() => {
+          if (frameScope === scope)
+            console.warn('a frame scope (beginFrame) is open across a task: end it on the same');
+        });
+      }
+    },
+    endFrame: () => {
+      const scope = frameScope;
+      if (!scope) throw new Error('endFrame: no frame scope is open');
+      const { encoder } = scope;
+      if (!encoder) {
+        frameScope = undefined;
+        submit();
+        return;
+      }
+      endPassEncoder();
+      endComputePassEncoder();
+      if (passTarget) timer.passEnd();
+      passTarget = undefined;
+      frameScope = undefined;
+      commandEncoder = undefined;
+      savePreservedColor(encoder);
+      // the frame's uniform snapshots land before the caller's submit, which follows; the next frame's after it
+      ring.upload();
+      globalRing.upload();
+      ring.reset();
+      globalRing.reset();
+      submitCount += 1;
+      awaitingCallerSubmit = true;
+      // what the encoder may still use: destroyed, its pages reclaimed, after the caller's submit
+      for (const r of pendingReleases.splice(0)) afterCallerSubmit.push(() => r.destroy());
+      afterCallerSubmit.push(() => {
+        reclaimPages(false);
+        scheduleReclaim();
+      });
     },
     takeErrors: () => errors.splice(0, errors.length),
 

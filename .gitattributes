@@ -1,1 +1,3 @@
+# LF in every checkout (Windows too): generators, fixtures and formatters write LF, and tests compare bytes
+* text=auto eol=lf
 package-lock.json binary

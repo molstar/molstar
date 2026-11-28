@@ -24,6 +24,8 @@ import type { MarkdownExtension } from '@molstar/plugin/state/manager/markdown-e
 import type { PluginDragAndDropEntry } from '@molstar/plugin/state/manager/drag-and-drop';
 import type { BondProvider } from '@molstar/model/model/structure/structure/unit/bonds/provider';
 import type { AssetManager } from '@molstar/core/util/assets';
+import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
+import type { PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 
 export { PluginSpec };
 
@@ -70,6 +72,18 @@ export interface PluginRegistryEntry {
   readonly dragAndDrop?: readonly PluginDragAndDropEntry[];
   readonly actions?: readonly (StateAction | StateTransformer | PluginSpec.Action)[];
   readonly animations?: readonly PluginStateAnimation[];
+  readonly canvas3d?: {
+    /**
+     * Post-processing effects the plugin's canvas draws (`PluginContext.canvas3dEffects`): the output chain's and the
+     * compose program's, each by its id (its key in the canvas's `postprocessing` props)
+     */
+    readonly effects?: readonly CanvasEffect[];
+    /**
+     * Optional passes of the canvas's context (`PluginContext.canvas3dPasses`): WBOIT, DPOIT, the volume pass, the clip
+     * ghost, illumination, multi-sampling; each absent one falls back as an unsupported one does
+     */
+    readonly passes?: PassSet;
+  };
 }
 
 export namespace PluginRegistryEntry {

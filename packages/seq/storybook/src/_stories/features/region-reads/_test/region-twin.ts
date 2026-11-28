@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { DarkTokens, LightTokens, recordDrawLists } from '@molstar/seqx-core/render';
@@ -20,7 +21,10 @@ export const DelayMs = 300;
 
 export const view = (id: string) => RegionReadsViews.find((v) => v.id === id)!;
 
-/** The view opened with the clock stopped after the load (`wait` ms), the story's opening not yet run. */
+/**
+ * The view opened with the clock stopped after the load (`wait` ms), the story's opening not yet run; its sources open
+ * (`openExample`'s default), their answers not yet in.
+ */
 export function openRegion(id: string, wait = 0): Promise<SeqViewer> {
   // the viewer's own frame loop on the fake clock (a frame every 16 ms), as the page runs it: a test never draws for it
   DomHost.requestAnimationFrame = (fn) => {

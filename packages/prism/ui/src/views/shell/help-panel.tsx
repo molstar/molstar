@@ -6,6 +6,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { chordFromEvent, chordKeys, formatChord, isMac } from '../../commands/keys.js';
@@ -165,7 +166,7 @@ export function HelpPanel(props: {
             </div>
           )}
         </Show>
-        <span class={classes.srOnly} role="status" aria-live="polite">
+        <span class="msp-visually-hidden" role="status" aria-live="polite">
           {saidText}
         </span>
       </section>

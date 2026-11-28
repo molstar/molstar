@@ -12,6 +12,16 @@ import { PluginContext } from '@molstar/plugin/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { PluginSpec } from '@molstar/plugin/spec';
 import {
+  ChromaticAberrationEffect,
+  ColorGradingEffect,
+  ColorVisionEffect,
+  DepthTintEffect,
+  DitherEffect,
+  MotionBlurEffect,
+  PixelateEffect,
+  VignetteEffect,
+} from '@molstar/screen-effects-extension/index';
+import {
   buildSources,
   type CompileRecord,
   compileSource,
@@ -109,6 +119,23 @@ const sourceCase = (name: SourceName): VisualTestCase => ({
     }),
 });
 
+/**
+ * The programs of the screen-effects extension: registered with its modules (the postprocessing cases import them), not
+ * of the variants' plugin (no entry lists them), compiled by their own cases (`postprocessing/motion-blur`, ...)
+ */
+const ExtensionPrograms = new Set(
+  [
+    ChromaticAberrationEffect,
+    ColorGradingEffect,
+    ColorVisionEffect,
+    DepthTintEffect,
+    DitherEffect,
+    MotionBlurEffect,
+    PixelateEffect,
+    VignetteEffect,
+  ].flatMap((e) => e.programs.map((c) => c.name)),
+);
+
 /** Cases run only when a filter or tags select them: minutes per profile */
 export const ShaderVariantCases: VisualTestCase[] = [
   ...SourceNames.map(sourceCase),
@@ -133,8 +160,8 @@ export const ShaderVariantCases: VisualTestCase[] = [
           hasEveryCapability(g)
             ? record
                 .uncovered()
-                // the visual suite's own kernels (`cases/compute.ts`)
-                .filter((name) => !name.startsWith('test-'))
+                // the visual suite's own kernels (`cases/compute.ts`), the extension's programs
+                .filter((name) => !name.startsWith('test-') && !ExtensionPrograms.has(name))
                 .map((name) => `not compiled: ${name}`)
             : [],
       ),

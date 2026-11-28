@@ -142,8 +142,13 @@ fn applyLight(material: vec4<f32>, normal: vec3<f32>, viewPosition: vec3<f32>, m
 
         outgoingLight = directDiffuse + indirectDiffuse + directSpecular + indirectSpecular;
     #endif
-    // prevents black artifacts on specular highlight with transparent background
-    outgoingLight = clamp(outgoingLight, vec3<f32>(0.01), vec3<f32>(0.99));
+    // prevents black artifacts on specular highlight with transparent background; the bounds the display values 0.01
+    // and 0.99 are, in linear light their decoded values (0.01 there would encode to about 0.1, lifting the blacks)
+    #if defined(dLinearColor)
+        outgoingLight = clamp(outgoingLight, vec3<f32>(0.000774), vec3<f32>(0.977));
+    #else
+        outgoingLight = clamp(outgoingLight, vec3<f32>(0.01), vec3<f32>(0.99));
+    #endif
     outgoingLight += material.rgb * emissive;
     return vec4<f32>(outgoingLight, material.a);
 }

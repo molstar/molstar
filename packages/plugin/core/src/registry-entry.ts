@@ -7,6 +7,8 @@
 
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { PassKinds, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 
 /**
  * Per-kind plumbing of `PluginContext.register`: turns entries into registrations, checks them all for conflicts
@@ -138,6 +140,8 @@ function targets(plugin: PluginContext) {
       add: (a) => actions.add(a),
       remove: (a) => actions.remove(a),
     } satisfies Target<any>,
+    effects: registryTarget<CanvasEffect>('Canvas effect', plugin.canvas3dEffects),
+    passes: registryTarget<PassSet>('Canvas pass', plugin.canvas3dPasses),
     animations: {
       label: 'Animation',
       scope: animation,
@@ -190,6 +194,13 @@ function entryRegistrations(t: Targets, entry: PluginRegistryEntry, out: Registr
     out.push(registration(t.actions, action, action));
   }
   for (const p of entry.animations ?? []) out.push(registration(t.animations, p, p, [p.name]));
+  for (const e of entry.canvas3d?.effects ?? []) out.push(registration(t.effects, e, e, [e.id]));
+  // a pass per kind (`PassSet`): its class the identity
+  const passes = entry.canvas3d?.passes;
+  for (const kind of PassKinds) {
+    const pass = passes?.[kind];
+    if (pass) out.push(registration(t.passes, { [kind]: pass } as PassSet, pass, [kind]));
+  }
 }
 
 /** Every conflict with existing registrations, and between registrations of the input. */

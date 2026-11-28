@@ -58,18 +58,18 @@ describe.skipIf(!WebGPU.module)('releasing pass targets on WebGPU', () => {
       await frames();
       // transparent: drawn with WBOIT
       expect(passes.draw.wboit.getByteCount()).toBeGreaterThan(0);
-      expect(passes.illumination.getByteCount()).toBe(0);
+      expect(passes.illumination!.getByteCount()).toBe(0);
 
       canvas.setProps({ illumination: { ...canvas.props.illumination, enabled: true } });
       await frames();
-      expect(passes.illumination.getByteCount()).toBeGreaterThan(0);
+      expect(passes.illumination!.getByteCount()).toBeGreaterThan(0);
 
       canvas.setProps({ illumination: { ...canvas.props.illumination, enabled: false } });
       await frames();
       // not yet: released a while after the change
-      expect(passes.illumination.getByteCount()).toBeGreaterThan(0);
+      expect(passes.illumination!.getByteCount()).toBeGreaterThan(0);
       await wait(ReleaseDelayMs + 200);
-      expect(passes.illumination.getByteCount()).toBe(0);
+      expect(passes.illumination!.getByteCount()).toBe(0);
       // still drawn into
       expect(passes.draw.wboit.getByteCount()).toBeGreaterThan(0);
       // marked, then not: the marking targets stay, kept for the next hover

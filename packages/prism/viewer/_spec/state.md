@@ -26,7 +26,7 @@ Numbered rows (code cites `§1, row 2`); files under `src/sources/` unless a pat
 | 14  | remote states                                              | `features/remote-states/` → `RemoteStatesModel`                   |
 | 15  | trajectory frames                                          | `trajectory.ts` → the scene's `SceneTrajectory`, the canvas chip  |
 | 16  | `managers.animation`, procedural animation                 | `features/animation/source.ts` → `AnimationModel`                 |
-| 17  | `canvas3d.props`                                           | `viewer-sources.ts`, `settings.ts` → Canvas card, Settings        |
+| 17  | `canvas3d.props`, `canvas3dEffects`                        | `viewer-sources.ts`, `settings.ts` → Canvas card, Settings        |
 | 18  | `canvas3d.xr`                                              | `xr.ts` → toolbar XR item                                         |
 | 19  | `managers.camera`                                          | `framing.ts`, `features/export-image/source.ts`                   |
 | 20  | `helpers.viewportScreenshot`                               | `features/export-image/operations.ts` → `ImageExportModel`        |

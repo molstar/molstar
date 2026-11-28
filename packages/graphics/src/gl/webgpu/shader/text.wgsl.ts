@@ -193,13 +193,21 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
 
     if (isBackground) {
         #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
-            material = vec4<f32>(uMaterial.uBackgroundColor, uMaterial.uBackgroundOpacity * material.a);
+            var backgroundColor = uMaterial.uBackgroundColor;
+            #if defined(dLinearColor)
+                backgroundColor = sRGBToLinear3(backgroundColor);
+            #endif
+            material = vec4<f32>(backgroundColor, uMaterial.uBackgroundOpacity * material.a);
         #endif
     } else {
         #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
             material = vec4<f32>(material.rgb, material.a * edgeAlpha);
+            var borderColor = uMaterial.uBorderColor;
+            #if defined(dLinearColor)
+                borderColor = sRGBToLinear3(borderColor);
+            #endif
             if (uMaterial.uBorderWidth > 0.0) {
-                material = vec4<f32>(mix(uMaterial.uBorderColor, material.rgb, fillAlpha), material.a);
+                material = vec4<f32>(mix(borderColor, material.rgb, fillAlpha), material.a);
             }
             if (uMaterial.uBorderWidth == 0.0 || fillAlpha >= 0.5) {
                 // push text fragments forward in depth so they render in front of border (depth is reversed)

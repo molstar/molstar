@@ -460,6 +460,15 @@ fn smartDeNoise(uv: vec2<f32>) -> vec4<f32> {
 `;
 
 const compose_fragment_wgsl = /* wgsl */ `
+// the bloom, blurred in display values, decoded to linear light (uBloomLinear)
+fn bloomFromDisplay(c: vec3<f32>) -> vec3<f32> {
+    if (uObject.uBloomLinear == 0u) {
+        return c;
+    }
+    let x = max(c, vec3<f32>(0.0));
+    return select(pow(x * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), x * 0.0773993808, x <= vec3<f32>(0.04045));
+}
+
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let coords = fragmentUv(in.position, uObject.uTexSize);
@@ -555,10 +564,13 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #endif
 
     #if defined(dBloomEnable)
-        let bloom = read_tBloom(coords);
+        let bloomDisplay = read_tBloom(coords);
+        // the glow's cover of the background by its display value (as in display, whatever the colour space)
+        let bloomCover = max(bloomDisplay.r, max(bloomDisplay.g, bloomDisplay.b));
+        let bloom = vec4<f32>(bloomFromDisplay(bloomDisplay.rgb), 0.0);
         // additive glow over geometry and background alike; alpha just covers the premultiplied rgb
         color = vec4<f32>(color.rgb + bloom.rgb, color.a);
-        alpha = min(max(alpha, max(color.r, max(color.g, color.b))), 1.0);
+        alpha = min(max(max(alpha, bloomCover), max(color.r, max(color.g, color.b))), 1.0);
     #endif
 
     return vec4<f32>(color.rgb, alpha);

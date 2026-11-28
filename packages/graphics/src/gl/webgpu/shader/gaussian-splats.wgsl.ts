@@ -334,7 +334,12 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     ${assign_material_wgsl}
     #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
         // the view-dependent color over the base color, not below 0 (as 3D Gaussian splatting clamps)
-        material = vec4<f32>(max(material.rgb + in.vSplatSh, vec3<f32>(0.0)), material.a);
+        #if defined(dLinearColor)
+            // the view-dependent color is in display values: added to the base color there, the sum decoded
+            material = vec4<f32>(sRGBToLinear3(max(linearToSRGB3(material.rgb) + in.vSplatSh, vec3<f32>(0.0))), material.a);
+        #else
+            material = vec4<f32>(max(material.rgb + in.vSplatSh, vec3<f32>(0.0)), material.a);
+        #endif
     #endif
 
     // the Gaussian's falloff times the splat's opacity, in every variant (picked where it is seen)

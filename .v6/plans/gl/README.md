@@ -92,6 +92,10 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 
 ## In progress or paused
 
+- [hdr-chain.md](hdr-chain.md): steps 1 to 10 and 12 done: half-float colour targets on demand up to an output step in
+  core (tone mapping or a clamp), the linear colour space, the extended range on HDR screens, the light modes (Classic,
+  Natural, HDR); of the HDR exports the gain-map JPEG done, OpenEXR, video and Display P3 deferred.
+
 - [load-time.md](load-time.md): the yeast cell's load, 14.2 s of CPU to the first frame, now first drawn 2.47 s after
   navigation in Prism (the GPU-side structures built on the GPU or not at all, uploads of runs and colors cut, the
   precompile complete); stopped, what is left of the 1.7 s from the data listed in its Status.
@@ -185,10 +189,12 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 - [vertex-inputs-and-varyings.md](vertex-inputs-and-varyings.md): done: per-instance data (the transform as 3 vec4,
   merged segment data by member), per-primitive varyings flat and packed, layer scalars packed, mesh normals
   oct-encoded.
-- [modular-passes.md](modular-passes.md): proposed: screen effects as public modules in a registry (props built from
-  it) and one chain for every output path, optional to bundle (sources per backend at build time) and created on
-  first use; shadow maps and transmission (IOR, thickness; per object and per group) as renderer passes; material
-  layers as registered kinds replacing the per-layer API.
+- [modular-passes.md](modular-passes.md): in progress (steps 0–10, 12–16 and 20 done): screen effects as public
+  modules in a list per canvas (props built from it; groups, classes and a user priority ordering them) and one chain
+  for every output path, the effects and optional passes optional to bundle and created on first use; views drawn into
+  outside targets, a composition interface of WebGL or WebGPU handles (layer points, frame events, depth and id
+  queries), video export without its per-frame CPU round trip. Deferred: transmission (step 18), screen-space
+  reflections (step 17), shadow maps; material layers in their own plan.
 - [merged-segment-caps.md](merged-segment-caps.md): done: merged objects' solid-interior caps only for the segments
   the near plane or a clip object cuts (4V6X merged near cut: WebGPU 1.19 → 0.96 ms GPU, as unmerged).
 - [webgl-compile-on-link.md](webgl-compile-on-link.md): done: WebGL shaders compiled when a program links, not when a
@@ -237,6 +243,15 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
   `Canvas3D.asyncIdentify(…).wait()`).
 
 ## Not started
+
+- [glow.md](glow.md): done but to review in use: bloom whose reach follows the image's size, the glow light (emitted
+  light on the scene, screen space, transparent objects too), tone mapping as an extension effect; shadows open.
+- [video-export-speed.md](video-export-speed.md): planned: the video export's settings by what they cost and show (the
+  sample level, the encoder's latency, hardware and codec), a WebGL2 slowdown checked, rendering overlapped with
+  encoding measured again.
+- [material-layers.md](material-layers.md): planned (from modular-passes): material layers as registered kinds (a
+  `LayerKind` descriptor, the schema cells, accessors and `Visual.setLayer` generated from it) replacing the per-layer
+  API across graphics, repr, the plugin, MVS and Prism; then transmission per group as a kind.
 
 - [mesoscale-lod.md](mesoscale-lod.md): proposed: levels of detail for mesoscale scenes: one metric (error on screen
   in CSS pixels), bands (several representations of a target over one instance source, chosen by the cull), exact

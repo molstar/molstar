@@ -3,91 +3,102 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
- *
- * Partially adapted from three.js, The MIT License, Copyright © 2010-2024 three.js authors
  */
 
+import { updateBounds } from '../effects/effect.js';
 import type { PassBuilder } from './pass-builder.js';
 import { QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
 import { type ComputeRenderable, createComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { TextureSpec, UniformSpec, DefineSpec, type Values } from '@molstar/graphics/gl/renderable/schema';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
-import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { GraphicsContext, RenderTargetType } from '@molstar/graphics/gl/context';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { type Texture, createNullTexture } from '@molstar/graphics/gl/texture';
-import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Vec2, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Viewport } from '../camera/util.js';
 import type { ICamera } from '../camera.js';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { isTimingMode } from '@molstar/core/util/debug';
-import { memoize1 } from '@molstar/core/util/memoize';
 import type { PostprocessingProps } from './postprocessing.js';
 import type { PassTargets } from './pass-targets.js';
+import { BloomParams, type BloomProps } from './params.js';
+import { isBloomActive, isBloomEnabled } from '../effects/params.js';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/bloom.glsl-programs.js';
+import './programs/bloom.wgsl-programs.js';
 
-const MipCount = 5;
+export { BloomParams, type BloomProps };
 
-export const BloomParams = {
-  strength: PD.Numeric(1, { min: 0, max: 3, step: 0.1 }),
-  radius: PD.Numeric(0, { min: 0, max: 1, step: 0.01 }),
-  threshold: PD.Numeric(
-    0,
-    { min: 0, max: 1, step: 0.01 },
-    { description: 'Luminosity threshold', hideIf: (p) => p.mode === 'emissive' },
-  ),
-  mode: PD.Select('emissive', [
-    ['luminosity', 'Luminosity'],
-    ['emissive', 'Emissive'],
-  ] as const),
-  transparency: PD.Boolean(true, {
-    description: 'Include transparent objects in emissive bloom',
-    hideIf: (p) => p.mode !== 'emissive',
-  }),
-};
-export type BloomProps = PD.Values<typeof BloomParams>;
+/** The most levels of the chain: a 1080p image's at about 4 texels high */
+const MaxLevels = 7;
 
+/** The levels the image's height takes: halved until a level is about 4 texels high, 1 to `MaxLevels` */
+export function getBloomLevelCount(height: number) {
+  return Math.max(1, Math.min(MaxLevels, Math.floor(Math.log2(Math.max(1, height) / 4))));
+}
+
+/**
+ * The levels drawn and the up chain's tap spread for `radius` (0 to 1) of `levelCount`: `x = sqrt(radius) *
+ * (levelCount - 1) + 1`, the levels `floor(x)`, the spread `0.75 + 0.75 * fract(x)` texels (the reach continuous between
+ * level counts; the sqrt giving the small radii more range); `x` too, the chain's sum divided by it
+ */
+export function getBloomReach(radius: number, levelCount: number) {
+  const x = Math.sqrt(Math.max(0, Math.min(1, radius))) * (levelCount - 1) + 1;
+  const levels = Math.min(levelCount, Math.floor(x));
+  return { levels, spread: 0.75 + 0.75 * (x - levels), x };
+}
+
+/**
+ * A level's weight in the sum: five levels as bright as three.js's UnrealBloom's (its weights 1 to 0.2, summing to 3),
+ * the near glow kept as the reach grows (the coarse levels add a wide, faint halo)
+ */
+const LevelWeight = 0.6;
+
+/**
+ * Bloom: the bright (luminosity, with a soft knee) or emissive parts, then a dual-filter chain (Bjørge 2015) whose reach
+ * follows the image's size: down by halves to as many levels as `radius` asks of the height's (`getBloomLevelCount`),
+ * the first Karis-weighted; up again, each level a tent of the coarser one plus its own; the last up pass to the full
+ * size scaled by the strength. A level each way, no per-level kernel
+ */
 export class BloomPass {
   private readonly graphics: GraphicsContext;
   static isEnabled(props: PostprocessingProps) {
-    return props.enabled && props.bloom.name === 'on';
+    return isBloomEnabled(props);
   }
 
   /** Whether bloom draws: enabled, and in emissive mode (the default) something in the scene is emissive */
   static isActive(scene: Scene, props: PostprocessingProps) {
-    return (
-      props.enabled &&
-      props.bloom.name === 'on' &&
-      !(props.bloom.params.mode === 'emissive' && scene.emissiveAverage === 0)
-    );
+    return isBloomActive(scene, props);
   }
 
-  readonly emissiveTarget: RenderTarget;
   readonly compositeTarget: RenderTarget;
 
   private readonly luminosityTarget: RenderTarget;
-  private readonly horizontalBlurTargets: RenderTarget[] = [];
-  private readonly verticalBlurTargets: RenderTarget[] = [];
+  /** level `i` at `1 / 2^(i + 1)` of the size */
+  private readonly downTargets: RenderTarget[] = [];
+  /** the up chain at the sizes of `downTargets` (the coarsest level is its own) */
+  private readonly upTargets: RenderTarget[] = [];
 
   private readonly luminosityRenderable: LuminosityRenderable;
-  private readonly blurRenderable: BlurRenderable;
-  private readonly compositeRenderable: CompositeRenderable;
+  private readonly downRenderable: DownRenderable;
+  private readonly upRenderable: UpRenderable;
+
+  private reach = { levels: 1, spread: 0.75, x: 1 };
+  private strength = 1;
 
   constructor(targets: PassTargets, width: number, height: number) {
     const graphics = (this.graphics = targets.graphics);
-    this.emissiveTarget = targets.createRenderTarget(width, height, 'depth-stencil', 'uint8', 'linear');
+    // half-float where it is rendered into and filtered: a faint, wide halo without banding (8-bit elsewhere)
+    const type = getBloomTargetType(graphics);
+    this.luminosityTarget = targets.createRenderTarget(width, height, 'none', type, 'linear');
+    this.compositeTarget = targets.createRenderTarget(width, height, 'none', type, 'linear');
 
-    this.luminosityTarget = targets.createRenderTarget(width, height, 'none', 'uint8', 'linear');
-    this.compositeTarget = targets.createRenderTarget(width, height, 'none', 'uint8', 'linear');
-
-    let blurWidth = Math.round(width / 2);
-    let blurHeight = Math.round(height / 2);
-    for (let i = 0; i < MipCount; ++i) {
-      this.horizontalBlurTargets[i] = targets.createRenderTarget(blurWidth, blurHeight, 'none', 'uint8', 'linear');
-      this.verticalBlurTargets[i] = targets.createRenderTarget(blurWidth, blurHeight, 'none', 'uint8', 'linear');
-      blurWidth = Math.round(blurWidth / 2);
-      blurHeight = Math.round(blurHeight / 2);
+    for (let i = 0; i < MaxLevels; ++i) {
+      const [w, h] = levelSize(width, height, i);
+      this.downTargets[i] = targets.createRenderTarget(w, h, 'none', type, 'linear');
+      if (i < MaxLevels - 1) this.upTargets[i] = targets.createRenderTarget(w, h, 'none', type, 'linear');
     }
 
     const nullTexture = createNullTexture();
@@ -99,26 +110,24 @@ export class BloomPass {
       nullTexture,
       nullTexture,
     );
-    this.blurRenderable = getBlurRenderable(graphics, nullTexture);
-    this.compositeRenderable = getCompositeRenderable(
-      graphics,
-      width,
-      height,
-      this.verticalBlurTargets[0].texture,
-      this.verticalBlurTargets[1].texture,
-      this.verticalBlurTargets[2].texture,
-      this.verticalBlurTargets[3].texture,
-      this.verticalBlurTargets[4].texture,
-    );
+    this.downRenderable = getDownRenderable(graphics, nullTexture);
+    this.upRenderable = getUpRenderable(graphics, nullTexture);
+    // the size drawn at, not the placeholder's: `setSize` updates it only when the size changes
+    ValueCell.update(this.luminosityRenderable.values.uTexSizeInv, Vec2.create(1 / width, 1 / height));
+  }
+
+  dispose() {
+    this.luminosityRenderable.dispose();
+    this.downRenderable.dispose();
+    this.upRenderable.dispose();
   }
 
   getByteCount() {
     return (
-      this.emissiveTarget.getByteCount() +
       this.luminosityTarget.getByteCount() +
       this.compositeTarget.getByteCount() +
-      this.horizontalBlurTargets.reduce((sum, t) => sum + t.getByteCount(), 0) +
-      this.verticalBlurTargets.reduce((sum, t) => sum + t.getByteCount(), 0)
+      this.downTargets.reduce((sum, t) => sum + t.getByteCount(), 0) +
+      this.upTargets.reduce((sum, t) => sum + t.getByteCount(), 0)
     );
   }
 
@@ -127,26 +136,16 @@ export class BloomPass {
     const h = this.luminosityTarget.getHeight();
 
     if (width !== w || height !== h) {
-      this.emissiveTarget.setSize(width, height);
       this.luminosityTarget.setSize(width, height);
       this.compositeTarget.setSize(width, height);
-
-      let blurWidth = Math.round(width / 2);
-      let blurHeight = Math.round(height / 2);
-      for (let i = 0; i < MipCount; ++i) {
-        this.horizontalBlurTargets[i].setSize(blurWidth, blurHeight);
-        this.verticalBlurTargets[i].setSize(blurWidth, blurHeight);
-        blurWidth = Math.round(blurWidth / 2);
-        blurHeight = Math.round(blurHeight / 2);
+      for (let i = 0; i < MaxLevels; ++i) {
+        const [lw, lh] = levelSize(width, height, i);
+        this.downTargets[i].setSize(lw, lh);
+        this.upTargets[i]?.setSize(lw, lh);
       }
-
       ValueCell.update(
         this.luminosityRenderable.values.uTexSizeInv,
         Vec2.set(this.luminosityRenderable.values.uTexSizeInv.ref.value, 1 / width, 1 / height),
-      );
-      ValueCell.update(
-        this.compositeRenderable.values.uTexSizeInv,
-        Vec2.set(this.compositeRenderable.values.uTexSizeInv.ref.value, 1 / width, 1 / height),
       );
     }
   }
@@ -154,7 +153,8 @@ export class BloomPass {
   update(
     colorOpaque: Texture,
     colorTransparent: Texture,
-    emissive: Texture,
+    /** the emissive render (the compose's, `EmissiveRenders`); undefined in luminosity mode, which reads none */
+    emissive: Texture | undefined,
     depthOpaque: Texture,
     depthTransparent: Texture,
     props: BloomProps,
@@ -162,8 +162,14 @@ export class BloomPass {
     opaqueFogged: boolean,
     /** whether the transparent color and depth are composited in (read), as in the postprocessing compose */
     blendTransparency: boolean,
+    /**
+     * the input in linear light (the linear colour space): blurred in display values (encoded here, decoded where
+     * composed), so the halo is as in display
+     */
+    linear = false,
   ) {
     let luminosityNeedsUpdate = false;
+    ValueCell.updateIfChanged(this.luminosityRenderable.values.uDisplayValues, linear);
 
     if (this.luminosityRenderable.values.tColorOpaque.ref.value !== colorOpaque) {
       ValueCell.update(this.luminosityRenderable.values.tColorOpaque, colorOpaque);
@@ -175,8 +181,10 @@ export class BloomPass {
       luminosityNeedsUpdate = true;
     }
 
-    if (this.luminosityRenderable.values.tEmissive.ref.value !== emissive) {
-      ValueCell.update(this.luminosityRenderable.values.tEmissive, emissive);
+    // unread in luminosity mode, but bound: a texture of the backend (WebGPU binds every slot)
+    const emissiveTexture = emissive ?? colorOpaque;
+    if (this.luminosityRenderable.values.tEmissive.ref.value !== emissiveTexture) {
+      ValueCell.update(this.luminosityRenderable.values.tEmissive, emissiveTexture);
       luminosityNeedsUpdate = true;
     }
 
@@ -201,6 +209,7 @@ export class BloomPass {
     }
 
     ValueCell.updateIfChanged(this.luminosityRenderable.values.uLuminosityThreshold, props.threshold);
+    ValueCell.updateIfChanged(this.luminosityRenderable.values.uKnee, props.knee);
     ValueCell.updateIfChanged(this.luminosityRenderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.luminosityRenderable.values.uFar, camera.far);
     ValueCell.updateIfChanged(this.luminosityRenderable.values.uIsOrtho, camera.state.mode === 'orthographic' ? 1 : 0);
@@ -212,8 +221,8 @@ export class BloomPass {
       this.luminosityRenderable.update();
     }
 
-    ValueCell.updateIfChanged(this.compositeRenderable.values.uBloomRadius, props.radius);
-    ValueCell.updateIfChanged(this.compositeRenderable.values.uBloomStrength, props.strength);
+    this.reach = getBloomReach(props.radius, getBloomLevelCount(this.luminosityTarget.getHeight()));
+    this.strength = props.strength;
   }
 
   /** Writes bloom to `compositeTarget`; caller blends it. */
@@ -231,48 +240,89 @@ export class BloomPass {
     b.begin(this.luminosityTarget, { label: 'bloom luminosity' });
     b.quad(this.luminosityRenderable, state);
 
-    for (let i = 0; i < MipCount; ++i) {
-      const blurWidth = this.horizontalBlurTargets[i].getWidth();
-      const blurHeight = this.horizontalBlurTargets[i].getHeight();
-      if (b.drawing) {
-        graphics.setViewport(0, 0, blurWidth, blurHeight);
-        graphics.setScissor(0, 0, blurWidth, blurHeight);
-      }
-
-      ValueCell.update(this.blurRenderable.values.dKernelRadius, BlurKernelSizes[i]);
-      ValueCell.update(this.blurRenderable.values.uGaussianCoefficients, getBlurCoefficients(BlurKernelSizes[i]));
-      ValueCell.update(
-        this.blurRenderable.values.uTexSizeInv,
-        Vec2.set(this.blurRenderable.values.uTexSizeInv.ref.value, 1 / blurWidth, 1 / blurHeight),
-      );
-
-      b.begin(this.horizontalBlurTargets[i], { label: 'bloom blur' });
-      ValueCell.update(
-        this.blurRenderable.values.tInput,
-        i === 0 ? this.luminosityTarget.texture : this.verticalBlurTargets[i - 1].texture,
-      );
-      ValueCell.update(this.blurRenderable.values.uDirection, BlurDirectionX);
-      this.blurRenderable.update();
-      b.quad(this.blurRenderable, state);
-
-      b.begin(this.verticalBlurTargets[i], { label: 'bloom blur' });
-      ValueCell.update(this.blurRenderable.values.tInput, this.horizontalBlurTargets[i].texture);
-      ValueCell.update(this.blurRenderable.values.uDirection, BlurDirectionY);
-      this.blurRenderable.update();
-      b.quad(this.blurRenderable, state);
+    // the levels are of the whole target, the view's rectangle in uv the same at each: every read within it
+    if (b.drawing) {
+      const w = this.luminosityTarget.getWidth();
+      const h = this.luminosityTarget.getHeight();
+      updateBounds(this.downRenderable.values.uBounds, viewport, w, h);
+      updateBounds(this.upRenderable.values.uBounds, viewport, w, h);
     }
 
+    const { levels, spread } = this.reach;
+    const down = this.downRenderable;
+    for (let i = 0; i < levels; ++i) {
+      const input = i === 0 ? this.luminosityTarget.texture : this.downTargets[i - 1].texture;
+      const target = this.downTargets[i];
+      this.setLevel(b, target);
+      ValueCell.update(down.values.tInput, input);
+      setTexSizeInv(down.values.uTexSizeInv, target.texture);
+      setTexSizeInv(down.values.uInputTexSizeInv, input);
+      ValueCell.updateIfChanged(down.values.uKaris, i === 0);
+      down.update();
+      b.begin(target, { label: 'bloom down' });
+      b.quad(down, state);
+    }
+
+    const up = this.upRenderable;
+    ValueCell.updateIfChanged(up.values.uSpread, spread);
+    // each level of the up chain: the average of the coarser level's tent (`m` levels) and the down chain's at its size
+    let coarse = this.downTargets[levels - 1].texture;
+    for (let i = levels - 2; i >= 0; --i) {
+      const target = this.upTargets[i];
+      const m = levels - 1 - i;
+      this.setLevel(b, target);
+      this.setUp(coarse, this.downTargets[i].texture, target.texture, m / (m + 1), 1 / (m + 1));
+      b.begin(target, { label: 'bloom up' });
+      b.quad(up, state);
+      coarse = target.texture;
+    }
+
+    // to the full size, by the strength: the levels' sum (their average by their count), each weighted
     if (b.drawing) {
       graphics.setViewport(x, y, width, height);
       graphics.setScissor(x, y, width, height);
     }
-
+    this.setUp(coarse, coarse, this.compositeTarget.texture, this.strength * LevelWeight * levels, 0);
     b.begin(this.compositeTarget, { label: 'bloom composite' });
-    this.compositeRenderable.update();
-    b.quad(this.compositeRenderable, state);
+    b.quad(up, state);
 
     if (timing) graphics.timer.groupEnd('BloomPass.render');
   }
+
+  private setLevel(b: PassBuilder, target: RenderTarget) {
+    if (!b.drawing) return;
+    const w = target.getWidth();
+    const h = target.getHeight();
+    this.graphics.setViewport(0, 0, w, h);
+    this.graphics.setScissor(0, 0, w, h);
+  }
+
+  private setUp(input: Texture, level: Texture, output: Texture, inputWeight: number, levelWeight: number) {
+    const { values } = this.upRenderable;
+    ValueCell.update(values.tInput, input);
+    ValueCell.update(values.tLevel, level);
+    setTexSizeInv(values.uTexSizeInv, output);
+    setTexSizeInv(values.uInputTexSizeInv, input);
+    ValueCell.updateIfChanged(values.uInputWeight, inputWeight);
+    ValueCell.updateIfChanged(values.uLevelWeight, levelWeight);
+    this.upRenderable.update();
+  }
+}
+
+/** The type of bloom's targets: half-float where the context renders into it and filters it, else 8-bit */
+export function getBloomTargetType(graphics: GraphicsContext): RenderTargetType {
+  const { halfFloatRenderTarget, halfFloatTextureLinear } = graphics.capabilities;
+  return halfFloatRenderTarget && halfFloatTextureLinear ? 'fp16' : 'uint8';
+}
+
+/** level `i`'s size: `1 / 2^(i + 1)` of the image's, at least a texel */
+function levelSize(width: number, height: number, i: number): [number, number] {
+  const f = 2 ** (i + 1);
+  return [Math.max(1, Math.round(width / f)), Math.max(1, Math.round(height / f))];
+}
+
+function setTexSizeInv(cell: ValueCell<Vec2>, texture: Texture) {
+  ValueCell.update(cell, Vec2.set(cell.ref.value, 1 / texture.getWidth(), 1 / texture.getHeight()));
 }
 
 //
@@ -286,16 +336,17 @@ export const LuminositySchema = {
   tDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   uTexSizeInv: UniformSpec('v2'),
 
-  uDefaultColor: UniformSpec('v3'),
-  uDefaultOpacity: UniformSpec('f'),
   uLuminosityThreshold: UniformSpec('f'),
-  uSmoothWidth: UniformSpec('f'),
+  /** the soft knee, a part of the threshold */
+  uKnee: UniformSpec('f'),
   uNear: UniformSpec('f'),
   uFar: UniformSpec('f'),
   uIsOrtho: UniformSpec('f'),
   uFogNear: UniformSpec('f'),
   uFogFar: UniformSpec('f'),
   uOpaqueFogged: UniformSpec('b'),
+  /** the input encoded to sRGB (the linear colour space): blurred in display values, as in display */
+  uDisplayValues: UniformSpec('b'),
   dBlendTransparency: DefineSpec('boolean'),
   dMode: DefineSpec('string', ['luminosity', 'emissive']),
 };
@@ -322,16 +373,15 @@ function getLuminosityRenderable(
     tDepthTransparent: ValueCell.create(depthTransparentTexture),
     uTexSizeInv: ValueCell.create(Vec2.create(1 / width, 1 / height)),
 
-    uDefaultColor: ValueCell.create(Vec3()),
-    uDefaultOpacity: ValueCell.create(0),
     uLuminosityThreshold: ValueCell.create(0),
-    uSmoothWidth: ValueCell.create(1),
+    uKnee: ValueCell.create(0.5),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),
     uIsOrtho: ValueCell.create(0),
     uFogNear: ValueCell.create(10000),
     uFogFar: ValueCell.create(10000),
     uOpaqueFogged: ValueCell.create(true),
+    uDisplayValues: ValueCell.create(false),
     dBlendTransparency: ValueCell.create(true),
     dMode: ValueCell.create('emissive'),
   };
@@ -344,99 +394,64 @@ function getLuminosityRenderable(
 
 //
 
-function _getBlurCoefficients(kernelRadius: number) {
-  const coefficients: number[] = [];
-  for (let i = 0; i < kernelRadius; ++i) {
-    coefficients.push((0.39894 * Math.exp((-0.5 * i * i) / (kernelRadius * kernelRadius))) / kernelRadius);
-  }
-  return coefficients;
-}
-const getBlurCoefficients = memoize1(_getBlurCoefficients);
-
-const BlurKernelSizes = [3, 5, 7, 9, 11];
-
-const BlurDirectionX = Vec2.create(1, 0);
-const BlurDirectionY = Vec2.create(0, 1);
-
-export const BlurSchema = {
+export const DownSchema = {
   ...QuadSchema,
   tInput: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uTexSizeInv: UniformSpec('v2'),
-
-  uDirection: UniformSpec('v2'),
-  uGaussianCoefficients: UniformSpec('f[]', undefined, undefined, Math.max(...BlurKernelSizes), 'dKernelRadius'),
-  dKernelRadius: DefineSpec('number'),
+  /** the input's texel size: the diagonal reads a texel off, every read inset by half of it */
+  uInputTexSizeInv: UniformSpec('v2'),
+  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the first level: each read weighted by `1 / (1 + luma)` */
+  uKaris: UniformSpec('b'),
 };
-export const BlurShaderCode = ShaderCode('Bloom Blur');
-type BlurRenderable = ComputeRenderable<Values<typeof BlurSchema>>;
+export const DownShaderCode = ShaderCode('Bloom Down');
+type DownRenderable = ComputeRenderable<Values<typeof DownSchema>>;
 
-function getBlurRenderable(ctx: GraphicsContext, inputTexture: Texture): BlurRenderable {
-  const width = inputTexture.getWidth();
-  const height = inputTexture.getHeight();
-
-  const values: Values<typeof BlurSchema> = {
+function getDownRenderable(ctx: GraphicsContext, inputTexture: Texture): DownRenderable {
+  const values: Values<typeof DownSchema> = {
     ...QuadValues,
     tInput: ValueCell.create(inputTexture),
-    uTexSizeInv: ValueCell.create(Vec2.create(1 / width, 1 / height)),
-
-    uDirection: ValueCell.create(Vec2()),
-    uGaussianCoefficients: ValueCell.create([]),
-    dKernelRadius: ValueCell.create(BlurKernelSizes[0]),
+    uTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
+    uInputTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
+    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
+    uKaris: ValueCell.create(false),
   };
-
-  const schema = { ...BlurSchema };
-  const renderItem = ctx.createComputeRenderItem('triangles', BlurShaderCode, schema, values);
-
+  const renderItem = ctx.createComputeRenderItem('triangles', DownShaderCode, { ...DownSchema }, values);
   return createComputeRenderable(renderItem, values);
 }
 
 //
 
-export const CompositeSchema = {
+export const UpSchema = {
   ...QuadSchema,
-  tBlur1: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  tBlur2: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  tBlur3: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  tBlur4: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  tBlur5: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
+  /** the coarser level */
+  tInput: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
+  /** the down chain's level at the output's size, added */
+  tLevel: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uTexSizeInv: UniformSpec('v2'),
-
-  uBloomStrength: UniformSpec('f'),
-  uBloomRadius: UniformSpec('f'),
-  uBloomFactors: UniformSpec('f[]', undefined, undefined, 5),
-  uBloomTints: UniformSpec('v3[]', undefined, undefined, 5),
+  uInputTexSizeInv: UniformSpec('v2'),
+  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the tent's reach in the coarser level's texels */
+  uSpread: UniformSpec('f'),
+  uInputWeight: UniformSpec('f'),
+  /** 0: the last pass, to the full size */
+  uLevelWeight: UniformSpec('f'),
 };
-export const CompositeShaderCode = ShaderCode('Bloom Composite');
-type CompositeRenderable = ComputeRenderable<Values<typeof CompositeSchema>>;
+export const UpShaderCode = ShaderCode('Bloom Up');
+type UpRenderable = ComputeRenderable<Values<typeof UpSchema>>;
 
-function getCompositeRenderable(
-  ctx: GraphicsContext,
-  width: number,
-  height: number,
-  blurTexture1: Texture,
-  blurTexture2: Texture,
-  blurTexture3: Texture,
-  blurTexture4: Texture,
-  blurTexture5: Texture,
-): CompositeRenderable {
-  const values: Values<typeof CompositeSchema> = {
+function getUpRenderable(ctx: GraphicsContext, inputTexture: Texture): UpRenderable {
+  const values: Values<typeof UpSchema> = {
     ...QuadValues,
-    uTexSizeInv: ValueCell.create(Vec2.create(1 / width, 1 / height)),
-
-    tBlur1: ValueCell.create(blurTexture1),
-    tBlur2: ValueCell.create(blurTexture2),
-    tBlur3: ValueCell.create(blurTexture3),
-    tBlur4: ValueCell.create(blurTexture4),
-    tBlur5: ValueCell.create(blurTexture5),
-
-    uBloomStrength: ValueCell.create(1),
-    uBloomRadius: ValueCell.create(0),
-    uBloomFactors: ValueCell.create([1.0, 0.8, 0.6, 0.4, 0.2]),
-    uBloomTints: ValueCell.create(new Array(5 * 3).fill(1)),
+    tInput: ValueCell.create(inputTexture),
+    tLevel: ValueCell.create(inputTexture),
+    uTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
+    uInputTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
+    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
+    uSpread: ValueCell.create(1),
+    uInputWeight: ValueCell.create(1),
+    uLevelWeight: ValueCell.create(1),
   };
-
-  const schema = { ...CompositeSchema };
-  const renderItem = ctx.createComputeRenderItem('triangles', CompositeShaderCode, schema, values);
-
+  const renderItem = ctx.createComputeRenderItem('triangles', UpShaderCode, { ...UpSchema }, values);
   return createComputeRenderable(renderItem, values);
 }

@@ -2,8 +2,14 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { BloomProducer } from '@molstar/graphics/canvas3d/effects/bloom';
+import { DofEffect } from '@molstar/graphics/canvas3d/effects/dof';
+import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
+import { OutlineProducer } from '@molstar/graphics/canvas3d/effects/outline';
+import { ShadowProducer } from '@molstar/graphics/canvas3d/effects/shadow';
 import { InteractionsRepresentationProvider } from '@molstar/graphics/props/computed/representations/interactions';
 import { InteractionTypeColorThemeProvider } from '@molstar/graphics/props/computed/themes/interaction-type';
 import { ElementSymbolColorThemeProvider } from '@molstar/graphics/theme/color/element-symbol';
@@ -41,6 +47,10 @@ import type { PluginRegistryEntry } from '@molstar/plugin/spec';
  * - Structure size themes: `uniform`, `physical`, and `uncertainty`, plus the default size themes brought in by the
  *   representation entries.
  * - Volume color themes: `uniform`, plus the default themes brought in by the representation entries.
+ * - Canvas effects: those the `canvas` node's `molstar_postprocessing` can turn on (outline, SSAO, shadows, depth of
+ *   field, bloom). Not antialiasing or sharpening, nor the optional passes (transparency, multi-sampling,
+ *   illumination): MVS does not name them; an app wanting them lists `DefaultEffects` and `DefaultPasses`
+ *   (`@molstar/plugin/registry/effects`, `@molstar/plugin/registry/passes`) as well.
  *
  * What it does not list, because the `MolViewSpec` behavior registers it with `plugin.register`: the MVS label
  * representations (`custom-label`, `mvs-annotation-label`) and the MVS color themes (`mvs-split-uniform`,
@@ -73,4 +83,5 @@ export const MVSRuntimeRegistry: PluginRegistryEntry = mergeRegistryEntries(
   Isosurface,
   Slice,
   { volume: { themes: { color: [UniformColorThemeProvider] } } },
+  { canvas3d: { effects: [OutlineProducer, OcclusionProducer, ShadowProducer, DofEffect, BloomProducer] } },
 );

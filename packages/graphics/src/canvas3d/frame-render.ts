@@ -10,13 +10,16 @@ import type { ClipStorageValues } from '@molstar/graphics/gl/clip-storage';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Camera, ICamera } from './camera.js';
-import type { StereoCamera } from './camera/stereo.js';
+import { StereoCamera } from './camera/stereo.js';
 import type { Canvas3DParts } from './parts.js';
 import { getJitterOffsets, getTemporalSamplesPerFrame } from './passes/jitter.js';
 import { isMaterialColorMarker, SingleSample } from './passes/marking.js';
-import { MultiSamplePass } from './passes/multi-sample.js';
 import type { PassBuilder } from './passes/pass-builder.js';
 import { isStereoPyramidOf } from './passes/hi-z.js';
+import type { FrameProducts } from './passes/products.js';
+import type { Canvas3DFrameEvents } from './frame-events.js';
+import type { ViewPlan } from './passes/draw.js';
+import type { EffectView } from './effects/effect.js';
 
 /** What the frame render reads besides the canvas's parts */
 export interface Canvas3DFrameRenderHost {
@@ -31,6 +34,12 @@ export interface Canvas3DFrameRenderHost {
   isMarkingHelperUpdated(): boolean;
   /** another frame drawn at the next tick, also where nothing changed */
   requestFrame(): void;
+  /** a frame of the scene was drawn (not a marking-only redraw over the last one), what it drew `products` */
+  didDrawFrame(products: FrameProducts): void;
+  /** the frame events, told of every frame drawn, marking's redraws included */
+  readonly events: Canvas3DFrameEvents;
+  /** the canvas's time of the tick */
+  time(): number;
 }
 
 /**
@@ -65,6 +74,58 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
   };
   /** the GPU culling's second phase within the frame (`hiZ.twoPhase`), made once: frames draw every tick */
   const planOcclusion = (b: PassBuilder, c: ICamera, complete: boolean) => parts.hiZ.planFrame(b, c, complete);
+  /** the frames of the scene drawn (`RenderContext.frameId`) */
+  let frameId = 0;
+  /** what the effects read of the view's frames (`EffectIO.view`): one object, set per frame (`viewOf`) */
+  const view: { -readonly [K in keyof EffectView]: EffectView[K] } = {
+    time: 0,
+    viewProjection: Mat4(),
+    previous: undefined,
+    requestFrame: () => host.requestFrame(),
+  };
+  /**
+   * the view at the frame's time, of `camera` as the frame begins (unjittered); its previous frame where the frame is of
+   * the main camera (not stereo's eyes)
+   */
+  const viewOf = (mono: boolean, camera: ICamera) => {
+    const { history } = parts;
+    view.time = host.time();
+    Mat4.copy(view.viewProjection as Mat4, camera.projectionView);
+    view.previous = mono && history.hasPrevious ? history.previous : undefined;
+    return view;
+  };
+  /** what the last scene frame drew: what a marking redraw is over */
+  let lastProducts: FrameProducts | undefined;
+  const drawing = { drawing: true };
+
+  /** the host's layer over the output after marking (`afterFrame`), per eye; again after each marking redraw */
+  function drawAfterFrame(camera: Camera | StereoCamera) {
+    const { graphics, helper, output } = parts;
+    if (!helper.layers.has('afterFrame')) return;
+    if (camera instanceof StereoCamera) {
+      helper.layers.draw(drawing, graphics, 'afterFrame', output, camera.left, 'none', false, lastProducts);
+      helper.layers.draw(drawing, graphics, 'afterFrame', output, camera.right, 'none', false, lastProducts);
+    } else {
+      helper.layers.draw(drawing, graphics, 'afterFrame', output, camera, 'none', false, lastProducts);
+    }
+    graphics.flush();
+  }
+
+  /**
+   * This view's marking finished: every sample it has left, at once, over its last image (`Passes.claim`: before
+   * another view draws with the passes' targets, while they hold this view's marking)
+   */
+  function finishMarking() {
+    const { passes, multiSampleHelper, props: p } = parts;
+    if (!passes.draw.marking.needsMoreSamples) return;
+    const { illumination, multiSample } = passes;
+    const illuminationEnabled = !!illumination?.supported && p.illumination.enabled;
+    const multiSampleEnabled = !!multiSample && !!multiSampleHelper && p.multiSample.mode !== 'off';
+    const markingOffsets = (illuminationEnabled ? p.multiSample.mode === 'on' : multiSampleEnabled)
+      ? getJitterOffsets(p.multiSample.sampleLevel)
+      : SingleSample;
+    redrawMarking(illuminationEnabled, markingOffsets, false, markingOffsets.length);
+  }
 
   /** Marking drawn again over the last image (`restart`: from its first sample), as the last full render culled */
   function redrawMarking(
@@ -74,18 +135,26 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     samples: number,
   ) {
     const { graphics, renderer, passes, hiZ, scene, helper, camera, frame, props } = parts;
+    if (!passes.draw.marking.canRedraw) return false;
+    // this view's effects (the mask's antialiasing): the shared draw pass may have planned another view's since
+    // (its prepare, its targets' release: planning, not drawing)
+    passes.draw.useEffects(parts.effects, props.postprocessing.priority);
+    passes.claim(parts.history, finishMarking);
+    host.events.started('marking', frameId, host.time(), camera, graphics.pixelRatio, parts.output);
     // other passes (e.g. pick) reset this, it has to match the last full render
     renderer.setOcclusionTest(illuminationEnabled ? null : hiZ.occlusionTest);
     renderer.setOcclusionPyramid(illuminationEnabled ? null : getMonoPyramid);
     if (isTimingMode) graphics.timer.group('Canvas3D.render', { captureStats: true });
     const redrawn = passes.draw.marking.redraw(
-      { renderer, camera, scene, helper, frame },
+      { renderer, camera, scene, helper, frame, effects: parts.effects },
       props,
       markingOffsets,
       restart,
       samples,
     );
     if (isTimingMode) graphics.timer.groupEnd('Canvas3D.render');
+    if (redrawn) drawAfterFrame(camera);
+    host.events.drawn(lastProducts);
     return redrawn;
   }
 
@@ -95,8 +164,33 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     xrChanged: boolean,
     xrFrame: XRFrame | undefined,
     markingUpdated: boolean,
+    /** the host's frame in place of the default one (`Canvas3D.renderView`), drawn whole */
+    plan?: ViewPlan,
   ): boolean {
-    const { graphics, renderer, passes, hiZ, multiSampleHelper, pickHelper, scene, helper, camera, frame } = parts;
+    const {
+      graphics,
+      renderer,
+      passes,
+      hiZ,
+      multiSampleHelper,
+      pickHelper,
+      scene,
+      helper,
+      camera,
+      frame,
+      history,
+      effects,
+    } = parts;
+    // the light above 1 kept to the output where the drawing buffer shows it now and frames go there: not into a host's
+    // target (`setOutput`, 8-bit), nor a canvas whose first configure did not confirm the extended range
+    passes.draw.setExtended(parts.output === 'drawing-buffer' && graphics.getDisplayRange?.() === 'extended');
+    // the accumulating passes where the context's set has them (`PassRegistry`)
+    const { illumination, multiSample } = passes;
+    // the context's targets as this view's last frame left them: not where another view drew since (`Passes.lastView`)
+    const ownsTargets = passes.lastView === history;
+    // what this view's frame leaves to finish before another view draws (`Passes.claim`): its marking's samples, where
+    // marking is redrawn at all (not a host's frame, XR or stereo)
+    const finish = !plan && !xrFrame && parts.props.camera.stereo.name !== 'on' ? finishMarking : undefined;
     // what a visible object's content hides (`OccluderGrid`): the depth pyramid primed from it; only from an object
     // wholly opaque (no alpha, x-ray or transparent parts): what transparent content covers is seen, not hidden
     let occluder: OccluderGrid | undefined;
@@ -117,8 +211,9 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     const { stereoCamera, props: p } = parts;
     let didRender = false;
 
-    const illuminationEnabled = passes.illumination.supported && p.illumination.enabled && !xrFrame;
-    const multiSampleEnabled = MultiSamplePass.isEnabled(p.multiSample) && !xrFrame;
+    const illuminationEnabled = !!illumination?.supported && p.illumination.enabled && !xrFrame && !plan;
+    const multiSampleEnabled =
+      !!multiSample && !!multiSampleHelper && p.multiSample.mode !== 'off' && !xrFrame && !plan;
 
     const markingOffsets = (illuminationEnabled ? p.multiSample.mode === 'on' : multiSampleEnabled)
       ? getJitterOffsets(p.multiSample.sampleLevel)
@@ -127,12 +222,14 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     // marking-only changes are redrawn over the image of the last render, avoiding a full
     // re-render; the per-object color marker is part of that image, so it needs a re-render
     const canRedrawMarking =
+      !plan &&
+      ownsTargets &&
       !host.isMarkingHelperUpdated() &&
       !shouldRender &&
       !isMaterialColorMarker(renderer.props, p.marking) &&
       !xrFrame &&
       p.camera.stereo.name !== 'on' &&
-      (!illuminationEnabled || passes.illumination.iteration > 0);
+      (!illuminationEnabled || illumination.getIteration(history) > 0);
 
     if (canRedrawMarking && markingUpdated) {
       // illumination multi-samples are expensive (full depth pass each), so add them over frames
@@ -142,12 +239,12 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     }
 
     if (illuminationEnabled) {
-      if (shouldRender || markingUpdated) passes.illumination.restart();
+      if (shouldRender || markingUpdated) illumination.restart(false, history);
 
       if (
-        passes.illumination.shouldRender(p.illumination) &&
+        illumination.shouldRender(p.illumination, history) &&
         ((!host.isActivelyInteracting() && scene.count > 0) ||
-          passes.illumination.iteration === 0 ||
+          illumination.getIteration(history) === 0 ||
           p.userInteractionReleaseMs === 0)
       ) {
         // the inputs (tracing, back depth) culled by occlusion only on the GPU with its second phase: the image
@@ -158,11 +255,27 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         renderer.setOcclusionPyramid(gpuOcclusion ? getMonoPyramid : null);
         const occlusion = gpuOcclusion ? planOcclusion : undefined;
         if (isTimingMode) graphics.timer.group('Canvas3D.render', { captureStats: true });
-        const ctx = { renderer, camera, scene, helper, frame, occlusion };
+        frameId += 1;
+        const ctx = {
+          renderer,
+          camera,
+          scene,
+          helper,
+          frame,
+          occlusion,
+          output: parts.output,
+          frameId,
+          history,
+          effects,
+          view: viewOf(true, camera),
+        };
+        host.events.started('scene', frameId, host.time(), camera, graphics.pixelRatio, parts.output);
         // the first iteration draws the inputs: the tracing input's depth is the opaque depth the levels are built from
-        const inputDrawn = passes.illumination.iteration === 0;
+        const inputDrawn = illumination.getIteration(history) === 0;
         const skippedDraws = graphics.stats.skippedDraws;
-        passes.illumination.render(ctx, p, true);
+        if (!ownsTargets) illumination.invalidateInput(history);
+        passes.claim(history, finish);
+        const products = illumination.render(ctx, p);
         if (inputDrawn && gpuOcclusion && renderer.gpuCulledCount > 0) {
           // for the next frame's first phase, not read back (no CPU test)
           hiZ.setGpuCulling(true);
@@ -173,9 +286,16 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         // if only marking has updated, do not set the flag to dirty
         pickHelper.dirty = pickHelper.dirty || shouldRender;
         didRender = true;
+        lastProducts = products;
+        history.setDrawn(camera, host.time());
+        host.didDrawFrame(products);
+        drawAfterFrame(camera);
+        host.events.drawn(products);
       }
     } else {
-      const multiSampleChanged = multiSampleHelper.update(markingUpdated || shouldRender, p.multiSample) && !xrFrame;
+      // a host's frame draws no samples: the helper left as it was, or it would restart on every one and never be done
+      const multiSampleChanged =
+        !plan && !!multiSampleHelper?.update(markingUpdated || shouldRender, p.multiSample) && !xrFrame;
 
       if (shouldRender || multiSampleChanged || markingUpdated) {
         renderer.setOcclusionTest(hiZ.occlusionTest);
@@ -197,29 +317,50 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         if (isTimingMode) graphics.timer.group('Canvas3D.render', { captureStats: true });
         // GPU culling catching up within the frame (`hiZ.twoPhase`)
         const occlusion = cam === camera && !xrFrame && hiZ.props.gpu && hiZ.props.twoPhase ? planOcclusion : undefined;
-        const ctx = { renderer, camera: cam, scene, helper, frame, occlusion };
+        frameId += 1;
+        const ctx = {
+          renderer,
+          camera: cam,
+          scene,
+          helper,
+          frame,
+          occlusion,
+          output: parts.output,
+          frameId,
+          history,
+          effects,
+          view: viewOf(cam === camera && !xrFrame, camera),
+        };
+        host.events.started('scene', frameId, host.time(), cam, graphics.pixelRatio, parts.output);
         // the levels need the frame's depth complete, not every pending work done (a pick's readback would skip them)
         const skippedDraws = graphics.stats.skippedDraws;
-        if (multiSampleEnabled) {
+        let products: FrameProducts;
+        if (!ownsTargets) multiSample?.invalidateInput(history);
+        passes.claim(history, finish);
+        if (plan) {
+          products = passes.draw.planWith(ctx, p, plan);
+        } else if (multiSampleEnabled) {
           const forceOn =
             p.multiSample.reduceFlicker &&
             isMaterialColorMarker(renderer.props, p.marking) &&
             !cameraChanged &&
             markingUpdated &&
             !host.isControlsAnimating();
-          multiSampleHelper.render(ctx, p, true, forceOn);
+          multiSampleHelper.render(ctx, p, forceOn);
+          products = multiSample.products;
         } else {
-          passes.draw.render(ctx, p, true);
+          products = passes.draw.render(ctx, p);
         }
         // culled by the CPU test against levels of another view: drawn again once these levels are read back
         if (cam === camera && !xrFrame) hiZ.noteCulled(camera);
         // the GPU's occlusion test of the objects culled there needs the levels (also with Hi-Z off)
         hiZ.setGpuCulling(renderer.gpuCulledCount > 0);
         // stereo's eyes: the levels of both (side by side; XR's views where laid out so); none of a frame drawn straight
-        // to the drawing buffer: the texture the levels read holds an earlier frame's
-        if (cam === camera && !xrFrame && passes.draw.opaqueDepthDrawn) {
+        // to the drawing buffer: the texture the levels read holds an earlier frame's (no depth product)
+        const depthDrawn = products.has('depth');
+        if (cam === camera && !xrFrame && depthDrawn) {
           hiZ.render(camera, graphics.stats.skippedDraws === skippedDraws);
-        } else if (cam === stereoCamera && passes.draw.opaqueDepthDrawn) {
+        } else if (cam === stereoCamera && depthDrawn) {
           hiZ.render(stereoCamera, graphics.stats.skippedDraws === skippedDraws, false);
         } else hiZ.clear();
         if (isTimingMode) graphics.timer.groupEnd('Canvas3D.render');
@@ -227,6 +368,11 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         // if only marking has updated, do not set the flag to dirty
         pickHelper.dirty = pickHelper.dirty || shouldRender;
         didRender = true;
+        lastProducts = products;
+        history.setDrawn(camera, host.time());
+        host.didDrawFrame(products);
+        drawAfterFrame(cam);
+        host.events.drawn(products);
       }
     }
 

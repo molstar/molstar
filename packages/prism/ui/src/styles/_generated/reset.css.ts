@@ -175,4 +175,16 @@ defineStyles('styles/reset.css', `@property --msp-fade {
     }
   }
 }
+
+.msp-visually-hidden {
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  position: absolute;
+  overflow: hidden;
+}
 `);

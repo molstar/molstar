@@ -6,10 +6,11 @@
  * @author Gianluca Tomasello <giagitom@gmail.com>
  */
 
-import type { GraphicsContext, RenderPassTarget } from '@molstar/graphics/gl/context';
+import type { GraphicsContext, HostDrawDepth, RenderPassTarget, RenderTargetType } from '@molstar/graphics/gl/context';
+import type { LayerPoint } from '../layers.js';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { Renderer } from '@molstar/graphics/gl/renderer';
+import type { ColorSpace, Renderer } from '@molstar/graphics/gl/renderer';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import type { ICamera } from '../camera.js';
@@ -18,22 +19,29 @@ import { ValueCell } from '@molstar/core/util';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 
 import { StereoCamera } from '../camera/stereo.js';
-import { WboitPass } from './wboit.js';
-import { DpoitPass } from './dpoit.js';
-import { AntialiasingPass, PostprocessingPass, type PostprocessingProps } from './postprocessing.js';
+import type { WboitPass } from './wboit.js';
+import type { DpoitPass } from './dpoit.js';
+import type { PassRegistry } from './pass-set.js';
+import { PostprocessingPass, type PostprocessingProps } from './postprocessing.js';
+import { EffectChain } from '../effects/chain.js';
+import type { ComposeProducer } from '../effects/compose.js';
+import type { ScreenEffect } from '../effects/effect.js';
+import type { EffectList } from '../effects/effect-list.js';
+import type { EffectPhase } from '../effects/effect.js';
+import type { EffectPriority } from '../effects/effect-order.js';
+import type { ComposeIO } from '../effects/compose.js';
 import { MarkingPass, type MarkingProps, type MarkingShading, SingleSample } from './marking.js';
 import { type CopyRenderable, createCopyRenderable } from '@molstar/graphics/gl/compute/util';
 import { isDebugMode, isTimingMode } from '@molstar/core/util/debug';
 import type { AssetManager } from '@molstar/core/util/assets';
-import { DofPass } from './dof.js';
-import { BloomPass } from './bloom.js';
-import { SsaoPass } from './ssao.js';
-import { VolumePass } from './volume.js';
+import type { VolumePass } from './volume.js';
 import { OverlayPass } from './overlay.js';
-import { type ClipGhostOption, ClipGhostPass } from './clip-ghost.js';
+import type { ClipGhostOption, ClipGhostPass } from './clip-ghost.js';
 import type { RenderContext } from '../util.js';
 import { createPrepareBuilder, type PassBuilder } from './pass-builder.js';
 import type { PassTargets } from './pass-targets.js';
+import { colorEncoding, FrameProductTable, type FrameProducts } from './products.js';
+import { getHdrColorType, isHdrRequired } from './hdr.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 
 type Props = {
@@ -51,6 +59,56 @@ export type TransparencyMode = 'wboit' | 'dpoit' | 'blended';
 /** The depth a target draws with in the draw pass (`DrawPass.pass`) */
 type TargetDepth = 'own' | 'none' | 'opaque-texture' | 'color-renderbuffer';
 
+/**
+ * What a frame of a view draws, decided before its parts (`DrawPass.planFrame`): what follows the scene (the output
+ * chain, the helpers' overlay, marking, the output) decides where the scene draws
+ */
+export interface FrameSpec {
+  /** the background left transparent (`Canvas3DProps.transparentBackground`, or composited by bloom) */
+  transparentBackground: boolean;
+  /** marking left to the caller (a multi-sampled frame's), or drawn as if objects were marked (preparing it) */
+  skipMarking: boolean;
+  asIfMarked: boolean;
+  /** the scene has volumes (drawn by the volume pass, or in the transparency mode) */
+  volumes: boolean;
+  /** the helpers' overlay layer is on (its occlusion reads the opaque depth texture) */
+  overlayLayer: boolean;
+  /** the helpers' overlay draws (`OverlayPass.isEnabled`) */
+  overlay: boolean;
+  /** the clip ghost draws */
+  clipGhost: boolean;
+  /** the post-processing pass composes the scene (SSAO, outlines, shadows, bloom, the background) */
+  postprocessing: boolean;
+  /** an effect of the output chain draws in the view's phase */
+  chain: boolean;
+  /**
+   * an effect under the helpers draws (the image stages, DOF; one `belowHelpers`, pixelation): the chain draws the
+   * overlay after it (`EffectChain.drawsHelpers`)
+   */
+  imageStage: boolean;
+  /** marking is presented over the image */
+  marking: boolean;
+  /** the finished image is readable (not only in the drawing buffer): a target output, or marking over it */
+  offscreen: boolean;
+  /** the transparency mode drawn: WBOIT, DPOIT, else blended */
+  wboit: boolean;
+  dpoit: boolean;
+  /** the scene blended straight into the drawing buffer: nothing that follows reads it */
+  direct: boolean;
+  /** the type of the scene's colour targets, switched to by `planScene` (`PassBuilder.setType`) */
+  colorType: RenderTargetType;
+}
+
+/**
+ * A host's frame of a view (`Canvas3D.renderView`'s `plan`): the draw pass's parts in its order, per eye, with its own
+ * draws between them (`DrawPass.planFrame`)
+ */
+export type ViewPlan = (b: PassBuilder, view: RenderContext<ICamera>, props: Props, draw: DrawPass) => void;
+
+/** a view without an effect list (`RenderContext.effects`) draws none */
+const NoEffects: readonly ScreenEffect[] = [];
+const NoProducers: readonly ComposeProducer[] = [];
+
 export class DrawPass {
   /** the pyramid builder of the eye being planned (`RenderContext.occlusion`) where it can read the opaque depth */
   private occlusion: RenderContext['occlusion'];
@@ -67,9 +125,25 @@ export class DrawPass {
   private readonly markingOpaqueDepthJitter = Vec2();
   private readonly graphics: GraphicsContext;
   private readonly drawTarget: RenderTarget;
+  /** what the last frame drawn drew (`plan`); of stereo's eyes both, side by side in the same textures */
+  private readonly _products = new FrameProductTable();
+  /**
+   * the products of the plan being made, drawing or preparing (what the chain's effects read); `products` gets them
+   * when a frame was drawn
+   */
+  private readonly planned = new FrameProductTable();
+  get products(): FrameProducts {
+    return this._products;
+  }
+  /** the products of the last plan, drawing or preparing: what a caller's chain over its image reads (`planChain`) */
+  get plannedProducts(): FrameProducts {
+    return this.planned;
+  }
 
   readonly colorTarget: RenderTarget;
   readonly transparentColorTarget: RenderTarget;
+  /** the colour targets' type while HDR is required (`getHdrColorType`): `uint8` where the context has no half-float */
+  private readonly hdrColorType: RenderTargetType;
   readonly depthTextureTransparent: Texture;
   readonly depthTextureOpaque: Texture;
 
@@ -81,17 +155,151 @@ export class DrawPass {
   private copyFbo: CopyRenderable;
   private readonly renderBuilder: PassBuilder;
 
-  readonly wboit: WboitPass;
-  readonly dpoit: DpoitPass;
+  // the optional passes of the context's set (`passes`), made on first use (their programs linked only where they
+  // draw), at the current size; read where the set has them (an absent one falls back: `resolveTransparency`,
+  // `renderVolumes`, `isClipGhostEnabled`)
+  private _wboit: WboitPass | undefined;
+  private _dpoit: DpoitPass | undefined;
+  private _volume: VolumePass | undefined;
+  private _clipGhost: ClipGhostPass | undefined;
+  /** the pass of `kind` of the set, an error where absent: read only where the set has it */
+  private passOf<K extends 'wboit' | 'dpoit' | 'volume' | 'clipGhost'>(kind: K) {
+    const pass = this.passes.get(kind);
+    if (!pass) throw new Error(`no ${kind} pass in the context's passes`);
+    return pass as NonNullable<typeof pass>;
+  }
+  get wboit() {
+    const Wboit = this.passOf('wboit');
+    return (this._wboit ??= new Wboit(
+      this.targets,
+      this.colorTarget.getWidth(),
+      this.colorTarget.getHeight(),
+      this.depthTargetTransparent.depthRenderbuffer!,
+    ));
+  }
+  get dpoit() {
+    const Dpoit = this.passOf('dpoit');
+    return (this._dpoit ??= new Dpoit(
+      this.targets,
+      this.colorTarget.getWidth(),
+      this.colorTarget.getHeight(),
+      this.depthTargetTransparent.depthRenderbuffer!,
+    ));
+  }
+  get volume() {
+    const Volume = this.passOf('volume');
+    return (this._volume ??= new Volume(this.targets));
+  }
+  get clipGhost() {
+    const ClipGhost = this.passOf('clipGhost');
+    return (this._clipGhost ??= new ClipGhost(
+      this.graphics,
+      this.targets,
+      this.colorTarget.getWidth(),
+      this.colorTarget.getHeight(),
+      this.depthTextureOpaque,
+    ));
+  }
   readonly marking: MarkingPass;
   readonly postprocessing: PostprocessingPass;
-  private readonly ssaoShading: MarkingShading;
-  private readonly ssaoShadingTransparent: MarkingShading;
-  readonly antialiasing: AntialiasingPass;
-  readonly dof: DofPass;
-  readonly volume: VolumePass;
+  /** marking's shading with SSAO (`getMarkingShading`), made again where its textures changed (another producer's) */
+  private ssaoShading: Extract<MarkingShading, { name: 'ssao' }> | undefined;
+  /** the output chain's effects (`EffectChain`): DOF, antialiasing, sharpening */
+  readonly chain: EffectChain;
   readonly overlay: OverlayPass;
-  readonly clipGhost: ClipGhostPass;
+  /** the target the last eye's finished image is in (`_renderOutput`), none where it was drawn into the drawing buffer */
+  private imageTarget: RenderTarget | undefined;
+  /** the eye the chain draws the helpers' overlay for (`drawOverlay`), while it plans */
+  private overlayContext: RenderContext<ICamera> | undefined;
+  /** the products the chain planned with reads (`planChain`), for the host's layer after its image stage */
+  private overlayProducts: FrameProducts | undefined;
+  /**
+   * the helpers' overlay over the image stage's result (`EffectChain.plan`'s `afterImage`), then the host's
+   * (`afterScene`, `Canvas3DLayers`); made once
+   */
+  private readonly drawOverlay = (b: PassBuilder, target: RenderTarget) => {
+    const ctx = this.overlayContext!;
+    // after the image stages: after the output step, in sRGB values whatever the colour space
+    ctx.renderer.withDisplayColors(() => this.overlay.render(b, ctx, target, this.depthTextureOpaque));
+    this.drawLayer(b, ctx, 'afterScene', target, 'read-only', this.overlayProducts, this.overlayIllumination);
+  };
+  /** whether the chain planned is illumination's (`planChain`): the layer drawn after its image stage told so */
+  private overlayIllumination = false;
+  /** the eye being planned (`planEye`), for the host's layer inside the scene (`drawOpaqueLayer`) */
+  private layerContext: RenderContext<ICamera> | undefined;
+  /** the frame's spec (`planFrame`): one object, filled per frame */
+  private readonly spec: FrameSpec = {
+    colorType: 'uint8',
+    transparentBackground: false,
+    skipMarking: false,
+    asIfMarked: false,
+    volumes: false,
+    overlayLayer: false,
+    overlay: false,
+    clipGhost: false,
+    postprocessing: false,
+    chain: false,
+    imageStage: false,
+    marking: false,
+    offscreen: false,
+    wboit: false,
+    dpoit: false,
+    direct: false,
+  };
+  /** whether the eye planned draws straight into the drawing buffer: its depth is the scene's */
+  private direct = false;
+  private _screenEffects: readonly ScreenEffect[] = NoEffects;
+  /** the output chain's effects of the view planned (`useEffects`), in their order */
+  get screenEffects() {
+    return this._screenEffects;
+  }
+
+  /**
+   * The host's draw at `point` (`Canvas3DLayers`) into `target`: with the opaque depth attached (`depth` other than
+   * `'none'`; the drawing buffer with its own, the scene's only where the eye drew straight into it), or without;
+   * per eye in stereo
+   */
+  drawLayer(
+    b: PassBuilder,
+    ctx: Pick<RenderContext<ICamera | StereoCamera>, 'helper' | 'camera'>,
+    point: LayerPoint,
+    target: RenderTarget | 'drawing-buffer',
+    depth: HostDrawDepth,
+    products?: FrameProducts,
+    illumination = false,
+    /** the target in linear light (`LayerDraw.linear`) */
+    linear = false,
+  ) {
+    const { layers } = ctx.helper;
+    if (!b.drawing || !layers.has(point)) return;
+    const drawingBuffer = target === 'drawing-buffer' || target === this.drawTarget;
+    if (drawingBuffer && !this.direct) depth = 'none';
+    const pass = drawingBuffer
+      ? 'drawing-buffer'
+      : this.pass(target as RenderTarget, depth === 'none' ? 'none' : this.opaqueDepth);
+    const { camera } = ctx;
+    if (camera instanceof StereoCamera) {
+      layers.draw(b, this.graphics, point, pass, camera.left, depth, illumination, products, linear);
+      layers.draw(b, this.graphics, point, pass, camera.right, depth, illumination, products, linear);
+    } else {
+      layers.draw(b, this.graphics, point, pass, camera, depth, illumination, products, linear);
+    }
+  }
+
+  /**
+   * The host's draw inside the scene (`afterOpaque`) into `target` with the opaque depth written; not where that depth
+   * is packed into colour (the drawing buffer aside). Returns whether it drew: the open pass ended
+   */
+  private drawOpaqueLayer(b: PassBuilder, target: RenderPassTarget) {
+    const ctx = this.layerContext;
+    if (!ctx || !b.drawing || !ctx.helper.layers.has('afterOpaque')) return false;
+    if (this.packedDepth && target !== this.drawTarget) return false;
+    const linear = ctx.renderer.props.colorSpace === 'linear';
+    ctx.helper.layers.draw(b, this.graphics, 'afterOpaque', target, ctx.camera, 'read-write', false, undefined, linear);
+    return true;
+  }
+  /** what the compose producers read (`ComposeIO`), set per plan: one object, no allocation per frame */
+  private readonly composeIO: { -readonly [K in keyof ComposeIO]: ComposeIO[K] };
   /** whether this frame draws an overlay */
   private overlayEnabled = false;
   /** whether this frame draws the ghost of what clip objects remove (`ClipGhostPass`) */
@@ -102,11 +310,47 @@ export class DrawPass {
   private transparencyMode: TransparencyMode = 'blended';
   /** `transparency` as this context draws it: blended where the mode is not supported */
   resolveTransparency(transparency: TransparencyMode): TransparencyMode {
-    if (transparency === 'wboit' && !this.wboit.supported) return 'blended';
-    if (transparency === 'dpoit' && !this.dpoit.supported) return 'blended';
+    // the passes' support without making them
+    // absent from the set: as unsupported
+    const Wboit = this.passes.get('wboit');
+    const Dpoit = this.passes.get('dpoit');
+    if (transparency === 'wboit' && !Wboit?.isSupported(this.graphics)) return 'blended';
+    if (transparency === 'dpoit' && !Dpoit?.isSupported(this.graphics)) return 'blended';
     return transparency;
   }
+  /** the mode last set (`setTransparency`), resolved again where the set changed (`syncPasses`) */
+  private requestedTransparency: TransparencyMode = 'blended';
+  /** The mode last set (`setTransparency`), before it is resolved (`transparency`) */
+  get requestedMode() {
+    return this.requestedTransparency;
+  }
+  private passesVersion = -1;
+  /** The transparency mode resolved again where the set of passes changed since (a mode's pass added or removed) */
+  syncPasses() {
+    if (this.passesVersion === this.passes.version) return;
+    this.passesVersion = this.passes.version;
+    // an instance of a class the set no longer has (removed, or replaced by another): made again on its next use
+    const { passes } = this;
+    const stale = (pass: object | undefined, kind: 'wboit' | 'dpoit' | 'volume' | 'clipGhost') => {
+      const Pass = passes.get(kind);
+      return !!pass && !(Pass && pass instanceof Pass);
+    };
+    if (stale(this._wboit, 'wboit')) this._wboit = undefined;
+    if (stale(this._dpoit, 'dpoit')) this._dpoit = undefined;
+    if (stale(this._volume, 'volume')) this._volume = undefined;
+    if (stale(this._clipGhost, 'clipGhost')) {
+      this._clipGhost!.dispose();
+      this._clipGhost = undefined;
+    }
+    this.setTransparency(this.requestedTransparency);
+  }
+  /** Whether frames with `option` draw the clip ghost of `scene`: never where the set has no clip ghost pass */
+  isClipGhostEnabled(option: ClipGhostOption, scene: Scene) {
+    return this.passes.get('clipGhost')?.isEnabled(option, scene) ?? false;
+  }
   setTransparency(transparency: TransparencyMode) {
+    this.requestedTransparency = transparency;
+    this.passesVersion = this.passes.version;
     this.transparencyMode = this.resolveTransparency(transparency);
     if (isDebugMode && this.transparencyMode !== transparency) {
       console.log(`Missing "${transparency}" support, falling back to "blended".`);
@@ -178,10 +422,13 @@ export class DrawPass {
     width: number,
     height: number,
     transparency: 'wboit' | 'dpoit' | 'blended',
+    /** the optional passes drawn with (the context's, `Canvas3DContext.Attribs.passes`) */
+    readonly passes: PassRegistry,
   ) {
     const graphics = (this.graphics = targets.graphics);
     const { capabilities } = graphics;
     this.drawTarget = graphics.createDrawTarget();
+    this.hdrColorType = getHdrColorType(graphics);
     this.colorTarget = targets.createRenderTarget(width, height, 'depth-stencil', 'uint8', 'linear');
     this.transparentColorTarget = targets.createRenderTarget(width, height, 'none', 'uint8', 'linear');
 
@@ -203,27 +450,25 @@ export class DrawPass {
     // the transparency and marking passes draw with the depth-stencil buffer of the transparent depth target, used
     // before them in a frame: for the caps' stencil and the depth impostors write, not read across the passes
     const transparencyDepthStencil = this.depthTargetTransparent.depthRenderbuffer!;
-    this.wboit = new WboitPass(targets, width, height, transparencyDepthStencil);
-    this.dpoit = new DpoitPass(targets, width, height, transparencyDepthStencil);
     this.marking = new MarkingPass(targets, width, height, transparencyDepthStencil);
     this.postprocessing = new PostprocessingPass(graphics, assetManager, this);
-    this.ssaoShading = {
-      name: 'ssao',
-      ssao: this.postprocessing.ssao.ssaoDepthTexture,
-      ssaoTransparent: null,
-      depth: this.depthTextureOpaque,
-      packedDepth: this.packedDepth,
-    };
-    this.ssaoShadingTransparent = {
-      ...this.ssaoShading,
-      ssaoTransparent: this.postprocessing.ssao.ssaoDepthTransparentTexture,
-    };
-    this.antialiasing = new AntialiasingPass(targets, width, height);
-    this.dof = new DofPass(targets, width, height);
-    this.volume = new VolumePass(targets);
+    this.chain = new EffectChain(targets, [], width, height);
     this.overlay = new OverlayPass(targets, width, height, this.depthTextureTransparent);
-    this.clipGhost = new ClipGhostPass(graphics, targets, width, height, this.depthTextureOpaque);
 
+    this.composeIO = {
+      renderer: undefined as unknown as Renderer,
+      camera: undefined as unknown as ICamera,
+      scene: undefined as unknown as Scene,
+      path: 'draw',
+      phase: 'compose',
+      ignoreOutline: false,
+      reuseOcclusion: false,
+      color: this.colorTarget.texture,
+      transparentColor: this.transparentColorTarget.texture,
+      opaqueFogged: true,
+      blendTransparency: false,
+      clearTransparentDepth: false,
+    };
     this.copyFbo = createCopyRenderable(graphics, this.colorTarget.texture);
     this.renderBuilder = targets.createRenderBuilder();
 
@@ -237,15 +482,14 @@ export class DrawPass {
       this.transparentColorTarget.getByteCount() +
       this.depthTargetTransparent.getByteCount() +
       (this.depthTargetOpaque ? this.depthTargetOpaque.getByteCount() : this.depthTextureOpaque.getByteCount()) +
-      this.wboit.getByteCount() +
-      this.dpoit.getByteCount() +
+      (this._wboit?.getByteCount() ?? 0) +
+      (this._dpoit?.getByteCount() ?? 0) +
       this.marking.getByteCount() +
       this.postprocessing.getByteCount() +
-      this.antialiasing.getByteCount() +
-      this.dof.getByteCount() +
-      this.volume.getByteCount() +
+      this.chain.getByteCount() +
+      (this._volume?.getByteCount() ?? 0) +
       this.overlay.getByteCount() +
-      this.clipGhost.getByteCount()
+      (this._clipGhost?.getByteCount() ?? 0)
     );
   }
 
@@ -267,31 +511,32 @@ export class DrawPass {
       ValueCell.update(this.copyFbo.values.uTexSize, Vec2.set(this.copyFbo.values.uTexSize.ref.value, width, height));
     }
 
-    if (this.wboit.supported) {
-      this.wboit.setSize(width, height);
-    }
-
-    if (this.dpoit.supported) {
-      this.dpoit.setSize(width, height);
-    }
+    if (this._wboit?.supported) this._wboit.setSize(width, height);
+    if (this._dpoit?.supported) this._dpoit.setSize(width, height);
 
     this.marking.setSize(width, height);
     this.postprocessing.setSize(width, height);
-    this.antialiasing.setSize(width, height);
-    this.dof.setSize(width, height);
+    this.chain.setSize(width, height);
     this.overlay.setSize(width, height);
-    this.clipGhost.setSize(width, height);
+    this._clipGhost?.setSize(width, height);
   }
 
-  renderEmissiveBloom(b: PassBuilder, renderer: Renderer, camera: ICamera, scene: Scene, transparency: boolean): void {
-    const bloom = this.postprocessing.bloom;
-    b.begin(bloom.emissiveTarget, { label: 'emissive' });
+  /** The emissive objects into `target` (bloom's emissive mode), occluded by the opaque depth */
+  renderEmissive(
+    b: PassBuilder,
+    renderer: Renderer,
+    camera: ICamera,
+    scene: Scene,
+    target: RenderTarget,
+    transparency: boolean,
+  ): void {
+    b.begin(target, { label: 'emissive' });
     // (0,0,0,0) clear so the MAX blend in renderEmissiveTransparent isn't polluted by a white clear
     if (b.drawing) renderer.clear(false, true, true);
     // occlude emitters against real opaque depth so glow can't bleed through opaque foreground; packed depth builds its own
     const occludeWithOpaqueDepth = !this.packedDepth;
     if (occludeWithOpaqueDepth) {
-      b.begin(this.pass(bloom.emissiveTarget, 'opaque-texture'), { label: 'emissive' });
+      b.begin(this.pass(target, 'opaque-texture'), { label: 'emissive' });
     }
     b.renderer({ name: 'emissiveOpaque', occludeWithOpaqueDepth }, scene.primitives, () =>
       renderer.renderEmissiveOpaque(scene.primitives, camera, this.depthTextureTransparent, occludeWithOpaqueDepth),
@@ -303,36 +548,23 @@ export class DrawPass {
     }
   }
 
-  private _renderBloom(
+  /**
+   * The transparent emitters alone into `target` (cleared to zero), behind the opaque scene's depth (attached): their
+   * light dimmed behind a transparent surface in front of them, as in `renderEmissive`
+   */
+  renderEmissiveTransparentOnly(
     b: PassBuilder,
     renderer: Renderer,
     camera: ICamera,
     scene: Scene,
-    postprocessingProps: PostprocessingProps,
-  ): boolean {
-    if (!BloomPass.isActive(scene, postprocessingProps) || postprocessingProps.bloom.name !== 'on') return false;
-    const bloom = this.postprocessing.bloom;
-    const params = postprocessingProps.bloom.params;
-    const emissiveBloom = params.mode === 'emissive';
-
-    if (emissiveBloom) {
-      this.renderEmissiveBloom(b, renderer, camera, scene, params.transparency);
-    }
-
-    bloom.update(
-      this.colorTarget.texture,
-      this.transparentColorTarget.texture,
-      bloom.emissiveTarget.texture,
-      this.depthTextureOpaque,
-      this.depthTextureTransparent,
-      params,
-      camera,
-      true,
-      // opaque only: the transparent targets are neither drawn nor read
-      scene.opacityAverage < 1,
+    target: RenderTarget,
+  ): void {
+    b.begin(target, { label: 'emissive transparent' });
+    if (b.drawing) renderer.clear(false, true, true);
+    b.begin(this.pass(target, this.opaqueDepth), { label: 'emissive transparent' });
+    b.renderer({ name: 'emissiveTransparent' }, scene.primitives, () =>
+      renderer.renderEmissiveTransparent(scene.primitives, camera, this.depthTextureTransparent),
     );
-    bloom.render(b, camera.viewport);
-    return true;
   }
 
   private renderPostprocessing(
@@ -343,18 +575,17 @@ export class DrawPass {
     transparentBackground: boolean,
     postprocessingProps: PostprocessingProps,
   ) {
-    this.postprocessing.render(
-      b,
-      camera,
-      scene,
-      false,
-      transparentBackground,
-      renderer.props.backgroundColor,
-      postprocessingProps,
-      renderer.light,
-      renderer.ambientColor,
-      this._renderBloom(b, renderer, camera, scene, postprocessingProps),
-    );
+    const { postprocessing } = this;
+    const io = this.composeIO;
+    io.renderer = renderer;
+    io.camera = camera;
+    io.scene = scene;
+    // opaque only: the transparent targets are neither drawn nor read
+    io.blendTransparency = scene.opacityAverage < 1;
+    io.reuseOcclusion = postprocessing.reusesOcclusion;
+    postprocessing.producers.plan(b, io, postprocessingProps);
+    const { backgroundColor, colorSpace } = renderer.props;
+    postprocessing.render(b, camera, scene, transparentBackground, backgroundColor, colorSpace, postprocessingProps);
   }
 
   /**
@@ -369,7 +600,8 @@ export class DrawPass {
     target: RenderTarget,
     depth: TargetDepth,
   ) {
-    if (VolumePass.isEnabled(this.volumeScale, this.packedDepth)) {
+    // without the volume pass, at the full size
+    if (this.passes.get('volume')?.isEnabled(this.volumeScale, this.packedDepth)) {
       this.volume.render(
         b,
         renderer,
@@ -404,7 +636,7 @@ export class DrawPass {
   private isTransparentDepthRequired(scene: Scene, props: PostprocessingProps) {
     return (
       ((this.overlayEnabled || this.clipGhostEnabled) && scene.opacityAverage < 1) ||
-      PostprocessingPass.isTransparentDepthRequired(scene, props)
+      PostprocessingPass.isTransparentDepthRequired(scene, props, this._screenEffects)
     );
   }
 
@@ -427,6 +659,8 @@ export class DrawPass {
       b.renderer({ name: 'opaque' }, scene.primitives, () => renderer.renderOpaque(scene.primitives, camera));
       this.planOpaqueSecond(b, renderer, camera, scene, this.colorTarget, 'opaque-texture');
     }
+    // the host's opaque content: the transparent passes begin their own
+    this.drawOpaqueLayer(b, this.pass(this.colorTarget, 'opaque-texture'));
 
     if (this.isTransparentDepthRequired(scene, postprocessingProps)) {
       b.begin(this.depthTargetTransparent, { label: 'transparent depth' });
@@ -508,6 +742,8 @@ export class DrawPass {
       b.renderer({ name: 'opaque' }, scene.primitives, () => renderer.renderOpaque(scene.primitives, camera));
       this.planOpaqueSecond(b, renderer, camera, scene, this.colorTarget, 'opaque-texture');
     }
+    // the host's opaque content: the transparent passes begin their own
+    this.drawOpaqueLayer(b, this.pass(this.colorTarget, 'opaque-texture'));
 
     if (this.isTransparentDepthRequired(scene, postprocessingProps)) {
       b.begin(this.depthTargetTransparent, { label: 'transparent depth' });
@@ -585,11 +821,12 @@ export class DrawPass {
     renderer: Renderer,
     camera: ICamera,
     scene: Scene,
-    toDrawingBuffer: boolean,
+    /** drawn straight into the drawing buffer (none of what reads the scene's targets is on) */
+    direct: boolean,
     transparentBackground: boolean,
     postprocessingProps: PostprocessingProps,
   ) {
-    if (toDrawingBuffer) {
+    if (direct) {
       b.begin(this.drawTarget, { label: 'opaque' });
     } else {
       b.begin(this.pass(this.colorTarget, this.opaqueDepth), { label: 'opaque' });
@@ -598,10 +835,12 @@ export class DrawPass {
     if (b.drawing) renderer.clear(true);
     if (scene.hasOpaque) {
       b.renderer({ name: 'opaque' }, scene.primitives, () => renderer.renderOpaque(scene.primitives, camera));
-      if (!toDrawingBuffer) this.planOpaqueSecond(b, renderer, camera, scene, this.colorTarget, this.opaqueDepth);
+      if (!direct) this.planOpaqueSecond(b, renderer, camera, scene, this.colorTarget, this.opaqueDepth);
     }
+    // the host's opaque content (its pass ended: the transparent pass begins again)
+    const hostDrew = this.drawOpaqueLayer(b, direct ? this.drawTarget : this.pass(this.colorTarget, this.opaqueDepth));
 
-    if (!toDrawingBuffer) {
+    if (!direct) {
       // do a depth pass if not rendering to drawing buffer and
       // depthTexture is unsupported (i.e. depthTarget is set)
       if (this.depthTargetOpaque) {
@@ -638,8 +877,8 @@ export class DrawPass {
         } else if (hasVolumes) {
           this.renderVolumes(b, renderer, camera, scene, this.colorTarget, 'none');
           b.begin(this.pass(this.colorTarget, this.opaqueDepth), { label: 'transparent' });
-        } else if (transparentDepth) {
-          // back from the transparent depth (an overlay's occlusion needs it without post-processing)
+        } else if (transparentDepth || hostDrew) {
+          // back from the transparent depth (an overlay's occlusion needs it without post-processing) or the host's
           b.begin(this.pass(this.colorTarget, this.opaqueDepth), { label: 'transparent' });
         }
 
@@ -664,6 +903,7 @@ export class DrawPass {
         this.renderVolumes(b, renderer, camera, scene, target, 'none');
       }
     } else if (scene.opacityAverage < 1) {
+      if (hostDrew) b.begin(this.drawTarget, { label: 'transparent' });
       b.renderer({ name: 'blendedTransparent' }, scene.primitives, () =>
         renderer.renderBlendedTransparent(scene.primitives, camera),
       );
@@ -693,48 +933,78 @@ export class DrawPass {
     );
   }
 
-  private planEye(
-    b: PassBuilder,
+  /**
+   * What a frame of the eye `ctx` draws, decided before its parts (`planScene`, `planHelpers`, `planOutput`,
+   * `presentMarking`): what follows the scene decides where it draws (straight into the drawing buffer where nothing
+   * reads it after). The pass's own spec, filled per call: valid until the next
+   */
+  planFrame(
     ctx: RenderContext<ICamera>,
-    toDrawingBuffer: boolean,
-    transparentBackground: boolean,
     props: Props,
-    skipMarking: boolean,
-    asIfMarked: boolean,
-  ) {
+    options: { skipMarking?: boolean; asIfMarked?: boolean } = {},
+  ): FrameSpec {
+    const { scene, output, helper } = ctx;
+    const spec = this.spec;
+    const skipMarking = !!options.skipMarking;
+    const asIfMarked = !!options.asIfMarked;
+    spec.transparentBackground = this.isTransparentBackground(scene, props);
+    spec.skipMarking = skipMarking;
+    spec.asIfMarked = asIfMarked;
+    spec.volumes = scene.volumes.renderables.length > 0;
+    // the overlay tests against the opaque depth texture, which drawing straight to the drawing buffer doesn't write
+    spec.overlayLayer = helper.overlay.isEnabled;
+    // the ghost's composite reads the opaque depth texture too
+    spec.clipGhost = this.isClipGhostEnabled(props.clipGhost, scene);
+    spec.postprocessing = PostprocessingPass.isEnabled(scene, props.postprocessing);
+    // the range (`colorTypeFor`), before the chain is asked: its output step draws where the light above 1 is kept
+    const { colorSpace } = ctx.renderer.props;
+    spec.colorType = this.colorTypeFor(props.postprocessing, scene, colorSpace);
+    // the targets switched by the scene's plan (`planScene`), the chain told now: it decides what follows
+    this.setChainType(spec.colorType, colorSpace);
+    spec.overlay = OverlayPass.isEnabled(helper);
+    spec.chain = this.chain.isEnabled(props.postprocessing, scene, undefined, ctx.phase, spec.overlay);
+    // the effects under the helpers (the image stages, DOF; pixelation) draw before the overlay, drawn after them
+    spec.imageStage = this.chain.drawsHelpers(props.postprocessing, scene, ctx.phase, spec.overlay);
+    spec.marking = !skipMarking && (asIfMarked || MarkingPass.hasMarking(scene, props));
+    // marking is composed onto the finished image, which therefore has to be readable; only the drawing buffer is drawn
+    // into directly (`RenderContext.output`). The host's layer after the chain tests against the opaque depth, which a
+    // chain ending in the drawing buffer leaves without: offscreen too, so that it is depth-tested marked or not
+    spec.offscreen = output !== 'drawing-buffer' || spec.marking || helper.layers.has('afterChain');
+    spec.wboit = this.transparencyMode === 'wboit' && this.wboit.supported;
+    spec.dpoit = !spec.wboit && this.transparencyMode === 'dpoit' && this.dpoit.supported;
+    spec.direct =
+      !spec.volumes &&
+      !spec.overlayLayer &&
+      !spec.clipGhost &&
+      !spec.postprocessing &&
+      !spec.chain &&
+      !spec.imageStage &&
+      !spec.offscreen;
+    return spec;
+  }
+
+  /**
+   * The scene of the eye `ctx` as `spec` decided (`planFrame`): its passes in the transparency mode, composed by the
+   * post-processing pass where on, the clip ghost; the frame's products set (`products`), all but the image's colour.
+   * Returns the target holding the image so far (the drawing buffer's where drawn there directly)
+   */
+  planScene(b: PassBuilder, ctx: RenderContext<ICamera>, spec: FrameSpec, props: Props): RenderTarget {
     const { renderer, camera, scene, frame } = ctx;
-    if (camera.disabled) return;
+    const { transparentBackground } = spec;
+    // the colour type `planFrame` decided: switched where drawing, recorded where preparing (the live targets kept)
+    this.setColorType(b, spec.colorType, renderer.props.colorSpace);
     this.volumeScale = props.volumeResolutionScale;
     this.skippedDraws = this.graphics.stats.skippedDraws;
-
-    const volumeRendering = scene.volumes.renderables.length > 0;
-    // the overlay tests against the opaque depth texture, which drawing straight to the drawing buffer doesn't write
-    const overlayEnabled = ctx.helper.overlay.isEnabled;
-    this.overlayEnabled = overlayEnabled;
-    // the ghost's composite reads the opaque depth texture too
-    const clipGhostEnabled = ClipGhostPass.isEnabled(props.clipGhost, scene);
-    this.clipGhostEnabled = clipGhostEnabled;
-    const postprocessingEnabled = PostprocessingPass.isEnabled(scene, props.postprocessing);
-    const antialiasingEnabled = AntialiasingPass.isEnabled(props.postprocessing);
-    const dofEnabled = DofPass.isEnabled(props.postprocessing);
-    const hasMarking = !skipMarking && (asIfMarked || MarkingPass.hasMarking(scene, props));
-    // marking is composed onto the finished image, which therefore has to be readable
-    const offscreen = !toDrawingBuffer || hasMarking;
-    const wboit = this.transparencyMode === 'wboit' && this.wboit.supported;
-    const dpoit = !wboit && this.transparencyMode === 'dpoit' && this.dpoit.supported;
-    const blendedToDrawingBuffer =
-      !volumeRendering &&
-      !overlayEnabled &&
-      !clipGhostEnabled &&
-      !postprocessingEnabled &&
-      !antialiasingEnabled &&
-      !dofEnabled &&
-      !offscreen;
+    this.overlayEnabled = spec.overlayLayer;
+    this.clipGhostEnabled = spec.clipGhost;
+    const { wboit, dpoit, direct } = spec;
     // two phases where the opaque depth is in the texture the pyramid reads
-    const opaqueDepthTexture = wboit || dpoit || (!blendedToDrawingBuffer && !this.packedDepth);
+    const opaqueDepthTexture = wboit || dpoit || (!direct && !this.packedDepth);
     // packed: the depth pass after the opaque pass writes the texture's target
-    this.opaqueDepthDrawn = wboit || dpoit || !blendedToDrawingBuffer;
+    this.opaqueDepthDrawn = wboit || dpoit || !direct;
     this.occlusion = opaqueDepthTexture ? ctx.occlusion : undefined;
+    this.layerContext = ctx;
+    this.direct = direct;
     // also preparing: marking reads it in place of its depth pass (`MarkingPass.getSceneDepth`), what it prepares;
     // not where the helpers draw into it (`_renderHelpers`): marking would take their depth for the scene's. TODO: the
     // pointer is a user option, its depth pass too costly: draw it without writing this texture
@@ -753,44 +1023,35 @@ export class DrawPass {
       renderer.setViewport(x, y, width, height);
       renderer.update(camera, scene, frame);
       // no pass open yet: GPU culling for the frame's passes with this camera (others draw the CPU culling's lists)
-      renderer.prepareCull(scene.primitives, !!this.occlusion, clipGhostEnabled);
+      renderer.prepareCull(scene.primitives, !!this.occlusion, spec.clipGhost);
       // and the gaussian splats' order for this view (compute on WebGPU)
       renderer.prepareGaussianSplats(scene, camera);
       // and the sphere raster of this view, resolved in its opaque pass
       renderer.prepareSphereRaster(scene.primitives, camera);
     }
 
-    if (transparentBackground && !antialiasingEnabled && !dofEnabled && !offscreen && !postprocessingEnabled) {
+    if (transparentBackground && !spec.chain && !spec.offscreen && !spec.postprocessing) {
       b.begin(this.drawTarget, { label: 'background clear' });
       if (b.drawing) renderer.clear(false);
     }
 
-    let oitEnabled = false;
     if (wboit) {
       this._renderWboit(b, renderer, camera, scene, transparentBackground, props.postprocessing);
-      oitEnabled = true;
     } else if (dpoit) {
       this._renderDpoit(b, renderer, camera, scene, props.dpoitIterations, transparentBackground, props.postprocessing);
-      oitEnabled = true;
     } else {
-      this._renderBlended(
-        b,
-        renderer,
-        camera,
-        scene,
-        blendedToDrawingBuffer,
-        transparentBackground,
-        props.postprocessing,
-      );
+      this._renderBlended(b, renderer, camera, scene, direct, transparentBackground, props.postprocessing);
     }
 
-    const target = postprocessingEnabled
+    // the image the chain reads where it draws (`_renderOutput`): the helpers and the host's `'afterScene'` layer into
+    // it, not into the drawing buffer the chain then draws over
+    const target = spec.postprocessing
       ? this.postprocessing.target
-      : offscreen || volumeRendering || overlayEnabled || clipGhostEnabled || oitEnabled || dofEnabled
+      : this.inColorTarget(spec) || spec.offscreen || spec.imageStage || spec.chain
         ? this.colorTarget
         : this.drawTarget;
 
-    if (clipGhostEnabled && props.clipGhost.name === 'on') {
+    if (spec.clipGhost && props.clipGhost.name === 'on') {
       // after the scene's passes (its depths written), before the helpers and the overlay
       const ghost = props.clipGhost.params;
       this.clipGhost.render(b, renderer, camera, scene, ghost);
@@ -803,27 +1064,145 @@ export class DrawPass {
         scene.opacityAverage < 1 ? this.depthTextureTransparent : null,
         props.marking.transparentThreshold,
         ghost,
+        renderer.props.colorSpace,
       );
     }
 
+    // what the chain's effects and the host's layers read
+    this.setProducts(scene, props.postprocessing);
+    return target;
+  }
+
+  /**
+   * The type of the scene's colour targets (the opaque and transparent colour, the compose target), switched in place
+   * (`RenderTarget.setType`: the textures held by the other passes stay theirs, their storage made again by the next
+   * pass)
+   */
+  setColorType(b: PassBuilder, type: RenderTargetType, colorSpace: ColorSpace = 'display') {
+    b.setType(this.colorTarget, type);
+    b.setType(this.transparentColorTarget, type);
+    b.setType(this.postprocessing.target, type);
+    this.setChainType(type, colorSpace);
+  }
+
+  /**
+   * The type of the scene's colour targets for `props` and `scene` in `colorSpace`: half-float while
+   * bloom or the glow light adds light above 1, or tone mapping maps it, so it is kept to the chain's output step; and
+   * while linear (8-bit linear bands in the darks), the output step encoding to sRGB; and in the extended range, the
+   * light above 1 shown as light. 8-bit otherwise
+   */
+  colorTypeFor(postprocessing: PostprocessingProps, scene: Scene, colorSpace: ColorSpace): RenderTargetType {
+    const hdr = isHdrRequired(postprocessing, scene) || colorSpace === 'linear' || this._extended;
+    return hdr ? this.hdrColorType : 'uint8';
+  }
+
+  /** the type of the scene's colour targets as the frame being planned has them (`setChainType`) */
+  private plannedColorType: RenderTargetType = 'uint8';
+
+  /** The chain set for the scene's colour type: its output step then draws (as a clamp where off), so that what follows sees display values */
+  private setChainType(type: RenderTargetType, colorSpace: ColorSpace) {
+    this.plannedColorType = type;
+    this.chain.setHdr(type !== 'uint8');
+    this.chain.setColorSpace(colorSpace);
+  }
+
+  private _extended = false;
+  /**
+   * Whether the image is shown in the extended range (`DisplayRange`: the canvas's drawing buffer, set by
+   * its passes; an image pass's never): the scene's colour targets half-float, the output step keeping the light above
+   * 1 and the chain's targets after it half-float, to the drawing buffer
+   */
+  get extended() {
+    return this._extended;
+  }
+  setExtended(extended: boolean) {
+    this._extended = extended;
+    this.chain.setExtended(extended);
+  }
+
+  private _chainLinear = false;
+  /**
+   * Whether the image the last `planChain` left is in linear light (the linear colour space, before the output step):
+   * for its `color` product's encoding (`colorEncoding`)
+   */
+  get chainLinear() {
+    return this._chainLinear;
+  }
+
+  /** the scene's colour targets' type (`setColorType`) */
+  get colorType(): RenderTargetType {
+    return this.colorTarget.getType();
+  }
+
+  /** without post-processing, whether the scene's image is in the colour target (volumes, OIT, the overlay, the ghost) */
+  private inColorTarget(spec: FrameSpec) {
+    return spec.volumes || spec.overlayLayer || spec.clipGhost || spec.wboit || spec.dpoit;
+  }
+
+  /**
+   * The scene's helpers over `target` (the debug helpers, the pointer) and, where no effect of the image stage draws,
+   * the helpers' overlay with the host's `'afterScene'` layer (else the output's chain draws them after that stage)
+   */
+  planHelpers(b: PassBuilder, ctx: RenderContext<ICamera>, spec: FrameSpec, target: RenderTarget) {
     b.begin(this.pass(target, this.opaqueDepth), { label: 'helpers' });
-    // with DOF, the overlay after it (`_renderOutput`)
-    this._renderHelpers(b, ctx, target, !dofEnabled);
+    this._renderHelpers(b, ctx, target, !spec.imageStage);
+  }
 
-    const output = this._renderOutput(b, ctx, props, {
-      offscreen,
-      postprocessingEnabled,
-      antialiasingEnabled,
-      dofEnabled,
-      colorTargetOutput: volumeRendering || overlayEnabled || clipGhostEnabled || oitEnabled,
+  /**
+   * The output of the scene's image (`planScene`): the chain's effects over it (`planChain`), into the drawing buffer
+   * where that is the output and nothing follows. Returns the target holding the finished image, undefined where it is
+   * in the drawing buffer (no marking, the drawing buffer the output). The image's colour is the frame's `color`
+   * product
+   */
+  planOutput(b: PassBuilder, ctx: RenderContext<ICamera>, spec: FrameSpec, props: Props): RenderTarget | undefined {
+    const image = this._renderOutput(b, ctx, props, {
+      offscreen: spec.offscreen,
+      postprocessingEnabled: spec.postprocessing,
+      chainEnabled: spec.chain,
+      colorTargetOutput: this.inColorTarget(spec),
     });
+    if (this.imageTarget) {
+      const { texture } = this.imageTarget;
+      const encoding = colorEncoding(texture, this._chainLinear);
+      this.planned.set('color', texture, 'color', encoding, this.targets.generationOf(texture));
+    }
+    return image;
+  }
 
-    if (!output) {
+  /**
+   * The host's `'afterChain'` layer over the finished `image` (`planOutput`; the drawing buffer where undefined), depth
+   * read-only, before marking stores it; once on the average where accumulated (not per sample)
+   */
+  planAfterChain(b: PassBuilder, ctx: RenderContext<ICamera>, image: RenderTarget | undefined) {
+    if (ctx.phase !== 'sample') {
+      this.drawLayer(b, ctx, 'afterChain', image ?? 'drawing-buffer', 'read-only', this.planned);
+    }
+    this.layerContext = undefined;
+  }
+
+  /**
+   * Marking over the finished `image` (`planOutput`) into the view's output, as `spec` decided (none: the image copied
+   * where the output is a target; `image` undefined: in the drawing buffer, nothing to present over)
+   */
+  presentMarking(
+    b: PassBuilder,
+    ctx: RenderContext<ICamera>,
+    spec: FrameSpec,
+    props: Props,
+    image: RenderTarget | undefined,
+  ) {
+    const { scene, output, camera } = ctx;
+    if (!image) {
       if (b.drawing) this.marking.invalidate();
-    } else if (!skipMarking) {
+    } else if (spec.skipMarking) {
+      // a target output, marking presented by the caller or not at all: the image copied as marking would; its base
+      // is not this image (the caller's `present` sets one of its own), not redrawn over
+      if (b.drawing) this.marking.invalidate();
+      if (output) this.copyToOutput(b, image, output, camera.viewport);
+    } else {
       this.marking.present(b, ctx, props, {
-        base: output,
-        toDrawingBuffer,
+        base: image,
+        output,
         offsets: SingleSample,
         restart: true,
         samples: 1,
@@ -831,33 +1210,78 @@ export class DrawPass {
         transparentDepth: this.getMarkingTransparentDepth(scene, props.postprocessing),
         opaqueDepth: this.markingOpaqueDepth,
         opaqueDepthJitter: this.markingOpaqueDepthJitter,
-        asIfMarked,
+        asIfMarked: spec.asIfMarked,
       });
     }
+  }
 
+  /** A frame of the eye `ctx`: the default caller of the parts (`planFrame`) */
+  private planEye(
+    b: PassBuilder,
+    ctx: RenderContext<ICamera>,
+    props: Props,
+    skipMarking: boolean,
+    asIfMarked: boolean,
+  ) {
+    const spec = this.planFrame(ctx, props, { skipMarking, asIfMarked });
+    const target = this.planScene(b, ctx, spec, props);
+    this.planHelpers(b, ctx, spec, target);
+    const image = this.planOutput(b, ctx, spec, props);
+    this.planAfterChain(b, ctx, image);
+    this.presentMarking(b, ctx, spec, props, image);
     if (b.drawing) this.graphics.flush();
+  }
+
+  /** The products of the eye's scene, all but the image (`color`, set after the chain) */
+  private setProducts(scene: Scene, postprocessingProps: PostprocessingProps) {
+    const products = this.planned;
+    const { targets } = this;
+    if (this.opaqueDepthDrawn) {
+      const texture = this.depthTextureOpaque;
+      const encoding = this.packedDepth ? 'depth-packed-rgba8' : 'depth-float';
+      products.set('depth', texture, 'depth', encoding, targets.generationOf(texture));
+    }
+    const transparentDepth = this.getMarkingTransparentDepth(scene, postprocessingProps);
+    if (transparentDepth) {
+      const generation = targets.generationOf(transparentDepth);
+      products.set('transparentDepth', transparentDepth, 'depth', 'depth-alpha-packed-rgba8', generation);
+    }
+    const shading = this.getMarkingShading(scene, postprocessingProps);
+    if (shading?.name === 'ssao') {
+      products.set('ssao', shading.ssao, 'data', 'ssao-packed-rgba8', targets.generationOf(shading.ssao));
+      if (shading.ssaoTransparent) {
+        const generation = targets.generationOf(shading.ssaoTransparent);
+        products.set('ssaoTransparent', shading.ssaoTransparent, 'data', 'ssao-packed-rgba8', generation);
+      }
+    }
   }
 
   private _renderHelpers(b: PassBuilder, ctx: RenderContext<ICamera>, target: RenderTarget, withOverlay: boolean) {
     const { renderer, camera, helper, frame } = ctx;
     if (helper.debug.isEnabled || helper.pointer.isEnabled) {
+      // into the scene's image, before the output step: their colours in its space (decoded where linear)
+      const linear = renderer.props.colorSpace === 'linear';
       if (helper.debug.isEnabled) {
         if (b.drawing) helper.debug.syncVisibility();
         for (const scene of helper.debug.scenes) {
+          scene.setGlobals({ ...scene.globals, dLinearColor: linear });
           this.renderBlended(b, renderer, scene, camera);
         }
       }
       if (helper.pointer.isEnabled) {
+        const { scene } = helper.pointer;
+        scene.setGlobals({ ...scene.globals, dLinearColor: linear });
         if (b.drawing) {
           helper.pointer.setCamera(camera);
-          renderer.update(helper.pointer.camera, helper.pointer.scene, frame);
+          renderer.update(helper.pointer.camera, scene, frame);
         }
-        this.renderBlended(b, renderer, helper.pointer.scene, helper.pointer.camera);
+        this.renderBlended(b, renderer, scene, helper.pointer.camera);
       }
     }
 
-    if (withOverlay && (helper.overlay.isEnabled || helper.screen.isEnabled)) {
+    if (withOverlay && OverlayPass.isEnabled(helper)) {
       this.overlay.render(b, ctx, target, this.depthTextureOpaque, target === this.drawTarget);
+      this.drawLayer(b, ctx, 'afterScene', target, 'read-only', this.planned);
     }
   }
 
@@ -873,8 +1297,8 @@ export class DrawPass {
 
   /** Returns the target the finished image ended up in, or undefined when it went to the drawing buffer. */
   /**
-   * DOF, the overlay where DOF is on (never blurred: drawn after it), then antialiasing (last: an edge DOF softened
-   * needs no smoothing, a gizmo's does), or a copy to the drawing buffer
+   * DOF, the overlay where DOF is on (never blurred: drawn after it), then the chain's effects (antialiasing last but
+   * sharpening: an edge DOF softened needs no smoothing, a gizmo's does), or a copy to the drawing buffer
    */
   private _renderOutput(
     b: PassBuilder,
@@ -883,56 +1307,131 @@ export class DrawPass {
     flags: {
       offscreen: boolean;
       postprocessingEnabled: boolean;
-      antialiasingEnabled: boolean;
-      dofEnabled: boolean;
+      chainEnabled: boolean;
       /** without post-processing, the image is in the color target (volumes, OIT, the overlay) */
       colorTargetOutput: boolean;
     },
   ): RenderTarget | undefined {
-    const { camera, scene, helper } = ctx;
-    const { offscreen, postprocessingEnabled, antialiasingEnabled, dofEnabled, colorTargetOutput } = flags;
+    const { offscreen, postprocessingEnabled, chainEnabled, colorTargetOutput } = flags;
     const toBuffer = !offscreen;
 
     // the image so far; none: drawn straight to the drawing buffer (as `_renderBlended` was told)
-    let image: RenderTarget | undefined = postprocessingEnabled
+    const image: RenderTarget | undefined = postprocessingEnabled
       ? this.postprocessing.target
-      : colorTargetOutput || dofEnabled || antialiasingEnabled || offscreen
+      : colorTargetOutput || chainEnabled || offscreen
         ? this.colorTarget
         : undefined;
-
-    const { dof } = props.postprocessing;
-    if (dofEnabled && dof.name === 'on' && image) {
-      const overlayEnabled = helper.overlay.isEnabled || helper.screen.isEnabled;
-      this.dof.update(
-        camera,
-        image.texture,
-        this.depthTargetOpaque?.texture || this.depthTextureOpaque,
-        this.depthTextureTransparent,
-        dof.params,
-        scene.boundingSphereVisible,
-      );
-      const last = toBuffer && !antialiasingEnabled && !overlayEnabled;
-      this.dof.render(b, camera.viewport, last ? undefined : this.dof.target);
-      image = last ? undefined : this.dof.target;
-      if (overlayEnabled) this.overlay.render(b, ctx, this.dof.target, this.depthTextureOpaque);
+    this.imageTarget = image;
+    if (image) {
+      const output = toBuffer ? 'drawing-buffer' : undefined;
+      this.imageTarget = this.planChain(b, ctx, image, this.planned, props.postprocessing, output);
     }
 
-    if (antialiasingEnabled && image) {
-      this.antialiasing.render(b, camera, image.texture, toBuffer, props.postprocessing);
-    } else if (toBuffer && image) {
-      this.copyToDrawingBuffer(b, image, camera.viewport);
-    }
-
-    return offscreen ? this.getColorTarget(scene, props.postprocessing) : undefined;
+    return offscreen ? this.getColorTarget(ctx, props.postprocessing, ctx.phase) : undefined;
   }
 
-  private copyToDrawingBuffer(b: PassBuilder, src: RenderTarget, viewport: Viewport) {
+  /**
+   * The output chain over `image`, the scene's composed image (of this pass or of illumination): the chain's effects,
+   * the helpers' overlay after its image stage (where no image effect draws, the caller's: with the scene's helpers),
+   * the last effect into `output` (the chain's `target` where undefined); without effects, `image` copied into the
+   * drawing buffer where that is the output. The effects of `phase` only (all where undefined). Returns the target
+   * holding the finished image (also where it was copied into the drawing buffer), undefined where the last effect drew
+   * it into the drawing buffer
+   */
+  planChain(
+    b: PassBuilder,
+    ctx: RenderContext<ICamera>,
+    image: RenderTarget,
+    products: FrameProducts,
+    props: PostprocessingProps,
+    output?: 'drawing-buffer' | RenderTarget,
+    phase = ctx.phase,
+    /** the image is illumination's (`LayerDraw.illumination` of the host's layer drawn after the image stage) */
+    illumination = false,
+  ): RenderTarget | undefined {
+    this.setChainFor(b, ctx, image, phase);
+    try {
+      return this.planChainOver(b, ctx, image, products, props, output, phase, illumination);
+    } finally {
+      this.chain.setHdr(this.plannedColorType !== 'uint8');
+    }
+  }
+
+  /**
+   * The chain set for `image`: the output step draws where it keeps light above 1 (this pass's, illumination's): by its
+   * type; not once on an accumulated image (the samples were mapped), but in linear light, where the output step runs
+   * once on the accumulated image. The space set by every caller's frame: illumination plans none of this pass's
+   * (`planFrame`). Reset to the scene's colour type by the caller after
+   */
+  private setChainFor(
+    b: PassBuilder,
+    ctx: RenderContext<ICamera>,
+    image: RenderTarget,
+    phase: EffectPhase | undefined,
+  ) {
+    const { colorSpace } = ctx.renderer.props;
+    this.chain.setColorSpace(colorSpace);
+    this.chain.setHdr((phase !== 'output' || colorSpace === 'linear') && b.typeOf(image) !== 'uint8');
+  }
+
+  /**
+   * Whether the chain over `image` (`planChain`) draws the helpers' overlay (`EffectChain.drawsHelpers`): asked with the
+   * chain set as for that image, which may not be of this pass's colour type (illumination's)
+   */
+  chainDrawsHelpers(
+    b: PassBuilder,
+    ctx: RenderContext<ICamera>,
+    image: RenderTarget,
+    props: PostprocessingProps,
+    phase = ctx.phase,
+  ): boolean {
+    this.setChainFor(b, ctx, image, phase);
+    try {
+      return this.chain.drawsHelpers(props, ctx.scene, phase, OverlayPass.isEnabled(ctx.helper));
+    } finally {
+      this.chain.setHdr(this.plannedColorType !== 'uint8');
+    }
+  }
+
+  private planChainOver(
+    b: PassBuilder,
+    ctx: RenderContext<ICamera>,
+    image: RenderTarget,
+    products: FrameProducts,
+    props: PostprocessingProps,
+    output: 'drawing-buffer' | RenderTarget | undefined,
+    phase: EffectPhase | undefined,
+    illumination: boolean,
+  ): RenderTarget | undefined {
+    const { camera, scene, helper } = ctx;
+    const overlay = OverlayPass.isEnabled(helper);
+    // the image as is: before the output step, in linear light where the colour space is
+    this._chainLinear = ctx.renderer.props.colorSpace === 'linear' && b.typeOf(image) !== 'uint8';
+    if (!this.chain.isEnabled(props, scene, undefined, phase, overlay)) {
+      if (output === 'drawing-buffer') this.copyToOutput(b, image, this.drawTarget, camera.viewport);
+      return image;
+    }
+    this.overlayContext = ctx;
+    this.overlayProducts = products;
+    this.overlayIllumination = illumination;
+    const io = { input: image, output, products, camera, scene, phase, overlay, view: ctx.view };
+    const result = this.chain.plan(b, io, props, undefined, overlay ? this.drawOverlay : undefined);
+    if (result) this._chainLinear = this.chain.resultLinear;
+    this.overlayContext = undefined;
+    this.overlayProducts = undefined;
+    if (result === 'output' || !result) return output === 'drawing-buffer' ? undefined : (output ?? this.chain.target);
+    // the overlay over the chain's last effect, kept from the drawing buffer
+    this.copyToOutput(b, result, this.drawTarget, camera.viewport);
+    return result;
+  }
+
+  private copyToOutput(b: PassBuilder, src: RenderTarget, output: 'drawing-buffer' | RenderTarget, viewport: Viewport) {
     if (this.copyFbo.values.tColor.ref.value !== src.texture) {
       ValueCell.update(this.copyFbo.values.tColor, src.texture);
       this.copyFbo.update();
     }
 
-    b.begin(this.drawTarget, { label: 'copy' });
+    b.begin(output, { label: 'copy' });
     if (b.drawing) {
       const { x, y, width, height } = viewport;
       this.graphics.setViewport(x, y, width, height);
@@ -941,35 +1440,70 @@ export class DrawPass {
     b.quad(this.copyFbo, RenderState.Default);
   }
 
-  render(ctx: RenderContext, props: Props, toDrawingBuffer: boolean, skipMarking = false) {
+  /** Draws a frame; returns its products (`plan`) */
+  render(ctx: RenderContext, props: Props, skipMarking = false): FrameProducts {
     if (isTimingMode) this.graphics.timer.group('DrawPass.render');
-    this.plan(this.renderBuilder, ctx, props, toDrawingBuffer, skipMarking);
+    const products = this.plan(this.renderBuilder, ctx, props, skipMarking);
     if (isTimingMode) this.graphics.timer.groupEnd('DrawPass.render');
+    return products;
   }
 
   /**
    * Makes the pipelines and resources of `render` with these arguments ready without drawing (see `PassBuilder`);
    * resolves when they are
    */
-  prepare(ctx: RenderContext, props: Props, toDrawingBuffer: boolean, skipMarking = false): Promise<void> {
+  prepare(ctx: RenderContext, props: Props, skipMarking = false): Promise<void> {
     const b = createPrepareBuilder(this.graphics, ctx.renderer);
-    this.plan(b, ctx, props, toDrawingBuffer, skipMarking);
+    this.plan(b, ctx, props, skipMarking);
     return b.whenReady();
   }
 
   /**
    * What `render` draws, see `PassBuilder`; `asIfMarked` draws marking as if objects were marked (preparing marking,
-   * which draws only marked objects, before the first hover)
+   * which draws only marked objects, before the first hover). Returns the products of the frame drawn, or where not
+   * drawing (preparing, collecting) those of the last frame drawn
    */
-  plan(
+  /**
+   * Draws the effects of `effects` from now on (a view's, `RenderContext.effects`; none where undefined), in their
+   * order with `priority` (`EffectList.screenFor`): the chain's, the compose program's and marking's. Called by the
+   * planning passes (this, multi-sampling, illumination)
+   */
+  useEffects(effects: EffectList | undefined, priority?: EffectPriority) {
+    const screen = effects?.screenFor(priority) ?? NoEffects;
+    this._screenEffects = screen;
+    this.chain.use(screen);
+    this.postprocessing.producers.use(effects?.producers ?? NoProducers);
+    this.marking.useEffects(screen);
+  }
+
+  plan(b: PassBuilder, ctx: RenderContext, props: Props, skipMarking = false, asIfMarked = false): FrameProducts {
+    return this.planEyes(b, ctx, props, (b, eye) => this.planEye(b, eye, props, skipMarking, asIfMarked));
+  }
+
+  /**
+   * Draws a frame of `ctx` with `plan` in place of the default frame (`plan`): a host's frame composed of the parts
+   * (`planFrame`, `planScene`, `planHelpers`, `planOutput`, `presentMarking`), called per eye; returns the frame's
+   * products (those the parts set)
+   */
+  planWith(ctx: RenderContext, props: Props, plan: ViewPlan): FrameProducts {
+    return this.planEyes(this.renderBuilder, ctx, props, (b, eye) => {
+      plan(b, eye, props, this);
+      this.layerContext = undefined;
+      if (b.drawing) this.graphics.flush();
+    });
+  }
+
+  /** The frame's state set (effects, products, transparency), then `planEye` per eye (stereo's both) */
+  private planEyes(
     b: PassBuilder,
     ctx: RenderContext,
     props: Props,
-    toDrawingBuffer: boolean,
-    skipMarking = false,
-    asIfMarked = false,
-  ) {
+    planEye: (b: PassBuilder, eye: RenderContext<ICamera>) => void,
+  ): FrameProducts {
     const { renderer, camera, scene } = ctx;
+    this.useEffects(ctx.effects, props.postprocessing.priority);
+    this.planned.clear(ctx.frameId ?? 0);
+    this.syncPasses();
 
     this.postprocessing.setTransparentBackground(props.transparentBackground);
     const transparentBackground = this.isTransparentBackground(scene, props);
@@ -983,33 +1517,19 @@ export class DrawPass {
     if (StereoCamera.is(camera)) {
       const timing = isTimingMode && b.drawing;
       if (timing) this.graphics.timer.group('StereoCamera.left');
-      this.planEye(
-        b,
-        { ...ctx, camera: camera.left },
-        toDrawingBuffer,
-        transparentBackground,
-        props,
-        skipMarking,
-        asIfMarked,
-      );
+      if (!camera.left.disabled) planEye(b, { ...ctx, camera: camera.left });
       if (timing) this.graphics.timer.groupEnd('StereoCamera.left');
-      if (!b.drawing) return; // the right eye draws as the left one
+      if (!b.drawing) return this._products; // the right eye draws as the left one
       if (timing) this.graphics.timer.group('StereoCamera.right');
-      this.planEye(
-        b,
-        { ...ctx, camera: camera.right },
-        toDrawingBuffer,
-        transparentBackground,
-        props,
-        skipMarking,
-        asIfMarked,
-      );
+      if (!camera.right.disabled) planEye(b, { ...ctx, camera: camera.right });
       if (timing) this.graphics.timer.groupEnd('StereoCamera.right');
       // only the second eye is left in the target, which is not a valid recompose source
       this.marking.invalidate();
     } else {
-      this.planEye(b, { ...ctx, camera }, toDrawingBuffer, transparentBackground, props, skipMarking, asIfMarked);
+      if (!camera.disabled) planEye(b, { ...ctx, camera });
     }
+    if (b.drawing) this._products.copyFrom(this.planned);
+    return this._products;
   }
 
   private isTransparentBackground(scene: Scene, props: Props) {
@@ -1017,16 +1537,37 @@ export class DrawPass {
     const backgroundEnabled = this.postprocessing.background.isEnabled(pp);
     // premultiplied scene so bloom can composite the solid background last
     const bloomCompositesBackground =
-      !props.transparentBackground && !backgroundEnabled && BloomPass.isActive(scene, pp);
+      !props.transparentBackground &&
+      !backgroundEnabled &&
+      this.postprocessing.producers.isCompositingBackground(pp, this.composeScope(scene));
     return props.transparentBackground || backgroundEnabled || bloomCompositesBackground;
+  }
+
+  /** the compose producers' scope of this pass in `scene` (`composeIO`, no allocation) */
+  private composeScope(scene: Scene) {
+    this.composeIO.scene = scene;
+    return this.composeIO;
   }
 
   /** shading of the last render that marking tint and dim keep, or null if there is none */
   getMarkingShading(scene: Scene, postprocessingProps: PostprocessingProps): MarkingShading | null {
-    if (!SsaoPass.isEnabled(postprocessingProps)) return null;
-    return PostprocessingPass.isTransparentSsaoEnabled(scene, postprocessingProps)
-      ? this.ssaoShadingTransparent
-      : this.ssaoShading;
+    const { producers } = this.postprocessing;
+    // the products of the view's occlusion producer, none where it doesn't draw them
+    if (!producers.isProductDrawn('ssao', postprocessingProps, scene)) return null;
+    const ssao = producers.product('ssao');
+    if (!ssao) return null;
+    const transparent = producers.isProductDrawn('ssaoTransparent', postprocessingProps, scene);
+    const ssaoTransparent = (transparent && producers.product('ssaoTransparent')) || null;
+    const shading = this.ssaoShading;
+    if (shading?.ssao === ssao && shading.ssaoTransparent === ssaoTransparent) return shading;
+    this.ssaoShading = {
+      name: 'ssao',
+      ssao,
+      ssaoTransparent,
+      depth: this.depthTextureOpaque,
+      packedDepth: this.packedDepth,
+    };
+    return this.ssaoShading;
   }
 
   /** the opaque depth of the last render as a depth texture, null where it is not in one (packed, drawn directly) */
@@ -1041,17 +1582,23 @@ export class DrawPass {
 
   /** the front transparent layer's depth and alpha marking reads, where a pass had it drawn in the last render */
   getMarkingTransparentDepth(scene: Scene, postprocessingProps: PostprocessingProps): Texture | null {
-    return PostprocessingPass.isTransparentDepthRequired(scene, postprocessingProps)
+    return PostprocessingPass.isTransparentDepthRequired(scene, postprocessingProps, this._screenEffects)
       ? this.depthTextureTransparent
       : null;
   }
 
-  /** The target an offscreen image ends in: the last of antialiasing, DOF, post-processing (`_renderOutput`) */
-  getColorTarget(scene: Scene, postprocessingProps: PostprocessingProps): RenderTarget {
-    if (AntialiasingPass.isEnabled(postprocessingProps)) {
-      return this.antialiasing.target;
-    } else if (DofPass.isEnabled(postprocessingProps)) {
-      return this.dof.target;
+  /**
+   * The target an offscreen image ends in: the last of the chain (its effects of `phase`, all where undefined: as
+   * `RenderContext.phase`), post-processing (`_renderOutput`)
+   */
+  getColorTarget(
+    ctx: Pick<RenderContext, 'scene' | 'helper'>,
+    postprocessingProps: PostprocessingProps,
+    phase?: EffectPhase,
+  ): RenderTarget {
+    const { scene } = ctx;
+    if (this.chain.isEnabled(postprocessingProps, scene, undefined, phase, OverlayPass.isEnabled(ctx.helper))) {
+      return this.chain.target;
     } else if (PostprocessingPass.isEnabled(scene, postprocessingProps)) {
       return this.postprocessing.target;
     }

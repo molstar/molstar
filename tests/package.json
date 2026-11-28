@@ -25,6 +25,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "mediabunny": "catalog:",
     "rxjs": "catalog:",
     "tslib": "catalog:",
     "@molstar/graphics": "workspace:*",
@@ -34,6 +35,8 @@
     "@molstar/anvil-extension": "workspace:*",
     "@molstar/alpha-orbitals-extension": "workspace:*",
     "@molstar/geo-export-extension": "workspace:*",
+    "@molstar/video-export-extension": "workspace:*",
+    "@molstar/screen-effects-extension": "workspace:*",
     "@molstar/plugin": "workspace:*",
     "@molstar/mvs": "workspace:*",
     "@molstar/mvs-builder": "workspace:*"

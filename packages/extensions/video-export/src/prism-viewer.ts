@@ -39,6 +39,21 @@ declare module '@molstar/prism-viewer/api' {
 export type VideoSize = 'viewport' | 'hd' | 'full-hd' | 'ultra-hd' | 'custom';
 export type VideoFormat = 'mp4' | 'webm';
 export type VideoQuality = 'low' | 'medium' | 'high' | 'very-high';
+export type VideoCodecChoice = 'auto' | 'avc' | 'hevc' | 'vp8' | 'vp9' | 'av1';
+
+/** The codecs each format can hold (Mediabunny's MP4 and WebM outputs), in the order `auto` tries them. */
+export const FormatCodecs: Record<VideoFormat, readonly Exclude<VideoCodecChoice, 'auto'>[]> = {
+  mp4: ['avc', 'vp8', 'vp9', 'hevc', 'av1'],
+  webm: ['vp8', 'vp9', 'av1'],
+};
+const CodecLabels: Record<VideoCodecChoice, string> = {
+  auto: 'Automatic',
+  avc: 'H.264',
+  hevc: 'H.265',
+  vp8: 'VP8',
+  vp9: 'VP9',
+  av1: 'AV1',
+};
 
 /** What `video.export` gives: the file's bytes and name, its frame size, length and frame count. */
 export interface VideoFile {
@@ -119,6 +134,14 @@ export const VideoExportParams = (ctx: ApiAreaContext) => {
       ['mp4', 'MP4'],
       ['webm', 'WebM'],
     ]),
+    codec: PD.Select<VideoCodecChoice>(
+      'auto',
+      (Object.keys(CodecLabels) as VideoCodecChoice[]).map((c) => [c, CodecLabels[c]]),
+      {
+        description:
+          "The codec: automatic takes the format's first the browser can encode at this size and rate (H.264 for MP4, VP8 for WebM); MP4 holds H.264, VP8, VP9, H.265 and AV1, WebM VP8, VP9 and AV1",
+      },
+    ),
     quality: PD.Select<VideoQuality>('high', [
       ['low', 'Low'],
       ['medium', 'Medium'],
@@ -169,19 +192,31 @@ function configure(helper: ViewportScreenshotHelper, v: ExportValues): () => voi
   };
 }
 
-/** The encoder's values for a format and quality: its default codec for the container, at that quality. */
+/**
+ * The encoder's values for a format, codec and quality: the codec asked for, or the format's first the browser can
+ * encode at this size and rate (`auto`), at that quality.
+ */
 async function encoderValues(
   backend: VideoRendererBackend,
   config: { width: number; height: number; fps: number },
   format: VideoFormat,
+  codec: VideoCodecChoice,
   quality: VideoQuality,
 ): Promise<Record<string, unknown>> {
   const params = await backend.getParams(config, { container: format });
   const defaults = PD.getDefaultValues(params) as Record<string, any>;
   if (defaults.container !== format) throw new Error(`This browser cannot encode ${format.toUpperCase()} video.`);
+  // The backend's codec choices: those the browser can encode in this format at this size and rate.
+  const available = (params.codec as PD.Mapped<any>).select.options.map(([name]) => name as VideoCodecChoice);
+  if (codec !== 'auto' && !available.includes(codec)) {
+    const names = available.map((c) => CodecLabels[c] ?? c).join(', ');
+    throw new Error(
+      `This browser cannot encode ${CodecLabels[codec]} in ${format.toUpperCase()} at ${config.width} × ${config.height}, ${config.fps} fps (available: ${names}).`,
+    );
+  }
   return {
     container: format,
-    codec: { name: defaults.codec.name, params: { rate: { name: quality, params: {} } } },
+    codec: { name: codec === 'auto' ? defaults.codec.name : codec, params: { rate: { name: quality, params: {} } } },
   };
 }
 
@@ -259,6 +294,14 @@ export class VideoApi extends ApiArea {
     ) {
       return ApiResult.fail('invalid', `A custom size needs a width and a height of ${MinSide} to ${MaxSide} pixels.`);
     }
+    const codec = v.codec ?? 'auto';
+    if (codec !== 'auto' && !FormatCodecs[v.format].includes(codec)) {
+      return ApiResult.fail(
+        'invalid',
+        `${v.format.toUpperCase()} cannot hold ${CodecLabels[codec]}.`,
+        `Codecs for ${v.format.toUpperCase()}: ${FormatCodecs[v.format].map((c) => CodecLabels[c]).join(', ')}; or the other format.`,
+      );
+    }
     // The values are checked first: they do not need the canvas.
     const helper = plugin.helpers.viewportScreenshot;
     if (!plugin.canvas3d || !helper) return noCanvas();
@@ -292,7 +335,7 @@ export class VideoApi extends ApiArea {
     }
     const restore = configure(helper, v);
     try {
-      const [{ encodeVideoAnimation }, { MediabunnyBackend }] = await Promise.all([
+      const [{ encodeVideoAnimation, DefaultVideoSampleLevel }, { MediabunnyBackend }] = await Promise.all([
         import('./encoder.js'),
         import('./backends/mediabunny.js'),
       ]);
@@ -305,9 +348,13 @@ export class VideoApi extends ApiArea {
       };
       let backendParams: Record<string, unknown>;
       try {
-        backendParams = await encoderValues(MediabunnyBackend, { ...frame, fps: v.fps }, v.format, v.quality);
+        backendParams = await encoderValues(MediabunnyBackend, { ...frame, fps: v.fps }, v.format, codec, v.quality);
       } catch (e) {
-        return ApiResult.fail('unavailable', messageOf(e), 'Try the other format, or a browser with WebCodecs.');
+        return ApiResult.fail(
+          'unavailable',
+          messageOf(e),
+          codec === 'auto' ? 'Try the other format, or a browser with WebCodecs.' : 'Try another codec or size.',
+        );
       }
       if (aborted) return ApiResult.fail('aborted', 'The video export was cancelled.', 'Nothing was saved.');
       const t = Task.create('Export a video', (rt) =>
@@ -320,6 +367,8 @@ export class VideoApi extends ApiArea {
           backend: MediabunnyBackend,
           backendParams,
           pass: helper.imagePass,
+          // the video's level, not the screenshot pass's (a still's)
+          sampleLevel: DefaultVideoSampleLevel,
         }),
       );
       task = t;

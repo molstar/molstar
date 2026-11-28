@@ -27,6 +27,7 @@ import { Camera, type ICamera } from '../camera.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
 import { Color } from '@molstar/core/util/color';
+import { type ColorSpace, colorToVec3 } from '@molstar/graphics/gl/renderer';
 import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { Vec4 } from '@molstar/core/math/linear-algebra/3d/vec4';
 import { degToRad } from '@molstar/core/math/misc';
@@ -399,6 +400,13 @@ export class BackgroundPass {
   }
 
   private readonly bgColor = Vec3();
+  private colorSpace: ColorSpace = 'display';
+
+  /** The space the background is drawn in (`RendererProps.colorSpace`): its colours decoded to linear light where linear */
+  setColorSpace(colorSpace: ColorSpace) {
+    this.colorSpace = colorSpace;
+    ValueCell.updateIfChanged(this.renderable.values.uLinearColor, colorSpace === 'linear');
+  }
 
   clear(props: BackgroundProps, transparentBackground: boolean, backgroundColor: Color) {
     if (this._isEnabled(props) && transparentBackground) {
@@ -406,7 +414,7 @@ export class BackgroundPass {
     } else {
       // without environment: clear to the opaque background color so a premultiplied scene
       // can composite over it (overwritten anyway when the scene is opaque)
-      Color.toVec3Normalized(this.bgColor, backgroundColor);
+      colorToVec3(this.bgColor, backgroundColor, this.colorSpace);
       this.graphics.clear({ color: [this.bgColor[0], this.bgColor[1], this.bgColor[2], 1] });
     }
   }
@@ -598,6 +606,8 @@ export const BackgroundSchema = {
   uSaturation: UniformSpec('f'),
   uLightness: UniformSpec('f'),
   uRotation: UniformSpec('m3'),
+  /** the colour decoded to linear light (`RendererProps.colorSpace` linear): the image, skybox, gradient */
+  uLinearColor: UniformSpec('b'),
   dVariant: DefineSpec('string', ['skybox', 'image', 'verticalGradient', 'horizontalGradient', 'radialGradient']),
 };
 export const SkyboxShaderCode = ShaderCode('background', {
@@ -617,6 +627,7 @@ function getBackgroundRenderable(ctx: GraphicsContext, width: number, height: nu
     uTexSize: ValueCell.create(Vec2.create(width, height)),
     uViewport: ValueCell.create(Vec4()),
     uViewportAdjusted: ValueCell.create(true),
+    uLinearColor: ValueCell.create(false),
     uViewDirectionProjectionInverse: ValueCell.create(Mat4()),
     uGradientColorA: ValueCell.create(Vec3()),
     uGradientColorB: ValueCell.create(Vec3()),

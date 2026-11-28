@@ -79,6 +79,11 @@ export const assign_material_wgsl = /* wgsl */ `
         material = vec4<f32>(mix(material.rgb, in.vOverpaint.rgb, in.vOverpaint.a), material.a);
     #endif
 
+    // the colour in linear light (\`dLinearColor\`): decoded once it is final
+    #if defined(dLinearColor)
+        material = vec4<f32>(sRGBToLinear3(material.rgb), material.a);
+    #endif
+
     var emissive = uMaterial.uEmissive;
     #if defined(dEmissive)
         emissive += in.vTransparencyEmissive.y;
@@ -194,7 +199,10 @@ export const check_transparency_wgsl = /* wgsl */ `
 /** Interior color and substance of back faces */
 export const apply_interior_wgsl = /* wgsl */ `
     if (interior) {
-        let interiorColor = uObject.uInteriorColor;
+        var interiorColor = uObject.uInteriorColor;
+        #if defined(dLinearColor)
+            interiorColor = vec4<f32>(sRGBToLinear3(interiorColor.rgb), interiorColor.a);
+        #endif
         material = vec4<f32>(mix(material.rgb, interiorColor.rgb, interiorColor.a), material.a);
         let interiorSubstance = uObject.uInteriorSubstance;
         let isf = clamp(interiorSubstance.a, 0.0, 0.99); // clamp to avoid artifacts

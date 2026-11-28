@@ -10,8 +10,10 @@ import { CameraHelperParams } from '@molstar/graphics/canvas3d/helper/camera-hel
 import type { IlluminationProps } from '@molstar/graphics/canvas3d/passes/illumination';
 import type { ImagePass } from '@molstar/graphics/canvas3d/passes/image';
 import type { PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
+import { lightModeImageFormat } from '@molstar/graphics/canvas3d/light-mode';
 import { canvasToBlob } from '@molstar/graphics/canvas3d/util';
 import { equalEps } from '@molstar/core/math/linear-algebra/3d/common';
+import { computeGainMap, writeGainMapJpeg } from '@molstar/io/writer/gain-map-jpeg';
 import { PluginComponent } from '@molstar/plugin/state/component';
 import { PluginStateObject } from '@molstar/plugin/state/objects';
 import { StateSelection } from '@molstar/core/state';
@@ -87,11 +89,16 @@ export class ViewportScreenshotHelper extends PluginComponent {
           jpeg: PD.Group({
             quality: PD.Numeric(0.9, { min: 0, max: 1, step: 0.01 }),
           }),
+          'jpeg-hdr': PD.Group({
+            quality: PD.Numeric(0.9, { min: 0, max: 1, step: 0.01 }),
+            headroom: HdrHeadroomParam,
+          }),
         },
         {
           options: [
             ['png', 'PNG'],
             ['jpeg', 'JPEG'],
+            ['jpeg-hdr', 'JPEG HDR (gain map)'],
             ...(checkWebPSupport() ? [['webp', 'WebP'] as ['webp', string]] : []),
           ],
         },
@@ -417,7 +424,12 @@ export class ViewportScreenshotHelper extends PluginComponent {
     return { width, height, viewport };
   }
 
-  private async draw(ctx: RuntimeContext) {
+  /**
+   * Renders the image into `canvas` (the standard one); with the HDR JPEG format also in the extended range (the light
+   * above white kept, `ImagePass.getHdrImagePixels`): its gain map against the standard image, undefined where nothing
+   * is brighter than white or the context has no half-float targets (`hdr` false: the standard image only)
+   */
+  private async draw(ctx: RuntimeContext, hdr = true) {
     const { width, height, viewport } = this.getSizeAndViewport();
     if (width <= 0 || height <= 0) return;
 
@@ -427,19 +439,62 @@ export class ViewportScreenshotHelper extends PluginComponent {
       const pass = this.imagePass;
       await pass.updateBackground();
       const imageData = await pass.getImageData(ctx, width, height, viewport);
+      let gainMap: ReturnType<typeof computeGainMap>;
+      let noHdr = false;
+      const format = this.values.format;
+      if (hdr && format?.name === 'jpeg-hdr') {
+        await ctx.update('Rendering the HDR image...');
+        const hdr = await pass.getHdrImagePixels(ctx, width, height, viewport);
+        if (hdr) {
+          gainMap = computeGainMap(imageData.data, hdr.array, hdr.width, hdr.height, {
+            maxBoost: format.params.headroom,
+          });
+        } else {
+          noHdr = true;
+        }
+      }
 
       await ctx.update('Encoding image...');
-      const canvas = this.canvas;
-      canvas.width = imageData.width;
-      canvas.height = imageData.height;
-      const canvasCtx = canvas.getContext('2d');
-      if (!canvasCtx) throw new Error('Could not create canvas 2d context');
-      canvasCtx.putImageData(imageData, 0, 0);
+      putImage(this.canvas, imageData);
+      return { gainMap, noHdr };
     } finally {
       this.plugin.animationLoop.start({ immediate: true });
     }
-    return;
   }
+
+  /**
+   * The image's bytes in the format and quality of the values: the canvas's encoding, or for the HDR JPEG the standard
+   * image with its gain map (a plain JPEG where there is none: logged)
+   */
+  private async encode(ctx: RuntimeContext) {
+    const drawn = await this.draw(ctx);
+    await ctx.update('Converting image...');
+    const base = await canvasToBlob(this.canvas, this.mimeType, this.quality);
+    if (this.values.format?.name !== 'jpeg-hdr') return base;
+    const gainMap = drawn?.gainMap;
+    if (!gainMap) {
+      this.plugin.log.message(
+        drawn?.noHdr
+          ? 'This device has no half-float images for HDR: saved as a standard JPEG.'
+          : 'Nothing in the image is brighter than white: saved as a standard JPEG.',
+      );
+      return base;
+    }
+    const mapCanvas = this.gainMapCanvas;
+    putImage(mapCanvas, new ImageData(new Uint8ClampedArray(gainMap.data), gainMap.width, gainMap.height));
+    const map = await canvasToBlob(mapCanvas, 'image/jpeg', this.quality);
+    const bytes = writeGainMapJpeg(
+      new Uint8Array(await base.arrayBuffer()),
+      new Uint8Array(await map.arrayBuffer()),
+      gainMap.metadata,
+    );
+    return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' });
+  }
+
+  private gainMapCanvas = (function () {
+    if (typeof document === 'undefined') return void 0 as any as HTMLCanvasElement;
+    return document.createElement('canvas');
+  })();
 
   private copyToClipboardTask() {
     const cb = navigator.clipboard as any;
@@ -449,24 +504,27 @@ export class ViewportScreenshotHelper extends PluginComponent {
       return;
     }
 
+    // a PNG whatever the format: the clipboard takes no other image (`clipboard.write` refuses a JPEG or WebP), and
+    // an image pasted has no gain map to keep
     return Task.create('Copy Image', async (ctx) => {
-      await this.draw(ctx);
+      await this.draw(ctx, false);
       await ctx.update('Converting image...');
-      const mime = this.mimeType;
-      const blob = await canvasToBlob(this.canvas, mime, this.quality);
-      const item = new ClipboardItem({ [mime]: blob });
+      const blob = await canvasToBlob(this.canvas, 'image/png');
+      const item = new ClipboardItem({ 'image/png': blob });
       await cb.write([item]);
       this.plugin.log.message('Image copied to clipboard.');
     });
   }
 
   private get mimeType() {
-    return `image/${this.values.format?.name ?? 'png'}`;
+    const name = this.values.format?.name ?? 'png';
+    return `image/${name === 'jpeg-hdr' ? 'jpeg' : name}`;
   }
 
   private get extension() {
     switch (this.values.format?.name) {
       case 'jpeg':
+      case 'jpeg-hdr':
         return '.jpg';
       default:
         return `.${this.values.format?.name ?? 'png'}`;
@@ -477,6 +535,7 @@ export class ViewportScreenshotHelper extends PluginComponent {
     switch (this.values.format?.name) {
       case 'webp':
       case 'jpeg':
+      case 'jpeg-hdr':
         return this.values.format?.params?.quality ?? 0.9;
       default:
         return undefined;
@@ -486,6 +545,7 @@ export class ViewportScreenshotHelper extends PluginComponent {
   getImageDataUri() {
     return this.plugin.runTask(
       Task.create('Generate Image', async (ctx) => {
+        if (this.values.format?.name === 'jpeg-hdr') return blobToDataUri(await this.encode(ctx));
         await this.draw(ctx);
         await ctx.update('Converting image...');
         return this.canvas.toDataURL(this.mimeType);
@@ -495,13 +555,7 @@ export class ViewportScreenshotHelper extends PluginComponent {
 
   /** The image as bytes, in the format and with the quality the values say (what the download writes). */
   getImageBlob() {
-    return this.plugin.runTask(
-      Task.create('Generate Image', async (ctx) => {
-        await this.draw(ctx);
-        await ctx.update('Converting image...');
-        return canvasToBlob(this.canvas, this.mimeType, this.quality);
-      }),
-    );
+    return this.plugin.runTask(Task.create('Generate Image', (ctx) => this.encode(ctx)));
   }
 
   copyToClipboard() {
@@ -512,9 +566,8 @@ export class ViewportScreenshotHelper extends PluginComponent {
 
   private downloadTask(filename?: string) {
     return Task.create('Download Image', async (ctx) => {
-      await this.draw(ctx);
+      const blob = await this.encode(ctx);
       await ctx.update('Downloading image...');
-      const blob = await canvasToBlob(this.canvas, this.mimeType, this.quality);
       download(blob, filename ?? this.getFilename(this.extension));
     });
   }
@@ -523,9 +576,57 @@ export class ViewportScreenshotHelper extends PluginComponent {
     return this.plugin.runTask(this.downloadTask(filename), { useOverlay: true });
   }
 
+  /**
+   * The format set to follow the light mode (`lightModeImageFormat`), while the values hold it: another one there is the
+   * person's (or an application's) and stays
+   */
+  private followedFormat: string = 'png';
+
+  private followLightMode() {
+    const name = lightModeImageFormat(this.plugin.lightMode);
+    const current = this.values.format.name;
+    if (current !== this.followedFormat || current === name) return;
+    const params = PD.getDefaultValues((this.params.format.map(name) as PD.Group<PD.Params>).params);
+    this.followedFormat = name;
+    this.behaviors.values.next({
+      ...this.values,
+      format: { name, params } as ViewportScreenshotHelperParams['format'],
+    });
+  }
+
   constructor(private plugin: PluginContext) {
     super();
+    this.followLightMode();
+    this.subscribe(plugin.events.canvas3d.settingsUpdated, () => this.followLightMode());
   }
 }
 
 declare const ClipboardItem: any;
+
+/** The most light above white an HDR JPEG keeps (its gain map's headroom), linear */
+export const HdrHeadroomParam = PD.Numeric(
+  4,
+  { min: 1.5, max: 16, step: 0.5 },
+  {
+    label: 'HDR headroom',
+    description:
+      'The most light above white the HDR image keeps, as a multiple of white (4: two stops); brighter light is clipped',
+  },
+);
+
+function putImage(canvas: HTMLCanvasElement, imageData: ImageData) {
+  canvas.width = imageData.width;
+  canvas.height = imageData.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not create canvas 2d context');
+  ctx.putImageData(imageData, 0, 0);
+}
+
+function blobToDataUri(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}

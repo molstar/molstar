@@ -720,6 +720,48 @@ describe('particle tiles in the state', () => {
     expect(failed.filter((id) => base.includes(id)).length).toBe(7);
   });
 
+  it('keeps a shown tile at a level switch until the tiles picked over its region are ready: no region left empty', async () => {
+    // the lattice a tile a particle (4³ tiles), its levels: 8 nodes of 8 tiles at level 1
+    const bytes = writeParticlePack(createList(), { tiles: 4, levels: true });
+    const set = await createParticleTileSetFromPack(await openParticlePackStream(ParticlePackSource.fromBytes(bytes)));
+    const levels = set.levels!;
+    const base = [...levels.base.tiles.keys()];
+    expect(base.length).toBe(64);
+    const nodeOf = (tile: number) => levels.getNode(1, ParticleTiles.getLevelCell(4, tile, 1))!;
+    const nodes = [...new Set(base.map(nodeOf))];
+    expect(nodes.length).toBe(8);
+    // a loader whose tiles in `ready` are loaded, the others still read
+    const step = (picked: number[], shown: number[], ready: number[]) => {
+      const loaded = new Set(ready);
+      const loader = { getState: (id: number) => (loaded.has(id) ? 'ready' : 'loading') } as never;
+      return stepParticleTiles(set, loader, picked, 0, shown, 1e9);
+    };
+    // each base tile's region shown: by itself or by its node
+    const covers = (ids: number[]) => {
+      const shown = new Set(ids);
+      for (const tile of base) expect(shown.has(tile) || shown.has(nodeOf(tile)), `tile ${tile}`).toBe(true);
+    };
+
+    // coarser (the tiles shown, their nodes picked): three nodes ready, the tiles of the other five kept
+    const coarser = step(nodes, base, nodes.slice(0, 3));
+    covers(coarser);
+    expect(coarser.filter((id) => nodes.includes(id))).toEqual(nodes.slice(0, 3));
+    expect(coarser.filter((id) => base.includes(id)).length).toBe(40);
+    expect(coarser.some((id) => base.includes(id) && nodes.slice(0, 3).includes(nodeOf(id)))).toBe(false);
+    // all ready: the nodes alone
+    expect(step(nodes, base, nodes)).toEqual(nodes);
+
+    // finer (the nodes shown, their tiles picked): the first node's tiles and half the second's ready
+    const first = base.filter((t) => nodeOf(t) === nodes[0]);
+    const second = base.filter((t) => nodeOf(t) === nodes[1]);
+    const finer = step(base, nodes, [...first, ...second.slice(0, 4)]);
+    covers(finer);
+    // the first node let go (its tiles all there), the second kept with half its tiles, the others as they were
+    expect(finer.filter((id) => nodes.includes(id))).toEqual(nodes.slice(1));
+    // none ready: the view as it is
+    expect(step(base, nodes, [])).toEqual(nodes);
+  });
+
   it('keeps the tiles another view of the set wants or shows: a capped camera view lets go of none of them', async () => {
     const tiles = await tileSet();
     const { set, loader } = tiles.data!;

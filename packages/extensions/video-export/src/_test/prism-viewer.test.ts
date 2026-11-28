@@ -4,6 +4,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -13,7 +14,8 @@ import { createPrismViewerHeadless } from '@molstar/prism-viewer/headless';
 import type { LazyViewerExtension, ViewerExtension } from '@molstar/prism-viewer/spec';
 import type { PrismViewer } from '@molstar/prism-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cropOf, VideoExportExtension } from '../prism-viewer.js';
+import { Mp4OutputFormat, WebMOutputFormat } from 'mediabunny';
+import { cropOf, FormatCodecs, VideoExportExtension } from '../prism-viewer.js';
 import { LazyVideoExport, VideoCommands, VideoOperations } from '../prism-viewer-stub.js';
 
 // The video export in the Prism viewer on a headless viewer (parity.md §6): no canvas, so no frame is rendered (WebGL
@@ -94,6 +96,9 @@ describe('the video-export extension in the Prism viewer', () => {
     expect(params.ok ? 'ok' : params.code).toBe('invalid');
     const size = await video.export({ size: 'custom', width: 64, height: 64 });
     expect(size.ok ? 'ok' : size.code).toBe('invalid');
+    // A codec its format cannot hold.
+    const codec = await video.export({ format: 'webm', codec: 'avc' });
+    expect(codec.ok ? 'ok' : codec.code).toBe('invalid');
     const spin = await video.export({ animation: 'built-in.animate-camera-spin', duration: 2, fps: 24 });
     expect(spin.ok ? 'ok' : spin.code).toBe('unavailable');
     // Not a step: an export changes nothing the history keeps.
@@ -126,6 +131,16 @@ describe('the video-export extension in the Prism viewer', () => {
     expect(VideoExportExtension.skills?.[0].tools.map((t) => t.operation)).toEqual(['video.export', 'video.cancel']);
     const r = await v.api.video!.cancel();
     expect(r.ok && r.unchanged).toBe(true);
+  });
+
+  it("offers each format's codecs as the encoder's outputs hold them", () => {
+    expect([...FormatCodecs.mp4].sort()).toEqual(
+      new Mp4OutputFormat()
+        .getSupportedVideoCodecs()
+        .filter((c) => c !== 'prores')
+        .sort(),
+    );
+    expect([...FormatCodecs.webm].sort()).toEqual(new WebMOutputFormat().getSupportedVideoCodecs().sort());
   });
 
   it('renders the crop it is given, kept inside the frame; the whole frame without one', () => {

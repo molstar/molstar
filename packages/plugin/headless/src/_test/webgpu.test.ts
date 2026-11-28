@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type MockInstance, vi } from 'vitest';
 import { now } from '@molstar/core/util/now';
 import { Task } from '@molstar/core/task';
 import { Representation } from '@molstar/graphics/repr/representation';
@@ -13,6 +13,9 @@ import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { ScaleLineParams } from '@molstar/graphics/canvas3d/helper/scale-line';
+import { PassTargets } from '@molstar/graphics/canvas3d/passes/pass-targets';
+import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { WebGPU } from './webgpu-module.js';
 
@@ -123,6 +126,147 @@ describe.skipIf(!WebGPU.module)('HeadlessPluginContext on WebGPU', () => {
       const reacquiredImage = await plugin.getImageRaw({ width: 64, height: 64 });
       expect(reacquiredImage.data).toEqual(image.data);
     } finally {
+      plugin.dispose();
+    }
+  });
+
+  it('reads the image it rendered: the targets kept until read, however soon after a render they are released', async () => {
+    const plugin = await HeadlessPluginContext.create(
+      { webgpu: WebGPU.module! },
+      DefaultPluginSpec(),
+      { width: 64, height: 64 },
+      { backend: 'webgpu' },
+    );
+    let released: MockInstance | undefined;
+    try {
+      await plugin.init();
+      const data = await plugin.builders.data.rawData({ data: Pdb, label: 'test' });
+      const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+      await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
+
+      // released as soon as the event loop turns, and the waits for pending work (the read's copy pipeline: compiling
+      // on WebGL under load) a few ms longer: where the release was scheduled after the render alone, it came before
+      // the copy, which read released storage, zeros
+      const scheduleRelease = PassTargets.prototype.scheduleRelease;
+      // restored in this test (the setup restores spies after the file only): on the prototype, the file's other tests'
+      released = vi.spyOn(PassTargets.prototype, 'scheduleRelease').mockImplementation(function (
+        this: PassTargets,
+        release,
+      ) {
+        scheduleRelease.call(this, release, 0);
+      });
+      const { pending } = plugin.canvas3d!.graphics.resources;
+      const whenReady = pending.whenReady.bind(pending);
+      vi.spyOn(pending, 'whenReady').mockImplementation(async () => {
+        await whenReady();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+      // an image pass's own read (screenshots, the visual tests), not the headless helper's; Node has no `ImageData`
+      vi.stubGlobal(
+        'ImageData',
+        class {
+          constructor(
+            readonly data: Uint8ClampedArray,
+            readonly width: number,
+            readonly height: number,
+          ) {}
+        },
+      );
+      plugin.canvas3d!.commit(true);
+      const image = await plugin.renderer.imagePass.getImageData(SyncRuntimeContext, 64, 64);
+      // the structure covers part of the image, the rest is background
+      const first = image.data.slice(0, 4).join();
+      let differing = 0;
+      for (let i = 0; i < image.data.length; i += 4) {
+        if (image.data.slice(i, i + 4).join() !== first) differing += 1;
+      }
+      expect(differing).toBeGreaterThan(64);
+      expect(first).not.toBe('0,0,0,0');
+    } finally {
+      released?.mockRestore();
+      plugin.dispose();
+    }
+  });
+
+  it("draws the chain's effects in their order with the canvas's priority", async () => {
+    const plugin = await HeadlessPluginContext.create(
+      { webgpu: WebGPU.module! },
+      DefaultPluginSpec(),
+      { width: 16, height: 16 },
+      { backend: 'webgpu' },
+    );
+    let screenFor: MockInstance | undefined;
+    try {
+      await plugin.init();
+      const data = await plugin.builders.data.rawData({ data: Pdb, label: 'test' });
+      const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+      await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
+      const canvas = plugin.canvas3d!;
+      const priority = { antialiasing: 3, sharpening: -2 };
+      canvas.setProps({ postprocessing: { ...canvas.props.postprocessing, priority } });
+      screenFor = vi.spyOn(EffectList.prototype, 'screenFor');
+      await plugin.getImageRaw({ width: 16, height: 16 });
+      expect(screenFor).toHaveBeenCalledWith(priority);
+    } finally {
+      screenFor?.mockRestore();
+      plugin.dispose();
+    }
+  });
+
+  it("keeps the caller's post-processing as given: an effect not listed turned off in the image's copy", async () => {
+    // the image's labels drawn into a font atlas, which Node has no canvas for: a stand-in that draws nothing
+    const context = {
+      measureText: () => ({ width: 8 }),
+      clearRect() {},
+      fillText() {},
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    };
+    setCanvasModule({ createCanvas: () => ({ getContext: () => context }) });
+    const plugin = await HeadlessPluginContext.create(
+      { webgpu: WebGPU.module! },
+      DefaultPluginSpec(),
+      { width: 16, height: 16 },
+      { backend: 'webgpu' },
+    );
+    try {
+      await plugin.init();
+      const canvas = plugin.canvas3d!;
+      const glow = { name: 'on', params: { strength: 2 } };
+      const postprocessing = { ...canvas.props.postprocessing, glow } as typeof canvas.props.postprocessing;
+      const pass = canvas.getImagePass({ postprocessing });
+      pass.setProps({ postprocessing });
+      // the image draws no glow (not listed), the caller's value kept
+      expect((pass.props.postprocessing as Record<string, unknown>).glow).toMatchObject({ name: 'off' });
+      expect((postprocessing as Record<string, unknown>).glow).toBe(glow);
+    } finally {
+      plugin.dispose();
+      // the module state put back (files share their worker's modules)
+      setCanvasModule(undefined as never);
+    }
+  });
+
+  it('stays lost where its context cannot be made again: no unhandled rejection', async () => {
+    const plugin = await HeadlessPluginContext.create(
+      { webgpu: WebGPU.module! },
+      DefaultPluginSpec(),
+      { width: 16, height: 16 },
+      { backend: 'webgpu' },
+    );
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await plugin.init();
+      const context = plugin.canvas3dContext!;
+      const graphics = context.graphics as WebGPUContext;
+      graphics.recreate = () => Promise.reject(new Error('no device'));
+      const lost = new Promise<void>((resolve) => context.contextLost!.subscribe(() => resolve()));
+      graphics.device.destroy();
+      await lost;
+      // the rejection handled: said, the context not replaced
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(error).toHaveBeenCalledWith('Graphics context not restored', expect.any(Error));
+      expect(context.graphics).toBe(graphics);
+    } finally {
+      error.mockRestore();
       plugin.dispose();
     }
   });

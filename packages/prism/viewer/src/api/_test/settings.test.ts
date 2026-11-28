@@ -4,6 +4,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -115,6 +116,32 @@ describe('the settings mapping', () => {
     expect([...new Set(keys)].sort()).toEqual(Object.keys(Canvas3DParams).sort());
     // The forms follow the canvas: every group's values are valid for its params.
     for (const g of groups) expect(Object.keys(g.values).sort(), g.id).toEqual(Object.keys(g.params).sort());
+  });
+
+  it('shows the post-processing of the effects the canvas draws, the same params until they change', async () => {
+    const { v } = await withCanvas();
+    const postprocessing = () =>
+      (readSettings(v.plugin, true).find((g) => g.id === 'appearance')!.params.postprocessing as PD.Group<any>).params;
+    const before = postprocessing();
+    expect(before.bloom).toBeDefined();
+    expect(postprocessing()).toBe(before);
+    // the user's effect order: a field per effect of the chain
+    expect(before.priority.type).toBe('group');
+    expect(Object.keys((before.priority as PD.Group<any>).params)).toEqual(
+      v.plugin.canvas3dEffects.screen.map((e) => e.id),
+    );
+    const effects = v.plugin.canvas3dEffects;
+    const bloom = effects.get('bloom')!;
+    effects.remove('bloom');
+    try {
+      const after = postprocessing();
+      expect(after.bloom).toBeUndefined();
+      expect(after.outline).toBeDefined();
+      expect(postprocessing()).toBe(after);
+    } finally {
+      effects.add(bloom);
+    }
+    expect(postprocessing().bloom).toBeDefined();
   });
 });
 

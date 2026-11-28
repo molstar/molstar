@@ -28,7 +28,6 @@ export const classes = {
   'or': 'msp-shell-help-panel-or',
   'recorder': 'msp-shell-help-panel-recorder',
   'row': 'msp-shell-help-panel-row',
-  'srOnly': 'msp-shell-help-panel-srOnly',
 } as const;
 
 defineStyles('views/shell/help-panel.module.css', `@layer msp.components {
@@ -156,15 +155,6 @@ defineStyles('views/shell/help-panel.module.css', `@layer msp.components {
   gap: var(--msp-space-2);
   padding: var(--msp-space-1) var(--msp-inset) 0;
   display: flex;
-}
-
-.msp-shell-help-panel-srOnly {
-  clip-path: inset(50%);
-  white-space: nowrap;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
 }
 }
 `);

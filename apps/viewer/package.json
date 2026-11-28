@@ -55,6 +55,7 @@
     "@molstar/pdbe-extension": "workspace:*",
     "@molstar/rcsb-extension": "workspace:*",
     "@molstar/sb-ncbr-extension": "workspace:*",
+    "@molstar/screen-effects-extension": "workspace:*",
     "@molstar/wwpdb-extension": "workspace:*",
     "@molstar/zenodo-extension": "workspace:*",
     "@molstar/mvs-builder": "workspace:*",

@@ -21,6 +21,9 @@ import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { isDebugMode } from '@molstar/core/util/debug';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
+import './programs/dpoit.glsl-programs.js';
+import './programs/dpoit.wgsl-programs.js';
 
 export const BlendBackDpoitSchema = {
   ...QuadSchema,

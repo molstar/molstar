@@ -4,6 +4,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { DefaultPrismViewerSpec } from '@molstar/prism-viewer/default-spec';
 import { createPrismViewerHeadless } from '@molstar/prism-viewer/headless';
 import type { PrismViewer } from '@molstar/prism-viewer/viewer';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ScreenEffects } from '@molstar/screen-effects-extension';
 import { DataOnlyExtensions } from '../data-extensions.js';
 
 // Mol*'s data-only extensions (parity.md §6) on a headless viewer: they register what the v5 behaviors did, and what a
@@ -48,7 +50,20 @@ describe('the data-only extensions in the Prism viewer', () => {
       'sb-ncbr',
       'g3d',
       'backgrounds',
+      'screen-effects',
     ]);
+  });
+
+  it('lists every screen effect for the canvas (the Canvas card shows them in its Effects section), off', async () => {
+    const v = await viewer();
+    const ids = (ScreenEffects.canvas3d?.effects ?? []).map((e) => e.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(['motionBlur', 'chromaticAberration', 'colorGrading', 'vignette', 'colorVision']),
+    );
+    for (const id of ids) {
+      expect(v.plugin.canvas3dEffects.has(id), id).toBe(true);
+      expect(v.plugin.canvas3dEffects.get(id)?.param.defaultValue.name, id).toBe('off');
+    }
   });
 
   it('registers their color themes, formats and background styles in the plugin', async () => {

@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
 export const background_frag = `
 precision mediump float;
 
@@ -20,6 +26,10 @@ vec3 saturateColor(vec3 c, float amount) {
 
 vec3 lightenColor(vec3 c, float amount) {
     return c + amount;
+}
+
+vec3 sRGBToLinear3(const in vec3 c) {
+    return mix(pow(c * 0.9478672986 + vec3(0.0521327014), vec3(2.4)), c * 0.0773993808, vec3(lessThanEqual(c, vec3(0.04045))));
 }
 
 void main() {
@@ -65,5 +75,7 @@ void main() {
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, 1.0 - clamp(d, 0.0, 1.0)), 1.0);
         gl_FragColor.rgb += ScreenSpaceDither(gl_FragCoord.xy);
     #endif
+    // in linear light where the scene is (uLinearColor)
+    if (uLinearColor) gl_FragColor.rgb = sRGBToLinear3(max(gl_FragColor.rgb, 0.0));
 }
 `;

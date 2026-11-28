@@ -19,6 +19,9 @@ import { getShaderDeclarations } from '../webgl/shader-declarations.js';
 import { ComputeShaders, getComputeDefineVariants, getComputePrefixDefines } from './compute-shaders.js';
 import { GraphicsShaders, getProgramDefines, preprocessGlsl } from './graphics-shaders.js';
 import { getGlslProgram } from '../webgl/programs.js';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 const lines = (...l: string[]) => l.join('\n');
 const run = (source: string, defines: [string, string][] = [], expandMacros = false) =>

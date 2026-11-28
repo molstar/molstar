@@ -69,6 +69,8 @@ import { DirectVolumeCases } from './direct-volume.js';
 import { DrawOverheadCases } from './draw-overhead.js';
 import { PassCases } from './passes.js';
 import { RepresentationCases } from './representations.js';
+import { VideoCases, VideoSweepCases } from './video.js';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 /**
  * Benchmark page: `backend` (`webgl2`, which also runs the CPU paths, `webgl2-no-ubo`, `webgl1` or `webgpu`), `paths` (default: all of the
@@ -86,6 +88,7 @@ const AllCases: BenchmarkCase<any>[] = [
 
 /** Cases run only when a filter selects them (measurements for a decision, not the default run) */
 const OnDemandCases: BenchmarkCase<any>[] = [
+  ...VideoSweepCases,
   ...MergingYeastPackCases,
   ...MergingIsgPackCases,
   ...MergingIsgGridCases,
@@ -134,6 +137,7 @@ const OnDemandCases: BenchmarkCase<any>[] = [
   ...ClipMeshCases,
   ...CelCases,
   ...DirectVolumeCases,
+  ...VideoCases,
 ];
 
 const BackendPaths: { [backend: string]: BenchmarkPath[] } = {
@@ -182,7 +186,7 @@ async function createContext(backend: string, dataBinding?: number) {
     canvas,
     new DefaultAssetManager(),
     [descriptor],
-    {},
+    { passes: DefaultPasses },
     { pixelScale: 1, resolutionMode: 'native' },
   );
   BenchmarkEnv.context = context;

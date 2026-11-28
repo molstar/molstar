@@ -21,6 +21,8 @@ export const classes = {
   'color': 'msp-params-params-form-color',
   'control': 'msp-params-params-form-control',
   'count': 'msp-params-params-form-count',
+  'disabled': 'msp-params-params-form-disabled',
+  'disabledReason': 'msp-params-params-form-disabledReason',
   'fields': 'msp-params-params-form-fields',
   'file': 'msp-params-params-form-file',
   'fileClear': 'msp-params-params-form-fileClear',
@@ -70,6 +72,15 @@ defineStyles('components/params/params-form.module.css', `@layer msp.components 
   &[hidden] {
     display: none;
   }
+}
+
+.msp-params-params-form-disabled {
+  opacity: .55;
+}
+
+.msp-params-params-form-disabledReason {
+  color: var(--msp-color-text-subtle);
+  font-size: var(--msp-font-size-xs);
 }
 
 .msp-params-params-form-label {

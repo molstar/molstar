@@ -43,6 +43,9 @@
       "path": "../../packages/extensions/sb-ncbr"
     },
     {
+      "path": "../../packages/extensions/screen-effects"
+    },
+    {
       "path": "../../packages/extensions/wwpdb"
     },
     {

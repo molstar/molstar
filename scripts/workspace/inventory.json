@@ -169,6 +169,12 @@
       "private": true
     },
     {
+      "name": "@molstar/canvas-host-example",
+      "path": "examples/canvas-host",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/minimal-prism-viewer-example",
       "path": "examples/minimal-prism-viewer",
       "kind": "example",
@@ -339,6 +345,12 @@
     {
       "name": "@molstar/sb-ncbr-extension",
       "path": "packages/extensions/sb-ncbr",
+      "kind": "extension",
+      "private": false
+    },
+    {
+      "name": "@molstar/screen-effects-extension",
+      "path": "packages/extensions/screen-effects",
       "kind": "extension",
       "private": false
     },

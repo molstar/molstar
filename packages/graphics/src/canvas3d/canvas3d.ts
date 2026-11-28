@@ -13,7 +13,8 @@ import { BehaviorSubject, type Observable, Subject, debounceTime, merge } from '
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import type { GraphicsRenderObject } from '@molstar/graphics/gl/render-object';
 import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
-import { RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
+import { type ColorSpace, RendererParams, type RendererStats } from '@molstar/graphics/gl/renderer';
+import { getHdrColorType } from './passes/hdr.js';
 import { MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { type PrecompileList, PrecompileRecorder } from '@molstar/graphics/gl/precompile';
@@ -22,7 +23,8 @@ import {
   type GraphicsBackendDescriptor,
   type GraphicsContextAttribs,
 } from '@molstar/graphics/gl/backend';
-import type { GraphicsContext, GraphicsDestroyOptions } from '@molstar/graphics/gl/context';
+import type { DisplayRange, GraphicsContext, GraphicsDestroyOptions } from '@molstar/graphics/gl/context';
+import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { type EasingFunction, EasingParamDefinition } from '@molstar/core/math/easing';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import type { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
@@ -54,17 +56,25 @@ import { Canvas3dInteractionHelper, Canvas3dInteractionHelperParams } from './he
 import { PointerHelperParams } from './helper/pointer-helper.js';
 import { DefaultXRManagerAttribs, XRManager, XRManagerParams } from './helper/xr-manager.js';
 import { HiZParams } from './passes/hi-z.js';
-import { IlluminationParams } from './passes/illumination.js';
+import { ClipGhostOptionParams, IlluminationParams, MultiSampleParams } from './passes/params.js';
 import { ImagePass, type ImageProps } from './passes/image.js';
 import { isMaterialColorMarker, MarkingParams } from './passes/marking.js';
-import { ClipGhostOptionParams } from './passes/clip-ghost.js';
 import type { TransparencyMode } from './passes/draw.js';
 import { createSupportedPropsLimiter } from './passes/supported-props.js';
-import { MultiSampleParams } from './passes/multi-sample.js';
+import { type CanvasEffect, EffectList } from './effects/effect-list.js';
+import type { ScreenEffect } from './effects/effect.js';
+import { camelCaseToWords } from '@molstar/core/util/string';
+import type { MultiSampleHelper, MultiSamplePass } from './passes/multi-sample.js';
 import { Passes } from './passes/passes.js';
+import { PassRegistry, type PassSet } from './passes/pass-set.js';
+import { FrameProductTable, type FrameProducts } from './passes/products.js';
 import { createCanvas3DCameraReset } from './camera-reset.js';
 import { createCanvas3DContextParts, disposeCanvas3DContextParts } from './context-parts.js';
 import { createCanvas3DFrameRender } from './frame-render.js';
+import type { PickQueryHit } from './helper/pick-helper.js';
+import { getJitterOffsets } from './passes/jitter.js';
+import type { Canvas3DLayers } from './layers.js';
+import { type Canvas3DFrame, createCanvas3DFrameEvents } from './frame-events.js';
 import type { Canvas3DParts } from './parts.js';
 import { createCanvas3DPreparer } from './prepare.js';
 import { logCanvas3DStats } from './console-stats.js';
@@ -72,10 +82,31 @@ import { createCanvas3DRepresentations } from './representations.js';
 import { createCanvas3DMarks } from './marks.js';
 import { type AsyncPickData, DefaultPickOptions, type PickResult } from './passes/pick.js';
 import { PostprocessingParams } from './passes/postprocessing.js';
+import type { ViewPlan } from './passes/draw.js';
 
 export const CameraFogParams = {
   intensity: PD.Numeric(15, { min: 1, max: 100, step: 1 }),
 };
+/**
+ * The range the canvas context is asked to show (`Canvas3DContext.Props.displayRange`: the display
+ * transform): `standard`; `auto`, extended where the screen shows HDR now (`isHdrScreen`) and the browser confirms it,
+ * standard otherwise, following the screen; `extended` forced (testing: on a standard screen it shows standard, the
+ * curve skipped)
+ */
+export type DisplayRangeSetting = 'standard' | 'auto' | 'extended';
+
+/** The display range's choices, for its params */
+const DisplayRangeOptions: [DisplayRangeSetting, string][] = [
+  ['standard', 'Standard'],
+  ['auto', 'Automatic (HDR screens)'],
+  ['extended', 'Extended (forced)'],
+];
+
+/** Whether the screen the page is on shows HDR now (`(dynamic-range: high)`): false without a page */
+export function isHdrScreen() {
+  return typeof matchMedia !== 'undefined' && matchMedia('(dynamic-range: high)').matches;
+}
+
 export const Canvas3DParams = {
   camera: PD.Group(
     {
@@ -190,8 +221,125 @@ export type PartialCanvas3DProps = {
     : Partial<Canvas3DProps[K]>;
 };
 
+/**
+ * The post-processing params of the effects of `effects` (a canvas's, `Canvas3D.effects`), keyed by id: the passes' own
+ * (`enabled`, `background`) and the built-in effects listed in the order of `PostprocessingParams`, the others after
+ */
+export function getPostprocessingParams(effects: EffectList): PD.Params {
+  const params: PD.Params = {};
+  for (const [id, param] of Object.entries(PostprocessingParams)) {
+    if (id === 'enabled' || id === 'background') params[id] = param;
+    else {
+      const effect = effects.get(id);
+      if (effect) params[id] = effect.param as PD.Any;
+    }
+  }
+  for (const effect of effects.all) if (!(effect.id in params)) params[effect.id] = effect.param as PD.Any;
+  // the static (hidden) one where no effect of the chain is listed
+  params.priority = getPriorityParam(effects) ?? PostprocessingParams.priority;
+  return params;
+}
+
+/**
+ * The user's priority of each listed effect of the output chain (`PostprocessingProps.priority`), its own `order` by
+ * default: a field per effect, described by what else decides its place (its group, the effects it runs after or
+ * before by their classes), which a priority cannot change. Hidden where no effect is listed
+ */
+function getPriorityParam(effects: EffectList): PD.Any | undefined {
+  const screen = effects.screen;
+  if (screen.length === 0) return undefined;
+  const label = (e: ScreenEffect) => e.param.label ?? camelCaseToWords(e.id);
+  const fields: PD.Params = {};
+  for (const effect of screen) {
+    const after: string[] = [];
+    const before: string[] = [];
+    for (const other of screen) {
+      if (other === effect || other.stage !== effect.stage) continue;
+      const otherFirst =
+        (effect.after && other.classes?.some((c) => effect.after!.includes(c))) ||
+        (other.before && effect.classes?.some((c) => other.before!.includes(c)));
+      const effectFirst =
+        (other.after && effect.classes?.some((c) => other.after!.includes(c))) ||
+        (effect.before && other.classes?.some((c) => effect.before!.includes(c)));
+      if (otherFirst) after.push(label(other));
+      if (effectFirst) before.push(label(other));
+    }
+    const decided = [
+      `Group: ${effect.stage}`,
+      after.length ? `after ${after.join(', ')}` : '',
+      before.length ? `before ${before.join(', ')}` : '',
+    ].filter((s) => s);
+    fields[effect.id] = PD.Numeric(
+      effect.order,
+      { min: -100, max: 100, step: 1 },
+      {
+        label: label(effect),
+        description: `Lower runs earlier, where its group and constraints leave the order open (${decided.join('; ')})`,
+      },
+    );
+  }
+  return PD.Group(fields, {
+    label: 'Effect Order',
+    description: 'The order of the effects where their groups and constraints leave it open: lower runs earlier',
+    hideIf: (p: { enabled?: boolean }) => p.enabled === false,
+  }) as PD.Any;
+}
+
+/**
+ * The canvas params with the post-processing of the effects of `effects` (`getPostprocessingParams`): what a UI shows.
+ * Typed as `Canvas3DParams`, whose built-in effects may be absent from it
+ */
+export function getCanvas3DParams(effects: EffectList): typeof Canvas3DParams {
+  return {
+    ...Canvas3DParams,
+    postprocessing: PD.Group(getPostprocessingParams(effects)),
+  } as unknown as typeof Canvas3DParams;
+}
+
+/**
+ * `props` (e.g. of a snapshot) normalized to the canvas params (`PD.normalizeParams`, defaults for the missing
+ * children), the post-processing values of effects not in `effects` (an outside effect not listed yet) kept as given:
+ * a canvas keeps them until the effect is listed (`Canvas3D.effects`)
+ */
+export function normalizeCanvas3DProps(effects: EffectList | undefined, props: unknown): Partial<Canvas3DProps> {
+  const params = effects ? getCanvas3DParams(effects) : Canvas3DParams;
+  const normalized: Partial<Canvas3DProps> = PD.normalizeParams(params, props, 'children');
+  const given = (props as Partial<Canvas3DProps> | undefined)?.postprocessing as Record<string, unknown> | undefined;
+  if (!given || !normalized.postprocessing) return normalized;
+  const postprocessing = normalized.postprocessing as Record<string, unknown>;
+  for (const id of Object.keys(given)) if (!(id in postprocessing)) postprocessing[id] = given[id];
+  // the priorities of the effects not listed too (the param's fields are the listed effects')
+  const priority = given.priority as Record<string, number> | undefined;
+  if (priority && typeof priority === 'object') {
+    postprocessing.priority = { ...priority, ...(postprocessing.priority as Record<string, number> | undefined) };
+  }
+  return normalized;
+}
+
+/**
+ * The value of `effect` (an effect's descriptor, `Canvas3D.effects`) in `props.postprocessing`, typed: an effect not
+ * built in has no field of `Canvas3DProps`. Undefined where none is set (the effect not drawn)
+ */
+export function getEffectValue<V>(props: Canvas3DProps, effect: { readonly id: string; readonly param: PD.Base<V> }) {
+  return (props.postprocessing as Record<string, unknown>)[effect.id] as V | undefined;
+}
+
+/**
+ * The partial props setting the value of `effect` (`Canvas3D.setProps`, the plugin's `setCanvas3DProps`), typed: an
+ * effect not built in has no field of `Canvas3DProps`
+ */
+export function effectProps<V>(
+  effect: { readonly id: string; readonly param: PD.Base<V> },
+  value: V,
+): PartialCanvas3DProps {
+  return { postprocessing: { [effect.id]: value } as PartialCanvas3DProps['postprocessing'] };
+}
+
 export type Canvas3DPrepareOptions = {
-  /** props other than the current ones, e.g. before setting them */
+  /**
+   * props other than the current ones, e.g. before setting them; its renderer props too (the colour space, the lights,
+   * the colour marker: the objects' programs under the globals they give, from the scene's recorded signatures)
+   */
   props?: Partial<Canvas3DProps>;
   /** also what the first interaction draws: picking, and marking as if objects were marked */
   interaction?: boolean;
@@ -215,6 +363,16 @@ export type PartialCanvas3DAttribs = {
     ? Canvas3DAttribs[K]
     : Partial<Canvas3DAttribs[K]>;
 };
+
+/** What a canvas is created with besides its props and attribs */
+export interface Canvas3DOptions {
+  /**
+   * The effects it draws (`Canvas3D.effects`, changed later there): the output chain's and the compose program's;
+   * none where undefined (the built-in ones: `DefaultCanvasEffects`). A list given is the canvas's (e.g. a plugin's,
+   * kept across its canvases), effects given are copied into a list of its own
+   */
+  readonly effects?: EffectList | Iterable<CanvasEffect>;
+}
 
 export { Canvas3DContext };
 
@@ -244,6 +402,13 @@ interface Canvas3DContext {
   readonly assetManager: AssetManager;
   readonly changed?: BehaviorSubject<undefined>;
   readonly pixelScale: number;
+  /**
+   * The drawing buffer's range in effect (`Props.displayRange` where the backend, browser and canvas support it,
+   * `GraphicsContext.setDisplayRange`): `standard` where they don't
+   */
+  readonly displayRange?: DisplayRange;
+  /** Whether the screen shows HDR now (`isHdrScreen`): with `displayRange`, why the range in effect is what it is */
+  readonly hdrScreen?: boolean;
 
   syncPixelScale(): void;
   setProps: (props?: Partial<Canvas3DContext.Props>) => void;
@@ -285,10 +450,20 @@ namespace Canvas3DContext {
      * `MaxContextLosses` losses within `ContextLossWindowMs`); each backend at most once, never back up the list
      */
     contextFallback: true,
+    /**
+     * The optional passes the context draws with (WBOIT, DPOIT, the volume pass, the clip ghost, illumination,
+     * multi-sampling): a registry given is the context's (e.g. a plugin's, passes added or removed later drawn from
+     * then on), a set is copied into a registry of its own; none where undefined (every one: `DefaultPasses`)
+     */
+    passes: undefined as PassRegistry | PassSet | undefined,
 
     handleResize: () => {},
   };
   export type Attribs = typeof DefaultAttribs;
+
+  function passRegistryOf(passes: PassRegistry | PassSet | undefined) {
+    return passes instanceof PassRegistry ? passes : new PassRegistry(passes);
+  }
 
   export const Params = {
     resolutionMode: PD.Select('auto', PD.arrayToOptions(['auto', 'scaled', 'native'] as const)),
@@ -299,6 +474,16 @@ namespace Canvas3DContext {
       ['wboit', 'Weighted, Blended'],
       ['dpoit', 'Depth Peeling'],
     ] as const),
+    /**
+     * The range the canvas shows (`DisplayRangeSetting`: the display transform), switched at runtime: the
+     * drawing buffer's, shared by the context's canvases; `Canvas3DContext.displayRange` tells the range in effect.
+     * Images and videos stay standard
+     */
+    displayRange: PD.Select<DisplayRangeSetting>('standard', DisplayRangeOptions, {
+      label: 'Display range',
+      description:
+        'Automatic: on an HDR screen the light above white (emitters, bloom, the glow light) shown brighter than white, where the browser supports it (WebGPU); standard elsewhere. Extended: forced (on a standard screen worse than standard)',
+    }),
   };
   export const DefaultProps = PD.getDefaultValues(Params);
   export type Props = PD.Values<typeof Params>;
@@ -351,6 +536,23 @@ namespace Canvas3DContext {
     if (hasDocument) document.addEventListener('visibilitychange', onVisibility);
     run();
     return { cancel };
+  }
+
+  /**
+   * The range in effect for `requested` on `graphics` (`GraphicsContext.setDisplayRange`; standard where it has none),
+   * set on the passes: the canvas's draw pass then keeps the light above 1 to the drawing buffer. `auto`: extended where
+   * the screen shows HDR (`isHdrScreen`; none without a canvas: standard)
+   */
+  function applyDisplayRange(
+    graphics: GraphicsContext,
+    passes: Passes,
+    requested: DisplayRangeSetting,
+    screen = true,
+  ): DisplayRange {
+    const asked: DisplayRange = requested === 'auto' ? (screen && isHdrScreen() ? 'extended' : 'standard') : requested;
+    const range = graphics.setDisplayRange?.(asked) ?? 'standard';
+    passes.draw.setExtended(range === 'extended');
+    return range;
   }
 
   /** The pixel scale of the drawing buffer for `p`, see `resolutionMode` */
@@ -426,9 +628,19 @@ namespace Canvas3DContext {
 
     const pixelScale = getPixelScale(p);
     const input = InputObserver.fromElement(canvas, { pixelScale, preventGestures: true });
+    const passSet = passRegistryOf(a.passes);
     const createPasses = () =>
-      new Passes(graphics, assetManager, { pickScale: p.pickScale, transparency: p.transparency });
+      new Passes(graphics, assetManager, passSet, { pickScale: p.pickScale, transparency: p.transparency });
     let passes = createPasses();
+    let displayRange = applyDisplayRange(graphics, passes, p.displayRange);
+    // `auto`: the range follows the screen (the window moved to another, HDR switched on or off)
+    const hdrQuery = typeof matchMedia !== 'undefined' ? matchMedia('(dynamic-range: high)') : undefined;
+    const onScreenChange = () => {
+      if (p.displayRange !== 'auto') return;
+      displayRange = applyDisplayRange(graphics, passes, p.displayRange);
+      changed.next(undefined);
+    };
+    hdrQuery?.addEventListener?.('change', onScreenChange);
 
     // debugging: hold down shift+ctrl+alt and press any mouse button to lose the context, which is then restored
     const simulateContextLoss = (e: MouseEvent) => {
@@ -514,25 +726,37 @@ namespace Canvas3DContext {
         },
       };
       const lost = graphics;
-      graphics.recreate().then((next) => {
-        if (settled || lost !== graphics || !next) {
-          next?.destroy({ doNotForceWebGLContextLoss: true });
+      graphics.recreate().then(
+        (next) => {
+          if (settled || lost !== graphics || !next) {
+            next?.destroy({ doNotForceWebGLContextLoss: true });
+            if (!settled && lost === graphics) {
+              settled = true;
+              timeout.cancel();
+              failed('not restored');
+            }
+            done(false);
+            return;
+          }
+          settled = true;
+          timeout.cancel();
+          const restored = replaceContext({ canvas, graphics: next, backend: current }, 'restore');
+          if (isDebugMode) console.log(restored ? 'context restored' : 'context not restored');
+          if (restored) contextRestored.next(now());
+          else failed('not restored');
+          done(restored);
+        },
+        (e) => {
+          // a context that can't be made again: not restored (no unhandled rejection)
+          console.error('Graphics context not restored', e);
           if (!settled && lost === graphics) {
             settled = true;
             timeout.cancel();
             failed('not restored');
           }
           done(false);
-          return;
-        }
-        settled = true;
-        timeout.cancel();
-        const restored = replaceContext({ canvas, graphics: next, backend: current }, 'restore');
-        if (isDebugMode) console.log(restored ? 'context restored' : 'context not restored');
-        if (restored) contextRestored.next(now());
-        else failed('not restored');
-        done(restored);
-      });
+        },
+      );
       return result;
     };
 
@@ -541,6 +765,11 @@ namespace Canvas3DContext {
 
     const changed = new BehaviorSubject<undefined>(undefined);
     const contextChanged = new Subject<ContextChange>();
+    // a pass added or removed: the transparency mode resolved again, the canvases follow (`changed`)
+    const passSetSub = passSet.changed.subscribe(() => {
+      passes.draw.syncPasses();
+      changed.next(undefined);
+    });
 
     let changing = false;
     type NextContext = { canvas: HTMLCanvasElement; graphics: GraphicsContext; backend?: GraphicsBackendDescriptor };
@@ -568,6 +797,7 @@ namespace Canvas3DContext {
       contextSubs = subscribeContext();
       // the old passes' assets: released by the canvas once the new ones drew (`Canvas3D`, `retiredPasses`)
       passes = createPasses();
+      displayRange = applyDisplayRange(graphics, passes, p.displayRange);
       syncPixelScale();
       pendingRestore?.cancel();
       pendingRestore = undefined;
@@ -661,6 +891,13 @@ namespace Canvas3DContext {
       get pixelScale() {
         return getPixelScale(p);
       },
+      get displayRange() {
+        // as the context has it now: a canvas configured on its first frame may not have confirmed the range asked
+        return graphics.getDisplayRange?.() ?? displayRange;
+      },
+      get hdrScreen() {
+        return isHdrScreen();
+      },
 
       syncPixelScale,
       setProps: (props?: Partial<Props>) => {
@@ -697,6 +934,12 @@ namespace Canvas3DContext {
           hasChanged = true;
         }
 
+        if (props.displayRange !== undefined && props.displayRange !== p.displayRange) {
+          p.displayRange = props.displayRange;
+          displayRange = applyDisplayRange(graphics, passes, p.displayRange);
+          hasChanged = true;
+        }
+
         if (hasChanged) changed.next(undefined);
       },
       setBackend,
@@ -727,6 +970,8 @@ namespace Canvas3DContext {
       },
       dispose: (options?: GraphicsDestroyOptions) => {
         disposed = true;
+        passSetSub.unsubscribe();
+        hdrQuery?.removeEventListener?.('change', onScreenChange);
         input.dispose();
 
         canvas.removeEventListener('mousedown', simulateContextLoss, false);
@@ -734,6 +979,148 @@ namespace Canvas3DContext {
         pendingRestore?.cancel();
         graphics.destroy(options);
 
+        contextLost.complete();
+        contextRestored.complete();
+        contextChanged.complete();
+        changed.complete();
+      },
+    };
+  }
+
+  /**
+   * The context for `graphics` without a canvas or input (e.g. a host's WebGPU device, Node): frames go to the
+   * drawing buffer the backend keeps without a canvas, or to an output (`Canvas3D.setOutput`, a target from outside,
+   * `GraphicsContext.wrapTarget`); input events are the host's (`InputObserver.create`, none). A lost context is
+   * replaced where the backend can create one without a canvas (`GraphicsContext.recreate`: WebGPU devices), and
+   * Canvas3D is built again on it (`contextChanged` with `restore`); a released one (`release`) only on `restore`.
+   * `owned` false: `graphics` stays its caller's, left when the context is disposed (a replacement after a loss is the
+   * context's own)
+   */
+  export function fromGraphicsWithoutCanvas(
+    graphics: GraphicsContext,
+    assetManager: AssetManager,
+    props: Partial<Props> = {},
+    options: { passes?: PassRegistry | PassSet; owned?: boolean } = {},
+  ): Canvas3DContext {
+    const owned = options.owned ?? true;
+    const input = InputObserver.create();
+    const attribs = { ...DefaultAttribs };
+    const p = { ...DefaultProps, ...props };
+    let current = graphics;
+    const passSet = passRegistryOf(options.passes);
+    let passes = new Passes(current, assetManager, passSet, p);
+    let displayRange = applyDisplayRange(current, passes, p.displayRange, false);
+    const pixelScale = 1;
+    const syncPixelScale = () => {};
+    const changed = new BehaviorSubject<undefined>(undefined);
+    const passSetSub = passSet.changed.subscribe(() => {
+      passes.draw.syncPasses();
+      changed.next(undefined);
+    });
+    /**
+     * As the canvas context's: the passes take the pick scale and transparency (`Canvas3D` follows `changed`); the
+     * resolution props are kept, a context without a canvas draws at its size
+     */
+    const setProps = (next?: Partial<Props>) => {
+      if (!next) return;
+      let hasChanged = false;
+      if (next.resolutionMode !== undefined) p.resolutionMode = next.resolutionMode;
+      if (next.pixelScale !== undefined) p.pixelScale = next.pixelScale;
+      if (next.pickScale !== undefined && next.pickScale !== p.pickScale) {
+        p.pickScale = next.pickScale;
+        passes.setPickScale(next.pickScale);
+        hasChanged = true;
+      }
+      if (next.transparency !== undefined && next.transparency !== p.transparency) {
+        p.transparency = next.transparency;
+        passes.setTransparency(next.transparency);
+        hasChanged = true;
+      }
+      if (next.displayRange !== undefined && next.displayRange !== p.displayRange) {
+        p.displayRange = next.displayRange;
+        displayRange = applyDisplayRange(current, passes, p.displayRange, false);
+        hasChanged = true;
+      }
+      if (hasChanged) changed.next(undefined);
+    };
+    const contextLost = new Subject<now.Timestamp>();
+    const contextRestored = new Subject<now.Timestamp>();
+    const contextChanged = new Subject<ContextChange>();
+    let released = false;
+    const replace = (lost: GraphicsContext) =>
+      lost.recreate().then(
+        (next) => {
+          if (!next || lost !== current) {
+            next?.destroy({ lost: true });
+            return false;
+          }
+          contextLostSub.unsubscribe();
+          current = next;
+          passes = new Passes(current, assetManager, passSet, p);
+          displayRange = applyDisplayRange(current, passes, p.displayRange, false);
+          contextLostSub = watch(current);
+          contextChanged.next({ previous: lost, reason: 'restore' });
+          lost.destroy({ lost: true });
+          contextRestored.next(now());
+          return true;
+        },
+        (e) => {
+          // a context that can't be made again: not restored (no unhandled rejection from the loss's watch)
+          console.error('Graphics context not restored', e);
+          return false;
+        },
+      );
+    const watch = (lost: GraphicsContext) =>
+      lost.contextLost.subscribe((t) => {
+        contextLost.next(t);
+        if (!released) replace(lost);
+      });
+    let contextLostSub = watch(current);
+    return {
+      get graphics() {
+        return current;
+      },
+      input,
+      get passes() {
+        return passes;
+      },
+      attribs,
+      props: p,
+      contextLost,
+      contextRestored,
+      contextChanged,
+      assetManager,
+      changed,
+      pixelScale,
+      get displayRange() {
+        return current.getDisplayRange?.() ?? displayRange;
+      },
+      // no screen: `auto` standard
+      hdrScreen: false,
+      syncPixelScale,
+      setProps,
+      release: () => {
+        if (released || current.isContextLost) return false;
+        released = true;
+        if (current.release()) return true;
+        released = false;
+        return false;
+      },
+      restore: async () => {
+        if (!released || !current.isContextLost) return false;
+        released = false;
+        const restored = await replace(current);
+        if (!restored) released = true;
+        return restored;
+      },
+      get isReleased() {
+        return released;
+      },
+      dispose: () => {
+        contextLostSub.unsubscribe();
+        passSetSub.unsubscribe();
+        input.dispose();
+        if (owned || current !== graphics) current.destroy();
         contextLost.complete();
         contextRestored.complete();
         contextChanged.complete();
@@ -781,7 +1168,7 @@ interface Canvas3D {
   commit(isSynchronous?: boolean): void;
   /**
    * Function for external "animation" control
-   * Calls commit.
+   * Calls commit. `manualDraw`: no frame drawn, a changed scene's neither; the caller draws (`renderView`)
    */
   tick(
     t: now.Timestamp,
@@ -792,6 +1179,30 @@ interface Canvas3D {
   syncVisibility(): void;
 
   requestDraw(): void;
+  /** Where frames go, see `setOutput` */
+  readonly output: 'drawing-buffer' | RenderTarget;
+  /**
+   * Where frames go (`RenderContext.output`): the drawing buffer (the default), or a target of the drawing buffer's
+   * size, e.g. over an outside texture (`GraphicsContext.wrapTarget`); a change draws the next frame whole. Marking's
+   * redraws go where the last frame went. A context change (`contextChanged`) puts it back to the drawing buffer: the
+   * target was the old context's, the host wraps its target of the new one and sets it again
+   */
+  setOutput(output: 'drawing-buffer' | RenderTarget): void;
+  /**
+   * What the last frame of the scene drew (`FrameProducts`: the image before marking, the depths, SSAO), valid until
+   * the next; undefined before the first frame and after the context changed
+   */
+  readonly products: FrameProducts | undefined;
+  /**
+   * After a frame whose products are other textures, or of another storage generation, than the frame's before
+   * (resized, released, other props, a new context): a holder of their handles reads them again
+   */
+  readonly productsChanged: Subject<FrameProducts>;
+  /**
+   * A host's draws at the points of the frame (`LayerPoint`); with the platform's handles only through
+   * `createCanvas3DComposition`. A change draws from the next frame on: `requestDraw`
+   */
+  readonly layers: Canvas3DLayers;
   /**
    * Makes the pipelines and resources frames with the props draw ready without drawing anything (see `PassBuilder`);
    * resolves when they are
@@ -816,14 +1227,58 @@ interface Canvas3D {
   getPrecompileList(): PrecompileList;
   resetPrecompileList(): void;
   /**
-   * Whether the last tick found nothing to do: nothing drawn or committed, and nothing under way that needs the next
-   * tick (a camera transition, the controls' animation or keys, an interaction, a hover pick, a hi-Z readback). A loop
-   * may stop asking for frames while it stays idle (`PluginAnimationLoop`, `PluginConfig.General.PauseLoopWhenIdle`)
-   * and ask again on `wake`. Code that changes the scene or the camera past this API must call `requestDraw`.
+   * Whether the last tick found nothing to do: nothing drawn, and nothing it would draw or complete next (`wantsFrames`
+   * false); under `manualDraw` too, where the caller draws (`renderView`). A loop may stop asking for frames while it
+   * stays idle (`PluginAnimationLoop`, `PluginConfig.General.PauseLoopWhenIdle`) and ask again on `wake`. Code that
+   * changes the scene or the camera past this API must call `requestDraw`.
    */
   readonly isIdle: boolean;
   /** Fires once after an idle tick when something gives the next tick work: a draw requested, input, a scene, camera or props change. */
   readonly wake: Observable<void>;
+  /**
+   * Whether the canvas needs further ticks without a change from outside, now (not as of the last tick): a frame to
+   * draw (requested, a resize, a camera transition, the controls moving, an interaction, an animation, the scene to
+   * commit, the marks to resolve, accumulating: temporal multi-sampling, illumination, marking's samples, XR) or work a
+   * tick completes (a hover pick, a Hi-Z readback, frames held for new props). A host driving the loop ticks while it
+   * is true (`tick` with `manualDraw`, then `renderView`)
+   */
+  readonly wantsFrames: boolean;
+  /**
+   * The progress of an accumulating image (temporal multi-sampling's samples, illumination's iterations) drawn over
+   * frames; undefined where none accumulates
+   */
+  readonly accumulation: { readonly done: number; readonly total: number } | undefined;
+  /**
+   * Before a frame records its passes: the frame (its views' cameras, without the samples' jitter), also for marking's
+   * redraws over the last one (`Canvas3DFrame.kind`); one object filled per frame, valid in the callback only
+   */
+  readonly frameStarted: Observable<Canvas3DFrame>;
+  /**
+   * After a frame recorded its passes (not completed on the GPU: `GraphicsContext.waitForGpuCommandsComplete`), with
+   * what it drew (`Canvas3DFrame.products`); as `frameStarted`, besides the timestamp-only `didDraw`
+   */
+  readonly frameDrawn: Observable<Canvas3DFrame>;
+  /**
+   * Draws a frame now where one is due (something changed, accumulating; `force`: in any case), recorded synchronously
+   * (inside a host's frame scope, `GraphicsContext.beginFrame`), and runs the interaction's picks; returns whether it
+   * drew. For a host's own loop after `tick(t, { manualDraw: true })`; `tick` without `manualDraw` calls it. `plan`: the
+   * frame composed by the host of the draw pass's parts (`ViewPlan`, `DrawPass.planFrame`) in place of the default
+   * one, drawn whole (no multi-sampling or illumination accumulated, no marking redrawn over an earlier image)
+   */
+  renderView(options?: { force?: boolean; isSynchronous?: boolean; plan?: ViewPlan }): boolean;
+  /**
+   * The ids drawn at `points` (window CSS pixels, top-left origin, as `identify`; exactly there), undefined where
+   * nothing; batched: one pick drawn and read for all (at the pick resolution, `pickScale`), asynchronous on every
+   * backend. Only what is pickable; a host's own content is the host's to resolve
+   */
+  queryIds(points: readonly Vec2[]): Promise<(PickingId | undefined)[]>;
+  /**
+   * The view depth at `points` (as `queryIds`): the distance along the view direction (an eye's in stereo) in the
+   * world's units, undefined where nothing pickable is drawn; compare with an anchor's (`-(view * anchor).z`, the
+   * frame's `Canvas3DFrameView.view`) to hide what is behind the molecule. From the pick pass's read, as `queryIds`
+   * (called in one tick, both share it)
+   */
+  queryDepth(points: readonly Vec2[]): Promise<(number | undefined)[]>;
 
   /** Reset the timers, used by "animate" */
   resetTime(t: number): void;
@@ -882,6 +1337,12 @@ interface Canvas3D {
   getImagePass(props: Partial<ImageProps>): ImagePass;
   getRenderObjects(): GraphicsRenderObject[];
 
+  /**
+   * The effects the canvas draws (`Canvas3DOptions.effects`), each by its id, its key in `props.postprocessing`; to
+   * add, remove or replace one. Of an effect not listed, the value is kept as given (in `props`) and drawn once listed
+   */
+  readonly effects: EffectList;
+
   /** Returns a copy of the current Canvas3D instance props */
   readonly props: Readonly<Canvas3DProps>;
   readonly attribs: Readonly<Canvas3DAttribs>;
@@ -913,6 +1374,12 @@ const cancelAnimationFrame =
 
 /** Longest time frames wait for the work a props change started, see `holdFramesUntilPrepared` */
 const MaxFrameHoldMs = 1000;
+/**
+ * Longest time frames wait for the pipelines of objects a commit added (`prepareObjects` requested them while they
+ * built): a representation appears whole rather than in parts (spheres before their cylinders) where they compile
+ * within it (most do, 50-100 ms), without stalling the canvas long for a large one (a 3j3q cartoon, 1.1 s)
+ */
+const MaxCommitHoldMs = 200;
 
 function syncCanvasBackground(canvas: HTMLCanvasElement | undefined, canvasProps: Canvas3DProps) {
   // A HeadlessPluginContext has no HTML canvas to style.
@@ -977,6 +1444,7 @@ namespace Canvas3D {
     ctx: Canvas3DContext,
     props: Partial<Canvas3DProps> = {},
     attribs: Partial<Canvas3DAttribs> = {},
+    options: Canvas3DOptions = {},
   ): Canvas3D {
     const { input, assetManager, contextLost } = ctx;
     let { graphics, passes, canvas } = ctx;
@@ -987,8 +1455,28 @@ namespace Canvas3D {
     let retiredPasses: Passes | undefined;
     const removeInstance = ctx.addInstance?.(() => requestDraw());
     const p: Canvas3DProps = { ...deepClone(DefaultCanvas3DParams), ...deepClone(props) };
-    let limitToSupported = createSupportedPropsLimiter(graphics);
+    const effects = options.effects instanceof EffectList ? options.effects : new EffectList(options.effects);
+    /** the values of the effects not listed (`EffectList.apply`), applied once listed; in `props` as given */
+    const keptEffects: Record<string, any> = {};
+    let supportedPropsLimiter = createSupportedPropsLimiter(graphics);
+    /** the effects not listed turned off (kept), those listed applied, the features unsupported turned off */
+    function limitToSupported(p: Canvas3DProps) {
+      effects.apply(p.postprocessing, keptEffects);
+      supportedPropsLimiter(p, effects.all, passes.set);
+    }
     limitToSupported(p);
+    /**
+     * Linear colour needs half-float colour targets (8-bit linear bands in the darks): display where the
+     * context has none it filters, said once
+     */
+    let linearNoted = false;
+    function limitColorSpace<R extends { colorSpace?: ColorSpace }>(r: R): R {
+      if (r.colorSpace !== 'linear' || getHdrColorType(graphics) !== 'uint8') return r;
+      if (!linearNoted) console.info('Not supported by the graphics backend, turned off: linear colour space');
+      linearNoted = true;
+      return { ...r, colorSpace: 'display' };
+    }
+    p.renderer = limitColorSpace(p.renderer);
     const a = { ...deepClone(DefaultCanvas3DAttribs), ...deepClone(attribs) };
 
     const reprCount = new BehaviorSubject(0);
@@ -996,6 +1484,11 @@ namespace Canvas3D {
 
     let startTime = now();
     const didDraw = new BehaviorSubject<now.Timestamp>(0 as now.Timestamp);
+    const productsChanged = new Subject<FrameProducts>();
+    /** the last frame's products (`Canvas3D.products`) */
+    let products: FrameProducts | undefined;
+    /** the resources of the products last announced (`productsChanged`) */
+    const announcedProducts = new FrameProductTable();
     const commited = new BehaviorSubject<now.Timestamp>(0 as now.Timestamp);
     const commitQueueSize = new BehaviorSubject<number>(0);
 
@@ -1015,7 +1508,10 @@ namespace Canvas3D {
     // next tick work.
     let idle = false;
     let drewInTick = false;
+    /** whether the last frame drawn was a host's (`renderView`'s `plan`) */
+    let lastPlanned = false;
     const wake = new Subject<void>();
+    const frameEvents = createCanvas3DFrameEvents();
     function busy() {
       if (!idle) return;
       idle = false;
@@ -1024,6 +1520,7 @@ namespace Canvas3D {
     // bumped once per render() call; spans stereo eyes and multi-sample jitter
     // sub-renders of that call, so their cull results can be safely reused
     let frame: Frame = createFrame();
+    let output: 'drawing-buffer' | RenderTarget = 'drawing-buffer';
 
     syncCanvasBackground(canvas, p);
     updateViewport();
@@ -1031,6 +1528,7 @@ namespace Canvas3D {
       dColorMarker: isMaterialColorMarker(p.renderer, p.marking),
       // `props.renderer` may be partial (shallow merge above); the renderer fills in its defaults
       dLightCount: Math.min(p.renderer.light?.length ?? RendererParams.light.defaultValue.length, MaxLightCount),
+      dLinearColor: p.renderer.colorSpace === 'linear',
     });
 
     function getSceneRadius() {
@@ -1061,12 +1559,13 @@ namespace Canvas3D {
       getFrame: () => frame,
     };
     /** the parts bound to the graphics context, made again by a context change (`setContext`) */
-    let { hiZ, renderer, shaderManager, pickHelper, rayHelper, multiSampleHelper } = createCanvas3DContextParts({
+    let { hiZ, renderer, shaderManager, pickHelper, rayHelper, history } = createCanvas3DContextParts({
       graphics,
       passes,
       canvas,
       scene,
       helper,
+      effects,
       hiZProps: p.hiZ,
       rendererProps: p.renderer,
       pickOptions,
@@ -1193,7 +1692,7 @@ namespace Canvas3D {
 
     let notifyDidDraw = true;
 
-    function render(force: boolean, xrFrame?: XRFrame) {
+    function render(force: boolean, xrFrame?: XRFrame, plan?: ViewPlan) {
       if (graphics.isContextLost) return false;
       if (graphics.xr.session && !xrFrame) return false;
 
@@ -1232,7 +1731,7 @@ namespace Canvas3D {
         if (isDebugMode) console.log('New frame');
       }
 
-      const didRender = renderFrame(shouldRender, cameraChanged, xrChanged, xrFrame, markingUpdated);
+      const didRender = renderFrame(shouldRender, cameraChanged, xrChanged, xrFrame, markingUpdated, plan);
 
       if (didRender && retiredPasses) {
         retiredPasses.dispose();
@@ -1261,8 +1760,12 @@ namespace Canvas3D {
         return hiZ;
       },
       get multiSampleHelper() {
-        return multiSampleHelper;
+        return getMultiSampleHelper();
       },
+      get history() {
+        return history;
+      },
+      effects,
       get pickHelper() {
         return pickHelper;
       },
@@ -1276,6 +1779,9 @@ namespace Canvas3D {
       get frame() {
         return frame;
       },
+      get output() {
+        return output;
+      },
       props: p,
       attribs: a,
       get disposed() {
@@ -1285,7 +1791,8 @@ namespace Canvas3D {
         return isContextLost || graphics.isContextLost;
       },
     };
-    const preparer = createCanvas3DPreparer(parts);
+    // the recorder made below, read when a prepare plans
+    const preparer = createCanvas3DPreparer(parts, () => precompileRecorder.getList());
     const renderFrame = createCanvas3DFrameRender({
       parts,
       getOcclusionPyramid,
@@ -1295,6 +1802,14 @@ namespace Canvas3D {
       requestFrame: () => {
         forceNextRender = true;
       },
+      didDrawFrame: (drawn) => {
+        products = drawn;
+        if (announcedProducts.sameResources(drawn)) return;
+        announcedProducts.copyFrom(drawn);
+        productsChanged.next(drawn);
+      },
+      events: frameEvents,
+      time: () => currentTime,
     });
     const cameraReset = createCanvas3DCameraReset({
       parts,
@@ -1306,20 +1821,24 @@ namespace Canvas3D {
 
     /** prepares of new props, and holds (`holdFrames`), that frames wait for, see `holdFramesUntilPrepared` */
     let propsPreparing = 0;
+    /** frames held after a commit while what it added compiles (`holdFramesWhileCompiling`) */
+    let commitHolding = 0;
     /**
      * Frames with the current props wait until what they draw with is ready, when that is not the case yet (e.g.
      * WebGPU pipelines of illumination compiling, whose draws would be skipped): the last frame stays shown meanwhile,
      * instead of frames missing those draws (e.g. only the background); for at most `MaxFrameHoldMs`, so that work
      * that does not settle doesn't freeze the canvas
      */
-    function holdFrames(until: Promise<unknown>, maxMs = MaxFrameHoldMs) {
-      propsPreparing += 1;
+    function holdFrames(until: Promise<unknown>, maxMs = MaxFrameHoldMs, commit = false) {
+      if (commit) commitHolding += 1;
+      else propsPreparing += 1;
       let held = true;
       const release = () => {
         if (!held) return;
         held = false;
         clearTimeout(limit);
-        propsPreparing -= 1;
+        if (commit) commitHolding -= 1;
+        else propsPreparing -= 1;
         requestDraw();
       };
       const limit = setTimeout(release, maxMs);
@@ -1332,6 +1851,9 @@ namespace Canvas3D {
      */
     function holdFramesUntilPrepared(inFlight = false) {
       if (isContextLost || graphics.isContextLost) return;
+      // the frames wait for their own pipelines only: those of hovering (pick, marking) with the new props compiled in
+      // idle time, before a hover would skip their draws
+      preparer.scheduleWarmUp();
       const { pending } = graphics.resources;
       const trackedCount = pending.trackedCount;
       const ready = preparer.prepare();
@@ -1350,16 +1872,120 @@ namespace Canvas3D {
       ready.then(release);
     }
 
-    function draw(options?: { force?: boolean; isSynchronous?: boolean; xrFrame?: XRFrame }) {
-      if (drawPaused || isContextLost) return;
-      if (propsPreparing > 0 || !shaderManager.finalizeRequired(options?.isSynchronous)) {
+    /**
+     * Frames wait while work already requested is pending, for at most `MaxCommitHoldMs`: after a commit, the pipelines
+     * `prepareObjects` requested while the added objects built, so that they appear whole rather than in parts. Nothing
+     * is planned or requested here: a prepare before the first frame would plan objects as they are before it (splats
+     * before their first sort on the GPU) and compile what no frame draws
+     */
+    function holdFramesWhileCompiling() {
+      if (isContextLost || graphics.isContextLost) return;
+      const { pending } = graphics.resources;
+      if (pending.isReady()) return;
+      // the work requested so far (what the commit added), not what starts meanwhile; counted apart from the props'
+      // holds, so that the next commit does not take this one for a props hold (and prepare the whole scene)
+      holdFrames(pending.whenSettled(), MaxCommitHoldMs, true);
+    }
+
+    function draw(options?: { force?: boolean; isSynchronous?: boolean; xrFrame?: XRFrame; plan?: ViewPlan }) {
+      if (drawPaused || isContextLost) return false;
+      if (propsPreparing > 0 || commitHolding > 0 || !shaderManager.finalizeRequired(options?.isSynchronous)) {
         forceNextRender = true;
-        return;
+        return false;
       }
-      if (render(!!options?.force, options?.xrFrame)) {
+      if (render(!!options?.force, options?.xrFrame, options?.plan)) {
         drewInTick = true;
+        lastPlanned = !!options?.plan;
         if (notifyDidDraw) didDraw.next((now() - startTime) as now.Timestamp);
+        return true;
       }
+      return false;
+    }
+
+    /** a frame of the canvas drawn where due, and the interaction's picks (`Canvas3D.renderView`) */
+    function renderView(options?: { force?: boolean; isSynchronous?: boolean; xrFrame?: XRFrame; plan?: ViewPlan }) {
+      if (isContextLost) return false;
+      const drawn = draw(options);
+      if (!camera.transition.inTransition && !graphics.isContextLost) {
+        interactionHelper.tick(currentTime);
+      }
+      return drawn;
+    }
+
+    /** whether a tick would draw: requested, changes pending, moving, accumulating (`Canvas3D.wantsFrames`) */
+    function wantsDraw() {
+      if (forceNextRender || forceDrawAfterAllCommited || cameraReset.requested || resizeRequested) return true;
+      if (marks.pending || scene.needsCommit) return true;
+      if (camera.transition.inTransition || controls.isAnimating || controls.isMoving || isActivelyInteracting) {
+        return true;
+      }
+      if (graphics.xr.session) return true;
+      if (renderer.props.enableAnimation && scene.hasAnimation) return true;
+      // a host's frame (`renderView`'s `plan`) accumulates nothing: no iterations or samples left to draw after one
+      if (!lastPlanned && isAccumulating()) return true;
+      // the marking pass's samples this view's only where it drew last (`Passes.claim`: another view's left are finished
+      // when this one draws)
+      return passes.lastView === history && passes.draw.marking.needsMoreSamples;
+    }
+
+    /** the samples' order of the canvas, made for the context's multi-sampling pass (none where its set has none) */
+    let multiSampleHelper: MultiSampleHelper | undefined;
+    let multiSampleHelperPass: MultiSamplePass | undefined;
+    function getMultiSampleHelper() {
+      const pass = passes.multiSample;
+      if (pass !== multiSampleHelperPass) {
+        multiSampleHelperPass = pass;
+        multiSampleHelper = pass?.createHelper();
+      }
+      return multiSampleHelper;
+    }
+
+    /** whether the next default frame adds to the image: illumination's iterations or temporal samples left */
+    function isAccumulating() {
+      const { illumination } = passes;
+      if (!illumination?.supported || !p.illumination.enabled) return isTemporalAccumulating();
+      if (!illumination.shouldRender(p.illumination, history)) return false;
+      // past the first iteration the frame draws only with a scene, or with no wait after interacting (`renderFrame`)
+      return scene.count > 0 || illumination.getIteration(history) === 0 || p.userInteractionReleaseMs === 0;
+    }
+
+    function isTemporalAccumulating() {
+      const helper = getMultiSampleHelper();
+      return p.multiSample.mode === 'temporal' && !!helper && helper.nextSample !== -2;
+    }
+
+    function wantsFrames() {
+      if (isContextLost || graphics.isContextLost) return false;
+      return wantsDraw() || propsPreparing > 0 || commitHolding > 0 || hiZ.isPending || interactionHelper.isPending;
+    }
+
+    function getAccumulation() {
+      const { illumination } = passes;
+      if (illumination?.supported && p.illumination.enabled) {
+        const total = illumination.getMaxIterations(p.illumination);
+        return { done: Math.min(illumination.getIteration(history), total), total };
+      }
+      if (!isTemporalAccumulating()) return undefined;
+      const total = getJitterOffsets(p.multiSample.sampleLevel).length;
+      return { done: Math.max(0, getMultiSampleHelper()!.nextSample), total };
+    }
+
+    /** the points' pick data, one pick for all (`queryIds`, `queryDepth`) */
+    function queryPoints(points: readonly Vec2[]): Promise<readonly (PickQueryHit | undefined)[]> {
+      const none = () => points.map(() => undefined);
+      if (graphics.isContextLost || points.length === 0) return Promise.resolve(none());
+      shaderManager.finalize(['pick'], true);
+      const cam = p.camera.stereo.name === 'on' ? stereoCamera : camera;
+      const poll = pickHelper.query(points, cam, frame);
+      return new Promise((resolve) => {
+        const check = () => {
+          const result = poll();
+          if (result !== 'pending') return resolve(result ?? none());
+          if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(check);
+          else setTimeout(check, 16);
+        };
+        check();
+      });
     }
 
     function requestDraw() {
@@ -1380,7 +2006,8 @@ namespace Canvas3D {
       idle = false;
       currentTime = t;
       renderer.setTime((currentTime - startTime) / 1000);
-      commit(options?.isSynchronous);
+      // under `manualDraw` the caller draws: a changed scene's frame too
+      commit(options?.isSynchronous, options?.manualDraw);
 
       // update the controler before the camera transition
       if (options?.updateControls) {
@@ -1392,29 +2019,9 @@ namespace Canvas3D {
       // the last frame culled against older levels, these of its view arrived: drawn again (`HiZPass.noteCulled`)
       if (hiZ.takeCatchUp()) forceNextRender = true;
 
-      if (options?.manualDraw) {
-        return;
-      }
-
-      draw({ isSynchronous: options?.isSynchronous, xrFrame: options?.xrFrame });
-      if (!camera.transition.inTransition && !graphics.isContextLost) {
-        interactionHelper.tick(currentTime);
-      }
-      idle =
-        !drewInTick &&
-        !forceNextRender &&
-        !forceDrawAfterAllCommited &&
-        !cameraReset.requested &&
-        !resizeRequested &&
-        !marks.pending &&
-        !scene.needsCommit &&
-        !camera.transition.inTransition &&
-        !controls.isAnimating &&
-        !controls.isMoving &&
-        !isActivelyInteracting &&
-        !hiZ.isPending &&
-        !interactionHelper.isPending &&
-        !graphics.xr.session;
+      // the caller draws (`renderView`): idle where nothing would be drawn or completed
+      if (!options?.manualDraw) renderView({ isSynchronous: options?.isSynchronous, xrFrame: options?.xrFrame });
+      idle = !drewInTick && !wantsFrames();
     }
 
     let animationFrameCB: FrameRequestCallback | XRFrameRequestCallback | undefined = undefined;
@@ -1489,7 +2096,8 @@ namespace Canvas3D {
 
     const precompileRecorder = new PrecompileRecorder();
 
-    function commit(isSynchronous: boolean = false) {
+    /** `deferDraw`: the frame of a changed scene left to the caller's `renderView` (`tick` with `manualDraw`) */
+    function commit(isSynchronous: boolean = false, deferDraw = false) {
       const allCommited = commitScene(isSynchronous);
       shaderManager.updateRequired(p);
       // Only reset the camera after the full scene has been commited.
@@ -1497,7 +2105,8 @@ namespace Canvas3D {
         cameraReset.resolve();
         if (forceDrawAfterAllCommited) {
           if (helper.debug.isEnabled) helper.debug.update();
-          draw({ force: true });
+          if (deferDraw) forceNextRender = true;
+          else draw({ force: true });
           forceDrawAfterAllCommited = false;
         }
         commited.next(now());
@@ -1511,12 +2120,27 @@ namespace Canvas3D {
       // after the scene: a representation moved between the layers is removed from the scene (its renderable disposed,
       // with resources it may share with the new one) before the overlay creates its renderable
       const overlayChanged = commitOverlay();
-      if (sceneChanged || overlayChanged) preparer.releasePreparedObjects();
-      // frames held for the props (`holdFramesUntilPrepared`) wait for the new scene too: the hold's prepare had the
-      // previous one, so the first frame after it would compile (and skip) the draws of what was added meanwhile; after
-      // the overlay, whose objects change the passes' targets (e.g. DOF's)
-      if ((sceneChanged || overlayChanged) && propsPreparing > 0) holdFramesUntilPrepared();
+      if (sceneChanged || overlayChanged) {
+        preparer.releasePreparedObjects();
+        // frames held for the props (`holdFramesUntilPrepared`) wait for the new scene too: the hold's prepare had the
+        // previous one, so the first frame after it would compile (and skip) the draws of what was added meanwhile;
+        // after the overlay, whose objects change the passes' targets (e.g. DOF's). Otherwise briefly while what was
+        // added compiles (`holdFramesWhileCompiling`)
+        // A commit that switches the colour targets' type (the first emitter: half-float) holds for a prepare of the whole
+        // scene too: the objects drawn so far have no pipelines for the targets of the new type
+        if (propsPreparing > 0 || colorTypeChanges()) holdFramesUntilPrepared();
+        else holdFramesWhileCompiling();
+      }
       return true;
+    }
+
+    /** Whether the next frame draws into colour targets of another type than the last (`DrawPass.colorTypeFor`) */
+    function colorTypeChanges() {
+      const { colorSpace } = renderer.props;
+      const next = passes.draw.colorTypeFor(p.postprocessing, scene, colorSpace);
+      const { illumination } = passes;
+      const traced = illumination?.supported && p.illumination.enabled;
+      return next !== (traced ? illumination.colorType : passes.draw.colorType);
     }
 
     /** The overlay and screen layers: few objects, out of the scene's bounds, committed at once without its camera reset */
@@ -1617,7 +2241,7 @@ namespace Canvas3D {
         userInteractionReleaseMs: p.userInteractionReleaseMs,
         viewport: p.viewport,
 
-        postprocessing: { ...p.postprocessing },
+        postprocessing: { ...p.postprocessing, ...keptEffects },
         marking: { ...p.marking },
         clipGhost: p.clipGhost,
         multiSample: { ...p.multiSample },
@@ -1650,6 +2274,15 @@ namespace Canvas3D {
 
     addConsoleStatsProvider(consoleStats);
 
+    const effectsChangedSub = effects.changed.subscribe(() => {
+      busy();
+      limitToSupported(p);
+      shaderManager.updateRequired(p);
+      holdFramesUntilPrepared();
+      preparer.scheduleTargetRelease();
+      requestDraw();
+    });
+
     const ctxChangedSub = ctx.changed?.subscribe(() => {
       scene.setTransparency(passes.draw.transparency);
       // e.g. the pipelines of another transparency mode: frames wait for them as for a props change
@@ -1680,7 +2313,7 @@ namespace Canvas3D {
     function setContext(change: Canvas3DContext.ContextChange) {
       const { renderer: rendererProps, hiZ: hiZProps } = getProps();
       preparer.destroyItems();
-      disposeCanvas3DContextParts({ hiZ, renderer, shaderManager, pickHelper, rayHelper, multiSampleHelper });
+      disposeCanvas3DContextParts({ hiZ, renderer, shaderManager, pickHelper, rayHelper, history });
       for (const s of contextSubs) s.unsubscribe();
 
       graphics = ctx.graphics;
@@ -1692,6 +2325,10 @@ namespace Canvas3D {
       }
       passes = ctx.passes;
       canvas = ctx.canvas;
+      // of the previous context's passes
+      products = undefined;
+      // a target of the previous context (`setOutput`): frames go to the drawing buffer until the host sets one again
+      output = 'drawing-buffer';
 
       // the corner axes are made again below, not by a representation
       const axesObjects = new Set(helper.axes.renderObjects);
@@ -1706,17 +2343,22 @@ namespace Canvas3D {
 
       helper.pointer.setContext(graphics);
       xrManager.setContext(graphics);
-      limitToSupported = createSupportedPropsLimiter(graphics);
+      supportedPropsLimiter = createSupportedPropsLimiter(graphics);
       limitToSupported(p);
+      // linear colour where the new context has half-float targets only (a fallback to one without: display)
+      const limitedRenderer = limitColorSpace(rendererProps);
+      p.renderer = limitColorSpace(p.renderer);
+      if (limitedRenderer !== rendererProps) scene.setGlobals({ ...scene.globals, dLinearColor: false });
 
-      ({ hiZ, renderer, shaderManager, pickHelper, rayHelper, multiSampleHelper } = createCanvas3DContextParts({
+      ({ hiZ, renderer, shaderManager, pickHelper, rayHelper, history } = createCanvas3DContextParts({
         graphics,
         passes,
         canvas,
         scene,
         helper,
+        effects,
         hiZProps,
-        rendererProps,
+        rendererProps: limitedRenderer,
         pickOptions: { ...pickOptions, pickPadding: p.pickPadding },
         viewport: { x, y, width, height },
         getOcclusionPyramid,
@@ -1926,14 +2568,31 @@ namespace Canvas3D {
         return idle;
       },
       wake,
+      get wantsFrames() {
+        return wantsFrames();
+      },
+      get accumulation() {
+        return getAccumulation();
+      },
+      frameStarted: frameEvents.frameStarted,
+      frameDrawn: frameEvents.frameDrawn,
+      renderView: (options) => renderView(options),
+      queryIds: async (points) => (await queryPoints(points)).map((h) => h?.id),
+      queryDepth: async (points) => (await queryPoints(points)).map((h) => h?.depth),
       didDraw,
+      get products() {
+        return products;
+      },
+      productsChanged,
+      layers: helper.layers,
       commited,
       commitQueueSize,
       reprCount,
       resized,
       setProps: (properties, doNotRequestDraw = false) => {
-        const props: PartialCanvas3DProps =
+        let props: PartialCanvas3DProps =
           typeof properties === 'function' ? produce(getProps(), properties as any) : properties;
+        if (props.renderer?.colorSpace) props = { ...props, renderer: limitColorSpace(props.renderer) };
         busy();
 
         if (props.sceneRadiusFactor !== undefined) {
@@ -2035,6 +2694,7 @@ namespace Canvas3D {
               p.marking,
             ),
             dLightCount: Math.min(props.renderer?.light?.length ?? renderer.props.light.length, MaxLightCount),
+            dLinearColor: (props.renderer?.colorSpace ?? renderer.props.colorSpace) === 'linear',
           });
         }
         if (props.renderer) {
@@ -2074,12 +2734,33 @@ namespace Canvas3D {
         if (attribs.xr) xrManager.setAttribs(attribs.xr);
         if (attribs.warmUp !== undefined) a.warmUp = attribs.warmUp;
       },
+      get output() {
+        return output;
+      },
+      setOutput: (value: 'drawing-buffer' | RenderTarget) => {
+        if (value === output) return;
+        output = value;
+        // marking's base was presented to the last output: not redrawn into this one
+        passes.draw.marking.invalidate();
+        requestDraw();
+      },
       getImagePass: (props: Partial<ImageProps> = {}) => {
-        const pass = new ImagePass(graphics, assetManager, renderer, scene, camera, helper, props, () => {
-          if (!scene.needsCommit && !helper.overlay.scene.needsCommit) return false;
-          commit(true);
-          return true;
-        });
+        const pass = new ImagePass(
+          graphics,
+          assetManager,
+          renderer,
+          scene,
+          camera,
+          helper,
+          props,
+          passes.set,
+          effects,
+          () => {
+            if (!scene.needsCommit && !helper.overlay.scene.needsCommit) return false;
+            commit(true);
+            return true;
+          },
+        );
         imagePasses.add(new WeakRef(pass));
         return pass;
       },
@@ -2110,6 +2791,7 @@ namespace Canvas3D {
       },
       debugRegistry: helper.debug,
       xr,
+      effects,
       dispose: () => {
         canvasDisposed = true;
         retiredPasses?.dispose();
@@ -2120,6 +2802,7 @@ namespace Canvas3D {
         contextLostSub?.unsubscribe();
         ctxChangedSub?.unsubscribe();
         ctxContextChangedSub?.unsubscribe();
+        effectsChangedSub.unsubscribe();
         for (const s of contextSubs) s.unsubscribe();
 
         for (const s of xrSubs) s.unsubscribe();
@@ -2145,11 +2828,16 @@ namespace Canvas3D {
         hiZ.dispose();
         pickHelper.dispose();
         rayHelper.dispose();
+        // nothing of this view finished later on the context's passes (`Passes.claim`)
+        passes.release(history);
+        history.dispose();
         xrManager.dispose();
 
         reprCount.complete();
         interactionEvent.complete();
         didDraw.complete();
+        frameEvents.dispose();
+        productsChanged.complete();
         wake.complete();
         resized.complete();
         commited.complete();

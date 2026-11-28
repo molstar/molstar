@@ -33,6 +33,11 @@ export interface UniformRing {
    * (render bundles) may bind a released buffer
    */
   arenaReplacements: number;
+  /**
+   * Arena slots read from the ring so far (`UniformArena`: changed after a draw of the submission read them): the ring
+   * is written anew each submission, so a render bundle binding one would replay with other data
+   */
+  arenaRingReads: number;
   /** Copies `data` into the ring */
   write: (data: Uint8Array) => UniformSlot;
   /** Uploads the snapshots of the current submission, call before submitting */
@@ -65,6 +70,7 @@ export function createUniformRing(
     device,
     byteCounts,
     arenaReplacements: 0,
+    arenaRingReads: 0,
     stats,
     write: (data: Uint8Array) => {
       const alignment = device.limits.minUniformBufferOffsetAlignment;
@@ -140,7 +146,8 @@ export function createUniformSnapshot(ring: UniformRing, size: number): UniformS
  * Uniform blocks of one owner (a render item, a shared material) in one buffer, a slot each, so that one bind group
  * with dynamic offsets serves all of them. Slots keep their data across submissions and are written with `writeBuffer`
  * when it changed. `writeBuffer` runs before the commands of the current submission, so a change after a draw of the
- * current submission read the slot goes to a ring snapshot for the rest of the submission, and to the slot in the next.
+ * current submission read the slot goes to a ring snapshot for the rest of the submission, and to the slot in the next
+ * (`UniformRing.arenaRingReads`).
  * The buffer grows by replacing it (the old one is released after the submission, slots are written anew).
  *
  * With `pages`, the slots are ranges of shared uniform pages instead (`WebGPUDrawContext.uniformPages`), freed with
@@ -215,6 +222,7 @@ export function createUniformArena(
               ringSlot = ring.write(bytes);
               changed = false;
             }
+            ring.arenaRingReads += 1;
             return ringSlot;
           }
           if (changed || pending || writtenGeneration !== generation) {
@@ -223,6 +231,7 @@ export function createUniformArena(
               ringEpoch = epoch;
               changed = false;
               pending = true;
+              ring.arenaRingReads += 1;
               return ringSlot;
             }
             ring.device.queue.writeBuffer(b, offset, bytes, 0, alignTo(size, 4));

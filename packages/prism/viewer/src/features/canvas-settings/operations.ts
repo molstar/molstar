@@ -8,12 +8,21 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Canvas3DParams, type Canvas3DProps, type PartialCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
+import {
+  Canvas3DParams,
+  type Canvas3DProps,
+  type DisplayRangeSetting,
+  type PartialCanvas3DProps,
+} from '@molstar/graphics/canvas3d/canvas3d';
+import type { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { getLightMode, LightModeParam, lightModeProps } from '@molstar/graphics/canvas3d/light-mode';
 import { type ApiContext, ApiResult, type ApiFailure, type OperationDefinition } from '../../api/area.js';
 import { OptionalParam, SwitchParam, type SwitchValue } from '../../api/params.js';
 import { checkValues } from '../../api/run.js';
 import { changeWords } from '../../api/change-words.js';
-import { graphicsBackendIds } from '../../sources/viewer-sources.js';
+import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
+import type { ColorSpace } from '@molstar/graphics/gl/renderer';
+import { graphicsBackendIds, outsideEffectParams } from '../../sources/viewer-sources.js';
 
 // The `canvas-settings` feature's operations (api.md §2, the `canvas` row; viewer-spec.md §3.1): added to the
 // core's `canvas` area, as only built-in features may. The card's sections edit through `canvas.settings` (one section's
@@ -27,9 +36,11 @@ export const CanvasSections = {
     style: Canvas3DParams.postprocessing.params.background,
   }),
   lighting: PD.Group({
+    light: LightModeParam,
     occlusion: Canvas3DParams.postprocessing.params.occlusion,
     shadow: Canvas3DParams.postprocessing.params.shadow,
     outline: Canvas3DParams.postprocessing.params.outline,
+    glowLight: Canvas3DParams.postprocessing.params.glowLight,
     dof: { ...Canvas3DParams.postprocessing.params.dof, label: 'Depth of field' },
     fog: Canvas3DParams.cameraFog,
   }),
@@ -42,11 +53,157 @@ export const CanvasSections = {
     multiSample: Canvas3DParams.multiSample,
     sharpening: Canvas3DParams.postprocessing.params.sharpening,
     bloom: Canvas3DParams.postprocessing.params.bloom,
+    toneMapping: Canvas3DParams.postprocessing.params.toneMapping,
+    colorSpace: { ...Canvas3DParams.renderer.params.colorSpace, label: 'Color space' },
     volumeResolutionScale: { ...Canvas3DParams.volumeResolutionScale, label: 'Volume resolution' },
   }),
+  // The effects the canvas draws that are not built in (an extension's): no fixed params, those of the effects listed
+  // (`sectionParams`, `CanvasState.outsideEffects`); the section shown where there are any
+  effects: PD.Group({}),
 };
 
 export type CanvasSection = keyof typeof CanvasSections;
+
+/** The sections' fields that are post-processing effects, by their ids (`CanvasState.effects`). */
+const EffectFields: Partial<Record<CanvasSection, readonly string[]>> = {
+  lighting: ['occlusion', 'shadow', 'outline', 'glowLight', 'dof'],
+  advanced: ['sharpening', 'bloom', 'toneMapping'],
+};
+
+/**
+ * The sections' fields that are optional passes, by their kinds (`CanvasState.passes`): not shown where the context
+ * does not compose the pass (`PluginContext.canvas3dPasses`)
+ */
+const PassFields: Partial<Record<CanvasSection, Readonly<Record<string, string>>>> = {
+  advanced: { illumination: 'illumination', multiSample: 'multiSample', volumeResolutionScale: 'volume' },
+};
+
+/** The features of a section's fields the device may not draw (`CanvasState.unsupported`), by field */
+function featureOf(section: CanvasSection, field: string): string | undefined {
+  // the Effects section's fields are effects, by their ids
+  if (section === 'effects' || EffectFields[section]?.includes(field)) return field;
+  const pass = PassFields[section]?.[field];
+  return pass === 'volume' ? undefined : pass;
+}
+
+/** The effects as said when the viewer does not draw them ("This viewer does not draw shadows."). */
+const EffectNames: Readonly<Record<string, string>> = {
+  occlusion: 'ambient occlusion',
+  shadow: 'shadows',
+  outline: 'outlines',
+  glowLight: 'the glow light',
+  dof: 'depth of field',
+  sharpening: 'sharpening',
+  bloom: 'bloom',
+  toneMapping: 'tone mapping',
+  illumination: 'illumination',
+  multiSample: 'multi-sampling',
+  volumeResolutionScale: 'volumes at a lower resolution',
+};
+
+// Param definitions only, like the sections themselves: one cache for the page.
+const sectionParamsCache = new Map<string, PD.Params>();
+
+/**
+ * A section's params with the effects the canvas does not draw hidden (`effects`: `CanvasState.effects`; undefined:
+ * all shown) and the optional passes the context does not compose (`passes`: `CanvasState.passes`; undefined: all
+ * shown), their values kept as they are: the same object for the same ones, so a form is made again only when they
+ * change.
+ */
+export function canvasSectionParams(
+  section: CanvasSection,
+  effects: readonly string[] | undefined,
+  passes?: readonly string[],
+  /** the display range in effect, said (`CanvasState.hdr`): in the light mode's description */
+  hdr?: string,
+): PD.Params {
+  const params = CanvasSections[section].params as PD.Params;
+  const hidden = effects ? (EffectFields[section] ?? []).filter((id) => !effects.includes(id)) : [];
+  if (passes) {
+    for (const [field, kind] of Object.entries(PassFields[section] ?? {})) {
+      if (!passes.includes(kind)) hidden.push(field);
+    }
+  }
+  const said = section === 'lighting' && hdr ? hdr : '';
+  if (!hidden.length && !said) return params;
+  const key = `${section}:${hidden.join(',')}:${said}`;
+  let out = sectionParamsCache.get(key);
+  if (!out) {
+    out = { ...params };
+    for (const id of hidden) out[id] = { ...params[id], isHidden: true };
+    if (said) out.light = { ...params.light, description: `${params.light.description} (${said})` };
+    sectionParamsCache.set(key, out);
+  }
+  return out;
+}
+
+/**
+ * A section's params: the fixed ones, the Effects section's those of the effects listed not built in (`effects`: the
+ * canvas's list, `PluginContext.canvas3dEffects`)
+ */
+export function sectionParams(section: CanvasSection, effects: EffectList): PD.Params {
+  return section === 'effects' ? outsideEffectParams(effects) : (CanvasSections[section].params as PD.Params);
+}
+
+/**
+ * A section's fields the device can't draw (`unsupported`: `CanvasState.unsupported`), with the reason: shown disabled
+ * (`ParamsFormOptions.disabled`)
+ */
+export function canvasSectionDisabled(
+  section: CanvasSection,
+  unsupported: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+  const disabled: Record<string, string> = {};
+  if (!unsupported) return disabled;
+  for (const field of Object.keys(CanvasSections[section].params)) {
+    const feature = featureOf(section, field);
+    const reason = feature && unsupported[feature];
+    if (reason) disabled[field] = `${reason[0].toUpperCase()}${reason.slice(1)}.`;
+  }
+  return disabled;
+}
+
+/**
+ * Why `field` of `section` can't be turned on or changed: an effect the canvas does not list, a pass the context does
+ * not compose (its settings not shown), or a feature the device can't draw (shown disabled); undefined where it can
+ */
+function unavailable(section: CanvasSection, field: string, ctx: ApiContext, label?: string): string | undefined {
+  const { plugin } = ctx;
+  const named = EffectNames[field] ?? label ?? field;
+  if (EffectFields[section]?.includes(field) && !plugin.canvas3dEffects.has(field)) {
+    return `This viewer does not draw ${named}.`;
+  }
+  const pass = PassFields[section]?.[field];
+  if (pass && !plugin.canvas3dPasses.has(pass as never)) return `This viewer does not draw ${named}.`;
+  const feature = featureOf(section, field);
+  const graphics = plugin.canvas3d?.graphics;
+  if (!feature || !graphics) return undefined;
+  const reason = getUnsupportedReasons(graphics, plugin.canvas3dEffects.all, plugin.canvas3dPasses)[feature];
+  return reason ? `This device can't draw ${named}: ${reason}.` : undefined;
+}
+
+/**
+ * A change of an effect the canvas does not draw (its settings not shown) or the device can't: refused, the effect
+ * named. `params`: the section's (`sectionParams`: the Effects section's those of the listed effects not built in)
+ */
+function checkDrawn(
+  section: CanvasSection,
+  params: PD.Params,
+  current: Record<string, unknown>,
+  given: Record<string, unknown>,
+  ctx: ApiContext,
+): ApiFailure | undefined {
+  const fields =
+    section === 'effects'
+      ? Object.keys(params)
+      : [...(EffectFields[section] ?? []), ...Object.keys(PassFields[section] ?? {})];
+  for (const id of fields) {
+    if (!(id in given) || PD.isParamEqual(params[id], current[id], given[id])) continue;
+    const reason = unavailable(section, id, ctx, params[id].label?.toLowerCase());
+    if (reason) return ApiResult.fail('unavailable', reason);
+  }
+  return undefined;
+}
 
 /** How a change of a field is said in the History ("Background white", "Shadows on"). */
 const SectionNames: Readonly<Record<string, string>> = {
@@ -56,13 +213,24 @@ const SectionNames: Readonly<Record<string, string>> = {
   occlusion: 'Occlusion',
   shadow: 'Shadows',
   outline: 'Outline',
+  glowLight: 'Glow light',
+  light: 'Light',
   fog: 'Fog',
   multiSample: 'Multi-sampling',
   volumeResolutionScale: 'Volume resolution',
 };
 
-/** A section's values, read from the canvas's props. */
-export function sectionValues(section: CanvasSection, p: Canvas3DProps): Record<string, unknown> {
+/**
+ * A section's values, read from the canvas's props; the Effects section's with the default of an effect of `params`
+ * (`sectionParams`) that has no value yet (off until set)
+ */
+export function sectionValues(
+  section: CanvasSection,
+  p: Canvas3DProps,
+  params?: PD.Params,
+  /** the canvas context's display range (the light mode's, with the canvas's props) */
+  displayRange: DisplayRangeSetting = 'standard',
+): Record<string, unknown> {
   switch (section) {
     case 'background':
       return {
@@ -72,9 +240,11 @@ export function sectionValues(section: CanvasSection, p: Canvas3DProps): Record<
       };
     case 'lighting':
       return {
+        light: getLightMode(p, displayRange),
         occlusion: p.postprocessing.occlusion,
         shadow: p.postprocessing.shadow,
         outline: p.postprocessing.outline,
+        glowLight: p.postprocessing.glowLight,
         dof: p.postprocessing.dof,
         fog: p.cameraFog,
       };
@@ -90,8 +260,18 @@ export function sectionValues(section: CanvasSection, p: Canvas3DProps): Record<
         multiSample: p.multiSample,
         sharpening: p.postprocessing.sharpening,
         bloom: p.postprocessing.bloom,
+        toneMapping: p.postprocessing.toneMapping,
+        colorSpace: p.renderer.colorSpace,
         volumeResolutionScale: p.volumeResolutionScale,
       };
+    case 'effects': {
+      // the values of the listed effects not built in, their defaults where not set; other keys of the props (an
+      // effect not listed, a stray one a snapshot or MVS brought) not of the section, kept as they are
+      const pp = p.postprocessing as Record<string, unknown>;
+      const values: Record<string, unknown> = {};
+      for (const [id, param] of Object.entries(params ?? {})) values[id] = pp[id] ?? param.defaultValue;
+      return values;
+    }
   }
 }
 
@@ -104,11 +284,23 @@ export function sectionProps(section: CanvasSection, v: Record<string, any>): Pa
         transparentBackground: v.transparent,
         postprocessing: { background: v.style },
       };
-    case 'lighting':
+    case 'lighting': {
+      // the light mode's canvas props (a preset: set again as they are where it is unchanged; none for custom); its
+      // display range the context's (`sectionContextProps`)
+      const light = lightModeProps(v.light ?? 'custom')?.canvas;
       return {
-        postprocessing: { occlusion: v.occlusion, shadow: v.shadow, outline: v.outline, dof: v.dof },
+        ...(light ? { renderer: light.renderer } : {}),
+        postprocessing: {
+          ...light?.postprocessing,
+          occlusion: v.occlusion,
+          shadow: v.shadow,
+          outline: v.outline,
+          glowLight: v.glowLight,
+          dof: v.dof,
+        },
         cameraFog: v.fog,
       };
+    }
     case 'camera':
       return { camera: v as never };
     case 'clipping':
@@ -119,10 +311,23 @@ export function sectionProps(section: CanvasSection, v: Record<string, any>): Pa
       return {
         illumination: v.illumination,
         multiSample: v.multiSample,
-        postprocessing: { sharpening: v.sharpening, bloom: v.bloom },
+        postprocessing: { sharpening: v.sharpening, bloom: v.bloom, toneMapping: v.toneMapping },
+        renderer: { colorSpace: v.colorSpace as ColorSpace },
         volumeResolutionScale: v.volumeResolutionScale,
       };
+    case 'effects':
+      return { postprocessing: v as PartialCanvas3DProps['postprocessing'] };
   }
+}
+
+/** The canvas context's props a section's values set: the light mode's display range (`lightModeProps`) */
+export function sectionContextProps(
+  section: CanvasSection,
+  v: Record<string, any>,
+): { displayRange: DisplayRangeSetting } | undefined {
+  if (section !== 'lighting') return undefined;
+  const context = lightModeProps(v.light ?? 'custom')?.context;
+  return context ? { displayRange: context.displayRange } : undefined;
 }
 
 const pp = Canvas3DParams.postprocessing.params;
@@ -191,8 +396,7 @@ export const ClippingParams = {
 const canvasModule = ['canvas'] as const;
 
 /** A section's values given, checked against its params: the fields it has, a mapped one with the name of an option. */
-function checkSection(section: CanvasSection, given: Record<string, unknown>): ApiFailure | undefined {
-  const params = CanvasSections[section].params as PD.Params;
+function checkSection(params: PD.Params, given: Record<string, unknown>): ApiFailure | undefined {
   const checked = checkValues(params, given);
   if (ApiResult.isFailure(checked)) return checked;
   for (const [key, value] of Object.entries(given)) {
@@ -242,19 +446,27 @@ export const canvasSettingsOperations = (): {
       async run({ section, values }, ctx) {
         const p = props(ctx);
         if (!p) return ApiResult.fail('unavailable', 'There is no canvas.');
-        const problem = checkSection(section, values);
+        const params = sectionParams(section, ctx.plugin.canvas3dEffects);
+        const problem = checkSection(params, values);
         if (problem) return problem;
-        const current = sectionValues(section, p);
+        const range = ctx.plugin.canvas3dContext?.props.displayRange ?? 'standard';
+        const current = sectionValues(section, p, params, range);
+        const undrawn = checkDrawn(section, params, current, values, ctx);
+        if (undrawn) return undrawn;
         const next = { ...current, ...values };
-        if (PD.areEqual(CanvasSections[section].params, current, next)) {
+        if (PD.areEqual(params, current, next)) {
           return ApiResult.already(`The ${section} settings are already so.`);
         }
-        const said = changeWords(CanvasSections[section].params, current, next, SectionNames);
-        return set(
+        const said = changeWords(params, current, next, SectionNames);
+        const done = set(
           ctx,
           sectionProps(section, next),
           `Changed the ${section} settings${said.length ? `: ${said.join(', ')}` : ''}.`,
         );
+        // the light mode's display range: the canvas context's
+        const context = sectionContextProps(section, next);
+        if (context && context.displayRange !== range) ctx.plugin.setCanvas3DContextProps(context);
+        return done;
       },
     }),
   },
@@ -279,6 +491,13 @@ export const canvasSettingsOperations = (): {
             'occlusion, shadow, outline, fog or illumination: { name: "on" } (with params to set) or { name: "off" }.',
           );
         }
+        // An effect or pass the canvas does not draw is not turned on: it would show nothing.
+        for (const k of ['occlusion', 'shadow', 'outline'] as const) {
+          const reason = v[k]?.name === 'on' && unavailable('lighting', k, ctx);
+          if (reason) return ApiResult.fail('unavailable', reason);
+        }
+        const unlit = v.illumination?.name === 'on' && unavailable('advanced', 'illumination', ctx);
+        if (unlit) return ApiResult.fail('unavailable', unlit);
         // Absent: kept; off; on: its current settings (or the defaults), the given ones over them (api.md §1).
         const switched = (current: { name: string; params: any }, given: SwitchValue | undefined, m: PD.Any) =>
           given === undefined

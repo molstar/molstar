@@ -4,7 +4,9 @@
 
 - **Current**: done: steps 0 to 3 and 5, step 4 dropped; what is left in the open questions. Benchmark cases
   `marking/postsyn-{whole,zoom}-{none,particle,hover,all}` (PetWorld as the viewer draws it, 1280x720, Hi-Z on; on
-  demand, `postsynstubby_2-no_bonds.bcif` in `.benchmark/`) and `marking/assembly-60-hover-{redraw,rotating}`.
+  demand, `postsynstubby_2-no_bonds.bcif` in `.benchmark/`) and `marking/assembly-60-hover-{redraw,rotating}`; the
+  hover without the marking pass (`-material`: `marking.enabled` off, a full frame per hover), what keeps the pass
+  required (modular-passes §4).
   - **Closing measurements**: `-hover-redraw-idle` (`RenderInput.idleMs`, 300 ms before each frame, left out of its
     time): zoomed, WebGPU / WebGL2, a frame 1.35 / 1.25 ms, the mask 0.02 / 0.06 ms (16 to 21 ms before step 5); what is
     left at idle clocks is the overlay over the screen (1.10 ms of WebGPU's 1.58). The assembly (60 instanced copies of

@@ -7,6 +7,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -16,6 +17,7 @@ import { ParamsFormModel } from '../../../forms/params-form.js';
 import { observableState } from '../../../reactive/observable-state.js';
 import { ParamsForm, paramsMatch } from '../params-form.js';
 import { presetIndex } from '../presets.js';
+import { expectNoAxeViolations } from '../../../testing/axe.js';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -27,6 +29,24 @@ function mount(form: ParamsFormModel<any>) {
 }
 
 describe('ParamsForm', () => {
+  it('shows a disabled field dimmed and inert with its reason, the others as they are', async () => {
+    const params = { fog: PD.Boolean(true), tracing: PD.Boolean(false, { label: 'Tracing' }) };
+    const form = new ParamsFormModel(params, undefined, { disabled: { tracing: 'Not supported by this device.' } });
+    const container = mount(form);
+    await flush();
+    const inert = container.querySelectorAll('[inert]');
+    expect(inert.length).toBe(1);
+    expect(inert[0].textContent).toContain('Tracing');
+    expect(inert[0].parentElement!.textContent).toContain('Not supported by this device.');
+    expect(container.textContent!.match(/Not supported/g)!.length).toBe(1);
+    // the inert row is out of the accessibility tree: the reason names the field, read, not shown
+    const reason = inert[0].nextElementSibling!;
+    expect(reason.closest('[inert]')).toBeNull();
+    expect(reason.textContent).toBe('Tracing: Not supported by this device.');
+    expect(reason.querySelector('.msp-visually-hidden')!.textContent).toBe('Tracing: ');
+    await expectNoAxeViolations(container);
+  });
+
   it("applies a group's preset from its header, names the matching one, and a flat group's from its row", async () => {
     const material = PD.Group(
       { metalness: PD.Numeric(0), roughness: PD.Numeric(1) },
@@ -126,6 +146,44 @@ describe('ParamsForm', () => {
     settings.click();
     await flush();
     expect(container.querySelector('input[type=range]')).not.toBeNull();
+  });
+
+  it("shows an on/off param's settings presets as a row before them, applies one and names it", async () => {
+    const form = new ParamsFormModel({
+      vision: PD.MappedStatic('on', {
+        on: PD.Group(
+          {
+            kind: PD.Select('a', [
+              ['a', 'A'],
+              ['b', 'B'],
+            ]),
+            severity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
+          },
+          {
+            presets: [
+              [{ kind: 'a', severity: 1 }, 'Full A'],
+              [{ kind: 'b', severity: 0.6 }, 'Mild B'],
+            ],
+          },
+        ),
+        off: PD.Group({}),
+      }),
+    });
+    const container = mount(form);
+    const button = (label: string) => container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement;
+    expect(button('Vision presets')).toBeNull();
+    button('Vision settings').click();
+    await flush();
+    expect(button('Vision presets').textContent).toContain('Full A');
+    button('Vision presets').click();
+    await flush();
+    const option = [...container.querySelectorAll('[role=listbox] button')].find(
+      (b) => b.textContent?.trim() === 'Mild B',
+    ) as HTMLButtonElement;
+    option.click();
+    await flush();
+    expect((form.values.value as any).vision).toEqual({ name: 'on', params: { kind: 'b', severity: 0.6 } });
+    expect(button('Vision presets').textContent).toContain('Mild B');
   });
 
   it('filters rows by a search: matches show (groups open), a group whose name matches shows all its rows', async () => {

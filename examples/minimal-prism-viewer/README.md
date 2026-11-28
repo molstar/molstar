@@ -13,8 +13,9 @@ pnpm -C examples/minimal-prism-viewer typecheck
 ```
 
 It is a Vite app (the other examples build with esbuild through `scripts/esbuild/app.mjs`;
-`"molstar": { "builder": "vite" }` in the manifest keeps it out of `pnpm build:apps` and `pnpm dev`). `vite.config.ts`
-resolves workspace packages to their sources with the `molstar-src` export condition, so nothing needs building first.
+`"molstar": { "builder": "vite" }` in the manifest keeps it out of `pnpm build:apps`; `pnpm dev` and `pnpm dev:examples`
+start its own dev server beside theirs). `vite.config.ts` resolves workspace packages to their sources with the
+`molstar-src` export condition, so nothing needs building first.
 
 ## The composition
 

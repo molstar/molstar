@@ -344,6 +344,9 @@ async function checkViewportCropping(graphics: GraphicsContext) {
     tColor: ValueCell.create(white),
     uTexSize: ValueCell.create(Vec2.create(size, size)),
     dPackDepth: ValueCell.create(false),
+    dUnpremultiply: ValueCell.create(false),
+    dUnclamped: ValueCell.create(false),
+    dTopDown: ValueCell.create(false),
   };
   const copy = createComputeRenderable(
     graphics.createComputeRenderItem('triangles', CopyShaderCode, { ...CopySchema }, values),

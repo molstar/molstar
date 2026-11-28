@@ -33,6 +33,12 @@
       "path": "../packages/extensions/geo-export"
     },
     {
+      "path": "../packages/extensions/video-export"
+    },
+    {
+      "path": "../packages/extensions/screen-effects"
+    },
+    {
       "path": "../packages/mvs/runtime"
     },
     {

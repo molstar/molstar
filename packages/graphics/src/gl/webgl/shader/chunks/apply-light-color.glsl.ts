@@ -102,7 +102,13 @@ export const apply_light_color = `
 
         outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular;
     #endif
-    outgoingLight = clamp(outgoingLight, 0.01, 0.99); // prevents black artifacts on specular highlight with transparent background
+    // prevents black artifacts on specular highlight with transparent background; the bounds the display values 0.01
+    // and 0.99 are, in linear light their decoded values (0.01 there would encode to about 0.1, lifting the blacks)
+    #ifdef dLinearColor
+        outgoingLight = clamp(outgoingLight, 0.000774, 0.977);
+    #else
+        outgoingLight = clamp(outgoingLight, 0.01, 0.99);
+    #endif
 
     #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
         outgoingLight += color.rgb * emissive;

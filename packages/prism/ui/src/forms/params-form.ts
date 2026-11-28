@@ -4,6 +4,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -15,6 +16,11 @@ import { derive } from '../reactive/state.js';
 export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
   onChange?(values: PD.Values<P>, changed: keyof P & string): void;
+  /**
+   * Fields shown but not to be changed, by name (a group's field by its path: `group/name`), each with the reason
+   * shown under it (e.g. what the device can't draw): their rows dimmed and inert
+   */
+  disabled?: Readonly<Record<string, string>>;
 }
 
 /**

@@ -50,7 +50,6 @@ export const classes = {
   'sharedOption': 'msp-command-menu-sharedOption',
   'sharedTitle': 'msp-command-menu-sharedTitle',
   'spacer': 'msp-command-menu-spacer',
-  'srOnly': 'msp-command-menu-srOnly',
   'tail': 'msp-command-menu-tail',
   'token': 'msp-command-menu-token',
   'value': 'msp-command-menu-value',
@@ -471,15 +470,6 @@ defineStyles('views/command-menu/command-menu.module.css', `@layer msp.component
   color: var(--msp-color-text-muted);
   font-size: var(--msp-font-size-xs);
   display: flex;
-}
-
-.msp-command-menu-srOnly {
-  clip-path: inset(50%);
-  white-space: nowrap;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
 }
 
 .msp-command-menu-shared {

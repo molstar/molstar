@@ -2596,6 +2596,7 @@ export function MergedRenderable(
     uObjectId: ValueCell.create(id),
     dLightCount: ValueCell.create(globals.dLightCount),
     dColorMarker: ValueCell.create(globals.dColorMarker),
+    dLinearColor: ValueCell.create(globals.dLinearColor),
   };
   /**
    * Whether the culler's records are indexed: with elements, or items drawn by the shared indices of their pattern
@@ -3142,6 +3143,7 @@ export function MergedRenderable(
       buildFullList(lod);
       set.drawVersion = getDrawVersion();
     },
+    cullKernels: culler?.kernels,
     prepareCull: culler
       ? (
           cameraPlane: Plane3D,

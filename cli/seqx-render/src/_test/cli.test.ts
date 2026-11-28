@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The render CLI in process: SVG and PNG outputs, the spec's encodings, the exit codes, the issues printed one a
@@ -9,6 +10,7 @@
 
 import { lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CanSymlink } from '@molstar/test-harness/symlinks';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { ExitCode, formatIssue, run, Usage } from '../cli.js';
 import { decodePng, JsonText, p53FromFile, p53Letters, P53, p53Tracks, scratch, SexprText } from './fixture.js';
@@ -148,20 +150,23 @@ describe('seqx-render', () => {
       }
     });
 
-    it('refuses a link in the spec folder that leads out of it, and follows one that stays', async () => {
-      mkdirSync(join(dir.dir, 'links'), { recursive: true });
-      writeFileSync(join(dir.dir, 'secret.fa'), `>p53\n${P53}\n`);
-      writeFileSync(join(dir.dir, 'links', 'real.fa'), `>p53\n${P53}\n`);
-      symlinkSync(join(dir.dir, 'secret.fa'), join(dir.dir, 'links', 'escape.fa'));
-      symlinkSync(join(dir.dir, 'links', 'real.fa'), join(dir.dir, 'links', 'inside.fa'));
-      const o = join(dir.dir, 'links', 'out.svg');
-      const bad = await cli(dir.file('links/escape.json', JsonText(p53FromFile('escape.fa'))), '-o', o);
-      expect(bad.code).toBe(ExitCode.Spec);
-      expect(bad.err).toContain('a link that leads outside the root');
-      expect(() => readFileSync(o)).toThrow();
-      const ok = await cli(dir.file('links/inside.json', JsonText(p53FromFile('inside.fa'))), '-o', o);
-      expect([ok.code, ok.err]).toEqual([0, '']);
-    });
+    it.skipIf(!CanSymlink)(
+      'refuses a link in the spec folder that leads out of it, and follows one that stays',
+      async () => {
+        mkdirSync(join(dir.dir, 'links'), { recursive: true });
+        writeFileSync(join(dir.dir, 'secret.fa'), `>p53\n${P53}\n`);
+        writeFileSync(join(dir.dir, 'links', 'real.fa'), `>p53\n${P53}\n`);
+        symlinkSync(join(dir.dir, 'secret.fa'), join(dir.dir, 'links', 'escape.fa'));
+        symlinkSync(join(dir.dir, 'links', 'real.fa'), join(dir.dir, 'links', 'inside.fa'));
+        const o = join(dir.dir, 'links', 'out.svg');
+        const bad = await cli(dir.file('links/escape.json', JsonText(p53FromFile('escape.fa'))), '-o', o);
+        expect(bad.code).toBe(ExitCode.Spec);
+        expect(bad.err).toContain('a link that leads outside the root');
+        expect(() => readFileSync(o)).toThrow();
+        const ok = await cli(dir.file('links/inside.json', JsonText(p53FromFile('inside.fa'))), '-o', o);
+        expect([ok.code, ok.err]).toEqual([0, '']);
+      },
+    );
 
     it('reads from a host it is allowed (https only), by the policy: no credentials, redirects refused', async () => {
       const seen: { url: string; init?: RequestInit }[] = [];
@@ -199,7 +204,8 @@ describe('seqx-render', () => {
       const r = await cli(spec, '-o', join(dir.dir, 'a-folder.svg'));
       expect(r.code).toBe(ExitCode.Io);
       expect(readdirSync(dir.dir).filter((f) => f.endsWith('.tmp'))).toEqual(before);
-      // a link at the output: its target is untouched
+      // a link at the output: its target is untouched (where links can be made)
+      if (!CanSymlink) return;
       writeFileSync(join(dir.dir, 'target.svg'), 'keep');
       symlinkSync(join(dir.dir, 'target.svg'), join(dir.dir, 'link.svg'));
       expect((await cli(spec, '-o', join(dir.dir, 'link.svg'))).code).toBe(0);

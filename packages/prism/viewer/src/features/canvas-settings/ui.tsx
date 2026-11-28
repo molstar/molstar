@@ -9,13 +9,22 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { bind, domView, onCleanup, ParamsForm, SectionList } from '@molstar/prism-ui';
+import { bind, domView, Dynamic, onCleanup, ParamsForm, SectionList } from '@molstar/prism-ui';
+import { derive } from '@molstar/prism-ui/reactive/state';
+import type { Child } from '@molstar/prism-ui/dom/jsx-types';
 import { ParamsFormModel } from '@molstar/prism-ui/forms/params-form';
 import type { IconName } from '@molstar/prism-ui/core';
 import type { ViewerExtensionUI, ViewerUIContext } from '../../spec.js';
+import type { CanvasState } from '../../sources/viewer-sources.js';
 import { debounce } from '../../ui/debounce.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { BackendLabels, type CanvasSection, CanvasSections, sectionValues } from './operations.js';
+import {
+  BackendLabels,
+  type CanvasSection,
+  canvasSectionDisabled,
+  canvasSectionParams,
+  sectionValues,
+} from './operations.js';
 
 // The Canvas card (parity.md §4; the mock's `registerMockCanvasSettings`): one section per group of Canvas3D's params,
 // each a form over the canvas's props, applying through `canvas.settings` as the person; it follows the canvas when it
@@ -28,7 +37,39 @@ const Sections: readonly { id: CanvasSection; title: string; icon: IconName }[] 
   { id: 'clipping', title: 'Clipping', icon: 'scan' },
   { id: 'xr', title: 'XR', icon: 'glasses' },
   { id: 'advanced', title: 'Advanced', icon: 'sliders-horizontal' },
+  // the effects not built in (an extension's), shown where the canvas draws any
+  { id: 'effects', title: 'Effects', icon: 'sparkles' },
 ];
+
+/** A section's form as the canvas has it: its params, and the fields shown disabled with their reasons */
+type SectionView = { readonly params: PD.Params; readonly disabled: Readonly<Record<string, string>> };
+
+/** The views by params and disabled fields: the same object for the same ones, so a form is made again only then */
+const sectionViews = new WeakMap<PD.Params, Map<string, SectionView>>();
+
+/**
+ * A section's view as the canvas has it: the effects it does not draw and the passes the context does not compose
+ * hidden (the Effects section: its effects not built in), the features the device can't draw disabled with the reason
+ */
+function viewOf(section: CanvasSection, canvas: CanvasState | undefined): SectionView {
+  const params =
+    section === 'effects'
+      ? (canvas?.outsideEffects ?? {})
+      : canvasSectionParams(section, canvas?.effects, canvas?.passes, canvas?.hdr);
+  const disabled: Record<string, string> = {};
+  if (section === 'effects') {
+    for (const id of Object.keys(params)) {
+      const reason = canvas?.unsupported[id];
+      if (reason) disabled[id] = `${reason[0].toUpperCase()}${reason.slice(1)}.`;
+    }
+  } else Object.assign(disabled, canvasSectionDisabled(section, canvas?.unsupported));
+  const key = JSON.stringify(disabled);
+  let views = sectionViews.get(params);
+  if (!views) sectionViews.set(params, (views = new Map()));
+  let view = views.get(key);
+  if (!view) views.set(key, (view = { params, disabled }));
+  return view;
+}
 
 /**
  * The graphics backend's section: a choice of the backends the viewer has (shown only with more than one), switched
@@ -78,11 +119,11 @@ export function canvasSettingsUI(ctx: ViewerUIContext): ViewerExtensionUI {
   // A section's form: edits wait for the debounce, then go through `canvas.settings`; what the canvas has is loaded
   // into the form unless the person's edit is still on its way (waiting, or sent and not yet applied), so a drag is
   // not pulled back to the value of a moment ago.
-  const form = (section: CanvasSection) => {
+  const form = (section: CanvasSection, { params, disabled }: SectionView) => {
     let sending = 0;
     const show = () => {
-      const props = ctx.sources.canvas.value?.props;
-      if (props) f.load(sectionValues(section, props) as never);
+      const c = ctx.sources.canvas.value;
+      if (c) f.load(sectionValues(section, c.props, params, c.displayRange) as never);
     };
     const send = debounce((values: Record<string, unknown>) => {
       sending++;
@@ -92,11 +133,14 @@ export function canvasSettingsUI(ctx: ViewerUIContext): ViewerExtensionUI {
       });
     });
     onCleanup(() => send.dispose());
-    const props = ctx.sources.canvas.value?.props;
+    const c = ctx.sources.canvas.value;
     const f = new ParamsFormModel(
-      CanvasSections[section].params,
-      (props ? sectionValues(section, props) : undefined) as never,
-      { onChange: (values) => send(values) },
+      params,
+      (c ? sectionValues(section, c.props, params, c.displayRange) : undefined) as never,
+      {
+        onChange: (values) => send(values),
+        disabled,
+      },
     );
     return { form: f, editing: () => send.pending || sending > 0, show };
   };
@@ -117,12 +161,38 @@ export function canvasSettingsUI(ctx: ViewerUIContext): ViewerExtensionUI {
         title: s.title,
         icon: s.icon,
         order,
+        ...(s.id === 'effects' && {
+          when: () => Object.keys(ctx.sources.canvas.value?.outsideEffects ?? {}).length > 0,
+          whenChanged: ctx.sources.canvas,
+        }),
         render: domView(() => {
-          const f = form(s.id);
-          // The canvas changed elsewhere: the form follows, without reporting it as an edit.
-          // Bound, not subscribed: a folded section holds no subscription (prism AGENTS.md, hidden UI).
-          bind(ctx.sources.canvas, (c) => c && !f.editing() && f.form.load(sectionValues(s.id, c.props) as never));
-          return <ParamsForm form={f.form} />;
+          // The effects the canvas does not draw and the passes the context does not compose hidden (the Effects
+          // section: those it draws not built in), what the device can't draw disabled: the form made again when they
+          // change (its params are fixed).
+          const view = derive(ctx.sources.canvas, (c) => viewOf(s.id, c));
+          // one component per view: `derive` computes again on a resume (a folded section unfolded), and a new
+          // function would make the form again (`Dynamic` keeps the one it shows)
+          const components = new WeakMap<SectionView, () => Child>();
+          const componentOf = (v: SectionView) => {
+            let component = components.get(v);
+            if (!component) {
+              component = () => {
+                const p = v.params;
+                const f = form(s.id, v);
+                // The canvas changed elsewhere: the form follows, without reporting it as an edit.
+                // Bound, not subscribed: a folded section holds no subscription (prism AGENTS.md, hidden UI).
+                bind(
+                  ctx.sources.canvas,
+                  (c) => c && !f.editing() && f.form.load(sectionValues(s.id, c.props, p, c.displayRange) as never),
+                );
+                return <ParamsForm form={f.form} />;
+              };
+              components.set(v, component);
+            }
+            return component;
+          };
+          const component = derive(view, componentOf);
+          return <Dynamic component={component} />;
         }),
       })),
       backendSection(ctx, Sections.length),

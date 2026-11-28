@@ -53,16 +53,33 @@ export const CopySchema = {
   uTexSize: UniformSpec('v2'),
   /** pack the red channel (depth) into RGBA, for depth copies into non-float targets */
   dPackDepth: DefineSpec('boolean'),
+  /** premultiplied color divided by its alpha (straight alpha, as images and video frames take it) */
+  dUnpremultiply: DefineSpec('boolean'),
+  /** the unpremultiplied colours above 1 kept (the extended range: light above white), not clamped */
+  dUnclamped: DefineSpec('boolean'),
+  /**
+   * rows stored top to bottom (as reads return them, `TextureReaderOptions.topDown`): WebGL flips its bottom-up rows,
+   * WebGPU's are top-down already
+   */
+  dTopDown: DefineSpec('boolean'),
 };
 export const CopyShaderCode = ShaderCode('copy');
 export type CopyRenderable = ComputeRenderable<Values<typeof CopySchema>>;
 
-export function createCopyRenderable(ctx: GraphicsContext, texture: Texture, packDepth = false): CopyRenderable {
+export function createCopyRenderable(
+  ctx: GraphicsContext,
+  texture: Texture,
+  packDepth = false,
+  options: { unpremultiply?: boolean; unclamped?: boolean; topDown?: boolean } = {},
+): CopyRenderable {
   const values: Values<typeof CopySchema> = {
     ...QuadValues,
     tColor: ValueCell.create(texture),
     uTexSize: ValueCell.create(Vec2.create(texture.getWidth(), texture.getHeight())),
     dPackDepth: ValueCell.create(packDepth),
+    dUnpremultiply: ValueCell.create(!!options.unpremultiply),
+    dUnclamped: ValueCell.create(!!options.unclamped),
+    dTopDown: ValueCell.create(!!options.topDown),
   };
 
   const schema = { ...CopySchema };

@@ -4,6 +4,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import * as fs from 'node:fs';
@@ -38,8 +39,12 @@ afterEach(async () => {
   for (const v of viewers.reverse()) await v.dispose();
 });
 
-/** Waits until `check` holds (polled), failing after `ms`: for the end of a fire-and-forget run, not a fixed sleep. */
-export async function until(check: () => boolean, ms = 3000): Promise<void> {
+/**
+ * Waits until `check` holds (polled), failing after `ms`: for the end of a fire-and-forget run, not a fixed sleep. The
+ * default is generous: it only bounds a run that never ends, and a loaded machine (the whole quick lane in parallel, on
+ * Windows) took more than 3 s for a first structure load
+ */
+export async function until(check: () => boolean, ms = 10_000): Promise<void> {
   const t0 = Date.now();
   while (!check()) {
     if (Date.now() - t0 > ms) throw new Error(`timed out after ${ms} ms waiting for a condition`);

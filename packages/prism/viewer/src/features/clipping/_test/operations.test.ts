@@ -10,6 +10,7 @@ import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
 import type { Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
+import { type PostprocessingProps, PostprocessingParams } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { DefaultPrismViewerSpec } from '../../../default-spec.js';
@@ -512,10 +513,15 @@ describe('clipping.settings', () => {
 
   it('sets the ghost and its look on the canvas, keeping the look while it is off', async () => {
     const v = await create(cbs());
-    // a canvas's props alone: what the ghost reads and sets (and the background, which the views read on a change)
-    const props: Pick<Canvas3DProps, 'clipGhost'> & { renderer: { backgroundColor: Color } } = {
+    // a canvas's props alone: what the ghost reads and sets (and the background and tone mapping, which the views read on
+    // a change)
+    const props: Pick<Canvas3DProps, 'clipGhost'> & {
+      renderer: { backgroundColor: Color };
+      postprocessing: Pick<PostprocessingProps, 'toneMapping'>;
+    } = {
       clipGhost: { name: 'off', params: {} },
       renderer: { backgroundColor: Color(0xffffff) },
+      postprocessing: { toneMapping: PD.getDefaultValues(PostprocessingParams).toneMapping },
     };
     // a copy as the canvas's (a checkpoint holds what it read)
     const canvas = {
@@ -560,9 +566,13 @@ describe('clipping.settings', () => {
 
   it("undoes the settings neither the canvas nor the options hold: the arrow's fade, the ghost's look while off", async () => {
     const v = await create(cbs());
-    const props: Pick<Canvas3DProps, 'clipGhost'> & { renderer: { backgroundColor: Color } } = {
+    const props: Pick<Canvas3DProps, 'clipGhost'> & {
+      renderer: { backgroundColor: Color };
+      postprocessing: Pick<PostprocessingProps, 'toneMapping'>;
+    } = {
       clipGhost: { name: 'off', params: {} },
       renderer: { backgroundColor: Color(0xffffff) },
+      postprocessing: { toneMapping: PD.getDefaultValues(PostprocessingParams).toneMapping },
     };
     // a copy as the canvas's (a checkpoint holds what it read)
     const canvas = {

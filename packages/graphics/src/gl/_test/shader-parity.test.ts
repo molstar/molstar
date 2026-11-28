@@ -9,6 +9,9 @@ import { BaseSchema, GlobalDefineSchema, GlobalTextureSchema, GlobalUniformSchem
 import { getGlslProgram } from '../webgl/programs.js';
 import { getWgslProgram } from '../webgpu/shader/programs.js';
 import { GraphicsShaders, resolveGeometryType } from './graphics-shaders.js';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 // The GLSL and WGSL sources of each graphics program kept in step: the schema names (defines, uniforms, textures)
 // each backend's source reads, per geometry, the same but for the differences listed here. Not a translator: a

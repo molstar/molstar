@@ -4,6 +4,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 /* Over the whole shell; the canvas stays visible (previews draw in 3D), a light scrim says the command menu has the keys. */
@@ -445,16 +446,6 @@
   background: color-mix(in oklab, var(--msp-color-accent), transparent 90%);
   color: var(--msp-color-text-muted);
   font-size: var(--msp-font-size-xs);
-}
-
-/* Read by screen readers only: what a search found (a polite status, accessibility.md). */
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* A group's shared argument (Select's mode): quiet toggles under the input, the current one in the accent. */

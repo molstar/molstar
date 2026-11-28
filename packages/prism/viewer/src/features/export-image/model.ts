@@ -8,6 +8,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { type LightMode, lightModeImageFormat } from '@molstar/graphics/canvas3d/light-mode';
 import type { MessageKind } from '@molstar/prism-ui/core';
 import { ParamsFormModel } from '@molstar/prism-ui/forms/params-form';
 import { observableState } from '@molstar/prism-ui/reactive/observable-state';
@@ -16,7 +17,7 @@ import type { ViewerApi } from '../../api/area.js';
 import type { ImageExportModel } from '../../model/image-export.js';
 import type { ViewerSources } from '../../sources/viewer-sources.js';
 import type { ExportFrameValues } from '../../spec.js';
-import { type CropBox, type ImageSize, ImageSizeParam } from './operations.js';
+import { type CropBox, HeadroomParam, type ImageSize, ImageSizeParam } from './operations.js';
 
 // The view model of the Image section: the form, the preview and the crop, over `export.preview`, `export.image` and
 // `export.image-copy` (the people's API; no plugin). The preview is a small render, asked for after the settings or the
@@ -38,12 +39,17 @@ export const FormParams = {
     {
       png: PD.Group({}, { isFlat: true }),
       jpeg: PD.Group({ quality: PD.Numeric(0.9, { min: 0, max: 1, step: 0.01 }) }, { isFlat: true }),
+      'jpeg-hdr': PD.Group(
+        { quality: PD.Numeric(0.9, { min: 0, max: 1, step: 0.01 }), headroom: HeadroomParam },
+        { isFlat: true },
+      ),
       webp: PD.Group({ quality: PD.Numeric(0.9, { min: 0, max: 1, step: 0.01 }) }, { isFlat: true }),
     },
     {
       options: [
         ['png', 'PNG'],
         ['jpeg', 'JPEG'],
+        ['jpeg-hdr', 'JPEG HDR (gain map)'],
         ['webp', 'WebP'],
       ],
       hideIf: (v: { mode?: string }) => !isImage(v),
@@ -71,6 +77,7 @@ export function imageValues(v: FormValues): Record<string, unknown> {
     size: v.resolution,
     format: v.format.name,
     quality: v.format.name === 'png' ? 0.9 : (v.format.params as { quality: number }).quality,
+    ...(v.format.name === 'jpeg-hdr' ? { headroom: (v.format.params as { headroom: number }).headroom } : {}),
     transparent: isImage(v) && v.transparent,
     axes: v.axes,
     scale: v.scale,
@@ -115,7 +122,20 @@ const SceneEveryMs = 500;
 const FallbackAspect = 16 / 9;
 
 export function createImageExportModel(deps: ImageExportDeps): ImageExport {
-  const form = new ParamsFormModel(FormParams);
+  // the format follows the light mode (`lightModeImageFormat`) until the person picks one
+  let formatPicked = false;
+  const form = new ParamsFormModel(FormParams, undefined, {
+    onChange: (_, changed) => {
+      if (changed === 'format') formatPicked = true;
+    },
+  });
+  const followLight = (light: LightMode | undefined) => {
+    const name = lightModeImageFormat(light ?? 'classic');
+    const v = form.values.value;
+    if (formatPicked || v.format.name === name) return;
+    const params = PD.getDefaultValues((FormParams.format.map(name) as PD.Group<PD.Params>).params);
+    form.load({ ...v, format: { name, params } as FormValues['format'] });
+  };
   const autoCrop = observableState(true);
   const manual = observableState<CropBox>({ ...Full });
   // The crop the content has, from the last preview.
@@ -172,6 +192,7 @@ export function createImageExportModel(deps: ImageExportDeps): ImageExport {
   const start = () => {
     if (disposed || subs.length) return;
     subs = [
+      deps.sources.canvas.subscribe((c) => followLight(c?.light)),
       autoCrop.asReadonly.subscribe((auto) => {
         if (!auto && wasAuto) manual.set({ ...Full });
         wasAuto = auto;

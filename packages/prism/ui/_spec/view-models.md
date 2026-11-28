@@ -16,8 +16,10 @@ app's sources and models follow (the viewer's are in its `sources/` and `model/`
   mount it is already aborted.
 - **`ParamsFormModel`** (`forms/params-form.ts`) is the form for PD params everywhere: `values`, `field(name)` (cached,
   distinct), `visible(name)`, `set`, `load(values)` (authoritative, not reported as a change), `reset`, `layout`
-  (essentials, then advanced), `onChange`. Its owner decides what a change does (apply at once, or keep until a button);
-  the same instance each time it is asked for, so a form keeps its state while views come and go.
+  (essentials, then advanced), `onChange`, `disabled` (fields shown but not to be changed, by name or a group's path
+  `group/name`, each with its reason: what the owner can't apply, e.g. a feature the device can't draw; a field the
+  owner can't apply at all is hidden instead, `isHidden`). Its owner decides what a change does (apply at once, or keep
+  until a button); the same instance each time it is asked for, so a form keeps its state while views come and go.
 - **Public fields are `ReadonlyState`**; writable states are private, changed through methods.
 - **Lists take one of two shapes**: live nodes where rows are many and change in place (a scene node keeps its identity
   per ref, each field its own state, `children` a state of nodes); records where items are small and change as a whole

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -12,6 +13,9 @@ import { DefaultFormats, DefaultRegistry } from '@molstar/plugin/default-registr
 import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
 import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { ChromaticAberrationEffect, MotionBlurEffect, ScreenEffects } from '@molstar/screen-effects-extension';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { getCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { createViewerRegistry } from '@molstar/viewer/registry';
 
 const mmcif = DefaultFormats.formats!.find((f) => f.name === 'mmcif')!;
@@ -28,9 +32,9 @@ async function createPlugin(customFormats?: [string, DataFormatProvider.Unnamed]
 }
 
 describe('createViewerRegistry', () => {
-  it('lists DefaultRegistry and ParticlesRegistry followed by the custom formats entry', async () => {
+  it('lists DefaultRegistry, ParticlesRegistry and the screen effects followed by the custom formats entry', async () => {
     const { registry, plugin } = await createPlugin([['extra', customProvider('Custom extra')]]);
-    expect(registry.slice(0, -1)).toEqual([...DefaultRegistry, ...ParticlesRegistry]);
+    expect(registry.slice(0, -1)).toEqual([...DefaultRegistry, ...ParticlesRegistry, ScreenEffects]);
     // particles, as the Viewer read them in 5.12
     expect(plugin.dataFormats.has('relion_star_particles')).toBe(true);
     expect(plugin.representation.particles.registry.list.length).toBeGreaterThan(0);
@@ -39,6 +43,17 @@ describe('createViewerRegistry', () => {
 
     // the custom provider is registered after every built-in one
     expect(plugin.dataFormats.list[plugin.dataFormats.list.length - 1].name).toBe('extra');
+    plugin.dispose();
+  });
+
+  it("lists the screen-effects extension's effects in the canvas settings, off", async () => {
+    const { plugin } = await createPlugin();
+    expect(plugin.canvas3dEffects.ids).toEqual(expect.arrayContaining(['chromaticAberration', 'motionBlur']));
+    const params = getCanvas3DParams(plugin.canvas3dEffects).postprocessing.params as PD.Params;
+    expect(params.chromaticAberration).toBe(ChromaticAberrationEffect.param);
+    expect(params.motionBlur).toBe(MotionBlurEffect.param);
+    expect(PD.getDefaultValues(params).chromaticAberration.name).toBe('off');
+    expect(PD.getDefaultValues(params).motionBlur.name).toBe('off');
     plugin.dispose();
   });
 

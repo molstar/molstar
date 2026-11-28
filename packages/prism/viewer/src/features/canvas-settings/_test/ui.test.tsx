@@ -7,6 +7,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -17,7 +18,25 @@ import { expectOk, until } from '../../../_test/harness.js';
 import { DefaultPrismViewerSpec } from '../../../default-spec.js';
 import { createPrismViewerHeadless } from '../../../headless.js';
 import type { PrismViewer } from '../../../viewer.js';
+import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import { canvasSettingsUI } from '../ui.js';
+import { Scope } from '@molstar/prism-ui/dom/scope';
+
+/** An effect not built in, as an extension's */
+const Glow: ScreenEffect = {
+  id: 'glow',
+  param: PD.MappedStatic(
+    'off',
+    { on: PD.Group({ strength: PD.Numeric(1, { min: 0, max: 5, step: 0.1 }) }), off: PD.Group({}) },
+    { label: 'Glow effect' },
+  ),
+  stage: 'look',
+  order: 0,
+  reads: [],
+  programs: [],
+  isEnabled: (p) => p.name === 'on',
+  create: () => ({ plan() {}, setSize() {}, getByteCount: () => 0, dispose() {} }),
+};
 
 // The Canvas card's sections over a stand-in canvas: an edit is debounced into one step, and the form keeps what the
 // person is editing while the canvas reports older values (a drag is not pulled back).
@@ -79,5 +98,96 @@ describe('the Canvas card', () => {
     v.plugin.events.canvas3d.settingsUpdated.next(void 0);
     await until(() => toggle().getAttribute('aria-checked') === 'false');
     expectOk(await v.api.canvas.lighting!({ illumination: { name: 'on' } }));
+  });
+
+  it('keeps its form across a fold: paused and resumed, not made again', async () => {
+    const { v } = await withCanvas();
+    const ui = canvasSettingsUI({ api: v.api.as({ kind: 'person' }), sources: v.sources, managers: v.managers });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const scope = new Scope();
+    ui.sections![0].render.mount(host, { shell: new ShellModel() } as never, scope);
+    const toggle = host.querySelector('[role=switch]');
+    expect(toggle).not.toBeNull();
+    scope.setActive(false);
+    scope.setActive(true);
+    expect(host.querySelector('[role=switch]')).toBe(toggle);
+    scope.dispose();
+  });
+
+  it('hides the effects the canvas does not draw, made again when they change', async () => {
+    const { v } = await withCanvas();
+    const ui = canvasSettingsUI({ api: v.api.as({ kind: 'person' }), sources: v.sources, managers: v.managers });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const lighting = ui.sections!.find((s) => s.id === 'canvas-settings.section.lighting')!;
+    lighting.render.mount(host, { shell: new ShellModel() } as never, undefined as never);
+    expect(host.textContent).toContain('Shadow');
+    const effects = v.plugin.canvas3dEffects;
+    const shadow = effects.get('shadow')!;
+    effects.remove('shadow');
+    try {
+      await until(() => !host.textContent!.includes('Shadow'));
+      expect(host.textContent).toContain('Outline');
+    } finally {
+      effects.add(shadow);
+    }
+    await until(() => host.textContent!.includes('Shadow'));
+  });
+
+  it('shows an Effects section where the canvas draws effects not built in, following their values', async () => {
+    const { v, props } = await withCanvas();
+    const ui = canvasSettingsUI({ api: v.api.as({ kind: 'person' }), sources: v.sources, managers: v.managers });
+    const section = ui.sections!.find((s) => s.id === 'canvas-settings.section.effects')!;
+    expect(section.when!()).toBe(false);
+    const effects = v.plugin.canvas3dEffects;
+    effects.add(Glow);
+    try {
+      await until(() => section.when!());
+      expect(v.sources.canvas.value!.outsideEffects.glow).toBe(Glow.param);
+      const host = document.createElement('div');
+      document.body.append(host);
+      section.render.mount(host, { shell: new ShellModel() } as never, undefined as never);
+      expect(host.textContent).toContain('Glow effect');
+      // set elsewhere (a command, Undo): the canvas's state follows, its value compared with the listed effects'
+      (props.postprocessing as Record<string, unknown>).glow = { name: 'on', params: { strength: 3 } };
+      v.plugin.events.canvas3d.settingsUpdated.next(void 0);
+      await until(
+        () => (v.sources.canvas.value!.props.postprocessing as Record<string, any>).glow?.params.strength === 3,
+      );
+    } finally {
+      effects.remove(Glow);
+    }
+    await until(() => !section.when!());
+  });
+
+  it("hides the passes the context does not compose, shows what the device can't draw disabled", async () => {
+    const { v } = await withCanvas();
+    const ui = canvasSettingsUI({ api: v.api.as({ kind: 'person' }), sources: v.sources, managers: v.managers });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const advanced = ui.sections!.find((s) => s.id === 'canvas-settings.section.advanced')!;
+    advanced.render.mount(host, { shell: new ShellModel() } as never, undefined as never);
+    const label = 'Illumination';
+    expect(host.textContent).toContain(label);
+    expect(host.querySelectorAll('[inert]').length).toBe(0);
+    // the device without what tracing needs: the field disabled, its reason shown
+    Object.assign(v.plugin.canvas3d!, {
+      graphics: { capabilities: { backend: 'webgl' }, isProgramSupported: () => true },
+    });
+    v.plugin.events.canvas3d.settingsUpdated.next(void 0);
+    await until(() => host.querySelectorAll('[inert]').length === 1);
+    expect(host.querySelector('[inert]')!.textContent).toContain(label);
+    expect(host.textContent).toContain('Not supported by this device');
+    // the context without the pass: not shown
+    const passes = v.plugin.canvas3dPasses;
+    const illumination = passes.get('illumination')!;
+    passes.remove({ illumination });
+    try {
+      await until(() => !host.textContent!.includes(label));
+    } finally {
+      passes.add({ illumination });
+    }
+    await until(() => host.textContent!.includes(label));
   });
 });

@@ -7,6 +7,8 @@
 import { VideoExport } from '@molstar/video-export-extension';
 import { Mmcif } from '@molstar/plugin/state/formats/trajectory/mmcif';
 import { Spacefill } from '@molstar/plugin/registry/structure/spacefill';
+import { DefaultEffects } from '@molstar/plugin/registry/effects';
+import { DefaultPasses } from '@molstar/plugin/registry/passes';
 import { UniformColorThemeProvider } from '@molstar/graphics/theme/color/uniform';
 import { IllustrativeColorThemeProvider } from '@molstar/graphics/theme/color/illustrative';
 import { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
@@ -87,6 +89,8 @@ function createRegistry(customFormats: [string, DataFormatProvider.Unnamed][] | 
     { ...Mmcif, formats: Mmcif.formats!.filter((f) => !customNames.has(f.name)) },
     { animations: [AnimateCameraSpin, AnimateCameraRock, AnimateStateSnapshots] },
     { formats },
+    DefaultEffects,
+    DefaultPasses,
   ];
 }
 

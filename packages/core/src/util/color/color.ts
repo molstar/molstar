@@ -196,6 +196,17 @@ export namespace Color {
     return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4);
   }
 
+  /**
+   * The channels of `hexColor` (sRGB) decoded to linear light, normalized to 0..1 and not quantized to 8 bits again (as
+   * `sRGBToLinear` is): a colour for shading in linear light
+   */
+  export function toVec3Linear(out: Vec3, hexColor: Color): Vec3 {
+    out[0] = _sRGBToLinear(((hexColor >> 16) & 255) / 255);
+    out[1] = _sRGBToLinear(((hexColor >> 8) & 255) / 255);
+    out[2] = _sRGBToLinear((hexColor & 255) / 255);
+    return out;
+  }
+
   export function sRGBToLinear(c: Color): Color {
     return fromNormalizedRgb(
       _sRGBToLinear(((c >> 16) & 255) / 255),

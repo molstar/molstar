@@ -4,6 +4,7 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 .form {
@@ -21,6 +22,16 @@
   &[hidden] {
     display: none;
   }
+}
+
+/* A row the form shows but can't be changed (`ParamsFormOptions.disabled`): dimmed, inert, its reason under it. */
+.disabled {
+  opacity: 0.55;
+}
+
+.disabledReason {
+  color: var(--msp-color-text-subtle);
+  font-size: var(--msp-font-size-xs);
 }
 
 /* A row's label: its text (giving way first, fading out at its end) and, when the param has help, a ? after it. */

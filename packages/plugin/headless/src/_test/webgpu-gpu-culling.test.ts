@@ -21,6 +21,8 @@ import {
   type TransformData,
 } from '@molstar/graphics/geo/geometry/transform-data';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { DenoiseKernels, isComputeDenoiseSupported } from '@molstar/graphics/gl/compute/denoise';
+import { SphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
 import { Renderer } from '@molstar/graphics/gl/renderer';
 import { createFrame } from '@molstar/graphics/gl/renderable';
 import type { MultiDrawBaseData } from '@molstar/graphics/gl/render-item';
@@ -784,6 +786,15 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       expect(other.hasKernels(MergedCullKernels)).toBe(false);
       await b.canvas3d!.precompile(list);
       expect(other.hasKernels(MergedCullKernels)).toBe(true);
+      // the sphere raster's, its resolves planned with the opaque pass (`sphereRaster` 'auto': of objects culled on the GPU)
+      const { graphics } = b.canvas3d!;
+      expect(other.hasKernels(SphereRasterKernels)).toBe(graphics.capabilities.atomicMinMax64);
+
+      // the denoiser's, planned by illumination with the props given
+      expect(other.hasKernels(DenoiseKernels)).toBe(false);
+      const illumination = { ...b.canvas3d!.props.illumination, enabled: true, denoise: true };
+      await b.canvas3d!.precompile(list, [{ illumination }]);
+      expect(other.hasKernels(DenoiseKernels)).toBe(isComputeDenoiseSupported(graphics));
     } finally {
       a.dispose();
       b.dispose();

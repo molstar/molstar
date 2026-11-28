@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -9,6 +10,9 @@ import { StateAction, StateObject, StateTransformer } from '@molstar/core/state'
 import { PluginContext } from '@molstar/plugin/context';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 import type { PluginStateAnimation } from '@molstar/plugin/state/animation/model';
+import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { WboitPass } from '@molstar/graphics/canvas3d/passes/wboit';
 
 class Root extends StateObject.factory<{ name: string }>()({ name: 'Register test root' }) {}
 let counter = 0;
@@ -435,5 +439,73 @@ describe('PluginContext.register', () => {
         plugin.state.data.actions.fromCell({ obj: new Root({ name: 'x' }), transform: {} } as any, plugin),
       ).toContain(a.action);
     });
+  });
+});
+
+describe('canvas effects', () => {
+  const effect = (id: string): ScreenEffect => ({
+    id,
+    param: PD.Boolean(false),
+    stage: 'final',
+    order: 0,
+    reads: [],
+    programs: [],
+    isEnabled: () => true,
+    create: () => ({ plan: () => {}, setSize: () => {}, getByteCount: () => 0, dispose: () => {} }),
+  });
+
+  it("lists the entries' effects for the canvas, counted, removed with the last undo", async () => {
+    const plugin = await createPlugin();
+    const glow = effect('glow');
+    expect(plugin.canvas3dEffects.ids).toEqual([]);
+    const undo1 = plugin.register({ canvas3d: { effects: [glow] } });
+    const undo2 = plugin.register({ canvas3d: { effects: [glow] } });
+    expect(plugin.canvas3dEffects.get('glow')).toBe(glow);
+    undo1();
+    expect(plugin.canvas3dEffects.has('glow')).toBe(true);
+    undo2();
+    expect(plugin.canvas3dEffects.has('glow')).toBe(false);
+  });
+
+  it('rejects another effect of a listed id, registering nothing', async () => {
+    const plugin = await createPlugin();
+    plugin.register({ canvas3d: { effects: [effect('glow')] } });
+    const other = providers('fx');
+    expect(() => plugin.register([fullEntry(other), { canvas3d: { effects: [effect('glow')] } }])).toThrow(
+      "Canvas effect 'glow' is already listed by a different descriptor.",
+    );
+    expect(snapshot(plugin).formats).not.toContain('fx-format');
+  });
+
+  it('emits the settings update on a change of the list', async () => {
+    const plugin = await createPlugin();
+    let updates = 0;
+    plugin.events.canvas3d.settingsUpdated.subscribe(() => updates++);
+    const undo = plugin.register({ canvas3d: { effects: [effect('glow')] } });
+    undo();
+    expect(updates).toBe(2);
+  });
+});
+
+describe('canvas passes', () => {
+  it("adds the entries' passes to the canvas's context, counted, removed with the last undo", async () => {
+    const plugin = await createPlugin();
+    expect(plugin.canvas3dPasses.has('wboit')).toBe(false);
+    const undo1 = plugin.register({ canvas3d: { passes: { wboit: WboitPass } } });
+    const undo2 = plugin.register({ canvas3d: { passes: { wboit: WboitPass } } });
+    expect(plugin.canvas3dPasses.get('wboit')).toBe(WboitPass);
+    undo1();
+    expect(plugin.canvas3dPasses.has('wboit')).toBe(true);
+    undo2();
+    expect(plugin.canvas3dPasses.has('wboit')).toBe(false);
+  });
+
+  it('rejects another class of a kind present', async () => {
+    const plugin = await createPlugin();
+    plugin.register({ canvas3d: { passes: { wboit: WboitPass } } });
+    const Other = class extends WboitPass {} as unknown as typeof WboitPass;
+    expect(() => plugin.register({ canvas3d: { passes: { wboit: Other } } })).toThrow(
+      "Canvas pass 'wboit' is already present as a different class.",
+    );
   });
 });

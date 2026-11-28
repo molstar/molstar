@@ -504,6 +504,11 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
             material = vec4<f32>(mix(material.rgb, overpaint.rgb, overpaint.a), material.a);
         #endif
 
+        // the colour in linear light (dLinearColor)
+        #if defined(dLinearColor)
+            material = vec4<f32>(sRGBToLinear3(material.rgb), material.a);
+        #endif
+
         var color = vec4<f32>(material.rgb, 0.0);
         #if !defined(dIgnoreLight) && !defined(dProjection)
             if (material.a >= 0.01) {

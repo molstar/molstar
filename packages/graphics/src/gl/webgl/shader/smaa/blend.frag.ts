@@ -1,4 +1,10 @@
 /**
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+/**
  * Slightly adapted from https://github.com/mrdoob/three.js
  * MIT License Copyright (c) 2010-2020 three.js authors
  *
@@ -15,16 +21,23 @@ precision highp sampler2D;
 varying vec2 vUv;
 varying vec4 vOffset[2];
 
+// the view's rectangle (\`uBounds\`, inset by half a texel of the texture read): no texel of another view sharing the
+// target is read, the clamp at the texture's edge where the view is the whole target
+vec2 bounded(vec2 uv) {
+    vec2 h = 0.5 * uTexSizeInv;
+    return clamp(uv, uBounds.xy + h, uBounds.zw - h);
+}
+
 vec4 SMAANeighborhoodBlendingPS(vec2 texCoord, vec4 offset[2], sampler2D colorTex, sampler2D blendTex) {
     // Fetch the blending weights for current pixel:
     vec4 a;
-    a.xz = texture2D(blendTex, texCoord).xz;
-    a.y = texture2D(blendTex, offset[1].zw).g;
-    a.w = texture2D(blendTex, offset[1].xy).a;
+    a.xz = texture2D(blendTex, bounded(texCoord)).xz;
+    a.y = texture2D(blendTex, bounded(offset[1].zw)).g;
+    a.w = texture2D(blendTex, bounded(offset[1].xy)).a;
 
     // Is there any blending weight with a value greater than 0.0?
     if (dot(a, vec4(1.0, 1.0, 1.0, 1.0)) < 1e-5) {
-        return texture2D(colorTex, texCoord, 0.0);
+        return texture2D(colorTex, bounded(texCoord), 0.0);
     } else {
         // Up to 4 lines can be crossing a pixel (one through each edge). We
         // favor blending by choosing the line with the maximum weight for each
@@ -41,9 +54,9 @@ vec4 SMAANeighborhoodBlendingPS(vec2 texCoord, vec4 offset[2], sampler2D colorTe
         }
 
         // Fetch the opposite color and lerp by hand:
-        vec4 C = texture2D(colorTex, texCoord, 0.0);
+        vec4 C = texture2D(colorTex, bounded(texCoord), 0.0);
         texCoord += sign(offset) * uTexSizeInv;
-        vec4 Cop = texture2D(colorTex, texCoord, 0.0);
+        vec4 Cop = texture2D(colorTex, bounded(texCoord), 0.0);
         float s = abs(offset.x) > abs(offset.y) ? abs(offset.x) : abs(offset.y);
 
         // WebGL port note: Added gamma correction

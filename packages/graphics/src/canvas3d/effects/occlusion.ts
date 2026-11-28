@@ -1,0 +1,100 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
+import { ValueCell } from '@molstar/core/util';
+import { type ColorSpace, colorToVec3 } from '@molstar/graphics/gl/renderer';
+import type { Scene } from '@molstar/graphics/gl/scene';
+import {
+  SsaoBlurShaderCode,
+  SsaoPass,
+  type SsaoProps,
+  SsaoShaderCode,
+  updateOcclusionUpsample,
+} from '../passes/ssao.js';
+import type { ComposeProducer } from './compose.js';
+import { OcclusionParam, type OcclusionProps, isSsaoEnabled, isTransparentSsaoEnabled } from './params.js';
+
+export { OcclusionParam, type OcclusionProps };
+
+/**
+ * Screen-space ambient occlusion (SSAO), darkening the scene in the compose program before fog. Under illumination
+ * (its opaque occlusion traced) of the transparent layer only, drawn with the input
+ */
+export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
+  id: 'occlusion',
+  param: OcclusionParam,
+  programs: [SsaoShaderCode, SsaoBlurShaderCode],
+  products: ['ssao', 'ssaoTransparent'],
+  isProductDrawn: (key, props, scene) =>
+    key === 'ssao'
+      ? isSsaoEnabled(props)
+      : props.enabled && isSsaoEnabled(props) && isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps),
+  isActive: (props, { scene, path }) =>
+    isSsaoEnabled(props) && (path === 'draw' || isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps)),
+  create({ drawPass, width, height }) {
+    const { targets, packedDepth, depthTextureOpaque, depthTextureTransparent } = drawPass;
+    const ssao = new SsaoPass(targets, width, height, packedDepth, depthTextureOpaque, depthTextureTransparent);
+    /** what `bind` reads of the last plan */
+    let params: SsaoProps | undefined;
+    let scene: Scene | undefined;
+    let colorSpace: ColorSpace = 'display';
+    return {
+      products: { ssao: ssao.ssaoDepthTexture, ssaoTransparent: ssao.ssaoDepthTransparentTexture },
+      plan(b, io, props) {
+        if (props.name !== 'on') return;
+        params = props.params;
+        scene = io.scene;
+        colorSpace = io.renderer.props.colorSpace;
+        if (io.path === 'illumination') {
+          // with the input, which its iterations reuse
+          if (io.phase !== 'input') return;
+          ssao.update(io.camera, io.scene, props.params, true);
+          ssao.render(b, io.camera);
+        } else {
+          ssao.update(io.camera, io.scene, props.params);
+          // the first sample's reused by the following ones (`setOcclusionOffset`)
+          if (!io.reuseOcclusion) ssao.render(b, io.camera);
+        }
+      },
+      bind(values, active) {
+        let needsUpdate = false;
+        if (values.tSsaoDepth.ref.value !== ssao.ssaoDepthTexture) {
+          ValueCell.update(values.tSsaoDepth, ssao.ssaoDepthTexture);
+          needsUpdate = true;
+        }
+        if (values.tSsaoDepthTransparent.ref.value !== ssao.ssaoDepthTransparentTexture) {
+          ValueCell.update(values.tSsaoDepthTransparent, ssao.ssaoDepthTransparentTexture);
+          needsUpdate = true;
+        }
+        if (values.dOcclusionEnable.ref.value !== active) {
+          ValueCell.update(values.dOcclusionEnable, active);
+          needsUpdate = true;
+        }
+        if (!active || !params || !scene) return needsUpdate;
+        // the draw pass's compose blends the transparent layer's occlusion where it is drawn
+        const includeTransparency = values.dOcclusionIncludeTransparency;
+        if (includeTransparency) {
+          const include = isTransparentSsaoEnabled(scene, params);
+          if (includeTransparency.ref.value !== include) {
+            ValueCell.update(includeTransparency, include);
+            needsUpdate = true;
+          }
+        }
+        const [w, h] = values.uTexSize.ref.value;
+        if (updateOcclusionUpsample(values as any, ssao.ssaoDepthTexture, w, h)) needsUpdate = true;
+        ValueCell.update(
+          values.uOcclusionColor,
+          colorToVec3(values.uOcclusionColor.ref.value, params.color, colorSpace),
+        );
+        return needsUpdate;
+      },
+      setSize: (w, h) => ssao.setSize(w, h),
+      getByteCount: () => ssao.getByteCount(),
+      // its render items go with the context, as before it was a producer
+      dispose: () => {},
+    };
+  },
+};
