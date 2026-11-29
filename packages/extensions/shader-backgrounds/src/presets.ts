@@ -80,7 +80,7 @@ export const SkyPreset: ShaderBackgroundPreset = {
 const WavesParams = {
   dark: colorParam(0.08, 0.1, 0.18),
   light: colorParam(0.2, 0.3, 0.5),
-  scale: PD.Numeric(1, { min: 0.1, max: 10, step: 0.1 }, { description: 'How many waves across the view' }),
+  scale: PD.Numeric(1, { min: 0.1, max: 10, step: 0.1 }, { description: 'The size of the waves' }),
 };
 
 /** Slow dark waves over the view, animated */
@@ -91,13 +91,13 @@ export const WavesPreset: ShaderBackgroundPreset = {
   params: WavesParams,
   luminance: colorLuminance(0.04, WavesParams, ['dark', 'light']),
   glsl: `vec4 background(BackgroundInput i) {
-    vec2 p = i.uv * vec2(i.resolution.x / i.resolution.y, 1.0) * i.params.scale;
+    vec2 p = i.uv * vec2(i.resolution.x / i.resolution.y, 1.0) / i.params.scale;
     float t = i.time * 0.2;
     float v = 0.5 + 0.25 * sin(p.x * 3.0 + t) * sin(p.y * 2.0 - t * 1.3) + 0.25 * sin((p.x + p.y) * 4.0 + t * 0.7);
     return vec4(mix(i.params.dark, i.params.light, v), 1.0);
 }`,
   wgsl: `fn background(i: BackgroundInput) -> vec4<f32> {
-    let p = i.uv * vec2<f32>(i.resolution.x / i.resolution.y, 1.0) * i.params.scale;
+    let p = i.uv * vec2<f32>(i.resolution.x / i.resolution.y, 1.0) / i.params.scale;
     let t = i.time * 0.2;
     let v = 0.5 + 0.25 * sin(p.x * 3.0 + t) * sin(p.y * 2.0 - t * 1.3) + 0.25 * sin((p.x + p.y) * 4.0 + t * 0.7);
     return vec4<f32>(mix(i.params.dark, i.params.light, v), 1.0);
@@ -113,6 +113,11 @@ export const StarsPreset: ShaderBackgroundPreset = {
   label: 'Stars',
   description: 'A starfield around the scene, turning with the view',
   params: {
+    scale: PD.Numeric(
+      1,
+      { min: 0.25, max: 4, step: 0.05 },
+      { description: 'The size of the stars, fewer as they grow' },
+    ),
     density: PD.Numeric(0.03, { min: 0.005, max: 0.2, step: 0.005 }, { description: 'The share of cells with a star' }),
     brightness: PD.Numeric(1, { min: 0, max: 4, step: 0.05 }),
     twinkle: PD.Numeric(0.25, { min: 0, max: 1, step: 0.05 }, { description: 'How much the stars flicker' }),
@@ -129,7 +134,7 @@ vec4 background(BackgroundInput i) {
     float threshold = 1.0 - i.params.density;
     for (int layer = 0; layer < 3; layer++) {
         float l = float(layer);
-        vec3 p = i.ray * (60.0 + 70.0 * l);
+        vec3 p = i.ray * (60.0 + 70.0 * l) / i.params.scale;
         vec3 cell = floor(p);
         float h = starHash(cell + l * 17.0);
         if (h > threshold) {
@@ -152,7 +157,7 @@ fn background(i: BackgroundInput) -> vec4<f32> {
     let threshold = 1.0 - i.params.density;
     for (var layer = 0; layer < 3; layer++) {
         let l = f32(layer);
-        let p = i.ray * (60.0 + 70.0 * l);
+        let p = i.ray * (60.0 + 70.0 * l) / i.params.scale;
         let cell = floor(p);
         let h = starHash(cell + vec3<f32>(l * 17.0));
         if (h > threshold) {
@@ -171,7 +176,7 @@ const CloudsParams = {
   skyLow: colorParam(0.42, 0.62, 0.86, 'Sky Below'),
   skyHigh: colorParam(0.7, 0.82, 0.95, 'Sky Above'),
   cloud: colorParam(0.97, 0.97, 0.99),
-  scale: PD.Numeric(3, { min: 0.5, max: 12, step: 0.1 }, { description: 'How many clouds across the view' }),
+  scale: PD.Numeric(1, { min: 0.1, max: 10, step: 0.05 }, { description: 'The size of the clouds' }),
   coverage: PD.Numeric(0.5, { min: 0, max: 1, step: 0.05 }, { description: 'How much of the sky the clouds cover' }),
 };
 
@@ -198,7 +203,7 @@ float cloudNoise(vec2 p) {
 }
 
 vec4 background(BackgroundInput i) {
-    vec2 p = i.uv * vec2(i.resolution.x / i.resolution.y, 1.0) * i.params.scale + vec2(i.time * 0.02, 0.0);
+    vec2 p = i.uv * vec2(i.resolution.x / i.resolution.y, 1.0) * 3.0 / i.params.scale + vec2(i.time * 0.02, 0.0);
     float v = 0.0;
     float amplitude = 0.5;
     for (int octave = 0; octave < 5; octave++) {
@@ -226,7 +231,7 @@ fn cloudNoise(p: vec2<f32>) -> f32 {
 }
 
 fn background(i: BackgroundInput) -> vec4<f32> {
-    var p = i.uv * vec2<f32>(i.resolution.x / i.resolution.y, 1.0) * i.params.scale + vec2<f32>(i.time * 0.02, 0.0);
+    var p = i.uv * vec2<f32>(i.resolution.x / i.resolution.y, 1.0) * 3.0 / i.params.scale + vec2<f32>(i.time * 0.02, 0.0);
     var v = 0.0;
     var amplitude = 0.5;
     for (var octave = 0; octave < 5; octave++) {

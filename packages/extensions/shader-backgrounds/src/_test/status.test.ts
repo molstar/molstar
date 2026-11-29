@@ -74,6 +74,6 @@ describe('the shader background for the settings', () => {
     const ids = preset.select.options.map((o: [string, string]) => o[0]);
     expect(ids).toEqual(['sky', 'stars', 'clouds', 'aurora', 'spotlight', 'waves']);
     const stars = Object.keys((preset.map('stars') as PD.Group<any>).params);
-    expect(stars).toEqual(['density', 'brightness', 'twinkle', 'color']);
+    expect(stars).toEqual(['scale', 'density', 'brightness', 'twinkle', 'color']);
   });
 });
