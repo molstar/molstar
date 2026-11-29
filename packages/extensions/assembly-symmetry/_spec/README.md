@@ -29,8 +29,8 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
   integrative) and two polymer units or more. Why the second: one chain has no symmetry but C1, so the row would only
   ever say so (EC-222). The row: `service`, `fetching`, `error`, `symmetries` (all, C1 too), `chosen`, `shown`,
   `colorByCluster`.
-- **The preset** (`assembly-symmetry.preset.symmetry`, "Assembly Symmetry" in Annotation): declared by the stub, so in
-  Struct\*'s catalog from creation (plugin › Extensions › Lazy); v5's params (the common ones, Color by cluster for its
+- **The preset** (`ext:assembly-symmetry`, "Assembly Symmetry" in Annotation): declared by the stub, so in Struct\*'s
+  catalog from creation (plugin › Extensions › Lazy); v5's params (the common ones, Color by cluster for its
   `ApplyColors`, on by default; the service is the engine's config). It chooses the automatic look, then (`after`,
   through the loaded part) fetches, shows the first symmetry not C1 and, with Color by cluster, colors by its clusters:
   one step. C1 only keeps the look (v5's); a failed fetch fails the apply. Why in the stub: a lazy part's presets are

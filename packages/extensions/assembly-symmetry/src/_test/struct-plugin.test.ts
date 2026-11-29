@@ -183,7 +183,7 @@ describe('assembly symmetry (Struct* plugin part)', () => {
 // v5's "Assembly Symmetry" representation preset, declared by the stub (the package's `_spec`, Plugin part): in the
 // catalog before the part loads, applied through it (its first run loads it) as one step.
 describe("assembly symmetry's preset", () => {
-  const Id = 'assembly-symmetry.preset.symmetry';
+  const Id = 'ext:assembly-symmetry';
   const components = (p: StructPlugin, s: string) => p.models.scene.children(s, 'components').value.map((c) => c.label);
 
   it('is in the catalog from creation, nothing loaded: "Assembly Symmetry" in Annotation, its params v5\'s', async () => {
@@ -191,6 +191,8 @@ describe("assembly symmetry's preset", () => {
     const info = p.models.presets.catalog.value.find((i) => i.id === Id);
     expect(info).toMatchObject({ title: 'Assembly Symmetry', group: 'Annotation', kind: 'representation' });
     expect(p.models.presets.appliesNow(structure, Id)).toBe(true);
+    // its row in the command menu's Preset group (an id the generated prefix's key takes: no dots)
+    expect(p.commands.get(`structure.apply-preset.${Id}`)).toBeDefined();
     const params = p.models.presets.get(Id)!.params(p.models.presets.facts(structure));
     expect(Object.keys(params)).toEqual(['ignoreHydrogens', 'quality', 'theme', 'colorByCluster']);
     expect(state(p)).toBe('stub');

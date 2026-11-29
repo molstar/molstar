@@ -83,7 +83,7 @@ export const AssemblySymmetry: LazyStructExtension = {
     // the coloring by its clusters; C1 only keeps the look (v5's), a failed fetch fails the apply (one step)
     presets: [
       {
-        id: 'assembly-symmetry.preset.symmetry',
+        id: 'ext:assembly-symmetry',
         kind: 'representation',
         title: 'Assembly Symmetry',
         group: 'Annotation',
