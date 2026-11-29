@@ -8,12 +8,11 @@
 // Model Archive's Scene other row, loaded (the package's `_spec`, Viewer part; viewer › Places, Scene other row): "PAE"
 // with its line ("149 residues · 2 chains", "Not loaded · AlphaFold DB", "Fetching from AlphaFold DB…"), Open
 // (`pae.show`: fetch, then open the pane), the primary action "Fetch PAE (AlphaFold DB)" before a fetch and "Open the
-// PAE plot" after, both disabled with the policy's reason when it refuses the read; the body: what the PAE is and where
-// it comes from, busy, the failure naming the service with Retry (EC-223).
+// PAE plot" after, both disabled with the policy's reason when it refuses the read; the body explains, never acts: where
+// the PAE comes from and the host, busy, the failure naming the service (EC-223), then the highest error and the note.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
-import { domView, Match, Switch } from '@molstar/ui/dom';
+import { domView, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
@@ -25,6 +24,7 @@ import {
   PaePlaceIds,
   paeModelOf,
   rowLine,
+  serviceName,
 } from './types.js';
 
 /** The plugin part's model (the viewer part loads after it). */
@@ -34,50 +34,38 @@ export function modelOf(plugin: StructPlugin): PaeModel {
   return m;
 }
 
-type Phase = 'has' | 'before' | 'fetching' | 'error';
-const phaseOf = (r: PaeRow): Phase => (r.fetching ? 'fetching' : r.has ? 'has' : r.error ? 'error' : 'before');
-
 /** The primary action's label: a fetch first, then the plot. */
-export const openLabel = (r: PaeRow) => (r.has ? 'Open the PAE plot' : `Fetch PAE (${r.service ?? 'AlphaFold DB'})`);
+export const openLabel = (r: PaeRow) => (r.has ? 'Open the PAE plot' : `Fetch PAE (${serviceName(r)})`);
 
-/** The row's body, in the inspector's fold while the row is picked. */
+/** Where a fetch reads, with the host it contacts: "AlphaFold DB (alphafold.ebi.ac.uk)". */
+export const whereFrom = (r: PaeRow) =>
+  r.service === 'AlphaFold DB' && r.host ? `AlphaFold DB (${r.host})` : serviceName(r);
+
+/**
+ * The row's body, in the inspector's fold while the row is picked: it explains, the primary action acts (one action:
+ * no button here). Before a fetch where the PAE comes from (or the policy's reason), busy, the failure, then what the
+ * row's line does not say: the highest error, the note.
+ */
+export function bodyText(r: PaeRow): string {
+  if (r.fetching) return `Fetching the PAE from ${serviceName(r)}…`;
+  if (r.has) {
+    const max = r.max !== undefined ? `Expected position errors up to ${r.max.toFixed(1)} Å.` : '';
+    return [max, 'The plot compares two ranges: drag a box over it.', r.note].filter(Boolean).join(' ');
+  }
+  if (r.error) return r.error;
+  if (r.refused) return r.refused;
+  return `This model's predicted aligned error is fetched from ${whereFrom(r)}.`;
+}
+
 const Body = domView<SceneOtherRowContext>(({ ctx }) => {
-  const structure = ctx.structure;
-  const row = modelOf(ctx.plugin).row(structure);
-  const is = (p: Phase) => derive(row, (r) => phaseOf(r) === p);
-  const fetch = (text: string) => (
-    <Button
-      size="sm"
-      disabled={derive(row, (r) => r.refused !== undefined)}
-      title={derive(row, (r) => r.refused)}
-      onClick={() => void ctx.viewer.run(Ids.fetch, { structure })}
-    >
-      {text}
-    </Button>
-  );
-  const service = row.value.service ?? 'the service';
+  const row = modelOf(ctx.plugin).row(ctx.structure);
+  const failed = derive(row, (r) => !r.fetching && !r.has && !!r.error);
+  const text = derive(row, bodyText);
   return (
     <div data-model-archive-pae="">
-      <Switch>
-        <Match when={is('before')}>
-          {() => (
-            <ViewEmpty action={fetch('Fetch')}>
-              {derive(row, (r) =>
-                r.refused
-                  ? r.refused
-                  : `The predicted aligned error comes from ${service}: fetch it, or open the plot.`,
-              )}
-            </ViewEmpty>
-          )}
-        </Match>
-        <Match when={is('fetching')}>{() => <ViewEmpty>{`Fetching the PAE from ${service}…`}</ViewEmpty>}</Match>
-        <Match when={is('error')}>
-          {() => <ViewError action={fetch('Retry')}>{derive(row, (r) => r.error ?? '')}</ViewError>}
-        </Match>
-        <Match when={is('has')}>
-          {() => <ViewEmpty>{derive(row, (r) => [rowLine(r), r.note].filter(Boolean).join('. '))}</ViewEmpty>}
-        </Match>
-      </Switch>
+      <Show when={failed} fallback={() => <ViewEmpty>{text}</ViewEmpty>}>
+        {() => <ViewError>{text}</ViewError>}
+      </Show>
     </div>
   );
 });

@@ -19,7 +19,16 @@ import { flush } from '@molstar/ui/dom';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ModelArchive, type PaeModel, paeModelOf } from '../struct-plugin.js';
 import { ModelArchiveViews, PaePlaceIds } from '../struct-viewer.js';
-import { type Chains, afdbAnswers, afdbCif, gatedAssets, residuesOf, withoutScore } from './struct-fixtures.js';
+import {
+  type Chains,
+  afdbAnswers,
+  afdbCif,
+  gatedAssets,
+  ownPaeCif,
+  residuesOf,
+  twoModels,
+  withoutScore,
+} from './struct-fixtures.js';
 
 // Model Archive's viewer part (the package's `_spec`, Viewer part) in jsdom: a real plugin and the real shell, both
 // parts lazy as the app composes them (the default plugin and viewer specs); AlphaFold DB a recording port answering in
@@ -367,6 +376,83 @@ describe("the plot's gestures", () => {
     expect(pairLine()).toBe('A 4 · A 4 · 1.0 Å');
   });
 
+  it("the box's ranges: aligned on the left axis, scored on the top axis and the diagonal; no aligned diagonal stroke", async () => {
+    await ready();
+    await key('ArrowRight');
+    await key('ArrowDown', true);
+    await key('ArrowRight', true);
+    const aligned = el!.querySelector<HTMLElement>('[data-pae-range="aligned"]')!;
+    const scored = el!.querySelector<HTMLElement>('[data-pae-range="scored"]')!;
+    expect(aligned.style.display).toBe('block');
+    expect(aligned.style.top).toBe('0%');
+    expect(scored.style.display).toBe('block');
+    // the overlay's lines: the diagonal, the crosshair's two, the scored range: no thick yellow stroke
+    const strokes = [...el!.querySelectorAll('[data-pae-plot] line')].map((l) => l.getAttribute('stroke'));
+    expect(strokes).not.toContain('#f2b400');
+  });
+
+  it('marks outlive no plot: another structure picked clears the box and its marks', async () => {
+    const chains: Chains = [['A', 6]];
+    await open(
+      [afdbCif('P69905', chains), afdbCif('Q8W3K0', chains)],
+      recordingAssets((u) => afdbAnswers(6)(u) ?? afdbAnswers(6, 'Q8W3K0')(u)),
+    );
+    expect((await viewer!.run('pae.show', { structure: structures()[0] })).ok).toBe(true);
+    await settle();
+    await key('ArrowRight');
+    await key('ArrowRight', true);
+    expect(marks().length).toBe(2);
+    expect((await viewer!.run('pae.show', { structure: structures()[1] })).ok).toBe(true);
+    await settle();
+    expect(marks()).toEqual([]);
+  });
+
+  it("a file's several PAE metrics: the pane's Metric picker shows another (pae.show { metric })", async () => {
+    const { runs } = await open(
+      [ownPaeCif()],
+      recordingAssets(() => undefined),
+    );
+    expect((await viewer!.run('pae.show', {})).ok).toBe(true);
+    await settle();
+    expect(pane()!.querySelector('[aria-label="Metric"]')).toBeTruthy();
+    await key('ArrowRight');
+    await key('ArrowRight');
+    expect(pairLine()).toBe('A 1 · A 2 · 2.0 Å');
+    expect((await viewer!.run('pae.show', { metric: 4 })).ok).toBe(true);
+    await settle();
+    expect(runs.some((r) => r.id === 'pae.show' && r.args?.metric === 4)).toBe(true);
+    await key('ArrowRight');
+    await key('ArrowRight');
+    expect(pairLine()).toBe('A 1 · A 2 · 4.0 Å');
+  });
+
+  it('a new matrix of the same size (another frame, fetched again) redraws the plot', async () => {
+    let answers = 0;
+    const serve = afdbAnswers(residuesOf());
+    await open(
+      [twoModels(afdbCif())],
+      recordingAssets((u) => {
+        const body = serve(u);
+        if (!body || !u.endsWith('.json') || ++answers === 1) return body;
+        const json = JSON.parse(body);
+        json[0].predicted_aligned_error = json[0].predicted_aligned_error.map((r: number[]) => r.map((v) => v * 2));
+        return JSON.stringify(json);
+      }),
+    );
+    expect((await viewer!.run('pae.show', {})).ok).toBe(true);
+    await settle();
+    await key('ArrowRight');
+    await key('ArrowRight');
+    expect(pairLine()).toBe('A 1 · A 2 · 2.0 Å');
+    expect((await viewer!.run('trajectory.set-frame', { frame: 1 })).ok).toBe(true);
+    await plugin!.settle();
+    expect((await viewer!.run('pae.show', {})).ok).toBe(true);
+    await settle();
+    await key('ArrowRight');
+    await key('ArrowRight');
+    expect(pairLine()).toBe('A 1 · A 2 · 4.0 Å');
+  });
+
   it('closing the pane clears its marks (EC-226)', async () => {
     await ready();
     await key('ArrowRight');
@@ -441,16 +527,33 @@ describe('Scene\'s other row "PAE"', () => {
     expect(inspector().textContent).toContain('alphafold.ebi.ac.uk');
   });
 
-  it('the body: the failure naming AlphaFold DB with Retry', async () => {
+  it('the inspector has one action: the body explains (the host; the failure; then the highest error), the primary acts', async () => {
     await sceneOf(
       afdbCif(),
       recordingAssets(() => undefined),
     );
     await pick();
     const body = () => inspector().querySelector<HTMLElement>('[data-model-archive-pae]')!;
-    await click(button(body(), 'Fetch'));
+    // before: no button in the body, the host named; the primary is the one fetch
+    expect(buttons(body())).toEqual([]);
+    expect(body().textContent).toContain('AlphaFold DB (alphafold.ebi.ac.uk)');
+    expect(buttons(inspector()).filter((b) => /Fetch/.test(b.textContent ?? ''))).toHaveLength(1);
+    await click(primary());
+    await plugin!.settle();
+    await settle();
     expect(body().textContent).toContain('Could not fetch the PAE of AF-P69905-F1: AlphaFold DB did not answer.');
-    expect(button(body(), 'Retry')).toBeTruthy();
+    expect(buttons(body())).toEqual([]);
     expect(paeRow()!.textContent).toContain('AlphaFold DB failed');
+  });
+
+  it("after the fetch the body says what the row's line does not: the highest error", async () => {
+    await sceneOf(afdbCif(), recordingAssets(afdbAnswers(residuesOf())));
+    await pick();
+    await click(primary());
+    await plugin!.settle();
+    await settle();
+    const text = inspector().querySelector<HTMLElement>('[data-model-archive-pae]')!.textContent ?? '';
+    expect(text).toContain('Expected position errors up to 6.0 Å.');
+    expect(text).not.toContain('6 residues · 1 chain');
   });
 });

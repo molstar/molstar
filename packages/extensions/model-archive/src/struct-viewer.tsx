@@ -38,7 +38,7 @@ export function mayHavePae(plugin: StructPlugin, structure: string): boolean {
   const frame = m.sourceData?.data?.frame;
   if ([m.entryId, m.label, frame?.header].some((t) => !!t && AfdbId.test(t))) return true;
   const c = frame?.categories;
-  return !!c && ('ma_qa_metric_pairwise' in c || 'ma_entry_associated_files' in c);
+  return !!c && ('ma_qa_metric_local_pairwise' in c || 'ma_entry_associated_files' in c);
 }
 
 const Coarse = new WeakMap<object, Map<string, ReadonlyState<boolean>>>();

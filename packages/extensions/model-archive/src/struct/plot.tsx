@@ -8,7 +8,8 @@
 // The PAE plot on Struct* (the package's `_spec`, Viewer part, The plot), ported from the package's `pae/plot.tsx`: the
 // heat map (aligned residue down, scored across, a pixel a cell scaled crisply) with its diagonal; over it an SVG in
 // the matrix's coordinates for the chains' boundaries, the crosshair, and a dragged box in two tones (its outline and
-// aligned range yellow, its scored range on the diagonal orange) with handles at its corners and edges' middles. The
+// its aligned range on the left axis yellow, its scored range on the top axis and the diagonal orange) with handles at
+// its corners and edges' middles. The
 // axes by chain letter (numbers every 20, a longer tick where a chain starts), chain bands for a complex, the pLDDT
 // strips (`strips`), the ticked scale in Å; under the scale the pair line and the box's summary (✕, Select), so nothing
 // above the plot moves. Keys in the focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Enter
@@ -174,8 +175,18 @@ export function PaePlot(props: PaePlotProps) {
   );
   const seg = (color: string, width: number) =>
     line({ stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', visibility: 'hidden' });
-  const alignedSeg = seg(PaeTones.aligned, 6);
+  // the Details: the scored range on the diagonal orange; the aligned range on the left axis yellow, the scored on the
+  // top axis orange (`ranges`)
   const scoredSeg = seg(PaeTones.scored, 2.5);
+  const range = (vertical: boolean, color: string) =>
+    (
+      <span
+        data-pae-range={vertical ? 'aligned' : 'scored'}
+        aria-hidden="true"
+        style={`position: absolute; display: none; ${vertical ? 'left: 0; width: 3px' : 'top: 0; height: 3px'}; background: ${color}; pointer-events: none`}
+      />
+    ) as HTMLElement;
+  const ranges = [range(true, PaeTones.aligned), range(false, PaeTones.scored)];
 
   // its handles (corners and edges' middles), HTML over the plot so they keep their size; each its resize cursor
   type Edges = { top: boolean; bottom: boolean; left: boolean; right: boolean };
@@ -209,12 +220,13 @@ export function PaePlot(props: PaePlotProps) {
 
   const pct = (k: number) => `${(100 * k) / n}%`;
   const drawBox = (b: PaeBox | undefined) => {
-    for (const el of [boxRect, scoredSeg, alignedSeg]) shown(el, !!b);
-    for (const h of handles) h.style.display = b ? 'block' : 'none';
+    for (const el of [boxRect, scoredSeg]) shown(el, !!b);
+    for (const h of [...handles, ...ranges]) h.style.display = b ? 'block' : 'none';
     if (!b) return;
     setAttrs(boxRect, { x: b.j0, y: b.i0, width: b.j1 - b.j0 + 1, height: b.i1 - b.i0 + 1 });
     setAttrs(scoredSeg, { x1: b.j0, y1: b.j0, x2: b.j1 + 1, y2: b.j1 + 1 });
-    setAttrs(alignedSeg, { x1: b.i0, y1: b.i0, x2: b.i1 + 1, y2: b.i1 + 1 });
+    Object.assign(ranges[0].style, { top: pct(b.i0), height: pct(b.i1 + 1 - b.i0) });
+    Object.assign(ranges[1].style, { left: pct(b.j0), width: pct(b.j1 + 1 - b.j0) });
     HandleSpots.forEach(([x, y], k) => {
       handles[k].style.left = pct(b.j0 + x * (b.j1 + 1 - b.j0));
       handles[k].style.top = pct(b.i0 + y * (b.i1 + 1 - b.i0));
@@ -257,6 +269,7 @@ export function PaePlot(props: PaePlotProps) {
       {canvas}
       {overlay}
       {handles}
+      {ranges}
     </div>
   ) as HTMLElement;
 
@@ -423,8 +436,10 @@ export function PaePlot(props: PaePlotProps) {
       anchor = undefined;
       point(cursor, true);
     });
+  // what the plot lit and marked goes with it (another structure picked, its PAE gone, the pane closed)
   onCleanup(() => {
     if (lastKey >= 0) props.onHover?.(undefined);
+    if (box.value) props.onBox?.(undefined);
   });
 
   // --- the axes: chain bands for a complex, the ticks by chain letter and number ---

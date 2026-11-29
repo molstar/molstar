@@ -22,10 +22,11 @@ import { bind, domView, Match, Show, Switch } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructPlugin, Target } from '@molstar/struct-plugin';
 import type { StructViewContext } from '@molstar/struct-viewer';
-import { paePairTarget, paeRangeTarget } from '../pae/data.js';
+import { type PaeMatrix, paePairTarget, paeRangeTarget } from '../pae/data.js';
 import { type PaeBox, type PaeCell, PaePlot } from './plot.js';
 import { ModelArchiveId, PaeCommandIds as Ids, type PaeModel, type PaeRow, PaePlaceIds, paeModelOf } from './types.js';
-import { openLabel } from './viewer.js';
+import { openLabel, whereFrom } from './viewer.js';
+import { serviceName } from './types.js';
 
 /** What the pane's gestures run: the viewer's `run`, as the person's. */
 type Run = (id: string, args?: object) => void;
@@ -33,9 +34,8 @@ type Run = (id: string, args?: object) => void;
 const Owner = PaePlaceIds.pane;
 
 /** The plot of one structure's matrix, its gestures as commands over that structure. */
-function StructurePlot(props: { m: PaeModel; structure: Ref; run: Run }) {
-  const { m, structure, run } = props;
-  const matrix = m.matrix(structure)!;
+function StructurePlot(props: { m: PaeModel; structure: Ref; matrix: PaeMatrix; run: Run }) {
+  const { m, structure, matrix, run } = props;
   const target = (address: string): Target => ({ structures: [structure], select: { address } });
   const range = (a: number, b: number) => target(paeRangeTarget(matrix, a, b));
   const cursor = derive(m.shown, (s): PaeCell | undefined =>
@@ -75,7 +75,6 @@ function StructureState(props: { m: PaeModel; structure: Ref; run: Run }) {
   const { m, structure, run } = props;
   const row = m.row(structure);
   const is = (p: Phase) => derive(row, (r) => phaseOf(r) === p);
-  const service = row.value.service ?? 'AlphaFold DB';
   const fetch = (label: ReadonlyState<string> | string) => (
     <Button
       size="sm"
@@ -91,7 +90,7 @@ function StructureState(props: { m: PaeModel; structure: Ref; run: Run }) {
       <Match when={is('before')}>
         {() => (
           <ViewEmpty action={fetch(derive(row, openLabel))}>
-            {derive(row, (r) => r.refused ?? `This model's predicted aligned error is in ${service}.`)}
+            {derive(row, (r) => r.refused ?? `This model's predicted aligned error is fetched from ${whereFrom(r)}.`)}
           </ViewEmpty>
         )}
       </Match>
@@ -100,7 +99,7 @@ function StructureState(props: { m: PaeModel; structure: Ref; run: Run }) {
           <ViewEmpty>
             <span data-pae-busy="" style="display: inline-flex; gap: var(--msui-space-1); align-items: center">
               <Icon name="loader-circle" size={12} label="Working" />
-              {`Fetching the PAE from ${service}…`}
+              {derive(row, (r) => `Fetching the PAE from ${serviceName(r)}…`)}
             </span>
           </ViewEmpty>
         )}
@@ -109,9 +108,22 @@ function StructureState(props: { m: PaeModel; structure: Ref; run: Run }) {
         {() => <ViewError action={fetch('Retry')}>{derive(row, (r) => r.error ?? '')}</ViewError>}
       </Match>
       <Match when={derive(row, (r) => (r.has ? m.matrix(structure) : undefined))}>
-        {() => (
+        {(matrix) => (
           <>
-            <StructurePlot m={m} structure={structure} run={run} />
+            <Show when={derive(row, (r) => r.metrics)}>
+              {(metrics) => (
+                <Row head="Metric">
+                  <Select
+                    size="sm"
+                    aria-label="Metric"
+                    options={metrics.map((x) => [String(x.id), x.name] as const)}
+                    value={derive(row, (r) => String(r.metric ?? ''))}
+                    onChange={(v: string) => run(Ids.show, { structure, metric: Number(v) })}
+                  />
+                </Row>
+              )}
+            </Show>
+            <StructurePlot m={m} structure={structure} matrix={matrix} run={run} />
             {row.value.note ? (
               <p style="margin: 0; color: var(--msui-text-muted); font-size: var(--msui-text-xs)">{row.value.note}</p>
             ) : null}
