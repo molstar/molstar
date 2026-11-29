@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getFileNameInfo } from '@molstar/core/util/file-info';
 import { Sniffable } from '@molstar/core/util/sniffable';
 import { ChunkedBigString, type StringLike } from '@molstar/core/util/string-like';
+import { looksLikeMmcifParticles } from '@molstar/model/formats/particles/mmcif-sniff';
 import { guessCifVariant } from '../provider.js';
 
 /** The former text sniff of a `.cif`: one search per needle */
@@ -95,5 +96,19 @@ describe('guessCifVariant', () => {
     } finally {
       indexOf.mockRestore();
     }
+  });
+});
+
+describe('the sniffers on a truncated BinaryCIF header', () => {
+  // a MessagePack map of 3 keys that ends inside the first value
+  const truncated = new Uint8Array([0x83, 0xa7, ...new TextEncoder().encode('version'), 0xa5, 0x30]);
+
+  it('fail quietly: no variant, no particles, nothing logged', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const info = getFileNameInfo('x.bcif');
+    expect(guessCifVariant(info, truncated)).toBe(-1);
+    expect(looksLikeMmcifParticles(info, truncated)).toBe(false);
+    expect(guessCifVariant(info, new Uint8Array(0))).toBe(-1);
+    expect(error).not.toHaveBeenCalled();
   });
 });
