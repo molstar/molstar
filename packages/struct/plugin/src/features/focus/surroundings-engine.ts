@@ -79,6 +79,13 @@ export class SurroundingsDrawing {
   /** Draws with `params` and the focus's options; the same again changes nothing. False: someone else's draws. */
   async set(params: object, options: Pick<FocusOptions, 'surroundings' | 'showInteractions'> | undefined) {
     if (this.taken) return false;
+    // registered while a focus exists (plugin › Focus › Surroundings): nothing focused, its behaviors gone (`off`). The
+    // Interactions part's label provider has the engine label every highlight, about 4 kB a hover move (plugin ›
+    // Performance), and the focus representation draws nothing without a focus; the next focus registers them again.
+    if (!options) {
+      await this.off();
+      return true;
+    }
     const behaviors = this.engine.state.behaviors;
     const interactions = options?.showInteractions ?? true;
     if (interactions && !this.engine.state.hasBehavior(Interactions) && !behaviors.cells.has(InteractionsRef)) {
@@ -132,13 +139,16 @@ export class SurroundingsDrawing {
     if (this.on && focus.current) focus.behaviors.current.next(focus.current);
   }
 
-  /** Off: its engine behavior gone, its cells removed; nothing when it owns none. */
+  /**
+   * Off: its engine behaviors gone (the focus representation and the Interactions part it registered, before the
+   * transient filter goes: a step never holds them), their cells removed; nothing when it owns none.
+   */
   async off() {
     if (!this.#owned) return;
     const behaviors = this.engine.state.behaviors;
-    if (behaviors.cells.has(Ref)) {
-      await this.engine.runTask(behaviors.updateTree(behaviors.build().delete(Ref), { doNotLogTiming: true }));
-    }
+    const gone = behaviors.build();
+    for (const ref of [Ref, InteractionsRef]) if (behaviors.cells.has(ref)) gone.delete(ref);
+    if (gone.editInfo.count) await this.engine.runTask(behaviors.updateTree(gone, { doNotLogTiming: true }));
     const data = this.engine.state.data;
     const b = data.build();
     data.cells.forEach((cell, ref) => {

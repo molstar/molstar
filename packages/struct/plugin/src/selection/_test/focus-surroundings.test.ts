@@ -54,6 +54,9 @@ const focusCells = () => {
   return out;
 };
 const tags = () => focusCells().map((c) => c.tag);
+/** The drawing's engine behaviors (its own refs). */
+const drawn = (q: SceneTestPlugin) =>
+  ['struct-focus-interactions', 'struct-focus-surroundings'].filter((r) => q.engine.state.behaviors.cells.has(r));
 const behaviorInfo = async () =>
   (await p.run<readonly BehaviorInfo[]>('behavior.list')).data!.find((b) => b.id === Id)!;
 const sceneIds = () => {
@@ -109,6 +112,64 @@ describe('the focus surroundings', () => {
     expect(surr.params.label).toContain('7 Å');
     expect(sceneIds()).toEqual(before);
     expect(p.plugin.issues.value.filter((i) => i.code === 'struct.command.effect')).toEqual([]);
+  });
+
+  it('nothing registered before a focus asks: no engine behavior, no label provider on the hover path', async () => {
+    // a fresh plugin: the shared one has focused before
+    const q = await sessionTestPlugin({
+      features: sessionFeatures(DefaultStructPluginSpec().features as StructFeature[]),
+    });
+    try {
+      await load1cbs(q.engine);
+      await q.settle();
+      expect((await q.run<readonly BehaviorInfo[]>('behavior.list')).data!.find((b) => b.id === Id)!.state).toBe('on');
+      expect(drawn(q)).toEqual([]);
+      // the engine labels every highlight once it has a provider (plugin › Performance)
+      expect(q.engine.managers.lociLabels.providers).toEqual([]);
+      await q.run('focus.set', { target: 'ligand' });
+      await q.settle();
+      expect(drawn(q)).toEqual(['struct-focus-interactions', 'struct-focus-surroundings']);
+      expect(q.engine.managers.lociLabels.providers.length).toBe(1);
+    } finally {
+      await q.dispose();
+    }
+  });
+
+  it('registered while a focus exists: a clear takes it down, a quick clear then focus draws again', async () => {
+    const q = await sessionTestPlugin({
+      features: sessionFeatures(DefaultStructPluginSpec().features as StructFeature[]),
+    });
+    const qTags = () => {
+      const out: string[] = [];
+      q.engine.state.data.cells.forEach((c) => {
+        const tag = c.transform.tags?.find((t) => t.startsWith('structure-focus-'));
+        if (tag) out.push(tag);
+      });
+      return out;
+    };
+    try {
+      await load1cbs(q.engine);
+      await q.settle();
+      await q.run('focus.set', { target: 'ligand' });
+      await q.settle();
+      expect(drawn(q)).toEqual(['struct-focus-interactions', 'struct-focus-surroundings']);
+      await q.run('focus.clear');
+      await q.settle();
+      expect(drawn(q)).toEqual([]);
+      expect(q.engine.managers.lociLabels.providers).toEqual([]);
+      expect(qTags()).toEqual([]);
+      // a clear and a focus at once: the queued take-down, then the drawing, the first draw kept
+      await q.run('focus.set', { target: 'ligand' });
+      await q.settle();
+      await q.run('focus.clear');
+      await q.run('focus.set', { target: 'A:5' });
+      await q.settle();
+      expect(drawn(q)).toEqual(['struct-focus-interactions', 'struct-focus-surroundings']);
+      expect(qTags()).toContain('structure-focus-surr-repr');
+      expect(q.engine.managers.lociLabels.providers.length).toBe(1);
+    } finally {
+      await q.dispose();
+    }
   });
 
   it('showInteractions draws the interactions (the engine’s Interactions part, pulled in)', async () => {

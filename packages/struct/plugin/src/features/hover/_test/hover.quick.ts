@@ -91,17 +91,39 @@ describe('the hover path', () => {
     task,
   }) => {
     marked = 0;
-    quickCase(task, 'struct-plugin hover, with the engine highlight', step);
+    const { r } = quickCase(task, 'struct-plugin hover, with the engine highlight', step);
     // the provider measured: every move's highlight reached the canvas
     expect(marked).toBeGreaterThan(Moves);
+    // a bound beside the baseline, kept by `--update`: a label provider of the engine's labels every highlight, +4,250 B
+    // a move (the Interactions part, registered by the focus surroundings with nothing focused)
+    expect(r.bytesPerStep).toBeLessThan(1_100);
   });
 
   it('through the engine’s subject: its rxjs `next` and the bridge’s delivery, the flush with the engine', ({
     task,
   }) => {
-    quickCase(task, 'struct-plugin hover, through the engine', (i) => {
+    const { r } = quickCase(task, 'struct-plugin hover, through the engine', (i) => {
       hover(p.engine, path[i % Moves]);
       flush();
     });
+    // as above: the baseline's bound, kept by `--update`
+    expect(r.bytesPerStep).toBeLessThan(1_400);
+  });
+
+  it('after a focus and its clear: the engine’s highlight with nothing of the surroundings left registered', async ({
+    task,
+  }) => {
+    // the focus's surroundings are registered while a focus exists: their Interactions part's label provider had the
+    // engine label every highlight (+4,250 B a move) once a focus had been cleared. Last here: after the cases above
+    // the focus's drawing (its representations made and removed) reads about 46 B a move over them, 940 B run alone,
+    // nothing of it left in the engine's state (its cells, behaviors and providers as before the focus)
+    await p.plugin.commands.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    await p.plugin.commands.run('focus.clear');
+    await p.settle();
+    expect(p.engine.managers.lociLabels.providers).toEqual([]);
+    const { r } = quickCase(task, 'struct-plugin hover, after a focus cleared', step);
+    // as above: the baseline's bound, kept by `--update`
+    expect(r.bytesPerStep).toBeLessThan(1_100);
   });
 });
