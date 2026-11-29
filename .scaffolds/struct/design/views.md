@@ -859,13 +859,14 @@ History (F-HIST-1 to F-HIST-5), `@molstar/ui`'s `HistoryView`: steps oldest firs
 position at the foot (the list opens scrolled there), each with its origin icon, what it targeted and changed and who
 ran it; undone steps muted after the position, each with "Redo to" on hover; "Undo to" a step (`history.go { step }`);
 Undo and Redo with what they do; "Too old to undo" and the large-scene notice ("History marks where undo now stops").
-The **Log** (F-LOG-1) is a view of its own (a card, `core.card.log`), opened from History's header and from the status
-line (at its problems):
-every message with its detail and code, filters (All, Info, Success, Warnings, Errors; Messages and a source each), a
-text filter; a repeated warning is one entry with its count. Both virtual, over `plugin.models.history`,
+The **Log** (F-LOG-1) is History's lower part, a divider the person moves between the steps and it (its height and the
+person's filter kept), opened at its problems from the status line; `core.card.log` resolves to History (the author:
+"the log we should show together with history"; "few icons for the most important stuff, rest a popover"):
+every message with its detail and code, filters (All, Errors, Warnings, Info with their counts; More filters: Success,
+Debug, Messages and a source each), a text filter; a repeated warning is one entry with its count. Both virtual, over `plugin.models.history`,
 `plugin.models.log`. Every control a command (`history.undo`, `history.redo`, `history.go { step }`, Start
 `step: 0`; an entry's action its command); History's head lists the running tasks with their parts and Cancel.
-**Defaults**: empty: "Nothing has happened yet."; the Log alone when History is left out. **Mock**: `Viewer/History`
+**Defaults**: empty: "Nothing has happened yet.". **Mock**: `Viewer/History`
 (the mock retired: after work and an undo, the Log with problems and a repeat, a running task with parts, empty).
 
 ### Sequence band (optional with the sequence feature)
