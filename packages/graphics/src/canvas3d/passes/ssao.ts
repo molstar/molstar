@@ -19,7 +19,8 @@ import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphi
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { ICamera } from '../camera.js';
+import { Camera, type ICamera } from '../camera.js';
+import { Viewport } from '../camera/util.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 import { Color } from '@molstar/core/util/color';
@@ -129,8 +130,22 @@ const MaxLevels = 16;
 const NearCssPixels = 16;
 const NearTexels = 8;
 
-/** the tallest viewport (CSS pixels) the multi-scale level count allows for, so that a resize doesn't recompile */
+/**
+ * The tallest frame (CSS pixels) the multi-scale level count allows for, so that a resize doesn't recompile; a taller
+ * one (an image export) has the far threshold of this one
+ */
 const MaxViewportCssPixels = 4000;
+
+/**
+ * Multi-scale blurs taps beyond the nearest only within this size on screen (CSS pixels): wider (the default kernel's
+ * 7 texels at half resolution and a pixel ratio of 1) the blur measured twice as far off the full-resolution image
+ */
+const BlurMaxCssPixels = 10;
+
+/** ... but at least this many texels, so that it averages the kernel's 4x4 rotation tile */
+const BlurMinTexels = 2;
+
+const tmpFrame = Viewport.zero();
 
 const MultiScaleOnParams = SsaoMultiScaleParams;
 type MultiScaleOnProps = PD.Values<typeof SsaoMultiScaleParams>;
@@ -153,21 +168,24 @@ export function getMultiScaleProps(props: Partial<MultiScaleOnProps> | undefined
 
 /**
  * The window of the multi-scale levels' sizes on screen (CSS pixels): from `NearCssPixels` (or `NearTexels`) to
- * `reach` viewport heights, at least two octaves apart so that the fades (an octave at each end) don't overlap
+ * `reach` frame heights (the frame at most `MaxViewportCssPixels` tall), and at least `spacing + 2` octaves wide: a
+ * level is at full weight from an octave above the near end to an octave below the far end, and one of every `spacing`
+ * octaves falls there, so that at any pixel size a level is at full weight
  */
-function getLevelWindow(reach: number, texelsPerCssPixel: number, viewportCssHeight: number) {
+export function getLevelWindow(reach: number, spacing: number, texelsPerCssPixel: number, frameCssHeight: number) {
   const near = Math.max(NearCssPixels, NearTexels / texelsPerCssPixel);
-  const far = Math.max(4 * near, reach * viewportCssHeight);
+  const far = Math.max(near * Math.pow(2, spacing + 2), reach * Math.min(frameCssHeight, MaxViewportCssPixels));
   return { near, far };
 }
 
 /**
- * How many lattice radii, `spacing` octaves apart, fit into the widest window (the smallest near threshold, the
- * tallest viewport): the levels a pixel runs, those outside a narrower window skipped by their weight
+ * How many lattice radii, `spacing` octaves apart, fit into the widest window (`getLevelWindow`: the smallest near
+ * threshold, the tallest frame, or the least width): the levels a pixel runs, those outside a narrower window skipped
+ * by their weight
  */
-function getLevelCount(reach: number, spacing: number) {
-  const far = Math.max(4 * NearCssPixels, reach * MaxViewportCssPixels);
-  return Math.min(MaxLevels, Math.floor(Math.log2(far / NearCssPixels) / spacing) + 1);
+export function getLevelCount(reach: number, spacing: number) {
+  const octaves = Math.max(spacing + 2, Math.log2((reach * MaxViewportCssPixels) / NearCssPixels));
+  return Math.min(MaxLevels, Math.floor(octaves / spacing) + 1);
 }
 
 export class SsaoPass {
@@ -591,24 +609,22 @@ export class SsaoPass {
     ValueCell.updateIfChanged(this.renderable.values.uPixelScale, texelsPerCssPixel);
 
     if (props.multiScale.name === 'on') {
-      const viewportCssHeight = (v.height > 0 ? v.height : h) / this.graphics.pixelRatio;
-      const levelWindow = getLevelWindow(
-        getMultiScaleProps(props.multiScale.params).reach,
-        texelsPerCssPixel,
-        viewportCssHeight,
-      );
+      // the frame the field of view spans (`Camera.getFrame`), not the drawn part of a crop: the pixel sizes are the
+      // projection's, of the frame
+      const frameHeight = Camera.getFrame(tmpFrame, camera).height;
+      const frameCssHeight = (frameHeight > 0 ? frameHeight : h) / this.graphics.pixelRatio;
+      const mp = getMultiScaleProps(props.multiScale.params);
+      const levelWindow = getLevelWindow(mp.reach, mp.spacing, texelsPerCssPixel, frameCssHeight);
       ValueCell.updateIfChanged(this.renderable.values.uNearThreshold, levelWindow.near);
       ValueCell.updateIfChanged(this.renderable.values.uFarThreshold, levelWindow.far);
     }
 
-    // multi-scale levels are chosen by their size on screen, so is the blur: its taps within the smallest size a level
-    // has (the near threshold, CSS pixels), not within a view space distance, and a depth bias that grows on sloped
-    // surfaces (to about 63°) rather than a fixed one (far away a pixel is wider than it)
+    // multi-scale levels are chosen by their size on screen, so is the blur: its taps within a size on screen
+    // (`BlurMaxCssPixels`), not within a view space distance, and a depth bias that grows on sloped surfaces (to about
+    // 63°) rather than a fixed one (far away a pixel is wider than it)
     const multiScaleBlur = props.multiScale.name === 'on';
     const blurMaxDistance = multiScaleBlur ? MaxBlurBound : BlurMaxDistance;
-    const blurMaxTexels = multiScaleBlur
-      ? this.renderable.values.uNearThreshold.ref.value * texelsPerCssPixel
-      : MaxBlurBound;
+    const blurMaxTexels = multiScaleBlur ? Math.max(BlurMinTexels, BlurMaxCssPixels * texelsPerCssPixel) : MaxBlurBound;
     const blurDepthSlope = multiScaleBlur ? 2 : 0;
     for (const r of [this.blurFirstPassRenderable, this.blurSecondPassRenderable]) {
       ValueCell.updateIfChanged(r.values.uBlurMaxDistance, blurMaxDistance);
