@@ -15,6 +15,7 @@ export const classes = {
   'ghost': 'msui-button-ghost',
   'icon': 'msui-button-icon',
   'iconOnly': 'msui-button-iconOnly',
+  'overlay': 'msui-button-overlay',
   'primary': 'msui-button-primary',
   'small': 'msui-button-small',
   'tiny': 'msui-button-tiny',
@@ -109,6 +110,31 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
 .msui-button-icon {
   --msui-icon-size: var(--msui-button-icon);
   display: inline-flex;
+}
+
+.msui-button-overlay {
+  z-index: 1;
+  --msui-icon-size: var(--msui-icon-sm);
+  color: #fff;
+  cursor: pointer;
+  background: #141418d1;
+  border-radius: 50%;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: inline-grid;
+  position: absolute;
+  box-shadow: 0 0 0 1px #ffffffb3;
+
+  &:hover {
+    background: #141418f5;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: 1px;
+  }
 }
 }
 `);

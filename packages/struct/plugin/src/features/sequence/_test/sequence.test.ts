@@ -36,7 +36,7 @@ import { Selection } from '../../selection/index.js';
 import { Trajectory } from '../../trajectory/index.js';
 import { DescribedComplex, LinkTableCounts } from '../describe.js';
 import { Sequence } from '../index.js';
-import { RuntimeCounts } from '../runtime.js';
+import { MarkChannels, RuntimeCounts } from '../runtime.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 const bytesOf = (name: string) => new Uint8Array(readFileSync(new URL(name, Examples)));
@@ -138,6 +138,40 @@ describe('the sequence feature', () => {
     const seqId = u.model.atomicHierarchy.residues.label_seq_id.value(u.residueIndex[u.elements[0]]);
     const shown = v.hover.location();
     expect(shown?.parts.map((p) => [p.system, [...p.ranges]])).toEqual([[b.address, [seqId - 1, seqId]]]);
+  });
+
+  it("lights the marks (a PAE box's ranges) on their channels in the config's tones, the primary where both", async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    const v = viewerOf(q);
+    const [a] = proteins(v);
+    const tones = q.config.interaction.marks.tones;
+    expect(v.config.highlight.colors[MarkChannels.primary]).toBe(tones.primary);
+    expect(v.config.highlight.colors[MarkChannels.secondary]).toBe(tones.secondary);
+    const target = (address: string) => ({ structures: [ref], select: { address } });
+    await q.commands.run('highlight.mark', { owner: 'pae', target: target(`${a.chain}:110-130`) });
+    await q.commands.run('highlight.mark', {
+      owner: 'pae',
+      target: target(`${a.chain}:120-150`),
+      tone: 'secondary',
+    });
+    await q.settle();
+    const ranges = (channel: string) => v.highlight.get(channel)?.shown.parts.map((x) => [x.system, [...x.ranges]]);
+    const primary = ranges(MarkChannels.primary)!;
+    const secondary = ranges(MarkChannels.secondary)!;
+    // one chain's residues (the address's chain, one unit of the described complex)
+    expect(primary).toHaveLength(1);
+    expect(secondary.map(([s]) => s)).toEqual([primary[0][0]]);
+    // 110-130 and 120-150: the secondary only past the primary's end
+    const [p0, p1] = primary[0][1] as number[];
+    const [s0, s1] = secondary[0][1] as number[];
+    expect(p1 - p0).toBe(21);
+    expect(s0).toBe(p1);
+    expect(s1 - p0).toBe(41);
+    await q.commands.run('highlight.unmark', { owner: 'pae' });
+    await q.settle();
+    expect(v.highlight.get(MarkChannels.primary)).toBeUndefined();
+    expect(v.highlight.get(MarkChannels.secondary)).toBeUndefined();
   });
 
   it('links selection both ways and focus out; the band’s own selection never comes back', async () => {

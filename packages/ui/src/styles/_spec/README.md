@@ -434,6 +434,13 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   (`components/swatches`): a 12 tile in the box an icon takes there (a slot's 16, else a control's 20), the inline
   marks' radius and the tiles' edge; a button opening its picker (`Popover`), else a mark. Why: it lines up as an icon
   does, on the slot's column or the trailing column; hand-drawn, each view gave it another size and radius.
+- **A control on a drawing** (a box's ✕ on a plot, over pixels of any color) is `OverlayButton` (`components/button`):
+  an 18 px round chip, a dark fill, a light ring and a white icon whatever the theme, named (`label`, its tooltip too),
+  focusable with the focus ring. The caller places it (absolutely, kept inside the drawing) beside the drawing's
+  element, not in it: an `img` role makes its content presentational, and the drawing's listeners never see its press,
+  which still bubbles (never stopped: the tooltip layer hides on the root's pointerdown). Why: a control drawn per plot
+  read on one theme's cells and not another's, and the PAE box's only ✕ sat under the scale, off the docked pane (the
+  author: "quite hard to figure out how to close").
 - **A row's own content** (`content`) is a size container (`msui-row-content`): what is in it drops its least needed
   parts where the column is narrow (a playback row: its name, then its position, before play is cut). Why: at a docked
   group's least (180) the row's controls ran past its edge and were clipped.

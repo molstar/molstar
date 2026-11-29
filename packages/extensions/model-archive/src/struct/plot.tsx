@@ -8,15 +8,16 @@
 // The PAE plot on Struct* (the package's `_spec`, Viewer part, The plot), ported from the package's `pae/plot.tsx`: the
 // heat map (aligned residue down, scored across, a pixel a cell scaled crisply) with its diagonal; over it an SVG in
 // the matrix's coordinates for the chains' boundaries, the crosshair, and a dragged box in two tones (its outline and
-// its aligned range on the left axis yellow, its scored range on the top axis and the diagonal orange) with handles at
-// its corners and edges' middles. The
-// axes by chain letter (numbers every 20, a longer tick where a chain starts), chain bands for a complex, the pLDDT
-// strips (`strips`), the ticked scale in Å; under the scale the pair line and the box's summary (✕, Select), so nothing
-// above the plot moves. Keys in the focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Enter
-// selects the pair, Escape clears the box. Pointer input is handled once a frame (EC-225).
+// its aligned range on the left axis, its scored range on the top axis, in the marks' tones) with handles at its corners
+// and edges' middles and its ✕ by a corner, never over a handle (`OverlayButton`). The axes by chain letter (numbers every 20, a
+// longer tick where a chain starts, none crowding a chain's start), chain bands for a complex, the pLDDT strips
+// (`strips`), the ticked scale in Å; under the scale the pair line and the box's summary (✕, Select), so nothing above
+// the plot moves. Keys in the focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Enter selects the
+// pair, Escape ends a drag, then clears the box. Pointer input is handled once a frame (EC-225); the box's hit test is
+// the spec's (Viewer part, Gestures are commands).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
+import { Button, OverlayButton } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { bind, drag, frames, on, onCleanup, Show } from '@molstar/ui/dom';
 import {
@@ -41,13 +42,21 @@ export interface PaeBox {
 
 export type PaeCell = { readonly i: number; readonly j: number };
 
-/** The box's tones (the marks' two: aligned primary, scored secondary), as the 3D view and the sequence light them. */
-export const PaeTones = { aligned: '#f2b400', scored: '#e8730c' } as const;
+/**
+ * The box's tones (the marks' two: aligned primary, scored secondary), as the 3D view and the band draw them: the
+ * pane's, read from the plugin's `config.interaction.marks.tones`, never fixed here.
+ */
+export interface PaeTones {
+  readonly aligned: string;
+  readonly scored: string;
+}
 
 export interface PaePlotProps {
   readonly matrix: PaeMatrix;
   /** The pLDDT strips along both axes (`pae.set-strips`). */
   readonly strips: ReadonlyState<boolean>;
+  /** The box's two tones (its outline and handles, the axes' bars, the summary's swatches). */
+  readonly tones: ReadonlyState<PaeTones>;
   onStrips?(on: boolean): void;
   /** Where the cell cursor goes (the atom menu's residue): moved at each new value. */
   readonly cursor?: ReadonlyState<PaeCell | undefined>;
@@ -91,12 +100,30 @@ export function axisTicks(m: PaeMatrix): { at: number; label?: string; start?: b
   const out: { at: number; label?: string; start?: boolean }[] = [];
   // labels about six over the axis, on multiples of 20
   const labelEvery = 20 * Math.max(1, Math.ceil(m.size / 6 / 20));
+  // a number keeps a label's width (a twelfth of the axis) from every chain's start, its own and the next one's: a
+  // chain's letter and the last number of the chain before it drew over each other ("800" over "B": "80B0")
+  const room = Math.max(3, m.size / 12);
+  // a chain with no number so (a short chain in a big complex, or none on a multiple of `labelEvery`) keeps its first
+  // multiple of 20 where half that room fits (a label centred between two letters needs its half and theirs)
+  const half = Math.max(3, room / 2);
+  const roomy = (k: number, c: { from: number; to: number }, r: number) =>
+    k - c.from >= r && (c.to >= m.size || c.to - k >= r);
   for (const c of paeChains(m)) {
     out.push({ at: c.from, start: true });
+    const first = out.length;
+    let labelled = false;
     for (let k = c.from + 1; k < c.to; k++) {
       const seq = m.residues[k].seq;
       if (seq % 20 !== 0) continue;
-      out.push({ at: k, ...(seq % labelEvery === 0 && k - c.from >= 3 ? { label: String(seq) } : {}) });
+      const label = seq % labelEvery === 0 && roomy(k, c, room);
+      labelled ||= label;
+      out.push({ at: k, ...(label ? { label: String(seq) } : {}) });
+    }
+    if (labelled) continue;
+    for (let t = first; t < out.length; t++) {
+      if (!roomy(out[t].at, c, half)) continue;
+      out[t].label = String(m.residues[out[t].at].seq);
+      break;
     }
   }
   return out;
@@ -114,6 +141,20 @@ const ordered = (a: PaeCell, b: PaeCell): PaeBox => ({
   j0: Math.min(a.j, b.j),
   j1: Math.max(a.j, b.j),
 });
+
+type Spot = readonly [h: 'l' | 'r', v: 't' | 'd', dx: number, dy: number];
+/**
+ * Where the box's ✕ (18 px) goes, by a corner and a pixel offset from it: just outside the top-right, bottom-right,
+ * top-left, bottom-left corner, clear of the handles (a handle spans 4 px before its point to 5 after); where none fits
+ * in the plot (a box over most of it), `CloseInside`, below and left of the top-right handle. Never over a handle.
+ */
+const CloseSpots: readonly Spot[] = [
+  ['r', 't', 6, -24],
+  ['r', 'd', 6, 6],
+  ['l', 't', -24, -24],
+  ['l', 'd', -24, 6],
+];
+const CloseInside: Spot = ['r', 't', -24, 7];
 
 export function PaePlot(props: PaePlotProps) {
   const m = props.matrix;
@@ -161,11 +202,10 @@ export function PaePlot(props: PaePlotProps) {
       visibility: 'hidden',
     }),
   );
-  // the box: its outline yellow (aligned), its two ranges on the diagonal (scored orange over aligned yellow)
+  // the box: its outline yellow (aligned); its ranges on the axes (`ranges`)
   const boxRect = overlay.appendChild(
     svg('rect', {
       fill: 'rgba(255, 255, 255, 0.14)',
-      stroke: PaeTones.aligned,
       'stroke-width': 1.5,
       'vector-effect': 'non-scaling-stroke',
       style: Halo,
@@ -173,20 +213,17 @@ export function PaePlot(props: PaePlotProps) {
       'data-pae-box': '',
     }),
   );
-  const seg = (color: string, width: number) =>
-    line({ stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', visibility: 'hidden' });
-  // the Details: the scored range on the diagonal orange; the aligned range on the left axis yellow, the scored on the
-  // top axis orange (`ranges`)
-  const scoredSeg = seg(PaeTones.scored, 2.5);
-  const range = (vertical: boolean, color: string) =>
+  // the aligned range on the left axis yellow, the scored on the top axis orange (no stroke on the diagonal: the scored
+  // range drawn there ran past the box, read as part of it)
+  const range = (vertical: boolean) =>
     (
       <span
         data-pae-range={vertical ? 'aligned' : 'scored'}
         aria-hidden="true"
-        style={`position: absolute; display: none; ${vertical ? 'left: 0; width: 3px' : 'top: 0; height: 3px'}; background: ${color}; pointer-events: none`}
+        style={`position: absolute; display: none; ${vertical ? 'left: 0; width: 3px' : 'top: 0; height: 3px'}; pointer-events: none`}
       />
     ) as HTMLElement;
-  const ranges = [range(true, PaeTones.aligned), range(false, PaeTones.scored)];
+  const ranges = [range(true), range(false)];
 
   // its handles (corners and edges' middles), HTML over the plot so they keep their size; each its resize cursor
   type Edges = { top: boolean; bottom: boolean; left: boolean; right: boolean };
@@ -206,10 +243,18 @@ export function PaePlot(props: PaePlotProps) {
         <span
           data-pae-handle={`${x},${y}`}
           aria-hidden="true"
-          style={`position: absolute; display: none; width: 7px; height: 7px; margin: -4px 0 0 -4px; background: #fff; border: 1px solid ${PaeTones.aligned}; border-radius: 1px; cursor: ${cursor}; pointer-events: none`}
+          style={`position: absolute; display: none; width: 7px; height: 7px; margin: -4px 0 0 -4px; background: #fff; border: 1px solid; border-radius: 1px; cursor: ${cursor}; pointer-events: none`}
         />
       ) as HTMLElement,
   );
+
+  // the tones, as the 3D view draws them (the pane's: the plugin's mark tones)
+  bind(props.tones, (t) => {
+    boxRect.setAttribute('stroke', t.aligned);
+    ranges[0].style.background = t.aligned;
+    ranges[1].style.background = t.scored;
+    for (const h of handles) h.style.borderColor = t.aligned;
+  });
 
   const box = new State<PaeBox | undefined>(undefined);
   /** The cell the pointer is on, else the keyboard's cursor: the pair line and the crosshair. */
@@ -219,12 +264,26 @@ export function PaePlot(props: PaePlotProps) {
   let anchor: PaeCell | undefined;
 
   const pct = (k: number) => `${(100 * k) / n}%`;
+  // the ✕ by `CloseSpots`, the first that fits in the plot (any before the plot is laid out)
+  const placeClose = (b: PaeBox) => {
+    const size = plot.getBoundingClientRect().width;
+    const k = { l: b.j0, r: b.j1 + 1, t: b.i0, d: b.i1 + 1 };
+    const fits = ([h, v, dx, dy]: Spot) => {
+      const x = (k[h] * size) / n + dx;
+      const y = (k[v] * size) / n + dy;
+      return !size || (x >= 0 && y >= 0 && x + 18 <= size && y + 18 <= size);
+    };
+    const spot = CloseSpots.find(fits) ?? CloseInside;
+    close.style.left = `calc(${pct(k[spot[0]])} + ${spot[2]}px)`;
+    close.style.top = `calc(${pct(k[spot[1]])} + ${spot[3]}px)`;
+  };
   const drawBox = (b: PaeBox | undefined) => {
-    for (const el of [boxRect, scoredSeg]) shown(el, !!b);
+    shown(boxRect, !!b);
     for (const h of [...handles, ...ranges]) h.style.display = b ? 'block' : 'none';
+    close.style.display = b ? '' : 'none';
     if (!b) return;
     setAttrs(boxRect, { x: b.j0, y: b.i0, width: b.j1 - b.j0 + 1, height: b.i1 - b.i0 + 1 });
-    setAttrs(scoredSeg, { x1: b.j0, y1: b.j0, x2: b.j1 + 1, y2: b.j1 + 1 });
+    placeClose(b);
     Object.assign(ranges[0].style, { top: pct(b.i0), height: pct(b.i1 + 1 - b.i0) });
     Object.assign(ranges[1].style, { left: pct(b.j0), width: pct(b.j1 + 1 - b.j0) });
     HandleSpots.forEach(([x, y], k) => {
@@ -257,6 +316,23 @@ export function PaePlot(props: PaePlotProps) {
     drawBox(b);
     props.onBox?.(b);
   };
+  const clearBox = () => {
+    anchor = undefined;
+    setBox(undefined);
+  };
+  // the box's ✕ (the shared pattern for a control on a drawing): beside the plot, not in it (an image's content is
+  // presentational), placed over it by `drawBox`; the focus goes back to the plot
+  const close = (
+    <OverlayButton
+      label="Clear the box"
+      style="display: none"
+      onClick={() => {
+        clearBox();
+        plot.focus();
+      }}
+    />
+  ) as HTMLElement;
+  close.setAttribute('data-pae-close', '');
 
   const plot = (
     <div
@@ -299,6 +375,18 @@ export function PaePlot(props: PaePlotProps) {
     const f = (v: number) => Math.min(0.999999, Math.max(0, v));
     return paeCellAt(m, f((x - r.left) / (r.width || 1)), f((y - r.top) / (r.height || 1)))!;
   };
+  /**
+   * Which of the box's edges a point grabs: `Grab` px outside an edge, and inside it at most a third of the box's side,
+   * so a small box keeps a middle that moves it (its four edges at once collapsed it to the pressed cell); of two
+   * opposite edges the nearer one.
+   */
+  const grab = (v: number, a: number, b: number): 'a' | 'b' | undefined => {
+    const inner = Math.min(Grab, (b - a) / 3);
+    const nearA = v > a - Grab && v < a + inner;
+    const nearB = v > b - inner && v < b + Grab;
+    if (nearA && nearB) return Math.abs(v - a) <= Math.abs(v - b) ? 'a' : 'b';
+    return nearA ? 'a' : nearB ? 'b' : undefined;
+  };
   const onBox = (x: number, y: number): { edges?: Edges; inside: boolean } | undefined => {
     const b = box.value;
     const r = rect();
@@ -308,13 +396,10 @@ export function PaePlot(props: PaePlotProps) {
     const [x0, x1, y0, y1] = [b.j0 * cell, (b.j1 + 1) * cell, b.i0 * cell, (b.i1 + 1) * cell];
     const alongX = lx > x0 - Grab && lx < x1 + Grab;
     const alongY = ly > y0 - Grab && ly < y1 + Grab;
-    const edges = {
-      top: alongX && Math.abs(ly - y0) <= Grab,
-      bottom: alongX && Math.abs(ly - y1) <= Grab,
-      left: alongY && Math.abs(lx - x0) <= Grab,
-      right: alongY && Math.abs(lx - x1) <= Grab,
-    };
-    if (edges.top || edges.bottom || edges.left || edges.right) return { edges, inside: false };
+    const gx = alongY ? grab(lx, x0, x1) : undefined;
+    const gy = alongX ? grab(ly, y0, y1) : undefined;
+    const edges = { top: gy === 'a', bottom: gy === 'b', left: gx === 'a', right: gx === 'b' };
+    if (gx || gy) return { edges, inside: false };
     return lx > x0 && lx < x1 && ly > y0 && ly < y1 ? { inside: true } : undefined;
   };
   const cursorFor = (hit: ReturnType<typeof onBox>) => {
@@ -350,10 +435,13 @@ export function PaePlot(props: PaePlotProps) {
       return;
     }
     plot.style.cursor = inside ? cursorFor(onBox(px, py)) : 'crosshair';
-    point(inside ? cellAt(px, py) : cursor, !inside && !!cursor);
+    // off the plot: the keyboard's cursor while the plot has the focus, else nothing (the crosshair stayed drawn)
+    const keyed = !inside && !!cursor && focused();
+    point(inside ? cellAt(px, py) : keyed ? cursor : undefined, keyed);
   };
+  const focused = () => plot.ownerDocument.activeElement === plot;
   const updating = frames(update);
-  drag<Drag>(plot, {
+  const dragging = drag<Drag>(plot, {
     start: (e) => {
       if (e.button !== 0) return undefined;
       const c = cellAt(e.clientX, e.clientY);
@@ -375,8 +463,14 @@ export function PaePlot(props: PaePlotProps) {
         drawBox(box.value);
         return updating.request();
       }
-      // a press without a drag: the pair, while no box is shown (a pair or a box, one at a time)
-      if (!d.moved) return box.value ? undefined : props.onPick?.({ i: d.i, j: d.j });
+      // a press without a drag: the pair, while no box is shown (a pair or a box, one at a time); with one, a press off
+      // the box clears it (a box filling the plot leaves no room to draw another: its ✕, Escape)
+      if (!d.moved) {
+        if (!box.value) return props.onPick?.({ i: d.i, j: d.j });
+        if (d.kind === 'new') clearBox();
+        return updating.request();
+      }
+      anchor = undefined;
       setBox(dragged(d, clampCell(e.clientX, e.clientY)));
       updating.request();
     },
@@ -401,6 +495,12 @@ export function PaePlot(props: PaePlotProps) {
   };
   const clamp = (v: number) => Math.min(n - 1, Math.max(0, v));
   on<KeyboardEvent>(plot, 'keydown', (e) => {
+    // Escape during a drag ends it, the box as it was; again, it clears the box
+    if (e.key === 'Escape' && dragging.active) {
+      e.stopPropagation();
+      dragging.cancel();
+      return;
+    }
     const move = Moves[e.key];
     if (move) {
       e.preventDefault();
@@ -421,8 +521,7 @@ export function PaePlot(props: PaePlotProps) {
     }
     if (e.key === 'Escape' && box.value) {
       e.stopPropagation();
-      anchor = undefined;
-      setBox(undefined);
+      clearBox();
     }
   });
   on(plot, 'blur', () => {
@@ -624,7 +723,10 @@ export function PaePlot(props: PaePlotProps) {
         {yAxis}
         {complex ? band(true) : null}
         {plddt ? withStrip(stripCanvas(true)) : null}
-        {plot}
+        <div style="position: relative; min-width: 0">
+          {plot}
+          {close}
+        </div>
         <span />
         {complex ? <span /> : null}
         {plddt ? withStrip() : null}
@@ -644,10 +746,8 @@ export function PaePlot(props: PaePlotProps) {
           <BoxSummary
             matrix={m}
             box={box}
-            onClear={() => {
-              anchor = undefined;
-              setBox(undefined);
-            }}
+            tones={props.tones}
+            onClear={clearBox}
             onSelect={() => box.value && props.onSelectBox?.(box.value)}
           />
         )}
@@ -660,6 +760,7 @@ export function PaePlot(props: PaePlotProps) {
 function BoxSummary(props: {
   matrix: PaeMatrix;
   box: ReadonlyState<PaeBox | undefined>;
+  tones: ReadonlyState<PaeTones>;
   onClear(): void;
   onSelect(): void;
 }) {
@@ -675,11 +776,11 @@ function BoxSummary(props: {
     >
       <div style="display: grid; gap: 2px; min-width: 0">
         <span data-pae-aligned="">
-          <span style={swatch(PaeTones.aligned)} />
+          <span style={derive(props.tones, (t) => swatch(t.aligned))} />
           {text((b) => `Aligned ${paeRangeLabel(m, b.i0, b.i1)}`)}
         </span>
         <span data-pae-scored="">
-          <span style={swatch(PaeTones.scored)} />
+          <span style={derive(props.tones, (t) => swatch(t.scored))} />
           {text((b) => `Scored ${paeRangeLabel(m, b.j0, b.j1)}`)}
         </span>
         <span data-pae-mean="" style="color: var(--msui-text-muted)">

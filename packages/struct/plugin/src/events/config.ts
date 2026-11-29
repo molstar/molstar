@@ -41,11 +41,15 @@ export interface InteractionConfig {
       /** Priorities by provider id over each provider's own (higher first). */
       readonly priority: Readonly<Record<string, number>>;
     };
-    /** Per channel: its color on 2D surfaces (unset: the theme's), its priority for the one 3D highlight. */
+    /** Per channel: its color on 2D surfaces (unset: the theme's), its priority for the one 3D highlight (marks aside). */
     readonly channels: Readonly<Record<string, { readonly color?: string; readonly priority: number }>>;
     readonly marks: {
-      /** A mark's two tones (unset: the theme's); marks share the `marks` channel's priority. */
-      readonly tones: { readonly primary?: string; readonly secondary?: string };
+      /**
+       * A mark's two tones, in 3D (the renderer's `markPrimaryColor`, `markSecondaryColor`: the engine's marker bits 8
+       * and 4, under the highlight), on the PAE plot and in the sequence band: one source, apart from pLDDT's bands,
+       * the highlight and the select (plugin › Interaction › Channels).
+       */
+      readonly tones: { readonly primary: string; readonly secondary: string };
     };
     readonly touch: {
       /** A press held this long shows the hover label (ms). */
@@ -83,9 +87,8 @@ export function InteractionConfigDefaults(): InteractionConfig {
         preview: { priority: 40 },
         measurement: { priority: 35 },
         search: { priority: 30 },
-        marks: { priority: 10 },
       },
-      marks: { tones: {} },
+      marks: { tones: { primary: '#c026d3', secondary: '#8d6e63' } },
       touch: { holdMs: 400, hover: 'hold' },
       plot: { click: 'select' },
     },

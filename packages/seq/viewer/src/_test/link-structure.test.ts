@@ -18,7 +18,7 @@ import { atomsSystemOf, nodeAddress } from '@molstar/seqx-core/resolve';
 import type { RangesLay } from '@molstar/seqx-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
-import { type LinkStructureOptions, linkStructure } from '../link-structure.js';
+import { type LinkStructureOptions, linkStructure, type StructureTarget } from '../link-structure.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 import {
@@ -46,7 +46,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function make(options: LinkStructureOptions = {}, root: Node = p53Structure()) {
+async function make(
+  options: LinkStructureOptions = {},
+  root: Node = p53Structure(),
+  side: RecordingSide = recordingSide(),
+) {
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   frames = installFrames();
   const v = createSeqViewer({ ...DefaultSeqViewerSpec(), ui: undefined });
@@ -55,7 +59,6 @@ async function make(options: LinkStructureOptions = {}, root: Node = p53Structur
   v.resize(800);
   await v.settle();
   frames.flush();
-  const side = recordingSide();
   const dispose = linkStructure(v, side, options);
   return { v, side, dispose, frames };
 }
@@ -189,6 +192,29 @@ describe('linkStructure', () => {
     v.selection.clear();
     frames.flush();
     expect(side.told).toHaveLength(2);
+  });
+
+  it("the side's channels in: each on Seq*'s highlight channel of its name, null clears it, the link's end every one", async () => {
+    let emit: ((channel: string, target: StructureTarget | null) => void) | undefined;
+    const side: RecordingSide = Object.assign(recordingSide(), {
+      onChannel: (fn: typeof emit & {}) => {
+        emit = fn;
+        return () => void (emit = undefined);
+      },
+    });
+    const { v, dispose } = await make({}, p53Structure(), side);
+    emit!('mark-primary', onChains(150, 160, ['A']));
+    emit!('mark-secondary', onChains(20, 30, ['A']));
+    expect(same(v.highlight.get('mark-primary')?.shown, onChains(150, 160, ['A']))).toBe(true);
+    expect(same(v.highlight.get('mark-secondary')?.shown, onChains(20, 30, ['A']))).toBe(true);
+    // in only: nothing told the side, the hover and the selection untouched
+    expect(side.told).toEqual([]);
+    expect(v.selection.value.value.shown).toBe(EmptyLocation);
+    emit!('mark-secondary', null);
+    expect(v.highlight.get('mark-secondary')).toBeUndefined();
+    dispose();
+    expect(v.highlight.names.value).toEqual([]);
+    expect(emit).toBeUndefined();
   });
 
   it('selection in: set and revealed, never sent back; a null clears it', async () => {

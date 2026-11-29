@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { type PassBuilder } from './pass-builder.js';
@@ -37,6 +38,12 @@ import type { RenderContext as BaseRenderContext } from '../util.js';
 import { updateOcclusionUpsample } from './ssao.js';
 import type { PassTargets } from './pass-targets.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
+
+/** A mark's tone into its fill and edge uniforms (in place) */
+function setTone(fill: ValueCell<Vec3>, edge: ValueCell<Vec3>, color: Color) {
+  ValueCell.update(fill, Color.toVec3Normalized(fill.ref.value, color));
+  ValueCell.update(edge, Color.toVec3Normalized(edge.ref.value, Color.darken(color, 1.0)));
+}
 
 export const MarkingParams = {
   enabled: PD.Boolean(true),
@@ -279,6 +286,8 @@ export class MarkingPass {
     const {
       colorMarker,
       highlightColor,
+      markPrimaryColor,
+      markSecondaryColor,
       selectColor,
       highlightStrength,
       selectStrength,
@@ -291,6 +300,9 @@ export class MarkingPass {
       overlayValues.uHighlightFillColor,
       Color.toVec3Normalized(overlayValues.uHighlightFillColor.ref.value, highlightColor),
     );
+    // a mark's tones: filled in their colors, edged by them darkened as the highlight's default edge is (`MarkingParams`)
+    setTone(overlayValues.uMarkPrimaryFillColor, overlayValues.uMarkPrimaryEdgeColor, markPrimaryColor);
+    setTone(overlayValues.uMarkSecondaryFillColor, overlayValues.uMarkSecondaryEdgeColor, markSecondaryColor);
     ValueCell.update(
       overlayValues.uSelectFillColor,
       Color.toVec3Normalized(overlayValues.uSelectFillColor.ref.value, selectColor),
@@ -838,6 +850,9 @@ export const OverlaySchema = {
   tDimTexture: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uTexSizeInv: UniformSpec('v2'),
   uHighlightEdgeColor: UniformSpec('v3'),
+  /** a mark's tones' edges: their fill colors darkened as the highlight's default edge */
+  uMarkPrimaryEdgeColor: UniformSpec('v3'),
+  uMarkSecondaryEdgeColor: UniformSpec('v3'),
   uSelectEdgeColor: UniformSpec('v3'),
   uHighlightEdgeStrength: UniformSpec('f'),
   uSelectEdgeStrength: UniformSpec('f'),
@@ -846,6 +861,8 @@ export const OverlaySchema = {
   uInnerEdgeFactor: UniformSpec('f'),
   uEdgeScale: UniformSpec('f'),
   uHighlightFillColor: UniformSpec('v3'),
+  uMarkPrimaryFillColor: UniformSpec('v3'),
+  uMarkSecondaryFillColor: UniformSpec('v3'),
   uSelectFillColor: UniformSpec('v3'),
   uHighlightFillStrength: UniformSpec('f'),
   uSelectFillStrength: UniformSpec('f'),
@@ -886,6 +903,8 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     tDimTexture: ValueCell.create(maskTexture),
     uTexSizeInv: ValueCell.create(Vec2.create(1 / width, 1 / height)),
     uHighlightEdgeColor: ValueCell.create(Vec3()),
+    uMarkPrimaryEdgeColor: ValueCell.create(Vec3()),
+    uMarkSecondaryEdgeColor: ValueCell.create(Vec3()),
     uSelectEdgeColor: ValueCell.create(Vec3()),
     uHighlightEdgeStrength: ValueCell.create(1),
     uSelectEdgeStrength: ValueCell.create(1),
@@ -894,6 +913,8 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     uInnerEdgeFactor: ValueCell.create(0),
     uEdgeScale: ValueCell.create(1),
     uHighlightFillColor: ValueCell.create(Vec3()),
+    uMarkPrimaryFillColor: ValueCell.create(Vec3()),
+    uMarkSecondaryFillColor: ValueCell.create(Vec3()),
     uSelectFillColor: ValueCell.create(Vec3()),
     uHighlightFillStrength: ValueCell.create(0),
     uSelectFillStrength: ValueCell.create(0),

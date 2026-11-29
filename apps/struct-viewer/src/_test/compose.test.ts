@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { createStructPlugin } from '@molstar/struct-plugin';
 import { fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plugin/testing';
+import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { createStructViewer, type SceneOtherRowPart } from '@molstar/struct-viewer';
 import { appPluginSpec, appPorts, appViewerSpec, composeApp } from '../compose.js';
 import { readUrlOptions, runUrlLoads } from '../url.js';
@@ -56,6 +57,25 @@ describe('the app', () => {
     expect(appPorts()).toMatchObject({ persistKey: 'struct-viewer' });
     expect(appViewerSpec(readUrlOptions('')).layout?.mode).toBe('auto');
     expect(appViewerSpec(readUrlOptions('?embedded=1')).layout?.mode).toBe('embedded');
+  });
+
+  it("a mark's two tones reach the view's renderer: the config's (plugin › Interaction › Channels)", async () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const standIn = standInCanvasHost();
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: () => standIn.host,
+    });
+    try {
+      await plugin.settle();
+      expect(standIn.props.renderer.markPrimaryColor).toBe(0xc026d3);
+      expect(standIn.props.renderer.markSecondaryColor).toBe(0x8d6e63);
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
   });
 
   it('creates the plugin and the viewer, then runs the URL loads as origin url (F-URL-1)', async () => {
@@ -475,6 +495,30 @@ describe("the app's Model Archive (lazy)", () => {
       expect(assets.reads).toEqual([api, file]);
       expect(viewer.panes.value).toContain('model-archive.pane.pae');
       expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+      // the box's tones are the 3D marks' (plugin › Interaction › Channels): the config's two tones, which the canvas
+      // writes as the renderer's `markPrimaryColor` and `markSecondaryColor`
+      viewer.shell.setArea(1200, 800);
+      const { loadPaneChrome } = await import('@molstar/struct-viewer/panes');
+      await loadPaneChrome();
+      // the pane's chunk is a dynamic import: yielded to until it rendered (no clock waited on)
+      for (let i = 0; i < 50 && !el.querySelector('[data-pae-plot]'); i++) {
+        await new Promise((r) => setTimeout(r, 0));
+        await settle();
+      }
+      const plot = el.querySelector<HTMLElement>('[data-pae-plot]')!;
+      expect(plot).toBeTruthy();
+      plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true }));
+      await settle();
+      const rgb = (c: number) => `rgb(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255})`;
+      const bar = (k: string) => el.querySelector<HTMLElement>(`[data-pae-range="${k}"]`)!.style.background;
+      expect(plugin.config.interaction.marks.tones).toEqual({ primary: '#c026d3', secondary: '#8d6e63' });
+      expect(bar('scored')).toBe(rgb(0x8d6e63));
+      expect(bar('aligned')).toBe(rgb(0xc026d3));
+      expect(plugin.models.highlight.marks.value.get('model-archive.pane.pae')?.map((m) => m.tone)).toEqual([
+        'primary',
+        'secondary',
+      ]);
     } finally {
       await viewer.dispose();
       await plugin.dispose();

@@ -14,12 +14,12 @@ import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { EveryLoci, type Loci } from '@molstar/model/model/loci';
 import type { PluginContext } from '@molstar/plugin/context';
-import type { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { PendingWork, SettleSource } from '../../engine/settle.js';
 import type { InteractionSurface } from '../../events/types.js';
-import { HighlightModel, type StructHighlightModel } from '../../models/highlight.js';
+import { type HighlightMark, HighlightModel, type StructHighlightModel } from '../../models/highlight.js';
 import { HoverModel, type StructHoverModel } from '../../models/hover.js';
 import { LabelRegistry } from '../../models/hover-labels.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
@@ -151,6 +151,9 @@ export class MarksWriter implements SettleSource {
   #name = '';
   #version = -1;
   #scene = -1;
+  /** The marks last drawn, and the scene's revision then */
+  #marks: ReadonlyMap<string, readonly HighlightMark[]> | undefined = undefined;
+  #marksScene = -1;
   /** The scene's revision (raised by every engine update). */
   scene = 0;
   /** One wrapper for the engine's call: it copies what it keeps. */
@@ -198,8 +201,12 @@ export class MarksWriter implements SettleSource {
    */
   attached() {
     this.engine.canvas3d?.mark(EveryHighlight, MarkerAction.RemoveHighlight);
+    this.engine.canvas3d?.mark(EveryHighlight, MarkerAction.UnmarkPrimary);
+    this.engine.canvas3d?.mark(EveryHighlight, MarkerAction.UnmarkSecondary);
     this.engine.managers.interactivity?.lociHighlights.clearHighlights(true);
+    this.engine.managers.interactivity?.lociHighlights.clearMarkTones(true);
     this.#kind = -1;
+    this.#marks = undefined;
     this.schedule();
   }
 
@@ -227,7 +234,6 @@ export class MarksWriter implements SettleSource {
         const p = this.#priority(channel);
         if (p > top) [kind, name, top] = [2, channel, p];
       }
-    if (highlight.marks.value.size && this.#priority('marks') > top) kind = 3;
     const version = kind === 1 ? hover.version : highlight.version;
     if (kind !== this.#kind || name !== this.#name || version !== this.#version || this.scene !== this.#scene) {
       this.#kind = kind;
@@ -236,7 +242,28 @@ export class MarksWriter implements SettleSource {
       this.#scene = this.scene;
       this.#write(kind, name);
     }
+    // the marks: their own bits, drawn while their owners have them, under the highlight (a hover over them)
+    const marks = highlight.marks.value;
+    if (marks !== this.#marks || this.scene !== this.#marksScene) {
+      this.#marks = marks;
+      this.#marksScene = this.scene;
+      this.#writeMarks(marks);
+    }
     this.#tell();
+  }
+
+  #writeMarks(marks: ReadonlyMap<string, readonly HighlightMark[]>) {
+    const h = this.engine.managers.interactivity?.lociHighlights;
+    if (!h) return;
+    // every owner's marks in their tones (`config.interaction.marks.tones`; plugin › Interaction › Channels), resolved
+    // first: the clear renders unless a mark follows (each renders), so a stale tone never stays when none resolves
+    const drawn: [StructureElement.Loci, 'primary' | 'secondary'][] = [];
+    for (const list of marks.values())
+      for (const m of list)
+        for (const loci of this.#resolve(m.target))
+          if (!StructureElement.Loci.isEmpty(loci)) drawn.push([loci, m.tone]);
+    h.clearMarkTones(drawn.length > 0);
+    for (const [loci, tone] of drawn) this.#draw(h, loci, tone);
   }
 
   #write(kind: number, name: string) {
@@ -269,29 +296,28 @@ export class MarksWriter implements SettleSource {
       h.highlight(this.#repr, true);
       return;
     }
-    const highlight = this.models.highlight;
-    if (kind === 2) {
-      const t = highlight.own.get(name);
-      if (t) this.#target(h, t);
-      return;
-    }
-    // every owner's marks: one highlight shows them all (one color in v6)
-    for (const list of highlight.marks.value.values()) for (const m of list) this.#target(h, m.target);
+    const t = this.models.highlight.own.get(name);
+    if (t) this.#target(h, t);
   }
 
   #target(h: Highlights, t: Target) {
+    for (const loci of this.#resolve(t)) this.#draw(h, loci);
+  }
+
+  #resolve(t: Target): Iterable<StructureElement.Loci> {
     let r: LociResolution;
     try {
       r = this.targets.resolveLoci(t);
     } catch {
-      return;
+      return [];
     }
-    for (const loci of r.loci.values()) this.#draw(h, loci);
+    return r.loci.values();
   }
 
-  #draw(h: Highlights, loci: StructureElement.Loci) {
+  #draw(h: Highlights, loci: StructureElement.Loci, tone?: 'primary' | 'secondary') {
     this.#repr.loci = loci;
-    h.highlight(this.#repr, false);
+    if (tone) h.markTone(this.#repr, tone, false);
+    else h.highlight(this.#repr, false);
   }
 }
 

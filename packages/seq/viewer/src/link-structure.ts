@@ -46,6 +46,11 @@ export interface StructureSide {
   onHover?(fn: (target: StructureTarget | null, at?: number) => void): () => void;
   onSelect?(fn: (target: StructureTarget | null) => void): () => void;
   onFocus?(fn: (target: StructureTarget) => void): () => void;
+  /**
+   * The structure viewer's own lit ranges (a box's two tones), each on a highlight channel of Seq\*'s by name: drawn in
+   * `config.highlight.colors[channel]`; `null` clears that channel. Cleared with the link.
+   */
+  onChannel?(fn: (channel: string, target: StructureTarget | null) => void): () => void;
   /** Aborted when the structure viewer goes: the link clears and disposes itself. */
   readonly signal?: AbortSignal;
 }
@@ -261,6 +266,23 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
       ),
     );
 
+  // the side's own channels, lit in theirs (never sent back: Seq*'s highlight channels go nowhere)
+  const channels = new Set<string>();
+  if (side.onChannel)
+    offs.push(
+      side.onChannel((channel, target) => {
+        if (disposed) return;
+        const loc = target ? onSequences(target) : undefined;
+        if (!loc || isEmptyLocation(loc)) {
+          channels.delete(channel);
+          viewer.highlight.clear(channel);
+          return;
+        }
+        channels.add(channel);
+        viewer.highlight.set(channel, { elements: EmptyKeys, location: loc, shown: loc });
+      }),
+    );
+
   // ---- the end: the disposer, the side going, the viewer retiring ----
 
   const dispose = () => {
@@ -271,6 +293,8 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
     if (out(options.hover)) side.highlight(null);
     if (out(options.select)) side.select(null);
     viewer.hover.clear(owner);
+    for (const c of channels) viewer.highlight.clear(c);
+    channels.clear();
   };
   const ends = [side.signal, viewer.retiredSignal];
   for (const s of ends) {

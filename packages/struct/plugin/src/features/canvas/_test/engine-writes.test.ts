@@ -19,8 +19,8 @@ afterEach(async () => {
   q = undefined;
 });
 
-async function attached() {
-  q = (await testStructPlugin()) as StructPluginInternals;
+async function attached(config?: Parameters<typeof testStructPlugin>[0]) {
+  q = (await testStructPlugin(config)) as StructPluginInternals;
   const standIn = standInCanvasHost();
   await q.attachCanvas(standIn.host);
   await q.settle();
@@ -57,5 +57,22 @@ describe('the engine writes the view', () => {
     await q!.settle();
     expect(q!.models.canvas.look().value.background.color).toBe(0x336699);
     expect(standIn.props.renderer.backgroundColor).toBe(0xffffff);
+  });
+
+  it("a mark's two tones are the config's (`interaction.marks.tones`), written to the renderer", async () => {
+    const standIn = await attached();
+    // the defaults: the PAE plot's aligned yellow and scored orange
+    expect(standIn.props.renderer.markPrimaryColor).toBe(0xc026d3);
+    expect(standIn.props.renderer.markSecondaryColor).toBe(0x8d6e63);
+    await q!.dispose();
+    const tones = { primary: '#22aa44', secondary: '#3366ff' };
+    const other = await attached({ config: { interaction: { marks: { tones } } } as never });
+    expect(other.props.renderer.markPrimaryColor).toBe(0x22aa44);
+    expect(other.props.renderer.markSecondaryColor).toBe(0x3366ff);
+    // a look written again keeps them
+    await q!.commands.run('canvas.set-shown-background', { color: 0xffffff });
+    await q!.settle();
+    expect(other.props.renderer.markPrimaryColor).toBe(0x22aa44);
+    expect(other.props.renderer.markSecondaryColor).toBe(0x3366ff);
   });
 });

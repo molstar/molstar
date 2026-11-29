@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { MarkerAction } from '@molstar/core/util/marker-action';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { itWithin } from '@molstar/test-harness/timing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -288,6 +289,79 @@ describe('highlight channels and marks', () => {
     expect(p.models.highlight.marks.value.get('pae')).toHaveLength(1);
     await p.run('highlight.unmark', { owner: 'pae' });
     expect(p.models.highlight.marks.value.has('pae')).toBe(false);
+  });
+
+  it("a mark's tones in 3D: bits of their own, drawn while their owner has them, a hover over and off them; cleared with the owner", async () => {
+    const h = lociHighlights();
+    const actions: { action: MarkerAction; residues: number }[] = [];
+    const provider = (l: { loci: unknown }, action: MarkerAction) =>
+      actions.push({ action, residues: StructureElement.Loci.size(l.loci as StructureElement.Loci) });
+    h.addProvider(provider as never);
+    const isMark = (a: MarkerAction) =>
+      a === MarkerAction.MarkPrimary ||
+      a === MarkerAction.MarkSecondary ||
+      a === MarkerAction.UnmarkPrimary ||
+      a === MarkerAction.UnmarkSecondary;
+    try {
+      const a = { structures: [p.structureRef], select: { address: 'A:1-3' } };
+      const b = { structures: [p.structureRef], select: { address: 'A:30-31' } };
+      await p.run('highlight.mark', { owner: 'pae', target: a, tone: 'primary' });
+      await p.settle();
+      expect(actions.map((x) => x.action)).toEqual([MarkerAction.MarkPrimary]);
+      actions.length = 0;
+      await p.run('highlight.mark', { owner: 'pae', target: b, tone: 'secondary' });
+      await p.settle();
+      // the marks written again: cleared first, then each in its tone
+      const marked = actions.filter((x) => x.action !== MarkerAction.UnmarkPrimary);
+      expect(marked.map((x) => x.action)).toEqual([MarkerAction.MarkPrimary, MarkerAction.MarkSecondary]);
+      expect(marked[1].residues).toBe(
+        StructureElement.Loci.size(reader().resolveLoci('A:30-31').loci.get(p.structureRef)!),
+      );
+      // a hover over them (the plot's crosshair) and off: the highlight comes and goes, the marks stay
+      actions.length = 0;
+      await p.run('hover.set', {
+        target: { structures: [p.structureRef], select: { address: 'A:2' } },
+        surface: 'pae',
+      });
+      await p.settle();
+      expect(actions.map((x) => x.action)).toContain(MarkerAction.Highlight);
+      await p.run('hover.clear', { surface: 'pae' });
+      await p.settle();
+      expect(actions.map((x) => x.action)).toContain(MarkerAction.RemoveHighlight);
+      expect(actions.filter((x) => isMark(x.action))).toEqual([]);
+      actions.length = 0;
+      await p.run('highlight.unmark', { owner: 'pae' });
+      await p.settle();
+      expect(actions.map((x) => x.action).sort()).toEqual(
+        [MarkerAction.UnmarkPrimary, MarkerAction.UnmarkSecondary].sort(),
+      );
+    } finally {
+      h.removeProvider(provider as never);
+    }
+  });
+
+  it('marks that resolve to nothing still clear the old tones and render (no stale tone)', async () => {
+    const h = lociHighlights();
+    const actions: { action: MarkerAction; noRender: boolean }[] = [];
+    const provider = (_: unknown, action: MarkerAction, noRender = false) => actions.push({ action, noRender });
+    h.addProvider(provider as never);
+    try {
+      await p.run('highlight.mark', {
+        owner: 'pae',
+        target: { structures: [p.structureRef], select: { address: 'A:1-3' } },
+      });
+      await p.settle();
+      actions.length = 0;
+      // the box moved where nothing resolves (still a mark of its owner's): the old tone goes, and the frame is drawn
+      await p.run('highlight.mark', {
+        owner: 'pae',
+        target: { structures: [p.structureRef], select: { address: 'Z:1-3' } },
+      });
+      await p.settle();
+      expect(actions).toEqual([{ action: MarkerAction.UnmarkPrimary, noRender: false }]);
+    } finally {
+      h.removeProvider(provider as never);
+    }
   });
 
   it('the 3D highlight is the top channel’s, written once a frame however many changes came', async () => {
