@@ -292,6 +292,31 @@ describe('the Log’s filter kept (viewer › History and Log)', () => {
   });
 });
 
+describe('the Log’s kept filter followed', () => {
+  it('applied when the layout setting arrives after the viewer is made; another layout write leaves a Show’s alone', async () => {
+    const p = await defaultPlugin();
+    const v = await mountViewer(p);
+    try {
+      expect(p.models.log.filter.value).toEqual({});
+      // the store loaded late: the kept filter arrives
+      await p.commands.run('settings.set', { area: 'layout', values: { history: { filter: { kinds: ['warning'] } } } });
+      await p.settle();
+      expect(p.models.log.filter.value).toEqual({ kinds: ['warning'] });
+      // a Show sets the problems; the Log's height written after it does not put the kept filter back
+      p.models.log.setFilter({ kinds: ['warning', 'error'] });
+      await p.commands.run('settings.set', {
+        area: 'layout',
+        values: { history: { filter: { kinds: ['warning'] }, log: 220 } },
+      });
+      await p.settle();
+      expect(p.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
+    } finally {
+      await v.close();
+      await p.dispose();
+    }
+  });
+});
+
 describe('a host spec naming the retired Log card', () => {
   it('cards and overrides naming it start the viewer: dropped, said once a name as a warning', async () => {
     const p = await defaultPlugin();

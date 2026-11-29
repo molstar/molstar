@@ -179,9 +179,19 @@ export async function createStructViewer(
       ...(spec.busy?.showAfterMs !== undefined ? { busyAfterMs: spec.busy.showAfterMs } : {}),
     });
     undo.push(() => bridge.dispose());
-    // the Log's filter as the person left it (viewer › History and Log)
-    const keptFilter = keptLogFilter(plugin);
-    if (keptFilter) plugin.models.log.setFilter(keptFilter);
+    // the Log's filter as the person left it (viewer › History and Log), followed: the layout store may load after the
+    // viewer is made; applied when the kept filter itself changes, never on another layout write (a Show's stays)
+    let keptFilter = '';
+    const followFilter = () => {
+      const f = keptLogFilter(plugin);
+      const key = JSON.stringify(f ?? null);
+      if (key === keptFilter) return;
+      keptFilter = key;
+      if (f) plugin.models.log.setFilter(f);
+    };
+    followFilter();
+    const filterSub = plugin.models.settings.group('layout').subscribe(followFilter);
+    undo.push(() => filterSub.unsubscribe());
     const theme = themeState(plugin, spec.theme ?? 'auto');
     const root = document.createElement('div');
     root.setAttribute(ViewerRoot, '');

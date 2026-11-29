@@ -1317,8 +1317,10 @@ run as the person's.
 
 `views/history/`: the History foot tab (`core.tab.history`), a chunk (`history-tab.ts`): the steps above, the Log below,
 ui's `ViewSplit` between them (styles §8.4). The Log's height (the divider's release, a key) and the person's filter are
-kept in the `layout` store (`history: { log, filter }`, `settings.set`); the filter is read back when the viewer is made
-(checked: unknown kinds dropped). Why one panel: what happened and what was said are read together (the author).
+kept in the `layout` store (`history: { log, filter }`, `settings.set`); the filter is followed from the viewer's making
+(the store may load later), applied when the kept filter itself changes, never on another layout write (a Show's
+problems stay), checked (unknown kinds dropped). Why one panel: what happened and what was said are read together (the
+author).
 
 - **Running tasks** at History's head while any (ui's `TaskList` over the status's tasks): each task and its parts with
   progress and Cancel.
