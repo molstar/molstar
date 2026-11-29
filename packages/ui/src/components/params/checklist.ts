@@ -21,8 +21,8 @@ export function checklistSummary(
   chosen: readonly string[],
   total: number,
   words: { readonly none: string; readonly all: string; readonly some: (count: number, total: number) => string },
-  other = 0,
-  others: (count: number) => string = (n) => `+ ${n}`,
+  other: number,
+  others: (count: number) => string,
 ): string {
   if (!chosen.length && !other) return words.none;
   const known =

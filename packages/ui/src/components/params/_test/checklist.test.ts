@@ -9,16 +9,16 @@ import { checklistMatches, checklistSummary } from '../checklist.js';
 
 describe('checklist (params §3)', () => {
   const words = { none: 'None', all: 'All representations', some: (n: number, t: number) => `${n} of ${t}` };
+  const others = (n: number) => `+ ${n} other`;
   it('the summary at none, one, two, many and all', () => {
-    expect(checklistSummary([], 7, words)).toBe('None');
-    expect(checklistSummary(['Cartoon'], 7, words)).toBe('Cartoon');
-    expect(checklistSummary(['Cartoon', 'Ball & Stick'], 7, words)).toBe('Cartoon, Ball & Stick');
-    expect(checklistSummary(['a', 'b', 'c'], 7, words)).toBe('3 of 7');
-    expect(checklistSummary(['a', 'b'], 2, words)).toBe('All representations');
+    expect(checklistSummary([], 7, words, 0, others)).toBe('None');
+    expect(checklistSummary(['Cartoon'], 7, words, 0, others)).toBe('Cartoon');
+    expect(checklistSummary(['Cartoon', 'Ball & Stick'], 7, words, 0, others)).toBe('Cartoon, Ball & Stick');
+    expect(checklistSummary(['a', 'b', 'c'], 7, words, 0, others)).toBe('3 of 7');
+    expect(checklistSummary(['a', 'b'], 2, words, 0, others)).toBe('All representations');
     // the one option of one is named
-    expect(checklistSummary(['Cartoon'], 1, words)).toBe('Cartoon');
+    expect(checklistSummary(['Cartoon'], 1, words, 0, others)).toBe('Cartoon');
     // values outside the options: counted after, and every option is then not all
-    const others = (n: number) => `+ ${n} other`;
     expect(checklistSummary(['Cartoon'], 7, words, 1, others)).toBe('Cartoon + 1 other');
     expect(checklistSummary(['a', 'b'], 2, words, 1, others)).toBe('a, b + 1 other');
     expect(checklistSummary([], 7, words, 2, others)).toBe('+ 2 other');

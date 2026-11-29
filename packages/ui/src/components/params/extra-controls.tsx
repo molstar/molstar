@@ -278,7 +278,7 @@ export function MultiSelectRow(props: {
             open.set(false);
             flush();
           };
-          dismissable({ layer: () => layer, anchor, close, refocus: () => anchor });
+          dismissable({ layer: () => layer, anchor, close });
           watch([binding.value, query, ...(props.disabled ? [props.disabled] : [])], () => {
             const v = value();
             for (const b of buttons) {
@@ -302,7 +302,7 @@ export function MultiSelectRow(props: {
                 role="dialog"
                 aria-label={props.label}
                 class={select.list}
-                style="display: flex; flex-direction: column"
+                style="display:flex;flex-direction:column"
                 ref={(e: HTMLElement) => (layer = e)}
                 onKeyDown={(e: KeyboardEvent) => {
                   if (e.key === 'Tab') {
@@ -336,7 +336,7 @@ export function MultiSelectRow(props: {
                       aria-label={labels.search}
                     />
                   ) : null}
-                  <div style="display: flex; gap: var(--msui-space-1)">
+                  <div style="display:flex;gap:var(--msui-space-1)">
                     <Button size="xs" aria-label={labels.selectAll} onClick={() => every(true)}>
                       {labels.all}
                     </Button>

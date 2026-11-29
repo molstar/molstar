@@ -779,9 +779,15 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const field = () => c.cutsThrough.value!;
     const before = steps();
     runs.length = 0;
-    field().set('representations', all.filter((r) => r !== a));
+    field().set(
+      'representations',
+      all.filter((r) => r !== a),
+    );
     field().set('representations', all);
-    field().set('representations', all.filter((r) => r !== b));
+    field().set(
+      'representations',
+      all.filter((r) => r !== b),
+    );
     await vi.waitFor(() => expect(cutReps()).toEqual(all.filter((r) => r !== b).sort()));
     await plugin.settle();
     expect([...field().values.value.representations].sort()).toEqual(all.filter((r) => r !== b).sort());
