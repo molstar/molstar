@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -20,6 +20,12 @@ export type LociLabelProvider = {
   priority?: number;
 };
 
+/**
+ * The labels of the current highlights, from the registered providers, sent on `behaviors.labels.highlight`. Made only
+ * for a consumer: each highlight while the event has an observer (the classic UI's label), else when its value's
+ * `labels` is read. Why: a plugin that reads the providers itself (Struct*'s hover lines) would otherwise pay every
+ * provider's label on every hover move (the Interactions part's, about 4 kB a move).
+ */
 export class LociLabelManager {
   providers: LociLabelProvider[] = [];
   /** Registration counts by provider identity */
@@ -81,7 +87,14 @@ export class LociLabelManager {
   private locis: Representation.Loci[] = [];
 
   private mark(loci: Representation.Loci, action: MarkerAction) {
-    const idx = this.locis.findIndex((l) => Representation.Loci.areEqual(loci, l));
+    // a loop, not `findIndex` with a closure: it runs on every highlight (a hover move) whoever reads the labels
+    let idx = -1;
+    for (let i = 0; i < this.locis.length; i++) {
+      if (Representation.Loci.areEqual(loci, this.locis[i])) {
+        idx = i;
+        break;
+      }
+    }
     if (idx === -1 && action === MarkerAction.Highlight) {
       this.locis.push(loci);
       this.isDirty = true;
@@ -95,8 +108,26 @@ export class LociLabelManager {
   private labels: LociLabel[] = [];
   private groupedLabels = new Map<string, LociLabel[]>();
 
+  /**
+   * The event sent while nobody observes `behaviors.labels.highlight`: its labels made when read, so the subject's value
+   * stays true (a `.value` read, a later subscriber) and a plugin that reads its providers itself pays nothing a
+   * highlight. One object, reused.
+   */
+  private readonly unobserved: { readonly labels: ReadonlyArray<LociLabel> } = Object.defineProperty(
+    {} as { readonly labels: ReadonlyArray<LociLabel> },
+    'labels',
+    { get: () => this.getLabels(), enumerable: true },
+  );
+
+  /**
+   * Sends the labels of the current highlights: made now for an observer (the classic UI's label, as before), else
+   * made only when read (`unobserved`): a hover move with no consumer labels nothing.
+   */
   private showLabels() {
-    this.ctx.behaviors.labels.highlight.next({ labels: this.getLabels() });
+    const subject = this.ctx.behaviors.labels.highlight;
+    if (subject.observed) subject.next({ labels: this.getLabels() });
+    // its value reads the current labels: sent once, not a highlight (rxjs's `next` makes a closure a call)
+    else if (subject.value !== this.unobserved) subject.next(this.unobserved);
   }
 
   private getLabels() {

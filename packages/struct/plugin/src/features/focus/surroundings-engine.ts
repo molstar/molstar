@@ -79,9 +79,9 @@ export class SurroundingsDrawing {
   /** Draws with `params` and the focus's options; the same again changes nothing. False: someone else's draws. */
   async set(params: object, options: Pick<FocusOptions, 'surroundings' | 'showInteractions'> | undefined) {
     if (this.taken) return false;
-    // registered while a focus exists (plugin › Focus › Surroundings): nothing focused, its behaviors gone (`off`). The
-    // Interactions part's label provider has the engine label every highlight, about 4 kB a hover move (plugin ›
-    // Performance), and the focus representation draws nothing without a focus; the next focus registers them again.
+    // registered while a focus exists (plugin › Focus › Surroundings): nothing focused, its behaviors gone (`off`): v5
+    // shows no interaction line without a focus, and the focus representation draws nothing without one; the next
+    // focus registers them again.
     if (!options) {
       await this.off();
       return true;

@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { BehaviorSubject } from 'rxjs';
 import type { PluginContext } from '@molstar/plugin/context';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { DataLoci } from '@molstar/model/model/loci';
@@ -14,7 +15,7 @@ function create() {
   const next = vi.fn();
   const addProvider = vi.fn();
   const plugin = {
-    behaviors: { labels: { highlight: { next } } },
+    behaviors: { labels: { highlight: { next, observed: true } } },
     managers: { interactivity: { lociHighlights: { addProvider } } },
   } as unknown as PluginContext;
   return { manager: new LociLabelManager(plugin) };
@@ -98,7 +99,7 @@ describe('LociLabelManager', () => {
     const next = vi.fn();
     let mark: ((loci: unknown, action: number, noRender?: boolean) => void) | undefined;
     const plugin = {
-      behaviors: { labels: { highlight: { next } } },
+      behaviors: { labels: { highlight: { next, observed: true } } },
       managers: { interactivity: { lociHighlights: { addProvider: (fn: typeof mark) => (mark = fn) } } },
     } as unknown as PluginContext;
     const manager = new LociLabelManager(plugin);
@@ -117,5 +118,57 @@ describe('LociLabelManager', () => {
     expect(next).toHaveBeenLastCalledWith({ labels: ['a'] });
     manager.refresh();
     expect(next).toHaveBeenLastCalledWith({ labels: ['b'] });
+  });
+
+  describe('the highlight event (labelled for its observers only)', () => {
+    function withSubject() {
+      const highlight = new BehaviorSubject<{ labels: ReadonlyArray<string> }>({ labels: [] });
+      let mark: ((loci: unknown, action: number, noRender?: boolean) => void) | undefined;
+      const plugin = {
+        behaviors: { labels: { highlight } },
+        managers: { interactivity: { lociHighlights: { addProvider: (fn: typeof mark) => (mark = fn) } } },
+      } as unknown as PluginContext;
+      const manager = new LociLabelManager(plugin);
+      let calls = 0;
+      manager.addProvider({
+        label: () => {
+          calls++;
+          return 'a';
+        },
+      });
+      const loci = (i: number) => DataLoci('t', {}, [i], undefined, () => 'a');
+      return {
+        highlight,
+        manager,
+        mark: (i: number) => mark!({ loci: loci(i) }, MarkerAction.Highlight),
+        calls: () => calls,
+      };
+    }
+
+    it('with no observer a highlight labels nothing; its value labels the current highlights when read', () => {
+      const { highlight, mark, calls } = withSubject();
+      for (let i = 0; i < 10; i++) mark(i);
+      expect(calls()).toBe(0);
+      expect(highlight.value.labels).toEqual(['a <small>|| × 10</small>']);
+      expect(calls()).toBe(10);
+      // read again unchanged: nothing labelled again
+      expect(highlight.value.labels).toHaveLength(1);
+      expect(calls()).toBe(10);
+    });
+
+    it('with an observer every highlight is labelled and sent, as before; a late observer gets the current labels', () => {
+      const { highlight, mark, calls } = withSubject();
+      mark(0);
+      const seen: (readonly string[])[] = [];
+      const sub = highlight.subscribe((e) => seen.push([...e.labels]));
+      expect(seen).toEqual([['a']]);
+      // a label a highlighted loci each time: one, then two
+      mark(1);
+      expect(calls()).toBe(3);
+      expect(seen.at(-1)).toEqual(['a <small>|| × 2</small>']);
+      sub.unsubscribe();
+      mark(2);
+      expect(calls()).toBe(3);
+    });
   });
 });
