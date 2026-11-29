@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { texture_sample_wgsl } from './quad.wgsl.js';
@@ -239,13 +240,16 @@ export const apply_light_wgsl = /* wgsl */ `
 /** Highlight, select and dim markers on \`color\`; expects \`marker\` */
 export const apply_marker_wgsl = /* wgsl */ `
     #if defined(dColorMarker)
-        if (marker > 0.0) {
+        let markerBase = marker - 4.0 * floor(marker / 4.0);
+        if (markerBase > 0.0) {
             let priority = uGlobal.uMarkerPriority;
-            if ((priority == 1 && marker != 2.0) || (priority != 1 && marker == 1.0)) {
+            if ((priority == 1 && markerBase != 2.0) || (priority != 1 && markerBase == 1.0)) {
                 color = vec4<f32>(mix(color.rgb, uGlobal.uHighlightColor, uGlobal.uHighlightStrength), color.a);
             } else {
                 color = vec4<f32>(mix(color.rgb, uGlobal.uSelectColor, uGlobal.uSelectStrength), color.a);
             }
+        } else if (marker > 0.0) {
+            color = vec4<f32>(mix(color.rgb, uGlobal.uHighlightSecondaryColor, uGlobal.uHighlightStrength), color.a);
         } else if (uGlobal.uMarkerAverage > 0.0) {
             color = vec4<f32>(mix(color.rgb, uGlobal.uDimColor, uGlobal.uDimStrength), color.a);
         }

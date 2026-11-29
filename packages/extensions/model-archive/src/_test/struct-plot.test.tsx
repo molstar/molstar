@@ -53,6 +53,9 @@ afterEach(() => {
 
 const Size = 240;
 
+/** The tones the pane passes (the highlight color and the config's second tone). */
+const tones = new State({ aligned: '#ff6699', scored: '#e8730c' });
+
 function mount() {
   const boxes: (PaeBox | undefined)[] = [];
   const hovers: unknown[] = [];
@@ -63,6 +66,7 @@ function mount() {
       <PaePlot
         matrix={matrixOf([['A', 60]])}
         strips={new State(false)}
+        tones={tones}
         onBox={(b) => boxes.push(b)}
         onHover={(c) => hovers.push(c)}
       />
@@ -172,6 +176,21 @@ describe('the Struct* PAE plot: the box under a real pointer', () => {
     frame();
     expect(p.hair()).toBe(0);
     expect(p.hovers.at(-1)).toBeUndefined();
+    p.dispose();
+  });
+
+  it("the box's tones are the pane's (the 3D marks'), none fixed in the plot; a change redraws them", () => {
+    const p = mount();
+    p.dragFrom(40, 40, 119, 119);
+    const bar = (k: string) => p.plot.querySelector<HTMLElement>(`[data-pae-range="${k}"]`)!.style.background;
+    expect(p.plot.querySelector('[data-pae-box]')!.getAttribute('stroke')).toBe('#ff6699');
+    expect(bar('aligned')).toBe('rgb(255, 102, 153)');
+    expect(bar('scored')).toBe('rgb(232, 115, 12)');
+    tones.set({ aligned: '#00ff00', scored: '#0000ff' });
+    expect(bar('aligned')).toBe('rgb(0, 255, 0)');
+    expect(bar('scored')).toBe('rgb(0, 0, 255)');
+    expect(p.plot.querySelector<HTMLElement>('[data-pae-handle]')!.style.borderColor).toBe('rgb(0, 255, 0)');
+    tones.set({ aligned: '#ff6699', scored: '#e8730c' });
     p.dispose();
   });
 

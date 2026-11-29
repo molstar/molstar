@@ -198,6 +198,7 @@ export class MarksWriter implements SettleSource {
    */
   attached() {
     this.engine.canvas3d?.mark(EveryHighlight, MarkerAction.RemoveHighlight);
+    this.engine.canvas3d?.mark(EveryHighlight, MarkerAction.RemoveHighlightSecondary);
     this.engine.managers.interactivity?.lociHighlights.clearHighlights(true);
     this.#kind = -1;
     this.schedule();
@@ -275,23 +276,26 @@ export class MarksWriter implements SettleSource {
       if (t) this.#target(h, t);
       return;
     }
-    // every owner's marks: one highlight shows them all (one color in v6)
-    for (const list of highlight.marks.value.values()) for (const m of list) this.#target(h, m.target);
+    // every owner's marks in their tones: `primary` the highlight, `secondary` the highlight's second tone (the
+    // engine's marker bit 4, `config.interaction.marks.tones.secondary`; plugin › Interaction › Channels)
+    for (const list of highlight.marks.value.values())
+      for (const m of list) this.#target(h, m.target, m.tone === 'secondary');
   }
 
-  #target(h: Highlights, t: Target) {
+  #target(h: Highlights, t: Target, secondary = false) {
     let r: LociResolution;
     try {
       r = this.targets.resolveLoci(t);
     } catch {
       return;
     }
-    for (const loci of r.loci.values()) this.#draw(h, loci);
+    for (const loci of r.loci.values()) this.#draw(h, loci, secondary);
   }
 
-  #draw(h: Highlights, loci: StructureElement.Loci) {
+  #draw(h: Highlights, loci: StructureElement.Loci, secondary = false) {
     this.#repr.loci = loci;
-    h.highlight(this.#repr, false);
+    if (secondary) h.highlightSecondary(this.#repr, false);
+    else h.highlight(this.#repr, false);
   }
 }
 

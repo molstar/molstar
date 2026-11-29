@@ -493,6 +493,8 @@ export const GlobalUniformSchema = {
   uPickingAlphaThreshold: GlobalUniformSpec('f'),
 
   uHighlightColor: GlobalUniformSpec('v3'),
+  /** the highlight's second tone (a marker's bit 4) */
+  uHighlightSecondaryColor: GlobalUniformSpec('v3'),
   uSelectColor: GlobalUniformSpec('v3'),
   uDimColor: GlobalUniformSpec('v3'),
   uHighlightStrength: GlobalUniformSpec('f'),

@@ -14,6 +14,8 @@
 // `selection.set` of both, the strips `pae.set-strips`. The model loads first when the pane opens alone (a kept layout).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { Color } from '@molstar/core/util/color';
+import { RendererParams } from '@molstar/graphics/gl/renderer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Row } from '@molstar/ui/components/params/extra-controls';
@@ -23,7 +25,7 @@ import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructPlugin, Target } from '@molstar/struct-plugin';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { type PaeMatrix, paePairTarget, paeRangeTarget } from '../pae/data.js';
-import { type PaeBox, type PaeCell, PaePlot } from './plot.js';
+import { type PaeBox, type PaeCell, PaePlot, type PaeTones } from './plot.js';
 import { ModelArchiveId, PaeCommandIds as Ids, type PaeModel, type PaeRow, PaePlaceIds, paeModelOf } from './types.js';
 import { openLabel, serviceName, whereFrom } from './viewer.js';
 
@@ -32,8 +34,28 @@ type Run = (id: string, args?: object) => void;
 
 const Owner = PaePlaceIds.pane;
 
+/**
+ * The box's tones as the 3D view draws its marks (plugin › Interaction › Channels): aligned (`primary`) the canvas
+ * look's highlight color unless `config.interaction.marks.tones.primary` names one, scored (`secondary`) the config's
+ * second tone (unset: the renderer's default `highlightSecondaryColor`, what the canvas keeps then).
+ */
+export function paeTones(plugin: StructPlugin): ReadonlyState<PaeTones> {
+  const { primary, secondary } = plugin.config.interaction.marks.tones;
+  const scored = secondary ?? Color.toHexStyle(RendererParams.highlightSecondaryColor.defaultValue);
+  const fallback = Color.toHexStyle(RendererParams.highlightColor.defaultValue);
+  const look = 'canvas' in plugin.models ? plugin.models.canvas.look() : undefined;
+  if (!look) return new State<PaeTones>({ aligned: primary ?? fallback, scored }).asReadonly;
+  return derive(look, (l) => ({ aligned: primary ?? Color.toHexStyle(Color(l.marking.highlightColor)), scored }));
+}
+
 /** The plot of one structure's matrix, its gestures as commands over that structure. */
-function StructurePlot(props: { m: PaeModel; structure: Ref; matrix: PaeMatrix; run: Run }) {
+function StructurePlot(props: {
+  m: PaeModel;
+  structure: Ref;
+  matrix: PaeMatrix;
+  run: Run;
+  tones: ReadonlyState<PaeTones>;
+}) {
   const { m, structure, matrix, run } = props;
   const target = (address: string): Target => ({ structures: [structure], select: { address } });
   const range = (a: number, b: number) => target(paeRangeTarget(matrix, a, b));
@@ -44,6 +66,7 @@ function StructurePlot(props: { m: PaeModel; structure: Ref; matrix: PaeMatrix; 
     <PaePlot
       matrix={matrix}
       strips={m.strips}
+      tones={props.tones}
       cursor={cursor}
       onStrips={(on) => run(Ids.setStrips, { on })}
       onHover={(c) =>
@@ -70,7 +93,7 @@ type Phase = 'has' | 'before' | 'fetching' | 'error';
 const phaseOf = (r: PaeRow): Phase => (r.fetching ? 'fetching' : r.has ? 'has' : r.error ? 'error' : 'before');
 
 /** One structure's state: the offer, busy, the failure, the plot. */
-function StructureState(props: { m: PaeModel; structure: Ref; run: Run }) {
+function StructureState(props: { m: PaeModel; structure: Ref; run: Run; tones: ReadonlyState<PaeTones> }) {
   const { m, structure, run } = props;
   const row = m.row(structure);
   const is = (p: Phase) => derive(row, (r) => phaseOf(r) === p);
@@ -122,7 +145,7 @@ function StructureState(props: { m: PaeModel; structure: Ref; run: Run }) {
                 </Row>
               )}
             </Show>
-            <StructurePlot m={m} structure={structure} matrix={matrix} run={run} />
+            <StructurePlot m={m} structure={structure} matrix={matrix} run={run} tones={props.tones} />
             {row.value.note ? (
               <p style="margin: 0; color: var(--msui-text-muted); font-size: var(--msui-text-xs)">{row.value.note}</p>
             ) : null}
@@ -136,6 +159,7 @@ function StructureState(props: { m: PaeModel; structure: Ref; run: Run }) {
 /** The pane's content once the model is there: the picker (from two structures), the chosen structure's state. */
 function Pane(props: { plugin: StructPlugin; m: PaeModel; run: Run }) {
   const { plugin, m, run } = props;
+  const tones = paeTones(plugin);
   const chosen = new State<Ref | undefined>(m.shown.value.structure ?? m.structures.value[0]);
   // `pae.show` names the structure (the picker's, the atom menu's); one gone falls back to the first
   bind(m.shown, (s) => s.structure && m.structures.value.includes(s.structure) && chosen.set(s.structure));
@@ -166,7 +190,7 @@ function Pane(props: { plugin: StructPlugin; m: PaeModel; run: Run }) {
         when={chosen}
         fallback={() => <ViewEmpty>No structure has or can fetch a predicted aligned error.</ViewEmpty>}
       >
-        {(ref) => <StructureState m={m} structure={ref} run={run} />}
+        {(ref) => <StructureState m={m} structure={ref} run={run} tones={tones} />}
       </Show>
     </div>
   );

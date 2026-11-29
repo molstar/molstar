@@ -78,9 +78,9 @@ ${pack_int_wgsl}
 
 ${size_wgsl}
 
-fn packMarkingMask(hidden: f32, highlight: bool, fogAlpha: f32, opacity: f32) -> vec4<f32> {
+fn packMarkingMask(hidden: f32, tone: f32, fogAlpha: f32, opacity: f32) -> vec4<f32> {
     let g = hidden + (1.0 - 2.0 * hidden) * (1.0 - opacity) * 0.25;
-    return vec4<f32>(0.0, g, select(0.0, 1.0, highlight), fogAlpha);
+    return vec4<f32>(0.0, g, tone, fogAlpha);
 }
 
 /** Depth in [0, 1] of a view space position (the projection maps to [0, 1]) */

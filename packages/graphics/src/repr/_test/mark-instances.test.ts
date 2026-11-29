@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -135,6 +136,41 @@ describe('marked instances', () => {
     ValueCell.update(values.markedInstanceCount, 0);
     Visual.mark(ro, range(50, 51), MarkerAction.Highlight, lociApply);
     expect(values.markedInstanceCount.ref.value).toBe(2);
+    expectCounted(ro, GroupCount);
+  });
+});
+
+describe("the highlight's second tone through Visual.mark", () => {
+  it('a whole object: its status the bits (4, 5 with the highlight), the uniform standing for it; Clear ends it', () => {
+    const ro = renderObject('groupInstance');
+    const v = ro.values as unknown as { uMarker: ValueCell<number>; markerStatus: ValueCell<number> };
+    Visual.mark(ro, EveryLoci, MarkerAction.HighlightSecondary, lociApply);
+    expect(v.markerStatus.ref.value).toBe(4);
+    expect(v.uMarker.ref.value).toBe(4);
+    Visual.mark(ro, EveryLoci, MarkerAction.Highlight, lociApply);
+    expect(v.uMarker.ref.value).toBe(5);
+    Visual.mark(ro, EveryLoci, MarkerAction.RemoveHighlight, lociApply);
+    expect(v.uMarker.ref.value).toBe(4);
+    Visual.mark(ro, EveryLoci, MarkerAction.Clear, lociApply);
+    expect(v.uMarker.ref.value).toBe(0);
+    expect(
+      valuesOf(ro)
+        .tMarker.ref.value.array.subarray(0, GroupCount * InstanceCount)
+        .every((x) => x === 0),
+    ).toBe(true);
+  });
+
+  it('a range: marked, counted, and taken back by its removal alone', () => {
+    const ro = renderObject('groupInstance');
+    const { tMarker, markedInstanceCount } = valuesOf(ro);
+    Visual.mark(ro, range(32, 36), MarkerAction.HighlightSecondary, lociApply);
+    expect(tMarker.ref.value.array[33]).toBe(4);
+    expect(markedInstanceCount.ref.value).toBe(1);
+    Visual.mark(ro, range(30, 40), MarkerAction.RemoveHighlight, lociApply);
+    expect(tMarker.ref.value.array[33]).toBe(4);
+    Visual.mark(ro, range(30, 40), MarkerAction.RemoveHighlightSecondary, lociApply);
+    expect(tMarker.ref.value.array[33]).toBe(0);
+    expect(markedInstanceCount.ref.value).toBe(0);
     expectCounted(ro, GroupCount);
   });
 });

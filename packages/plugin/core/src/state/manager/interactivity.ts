@@ -199,6 +199,8 @@ namespace InteractivityManager {
 
   export class LociHighlightManager extends LociMarkManager {
     private prev: Representation.Loci[] = [];
+    /** what `highlightSecondary` marked (the highlight's second tone, `MarkerAction.HighlightSecondary`) */
+    private prevSecondary: Representation.Loci[] = [];
 
     private isHighlighted(loci: Representation.Loci) {
       for (const p of this.prev) {
@@ -217,7 +219,22 @@ namespace InteractivityManager {
         this.mark(p, MarkerAction.RemoveHighlight, noRender);
       }
       this.prev.length = 0;
+      for (const p of this.prevSecondary) {
+        this.mark(p, MarkerAction.RemoveHighlightSecondary, noRender);
+      }
+      this.prevSecondary.length = 0;
     };
+
+    /**
+     * Marks `current` in the highlight's second tone (the renderer's `highlightSecondaryColor`, drawn where no highlight
+     * or select is); cleared with the highlights (`clearHighlights`).
+     */
+    highlightSecondary(current: Representation.Loci, applyGranularity = true) {
+      const normalized = this.normalizedLoci(current, applyGranularity);
+      for (const p of this.prevSecondary) if (Representation.Loci.areEqual(p, normalized)) return;
+      this.mark(normalized, MarkerAction.HighlightSecondary);
+      this.prevSecondary.push(normalized);
+    }
 
     highlight(current: Representation.Loci, applyGranularity = true) {
       const normalized = this.normalizedLoci(current, applyGranularity);
@@ -262,6 +279,7 @@ namespace InteractivityManager {
     dispose() {
       super.dispose();
       this.prev.length = 0;
+      this.prevSecondary.length = 0;
     }
   }
 

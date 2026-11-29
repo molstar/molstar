@@ -53,7 +53,7 @@ float getTracedShading(const in float baseLuminance, const in float shadedLumina
 }
 
 // edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
-// single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), highlight
+// single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), kind
 vec4 getEdge(const in vec2 coords) {
     vec4 offset = vec4(uEdgeScale, 0.0, 0.0, uEdgeScale) * vec4(uTexSizeInv, uTexSizeInv);
 
@@ -76,7 +76,7 @@ vec4 getEdge(const in vec2 coords) {
 
     float visibility = marked.x > 0.5 ? 1.0 : 0.0;
     float mask = texture2D(tMaskTexture, coords).r;
-    float marker = marked.y > 0.5 ? 1.0 : 0.0;
+    float marker = marked.y > 0.75 ? 1.0 : (marked.y > 0.25 ? 0.5 : 0.0);
     float fogAlpha = marked.z;
     return vec4(visibility, mask, marker, edge * fogAlpha);
 }
@@ -103,9 +103,10 @@ void main() {
         float coverage = 1.0 - m.r;
         if (coverage > 0.0) {
             vec3 marked = clamp((m.gba - m.r) / max(coverage, 0.001), 0.0, 1.0);
-            bool isHighlight = marked.y > 0.5;
-            fillRgb = isHighlight ? uHighlightFillColor : uSelectFillColor;
-            float fillStrength = isHighlight ? uHighlightFillStrength : uSelectFillStrength;
+            bool isHighlight = marked.y > 0.75;
+            bool isSecondary = !isHighlight && marked.y > 0.25;
+            fillRgb = isHighlight ? uHighlightFillColor : (isSecondary ? uHighlightSecondaryFillColor : uSelectFillColor);
+            float fillStrength = isHighlight || isSecondary ? uHighlightFillStrength : uSelectFillStrength;
             fillFogAlpha = marked.z;
             // marked.x: 1.0 = hidden, 0.0 = visible; without depth test every marked texel reads as hidden
             float visibility = uDepthTest && marked.x > 0.5 ? 0.0 : 1.0;
@@ -152,11 +153,12 @@ void main() {
     float edgeAlpha = 0.0;
     if (e.a > 0.0) {
         vec3 edgeValue = e.rgb;
-        bool isHighlight = edgeValue.z > 0.5;
-        edgeRgb = isHighlight ? uHighlightEdgeColor : uSelectEdgeColor;
+        bool isHighlight = edgeValue.z > 0.75;
+        bool isSecondary = !isHighlight && edgeValue.z > 0.25;
+        edgeRgb = isHighlight ? uHighlightEdgeColor : (isSecondary ? uHighlightSecondaryEdgeColor : uSelectEdgeColor);
         edgeRgb = edgeValue.y > 0.5 ? edgeRgb : edgeRgb * uInnerEdgeFactor;
         edgeAlpha = (edgeValue.x > 0.5 ? uGhostEdgeStrength : 1.0) * e.a;
-        edgeAlpha *= isHighlight ? uHighlightEdgeStrength : uSelectEdgeStrength;
+        edgeAlpha *= isHighlight || isSecondary ? uHighlightEdgeStrength : uSelectEdgeStrength;
     }
 
     // premultiplied, so that partially covered pixels are not weighted by alpha twice; dim, fill, edge from bottom to top

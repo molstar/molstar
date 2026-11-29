@@ -42,13 +42,21 @@ export interface PaeBox {
 
 export type PaeCell = { readonly i: number; readonly j: number };
 
-/** The box's tones (the marks' two: aligned primary, scored secondary), as the 3D view and the sequence light them. */
-export const PaeTones = { aligned: '#f2b400', scored: '#e8730c' } as const;
+/**
+ * The box's tones (the marks' two: aligned primary, scored secondary), as the 3D view draws them: the pane's, read from
+ * the plugin (the highlight color and `config.interaction.marks.tones`), never fixed here.
+ */
+export interface PaeTones {
+  readonly aligned: string;
+  readonly scored: string;
+}
 
 export interface PaePlotProps {
   readonly matrix: PaeMatrix;
   /** The pLDDT strips along both axes (`pae.set-strips`). */
   readonly strips: ReadonlyState<boolean>;
+  /** The box's two tones (its outline and handles, the axes' bars, the summary's swatches). */
+  readonly tones: ReadonlyState<PaeTones>;
   onStrips?(on: boolean): void;
   /** Where the cell cursor goes (the atom menu's residue): moved at each new value. */
   readonly cursor?: ReadonlyState<PaeCell | undefined>;
@@ -170,7 +178,6 @@ export function PaePlot(props: PaePlotProps) {
   const boxRect = overlay.appendChild(
     svg('rect', {
       fill: 'rgba(255, 255, 255, 0.14)',
-      stroke: PaeTones.aligned,
       'stroke-width': 1.5,
       'vector-effect': 'non-scaling-stroke',
       style: Halo,
@@ -180,15 +187,15 @@ export function PaePlot(props: PaePlotProps) {
   );
   // the aligned range on the left axis yellow, the scored on the top axis orange (no stroke on the diagonal: the scored
   // range drawn there ran past the box, read as part of it)
-  const range = (vertical: boolean, color: string) =>
+  const range = (vertical: boolean) =>
     (
       <span
         data-pae-range={vertical ? 'aligned' : 'scored'}
         aria-hidden="true"
-        style={`position: absolute; display: none; ${vertical ? 'left: 0; width: 3px' : 'top: 0; height: 3px'}; background: ${color}; pointer-events: none`}
+        style={`position: absolute; display: none; ${vertical ? 'left: 0; width: 3px' : 'top: 0; height: 3px'}; pointer-events: none`}
       />
     ) as HTMLElement;
-  const ranges = [range(true, PaeTones.aligned), range(false, PaeTones.scored)];
+  const ranges = [range(true), range(false)];
 
   // its handles (corners and edges' middles), HTML over the plot so they keep their size; each its resize cursor
   type Edges = { top: boolean; bottom: boolean; left: boolean; right: boolean };
@@ -208,10 +215,18 @@ export function PaePlot(props: PaePlotProps) {
         <span
           data-pae-handle={`${x},${y}`}
           aria-hidden="true"
-          style={`position: absolute; display: none; width: 7px; height: 7px; margin: -4px 0 0 -4px; background: #fff; border: 1px solid ${PaeTones.aligned}; border-radius: 1px; cursor: ${cursor}; pointer-events: none`}
+          style={`position: absolute; display: none; width: 7px; height: 7px; margin: -4px 0 0 -4px; background: #fff; border: 1px solid; border-radius: 1px; cursor: ${cursor}; pointer-events: none`}
         />
       ) as HTMLElement,
   );
+
+  // the tones, as the 3D view draws them (the pane's: the plugin's highlight color and mark tones)
+  bind(props.tones, (t) => {
+    boxRect.setAttribute('stroke', t.aligned);
+    ranges[0].style.background = t.aligned;
+    ranges[1].style.background = t.scored;
+    for (const h of handles) h.style.borderColor = t.aligned;
+  });
 
   const box = new State<PaeBox | undefined>(undefined);
   /** The cell the pointer is on, else the keyboard's cursor: the pair line and the crosshair. */
@@ -692,6 +707,7 @@ export function PaePlot(props: PaePlotProps) {
           <BoxSummary
             matrix={m}
             box={box}
+            tones={props.tones}
             onClear={clearBox}
             onSelect={() => box.value && props.onSelectBox?.(box.value)}
           />
@@ -705,6 +721,7 @@ export function PaePlot(props: PaePlotProps) {
 function BoxSummary(props: {
   matrix: PaeMatrix;
   box: ReadonlyState<PaeBox | undefined>;
+  tones: ReadonlyState<PaeTones>;
   onClear(): void;
   onSelect(): void;
 }) {
@@ -720,11 +737,11 @@ function BoxSummary(props: {
     >
       <div style="display: grid; gap: 2px; min-width: 0">
         <span data-pae-aligned="">
-          <span style={swatch(PaeTones.aligned)} />
+          <span style={derive(props.tones, (t) => swatch(t.aligned))} />
           {text((b) => `Aligned ${paeRangeLabel(m, b.i0, b.i1)}`)}
         </span>
         <span data-pae-scored="">
-          <span style={swatch(PaeTones.scored)} />
+          <span style={derive(props.tones, (t) => swatch(t.scored))} />
           {text((b) => `Scored ${paeRangeLabel(m, b.j0, b.j1)}`)}
         </span>
         <span data-pae-mean="" style="color: var(--msui-text-muted)">

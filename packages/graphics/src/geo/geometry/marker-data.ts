@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ValueCell } from '@molstar/core/util/value-cell';
@@ -25,22 +26,14 @@ export type MarkerData = {
   markedInstanceCount: ValueCell<number>;
 };
 
-const MarkerCountLut = new Uint8Array(0x0303 + 1);
-MarkerCountLut[0x0001] = 1;
-MarkerCountLut[0x0002] = 1;
-MarkerCountLut[0x0003] = 1;
-MarkerCountLut[0x0100] = 1;
-MarkerCountLut[0x0200] = 1;
-MarkerCountLut[0x0300] = 1;
-MarkerCountLut[0x0101] = 2;
-MarkerCountLut[0x0201] = 2;
-MarkerCountLut[0x0301] = 2;
-MarkerCountLut[0x0102] = 2;
-MarkerCountLut[0x0202] = 2;
-MarkerCountLut[0x0302] = 2;
-MarkerCountLut[0x0103] = 2;
-MarkerCountLut[0x0203] = 2;
-MarkerCountLut[0x0303] = 2;
+/**
+ * The entries marked in two marker bytes (a 16-bit half of a word), for bytes 0–7 (the marker's bits: highlight,
+ * select, the highlight's second tone); filled once
+ */
+const MarkerCountLut = new Uint8Array(0x0707 + 1);
+for (let hi = 0; hi <= 7; ++hi) {
+  for (let lo = 0; lo <= 7; ++lo) MarkerCountLut[(hi << 8) | lo] = (hi ? 1 : 0) + (lo ? 1 : 0);
+}
 
 /**
  * Calculates the average number of entries that have any marker flag set.

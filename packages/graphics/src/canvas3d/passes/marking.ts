@@ -279,6 +279,7 @@ export class MarkingPass {
     const {
       colorMarker,
       highlightColor,
+      highlightSecondaryColor,
       selectColor,
       highlightStrength,
       selectStrength,
@@ -290,6 +291,18 @@ export class MarkingPass {
     ValueCell.update(
       overlayValues.uHighlightFillColor,
       Color.toVec3Normalized(overlayValues.uHighlightFillColor.ref.value, highlightColor),
+    );
+    ValueCell.update(
+      overlayValues.uHighlightSecondaryFillColor,
+      Color.toVec3Normalized(overlayValues.uHighlightSecondaryFillColor.ref.value, highlightSecondaryColor),
+    );
+    // the second tone's edge: its color darkened as the highlight's default edge is its color's (`MarkingParams`)
+    ValueCell.update(
+      overlayValues.uHighlightSecondaryEdgeColor,
+      Color.toVec3Normalized(
+        overlayValues.uHighlightSecondaryEdgeColor.ref.value,
+        Color.darken(highlightSecondaryColor, 1.0),
+      ),
     );
     ValueCell.update(
       overlayValues.uSelectFillColor,
@@ -838,6 +851,8 @@ export const OverlaySchema = {
   tDimTexture: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   uTexSizeInv: UniformSpec('v2'),
   uHighlightEdgeColor: UniformSpec('v3'),
+  /** the highlight's second tone's edge: its fill color darkened as the highlight's default edge */
+  uHighlightSecondaryEdgeColor: UniformSpec('v3'),
   uSelectEdgeColor: UniformSpec('v3'),
   uHighlightEdgeStrength: UniformSpec('f'),
   uSelectEdgeStrength: UniformSpec('f'),
@@ -846,6 +861,7 @@ export const OverlaySchema = {
   uInnerEdgeFactor: UniformSpec('f'),
   uEdgeScale: UniformSpec('f'),
   uHighlightFillColor: UniformSpec('v3'),
+  uHighlightSecondaryFillColor: UniformSpec('v3'),
   uSelectFillColor: UniformSpec('v3'),
   uHighlightFillStrength: UniformSpec('f'),
   uSelectFillStrength: UniformSpec('f'),
@@ -886,6 +902,7 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     tDimTexture: ValueCell.create(maskTexture),
     uTexSizeInv: ValueCell.create(Vec2.create(1 / width, 1 / height)),
     uHighlightEdgeColor: ValueCell.create(Vec3()),
+    uHighlightSecondaryEdgeColor: ValueCell.create(Vec3()),
     uSelectEdgeColor: ValueCell.create(Vec3()),
     uHighlightEdgeStrength: ValueCell.create(1),
     uSelectEdgeStrength: ValueCell.create(1),
@@ -894,6 +911,7 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     uInnerEdgeFactor: ValueCell.create(0),
     uEdgeScale: ValueCell.create(1),
     uHighlightFillColor: ValueCell.create(Vec3()),
+    uHighlightSecondaryFillColor: ValueCell.create(Vec3()),
     uSelectFillColor: ValueCell.create(Vec3()),
     uHighlightFillStrength: ValueCell.create(0),
     uSelectFillStrength: ValueCell.create(0),

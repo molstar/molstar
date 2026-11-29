@@ -44,7 +44,12 @@ export interface InteractionConfig {
     /** Per channel: its color on 2D surfaces (unset: the theme's), its priority for the one 3D highlight. */
     readonly channels: Readonly<Record<string, { readonly color?: string; readonly priority: number }>>;
     readonly marks: {
-      /** A mark's two tones (unset: the theme's); marks share the `marks` channel's priority. */
+      /**
+       * A mark's two tones; marks share the `marks` channel's priority. `primary` is drawn in 3D as the highlight (the
+       * canvas look's highlight color; unset: that color on 2D surfaces too), `secondary` in the highlight's second
+       * tone (the renderer's `highlightSecondaryColor`, the engine's marker bit 4). One source: a 2D surface reads them
+       * here (plugin › Interaction › Channels).
+       */
       readonly tones: { readonly primary?: string; readonly secondary?: string };
     };
     readonly touch: {
@@ -85,7 +90,7 @@ export function InteractionConfigDefaults(): InteractionConfig {
         search: { priority: 30 },
         marks: { priority: 10 },
       },
-      marks: { tones: {} },
+      marks: { tones: { secondary: '#e8730c' } },
       touch: { holdMs: 400, hover: 'hold' },
       plot: { click: 'select' },
     },

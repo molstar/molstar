@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 /**
@@ -285,12 +286,14 @@ export const marking_output_wgsl = /* wgsl */ `
             depthTest = select(0.0, 1.0, hidden);
         }
         let priority = uGlobal.uMarkerPriority;
-        let isHighlight = (priority == 1 && marker != 2.0) || (priority != 1 && marker == 1.0);
+        let markerBase = marker - 4.0 * floor(marker / 4.0);
+        let isHighlight = (priority == 1 && markerBase != 2.0) || (priority != 1 && markerBase == 1.0);
+        let tone = select(select(0.0, 1.0, isHighlight), 0.5, markerBase == 0.0);
         let markingFogFactor = smoothstep(uGlobal.uFogNear, uGlobal.uFogFar, abs(markingViewZ));
         if (markingFogFactor == 1.0) {
             discard;
         }
-        out.color = packMarkingMask(depthTest, isHighlight, 1.0 - markingFogFactor, markingOpacity);
+        out.color = packMarkingMask(depthTest, tone, 1.0 - markingFogFactor, markingOpacity);
     }
 `;
 

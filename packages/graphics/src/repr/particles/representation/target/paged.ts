@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ValueCell } from '@molstar/core/util/value-cell';
@@ -1016,7 +1017,8 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     if (copyMarkers.copyCount === 0) return none;
     if (isEveryLoci(loci)) return { copies: copyMarkers.markAll(action), store: false };
     if (!Particle.isLoci(loci) || loci.particles !== list) return none;
-    const adds = action === MarkerAction.Highlight || action === MarkerAction.Select;
+    const adds =
+      action === MarkerAction.Highlight || action === MarkerAction.Select || action === MarkerAction.HighlightSecondary;
     let copies = false;
     let storeChanged = false;
     const spread = (of: number) => {

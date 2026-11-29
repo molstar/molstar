@@ -2,10 +2,16 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Interval, OrderedSet } from '@molstar/core/data/int';
-import { applyMarkerAction, applyMarkerActionAtPosition, MarkerAction } from '@molstar/core/util/marker-action';
+import {
+  applyMarkerAction,
+  applyMarkerActionAtPosition,
+  type MarkerAction,
+  MarkerActions,
+} from '@molstar/core/util/marker-action';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { CopyMarkerBlock } from '@molstar/graphics/gl/culled-data';
 import { CopyMarkerTexels } from '@molstar/graphics/gl/instance-expansion';
@@ -173,8 +179,7 @@ export function createCopyMarkers(getBudget: () => number = () => DefaultCopyBlo
     }
   };
   /** an action that may mark a position at 0 (the others leave it 0) */
-  const isAdding = (action: MarkerAction) =>
-    action === MarkerAction.Highlight || action === MarkerAction.Select || action === MarkerAction.Toggle;
+  const isAdding = MarkerActions.isAdding;
   const countMarked = (from: number, to: number) => {
     let n = 0;
     for (let i = from; i < to; ++i) if (bytes[i] !== 0) n += 1;

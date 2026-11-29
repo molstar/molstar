@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Interval, OrderedSet } from '@molstar/core/data/int';
@@ -24,7 +25,7 @@ import { calculateTransformDataBoundingSphere } from '@molstar/graphics/gl/rende
 import type { TransformData } from '@molstar/graphics/geo/geometry/transform-data';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { type Loci as ModelLoci, isEveryLoci } from '@molstar/model/model/loci';
-import { MarkerAction } from '@molstar/core/util/marker-action';
+import { MarkerAction, MarkerActions } from '@molstar/core/util/marker-action';
 import { createCopyMarkers } from './copy-markers.js';
 import { StorePageSize } from './page-store.js';
 import {
@@ -383,7 +384,12 @@ export function createTemplateCopyMarkers(getBudget?: () => number): TemplateCop
           for (const k of kinds) {
             const marked = w[k];
             if (!marked) continue;
-            const add = k === 'select' ? MarkerAction.Select : MarkerAction.Highlight;
+            const add =
+              k === 'select'
+                ? MarkerAction.Select
+                : k === 'secondary'
+                  ? MarkerAction.HighlightSecondary
+                  : MarkerAction.Highlight;
             forEachCopy(t, (q) => markers.markIndices(q, marked, add));
             all = all ? OrderedSet.union(all, marked) : marked;
             delete w[k];
@@ -419,8 +425,8 @@ export function createTemplateCopyMarkers(getBudget?: () => number): TemplateCop
   };
 }
 
-/** what a template-wide mark is kept by (`TemplateCopyMarkers`): selected or highlighted */
-type MarkKind = 'select' | 'highlight';
+/** what a template-wide mark is kept by (`TemplateCopyMarkers`): selected, highlighted or in the highlight's second tone */
+type MarkKind = 'select' | 'highlight' | 'secondary';
 
 /** the kinds `action` adds to or takes from (none: a toggle, which a template-wide mark is not kept through) */
 function getMarkKinds(action: MarkerAction): readonly MarkKind[] {
@@ -431,8 +437,11 @@ function getMarkKinds(action: MarkerAction): readonly MarkKind[] {
     case MarkerAction.Highlight:
     case MarkerAction.RemoveHighlight:
       return ['highlight'];
+    case MarkerAction.HighlightSecondary:
+    case MarkerAction.RemoveHighlightSecondary:
+      return ['secondary'];
     case MarkerAction.Clear:
-      return ['select', 'highlight'];
+      return ['select', 'highlight', 'secondary'];
     default:
       return [];
   }
@@ -440,7 +449,7 @@ function getMarkKinds(action: MarkerAction): readonly MarkKind[] {
 
 /** whether `action` only takes markers away */
 function isRemovingAction(action: MarkerAction) {
-  return action === MarkerAction.RemoveHighlight || action === MarkerAction.Deselect || action === MarkerAction.Clear;
+  return MarkerActions.isRemoving(action);
 }
 
 type MarkerValues = {

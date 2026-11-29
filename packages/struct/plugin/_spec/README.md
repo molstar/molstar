@@ -2005,10 +2005,18 @@ pick (the measure tool's, a plot's) and a host's ask the same pass the pointer d
 `highlight.set { channel, target }`, cleared by `highlight.clear { channel? }`) and `marks` (by owner:
 `highlight.mark { owner, target, tone?, dim? }`, one mark per tone, a new one of a tone replacing it;
 `highlight.unmark { owner, target? }`). A channel is written only when its target changes (`changed: false` otherwise).
-2D surfaces light rows from both, each channel's color `config.interaction.channels.<name>.color` (unset: the theme's),
-a mark's tones `config.interaction.marks.tones`. **In 3D one highlight** (the engine has one mark): the channel of the
-highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40, measurement 35, search
-30, marks 10) draws it, every owner's marks together, written to the engine's highlight manager (drawn on the attached
+2D surfaces light rows from both, each channel's color `config.interaction.channels.<name>.color` (unset: the theme's).
+**A mark's two tones** are the 3D view's and every 2D surface reads them from one place: `primary` is the highlight (the
+canvas look's highlight color; `config.interaction.marks.tones.primary` recolors only 2D surfaces), `secondary` the
+highlight's second tone, `config.interaction.marks.tones.secondary` (default `#e8730c`, the PAE plot's scored orange),
+which the canvas feature writes to the renderer as `highlightSecondaryColor` with the look (a config value: never saved
+in the look, classified `device` in `CanvasPropSides`). The engine draws it from a marker's bit 4
+(`MarkerAction.HighlightSecondary`, `LociHighlightManager.highlightSecondary`, cleared by `clearHighlights` and
+`Clear`): where neither the highlight (bit 1) nor the select (bit 2) is, so a hover over a secondary mark reads as the
+hover and a selection as today. Why one bit, not two: the highlight is one color for hover and primary marks alike, and
+the shader decodes one more bit at no cost. **In 3D one highlight**: the channel of the highest priority
+(`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40, measurement 35, search 30, marks 10)
+draws it, every owner's marks together in their tones, written to the engine's highlight manager (drawn on the attached
 canvas through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the
 canvas is cleared and what wins written, as a hover cleared while detached reached no canvas) once a microtask (however
 many changes came; a settle source while pending) and only when what wins changed: its kind, name and version, or the

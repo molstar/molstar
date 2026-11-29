@@ -160,7 +160,7 @@ ${d('dMarkingShading_ssao') ? overlay_ssao_wgsl(d) : ''}
 ${d('dMarkingShading_traced') ? overlay_traced_wgsl : ''}
 
 // edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
-// single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), highlight
+// single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), kind
 fn getEdge(coords: vec2<f32>) -> vec4<f32> {
     let texSizeInv = uObject.uTexSizeInv;
     let edgeScale = uObject.uEdgeScale;
@@ -187,7 +187,7 @@ fn getEdge(coords: vec2<f32>) -> vec4<f32> {
 
     let visibility = select(0.0, 1.0, marked.x > 0.5);
     let mask = read_tMaskTexture(coords).r;
-    let marker = select(0.0, 1.0, marked.y > 0.5);
+    let marker = select(select(0.0, 0.5, marked.y > 0.25), 1.0, marked.y > 0.75);
     let fogAlpha = marked.z;
     return vec4<f32>(visibility, mask, marker, edge * fogAlpha);
 }
@@ -219,9 +219,14 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         let coverage = 1.0 - m.r;
         if (coverage > 0.0) {
             let marked = clamp((m.gba - m.r) / max(coverage, 0.001), vec3<f32>(0.0), vec3<f32>(1.0));
-            let isHighlight = marked.y > 0.5;
-            fillRgb = select(uObject.uSelectFillColor, uObject.uHighlightFillColor, isHighlight);
-            let fillStrength = select(uObject.uSelectFillStrength, uObject.uHighlightFillStrength, isHighlight);
+            let isHighlight = marked.y > 0.75;
+            let isSecondary = !isHighlight && marked.y > 0.25;
+            fillRgb = select(
+                select(uObject.uSelectFillColor, uObject.uHighlightSecondaryFillColor, isSecondary),
+                uObject.uHighlightFillColor,
+                isHighlight,
+            );
+            let fillStrength = select(uObject.uSelectFillStrength, uObject.uHighlightFillStrength, isHighlight || isSecondary);
             fillFogAlpha = marked.z;
             // marked.x: 1.0 = hidden, 0.0 = visible; without depth test every marked texel reads as hidden
             let visibility = select(1.0, 0.0, uObject.uDepthTest != 0u && marked.x > 0.5);
@@ -279,13 +284,18 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     var edgeAlpha = 0.0;
     if (e.a > 0.0) {
         let edgeValue = e.rgb;
-        let isHighlight = edgeValue.z > 0.5;
-        edgeRgb = select(uObject.uSelectEdgeColor, uObject.uHighlightEdgeColor, isHighlight);
+        let isHighlight = edgeValue.z > 0.75;
+        let isSecondary = !isHighlight && edgeValue.z > 0.25;
+        edgeRgb = select(
+            select(uObject.uSelectEdgeColor, uObject.uHighlightSecondaryEdgeColor, isSecondary),
+            uObject.uHighlightEdgeColor,
+            isHighlight,
+        );
         if (edgeValue.y <= 0.5) {
             edgeRgb *= uObject.uInnerEdgeFactor;
         }
         edgeAlpha = select(1.0, uObject.uGhostEdgeStrength, edgeValue.x > 0.5) * e.a;
-        edgeAlpha *= select(uObject.uSelectEdgeStrength, uObject.uHighlightEdgeStrength, isHighlight);
+        edgeAlpha *= select(uObject.uSelectEdgeStrength, uObject.uHighlightEdgeStrength, isHighlight || isSecondary);
     }
 
     // premultiplied, so that partially covered pixels are not weighted by alpha twice; dim, fill, edge from bottom to top

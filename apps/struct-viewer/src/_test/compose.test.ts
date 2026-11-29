@@ -475,6 +475,30 @@ describe("the app's Model Archive (lazy)", () => {
       expect(assets.reads).toEqual([api, file]);
       expect(viewer.panes.value).toContain('model-archive.pane.pae');
       expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+      // the box's tones are the 3D marks' (plugin › Interaction › Channels): aligned the look's highlight color, scored
+      // the config's second tone, which the canvas writes as the renderer's `highlightSecondaryColor`
+      viewer.shell.setArea(1200, 800);
+      const { loadPaneChrome } = await import('@molstar/struct-viewer/panes');
+      await loadPaneChrome();
+      // the pane's chunk is a dynamic import: yielded to until it rendered (no clock waited on)
+      for (let i = 0; i < 50 && !el.querySelector('[data-pae-plot]'); i++) {
+        await new Promise((r) => setTimeout(r, 0));
+        await settle();
+      }
+      const plot = el.querySelector<HTMLElement>('[data-pae-plot]')!;
+      expect(plot).toBeTruthy();
+      plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true }));
+      await settle();
+      const rgb = (c: number) => `rgb(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255})`;
+      const bar = (k: string) => el.querySelector<HTMLElement>(`[data-pae-range="${k}"]`)!.style.background;
+      expect(plugin.config.interaction.marks.tones.secondary).toBe('#e8730c');
+      expect(bar('scored')).toBe(rgb(0xe8730c));
+      expect(bar('aligned')).toBe(rgb(plugin.models.canvas.look().value.marking.highlightColor));
+      expect(plugin.models.highlight.marks.value.get('model-archive.pane.pae')?.map((m) => m.tone)).toEqual([
+        'primary',
+        'secondary',
+      ]);
     } finally {
       await viewer.dispose();
       await plugin.dispose();

@@ -190,8 +190,7 @@ namespace Visual {
 
   export type PreviousMark = { loci: Loci; action: MarkerAction; status: MarkerInfo['status'] };
 
-  const isRemoving = (action: MarkerAction) =>
-    action === MarkerAction.RemoveHighlight || action === MarkerAction.Deselect || action === MarkerAction.Clear;
+  const isRemoving = MarkerActions.isRemoving;
 
   export function mark(
     renderObject: GraphicsRenderObject | undefined,
