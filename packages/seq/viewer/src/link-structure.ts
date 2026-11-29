@@ -48,10 +48,10 @@ export interface StructureSide {
   onFocus?(fn: (target: StructureTarget) => void): () => void;
   /**
    * The structure viewer's own lit ranges (a box's two tones), each on a highlight channel of Seq\*'s by name: drawn in
-   * `color` (0xRRGGBB) when given, else `config.highlight.colors[channel]`; `null` clears that channel. Cleared with the
-   * link.
+   * `color` when given (spelled as `config.highlight.colors`' values: `#rrggbb`, `token:<name>`), else
+   * `config.highlight.colors[channel]`; `null` clears that channel. Cleared with the link.
    */
-  onChannel?(fn: (channel: string, target: StructureTarget | null, color?: number) => void): () => void;
+  onChannel?(fn: (channel: string, target: StructureTarget | null, color?: string) => void): () => void;
   /** Aborted when the structure viewer goes: the link clears and disposes itself. */
   readonly signal?: AbortSignal;
 }

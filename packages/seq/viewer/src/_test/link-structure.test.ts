@@ -195,7 +195,7 @@ describe('linkStructure', () => {
   });
 
   it("the side's channels in: each on Seq*'s highlight channel of its name, null clears it, the link's end every one", async () => {
-    let emit: ((channel: string, target: StructureTarget | null, color?: number) => void) | undefined;
+    let emit: ((channel: string, target: StructureTarget | null, color?: string) => void) | undefined;
     const side: RecordingSide = Object.assign(recordingSide(), {
       onChannel: (fn: typeof emit & {}) => {
         emit = fn;
@@ -213,11 +213,12 @@ describe('linkStructure', () => {
     // a color of the side's own over the config's, and a change of it alone redraws
     expect(v.highlight.get('mark-primary')?.color).toBeUndefined();
     const version = v.highlight.version.value;
-    emit!('mark-primary', onChains(150, 160, ['A']), 0x22aa44);
-    expect(v.highlight.get('mark-primary')?.color).toBe(0x22aa44);
+    emit!('mark-primary', onChains(150, 160, ['A']), '#22aa44');
+    expect(v.highlight.get('mark-primary')?.color).toBe('#22aa44');
     expect(v.highlight.version.value).toBe(version + 1);
     frames.flush();
-    expect(v.emphasis.highlights?.some((h) => h.color === 0x22aa44)).toBe(true);
+    // drawn in it (Seq*'s packed RGBA)
+    expect(v.emphasis.highlights?.some((h) => h.color === 0x22aa44ff)).toBe(true);
     emit!('mark-secondary', null);
     expect(v.highlight.get('mark-secondary')).toBeUndefined();
     dispose();

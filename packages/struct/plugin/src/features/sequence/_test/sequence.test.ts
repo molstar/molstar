@@ -166,14 +166,14 @@ describe('the sequence feature', () => {
     expect(s0).toBe(p1);
     expect(s1 - p0).toBe(41);
     // in the look's tones (the engine's defaults), following a change of the look
-    expect(v.highlight.get(MarkChannels.primary)?.color).toBe(0xc026d3);
-    expect(v.highlight.get(MarkChannels.secondary)?.color).toBe(0x8d6e63);
+    expect(v.highlight.get(MarkChannels.primary)?.color).toBe('#c026d3');
+    expect(v.highlight.get(MarkChannels.secondary)?.color).toBe('#8d6e63');
     await q.commands.run('canvas.set', {
       look: { marking: { markPrimaryColor: 0x22aa44, markSecondaryColor: 0x3366ff } },
     });
     await q.settle();
-    expect(v.highlight.get(MarkChannels.primary)?.color).toBe(0x22aa44);
-    expect(v.highlight.get(MarkChannels.secondary)?.color).toBe(0x3366ff);
+    expect(v.highlight.get(MarkChannels.primary)?.color).toBe('#22aa44');
+    expect(v.highlight.get(MarkChannels.secondary)?.color).toBe('#3366ff');
     await q.commands.run('highlight.unmark', { owner: 'pae' });
     await q.settle();
     expect(v.highlight.get(MarkChannels.primary)).toBeUndefined();

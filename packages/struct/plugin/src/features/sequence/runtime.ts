@@ -15,6 +15,7 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { parseJson } from '@molstar/core/repr/codecs/json';
+import { Color } from '@molstar/core/util/color';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import {
@@ -735,7 +736,7 @@ export class SequenceRuntime {
       ...('highlight' in ctx.models
         ? {
             onChannel: (
-              fn: (channel: string, target: ReturnType<typeof targetOfLoci> | null, color?: number) => void,
+              fn: (channel: string, target: ReturnType<typeof targetOfLoci> | null, color?: string) => void,
             ) => {
               const marks = (ctx.models.highlight as StructHighlightModel).marks;
               // the look's tones (the canvas's, plugin › Canvas › Look and device), else the engine's defaults
@@ -760,7 +761,7 @@ export class SequenceRuntime {
                 for (const tone of ['primary', 'secondary'] as const) {
                   const l = by[tone];
                   const t = l && !StructureElement.Loci.isEmpty(l) ? targetOfLoci(table, l) : null;
-                  fn(MarkChannels[tone], t, colors[tone]);
+                  fn(MarkChannels[tone], t, Color.toHexStyle(Color(colors[tone])));
                 }
               };
               send();
