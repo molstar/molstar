@@ -38,6 +38,9 @@
       "types": "./lib/pae/plot.d.ts",
       "import": "./lib/pae/plot.js"
     },
+    "./struct/pane": null,
+    "./struct/plot": null,
+    "./struct/viewer": null,
     "./_test/*": null
   },
   "files": [
