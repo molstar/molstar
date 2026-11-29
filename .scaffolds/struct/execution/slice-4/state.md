@@ -10,7 +10,9 @@ listed, the three questions as recommended (`plan.md` › Gate 0). Starts after 
 
 ## In progress
 
-None.
+- Stage 1 started 2026-11-29 (the author: "Yes, start slice 4"): HOVER-PERF (strong, fresh,
+  `.claude/worktrees/hover-perf`, `struct/hover-perf` at `713bb1ce6`) and TRIM (Sonnet, fresh,
+  `.claude/worktrees/trim`, `struct/trim` at `713bb1ce6`).
 
 ## Owners
 
@@ -20,8 +22,8 @@ warmest; MODEL-ARCHIVE, VIDEO, SYMMETRY, CMDLANG, SCENE-OTHER, EXT-ICONS cold.
 
 ## Next
 
-1. After slice-3 closes: briefs `hover-perf.md` and `trim.md`.
-2. Their worktrees made and installed by the orchestrator; stage 1 (HOVER-PERF with TRIM) starts.
+1. HOVER-PERF and TRIM: reviews (fresh), merges, records.
+2. Stage 2: UI-FIX and SCENE-FIX briefs.
 
 ## Blockers and open questions
 
