@@ -12,11 +12,11 @@
 - [x] **CMDLANG** (`briefs/cmdlang.md`, strong, `2826144a5`) the Console tab, `script.run`, `pymol `, `vmd `, `!` in the command menu, scripts from Open files
 
 <!-- Stage 3: Model Archive, video export -->
-- [x] **MODEL-ARCHIVE** (`briefs/model-archive.md`, strong, merged 2026-11-29; its track's drawing: MODEL-ARCHIVE-2) the confidence and QMEAN themes, the quality preset, the band's confidence track, the PAE pane, its toolbar button, other row and atom menu row
+- [x] **MODEL-ARCHIVE** (`briefs/model-archive.md`, strong, merged 2026-11-29; its track's drawing: MODEL-ARCHIVE-2, merged) the confidence and QMEAN themes, the quality preset, the band's confidence track, the PAE pane, its toolbar button, other row and atom menu row
 - [x] **VIDEO** (`briefs/video.md`, strong, merged 2026-11-29) Export's Image | Animation, the four animations and Other, the held clock and the frame renderer, the defaults as settings, every v5 option reachable; a 1TQN turntable measured
 
 <!-- Last: the author tries them; finalize -->
-- [ ] **the measurements**: the plugin's minimal bound not grown, the app's start budget kept, each extension's chunk reported
+- [x] **the measurements**: the plugin's minimal bound not grown, the app's start budget kept, each extension's chunk reported (the plugin's minimal +146.4 of +147 kB; the start 4,934,365 of 4,940,000 and the single file 8,585,046 of 8,600,000, both raised after the lanes' trims; chunks: mediabunny 232 kB, video's plugin part 20.2 kB, viewer 10.9 kB, engine animations 10.3 kB; Model Archive's plugin 28.6 kB, pane 18.6 kB)
 - [ ] GATE: the author tries the four extensions in the app; blocking bugs fixed here, the rest to slice-4's list
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
       the record; `state.md`'s closing line; the next plan

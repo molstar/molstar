@@ -13,6 +13,14 @@ slice-4's Open, carried, frozen but for bugs that block slice-3.
 
 ### Slice-4, carried
 
+- **A Select's unavailable options** (the orchestrator's look at VIDEO, 2026-11-29): video export's animations that cannot play are selectable, their reason in the label; the shared Select needs disabled options with a reason. Owner: a `@molstar/ui` pattern lane.
+
+- **The busy card covers the panel** (the orchestrator's look at VIDEO, 2026-11-29): the shell's busy overlay is centred on the window and covers Export's form while it renders; centre it on the canvas. Owner: the shell's owner.
+
+- **The confidence track's band edges** (MODEL-ARCHIVE-2, 2026-11-29): the track's binned palette puts a score of exactly 90, 70 or 50 one band higher than the 3D theme's "above 90" rule. One rule for both. Owner: MODEL-ARCHIVE's agent.
+
+- **A click on a Scene row once closed the panel** (the orchestrator's look at MODEL-ARCHIVE, twice, 2026-11-29: right after a load, on "Other" and on "Sequence"); a click by its ref did not. Watched; reproduce first. Owner: SCENE.
+
 - **A level drag's end says "'Isosurface' is so already"** (the orchestrator's look at VOLUME-2, 2026-11-27): the status line reports the release's own run as a no-op after the drag moved the level. The gesture's last run should be silent, or the drag's one result said. Owner: the fix stage, or VOLUME-2's agent beside a later lane.
 
 - **Clipping's Through chips don't scale and have no All or None** (the author, 2026-11-27, with a screenshot of New cuts: "this might not work very well if there are many representations; and also missing select none/all options"); they show raw type ids ("ball-and-stick"). Owner: CLIPPING-3 (CLIPPING-2's agent): one shared representations field, a summary ("Cartoon, Ball & Stick", "All representations", "2 of 7") opening a checklist with All and None, the registry's labels and a search past a few, the chain picker's pattern; used by New cuts' Through, a cut's Cuts through, and Selection's Representations wherever a list of representations is picked.
