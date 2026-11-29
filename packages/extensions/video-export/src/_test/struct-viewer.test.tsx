@@ -119,6 +119,33 @@ describe('Export › Animation (Struct* viewer part)', () => {
     expect(text).toContain('64 × 48 · 120 frames · 4.0 s');
   });
 
+  it("the animation select: those that cannot play are listed greyed with their reason, not in the label, and can't be picked", async () => {
+    const field = [...image().querySelectorAll<HTMLButtonElement>('button[aria-haspopup=listbox]')].find(
+      (b) =>
+        document.getElementById(b.getAttribute('aria-labelledby')?.split(' ')[0] ?? '')?.textContent === 'Animation',
+    )!;
+    expect(field.textContent).toBe('Spin');
+    field.click();
+    await settle();
+    const options = [...document.querySelectorAll<HTMLButtonElement>('[role=listbox] [role=option]')];
+    const story = options.find((o) => o.textContent?.startsWith('Story'))!;
+    const label = (o: Element) => document.getElementById(o.getAttribute('aria-labelledby') ?? '')?.textContent;
+    const reason = (o: Element) => document.getElementById(o.getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(story.getAttribute('aria-disabled')).toBe('true');
+    expect([label(story), reason(story)]).toEqual(['Story', 'No story: add a step in Snapshots']);
+    const traj = options.find((o) => o.textContent?.startsWith('Trajectory'))!;
+    expect([label(traj), reason(traj)]).toEqual(['Trajectory', 'No structure has more than one frame']);
+    // no label carries a reason in parentheses; Spin and Rock can be picked
+    expect(options.some((o) => /\(/.test(label(o) ?? o.textContent ?? ''))).toBe(false);
+    expect(options.filter((o) => !o.hasAttribute('aria-disabled')).map((o) => o.textContent)).toContain('Rock');
+    story.click();
+    await settle();
+    expect(field.textContent).toBe('Spin');
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(document.querySelector('[role=listbox]')).toBeNull();
+  });
+
   it('the footer: checking, greyed with its reason, Render; the task holds the app ("Rendering frame 2 of 12", Cancel)', async () => {
     const m = new AnimationModel(plugin, ports);
     try {

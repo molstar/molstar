@@ -586,6 +586,14 @@
   background: var(--msui-scrim);
 }
 
+/* The card's place: the main area's box (the canvas), measured by the script; the whole overlay until then. */
+.busyPlace {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
 .busyCard {
   display: grid;
   gap: var(--msui-space-2);
@@ -602,6 +610,9 @@
   gap: var(--msui-space-2);
 }
 
+/* The busy card's bar: the fill never leaves its track, either direction (a box past the track, clipped or not, is
+   measured past the card: the layout check). Determinate: its inline size a share of the track's, from the line's
+   start (logical: the right in RTL). Indeterminate: the fill spans the track, its band moving in its background. */
 .progress {
   height: var(--msui-space-1);
   border-radius: var(--msui-radius-sm);
@@ -610,24 +621,35 @@
 
   & > span {
     display: block;
-    height: 100%;
+    max-inline-size: 100%;
+    block-size: 100%;
+    margin-inline-end: auto;
     background: var(--msui-accent);
     transition: width var(--msui-motion-fast) var(--msui-ease);
   }
 
   &[data-indeterminate] > span {
-    width: 30% !important;
+    inline-size: 100% !important;
+    background:
+      linear-gradient(to right, transparent 35%, var(--msui-accent) 35% 65%, transparent 65%) 100% 0 / 300% 100%
+      no-repeat;
+    transition: none;
     animation: msui-shell-indeterminate 1.2s var(--msui-ease-in-out) infinite;
+  }
+
+  &[data-indeterminate]:dir(rtl) > span {
+    animation-direction: reverse;
   }
 }
 
+/* The band from the line's start to its end (reversed right to left): only the background moves, never the box. */
 @keyframes msui-shell-indeterminate {
   from {
-    translate: -100% 0;
+    background-position-x: 100%;
   }
 
   to {
-    translate: 340% 0;
+    background-position-x: 0%;
   }
 }
 

@@ -19,7 +19,6 @@ import {
   deepActiveElement,
   drag,
   effect,
-  eventTarget,
   focusables,
   focusedByKeyboard,
   For,
@@ -268,7 +267,7 @@ export function ShellView(props: ShellViewProps) {
       <>
         {layout}
         <ModalHost shell={shell} bodies={bodies} />
-        {props.busy ? <BusyOverlay busy={props.busy} cancel={t.cancel} /> : null}
+        {props.busy ? <BusyOverlay busy={props.busy} cancel={t.cancel} over={mainArea} /> : null}
         {props.onDropFiles ? (
           <FileDrop onDrop={props.onDropFiles} label={t.dropFiles} formats={props.dropFormats} />
         ) : null}
@@ -1804,9 +1803,8 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
             anchor: open.anchor,
             close: () => shell.close(open.ref),
             outside: !open.def.persistent,
-            // Escape anywhere is the card's, but not with the focus in a window or a dialog: that one's (shell §3.6).
-            ownsKey: (e) => !(eventTarget(e) as Element | null)?.closest?.('[data-window], [role="dialog"]'),
-            refocus: () => open.anchor as HTMLElement | undefined,
+            // Escape anywhere is the card's, not in a text field, a window or a dialog: that one's (the shared rule,
+            // shell §4 Escape); the focus back on its anchor.
           });
           // Back (shell §3.6): to the card it was opened from, by its button; a key is the host's (`view.back`).
           // Its target follows the registrations: none left, Back hides.
@@ -1911,8 +1909,10 @@ function ModalHost(props: { shell: ShellModel; bodies: ViewBodies }) {
  * What holds the app (shell §3.6, busy): a scrim and one card, the rest inert (the shell's layout wrapper). A dialog:
  * the focus goes to it (its Cancel, else the card) and stays in it, and goes back when it ends. It follows the current
  * task: its label, its progress, and its Cancel (shown while the current one has `cancel`, and cancelling that one).
+ * The card is centred on `over` (the main area: the canvas a render draws), placed again as either resizes, so a
+ * panel beside it (the form that started the task) stays in sight; the scrim covers the shell.
  */
-function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel: string }) {
+function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel: string; over: HTMLElement }) {
   // A new task replacing one (another label) keeps the overlay: shown while there is one.
   const some = derive(props.busy, (b) => !!b);
   const cancellable = derive(props.busy, (b) => !!b?.cancel);
@@ -1937,16 +1937,16 @@ function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel
         watch([props.busy], () => {
           const p = props.busy.value?.progress;
           bar.style.width = p === undefined ? '' : `${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`;
-          setAttr(progress, 'aria-valuenow', p === undefined ? false : String(Math.round(p * 100)));
+          setAttr(
+            progress,
+            'aria-valuenow',
+            p === undefined ? false : String(Math.round(Math.max(0, Math.min(1, p)) * 100)),
+          );
         });
-        return (
-          <div
-            class={classes.busy}
-            role="alertdialog"
-            aria-modal="true"
-            aria-label={derive(props.busy, (x) => x?.label ?? '')}
-            onKeyDown={(e: KeyboardEvent) => trapTab(e, card)}
-          >
+        // The card's place: the main area's box in the overlay's (the shell's), read after layout, never from a box
+        // with no size (none laid out yet: the whole overlay, centred as before).
+        const place = (
+          <div class={classes.busyPlace} data-busy-place="">
             <div class={classes.busyCard} tabIndex={-1} ref={(el: HTMLElement) => (card = el)}>
               <div class={classes.busyRow}>
                 <span style="flex: 1">{derive(props.busy, (x) => x?.label ?? '')}</span>
@@ -1961,7 +1961,34 @@ function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel
               {progress}
             </div>
           </div>
-        );
+        ) as HTMLElement;
+        // Placed by its four edges from the overlay's (physical, as the boxes are measured: never over-constrained, so
+        // right to left places it the same); a main area with no size: back on the whole overlay, never a stale box.
+        const measure = () => {
+          const shellBox = place.parentElement?.getBoundingClientRect();
+          const main = props.over.getBoundingClientRect();
+          if (!shellBox || main.width <= 0 || main.height <= 0) {
+            place.style.inset = '';
+            return;
+          }
+          const top = main.top - shellBox.top;
+          const left = main.left - shellBox.left;
+          place.style.inset = `${top}px ${shellBox.width - left - main.width}px ${shellBox.height - top - main.height}px ${left}px`;
+        };
+        const overlay = (
+          <div
+            class={classes.busy}
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={derive(props.busy, (x) => x?.label ?? '')}
+            onKeyDown={(e: KeyboardEvent) => trapTab(e, card)}
+          >
+            {place}
+          </div>
+        ) as HTMLElement;
+        queueMicrotask(() => place.isConnected && measure());
+        observeResize(props.over, measure)?.observe(overlay);
+        return overlay;
       }}
     </Show>
   );

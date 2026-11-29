@@ -377,9 +377,11 @@ keeps its state (a canvas is not rebuilt).
   value's label, a progress bar (indeterminate without `progress`), Cancel while the current value has `cancel`
   (pressed, that one's). Why: the card says one task; its Cancel must stop what it says, not the first task's. The rest
   of the shell is inert; the focus goes to it (Cancel, else the card), stays in it, and goes back when it ends. The
-  overlay is a compositing layer of its own (`will-change: transform`). Why: a GPU canvas under it (the stage's, drawing
-  each frame of a video) is composited as its own layer, and the scrim and the card painted with the page went under it,
-  the structure over the card.
+  scrim covers the shell, the card is centred on the main area (measured, again as it resizes). Why: the task draws
+  there (a video's frames), and the panel that started it (Export's form) stays in sight beside it. The overlay is a
+  compositing layer of its own (`will-change: transform`). Why: a GPU canvas under it (the stage's, drawing each frame
+  of a video) is composited as its own layer, and the scrim and the card painted with the page went under it, the
+  structure over the card.
 - **File drop** (`onDropFiles`): files dragged over the shell show one overlay (`labels.dropFiles`, and `dropFormats`
   under it: what can be dropped); the cursor says copy; dropped, they go to `onDropFiles`, unless a view under the drop
   took it (prevented its default). Without it, no overlay and no handling.
@@ -453,9 +455,17 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   shells on a page, or refs `a#b` and `a_b`, never share one.
 - **Escape** goes through `dismissable` (`components/popover/dismiss.ts`): one layer per press, the innermost (last
   opened) first: a menu or list, then a window's keyboard adjust, the window (only from inside it), the card, the page,
-  the modal. A focused view that uses Escape itself (a box being drawn, a field mid-edit) claims it by marking its
-  element `data-msui-escape="own"` while it does: no layer takes it then, the next Escape (the mark gone) closes the
-  layer. Why: the innermost thing is the view's, not the card it is in.
+  the modal. **The dismissal rule**, every overlay's (a popover, a menu, a select's list, a toolbar's menu, a context
+  menu, a card): Escape closes the topmost wherever the focus is in its own UI (its `.msui-root` or shadow host; with
+  the focus on nothing, the UI under the pointer: EC-240, only the focused viewer reacts; a host page's key is not its),
+  but not in a text field, mid-composition, or on a surface it was not opened from (a window, another dialog, a native
+  `<dialog>`, another floating layer: found along the composed path); a search field with text has the Escape first (it
+  claims it, `data-msui-escape`: emptied, then the next Escape closes the overlay); a press outside it and its anchor
+  closes it; closed from the keyboard with the focus in it, the focus goes back to its anchor (`refocus`, default the
+  anchor). Why: a menu opened on hover or a popover tabbed out of must close as one opened by a click does, and its
+  caller should not have to place the focus. A focused view that uses Escape itself (a box being drawn, a field
+  mid-edit) claims it by marking its element `data-msui-escape="own"` while it does: no layer takes it then, the next
+  Escape (the mark gone) closes the layer. Why: the innermost thing is the view's, not the card it is in.
 - **Back** in a card: no key of the shell's; the host binds `view.back` (§3.6).
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).

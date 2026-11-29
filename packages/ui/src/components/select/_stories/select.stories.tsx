@@ -136,6 +136,42 @@ export const Inline: StoryObj = {
     }),
 };
 
+/**
+ * Unavailable options (`disabled`): listed greyed with their reason under the label (its description and tooltip), not
+ * picked by a press, skipped by the arrows; the current one unavailable, the focus opens on the first that is not.
+ */
+export const Unavailable: StoryObj = {
+  render: () =>
+    story(() => {
+      const value = state('spin');
+      return (
+        <div class="msui-surface" style={panel}>
+          <div class="msui-form">
+            <span class="msui-label">Animation</span>
+            <Select
+              size="sm"
+              aria-label="Animation"
+              options={[
+                ['spin', 'Spin'],
+                ['rock', 'Rock'],
+                ['story', 'Story'],
+                ['trajectory', 'Trajectory'],
+              ]}
+              disabled={{
+                story: 'No story: add a step in Snapshots',
+                trajectory: 'No structure has more than one frame',
+              }}
+              value={value}
+              onChange={(v) => value.set(v)}
+            />
+            <span class="msui-label">Value</span>
+            <span class="msui-value">{value}</span>
+          </div>
+        </div>
+      );
+    }),
+};
+
 /** The two sizes, as Button's: `md` (default) a row's height, on its own; `sm` a control, in a form row. */
 export const Sizes: StoryObj = {
   render: () =>

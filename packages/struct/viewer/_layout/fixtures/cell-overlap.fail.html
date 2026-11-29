@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- The layout check's fixture (cell-overlap, fail): a key cap that does not wrap in a fixed table column, painted into the next column (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 300px; margin: 16px; background: #eee; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+th, td { padding: 4px 8px; text-align: start; vertical-align: top; overflow-wrap: anywhere; font-weight: normal; }
+kbd { display: inline-flex; gap: 4px; font: inherit; }
+kbd kbd { padding: 0 4px; background: #ccc; white-space: nowrap; }
+
+</style></head><body>
+<div class="panel"><table><tbody><tr><th scope="row"><kbd><kbd>Double click on nothing</kbd></kbd></th><td>Reset</td><td>Reset</td></tr></tbody></table></div>
+</body></html>
