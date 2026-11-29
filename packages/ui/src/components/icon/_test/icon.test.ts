@@ -98,12 +98,45 @@ describe('Icon', () => {
       const other = '<circle cx="12" cy="12" r="5"/>' as const;
       const make = vi.spyOn(document, 'createElementNS');
       const a = Icon({ name: other });
+      const first = make.mock.calls.length;
+      expect(first).toBeGreaterThan(0);
       const b = Icon({ name: other });
-      expect(make).toHaveBeenCalledTimes(1);
+      expect(make).toHaveBeenCalledTimes(first);
       make.mockRestore();
       expect(a).not.toBe(b);
       expect(a.innerHTML).toBe(b.innerHTML);
       expect(a.firstElementChild).not.toBe(b.firstElementChild);
+    });
+
+    it('keeps shapes and drops nothing it allows: nested groups, geometry, stroke', () => {
+      const svg = Icon({
+        name: '<g stroke-width="1.5"><path d="M1 1h4" stroke-linecap="butt"/><circle cx="5" cy="5" r="2"/></g>',
+      });
+      expect(svg.querySelector('g > path')?.getAttribute('d')).toBe('M1 1h4');
+      expect(svg.querySelector('g > circle')?.getAttribute('r')).toBe('2');
+    });
+
+    it('never injects script, images, handlers or links: it throws and renders nothing', () => {
+      const bad = [
+        '<image href="x" onerror="alert(1)"/>',
+        '<path d="M0 0" onload="alert(1)"/>',
+        '<path d="M0 0" onclick="alert(1)"/>',
+        '<script>alert(1)</script>',
+        '<foreignObject><div>x</div></foreignObject>',
+        '<use href="https://evil.test/x.svg#a"/>',
+        '<path d="M0 0" href="javascript:alert(1)"/>',
+        '<path d="M0 0" style="fill:red"/>',
+        '<g><path d="M0 0"/><text>x</text></g>',
+        '<path d="M0 0">',
+      ] as const;
+      for (const name of bad) expect(() => Icon({ name }), name).toThrow(/icon glyph/);
+      expect(document.querySelector('image, script, foreignObject')).toBeNull();
+    });
+
+    it('is cached after it passes, never after it fails', () => {
+      const name = '<path d="M0 0" onload="x"/>' as const;
+      expect(() => Icon({ name })).toThrow();
+      expect(() => Icon({ name })).toThrow();
     });
 
     it('leaves the names working beside it', () => {
@@ -113,7 +146,9 @@ describe('Icon', () => {
     });
   });
 
-  it('throws for unknown names', () => {
-    expect(() => Icon({ name: 'nope' as IconName })).toThrow();
+  it('throws "Unknown icon" for unknown names, inherited keys and non-strings', () => {
+    for (const name of ['nope', 'constructor', '__proto__', undefined, 3, null]) {
+      expect(() => Icon({ name: name as unknown as IconName })).toThrow(/Unknown icon/);
+    }
   });
 });

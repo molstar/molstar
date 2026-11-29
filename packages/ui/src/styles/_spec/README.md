@@ -74,8 +74,9 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   12px (the contact sheet: `Components/Icon`, Contact sheet).
 - **An icon is a name or a glyph** (`IconRef`): a name of Lucide or `molecular.ts`, or inner SVG markup on the 24-unit
   grid, a string starting with `<` (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an
-  extension's toolbar button must read as its own, and the set cannot name what only an extension has; a glyph is code
-  the extension ships (never data: it is set as markup). Parts' `icon` fields take either.
+  extension's toolbar button must read as its own, and the set cannot name what only an extension has; a glyph is parsed
+  as SVG and cut to an allowlist (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke
+  attributes), so a script, image, use, handler or href throws instead of rendering. Parts' `icon` fields take either.
 - An icon's slot keeps its width (`--msui-icon-slot`, 16) whatever the icon's size, so text stays in its column; a 12px
   icon is centered in it. An icon-only button is square at its height, the icon centered.
 - Stroke icons scale their stroke with their size (a 24 viewBox, stroke 2): don't resize an icon by transform.

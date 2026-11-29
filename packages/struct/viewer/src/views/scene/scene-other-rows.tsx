@@ -262,7 +262,7 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
   );
 }
 
-const iconOf = (row: SceneRow): IconRef => ((row.place?.entry as { icon?: IconRef }).icon ?? 'shapes') as IconRef;
+const iconOf = (row: SceneRow): IconRef => (row.place?.entry as { icon?: IconRef }).icon ?? 'shapes';
 
 /** The tree's row of an other row (Scene's `rowView` for `place` rows). */
 function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {

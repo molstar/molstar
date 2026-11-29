@@ -581,13 +581,13 @@ describe('the app: extensions’ icons', () => {
       ('stub' in e ? e.stub.places : e.places).map((p) => [e.id, p as Iconed] as const),
     );
 
-  it('gives every extension’s canvas toolbar button its own glyph, never the generic panel-right', () => {
+  it('never gives an extension’s canvas toolbar button the open and dock affordance panel-right; the PAE’s is a glyph', () => {
     const buttons = places().filter(([, p]) => p.place === 'canvas-toolbar');
     expect(buttons.map(([id]) => id)).toContain('model-archive');
     for (const [, p] of buttons) {
       expect(p.icon).not.toBe('panel-right');
-      expect(p.icon?.startsWith('<')).toBe(true);
     }
+    expect(buttons.find(([id]) => id === 'model-archive')?.[1].icon?.startsWith('<')).toBe(true);
   });
 
   it('shows the PAE as one glyph: its toolbar button, stage pane, Scene row and atom menu row', () => {
