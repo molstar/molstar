@@ -12,7 +12,7 @@
 - [x] **CMDLANG** (`briefs/cmdlang.md`, strong, `2826144a5`) the Console tab, `script.run`, `pymol `, `vmd `, `!` in the command menu, scripts from Open files
 
 <!-- Stage 3: Model Archive, video export -->
-- [ ] **MODEL-ARCHIVE** (`briefs/model-archive.md`, strong) the confidence and QMEAN themes, the quality preset, the band's confidence track, the PAE pane, its toolbar button, other row and atom menu row
+- [x] **MODEL-ARCHIVE** (`briefs/model-archive.md`, strong, merged 2026-11-29; its track's drawing: MODEL-ARCHIVE-2) the confidence and QMEAN themes, the quality preset, the band's confidence track, the PAE pane, its toolbar button, other row and atom menu row
 - [x] **VIDEO** (`briefs/video.md`, strong, merged 2026-11-29) Export's Image | Animation, the four animations and Other, the held clock and the frame renderer, the defaults as settings, every v5 option reachable; a 1TQN turntable measured
 
 <!-- Last: the author tries them; finalize -->
