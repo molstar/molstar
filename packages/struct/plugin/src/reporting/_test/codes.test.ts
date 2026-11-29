@@ -7,8 +7,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { StructCodeCatalog } from '../codes.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadCodeCatalog, StructCodeCatalog } from '../codes.js';
 
 // The catalog (plugin › Codes): every code the sources raise is cataloged, every row is raised by a test, and the
 // spec lists every row.
@@ -30,8 +30,14 @@ const codesIn = (paths: readonly string[]) =>
   new Set(paths.flatMap((p) => [...readFileSync(p, 'utf8').matchAll(Code)].map((m) => m[1])));
 
 describe('the code catalog', () => {
+  beforeAll(loadCodeCatalog);
+
   it('every code the sources raise is in the catalog', () => {
-    const raised = codesIn(all.filter((p) => !p.includes('/_test/') && !p.endsWith('/reporting/codes.ts')));
+    const raised = codesIn(
+      all.filter(
+        (p) => !p.includes('/_test/') && !p.endsWith('/reporting/codes.ts') && !p.includes('/reporting/catalog/'),
+      ),
+    );
     expect([...raised].filter((c) => !(c in StructCodeCatalog))).toEqual([]);
   });
 

@@ -863,9 +863,13 @@ flow, and a specific code `struct.<area>.<what>` for what exactly happened, cata
 
 ## Codes (the catalog)
 
-Every specific code the plugin raises (`StructCodeCatalog`, `src/reporting/codes.ts`); a test checks that the sources
-raise only these, that a test raises each, and that this table lists each. Class `issue` is a log entry, `error` what
-creation, `attachCanvas` or `settle` reject with.
+Every specific code the plugin raises (`StructCodeCatalog`, its rows in `src/reporting/catalog/`, loaded lazily by
+`loadCodeCatalog`: a code is a string where it is raised, only a message needs its row, and the rows are about 10 kB of
+the minimal bundle). A message asked before they load is the code with its values and starts the load; the log holds
+such a report, and the ones after it, until they load and writes it with its text (as the code if they never load); a
+thrown error keeps the code as its message, and a host reads `code`. A test checks that the sources raise only these,
+that a test raises each, and that this table lists each. Class `issue` is a log entry, `error` what creation,
+`attachCanvas` or `settle` reject with.
 
 | Code                                     | Class     | Message                                                                 | When                                                                                                                              |
 | ---------------------------------------- | --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |

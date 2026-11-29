@@ -11,6 +11,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { type LogEntry, type LogInput, type LogKind, LogModel } from '@molstar/ui/log/log-model';
+import { isPendingText, loadCodeCatalog, resolveCodeText } from './codes.js';
 import type { StructCode } from './errors.js';
 
 /** Which run or which open an entry belongs to. */
@@ -77,6 +78,10 @@ export class StructLog {
   readonly #repeats = new Map<string, { readonly id: number; readonly run?: number }>();
   readonly #issues = new State<readonly StructIssue[]>([]);
   #open = 0;
+  /** Reports whose texts wait for the code catalog's rows (`codeMessage`'s pending texts), in order. */
+  #held: Array<() => void> | undefined = undefined;
+  #unavailable = false;
+  #disposed = false;
   /** Told each entry written and each issue reported (`plugin.events.log`, `.issue`). */
   observer: { entry(e: StructLogEntry): void; issue(i: StructIssue): void } | undefined = undefined;
 
@@ -89,6 +94,7 @@ export class StructLog {
     });
     this.issues = this.#issues.asReadonly;
     this.entries = this.model.entries as ReadonlyState<readonly StructLogEntry[]>;
+    loadCodeCatalog().catch(() => undefined); // the texts load beside the plugin's start, not with the first report
   }
 
   /** The current open: creation is open 0; `beginOpen` starts the next (a session or a file opened). */
@@ -105,6 +111,7 @@ export class StructLog {
 
   /** Writes an entry, or raises the count of the same one in the same run or open. */
   write(input: StructLogInput): StructLogEntry | undefined {
+    if (this.#hold(input.text, () => this.write({ ...input, text: resolveCodeText(input.text) }))) return undefined;
     if (input.kind === 'debug' && !this.#options.debug) return undefined;
     const key = this.#repeatKey(input);
     const repeated = key !== undefined ? this.#repeats.get(key) : undefined;
@@ -121,6 +128,8 @@ export class StructLog {
 
   /** An issue: a log entry in the current open (and the current run, if given), listed in `issues`. */
   report(issue: StructIssue, context: LogContext = {}): StructLogEntry | undefined {
+    if (this.#hold(issue.message, () => this.report({ ...issue, message: resolveCodeText(issue.message) }, context)))
+      return undefined;
     const ctx: LogContext = { ...context, open: context.open ?? this.#open };
     const entry = this.write({
       text: issue.message,
@@ -140,7 +149,31 @@ export class StructLog {
     for (const [key, e] of this.#repeats) if (e.run === run) this.#repeats.delete(key);
   }
 
+  /**
+   * Holds a report whose text is still the code (the rows load lazily) until they are, and every report after it, so
+   * the order stays. The entry is then written with its text (as the code if the rows never load).
+   */
+  #hold(text: string, again: () => void): boolean {
+    if (this.#disposed || this.#unavailable) return false;
+    if (!this.#held) {
+      if (!isPendingText(text)) return false;
+      const held: Array<() => void> = (this.#held = []);
+      const release = () => {
+        this.#held = undefined;
+        if (!this.#disposed) for (const f of held) f();
+      };
+      loadCodeCatalog().then(release, () => {
+        this.#unavailable = true;
+        release();
+      });
+    }
+    this.#held.push(again);
+    return true;
+  }
+
   dispose(): void {
+    this.#disposed = true;
+    this.#held = undefined;
     this.model.dispose();
     this.#repeats.clear();
   }
