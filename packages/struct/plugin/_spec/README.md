@@ -2015,18 +2015,19 @@ ranges visible while pointing at the plot or a residue ("Yes, keep them"). The t
 `config.interaction.marks.tones` (`primary` `#c026d3` fuchsia, `secondary` `#8d6e63` brown: apart from what they are
 drawn over and beside, pLDDT's four bands, the highlight's pink, the select's green and the PAE heat map's greens, by at
 least 47 ΔE76, each 3.5:1 or more against both themes' backgrounds; why: a yellow and an orange read as pLDDT's low and
-very low bands on an AlphaFold model): the canvas feature writes them to the renderer (`markPrimaryColor`,
-`markSecondaryColor`) with the look (config values: never saved in the look, classified `device` in `CanvasPropSides`);
-the PAE plot reads them for its outline, bars and swatches, the band for its marks' channels (Sequence › Link). The
-config is fixed with the plugin, so the tones never change while it runs (the pane reads them once). **In 3D one
-highlight**: the channel of the highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45,
-preview 40, measurement 35, search 30) draws it, written to the engine's highlight manager (drawn on the attached canvas
-through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the canvas is
-cleared and what wins written, as a hover cleared while detached reached no canvas) once a microtask (however many
-changes came; a settle source while pending) and only when what wins changed: its kind, name and version, or the scene
-(an engine update redraws, an undo and a redo too); the marks likewise when they or the scene changed. The comparison
-reads numbers and names; a hover's pick goes to the engine as it gave it, with the hover level as the highlight's
-granularity (the engine makes the level's atoms). Selection is not a channel (plugin › Selection).
+very low bands on an AlphaFold model; in 3D a tone is mixed in at the highlight's strength, 0.3, so over pLDDT's blues
+the secondary reads a muted grey-green, the primary a violet): the canvas feature writes them to the renderer
+(`markPrimaryColor`, `markSecondaryColor`) with the look (config values: never saved in the look, classified `device` in
+`CanvasPropSides`); the PAE plot reads them for its outline, bars and swatches, the band for its marks' channels
+(Sequence › Link). The config is fixed with the plugin, so the tones never change while it runs (the pane reads them
+once). **In 3D one highlight**: the channel of the highest priority (`config.interaction.channels.<name>.priority`:
+hover 50, link 45, preview 40, measurement 35, search 30) draws it, written to the engine's highlight manager (drawn on
+the attached canvas through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight
+on the canvas is cleared and what wins written, as a hover cleared while detached reached no canvas) once a microtask
+(however many changes came; a settle source while pending) and only when what wins changed: its kind, name and version,
+or the scene (an engine update redraws, an undo and a redo too); the marks likewise when they or the scene changed. The
+comparison reads numbers and names; a hover's pick goes to the engine as it gave it, with the hover level as the
+highlight's granularity (the engine makes the level's atoms). Selection is not a channel (plugin › Selection).
 
 ### Granularity
 
