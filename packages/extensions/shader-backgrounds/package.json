@@ -2,7 +2,7 @@
   "name": "@molstar/shader-backgrounds-extension",
   "version": "6.0.0-dev.0",
   "type": "module",
-  "description": "Mol* shader-backgrounds-extension: backgrounds drawn by a user's fragment shader, live, with time, the pointer and the camera as inputs",
+  "description": "Mol* shader-backgrounds-extension: backgrounds drawn by a fragment shader, a choice of presets (an app adds its own), live, with the time, the pointer and the camera as inputs",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"
