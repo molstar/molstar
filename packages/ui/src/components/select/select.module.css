@@ -133,11 +133,15 @@
   min-width: 0;
 }
 
-/* An unavailable option's label over its reason (styles §2: the reason 11/16, subtle), a unit's padding in its row. */
+/* An option's label over its reason while it is unavailable (styles §2: the reason 11/16, subtle), a unit's padding in
+   its row then. */
 .optionText {
   display: grid;
   min-width: 0;
-  padding-block: var(--msui-space-1);
+
+  [aria-disabled="true"] > & {
+    padding-block: var(--msui-space-1);
+  }
 }
 
 .optionReason {

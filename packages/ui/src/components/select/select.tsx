@@ -17,6 +17,7 @@ import {
   on,
   Show,
   setAttr,
+  setText,
   toStream,
   uniqueId,
   watch,
@@ -44,7 +45,7 @@ export interface SelectProps {
    * Options that cannot be picked now, each with why: listed greyed with the reason under the label (its description
    * and tooltip), not picked by a press, skipped by the arrows (never focused: the reason is read with the list).
    */
-  disabled?: Readonly<Record<string, string>>;
+  disabled?: MaybeReactive<Readonly<Record<string, string>> | undefined>;
   /**
    * Where the options open. `true` (default): over the field, the current option on the field's text, in the top layer:
    * the layout never moves. `false`: inline, under the field, pushing what follows down (a list meant to stay in the
@@ -165,8 +166,8 @@ export function OptionList(props: {
   onClose(): void;
   /** Floating over the page (a popover): the wheel stays in it. Inline (default), at its ends it scrolls the panel. */
   floating?: boolean;
-  /** Options that cannot be picked now, each with why (`SelectProps.disabled`). */
-  disabled?: Readonly<Record<string, string>>;
+  /** Options that cannot be picked now, each with why (`SelectProps.disabled`); a state follows while open. */
+  disabled?: MaybeReactive<Readonly<Record<string, string>> | undefined>;
   /** The list's accessible name (a listbox has one): what the choice is, as its button's. */
   'aria-label'?: string;
   /**
@@ -194,47 +195,82 @@ export function OptionList(props: {
   // What the arrows move over: the options that can be picked and the group heads that show (not inside a closed
   // group). An unavailable option is skipped: its reason shows in its row, read with the list.
   const navigable = () => [...list.querySelectorAll<HTMLElement>(Navigable)].filter((b) => !b.closest('[hidden]'));
+  // Nothing to move to (every option unavailable): the list itself takes the focus, so Escape and Tab work and its
+  // reasons are read.
   const focus = (i: number) => {
     const all = navigable();
-    all[Math.max(0, Math.min(all.length - 1, i))]?.focus();
+    const at = all[Math.max(0, Math.min(all.length - 1, i))];
+    if (at) return at.focus();
+    const box = list.querySelector<HTMLElement>('[role="listbox"]') ?? list;
+    box.tabIndex = -1;
+    box.focus();
   };
+  // The unavailable options, as they are now (a state: a reason that comes or goes while the list is open).
+  const disabled = props.disabled === undefined ? undefined : held(props.disabled, undefined);
+  // Set once the list is made: an option's first write runs while it is being made.
+  let listMade = false;
   const option = ([value, label]: SelectOption) => {
-    const reason = props.disabled?.[value];
-    // Unavailable: named by its label, described by its reason (shown under it, and its tooltip).
-    const id = reason === undefined ? undefined : uniqueId('msui-option');
+    const parts = disabled && unavailable(value, label);
     const button = (
       <button
         type="button"
         role="option"
         tabIndex={-1}
         class={classes.option}
-        aria-disabled={reason !== undefined ? 'true' : undefined}
-        aria-labelledby={id && `${id}-label`}
-        aria-describedby={id && `${id}-reason`}
-        data-tip={reason}
+        // a press on an unavailable option leaves the focus where it was (the arrows go on from there)
+        onPointerDown={(e: PointerEvent) => {
+          if (button.getAttribute('aria-disabled') === 'true') e.preventDefault();
+        }}
+        onMouseDown={(e: MouseEvent) => {
+          if (button.getAttribute('aria-disabled') === 'true') e.preventDefault();
+        }}
         onClick={() => {
-          if (reason === undefined) pick(value);
+          if (button.getAttribute('aria-disabled') !== 'true') pick(value);
         }}
       >
-        {id ? (
-          <span class={classes.optionText}>
-            <span class={classes.optionLabel} id={`${id}-label`}>
-              {label}
-            </span>
-            <span class={classes.optionReason} id={`${id}-reason`}>
-              {reason}
-            </span>
-          </span>
-        ) : (
-          <span class={classes.optionLabel}>{label}</span>
-        )}
+        {parts ? parts.content : <span class={classes.optionLabel}>{label}</span>}
         <Icon name="check" class={classes.check} />
       </button>
     ) as HTMLButtonElement;
+    parts?.bind(button);
     const on = selected.key(value);
     watch([on], () => setAttr(button, 'aria-selected', String(on.value)));
     buttons.set(value, button);
     return button;
+  };
+  // An option that may be unavailable: named by its label, described by its reason (shown under it, its tooltip), each
+  // written as the reason changes; one that becomes unavailable while focused gives the focus on.
+  const unavailable = (value: string, label: string) => {
+    const id = uniqueId('msui-option');
+    const reason = derive(disabled!, (d) => d?.[value]);
+    const text = document.createTextNode('');
+    const line = (
+      <span class={classes.optionReason} id={`${id}-reason`}>
+        {text}
+      </span>
+    ) as HTMLElement;
+    const content = (
+      <span class={classes.optionText}>
+        <span class={classes.optionLabel} id={`${id}-label`}>
+          {label}
+        </span>
+        {line}
+      </span>
+    ) as HTMLElement;
+    const bind = (button: HTMLButtonElement) => {
+      setAttr(button, 'aria-labelledby', `${id}-label`);
+      watch([reason], () => {
+        const r = reason.value;
+        const was = button.getAttribute('aria-disabled') === 'true';
+        setAttr(button, 'aria-disabled', r !== undefined ? 'true' : false);
+        setAttr(button, 'aria-describedby', r !== undefined ? `${id}-reason` : false);
+        setAttr(button, 'data-tip', r ?? false);
+        line.hidden = r === undefined;
+        setText(text, r ?? '');
+        if (!was && r !== undefined && listMade && activeElement(list) === button) focus(0);
+      });
+    };
+    return { content, bind };
   };
   const groups = new Map<string, SelectOption[]>();
   const loose: SelectOption[] = [];
@@ -292,6 +328,7 @@ export function OptionList(props: {
       {[...groups].map(([name, options]) => group(name, options))}
     </ScrollArea>
   ) as HTMLElement;
+  listMade = true;
   // Focus the current option once placed (else the first that shows); close on a press outside the list (its scrollbar
   // too) and its button, on Escape and Tab.
   queueMicrotask(() => {
@@ -472,7 +509,8 @@ export function Floating(props: {
     // The list focused its current option while still hidden (that does nothing): now that it shows, again.
     (
       el.querySelector<HTMLElement>('[aria-selected="true"]:not([aria-disabled="true"])') ??
-      el.querySelector<HTMLElement>(Navigable)
+      el.querySelector<HTMLElement>(Navigable) ??
+      el.querySelector<HTMLElement>('[role="listbox"][tabindex]')
     )?.focus({ preventScroll: true });
   });
   on(window, 'scroll', onScroll, { capture: true });

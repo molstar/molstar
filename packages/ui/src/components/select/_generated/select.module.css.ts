@@ -141,8 +141,11 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 
 .msui-select-optionText {
   min-width: 0;
-  padding-block: var(--msui-space-1);
   display: grid;
+
+  [aria-disabled="true"] > & {
+    padding-block: var(--msui-space-1);
+  }
 }
 
 .msui-select-optionReason {

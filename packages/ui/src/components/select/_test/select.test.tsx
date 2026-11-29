@@ -114,6 +114,104 @@ describe('Select', () => {
     expect(value.value).toBe('d');
   });
 
+  it('a press on a disabled option leaves the focus where it was; the arrows go on from there', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={{ b: 'Needs two' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+            ['c', 'Gamma'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    await flush();
+    const [alpha, beta, gamma] = [...container.querySelectorAll<HTMLButtonElement>('[role=option]')];
+    expect(document.activeElement).toBe(alpha);
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    beta.dispatchEvent(down);
+    const pdown = new PointerEvent('pointerdown', { bubbles: true, cancelable: true });
+    beta.dispatchEvent(pdown);
+    expect([down.defaultPrevented, pdown.defaultPrevented]).toEqual([true, true]);
+    beta.click();
+    expect(document.activeElement).toBe(alpha);
+    key(alpha, 'ArrowDown');
+    expect(document.activeElement).toBe(gamma);
+  });
+
+  it('every option disabled: the list itself takes the focus, and Escape closes it', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={{ a: 'No', b: 'Neither' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    const button = container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!;
+    button.click();
+    await flush();
+    const listbox = container.querySelector<HTMLElement>('[role=listbox]')!;
+    expect(document.activeElement).toBe(listbox);
+    key(listbox, 'ArrowDown');
+    expect(document.activeElement).toBe(listbox);
+    key(listbox, 'Escape');
+    flushDom();
+    expect(container.querySelector('[role=listbox]')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('the unavailable options follow their state while the list is open', async () => {
+    const disabled = state<Record<string, string> | undefined>(undefined);
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          over={false}
+          aria-label="Letter"
+          disabled={disabled}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    await flush();
+    const beta = container.querySelectorAll<HTMLButtonElement>('[role=option]')[1];
+    expect(beta.hasAttribute('aria-disabled')).toBe(false);
+    disabled.set({ b: 'Needs two' });
+    flushDom();
+    expect(beta.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(beta.getAttribute('aria-describedby')!)?.textContent).toBe('Needs two');
+    disabled.set(undefined);
+    flushDom();
+    expect(beta.hasAttribute('aria-disabled')).toBe(false);
+    expect(beta.hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('inline (`over={false}`): expands on the current option, moves with arrows, picks, closes on Escape and outside', async () => {
     const value = state('b');
     const container = document.createElement('div');

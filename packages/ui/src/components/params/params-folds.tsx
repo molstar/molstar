@@ -33,8 +33,8 @@ export function SelectRow(props: {
   options: readonly PD.SelectOption<any>[];
   /** Whether a choice applies, asked as the list opens: those that do not are left out of it. */
   available?: (option: PD.SelectOption<any>) => boolean;
-  /** Why a choice cannot be picked now, asked as the list opens: listed greyed with it (`OptionList`'s `disabled`). */
-  disabled?: (option: PD.SelectOption<any>) => string | undefined;
+  /** The choices that cannot be picked now, by value, each with why: listed greyed with it, as it changes. */
+  disabled?: ReadonlyState<ReadonlyMap<unknown, string> | undefined>;
   binding: FieldBinding;
   /** After the select, in the row (a choice's params toggle). */
   after?: Child;
@@ -68,7 +68,7 @@ export function SelectRow(props: {
           <Floating anchor={button} placement="over">
             <OptionList
               options={available ? indexed.filter((_, i) => available(options[i])) : indexed}
-              disabled={props.disabled && reasonsOf(options, props.disabled)}
+              disabled={props.disabled && derive(props.disabled, (d) => reasonsOf(options, d))}
               value={index}
               onPick={(i) => {
                 open.set(false);
@@ -88,11 +88,12 @@ export function SelectRow(props: {
 /** The reasons of the choices that cannot be picked now, by their index (the list's values). */
 function reasonsOf(
   options: readonly PD.SelectOption<any>[],
-  disabled: (option: PD.SelectOption<any>) => string | undefined,
-): Record<string, string> {
+  disabled: ReadonlyMap<unknown, string> | undefined,
+): Record<string, string> | undefined {
+  if (!disabled?.size) return undefined;
   const reasons: Record<string, string> = {};
   for (let i = 0; i < options.length; i++) {
-    const reason = disabled(options[i]);
+    const reason = disabled.get(options[i][0]);
     if (reason !== undefined) reasons[i] = reason;
   }
   return reasons;

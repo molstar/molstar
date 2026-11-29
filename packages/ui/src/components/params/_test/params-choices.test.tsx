@@ -9,7 +9,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it } from 'vitest';
-import { render } from '../../../dom/index.js';
+import { flush, render } from '../../../dom/index.js';
 import { ParamsFormModel } from '../../../forms/params-form.js';
 import { fieldNamed } from './named.js';
 import { ParamsForm } from '../params-form.js';
@@ -96,5 +96,24 @@ describe("a select's unavailable choices (`ParamsFormModel.disableChoices`)", ()
     form.disableChoices('shape', undefined);
     expect(form.choiceDisabled('shape', 'sheet')).toBeUndefined();
     expect(form.choiceDisabled('theme', 'pae')).toBe('Needs a model from AlphaFold');
+  });
+
+  it('follows `disableChoices` while the list is open', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const form = new ParamsFormModel(params);
+    render(() => <ParamsForm form={form} />, container);
+    fieldNamed(container, 'Theme')!.click();
+    const pae = () =>
+      [...container.querySelectorAll<HTMLElement>('[role=listbox] [role=option]')].find((o) =>
+        o.textContent?.startsWith('PAE'),
+      )!;
+    expect(pae().hasAttribute('aria-disabled')).toBe(false);
+    form.disableChoices('theme', new Map([['pae', 'Needs a model from AlphaFold']]));
+    flush();
+    expect(pae().getAttribute('aria-disabled')).toBe('true');
+    form.disableChoices('theme', undefined);
+    flush();
+    expect(pae().hasAttribute('aria-disabled')).toBe(false);
   });
 });

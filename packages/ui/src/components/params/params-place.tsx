@@ -112,8 +112,6 @@ export const availableAt = (place: Place): ((option: PD.SelectOption<any>) => bo
   return when && ((option) => when(place.path.slice(1), option));
 };
 
-/** Why a choice of the select at `place` cannot be picked now (`ParamsFormModel.disableChoices`), if it cannot. */
-export const disabledAt =
-  (place: Place) =>
-  (option: PD.SelectOption<any>): string | undefined =>
-    place.form.choiceDisabled(place.path.slice(1), option[0]);
+/** The unavailable choices of the select at `place` (`ParamsFormModel.disableChoices`), as they change. */
+export const disabledAt = (place: Place): ReadonlyState<ReadonlyMap<unknown, string> | undefined> =>
+  place.form.choicesDisabled(place.path.slice(1));

@@ -37,7 +37,8 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
   readonly #disabled = new State<Readonly<Record<string, string>>>({});
   readonly #disabledBy = new Map<string, ReadonlyState<DisabledBy | undefined>>();
-  readonly #choicesDisabled = new Map<string, ReadonlyMap<unknown, string>>();
+  readonly #choicesDisabled = new State<ReadonlyMap<string, ReadonlyMap<unknown, string>>>(new Map());
+  readonly #choicesDisabledAt = new Map<string, ReadonlyState<ReadonlyMap<unknown, string> | undefined>>();
   readonly #pages = new State<readonly string[]>([]);
   #changes?: ReadonlyState<Changes>;
   readonly #changed = new Map<string, ReadonlyState<boolean>>();
@@ -219,17 +220,32 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
 
   /**
    * Marks the choices of the select (or choice) at `path` that cannot be picked now, each with why, by value; none or an
-   * empty map: every one can. Its list, read as it opens, shows them greyed with their reason and the keyboard skips
-   * them (a choice that cannot apply here at all is the host's `choiceWhen`, left out).
+   * empty map: every one can. Its list shows them greyed with their reason, as they change while it is open, and the
+   * keyboard skips them (a choice that cannot apply here at all is the host's `choiceWhen`, left out). The form's only:
+   * `set` and `load` (an API, a session) still take such a value.
    */
   disableChoices(path: string, reasons: ReadonlyMap<unknown, string> | undefined): void {
-    if (reasons?.size) this.#choicesDisabled.set(path, reasons);
-    else this.#choicesDisabled.delete(path);
+    const all = this.#choicesDisabled.value;
+    if (!reasons?.size && !all.has(path)) return;
+    const next = new Map(all);
+    if (reasons?.size) next.set(path, reasons);
+    else next.delete(path);
+    this.#choicesDisabled.set(next);
+  }
+
+  /** The unavailable choices of the select at `path` (`disableChoices`), told when they change. Cached per path. */
+  choicesDisabled(path: string): ReadonlyState<ReadonlyMap<unknown, string> | undefined> {
+    let at = this.#choicesDisabledAt.get(path);
+    if (!at) {
+      at = derive(this.#choicesDisabled, (all) => all.get(path));
+      this.#choicesDisabledAt.set(path, at);
+    }
+    return at;
   }
 
   /** Why the choice `value` of the select at `path` cannot be picked now (`disableChoices`), if it cannot. */
   choiceDisabled(path: string, value: unknown): string | undefined {
-    return this.#choicesDisabled.get(path)?.get(value);
+    return this.#choicesDisabled.value.get(path)?.get(value);
   }
 
   /**
