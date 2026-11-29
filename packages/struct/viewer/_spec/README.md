@@ -242,8 +242,8 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show; a
   quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing. Its
   messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
-  cancel is not logged (`post(…, { log: false })`). A click on the message opens the Log (`core.card.log`). Running root
-  tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
+  cancel is not logged (`post(…, { log: false })`). A click on the message opens History, its Log under the steps.
+  Running root tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
   (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
   (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never takes the bar
   over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest
@@ -1315,22 +1315,28 @@ run as the person's.
 
 ## History and Log
 
-`views/history/`: the History foot tab (`core.tab.history`), a chunk (`history-tab.ts`).
+`views/history/`: the History foot tab (`core.tab.history`), a chunk (`history-tab.ts`): the steps above, the Log below,
+ui's `ViewSplit` between them (styles §8.4). The Log's height (the divider's release, a key) and the person's filter are
+kept in the `layout` store (`history: { log, filter }`, `settings.set`); the filter is read back when the viewer is made
+(checked: unknown kinds dropped). Why one panel: what happened and what was said are read together (the author).
 
 - **Running tasks** at History's head while any (ui's `TaskList` over the status's tasks): each task and its parts with
   progress and Cancel.
 - **History**: `@molstar/ui`'s `HistoryView` over `plugin.models.history` (ui history §4): Start at the top, the steps
   oldest first, the list opened at the position; each step its origin's icon and name (the plugin's origins: the page, a
-  file, a link, a script, you), what it changed (the step's `target`) and its time; undone steps muted after the
-  position with Redo to; the unsafe ones' reason ("Too old to undo") and the large-scene note once checkpoints are off.
-  Every control is a command (`history.undo`, `history.redo`, `history.go { step }`, Start `step: 0`), so the status
-  line says each result. Empty: "Nothing has happened yet.". Its header's Log button opens the Log, whole (`LogAll`: a
-  failure's Show may have left it at the problems).
-- **The Log** (`core.card.log`, a card in the panel's place, Back to where it was opened): ui's `LogView` over
-  `plugin.models.log` (ui log §3): every message with its detail and code, the filters (All, Info, Success, Warnings,
-  Errors; Messages and a source each), a text filter, a repeat one entry with its count (the plugin's merge), an entry's
-  action run as its command. Opened from History's header, the status line's message and a failure's Show (at its
-  problems: `LogProblems`).
+  file, a link, a script, you), what was done to what (its label, plugin › History › Step labels; else the step's
+  `target` beside it) and its time; undone steps muted after the position with Redo to; the unsafe ones' reason ("Too
+  old to undo") and the large-scene note once checkpoints are off. Every control is a command (`history.undo`,
+  `history.redo`, `history.go { step }`, Start `step: 0`), so the status line says each result. Empty: "Nothing has
+  happened yet.". No Log button: the Log is under it.
+- **The Log** (History's lower part, `section[data-log-panel]`): ui's `LogView` over `plugin.models.log` (ui log §3):
+  every message with its detail and code, All, Errors, Warnings and Info with their counts, More filters (Success,
+  Debug, Messages and a source each: v5's levels message, info, warning, error all reachable), a text filter, a repeat
+  one entry with its count (the plugin's merge), an entry's action run as its command. The status line's message and a
+  failure's Show open History (Show at the problems: `LogProblems`, not kept).
+- **The Log card retired**: `core.card.log` and `log` resolve to `core.tab.history` (`RetiredParts`, `partIdsOf`), so a
+  script, a link or a kept layout naming it still opens; a kept layout listing it places nothing (the shell drops a view
+  it does not have).
 
 ## Help
 

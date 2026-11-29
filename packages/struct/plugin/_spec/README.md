@@ -675,6 +675,17 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   it fits; no per-step budget turns undo off. An undo slower than `config.history.applyBudgetMs` is said
   (`struct.history.slow-step`).
 
+### Step labels
+
+A step says what was done to what: a command naming a target and a theme or a style returns its run's `label` from the
+one words module (`commands/step-words.ts`: `StepWords`, `targetWords`, `inSentence`), and `target: ''` (the target is
+in the label, not repeated beside it): `representation.color-by` "Color all by secondary structure",
+`representation.set` "Show polymer as ball & stick", `representation.color` "Color ligand red",
+`representation.add-layer` "Add a transparency layer to water", a targeted `structure.apply-preset` "Apply polymer
+cartoon to @s" (untargeted: "Preset: <title>"). A target reads as typed, else its address's words (a node by its label,
+"the selection"); a title inside a sentence lowers its capitalized words and keeps acronyms (`pLDDT`). Why: "Color by"
+with "all" beside it read as "Color by all" (reporting › Language: one module per area).
+
 ### Groups
 
 The manager's `groupHooks` are the runner's: `begin` takes one checkpoint and one engine transaction (a history group),
@@ -3185,9 +3196,12 @@ the table's order; a table by chain (`chain-id`) its chains, keyed as the theme 
 naming several, a palette wrapped, keeps those drawn); other tables and gradients as the theme gives them. Why one
 source: a cut made where one view aggregated (the corner) was missed by the next view that read the theme (the help
 listed the periodic table again); a legend says what is drawn, never the periodic table. A table's entries are in the
-theme's words: a key of the theme's color map params (secondary structure's `alphaHelix`, molecule type's `water`) reads
-as its param's label, else as every form names it (ui's `nameToLabel`: "Alpha helix", "DNA"); keys in capitals
-(elements, residues) stay. Why: a legend speaks as the form that edits those colors.
+theme's words (`entryWords`, after the cut to what is drawn, by the table's keys): a key of the theme's color map params
+(secondary structure's `alphaHelix`, molecule type's `water`) reads as its param's label, else as every form names it
+(ui's `nameToLabel`: "Alpha helix", "3-10 helix", "DNA"); a camelCase key or the theme's own name as its entry
+(uniform's) in words ("Uniform"); an entity key (`<id>|<serial>`, entity id's and illustrative's) as its entity ("Entity
+1", "Entity 1 (2)" for a later source); keys in capitals (elements, residues) and other keys stay. Why: a legend speaks
+as the form that edits those colors, and never shows a raw name; a lower case key alone stays (a chain's id may be one).
 
 **A representation's legend** (`representation.set-legend { ref, show? }`, toggled without `show`): its legend shown or
 hidden on the canvas; effect `view` (no undo step), held in `lookMenu.hiddenLegends` for the plugin's life, never saved,
