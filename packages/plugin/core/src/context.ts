@@ -16,6 +16,7 @@ import {
   type PartialCanvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
 import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { ExtensionProviders } from '@molstar/plugin/extension-kinds';
 import { getLightMode, type LightMode, lightModeProps } from '@molstar/graphics/canvas3d/light-mode';
 import { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
@@ -216,6 +217,8 @@ export class PluginContext {
    * entries (`PluginRegistryEntry.canvas3d.effects`), none where no entry lists any
    */
   readonly canvas3dEffects = new EffectList();
+  /** The providers of the extension kinds its entries registered (`PluginRegistryEntry.kinds`), per kind */
+  readonly extensionProviders = new ExtensionProviders();
   /**
    * The optional passes of the canvas's context (`Canvas3DContext.Attribs.passes`, the same registry) where the plugin
    * makes the context: those of the registered entries (`PluginRegistryEntry.canvas3d.passes`), none where no entry

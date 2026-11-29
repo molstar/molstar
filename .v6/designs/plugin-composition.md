@@ -145,6 +145,8 @@ interface PluginRegistryEntry {
   readonly actions?: readonly (StateAction | StateTransformer | PluginSpec.Action)[];
   readonly animations?: readonly PluginStateAnimation[];
   readonly canvas3d?: { readonly effects?: readonly CanvasEffect[]; readonly passes?: PassSet };
+  // providers of the kinds extensions define (`@molstar/plugin/extension-kinds`), by the kind's id
+  readonly kinds?: { readonly [kind: string]: readonly PluginExtensionProvider[] };
 }
 
 namespace PluginRegistryEntry {
@@ -153,6 +155,18 @@ namespace PluginRegistryEntry {
     readonly size?: readonly SizeTheme.Provider<any, any>[];
   }
 }
+
+// @molstar/plugin/extension-kinds: defined once at import, as transformers are
+interface PluginExtensionProvider {
+  readonly id: string;
+}
+interface PluginExtensionKind<P extends PluginExtensionProvider> {
+  readonly id: string;
+  readonly label: string;
+  validate?(provider: P): string | undefined; // why a provider cannot be used
+  derive?(providers: readonly P[]): PluginRegistryEntry; // what the plugin's providers make, in registration order
+}
+function definePluginExtensionKind<P>(kind: PluginExtensionKind<P>): PluginExtensionKind<P>;
 
 // state/manager/drag-and-drop.ts; MVS already uses this shape
 interface PluginDragAndDropEntry {
@@ -210,7 +224,9 @@ otherwise a memoized `{ ...p, name }` copy, which is a separate identity. `DataF
 ### 3.2 Rules
 
 - **Pure data.** An entry contains provider values only: no behaviors, no config, no functions run at registration. A
-  preset entry cannot suggest itself as the default; config stays in the spec.
+  preset entry cannot suggest itself as the default; config stays in the spec. An extension kind's providers are data
+  too; its `validate` and `derive` are pure functions of its module, defined at import as a transformer is, and what
+  `derive` gives is an entry, registered by plugin core as any other.
 - **No resolution.** Entries have no `requires`. Each entry lists what it directly needs (§5). What is registered is
   exactly what the spec lists.
 - **Not serialized.** Entries are not part of the state tree or snapshots and are never toggled.
@@ -279,6 +295,7 @@ duplicate and unknown-removal behavior of each registry is listed in the
 | `animations`                                   | `managers.animation`                                      | `name`                         |
 | `canvas3d.effects`                             | `canvas3dEffects` (the canvas's `EffectList`)             | `id`                           |
 | `canvas3d.passes`                              | `canvas3dPasses` (the context's `PassRegistry`)           | the kind (`PassKind`)          |
+| `kinds[kind]`                             | `extensionProviders` (per kind, `ExtensionProviders`)               | `id`                           |
 
 - Actions register on the data state only; no code registers actions on the behavior state. A `PluginSpec.Action`
   wrapper is compared by the action it carries (`PluginSpec.Action(X)` allocates a new wrapper). `init()` reads only
@@ -299,6 +316,16 @@ duplicate and unknown-removal behavior of each registry is listed in the
   to the context the plugin makes (`PluginContext.canvas3dPasses`, the context's `PassRegistry`, counted per kind); each
   absent one falls back as an unsupported one does. `DefaultPasses` (`@molstar/plugin/registry/passes`) lists them all;
   a context given to `initViewerAsync` draws with its own.
+- `kinds` adds the providers of kinds extensions define (`definePluginExtensionKind`), without plugin core knowing
+  them: counted per plugin (`PluginContext.extensionProviders`: `get(kind)`, `changed`), a provider a kind refuses (`validate`)
+  or a different one of a listed id a conflict, an undefined kind a conflict (its module not imported), all in the
+  same single error, undone with the entry. A kind that derives (`derive`) has its entry made again of its providers
+  on every change of their list and registered in the same transaction as the providers: checked with the rest of the
+  input (a derived effect of an id the input or the plugin lists already is a conflict), in the place of the last
+  derived entry (a registry that can, `EffectList.replace`, takes it in one step), and on any failure the plugin as it
+  was, the last derived entry back. E.g. the shader backgrounds' presets (`ShaderBackgroundPresets`) derive the
+  effect of them. A kind without `derive` is a list its consumer reads, e.g. the background styles, which are config
+  today (`PluginConfig.Background.Styles`, set by the `Backgrounds` behavior) and could move onto a kind.
 - `clear()` (representation and theme registries, `lociLabels.clearProviders()`) drops all providers and counts; later
   decrements of a cleared provider are no-ops. Apps should prefer registering a narrower set over clearing.
 

@@ -26,6 +26,7 @@ import type { BondProvider } from '@molstar/model/model/structure/structure/unit
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
 import type { PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
+import type { PluginExtensionProvider } from '@molstar/plugin/extension-kinds';
 
 export { PluginSpec };
 
@@ -84,6 +85,12 @@ export interface PluginRegistryEntry {
      */
     readonly passes?: PassSet;
   };
+  /**
+   * Providers of the kinds extensions define (`definePluginExtensionKind`, e.g. the shader backgrounds' presets), by
+   * the kind's id: counted per plugin (`PluginContext.extensionProviders`), their conflicts found with the rest of the
+   * registration, what a kind derives of them (an entry) registered in place of what it derived before
+   */
+  readonly kinds?: { readonly [kind: string]: readonly PluginExtensionProvider[] };
 }
 
 export namespace PluginRegistryEntry {
