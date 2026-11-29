@@ -21,7 +21,7 @@ import type {} from '@molstar/struct-plugin/default';
 import type { VideoRendererBackend } from '../backend.js';
 import { alignmentOf, type BackendOption, backendLoader, backendValues, listEncoders } from './encoders.js';
 import { runVideo, videoPlan } from './run.js';
-import { animationOptions, defaultAnimation, type Engine, type TaskHost } from './tasks.js';
+import { animationOptions, defaultAnimation, type Engine, otherAnimations, type TaskHost } from './tasks.js';
 import {
   type AnimationOption,
   type EncodersArgs,
@@ -50,7 +50,7 @@ class Model implements VideoModel {
 
   constructor(
     private readonly ctx: StructExtensionContext,
-    host: TaskHost,
+    private readonly host: TaskHost,
   ) {
     // read again with what decides them: the scene (structures, frames), the story, the views
     const m = ctx.models as unknown as Record<string, { value?: unknown } | undefined>;
@@ -66,6 +66,13 @@ class Model implements VideoModel {
 
   clear() {
     this.#last.set(undefined);
+  }
+
+  paramsOf(id: string): PD.Params | undefined {
+    const name = id.replace(/^animation:/, '');
+    if (name === id) return undefined;
+    const a = otherAnimations(this.host.engine).find((x) => x.name === name);
+    return a?.params(this.host.engine) as PD.Params | undefined;
   }
 
   setLast(r: VideoResult | undefined) {

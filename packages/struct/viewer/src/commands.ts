@@ -35,7 +35,7 @@ declare module '@molstar/struct-plugin' {
     /** The legends over the canvas: shown, hidden, or toggled (no `show`); kept in the settings' layout. */
     'view.legends': { args: { show?: boolean }; result: { show: boolean } };
     /** The Export view (viewer › Export), mod+E: the toolbar's export button, the canvas menu's Screenshot. */
-    'view.export': { args: { section?: string }; result: void };
+    'view.export': { args: { section?: string; output?: string }; result: void };
     /** Help (viewer › Help): its panel opened; `?` (plugin › Keys, the defaults). */
     'help.show': { args: NoArgs; result: void };
     /** The command menu (viewer › Command menu): at a group, on one command, or as it was; open, it closes. */
@@ -149,7 +149,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
         return {};
       },
     }),
-    cmd<{ section?: string }>({
+    cmd<{ section?: string; output?: string }>({
       id: 'view.export',
       title: 'Export',
       category: Category,
@@ -158,8 +158,10 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       icon: 'download',
       alias: ['export', 'screenshot', 'save image', 'download'],
       shortcut: { key: 'e', mod: true },
+      // `output`: an `export-output` part picked in the Image section (an animation: "Export a video…")
       async run(args) {
-        host.open('core.tab.export', args.section);
+        if (args.output) host.open('core.tab.export', args.section ?? 'image', { output: args.output });
+        else host.open('core.tab.export', args.section);
         return {};
       },
     }),

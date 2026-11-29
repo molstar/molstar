@@ -9,6 +9,7 @@
 // encoder here: the stubs and the viewer part import this module only.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructFile } from '@molstar/struct-plugin';
 import type { ImageRequest } from '@molstar/struct-plugin/features/export/plan';
 
@@ -203,6 +204,8 @@ export interface VideoModel {
   /** The last file rendered, until cleared, the next Render or the viewer goes (EC-400). */
   readonly last: ReadonlyState<VideoResult | undefined>;
   clear(): void;
+  /** An engine animation's own params (Other: `animation:<name>`), its form; none for a task. */
+  paramsOf(id: string): PD.Params | undefined;
   /** `video.export`'s args with the defaults (`config.video.defaults`) under them. */
   withDefaults(args: VideoExportArgs): VideoExportArgs;
 }

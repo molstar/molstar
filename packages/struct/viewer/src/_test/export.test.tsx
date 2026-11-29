@@ -541,7 +541,7 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
     expect(places.sections.map((s) => [s.place, s.id])).toEqual([['export-output', 'stub.animation']]);
   });
 
-  it('none: "Image", no switch; a stub output: "Image & animation" with Image | Animation, each its own view', async () => {
+  it('none: "Image", no switch; a stub output: "Image & animation" with Image | Animation, the frame shared, each its own options', async () => {
     await openTab();
     const image = () => el.querySelector<HTMLElement>('[data-section="image"]')!;
     const switchOf = () => image().querySelector('[aria-label="Output"]');
@@ -570,14 +570,25 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
       const options = () => [...switchOf()!.querySelectorAll<HTMLElement>('[role="radio"], button')];
       expect(options().map((o) => o.textContent?.trim())).toEqual(['Image', 'Animation']);
       expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+      const text = () => image().textContent ?? '';
+      for (const row of ['Resolution', 'Axes', 'Legend', 'Format', 'Name']) expect(text()).toContain(row);
+      // the shared frame (viewer › Export, Outputs): the preview, its crop, Resolution, Axes, Scale, Legend kept; the
+      // image's own rows (Format, Name) and its footer replaced by the output's view
       options()[1].click();
       flush();
       expect(image().querySelector('[data-stub-output]')).not.toBeNull();
-      expect(image().querySelector('[data-export-preview]')).toBeNull();
+      expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+      for (const row of ['Resolution', 'Axes', 'Scale', 'Legend']) expect(text()).toContain(row);
+      for (const row of ['Format', 'Name', 'Download']) expect(text()).not.toContain(row);
       options()[0].click();
       flush();
       expect(image().querySelector('[data-stub-output]')).toBeNull();
       expect(image().querySelector('[data-export-preview]')).not.toBeNull();
+      expect(text()).toContain('Format');
+      // `view.export { output }`: the output picked (the command menu's "Export a video…")
+      expect((await plugin.commands.run('view.export' as never, { output: 'stub.animation' } as never)).ok).toBe(true);
+      flush();
+      expect(image().querySelector('[data-stub-output]')).not.toBeNull();
       // picked, then the part goes: back to the image, the plugin's request too
       options()[1].click();
       flush();

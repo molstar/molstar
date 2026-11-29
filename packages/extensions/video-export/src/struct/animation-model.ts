@@ -1,0 +1,470 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Export › Animation's model (the package's `_spec`, Viewer part), DOM-free: under the shared frame (the export model's
+// request: size, crop, overlays), the animation select (the four, then Other), the animation's own params in one form,
+// frame rate, format, quality, Encoding folded, name; the footer's states (checking, greyed with its reason, the output
+// line, Render, Saved with Save again and ✕, Cancelled) from `video.export`'s dry run and run. Saving is a port.
+
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import type { StructFile, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type {} from '@molstar/struct-plugin/default';
+import {
+  type AnimationOption,
+  type EncodersResult,
+  type VideoExportArgs,
+  VideoCodecs,
+  VideoCommandIds,
+  VideoDefaults,
+  VideoExportId,
+  VideoFormats,
+  type VideoModel,
+  type VideoPlan,
+  VideoQualities,
+  type VideoResult,
+} from './types.js';
+
+/** What the view lends: saving a file (the page's download). */
+export interface AnimationPorts {
+  save(file: StructFile): Promise<void> | void;
+}
+
+/** v5's presets (Encoding › Preset): a frame rate and a quality. */
+export const VideoPresets = {
+  balanced: { label: 'Balanced (default)', fps: 30, quality: 'high' },
+  preview: { label: 'Fast preview', fps: 15, quality: 'medium' },
+  'high-quality': { label: 'High quality', fps: 30, quality: 'very-high' },
+  smooth: { label: 'Smooth motion', fps: 60, quality: 'high' },
+} as const;
+
+const Rates = [24, 25, 30, 50, 60] as const;
+const hide = (f: (v: Record<string, any>) => boolean) => ({ hideIf: (v: any) => f(v) });
+const isTask = (t: string) => (v: Record<string, any>) => v.animation !== t;
+
+/** The form's params: the animation, its own rows (by `hideIf`), frame rate, format, quality, Encoding, name. */
+export function animationParams(options: readonly AnimationOption[]) {
+  const animations = options.map((o) => [o.id, o.reason ? `${o.label} (${o.reason})` : o.label] as [string, string]);
+  const axes: [string, string][] = [
+    ['up', 'Up'],
+    ['right', 'Right'],
+    ['forward', 'Forward'],
+  ];
+  return {
+    animation: PD.Select<string>('spin', animations, { label: 'Animation' }),
+    turns: PD.Numeric(
+      VideoDefaults.spin.turns,
+      { min: 1, max: 10, step: 1 },
+      { label: 'Turns', ...hide(isTask('spin')) },
+    ),
+    angle: PD.Numeric(
+      VideoDefaults.rock.angle,
+      { min: 0, max: 180, step: 1 },
+      { label: 'Angle (±°)', ...hide(isTask('rock')) },
+    ),
+    swings: PD.Numeric(
+      VideoDefaults.rock.swings,
+      { min: 1, max: 10, step: 1 },
+      { label: 'Swings', ...hide(isTask('rock')) },
+    ),
+    axis: PD.Select<string>('up', axes, {
+      label: 'Axis',
+      ...hide((v) => v.animation !== 'spin' && v.animation !== 'rock'),
+    }),
+    direction: PD.Select<string>(
+      'ccw',
+      [
+        ['ccw', 'Counter-clockwise'],
+        ['cw', 'Clockwise'],
+      ],
+      { label: 'Direction', ...hide(isTask('spin')) },
+    ),
+    steps: PD.Select<string>(
+      'all',
+      [
+        ['all', 'The whole story'],
+        ['current', "This step's animation"],
+      ],
+      { label: 'Steps', ...hide(isTask('story')) },
+    ),
+    pacing: PD.Select<string>(
+      'frame',
+      [
+        ['frame', 'A frame per video frame'],
+        ['length', 'Fill a length'],
+      ],
+      { label: 'Pacing', ...hide(isTask('trajectory')) },
+    ),
+    mode: PD.Select<string>(
+      'once',
+      [
+        ['once', 'Once'],
+        ['loop', 'Loop'],
+        ['palindrome', 'Palindrome'],
+      ],
+      { label: 'Mode', ...hide(isTask('trajectory')) },
+    ),
+    trajectoryDirection: PD.Select<string>(
+      'forward',
+      [
+        ['forward', 'Forward'],
+        ['backward', 'Backward'],
+      ],
+      { label: 'Direction', ...hide(isTask('trajectory')) },
+    ),
+    // Spin and Rock always; Trajectory filling a length; Story and Other only when they have none (EC-393)
+    length: PD.Numeric(
+      VideoDefaults.spin.seconds,
+      { min: 0.1, max: 600, step: 0.1 },
+      {
+        label: 'Length (s)',
+        ...hide(
+          (v) =>
+            !(
+              v.animation === 'spin' ||
+              v.animation === 'rock' ||
+              (v.animation === 'trajectory' && v.pacing === 'length') ||
+              (v.animation === 'trajectory' && v.mode === 'loop') ||
+              v.needsLength
+            ),
+        ),
+      },
+    ),
+    needsLength: PD.Boolean(false, { isHidden: true }),
+    rate: PD.Select<string>(
+      '30',
+      [...Rates.map((r) => [String(r), `${r} fps`] as [string, string]), ['custom', 'Custom']],
+      { label: 'Frame rate' },
+    ),
+    fps: PD.Numeric(
+      30,
+      { min: 1, max: 120, step: 1 },
+      { label: 'Frames a second', ...hide((v) => v.rate !== 'custom') },
+    ),
+    format: PD.Select<string>('mp4', VideoFormats as [string, string][], { label: 'Format' }),
+    quality: PD.Select<string>('high', VideoQualities as [string, string][], {
+      label: 'Quality',
+      ...hide((v) => v.quantized),
+    }),
+    quantization: PD.Numeric(
+      18,
+      { min: 10, max: 51, step: 1 },
+      {
+        label: 'Quantization',
+        description: 'Lower values keep more detail (the H.264 WASM encoder)',
+        ...hide((v) => !v.quantized),
+      },
+    ),
+    quantized: PD.Boolean(false, { isHidden: true }),
+    encoding: PD.Group(
+      {
+        preset: PD.Select<string>(
+          'balanced',
+          Object.entries(VideoPresets).map(([k, p]) => [k, p.label] as [string, string]),
+          { label: 'Preset' },
+        ),
+        codec: PD.Select<string>('auto', [['auto', "The format's"], ...(VideoCodecs as [string, string][])], {
+          label: 'Codec',
+        }),
+        bitrate: PD.Numeric(VideoDefaults.bitrate, { min: 0.1, max: 200, step: 0.1 }, { label: 'Bitrate (Mbps)' }),
+        bitrateMode: PD.Select<string>(
+          'variable',
+          [
+            ['variable', 'Variable'],
+            ['constant', 'Constant'],
+          ],
+          { label: 'Bitrate mode' },
+        ),
+        keyFrameInterval: PD.Numeric(
+          VideoDefaults.keyFrameInterval,
+          { min: 0.1, max: 60, step: 0.1 },
+          {
+            label: 'Keyframe interval (s)',
+          },
+        ),
+        hardwareAcceleration: PD.Select<string>(
+          'no-preference',
+          [
+            ['no-preference', 'Automatic'],
+            ['prefer-hardware', 'Prefer hardware'],
+            ['prefer-software', 'Prefer software'],
+          ],
+          { label: 'Hardware acceleration' },
+        ),
+        profile: PD.Text('', { label: 'Codec profile', placeholder: 'Automatic' }),
+        alpha: PD.Select<string>(
+          'discard',
+          [
+            ['discard', 'Opaque'],
+            ['keep', 'Transparent'],
+          ],
+          { label: 'Transparency', description: 'VP9 in WebM or MKV only' },
+        ),
+      },
+      { label: 'Encoding', isExpanded: false },
+    ),
+    name: PD.Text('', { label: 'Name' }),
+  };
+}
+
+export type AnimationParams = ReturnType<typeof animationParams>;
+export type AnimationValues = PD.Values<AnimationParams>;
+
+/** The footer's state: what it says and whether Render runs. */
+export type FooterState =
+  | { readonly kind: 'checking' }
+  | { readonly kind: 'refused'; readonly reason: string }
+  | { readonly kind: 'ready'; readonly plan: VideoPlan }
+  | { readonly kind: 'rendering' }
+  | { readonly kind: 'saved'; readonly result: VideoResult }
+  | { readonly kind: 'cancelled' }
+  | { readonly kind: 'failed'; readonly reason: string };
+
+/** A run by id, untyped (an extension's commands are not in the plugin's typed table). */
+type RunById = (id: string, args: object, options?: object) => Promise<StructResult>;
+
+const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
+const codecLabel = (c: string) => VideoCodecs.find(([k]) => k === c)?.[1] ?? c;
+
+/** The footer's output line for a plan (EC-394, EC-396, EC-401). */
+export function outputLine(plan: VideoPlan): string {
+  const parts = [`${plan.width} × ${plan.height}`, `${plan.frames} frames`, `${plan.seconds.toFixed(1)} s`];
+  if (plan.rounded && plan.rounded.width !== plan.width)
+    parts.push(`${plan.rounded.width} → ${plan.width} px for ${codecLabel(plan.codec)}`);
+  else if (plan.rounded) parts.push(`${plan.rounded.height} → ${plan.height} px for ${codecLabel(plan.codec)}`);
+  if (plan.silent) parts.push('Narration is not recorded');
+  return parts.join(' · ');
+}
+
+/** Export › Animation's state; `dispose` when its view goes. */
+export class AnimationModel {
+  readonly form: ParamsFormModel<AnimationParams>;
+  /** Other's form: the engine animation's own params, while one is picked. */
+  readonly otherForm = new State<ParamsFormModel | undefined>(undefined);
+  readonly footer = new State<FooterState>({ kind: 'checking' });
+  /** The encoders here (`video.encoders`), once checked. */
+  readonly encoders = new State<EncodersResult | undefined>(undefined);
+  /** What the footer's action does now: Render greyed with its reason, the info line. */
+  readonly reason: ReadonlyState<string | undefined>;
+  readonly info: ReadonlyState<string>;
+  readonly #video: VideoModel;
+  readonly #subs: { unsubscribe(): void }[] = [];
+  #checks = 0;
+  #disposed = false;
+
+  constructor(
+    private readonly plugin: StructPlugin,
+    private readonly ports: AnimationPorts,
+  ) {
+    const video = (plugin.models.ext[VideoExportId] as { video?: VideoModel } | undefined)?.video;
+    if (!video) throw new Error('Video export is not loaded');
+    this.#video = video;
+    const params = animationParams(video.animations.value);
+    const d = video.withDefaults({});
+    this.form = new ParamsFormModel(
+      params,
+      { ...PD.getDefaultValues(params), ...this.#fromArgs(d) },
+      {
+        onChange: (_v, changed) => this.#changed(changed),
+      },
+    );
+    this.reason = derive(this.footer, (f) =>
+      f.kind === 'checking'
+        ? 'Checking the encoder…'
+        : f.kind === 'refused' || f.kind === 'failed'
+          ? f.reason
+          : f.kind === 'rendering'
+            ? 'Rendering…'
+            : undefined,
+    );
+    this.info = derive(this.footer, (f) =>
+      f.kind === 'ready'
+        ? outputLine(f.plan)
+        : f.kind === 'saved'
+          ? `Saved ${f.result.file.name} · ${mb(f.result.bytes)}`
+          : f.kind === 'cancelled'
+            ? 'Cancelled · nothing saved'
+            : f.kind === 'refused' || f.kind === 'failed'
+              ? f.reason
+              : f.kind === 'checking'
+                ? 'Checking the encoder…'
+                : '',
+    );
+    // the animation's options follow what is loaded; the shared frame and the args ask the dry run again
+    this.#subs.push(
+      video.animations.subscribe((o) => {
+        const p = animationParams(o).animation;
+        // the select's options in place (a story added while the tab is open), the form drawn again
+        (this.form.params as { animation: PD.Select<string> }).animation.options = p.options;
+        this.form.load({ ...this.form.values.value });
+      }),
+      plugin.models.export.request.subscribe(() => void this.check()),
+    );
+    this.#pickAnimation(this.form.values.value.animation);
+    void this.checkEncoders().then(() => this.check());
+  }
+
+  /** `video.export`'s args from a values object (`config.video.defaults`) for the form. */
+  #fromArgs(a: VideoExportArgs): Partial<AnimationValues> {
+    const p = (a.params ?? {}) as Record<string, any>;
+    const fps = a.fps ?? VideoDefaults.fps;
+    return {
+      animation: a.animation ?? this.#video.defaultAnimation.value,
+      ...(p.turns !== undefined ? { turns: p.turns } : {}),
+      ...(p.angle !== undefined ? { angle: p.angle } : {}),
+      ...(p.swings !== undefined ? { swings: p.swings } : {}),
+      ...(typeof p.axis === 'string' ? { axis: p.axis } : {}),
+      ...(a.length !== undefined ? { length: a.length } : {}),
+      rate: (Rates as readonly number[]).includes(fps) ? String(fps) : 'custom',
+      fps,
+      ...(a.format ? { format: a.format } : {}),
+      ...(a.quality ? { quality: a.quality } : {}),
+      ...(a.name ? { name: a.name } : {}),
+    };
+  }
+
+  /** The form's values as `video.export`'s args (the shared frame is the export model's: not here). */
+  args(): VideoExportArgs {
+    const v = this.form.values.value;
+    const e = v.encoding;
+    const id = v.animation;
+    const params: object =
+      id === 'spin'
+        ? { turns: v.turns, axis: v.axis, direction: v.direction }
+        : id === 'rock'
+          ? { angle: v.angle, swings: v.swings, axis: v.axis }
+          : id === 'story'
+            ? { steps: v.steps }
+            : id === 'trajectory'
+              ? { pacing: v.pacing, mode: v.mode, direction: v.trajectoryDirection }
+              : (this.otherForm.value?.values.value ?? {});
+    const fps = v.rate === 'custom' ? v.fps : Number(v.rate);
+    const needs =
+      id === 'spin' ||
+      id === 'rock' ||
+      v.needsLength ||
+      (id === 'trajectory' && (v.pacing === 'length' || v.mode === 'loop'));
+    return {
+      animation: id as VideoExportArgs['animation'],
+      params,
+      ...(needs ? { length: v.length } : {}),
+      fps,
+      format: v.format as VideoExportArgs['format'],
+      quality: v.quality as VideoExportArgs['quality'],
+      encoding: {
+        ...(e.codec !== 'auto' ? { codec: e.codec as never } : {}),
+        bitrate: e.bitrate,
+        bitrateMode: e.bitrateMode as 'variable' | 'constant',
+        keyFrameInterval: e.keyFrameInterval,
+        hardwareAcceleration: e.hardwareAcceleration as never,
+        profile: e.profile,
+        alpha: e.alpha as 'discard' | 'keep',
+        ...(v.quantized ? { quantization: v.quantization } : {}),
+      },
+      ...(v.name.trim() ? { name: v.name.trim() } : {}),
+    };
+  }
+
+  #run(id: string, args: object, options?: object): Promise<StructResult> {
+    return (this.plugin.commands as unknown as { run: RunById }).run(id, args, options);
+  }
+
+  #rendering() {
+    return this.footer.value.kind === 'rendering';
+  }
+
+  #changed(changed: string) {
+    const v = this.form.values.value;
+    if (changed === 'animation') this.#pickAnimation(v.animation);
+    if (changed === 'encoding' && v.encoding.preset !== this.#preset) {
+      // a preset sets the frame rate and the quality (v5's presets)
+      this.#preset = v.encoding.preset;
+      const p = VideoPresets[v.encoding.preset as keyof typeof VideoPresets];
+      if (p) this.form.load({ ...this.form.values.value, rate: String(p.fps), fps: p.fps, quality: p.quality });
+    }
+    void this.check();
+  }
+
+  #preset = 'balanced';
+
+  /** An animation picked: Other's own form; whether it asks for a length (none of its own, EC-393). */
+  #pickAnimation(id: string) {
+    const params = this.#video.paramsOf(id);
+    this.otherForm.set(
+      params
+        ? new ParamsFormModel(params, PD.getDefaultValues(params), { onChange: () => void this.check() })
+        : undefined,
+    );
+    const option = this.#video.animations.value.find((o) => o.id === id);
+    const needs = !option?.task && option?.seconds === undefined;
+    const story = id === 'story' && option?.seconds === undefined;
+    if (this.form.values.value.needsLength !== (needs || story))
+      this.form.load({ ...this.form.values.value, needsLength: needs || story });
+  }
+
+  /** `video.encoders` at the shared frame's size: which formats encode here, the WASM encoder's Quantization. */
+  async checkEncoders(): Promise<EncodersResult | undefined> {
+    const plan = this.plugin.models.export.resolve(this.plugin.models.export.request.value);
+    const size = 'refused' in plan ? { width: 1920, height: 1080 } : plan;
+    const fps = this.args().fps ?? 30;
+    const r = await this.#run(VideoCommandIds.encoders, { width: size.width, height: size.height, fps });
+    if (!r.ok || this.#disposed) return undefined;
+    const value = r.value as EncodersResult;
+    this.encoders.set(value);
+    if (!!value.quantization !== this.form.values.value.quantized)
+      this.form.load({ ...this.form.values.value, quantized: !!value.quantization });
+    return value;
+  }
+
+  /** Asks the dry run whether Render can run now (latest wins): the footer's line or its reason. */
+  async check(): Promise<void> {
+    if (this.#disposed || this.#rendering()) return;
+    const n = ++this.#checks;
+    const keep = this.footer.value.kind === 'saved' ? this.footer.value : undefined;
+    if (!keep) this.footer.set({ kind: 'checking' });
+    const r = await this.#run(VideoCommandIds.export, this.args(), { dryRun: true });
+    if (n !== this.#checks || this.#disposed || this.#rendering()) return;
+    if (keep && this.footer.value === keep) return;
+    this.footer.set(r.ok ? { kind: 'ready', plan: r.value as VideoPlan } : { kind: 'refused', reason: r.message });
+  }
+
+  /** Render: `video.export` (the task holds the app: the busy overlay with its frames and Cancel), then saves. */
+  async render(): Promise<string> {
+    this.footer.set({ kind: 'rendering' });
+    const r = await this.#run(VideoCommandIds.export, this.args(), { origin: 'person' });
+    if (this.#disposed) return '';
+    if (!r.ok) {
+      const cancelled = r.code === 'aborted';
+      this.footer.set(cancelled ? { kind: 'cancelled' } : { kind: 'failed', reason: r.message });
+      return cancelled ? 'Cancelled · nothing saved' : r.message;
+    }
+    const result = r.value as VideoResult;
+    this.footer.set({ kind: 'saved', result });
+    await this.ports.save(result.file);
+    return `Saved ${result.file.name} · ${mb(result.bytes)}`;
+  }
+
+  /** Save again: the kept file (EC-400). */
+  async saveAgain(): Promise<string> {
+    const f = this.footer.value;
+    if (f.kind !== 'saved') return '';
+    await this.ports.save(f.result.file);
+    return `Saved ${f.result.file.name}`;
+  }
+
+  /** ✕: the kept file dropped, back to the output line. */
+  clear() {
+    this.#video.clear();
+    this.footer.set({ kind: 'checking' });
+    void this.check();
+  }
+
+  dispose() {
+    this.#disposed = true;
+    for (const s of this.#subs.splice(0)) s.unsubscribe();
+  }
+}

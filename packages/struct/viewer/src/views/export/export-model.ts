@@ -22,6 +22,8 @@ import { contentBox, withMargin } from '@molstar/struct-plugin/features/export/r
 import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
 import {
   clampCrop,
+  FrameKeys,
+  pickParams,
   type CropBox,
   type CropHandle,
   convertPrint,
@@ -172,6 +174,12 @@ export class ExportImageModel {
   #timer: ReturnType<typeof setTimeout> | undefined;
   /** The options as one form: its edits write the states above (a unit's change converts the print size). */
   readonly form: ParamsFormModel<typeof ImageParams>;
+  /**
+   * The shared frame's rows of `form` (Resolution, Axes, Scale, Legend: viewer › Export, Outputs), drawn for every
+   * output; and the image's own rows (Format, Transparent, Name, …). Each a view of `form`: an edit is `form`'s.
+   */
+  readonly frameForm: ParamsFormModel;
+  readonly imageForm: ParamsFormModel;
 
   constructor(
     private readonly plugin: StructPlugin,
@@ -193,6 +201,17 @@ export class ExportImageModel {
     this.form = new ParamsFormModel(params, PD.getDefaultValues(params), {
       onChange: (v, changed) => this.#fromForm(v, changed),
     });
+    const part = (except: boolean) => {
+      const sub = pickParams(params, FrameKeys, except);
+      const pick = (v: Record<string, unknown>) => Object.fromEntries(Object.keys(sub).map((k) => [k, v[k]]));
+      const form: ParamsFormModel = new ParamsFormModel(sub, pick(this.form.values.value), {
+        onChange: (v, changed) => this.form.set(changed as keyof typeof params & string, v[changed] as never),
+      });
+      this.#subs.push(this.form.values.subscribe((v) => form.load(pick(v))));
+      return form;
+    };
+    this.frameForm = part(false);
+    this.imageForm = part(true);
     this.request = derive(
       {
         resolution: this.resolution,
