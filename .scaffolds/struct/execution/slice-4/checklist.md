@@ -5,8 +5,10 @@
 - [x] GATE 0: the plan agreed, the queue frozen, its questions answered (the author, 2026-11-29: "Yes, as recommended")
 
 <!-- Stage 1: performance and size -->
-- [ ] **HOVER-PERF** (`briefs/hover-perf.md`, strong) the hover's +4.25 kB a step back to its baseline; `canvas-marks.test.ts`'s hovered bond
-- [ ] **TRIM** (`briefs/trim.md`, Sonnet) the reporting catalog lazy, `behaviors/registry.ts` split, the stubs' start cost, the files past 800 lines
+- [x] **HOVER-PERF** (`briefs/hover-perf.md`, strong, `d0c24ad54`) the hover's +4.25 kB a step back to its baseline; `canvas-marks.test.ts`'s hovered bond
+- [x] **TRIM** (`briefs/trim.md`, Sonnet, `aaad11a08`) the reporting catalog lazy, `behaviors/registry.ts` split, the stubs' start cost, the files past 800 lines
+
+- [ ] **HOVER-PERF-2** (strong, the author: "Yes, in slice 4") the engine labels highlights only for a consumer: a hover with a focus at the baseline
 
 <!-- Stage 2: shared patterns and Scene -->
 - [ ] **UI-FIX** (`briefs/ui-fix.md`, strong) a Select's disabled options with a reason, the overlays' dismissal rule, the busy card on the canvas, Help's clicks table, Snapshots' list gap, Superpose's empty band
