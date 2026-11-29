@@ -316,6 +316,8 @@ describe('the band', () => {
     await microtasks(8);
     expect(seq.behaviors.has('navigator')).toBe(false);
     el.remove();
+    // the plugin's viewer outlives the test: a held `extend` left on it would hold the next band's brush for ever
+    extend.mockRestore();
   });
 
   it('a band mounted and unmounted on a page with no 2D canvas leaves no observer: a later theme switch reads nothing', async () => {
