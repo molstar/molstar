@@ -142,23 +142,34 @@ export function themeLabels(params: PD.Params): ReadonlyMap<string, string> {
 
 /** A key that is a name in camelCase (`alphaHelix`): a lower case word, then capitalized ones. */
 const NameKey = /^[a-z]+(?:[A-Z][a-z0-9]*)+$/;
-/** An entity's key in the entity themes' tables (`<label_entity_id>|<source serial>`). */
-const EntityKey = /^([^|,\s]+)\|(\d+)$/;
+/** An entity's key in the entity themes' tables (`<label_entity_id>|<source serial>`; -1: a model of no known source). */
+const EntityKey = /^([^|]+)\|(-?\d+)$/;
+/** The themes keyed by entity: a chain's table keys `<asym>|<model>` alike, so the form alone does not say. */
+const EntityThemes = new Set(['entity-id', 'illustrative']);
 
-/**
- * A categorical entry in words (plugin › Themes › Legends): the theme's label for its key (`themeLabels`), else a name
- * key in words (`nameToLabel`: a camelCase key, or the theme's own name as its one entry, uniform's), else an entity key
- * as its entity ("Entity 1", the source's serial after it when not the first: "Entity 1 (2)"); anything else as the
- * theme wrote it (elements, residues, chains, an extension's own words). Why not every lower case word: a chain's id
- * may be one (`a`).
- */
-export function entryWords(key: string, labels?: ReadonlyMap<string, string>, theme?: string): string {
+/** One key in words (`entryWords`). */
+function keyWords(key: string, labels: ReadonlyMap<string, string> | undefined, theme: string | undefined): string {
   const label = labels?.get(key);
   if (label) return label;
   if (NameKey.test(key) || key === theme) return nameToLabel(key);
-  const entity = EntityKey.exec(key);
-  if (entity) return `Entity ${entity[1]}${entity[2] === '0' ? '' : ` (${Number(entity[2]) + 1})`}`;
+  const entity = theme !== undefined && EntityThemes.has(theme) ? EntityKey.exec(key) : null;
+  if (entity) return `Entity ${entity[1]}${Number(entity[2]) > 0 ? ` (${Number(entity[2]) + 1})` : ''}`;
   return key;
+}
+
+/**
+ * A categorical entry in words (plugin › Themes › Legends), each key of an entry naming several (a palette wrapped:
+ * `1|0, 5|0`) on its own: the theme's label for its key (`themeLabels`), else a name key in words (`nameToLabel`: a
+ * camelCase key, or the theme's own name as its one entry, uniform's), else, in the entity themes only, an entity key
+ * as its entity ("Entity 1", the source's serial after it when not the first: "Entity 1 (2)"); anything else as the
+ * theme wrote it (elements, residues, chains, an extension's own words). Why not every lower case word: a chain's id
+ * may be one (`a`); why the entity themes only: a chain's key of a multi-model structure has the entity's form.
+ */
+export function entryWords(entry: string, labels?: ReadonlyMap<string, string>, theme?: string): string {
+  return entry
+    .split(', ')
+    .map((k) => keyWords(k, labels, theme))
+    .join(', ');
 }
 
 /**

@@ -4,8 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { StructureFromTrajectory } from '@molstar/plugin/state/transforms/structure/hierarchy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import {
+  exampleCif,
+  load1cbs,
+  type SceneTestPlugin,
+  sceneFeatures,
+  sceneTestPlugin,
+} from '../../../models/_test/scene-fixture.js';
+import { entryWords } from '../drawn.js';
 import { Look } from '../index.js';
 import { LookMenu } from '../menu.js';
 
@@ -57,5 +65,36 @@ describe('the legends’ words (plugin › Themes › Legends)', () => {
       }
     }
     expect(raw).toEqual([]);
+  });
+});
+
+describe('an entry’s keys in words, each on its own', () => {
+  it('entity keys in the entity themes only: a chain’s key of a multi-model structure stays a chain', () => {
+    expect(entryWords('A|1', undefined, 'chain-id')).toBe('A|1');
+    expect(entryWords('2|1', undefined, 'polymer-id')).toBe('2|1');
+    expect(entryWords('1|0', undefined, 'entity-id')).toBe('Entity 1');
+    expect(entryWords('1|1', undefined, 'illustrative')).toBe('Entity 1 (2)');
+  });
+
+  it('a wrapped palette’s entry word by word; a model of no known source (-1) as the first source', () => {
+    expect(entryWords('1|0, 5|0', undefined, 'entity-id')).toBe('Entity 1, Entity 5');
+    expect(entryWords('2|-1', undefined, 'entity-id')).toBe('Entity 2');
+    expect(entryWords('alphaHelix, coil', new Map([['coil', 'Coil']]), 'secondary-structure')).toBe(
+      'Alpha helix, Coil',
+    );
+  });
+
+  it('a multi-model structure colored by chain: its chains with their models, never entities', async () => {
+    const nmr = await load1cbs(p.engine, '1grm', exampleCif('1grm_updated.cif'));
+    const trajectory = p.engine.state.data.cells.get(nmr.model)!.transform.parent;
+    const all = await p.engine.build().to(trajectory).apply(StructureFromTrajectory).commit();
+    const info = p.models.themes.catalog.value.find((t) => t.name === 'chain-id')!;
+    const legend = info.legend({ structures: [all.ref] });
+    const labels = legend?.kind === 'categorical' ? legend.items.map((i) => i.label) : [];
+    expect(labels.length).toBeGreaterThan(1);
+    for (const l of labels) {
+      expect(l).not.toMatch(/Entity/);
+      expect(l).toMatch(/^[^|,]+\|\d+(, [^|,]+\|\d+)*$/);
+    }
   });
 });
