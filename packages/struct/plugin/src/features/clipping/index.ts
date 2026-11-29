@@ -22,7 +22,21 @@ import { codedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { addCommand } from './add.js';
-import { clipContext, somethingLoaded } from './context.js';
+import {
+  cell,
+  changed,
+  clippable,
+  cutOf,
+  cuts,
+  followDrawing,
+  placement,
+  selected,
+  somethingLoaded,
+  state,
+  typeOf,
+  under,
+  write,
+} from './context.js';
 import { ClipHandles, ClipTool } from './handles.js';
 import { keepWholeCommands } from './keep-whole.js';
 import {
@@ -108,10 +122,8 @@ export function clippingCommands(
   model: ClippingModel = new ClippingModel(),
 ): StructCommand[] {
   const { engine, targets } = ctx;
-  const c = clipContext(ctx);
-  const { state, placement, cuts, cutOf, cell, clippable, typeOf, followDrawing, under, selected, write, changed } = c;
-  const { keep, keptCount, keepWhole, release } = keepWholeCommands(ctx, c);
-  const add = addCommand(ctx, c, keep);
+  const { keep, keptCount, keepWhole, release } = keepWholeCommands(ctx);
+  const add = addCommand(ctx, keep);
 
   const apply: StructCommand<{ ref: Ref; representations: readonly Ref[]; on: boolean }> = {
     id: 'clipping.apply',
@@ -121,9 +133,9 @@ export function clippingCommands(
     effect: 'commit',
     params: () => ({ ref: PD.Text(''), representations: PD.Value<readonly Ref[]>([]), on: PD.Boolean(true) }),
     async run(args) {
-      const cut = cutOf(args.ref);
+      const cut = cutOf(ctx, args.ref);
       // only those it changes
-      const cells = clippable([...new Set(args.representations)]).filter(
+      const cells = clippable(ctx, [...new Set(args.representations)]).filter(
         (c) => cut.targets.includes(c.transform.ref) !== args.on,
       );
       if (!cells.length) return Unchanged(`The cut is ${args.on ? 'already on them' : 'not on them'}`);
@@ -138,8 +150,11 @@ export function clippingCommands(
           `'${full.transform.ref}' has ${Clip.MaxObjectCount} cuts already: remove one first`,
         );
       }
-      await write(cells.map((repr) => (args.on ? { repr, next: cut.object } : { repr, previous: cut.object })));
-      await followDrawing(cut);
+      await write(
+        ctx,
+        cells.map((repr) => (args.on ? { repr, next: cut.object } : { repr, previous: cut.object })),
+      );
+      await followDrawing(ctx, cut);
       const n = cells.length;
       const what = n === 1 ? 'a representation' : `${n} representations`;
       return Changed(args.on ? `The cut now cuts ${what}` : `The cut leaves ${what} whole`);
@@ -155,14 +170,15 @@ export function clippingCommands(
     coalesce: 'clipping.update',
     params: () => ({ ref: PD.Text(''), params: PD.Value<CutParams>({}) }),
     async run(args) {
-      const cut = cutOf(args.ref);
+      const cut = cutOf(ctx, args.ref);
       const next = changed(
+        ctx,
         cut.object,
         args.params,
-        () => 2 * Math.max(drawnSphere(cut.targets.map(cell))?.radius ?? 0, placement().minRadius),
+        () => 2 * Math.max(drawnSphere(cut.targets.map((r) => cell(ctx, r)))?.radius ?? 0, placement(ctx).minRadius),
       );
       const want = args.params.representations
-        ? clippable(args.params.representations).map((c) => c.transform.ref)
+        ? clippable(ctx, args.params.representations).map((c) => c.transform.ref)
         : cut.targets;
       const same =
         RepresentationClip.objectsEqual(next, cut.object) &&
@@ -170,12 +186,12 @@ export function clippingCommands(
         want.every((r) => cut.targets.includes(r));
       if (same) return Unchanged(`The cut '${args.ref}' is already so`);
       const edits = [
-        ...cut.targets.filter((r) => want.includes(r)).map((r) => ({ repr: cell(r), previous: cut.object, next })),
-        ...cut.targets.filter((r) => !want.includes(r)).map((r) => ({ repr: cell(r), previous: cut.object })),
-        ...want.filter((r) => !cut.targets.includes(r)).map((r) => ({ repr: cell(r), next })),
+        ...cut.targets.filter((r) => want.includes(r)).map((r) => ({ repr: cell(ctx, r), previous: cut.object, next })),
+        ...cut.targets.filter((r) => !want.includes(r)).map((r) => ({ repr: cell(ctx, r), previous: cut.object })),
+        ...want.filter((r) => !cut.targets.includes(r)).map((r) => ({ repr: cell(ctx, r), next })),
       ];
-      await write(edits);
-      await followDrawing(cut);
+      await write(ctx, edits);
+      await followDrawing(ctx, cut);
       return Changed(`Changed the ${ShapeLabels[next.type as CutShape]?.toLowerCase() ?? 'cut'} cut`);
     },
   };
@@ -183,7 +199,10 @@ export function clippingCommands(
   const removeCut = async (cut: Cut) => {
     // its drawing hangs from one of its representations: gone with the cut
     if (cut.drawing) await engine.build().delete(cut.drawing).commit();
-    await write(cut.targets.map((r) => ({ repr: cell(r), previous: cut.object })));
+    await write(
+      ctx,
+      cut.targets.map((r) => ({ repr: cell(ctx, r), previous: cut.object })),
+    );
   };
 
   const remove: StructCommand<{ ref: Ref }> = {
@@ -194,7 +213,7 @@ export function clippingCommands(
     effect: 'commit',
     params: () => ({ ref: PD.Text('') }),
     async run(args) {
-      await removeCut(cutOf(args.ref));
+      await removeCut(cutOf(ctx, args.ref));
       return Changed('Removed the cut');
     },
   };
@@ -206,7 +225,7 @@ export function clippingCommands(
     category: 'Clipping',
     effect: 'commit',
     async run() {
-      const all = cuts();
+      const all = cuts(ctx);
       if (!all.length) return Unchanged('There are no cuts');
       for (const cut of all) await removeCut(cut);
       return Changed(`Removed ${all.length} cut${all.length === 1 ? '' : 's'}`);
@@ -214,7 +233,7 @@ export function clippingCommands(
   };
 
   const drawingOf = (ref: Ref) => {
-    const { tags: _, ...options } = cell(ref).transform.params as ClipVolumesProps;
+    const { tags: _, ...options } = cell(ctx, ref).transform.params as ClipVolumesProps;
     return options;
   };
 
@@ -225,7 +244,7 @@ export function clippingCommands(
     effect: 'read',
     safe: true,
     async run() {
-      const data = cuts().map((c, i): CutInfo => {
+      const data = cuts(ctx).map((c, i): CutInfo => {
         const o = c.object;
         const shape = o.type as CutShape;
         return {
@@ -260,7 +279,7 @@ export function clippingCommands(
     reshapesScene: true,
     params: () => ({ ref: PD.Text(''), on: PD.Boolean(true), options: optional(PD.Value<CutDrawing>({})) }),
     async run(args) {
-      const cut = cutOf(args.ref);
+      const cut = cutOf(ctx, args.ref);
       const tag = cut.object.tag;
       if (!tag) throw codedError('struct.clipping.not-found', `The cut '${args.ref}' has no tag to draw by`);
       const options = args.options ?? {};
@@ -277,7 +296,7 @@ export function clippingCommands(
       }
       if (cut.drawing) {
         // drawn: its options change (one drawing a cut)
-        const now = cell(cut.drawing).transform.params as ClipVolumesProps;
+        const now = cell(ctx, cut.drawing).transform.params as ClipVolumesProps;
         const next = { ...now, ...options };
         if (sameValue(now, next)) return Unchanged('The cut is already drawn so');
         await engine
@@ -309,7 +328,7 @@ export function clippingCommands(
 
   const nameOf = (c: StateObjectCell): string => {
     const own = c.obj?.label ?? typeOf(c);
-    const parent = state().cells.get(c.transform.parent)?.obj?.label;
+    const parent = state(ctx).cells.get(c.transform.parent)?.obj?.label;
     return parent ? `${own} of ${parent}` : own;
   };
 
@@ -322,9 +341,9 @@ export function clippingCommands(
     params: () => ({ target: optional(PD.Value<TargetInput>('selection')) }),
     check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
     async run(args) {
-      let cells = clippableCells(state());
+      let cells = clippableCells(state(ctx));
       if (args.target !== undefined) {
-        cells = (await selected()).representationsFrom(ctx, args.target, under);
+        cells = (await selected()).representationsFrom(ctx, args.target, under(ctx));
       }
       const data = cells.map((c) => ({
         ref: c.transform.ref,
@@ -345,7 +364,7 @@ export function clippingCommands(
     params: () => ({ ref: optional(PD.Text('')) }),
     async run(args) {
       const ref = args.ref || undefined;
-      if (ref !== undefined) cutOf(ref);
+      if (ref !== undefined) cutOf(ctx, ref);
       if (model.active.value === ref) return Unchanged(ref ? 'Its handles are shown' : 'No handles are shown');
       model.active.set(ref);
       return Changed(ref ? 'Showing the cut’s handles' : 'Hid the handles');

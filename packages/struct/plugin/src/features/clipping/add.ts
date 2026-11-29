@@ -20,16 +20,29 @@ import { codedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { targetRefusal } from '../selection/index.js';
-import { type ClipContext, somethingLoaded } from './context.js';
+import {
+  changed,
+  clippable,
+  cutOf,
+  cuts,
+  placement,
+  selected,
+  somethingLoaded,
+  state,
+  toward,
+  typeOf,
+  under,
+  underNode,
+  write,
+} from './context.js';
 import { type CutPlace, CutPlaces, clippableCells, nearlyEqual, PlaceShapes, placeCut, placeKept } from './cuts.js';
 import type { KeepWhole } from './keep-whole.js';
 import { structureOf } from './kept.js';
 import { checkParams, type CutParams, drawnSphere, newTag, ShapeLabels } from './params.js';
 
 /** `clipping.add`: placed from the target's atoms (or a node's, or everything) toward the viewer. */
-export function addCommand(ctx: StructFeatureContext, c: ClipContext, keep: KeepWhole) {
+export function addCommand(ctx: StructFeatureContext, keep: KeepWhole) {
   const { targets, config } = ctx;
-  const { state, placement, cuts, cutOf, clippable, typeOf, underNode, under, selected, toward, write, changed } = c;
 
   type AddArgs = {
     target?: TargetInput;
@@ -80,12 +93,12 @@ export function addCommand(ctx: StructFeatureContext, c: ClipContext, keep: Keep
       let around: Sphere3D | undefined;
       let reprs: StateObjectCell[];
       let loci: ReadonlyMap<Ref, StructureElement.Loci> | undefined;
-      if (p.representations) reprs = clippable(p.representations);
-      else if (args.node !== undefined) reprs = underNode(args.node);
+      if (p.representations) reprs = clippable(ctx, p.representations);
+      else if (args.node !== undefined) reprs = underNode(ctx, args.node);
       else if (args.target !== undefined && !args.everything) {
         // any part of the live selection places it (`selected.ts`)
-        ({ reprs, around, loci } = (await selected()).placeFrom(ctx, args.target, under));
-      } else reprs = clippableCells(state());
+        ({ reprs, around, loci } = (await selected()).placeFrom(ctx, args.target, under(ctx)));
+      } else reprs = clippableCells(state(ctx));
       if (args.types?.length) reprs = reprs.filter((c) => args.types!.includes(typeOf(c)));
       if (!reprs.length) throw codedError('struct.clipping.no-representation', 'There is nothing to cut');
       const full = reprs.find((c) => RepresentationClip.get(c.transform.params)!.objects.length >= Clip.MaxObjectCount);
@@ -108,24 +121,28 @@ export function addCommand(ctx: StructFeatureContext, c: ClipContext, keep: Keep
       const shape = place ? PlaceShapes[place] : (p.shape ?? 'plane');
       checkParams(p);
       const object = changed(
+        ctx,
         place
-          ? placeKept(place, around, toward(), drawn, placement())
-          : placeCut(shape, around, toward(), drawn, placement()),
+          ? placeKept(place, around, toward(ctx), drawn, placement(ctx))
+          : placeCut(shape, around, toward(ctx), drawn, placement(ctx)),
         { ...p, shape: undefined },
         () => 0,
       );
       // the same cut again returns the existing
-      const same = cuts().find((c) => nearlyEqual(c.object, object, config.clipping.sameWithin));
+      const same = cuts(ctx).find((c) => nearlyEqual(c.object, object, config.clipping.sameWithin));
       if (same)
         return {
           ...Unchanged(`The ${ShapeLabels[shape].toLowerCase()} cut is already there`),
           data: { ref: same.ref },
         };
       const tagged = { ...object, tag: newTag() };
-      await write(reprs.map((repr) => ({ repr, next: tagged })));
+      await write(
+        ctx,
+        reprs.map((repr) => ({ repr, next: tagged })),
+      );
       let kept = '';
       if (args.keepWhole) {
-        const cut = cutOf(tagged.tag);
+        const cut = cutOf(ctx, tagged.tag);
         if (loci && (await keep(cut, loci, true))) kept = ', the target kept whole';
         else kept = ' (nothing kept whole: a node or everything has no atoms to keep)';
       }

@@ -17,25 +17,24 @@ import { codedError } from '../../reporting/errors.js';
 import type { TargetInput } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { isEmptyResolution, notFound, targetRefusal } from '../selection/index.js';
-import { type ClipContext, somethingLoaded } from './context.js';
+import { cell, cutOf, somethingLoaded, state } from './context.js';
 import type { Cut } from './cuts.js';
 import { keptLoci, layerOf, MaxKeptIndex, structureOf, withBit, withoutKept, writeLayer } from './kept.js';
 
 /** Keep atoms whole against a cut (`keep`), how many it keeps (`keptCount`), and the two commands. */
-export function keepWholeCommands(ctx: StructFeatureContext, c: ClipContext) {
+export function keepWholeCommands(ctx: StructFeatureContext) {
   const { engine, targets } = ctx;
-  const { state, cell, cutOf } = c;
 
   const keptCount = (cut: Cut) => {
     let n = 0;
     for (const r of cut.targets) {
-      const repr = cell(r);
+      const repr = cell(ctx, r);
       const index = RepresentationClip.get(repr.transform.params)!.objects.findIndex((o) =>
         RepresentationClip.sameCut(o, cut.object),
       );
       const loci =
         index >= 0 && index <= MaxKeptIndex && structureOf(repr)
-          ? keptLoci(layerOf(state(), repr), 1 << index)
+          ? keptLoci(layerOf(state(ctx), repr), 1 << index)
           : undefined;
       if (loci) n = Math.max(n, StructureElement.Loci.size(loci));
     }
@@ -52,11 +51,11 @@ export function keepWholeCommands(ctx: StructFeatureContext, c: ClipContext) {
 
   /** Keep atoms whole (or not) against a cut, on each of its structure representations. */
   const keep = async (cut: Cut, loci: ReadonlyMap<Ref, StructureElement.Loci> | undefined, on: boolean) => {
-    const s = state();
+    const s = state(ctx);
     const b = engine.build();
     let any = false;
     for (const r of cut.targets) {
-      const repr = cell(r);
+      const repr = cell(ctx, r);
       const structure = structureOf(repr);
       if (!structure) continue;
       const index = RepresentationClip.get(repr.transform.params)!.objects.findIndex((o) =>
@@ -95,7 +94,7 @@ export function keepWholeCommands(ctx: StructFeatureContext, c: ClipContext) {
     params: () => ({ ref: PD.Text(''), on: PD.Boolean(true), target: optional(PD.Value<TargetInput>('selection')) }),
     check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
     async run(args) {
-      const cut = cutOf(args.ref);
+      const cut = cutOf(ctx, args.ref);
       const r = targets.resolveLoci(args.target ?? 'selection');
       if (isEmptyResolution(r)) notFound(targets, r);
       if (!(await keep(cut, r.loci, args.on))) {
@@ -113,7 +112,7 @@ export function keepWholeCommands(ctx: StructFeatureContext, c: ClipContext) {
     effect: 'commit',
     params: () => ({ ref: PD.Text('') }),
     async run(args) {
-      if (!(await keep(cutOf(args.ref), undefined, false))) return Unchanged('The cut keeps nothing whole');
+      if (!(await keep(cutOf(ctx, args.ref), undefined, false))) return Unchanged('The cut keeps nothing whole');
       return Changed('Released the atoms the cut kept whole');
     },
   };
