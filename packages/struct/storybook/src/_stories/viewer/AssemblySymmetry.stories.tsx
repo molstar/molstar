@@ -255,7 +255,7 @@ export const Fetching = story({ step: 'fetched', service: 'never' }, [
 /** Fetched: the select (C1 left out) and Color by cluster. */
 export const Fetched = story({ step: 'fetched' }, [
   ...row,
-  'check: under the row (its chevron open), the compact body: the Symmetry select on one row, "C2 · global · A2B2"; Hint\'s shows Fetch there.',
+  'check: under the row (its axes icon kept, no chevron), the compact body: "Symmetry" and its select on one row, "C2 · global · A2B2"; Hint\'s shows Fetch there.',
   'check: the line "2 symmetries"; the body: Symmetry "C2 · global · A2B2" (its options C2 and D2: the local C1 not listed), Color by cluster off.',
 ]);
 

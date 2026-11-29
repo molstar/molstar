@@ -554,12 +554,14 @@ one look, and a row's buttons are where every row has them.
   body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where
   the picked row's details do.
 - **A compact body** (`compact`, optional): the extension's view under its row in the tree, one row high (a select, a
-  line with a button: `place-body`, its key `<row key>:compact`), folded with the row: a row with one opens (its chevron
-  in its icon's place, open until the person folds it); a placeholder has none. Mounted while the row is open and drawn
-  (the tree's window), with the same context and `edit` as the body, a pending edit cancelled as it unmounts (EC-224); a
-  click on it picks its row. The full body stays the inspector's. Why both: the tree's row is where a quick choice is
-  made without picking (Assembly symmetry's symmetry select, PAE's Open), the inspector where the whole of it is read;
-  one row high keeps the tree virtualized (ui tree §1).
+  line with a button: `place-body`, its key `<row key>:compact`), shown whenever its row is (folded only with the
+  structure's Other group: the row itself does not open and keeps its icon); never empty (a state in words while there
+  is nothing to choose); a placeholder has none. Mounted while drawn (the tree's window), with the body's context;
+  `edit` waits once a row and command, shared with the inspector's body (the last call runs), and a body's unmount
+  cancels what it armed (EC-224). A press on one of its controls is the control's (stopped, as a trailing button's: ui
+  tree, `TreeRowView`); one on its text picks its row. The full body stays the inspector's. Why both: the tree's row is
+  where a quick choice is made without picking (Assembly symmetry's symmetry select, PAE's Open), the inspector where
+  the whole of it is read; one row high keeps the tree virtualized (ui tree §1).
 - **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
   Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 

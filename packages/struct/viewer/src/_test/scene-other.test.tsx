@@ -318,7 +318,23 @@ describe('A click on a Scene row right after a load', () => {
       const s = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')?.id;
       return s && rowOf(`${s}/other`) && rowOf(`${s}/sequence`) ? s : undefined;
     };
-    for (let i = 0; i < 400 && !drawn(); i++) await new Promise((r) => setTimeout(r, 5)).then(() => flush());
+    // no clock: the structure's node followed as it comes, then the tree's own microtask pass drawn
+    const until = <T,>(
+      state: { readonly value: T; subscribe(f: (v: T) => void): { unsubscribe(): void } },
+      ok: (v: T) => boolean,
+    ) =>
+      new Promise<void>((done) => {
+        if (ok(state.value)) return done();
+        const sub = state.subscribe((v) => {
+          if (!ok(v)) return;
+          queueMicrotask(() => sub.unsubscribe());
+          done();
+        });
+      });
+    await until(plugin.models.scene.roots, (roots) => roots.some((n) => n.kind === 'structure'));
+    const first = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    await until(plugin.models.scene.facts(first), (f) => f !== 'pending');
+    for (let i = 0; i < 50 && !drawn(); i++) await microtasks(4);
     const s = drawn()!;
     expect(s).toBeTruthy();
     for (const k of [`${s}/other`, `${s}/sequence`]) {
@@ -339,55 +355,83 @@ describe('A click on a Scene row right after a load', () => {
   });
 });
 
-// viewer › Scene › Other rows: an extension's compact body under its row, folded with it; its full body the inspector's.
+// viewer › Scene › Other rows: an extension's compact body under its row whenever the row shows (the row does not open:
+// it keeps its icon); its controls' presses are theirs; one wait a row and command, shared with the inspector's body.
 describe("An other row's compact body", () => {
   const compactRow = () => {
     const row = standInOtherRow(standInSwitches());
     return {
       ...row,
       compact: domView<SceneOtherRowContext>(({ ctx }) => {
+        const host = document.createElement('span');
+        const text = document.createElement('span');
+        text.textContent = `Compact ${ctx.structure === structure() ? 'here' : 'elsewhere'}`;
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = `Compact ${ctx.structure === structure() ? 'here' : 'elsewhere'}`;
+        b.textContent = 'Act';
         b.setAttribute('data-stand-compact', '');
         b.onclick = () => ctx.edit('stand.ping', { on: 'compact' }, 50);
-        return b;
+        host.append(text, b);
+        return host;
       }),
     };
   };
   const compact = () =>
     scene().querySelector('[data-struct-other-compact="stand.row.other"]')?.closest<HTMLElement>('[role="treeitem"]');
+  const act = () => compact()!.querySelector<HTMLButtonElement>('[data-stand-compact]')!;
+  const other = () => rowOf(`${structure()}/other`);
 
-  it('draws under its row, open until folded; its row folds it; its click picks the row', async () => {
+  it('under its row whenever it shows: the row keeps its icon and does not open; folded with the Other group', async () => {
     await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
     const row = placeRow('stand.row.other');
-    expect(row.getAttribute('aria-expanded')).toBe('true');
-    expect(compact()?.querySelector('[data-struct-other-compact="stand.row.other"] [data-stand-compact]')).toBeTruthy();
+    expect(row.getAttribute('aria-expanded')).toBeNull();
+    expect(row.querySelector('[data-tree-toggle]')).toBeNull();
     expect(compact()!.textContent).toContain('Compact here');
     expect(compact()!.getAttribute('aria-level')).toBe(String(Number(row.getAttribute('aria-level')) + 1));
-    // a click on the body's row picks its row: the full body in the inspector, as before
-    await click(compact()!);
-    expect(row.getAttribute('aria-selected')).toBe('true');
-    expect(inspector().querySelector('[data-struct-other-body="stand.row.other"] [data-stand]')).toBeTruthy();
-    // folded with its row
-    await click(row.querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await click(other()!.querySelector<HTMLElement>('[data-tree-toggle]')!);
     expect(compact()).toBeFalsy();
-    expect(placeRow('stand.row.other').getAttribute('aria-expanded')).toBe('false');
-    await click(placeRow('stand.row.other').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await click(other()!.querySelector<HTMLElement>('[data-tree-toggle]')!);
     expect(compact()).toBeTruthy();
   });
 
-  it('EC-224: an edit pending as its row folds is cancelled; one left alone runs once', async () => {
+  it("a press on its control is the control's (nothing picked); a press on its text picks its row", async () => {
     await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
-    const press = () => compact()!.querySelector<HTMLButtonElement>('[data-stand-compact]')!.click();
+    await click(act());
+    expect(placeRow('stand.row.other').getAttribute('aria-selected')).toBe('false');
+    act().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await settle();
+    expect(pings()).toEqual([]);
+    await click(compact()!.querySelector<HTMLElement>('span > span')!);
+    expect(placeRow('stand.row.other').getAttribute('aria-selected')).toBe('true');
+    expect(inspector().querySelector('[data-struct-other-body="stand.row.other"] [data-stand]')).toBeTruthy();
+  });
+
+  it("one wait a row and command, shared with the inspector's body: two bodies' edits run once", async () => {
+    await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
+    await click(placeRow('stand.row.other'));
+    const inBody = () => inspector().querySelector<HTMLButtonElement>('[data-stand] button')!;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      press();
-      press();
+      act().click();
+      inBody().click();
+      vi.advanceTimersByTime(100);
+      // the inspector's call came last: its args run, once
+      expect(pings()).toEqual(['edit']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('EC-224: an edit pending as its Other group folds is cancelled; one left alone runs once', async () => {
+    await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      act().click();
+      act().click();
       vi.advanceTimersByTime(100);
       expect(pings()).toEqual(['compact']);
-      press();
-      placeRow('stand.row.other').querySelector<HTMLElement>('[data-tree-toggle]')!.click();
+      act().click();
+      other()!.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
       flush();
       expect(compact()).toBeFalsy();
       vi.advanceTimersByTime(100);
@@ -397,7 +441,7 @@ describe("An other row's compact body", () => {
     }
   });
 
-  it('a row without one does not open: no fold, no row under it', async () => {
+  it('a row without one has none under it', async () => {
     await open();
     expect(placeRow('stand.row.other').getAttribute('aria-expanded')).toBeNull();
     expect(compact()).toBeFalsy();

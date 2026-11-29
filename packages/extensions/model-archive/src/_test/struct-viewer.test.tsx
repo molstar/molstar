@@ -512,9 +512,14 @@ describe('Scene\'s other row "PAE"', () => {
     await sceneOf(withoutScore(afdbCif()), recordingAssets(afdbAnswers(residuesOf())));
     await pick();
     const compact = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`)!;
-    expect(paeRow()!.getAttribute('aria-expanded')).toBe('true');
+    // the row keeps its icon (it does not open); its compact body is under it
+    expect(paeRow()!.getAttribute('aria-expanded')).toBeNull();
     expect(compact().textContent).toContain('Not loaded · AlphaFold DB');
+    // another row picked (the structure's), so the press below shows whether it picks
+    await click(scene().querySelector<HTMLElement>(`[data-scene-key="${structures()[0]}"]`));
+    // its Open's press is its own: the row is not picked by it
     await click(button(compact(), 'Fetch PAE (AlphaFold DB)'));
+    expect(paeRow()!.getAttribute('aria-selected')).toBe('false');
     await plugin!.settle();
     await settle();
     expect(compact().textContent).toContain('6 residues · 1 chain');

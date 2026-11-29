@@ -111,7 +111,7 @@ const Body = domView<SceneOtherRowContext>(({ ctx }) => {
 
 /**
  * The row's compact body, under its row in the tree (viewer › Scene › Other rows): the symmetry select once fetched
- * (C1 left out), Fetch before and Retry after a failure; nothing while fetching or for C1 only (the line says so).
+ * (C1 left out), Fetch before and Retry after a failure, "Fetching from RCSB PDB…" and "C1 only" in words.
  */
 const Compact = domView<SceneOtherRowContext>(({ ctx }) => {
   const structure = ctx.structure;
@@ -121,6 +121,8 @@ const Compact = domView<SceneOtherRowContext>(({ ctx }) => {
   const run = (id: string, args: object) => void ctx.viewer.run(id, args);
   const fetch = (label: string) => () =>
     jsx(Button, { size: 'xs', variant: 'ghost', onClick: () => run(Ids.fetch, { structure }), children: label });
+  // a state in words: the row is never empty (an empty row would be a nameless item to focus)
+  const status = (text: string) => () => jsx('span', { class: 'msui-muted', children: text });
   // the select named on its row (a field shows its label, not only its `aria-label`), the select taking the rest
   const select = () => {
     const listed = (row.value.symmetries ?? []).filter((s) => s.symbol !== 'C1');
@@ -139,7 +141,9 @@ const Compact = domView<SceneOtherRowContext>(({ ctx }) => {
     children: jsx(Switch, {
       children: [
         jsx(Match, { when: is('before'), children: fetch('Fetch') }),
+        jsx(Match, { when: is('fetching'), children: status(`Fetching from ${row.value.service}…`) }),
         jsx(Match, { when: is('error'), children: fetch('Retry') }),
+        jsx(Match, { when: is('empty'), children: status('C1 only') }),
         jsx(Match, { when: is('ready'), children: select }),
       ],
     }),

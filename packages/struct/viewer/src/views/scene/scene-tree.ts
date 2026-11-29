@@ -99,8 +99,7 @@ const OpenByDefault = (r: SceneRow) =>
   (r.type === 'group' && r.group === 'components') ||
   (r.type === 'node' && r.level === 0) ||
   (r.type === 'node' && (r.kind === 'component' || r.kind === 'volume' || r.kind === 'particles')) ||
-  r.type === 'density' ||
-  r.type === 'place';
+  r.type === 'density';
 
 const sameRow = (a: SceneRow, b: SceneRow) =>
   a.type === b.type &&
@@ -315,11 +314,11 @@ export class SceneTreeModel {
         }
         for (const p of places) {
           const key = placeKey(s.id, p.entry.id);
-          // a compact body folds with its row (viewer › Scene › Other rows): the row opens, its body the one row under it
+          // a compact body under its row whenever the row shows (viewer › Scene › Other rows): the row keeps its icon
           const compact = p.kind === 'entry' && !!(p.entry as { compact?: unknown }).compact;
           const at = { level: level + 1, structure: s.id, place: p } as const;
-          if (row({ type: 'place', key, expandable: compact, ...at }))
-            row({ type: 'place-body', key: placeBodyKey(key), expandable: false, ...at, level: level + 2 });
+          row({ type: 'place', key, expandable: false, ...at });
+          if (compact) row({ type: 'place-body', key: placeBodyKey(key), expandable: false, ...at, level: level + 2 });
         }
       }
     };

@@ -17,6 +17,7 @@ import { AssemblySymmetry, AxesKind } from '../struct-plugin.js';
 import { AssemblySymmetryViews, SymmetryRowId } from '../struct-viewer.js';
 import {
   AsymmetricSymmetry,
+  gatedAssets,
   HemoglobinSymmetry,
   heterodimerCif,
   hemoglobinCif,
@@ -47,9 +48,9 @@ const settle = async () => {
 };
 
 /** The plugin and viewer over `cif`, its RCSB PDB answering `answer` (none: failing); the Other group opened. */
-async function open(cif: string, answer?: readonly object[]) {
+async function open(cif: string, answer?: readonly object[], given?: Parameters<typeof testStructPlugin>[0]['assets']) {
   await loadSceneOther();
-  const assets = recordingAssets((url) => (url === RcsbGraphQl && answer ? rcsbAnswer(answer) : undefined));
+  const assets = given ?? recordingAssets((url) => (url === RcsbGraphQl && answer ? rcsbAnswer(answer) : undefined));
   plugin = await testStructPlugin({
     features: DefaultStructPluginSpec().features,
     replace: true,
@@ -69,11 +70,19 @@ async function open(cif: string, answer?: readonly object[]) {
   return { assets };
 }
 
+/** 4HHB, its RCSB PDB answering only once released (`assets.release()`). */
+async function gatedOpen() {
+  const assets = gatedAssets(HemoglobinSymmetry);
+  await open(hemoglobinCif(), HemoglobinSymmetry, assets);
+  return { assets };
+}
+
 const structure = () => plugin!.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
 const scene = () => el!.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
 const rowOf = (key: string) =>
   scene().querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
 const symmetryRow = () => rowOf(`${structure()}/place:${SymmetryRowId}`);
+const compact = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${SymmetryRowId}"]`);
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
 const body = () => inspector().querySelector<HTMLElement>(`[data-struct-other-body="${SymmetryRowId}"]`);
 const button = (root: HTMLElement, name: string) =>
@@ -137,17 +146,26 @@ describe("assembly symmetry's Scene other row", () => {
     expect(body()!.querySelector('[aria-label="Color by cluster"]')!.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('the compact body under the row (viewer › Scene › Other rows): Fetch, then the symmetry select; folded with the row', async () => {
-    await open(hemoglobinCif(), HemoglobinSymmetry);
-    // the stub's row has none (a placeholder does not open)
+  it('the compact body under the row (viewer › Scene › Other rows): Fetch, fetching, the select; its presses pick nothing', async () => {
+    const { assets } = await gatedOpen();
+    // the stub's row: none under it (a placeholder has no compact body)
+    expect(compact()).toBeNull();
+    expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
+    await settle();
+    // the row keeps its icon: it does not open
     expect(symmetryRow()!.getAttribute('aria-expanded')).toBeNull();
-    await pick();
-    const compact = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${SymmetryRowId}"]`);
-    expect(symmetryRow()!.getAttribute('aria-expanded')).toBe('true');
-    // before a fetch: Fetch
-    await click(button(compact()!, 'Fetch'));
+    expect(compact()!.textContent).toContain('Fetch');
+    // a control's press is its own: the row stays unpicked
+    button(compact()!, 'Fetch')!.click();
+    await microtasks(8);
+    flush();
+    expect(symmetryRow()!.getAttribute('aria-selected')).toBe('false');
+    // fetching: said in words (never an empty row)
+    expect(compact()!.textContent).toContain('Fetching from RCSB PDB…');
+    assets.release();
+    await settle();
     expect(symmetryRow()!.textContent).toContain('2 symmetries');
-    // then the select (C1 left out), the same choice as the inspector's
+    // then the select (C1 left out): its trigger and its option pick nothing either
     const select = compact()!.querySelector<HTMLButtonElement>('[aria-label="Symmetry"]')!;
     expect(select.textContent).toContain('C2 · global · A2B2');
     await click(select);
@@ -155,10 +173,18 @@ describe("assembly symmetry's Scene other row", () => {
       [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('D2')),
     );
     expect(compact()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
+    expect(symmetryRow()!.getAttribute('aria-selected')).toBe('false');
+    // the same choice in the inspector's body, once picked
+    await click(symmetryRow());
     expect(body()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
-    // folded with its row
-    await click(symmetryRow()!.querySelector<HTMLElement>('[data-tree-toggle]')!);
-    expect(compact()).toBeNull();
+  });
+
+  it("C1 only: the compact body says so (a row's name, never empty)", async () => {
+    await open(heterodimerCif(), AsymmetricSymmetry);
+    expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
+    await settle();
+    await click(button(compact()!, 'Fetch'));
+    expect(compact()!.textContent?.trim()).toBe('C1 only');
   });
 
   it("the axes' node under the structure's Other group (not a root Shapes row); picked, its params as a form", async () => {

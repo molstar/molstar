@@ -23,7 +23,7 @@ import { PinnedHeader, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
 import { mountPlace } from '../../places.js';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart, StructViewContext } from '../../spec.js';
 import { Eye } from './scene-eye.js';
-import type { SceneOtherHost } from './scene-other.js';
+import { placeOfBody, type SceneOtherHost } from './scene-other.js';
 import type { SceneRow } from './scene-tree.js';
 
 /** An edit's wait by default (ms): a drag's last value runs once. */
@@ -42,6 +42,7 @@ function guarded<T>(fn: () => T, fallback: T): T {
 export class OtherRows {
   readonly #running = new Map<string, State<number>>();
   readonly #folds = new Map<string, State<boolean>>();
+  readonly #edits = new Map<string, { readonly timer: ReturnType<typeof setTimeout>; readonly owner: object }>();
   /**
    * Each row's eye state, asked once a row and entry (the row and its inspector share it): a lazy part's loaded entry
    * over its stub's placeholder, at the same key, is asked again (the placeholder has no eye).
@@ -177,6 +178,29 @@ export class OtherRows {
     if (row.place?.kind === 'placeholder' && row.place.state === 'stub') void this.load(row);
   }
 
+  /**
+   * A body's debounced edit (`SceneOtherRowContext.edit`): one wait per row and command, shared by the compact body and
+   * the inspector's, so the two never run one edit twice; the last call's args run, `ms` after it.
+   */
+  edit(row: SceneRow, owner: object, command: string, run: () => void, ms: number) {
+    const key = `${rowKeyOf(row)}\0${command}`;
+    clearTimeout(this.#edits.get(key)?.timer);
+    const timer = setTimeout(() => {
+      this.#edits.delete(key);
+      run();
+    }, ms);
+    this.#edits.set(key, { timer, owner });
+  }
+
+  /** A body unmounts (folded, unpicked, its row gone): the edits it armed are cancelled (EC-224). */
+  cancelEdits(row: SceneRow, owner: object) {
+    for (const [key, e] of this.#edits) {
+      if (e.owner !== owner || !key.startsWith(`${rowKeyOf(row)}\0`)) continue;
+      clearTimeout(e.timer);
+      this.#edits.delete(key);
+    }
+  }
+
   /** The body's fold, open until the person folds it (kept per row while the view lives). */
   fold(row: SceneRow): State<boolean> {
     let open = this.#folds.get(row.key);
@@ -194,7 +218,9 @@ export class OtherRows {
     const part = this.part(row);
     return {
       label: part?.label ?? '',
-      content: part?.compact ? <Body row={row} part={part} view={part.compact} ctx={ctx} compact /> : undefined,
+      content: part?.compact ? (
+        <Body rows={this} row={row} part={part} view={part.compact} ctx={ctx} compact />
+      ) : undefined,
     };
   }
 
@@ -211,6 +237,8 @@ export class OtherRows {
   }
 
   dispose() {
+    for (const e of this.#edits.values()) clearTimeout(e.timer);
+    this.#edits.clear();
     this.#running.clear();
     this.#folds.clear();
     this.#shown.clear();
@@ -290,37 +318,49 @@ function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
  * context the view's with the structure and its debounced edits, a pending one cancelled as it unmounts (EC-224).
  */
 function Body(props: {
+  rows: OtherRows;
   row: SceneRow;
   part: SceneOtherRowPart;
   view: NonNullable<SceneOtherRowPart['view']>;
   ctx: StructViewContext;
   compact?: boolean;
 }) {
-  const { part, ctx } = props;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const { rows, row, part, ctx } = props;
+  // this body, as the owner of the row's pending edits: its unmount cancels the edit it armed (EC-224)
+  const owner = {};
   let gone = false;
   onCleanup(() => {
     gone = true;
-    clearTimeout(timer);
+    rows.cancelEdits(row, owner);
   });
   const host = document.createElement('div');
   host.setAttribute(props.compact ? 'data-struct-other-compact' : 'data-struct-other-body', part.id);
-  // the compact body fills the row's content box (one row high), its controls on the row's line
-  if (props.compact) host.style.cssText = 'display: flex; align-items: center; min-width: 0; flex: 1;';
+  if (props.compact) {
+    // the compact body fills the row's content box (one row high), its controls on the row's line
+    host.style.cssText = 'display: flex; align-items: center; min-width: 0; flex: 1;';
+    // its controls' presses are theirs: they never pick the row (ui tree, `TreeRowView.trailing`'s rule), its text does
+    const own = (e: Event) => {
+      if ((e.target as Element).closest?.(Controls)) e.stopPropagation();
+    };
+    host.addEventListener('click', own);
+    host.addEventListener('dblclick', own);
+  }
   const body: SceneOtherRowContext = Object.assign(Object.create(ctx) as StructViewContext, {
-    structure: props.row.structure!,
+    structure: row.structure!,
     edit(command: string, args: object, ms = EditMs) {
       if (gone) return; // unmounted: nothing armed
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = undefined;
-        void ctx.viewer.run(command, args);
-      }, ms);
+      rows.edit(row, owner, command, () => void ctx.viewer.run(command, args), ms);
     },
   });
   onCleanup(mountPlace(ctx.plugin, part.id, props.view, host, body, getScope()!));
   return host;
 }
+
+/** The other row's key, for its compact body's row too (its edits are the row's). */
+const rowKeyOf = (row: SceneRow) => (row.type === 'place-body' ? placeOfBody(row.key) : row.key);
+
+/** What in a compact body is a control: its presses are its own. */
+const Controls = 'button, select, input, textarea, a[href], [role="button"], [role="combobox"], [role="switch"]';
 
 /** The inspector of a picked other row: the row, the fold with its body, the primary action; a placeholder's state. */
 function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructViewContext }) {
@@ -348,7 +388,11 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
     <PinnedHeader header={header}>
       {part.view ? (
         <Expandable title={part.label} open={open} variant="flat">
-          {() => <Show when={open}>{() => <Body row={row} part={part} view={part.view!} ctx={props.ctx} />}</Show>}
+          {() => (
+            <Show when={open}>
+              {() => <Body rows={rows} row={row} part={part} view={part.view!} ctx={props.ctx} />}
+            </Show>
+          )}
         </Expandable>
       ) : null}
       {rows.opens(row) ? (
