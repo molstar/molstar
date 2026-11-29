@@ -10,6 +10,7 @@
 
 import { SpacegroupCell } from '@molstar/core/math/geometry';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
+import { Model } from '@molstar/model/model/structure/model/model';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { StructureFacts, StructureSize } from '../features/look/presets.js';
 import type { SizeThresholds } from './look-config.js';
@@ -57,12 +58,20 @@ export function structureFacts(structure: Structure, thresholds: SizeThresholds 
     entityKinds: [...kinds],
     hasCarbohydrates: kinds.has('branched'),
     hasConfidence: hasConfidenceScore(structure),
+    pdbEntry: structure.models.length === 1 && Model.hasPdbId(structure.models[0]),
+    polymerUnits: polymerUnits(structure),
     ...(cell && !SpacegroupCell.isZero(cell) ? { spaceGroup: symmetry.spacegroup.name } : {}),
     models: structure.models.length,
     mesoscale: entities >= MesoscaleEntities && structure.units.length >= MesoscaleEntities,
     coarse: structure.isCoarseGrained,
     size: Sizes[size],
   };
+}
+
+function polymerUnits(structure: Structure): number {
+  let n = 0;
+  for (const u of structure.units) if (u.polymerElements.length > 0) n++;
+  return n;
 }
 
 /** Facts per structure, kept for one version of its node. */

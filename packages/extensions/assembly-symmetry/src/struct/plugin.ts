@@ -20,6 +20,8 @@ import {
   type StructExtension,
   type StructModels,
 } from '@molstar/struct-plugin';
+import { setParamPath, updateCellParams } from '@molstar/struct-plugin/models/scene-edit';
+import type { SceneKind } from '@molstar/struct-plugin/models/scene-types';
 import { AssemblySymmetryClusterColorThemeProvider } from '../color.js';
 import { AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../prop.js';
 import { AssemblySymmetry3D, AssemblySymmetryPreset, InitAssemblySymmetry3D } from '../transforms.js';
@@ -47,7 +49,9 @@ import {
   AssemblySymmetryId,
   type FetchArgs,
   type HideArgs,
+  AxesKind,
   type SetArgs,
+  type SetAxesArgs,
   type ShowArgs,
   type SymmetryInfo,
   type SymmetryRow,
@@ -271,6 +275,15 @@ function commands(models: StructModels): StructCommand[] {
     effect: 'read',
     params: Params.fetch,
     async run(args, ctx, signal) {
+      // a structure the service does not cover answers none when asked so (a preset's `after`: the look kept, v5's)
+      if (args.ifCovered) {
+        const m = model();
+        const s = structureAt(m.part.engine, args.structure);
+        if (s && !appliesTo(s)) {
+          const name = models.scene.node(args.structure).value?.label ?? args.structure;
+          return { data: [], changed: false, message: `${serviceName(m.part.engine)} does not cover "${name}"` };
+        }
+      }
       const { list, name, m } = await fetched(args.structure, ctx.assets, signal);
       const n = list.filter((x) => x.symbol !== 'C1').length;
       return {
@@ -351,8 +364,46 @@ function commands(models: StructModels): StructCommand[] {
     },
   };
 
-  return [fetch, show, hide, set] as StructCommand[];
+  // the axes' params edited by path (the inspector's full form over the axes' node: plugin › Scene › Kinds, `update`)
+  const setAxes: StructCommand<SetAxesArgs> = {
+    id: Ids.setAxes,
+    title: 'Set the symmetry axes',
+    category: 'Assembly symmetry',
+    effect: 'commit',
+    needs: ['loaded-structure'],
+    coalesce: Ids.setAxes,
+    params: Params.setAxes,
+    async run(args) {
+      const node = models.scene.get(args.ref);
+      const m = Models.get(models);
+      const cell = m?.part.engine.state.data.cells.get(args.ref);
+      if (!m || !node || node.kind !== AxesKind || !cell)
+        throw codedError('struct.scene.not-found', `No symmetry axes '${args.ref}'`);
+      const next = setParamPath(cell.transform.params as object, cell.params?.definition, args.path, args.value, {
+        noPath: 'struct.assembly-symmetry.no-path',
+        badValue: 'struct.assembly-symmetry.bad-value',
+      });
+      if (!(await updateCellParams(m.part.engine, args.ref, next)))
+        return { changed: false, message: `'${node.label}' already has its ${args.path} so` };
+      return { changed: true, message: `'${node.label}': ${args.path} set` };
+    },
+  };
+
+  return [fetch, show, hide, set, setAxes] as StructCommand[];
 }
+
+/**
+ * The axes' scene kind (plugin › Scene › Kinds): their node under their structure's Other group, not a root shape;
+ * its params edited in the inspector's full form (`set-axes`). Registered while the part is loaded.
+ */
+const AxesSceneKind: SceneKind = {
+  kind: AxesKind,
+  group: 'other',
+  match: (c) => c.transformer === AssemblySymmetry3D.id,
+  parent: (c) => c.structureRef ?? 'skip-to-parent',
+  label: (c) => c.objectLabel,
+  update: Ids.setAxes,
+};
 
 /** Assembly symmetry, loaded: what the stub (`AssemblySymmetry`) declares. */
 export const AssemblySymmetryLoaded: StructExtension = {
@@ -388,5 +439,6 @@ export const AssemblySymmetryLoaded: StructExtension = {
     return { symmetry: model };
   },
   commands: (ctx) => commands(ctx.models),
+  init: (ctx) => ctx.models.scene.registerKind(AxesSceneKind),
   session: { transformers: [AssemblySymmetry3D as never] },
 };

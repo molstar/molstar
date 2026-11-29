@@ -11,6 +11,7 @@
 
 import type { Node, Params, Value } from '@molstar/core/repr/tree';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { StructResult } from '../../commands/types.js';
 import type { StructIssue } from '../../reporting/log.js';
 import type { Target } from '../component/target.js';
 
@@ -28,6 +29,10 @@ export interface StructureFacts {
   readonly hasCarbohydrates: boolean;
   /** A per-residue confidence score (a predicted model's). */
   readonly hasConfidence: boolean;
+  /** One model of a PDB entry (its id a PDB id: `1abc`, `pdb_00001abc`): what a PDB service annotates. */
+  readonly pdbEntry: boolean;
+  /** Units with polymer residues (a chain per operator): one has no symmetry, an interface needs two. */
+  readonly polymerUnits: number;
   readonly spaceGroup?: string;
   readonly models: number;
   /** Many entities in many copies: a mesoscale model. */
@@ -45,8 +50,13 @@ export interface PresetResult {
 }
 
 export interface StructPreset<P extends PD.Params = PD.Params> {
-  /** 'atomic-detail', 'ext:anvil-membrane'. */
+  /**
+   * 'atomic-detail', 'ext:anvil-membrane': letters, digits, `:`, `_` and `-` (the command menu's Preset rows are
+   * `structure.apply-preset.<id>`, its key no dots).
+   */
   readonly id: string;
+  /** Its earlier ids: `presets.get` resolves them (a saved session's applied preset, a load naming one); never listed. */
+  readonly aliases?: readonly string[];
   readonly kind: 'hierarchy' | 'representation';
   readonly title: string;
   readonly description?: string;
@@ -58,15 +68,31 @@ export interface StructPreset<P extends PD.Params = PD.Params> {
   readonly adds?: boolean;
   /** A provider in the editor registry (`preset:<id>`). */
   params(facts: StructureFacts): P;
-  /** False or a reason: listed greyed with it. */
+  /** False or a reason: listed greyed with it, and refused. */
   applies?(facts: StructureFacts): boolean | string;
+  /**
+   * False or a reason: the menu lists it greyed with it, but it still applies when asked (a load, a host's run): for a
+   * preset whose `after` judges each structure itself (an annotation's service, which keeps the look where it has
+   * nothing). Why apart from `applies`: a load of several structures, one not covered, must not fail.
+   */
+  offered?(facts: StructureFacts): boolean | string;
   /** Pure: no engine, no effects. A wrapped preset has none. */
   build?(facts: StructureFacts, values: PD.Values<P>): PresetResult;
   /** The rule of a preset that applies another (`auto`): the chosen preset's id and params. */
   choose?(facts: StructureFacts, values: PD.Values<P>): { readonly id: string; readonly params?: object };
   /** An engine preset applied for real: no preview, no dry run (`wrapped.ts`). */
   readonly wrapped?: boolean;
+  /**
+   * What it does after its nodes are written, in the apply's one step (plugin › Presets › Apply): commands run by id
+   * through `run` (a lazy extension's: the first run loads it), their results read to decide the next, for each
+   * structure it is applied to. A run that fails fails the apply (a group is all or nothing): nothing is changed. Not in
+   * a dry run or a preview (they show the nodes).
+   */
+  after?(structure: string, values: PD.Values<P>, run: PresetRun): Promise<void>;
 }
+
+/** How a preset's `after` runs a command (in the apply's group): its result, a failure already failing the apply. */
+export type PresetRun = (command: string, args: object) => Promise<StructResult>;
 
 /** The common params: hydrogens, quality, the theme (global, carbon and symmetry colors, focus). */
 export const CommonPresetParams = {

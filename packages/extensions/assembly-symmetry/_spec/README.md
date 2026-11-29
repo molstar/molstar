@@ -10,9 +10,10 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 
 - `./struct-plugin` exports `AssemblySymmetry` (a `LazyStructExtension`, plugin › Extensions › Lazy) and the shapes
   (`src/struct/types.ts`: ids, params, the row's model); `./struct-viewer` exports `AssemblySymmetryViews` (a
-  `LazyStructViewerExtension`). The stubs import `types.ts` only; the loaded parts are `src/struct/plugin.ts` (with
-  `engine.ts`) and `src/struct/viewer.ts` (with `labels.ts`). Why: the app's start carries the stubs only (+2.4 kB with
-  the chunk graph's exports), the engine part loads at the first use (a command, the row picked).
+  `LazyStructViewerExtension`). The stubs import `types.ts` only (the plugin stub's preset: the plugin's `autoPreset`
+  and params, eager already); the loaded parts are `src/struct/plugin.ts` (with `engine.ts`) and `src/struct/viewer.ts`
+  (with `labels.ts`). Why: the app's start carries the stubs only (+2.4 kB with the chunk graph's exports), the engine
+  part loads at the first use (a command, the row picked).
 - The viewer part imports the plugin part's shapes and command ids, never the engine. Biome holds both entries and
   `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no `@molstar/plugin`): the engine
   is reached through the hook's handle and the package's own engine modules (relative imports).
@@ -28,14 +29,27 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
   integrative) and two polymer units or more. Why the second: one chain has no symmetry but C1, so the row would only
   ever say so (EC-222). The row: `service`, `fetching`, `error`, `symmetries` (all, C1 too), `chosen`, `shown`,
   `colorByCluster`.
+- **The preset** (`ext:assembly-symmetry`, "Assembly Symmetry" in Annotation): declared by the stub, so in Struct\*'s
+  catalog from creation (plugin › Extensions › Lazy); v5's params (the common ones, Color by cluster for its
+  `ApplyColors`, on by default; the service is the engine's config). It chooses the automatic look, then (`after`,
+  through the loaded part) fetches with `ifCovered` (a structure the service does not cover answers none), shows the
+  first symmetry not C1 and, with Color by cluster, colors by its clusters: one step. Not covered or C1 only: the look
+  kept, as v5's; a failed fetch fails the apply. The menu offers it where v5's `isApplicable` would, by the facts
+  (`offered`: one model of a PDB entry, two polymer units or more), greyed elsewhere; a load naming it still applies.
+  Why in the stub: a lazy part's presets are read at creation only (plugin › Extensions).
 - **Commands** (each `assembly-symmetry.<verb>`, declared by the stub with its params and effect):
-  - `fetch { structure }`: a read (no step). The symmetries the service has, attached once per structure.
+  - `fetch { structure, ifCovered? }`: a read (no step); `ifCovered`: a structure not covered answers none. The
+    symmetries the service has, attached once per structure.
   - `show { structure, symmetry?, visible? }`: a step. Fetches if needed, chooses the symmetry (its number from 1; none:
     the chosen one, else the first not C1) and adds its axes. `visible: false` hides (the row's eye passes it).
   - `hide { structure }`: a step; the axes removed, the choice kept.
   - `set { structure, symmetry?, colorByCluster? }`: a step. The choice (the axes follow when shown) and the coloring of
     the structure's representations by the chosen symmetry's clusters; off puts back each representation's color from
     before, else its type's default.
+  - `set-axes { ref, path, value }`: a step (coalesced, a slider's drag one). One of the axes' params by its path (a
+    mapped `name` starts its choice's defaults; plugin › Scene › Commands, `setParamPath`): the inspector's full form
+    over the axes' node; needs a loaded structure. A path its params lack (a prototype's key too) is
+    `struct.assembly-symmetry.no-path`, a value its param refuses `struct.assembly-symmetry.bad-value`.
   - Failures by code: no structure `struct.scene.not-found`; not applicable `struct.properties.not-applicable`; the
     fetch `struct.properties.failed` ("Could not get the symmetry of "4HHB" from RCSB PDB: …"); C1 only or a number
     without axes `struct.structure.no-symmetry`.
@@ -54,6 +68,10 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 - **One fetch a structure**: concurrent asks (a double Fetch, a Retry while one runs) join the one in flight, by the
   structure object; the query is cancelled when its last asker is. A result for a structure removed or replaced
   meanwhile is dropped (the ask fails `struct.scene.not-found`); no status is kept for a structure gone.
+- **The axes' node** (`ext:assembly-symmetry-axes`, a scene kind the loaded part registers in its `init`): under its
+  structure's Other group (its label the engine's, "Global Symmetry"), not a root shape; its kind's `update` is
+  `set-axes`, so Scene's inspector draws v5's params as the full form (plugin › Scene › Kinds). Why: the axes belong to
+  their structure, beside the row that shows them.
 - **Sessions**: the axes' transformer is the stub's session kind (`ms-plugin:assembly-symmetry-3d`): a session holding
   axes loads the extension first.
 
@@ -69,6 +87,10 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
   naming the service with Retry (EC-223); C1 only, "RCSB PDB lists no symmetry but C1"; then the Symmetry select (C1
   left out; `D3 · global · A3B3`: point group, kind, stoichiometry) and the Color by cluster switch. Each control a
   command.
+- **The compact body** (under the row in the tree, viewer › Scene › Other rows): the Symmetry select once fetched (C1
+  left out, the body's choice), Fetch before a fetch and Retry after a failure, "Fetching from RCSB PDB…" and "C1 only"
+  in words (never an empty row). Why: a symmetry chosen from the tree without picking the row (its controls' presses are
+  theirs); Color by cluster stays the body's.
 
 ## v5's options
 
@@ -80,7 +102,7 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 | hidden unless one applicable structure is picked                        | the row's `when` (EC-222)                                                                                   |
 | `serverType`, `serverUrl` (hidden params; config items)                 | the engine's config items, set by a host; the row and errors name the service                               |
 | the property's params (custom properties)                               | `structure.list-properties` (the Source panel's properties)                                                 |
-| the axes' params (visuals, scale, axes and cage colors, mesh)           | the axes' node (a shape) in Scene, its inspector (`scene.read-node`)                                        |
+| the axes' params (visuals, scale, axes and cage colors, mesh)           | the axes' node under the structure's Other group, its inspector's full form (`set-axes`)                    |
 | the cluster theme and its palette                                       | Color by cluster; the theme in Color by once loaded                                                         |
-| Enable (the preset), `ApplyColors`                                      | the eye and Color by cluster; the preset is registered with the engine but not in Struct\*'s catalog (TODO) |
+| Enable (the preset), `ApplyColors`                                      | the preset "Assembly Symmetry" (the stub's, Annotation; its Color by cluster), the eye and Color by cluster |
 | the behavior's `autoAttach`                                             | off; `structure.compute-properties` attaches on demand                                                      |

@@ -172,7 +172,8 @@ export class NodeInspector {
     this.#inspection = new State(first);
     this.node = derive(this.#inspection, (i) => i.node);
     this.kind = kindWord(first.node);
-    this.#update = Updates[first.node.kind];
+    // a built-in kind's update command, else its kind's own (an extension's: plugin › Scene › Kinds)
+    this.#update = Updates[first.node.kind] ?? first.node.update;
     const definition = first.definition;
     const params = first.params as Values | undefined;
     this.form =

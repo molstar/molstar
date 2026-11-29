@@ -469,7 +469,7 @@ describe("the app's Model Archive (lazy)", () => {
         expect.arrayContaining(['plddt-confidence', 'qmean-score']),
       );
       expect(plugin.models.presets.catalog.value.map((p) => p.id)).toEqual(
-        expect.arrayContaining(['model-archive.preset.plddt', 'model-archive.preset.qmean']),
+        expect.arrayContaining(['ext:model-archive-plddt', 'ext:model-archive-qmean']),
       );
       const tool = () =>
         [...el.querySelectorAll<HTMLButtonElement>('button')].find(

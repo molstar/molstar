@@ -97,6 +97,8 @@ function infoOf(p: StructPreset & { saved?: 'person' | 'app' }): PresetInfo {
 /** `plugin.models.presets`. */
 export class StructPresetsModel {
   readonly #composed: ReadonlyMap<string, StructPreset>;
+  /** Earlier ids of composed presets (`StructPreset.aliases`). */
+  readonly #aliases = new Map<string, StructPreset>();
   readonly #saved = new State<readonly (StructPreset & { saved: 'person' | 'app' })[]>([]);
   readonly #facts = new LookFactsCache();
   readonly catalog: ReadonlyState<readonly PresetInfo[]>;
@@ -112,6 +114,7 @@ export class StructPresetsModel {
     const map = new Map<string, StructPreset>();
     for (const p of presets) if (!omit.has(p.id)) map.set(p.id, p);
     this.#composed = map;
+    for (const p of map.values()) for (const a of p.aliases ?? []) if (!map.has(a)) this.#aliases.set(a, p);
     this.catalog = new State<readonly PresetInfo[]>([...map.values()].map(infoOf)).asReadonly;
     this.saved = derive(this.#saved, (list) => list.map(infoOf));
     this.setSaved([]);
@@ -125,9 +128,9 @@ export class StructPresetsModel {
     ]);
   }
 
-  /** A preset by id: composed, else saved. */
+  /** A preset by id: composed, else by an earlier id of a composed one, else saved. */
   get(id: string): StructPreset | undefined {
-    return this.#composed.get(id) ?? this.#saved.value.find((p) => p.id === id);
+    return this.#composed.get(id) ?? this.#aliases.get(id) ?? this.#saved.value.find((p) => p.id === id);
   }
 
   /** A structure's facts, computed once per version of its node. */
@@ -156,6 +159,15 @@ export class StructPresetsModel {
     if (preset.kind === 'hierarchy') return 'A hierarchy preset applies when a structure is loaded';
     const r = preset.applies?.(this.facts(structure)) ?? true;
     return r === true ? true : r === false ? `'${preset.title}' does not apply` : r;
+  }
+
+  /** True, or why the menu greys it: `appliesNow`, then its `offered` (plugin › Presets). */
+  offeredNow(structure: Ref, id: string): true | string {
+    const applies = this.appliesNow(structure, id);
+    if (applies !== true) return applies;
+    const preset = this.get(id)!;
+    const r = preset.offered?.(this.facts(structure)) ?? true;
+    return r === true ? true : r === false ? `'${preset.title}' is not for this structure` : r;
   }
 
   applies(structure: Ref, id: string): ReadonlyState<true | string> {

@@ -29,7 +29,7 @@ import {
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyCommands } from '../../commands/lazy.js';
-import { optional } from '../../models/scene-edit.js';
+import { childDefinition, optional, setParamPath } from '../../models/scene-edit.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import type { Ref } from '../../models/scene-types.js';
 import { ensureComponents, type TargetInput } from '../component/index.js';
@@ -238,47 +238,15 @@ export function updateSentence(
   return { changed: `${what}: ${label} changed`, unchanged: `${what}: ${label} is already that` };
 }
 
-/**
- * `params` with the value at `path` (dot-separated) replaced. A mapped param's `name` changed starts its `params` from
- * the new choice's defaults (the type's, a theme's), read from the cell's definition; a path that is not there is
- * `struct.representation.no-path`.
- */
+/** `representation.update`'s path into a cell's params (plugin › Scene › Edit): `setParamPath`'s, its codes ours. */
 export function setPath(params: object, definition: PD.Params | undefined, path: string, value: unknown): object {
-  const keys = path.split('.');
-  const go = (obj: Record<string, unknown>, def: PD.Any | PD.Params | undefined, i: number): object => {
-    const k = keys[i];
-    if (!(k in obj)) throw codedError('struct.representation.no-path', `No param '${path}'`);
-    const childDef = childDefinition(def, obj, k);
-    if (i === keys.length - 1) {
-      const out: Record<string, unknown> = { ...obj, [k]: value };
-      const mapped = def && (def as PD.Any).type === 'mapped' ? (def as PD.Mapped<PD.NamedParams>) : undefined;
-      if (k === 'name' && mapped && value !== obj.name) {
-        const choice = mapped.map(value as string);
-        out.params = choice.type === 'group' ? PD.getDefaultValues(choice.params) : choice.defaultValue;
-      }
-      return out;
-    }
-    const child = obj[k];
-    if (!child || typeof child !== 'object') throw codedError('struct.representation.no-path', `No param '${path}'`);
-    return { ...obj, [k]: go(child as Record<string, unknown>, childDef, i + 1) };
-  };
-  return go(params as Record<string, unknown>, definition, 0);
+  return setParamPath(params, definition, path, value, RepresentationPathCodes);
 }
 
-function childDefinition(
-  def: PD.Any | PD.Params | undefined,
-  obj: Record<string, unknown>,
-  key: string,
-): PD.Any | PD.Params | undefined {
-  if (!def) return undefined;
-  // a params record has no string `type` (its `type` key, if any, is a param)
-  const any = def as PD.Any;
-  if (any.type === 'group') return (any as PD.Group<PD.Params>).params[key];
-  if (any.type === 'mapped')
-    return key === 'params' ? (any as PD.Mapped<PD.NamedParams>).map(obj.name as string) : undefined;
-  if (typeof any.type === 'string') return undefined;
-  return (def as PD.Params)[key];
-}
+const RepresentationPathCodes = {
+  noPath: 'struct.representation.no-path',
+  badValue: 'struct.representation.bad-value',
+} as const;
 
 export interface RepresentationOptions {
   /** The representation types' engine entries; default cartoon, ball-and-stick, spacefill. */

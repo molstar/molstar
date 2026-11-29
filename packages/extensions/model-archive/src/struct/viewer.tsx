@@ -9,9 +9,11 @@
 // with its line ("149 residues · 2 chains", "Not loaded · AlphaFold DB", "Fetching from AlphaFold DB…"), Open
 // (`pae.show`: fetch, then open the pane), the primary action "Fetch PAE (AlphaFold DB)" before a fetch and "Open the
 // PAE plot" after, both disabled with the policy's reason when it refuses the read; the body explains, never acts: where
-// the PAE comes from and the host, busy, the failure naming the service (EC-223), then the highest error and the note.
+// the PAE comes from and the host, busy, the failure naming the service (EC-223), then the highest error and the note;
+// the compact body under the row in the tree: the line whole and the primary action as a button.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { Button } from '@molstar/ui/components/button/button';
 import { domView, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -89,6 +91,36 @@ function once<T>(on: SceneOtherRowOn, kind: string, make: () => ReadonlyState<T>
 }
 const rowOf = (on: SceneOtherRowOn) => modelOf(on.plugin).row(on.structure);
 
+/**
+ * The row's compact body, under its row in the tree (viewer › Scene › Other rows): what the row's line says, whole,
+ * and its Open: "Fetch PAE (AlphaFold DB)" before a fetch, "Open the PAE plot" after (`pae.show`), disabled with the
+ * policy's reason as its tip; busy while fetching.
+ */
+const Compact = domView<SceneOtherRowContext>(({ ctx }) => {
+  const structure = ctx.structure;
+  const row = modelOf(ctx.plugin).row(structure);
+  const refused = derive(row, (r) => (r.has ? undefined : r.refused));
+  return (
+    <div data-model-archive-pae-compact="" style="display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1;">
+      <span
+        class="msui-muted"
+        style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+      >
+        {derive(row, rowLine)}
+      </span>
+      <Button
+        size="xs"
+        variant="ghost"
+        disabled={derive([row, refused], (r, why) => r.fetching || why !== undefined)}
+        title={derive([row, refused], (r, why) => why ?? openLabel(r))}
+        onClick={() => void ctx.viewer.run(Ids.show, { structure })}
+      >
+        {derive(row, openLabel)}
+      </Button>
+    </div>
+  );
+});
+
 /** The Scene other row (viewer › Places, Scene other row). */
 export const PaeOtherRow: SceneOtherRowPart = {
   place: 'scene-other-row',
@@ -104,6 +136,7 @@ export const PaeOtherRow: SceneOtherRowPart = {
     refused: (on) => once(on, 'refused', () => derive(rowOf(on), (r) => (r.has ? undefined : r.refused))),
   },
   view: Body,
+  compact: Compact,
 };
 
 /** Model Archive's viewer part, loaded: what the stub (`ModelArchiveViews`) declares as rows. */

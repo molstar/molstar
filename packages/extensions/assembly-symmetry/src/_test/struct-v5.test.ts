@@ -93,8 +93,9 @@ describe("v5's assembly symmetry options in Struct*", () => {
     const { p, structure } = await setup(rcsb);
     expect((await run(p, 'assembly-symmetry.show', { structure })).ok).toBe(true);
     await p.settle();
-    const axes = p.models.scene.roots.value.find((n) => n.label === 'Global Symmetry')!;
-    expect(axes.kind).toBe('shape');
+    // under the structure's Other group (its scene kind), edited by `set-axes`
+    const axes = p.models.scene.children(structure, 'other').value.find((n) => n.label === 'Global Symmetry')!;
+    expect(axes).toMatchObject({ kind: 'ext:assembly-symmetry-axes', update: 'assembly-symmetry.set-axes' });
     const r = await run(p, 'scene.read-node', { node: axes.id });
     const params = (r.value as { params: Record<string, unknown> }).params;
     expect(params).toMatchObject({ visuals: ['axes', 'cage'], scale: 2, axesColor: { name: 'byOrder' } });

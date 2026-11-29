@@ -183,7 +183,7 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
             return e instanceof Error ? e.message : String(e);
           }
           for (const s of refs) {
-            const applies = presets.appliesNow(s, info.id);
+            const applies = presets.offeredNow(s, info.id);
             if (applies !== true) return applies;
           }
           return true;

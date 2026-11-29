@@ -116,20 +116,23 @@ comments cite its sections.
   DB", "Fetching from AlphaFold DB…", "AlphaFold DB failed"), Open (`pae.show`), the primary action "Fetch PAE
   (AlphaFold DB)" before a fetch, then "Open the PAE plot" (`opens.label`), both disabled with the policy's reason
   (`opens.refused`). Its body explains, never acts (one action: the primary): where the PAE comes from and the host,
-  busy, the failure, then what the line does not say (the highest error, the note).
+  busy, the failure, then what the line does not say (the highest error, the note). Its compact body (under the row in
+  the tree, viewer › Scene › Other rows): the line whole and the primary action as a small button (its label, disabled
+  while fetching or with the policy's reason as its tip). Why: Open from the tree without picking the row, the label
+  saying whether it fetches.
 - **The atom menu row** "Show in PAE" (`model-archive.atom-menu.pae`): on an atom of a structure that may have a PAE;
   `pae.show { target }`.
 
 ## v5's options
 
-| v5                                                          | Struct\*                                                                                             |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| the pLDDT Confidence theme, its `metricId`, its fixed bands | `plddt-confidence` in Color by, its params and legend; applied on load to a confident model (tested) |
-| the QMEAN theme, its `metricId`                             | `qmean-score` in Color by (tested)                                                                   |
-| the presets "Quality Assessment (pLDDT)", "(QMEAN)"         | `model-archive.preset.plddt`, `.qmean` in the preset catalog from the start (tested)                 |
-| the behavior's `autoAttach` (off)                           | off (tested); `structure.compute-properties` attaches on demand                                      |
-| the behavior's `showTooltip` (on): the hover's pLDDT line   | the quality line, on (tested)                                                                        |
-| the selection query "Confident pLDDT (> 70)"                | the keyword `confident-plddt` in every target field (tested)                                         |
-| the PAE panel's model select                                | the pane's structure picker (tested)                                                                 |
-| the PAE panel's data select (a file's several metrics)      | the pane's Metric picker, `pae.show { metric }` (tested)                                             |
-| the PAE plot, its scale and chain ranges                    | the pane's plot, scale, chain bands and axes (tested)                                                |
+| v5                                                          | Struct\*                                                                                                                                                        |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the pLDDT Confidence theme, its `metricId`, its fixed bands | `plddt-confidence` in Color by, its params and legend; applied on load to a confident model (tested)                                                            |
+| the QMEAN theme, its `metricId`                             | `qmean-score` in Color by (tested)                                                                                                                              |
+| the presets "Quality Assessment (pLDDT)", "(QMEAN)"         | `ext:model-archive-plddt`, `-qmean` in the preset catalog from the start, in the Preset menu (their slice-3 ids `model-archive.preset.plddt`, `.qmean` aliases) |
+| the behavior's `autoAttach` (off)                           | off (tested); `structure.compute-properties` attaches on demand                                                                                                 |
+| the behavior's `showTooltip` (on): the hover's pLDDT line   | the quality line, on (tested)                                                                                                                                   |
+| the selection query "Confident pLDDT (> 70)"                | the keyword `confident-plddt` in every target field (tested)                                                                                                    |
+| the PAE panel's model select                                | the pane's structure picker (tested)                                                                                                                            |
+| the PAE panel's data select (a file's several metrics)      | the pane's Metric picker, `pae.show { metric }` (tested)                                                                                                        |
+| the PAE plot, its scale and chain ranges                    | the pane's plot, scale, chain bands and axes (tested)                                                                                                           |

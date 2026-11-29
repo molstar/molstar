@@ -34,6 +34,7 @@ export {
   type StructPreset,
   type StructureFacts,
   type PresetResult,
+  type PresetRun,
 } from './presets.js';
 export type { PresetInfo } from './presets-model.js';
 export type { ThemeInfo, ThemePreview, ThemeTarget } from './themes.js';

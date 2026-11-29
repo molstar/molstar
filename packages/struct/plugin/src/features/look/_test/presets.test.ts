@@ -16,7 +16,7 @@ import {
 } from '../../../models/_test/scene-fixture.js';
 import { appliedFromTags } from '../../../models/looks.js';
 import { Look } from '../index.js';
-import { autoPreset, presetValues } from '../presets.js';
+import { autoPreset, presetValues, type StructPreset } from '../presets.js';
 
 // Presets on 1CBS (plugin › Presets): the full look (the engine's presets wrapped) beside the minimal spec's scene.
 let p: SceneTestPlugin;
@@ -232,5 +232,52 @@ describe('saved presets (plugin › Presets › Saved)', () => {
     await expect(p.run('preset.save-current', { target: `@${one.structure}`, title: ' ' })).rejects.toMatchObject({
       code: 'struct.preset.no-title',
     });
+  });
+});
+
+// plugin › Presets › Apply: what a preset does after its nodes (`after`), in the apply's one step.
+describe("a preset's after", () => {
+  const then = (fail: boolean): StructPreset => ({
+    id: fail ? 'then-fails' : 'then-adds',
+    kind: 'representation',
+    title: fail ? 'Then fails' : 'Then adds',
+    params: () => ({}),
+    choose: () => ({ id: 'polymer-cartoon' }),
+    async after(structure, _values, run) {
+      const r = await run('scene.set-visibility', { node: structure, visible: false });
+      expect(r.ok).toBe(true);
+      if (fail) await run('scene.set-visibility', { node: 'no-such-node', visible: false });
+    },
+  });
+  let q: SceneTestPlugin;
+  beforeAll(async () => {
+    q = await sceneTestPlugin({
+      features: [...sceneFeatures().filter((f) => f.id !== 'look'), Look.with({ presets: [then(false), then(true)] })],
+    });
+  });
+  afterAll(() => q.dispose());
+  const names = () => q.models.scene.children(one.structure, 'components').value.map((c) => c.label);
+  const shown = () => q.models.scene.get(one.structure)?.visible;
+
+  it('runs after the nodes, in the one step: undone with them', async () => {
+    one = await load1cbs(q.engine);
+    const before = JSON.stringify(StateTree.toJSON(q.engine.state.data.tree));
+    const steps = q.models.history.steps.value.length;
+    await q.run('structure.apply-preset', { preset: 'then-adds', mode: 'replace' });
+    expect(names()).toEqual(['Polymer']);
+    expect(shown()).toBe(false);
+    expect(q.models.history.steps.value.length).toBe(steps + 1);
+    await q.run('history.undo');
+    expect(JSON.stringify(StateTree.toJSON(q.engine.state.data.tree))).toBe(before);
+    clearScene(q.engine);
+  });
+
+  it('a run that fails fails the apply: nothing changed', async () => {
+    one = await load1cbs(q.engine);
+    const before = JSON.stringify(StateTree.toJSON(q.engine.state.data.tree));
+    await expect(q.run('structure.apply-preset', { preset: 'then-fails', mode: 'replace' })).rejects.toBeTruthy();
+    expect(shown()).toBe(true);
+    expect(JSON.stringify(StateTree.toJSON(q.engine.state.data.tree))).toBe(before);
+    clearScene(q.engine);
   });
 });

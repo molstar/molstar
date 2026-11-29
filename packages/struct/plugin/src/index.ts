@@ -159,6 +159,7 @@ export {
   PolymerAndLigandPreset,
   PolymerCartoonPreset,
   type PresetResult,
+  type PresetRun,
   PurePresets,
   repr,
   type StructPreset,

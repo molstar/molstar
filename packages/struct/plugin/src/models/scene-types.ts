@@ -65,6 +65,8 @@ export interface SceneNode {
   readonly fetch?: { readonly state: 'fetching' | 'failed'; readonly label: string };
   /** The command that opens its view. */
   readonly opens?: string;
+  /** The command that edits its params by `{ ref, path, value }` (its kind's: the inspector's full form). */
+  readonly update?: string;
   /** Moves each time the node's derivation changes: caches key on it. */
   readonly version: number;
   /** A saccharide residue's SNFG symbol (an Entities row of a branched entity, plugin › Scene › Entities). */
@@ -158,6 +160,12 @@ export interface SceneKind {
   readonly group?: string;
   /** The command id that opens its view. */
   opens?(cell: CellView): string | undefined;
+  /**
+   * The command that edits a node's params by `{ ref, path, value }` (a path into the cell's params, a mapped `name`
+   * starting its choice's defaults): the viewer's inspector draws the full form for it. An extension's kind gives its
+   * own (plugin › Scene › Kinds).
+   */
+  readonly update?: string;
 }
 
 export type PropertyStatus =

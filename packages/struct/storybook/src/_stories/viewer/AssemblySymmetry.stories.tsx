@@ -219,9 +219,6 @@ function story(options: Options, notes: readonly string[]): StoryObj {
           if (options.step !== 'row') await r.plugin.extensions.load('assembly-symmetry');
           await r.plugin.api.data.loadData({ data: hemoglobinCif(), format: 'mmcif' }, { origin: 'host' });
           await r.plugin.settle();
-          // the band hidden: with it and this extension composed, Select mode (the layout check's toolbar popup)
-          // squeezes Scene's panel past its toolbar; open, in the extension's TODO
-          await viewer.run('sequence.show', { structure: null });
           await viewer.run('view.open', { view: 'scene' });
           await walk(r.plugin, host, options.step);
         });
@@ -258,6 +255,7 @@ export const Fetching = story({ step: 'fetched', service: 'never' }, [
 /** Fetched: the select (C1 left out) and Color by cluster. */
 export const Fetched = story({ step: 'fetched' }, [
   ...row,
+  'check: under the row (its axes icon kept, no chevron), the compact body: "Symmetry" and its select on one row, "C2 · global · A2B2"; Hint\'s shows Fetch there.',
   'check: the line "2 symmetries"; the body: Symmetry "C2 · global · A2B2" (its options C2 and D2: the local C1 not listed), Color by cluster off.',
 ]);
 

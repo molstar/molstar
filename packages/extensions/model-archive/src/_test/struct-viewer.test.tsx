@@ -508,6 +508,38 @@ describe('Scene\'s other row "PAE"', () => {
     expect(primary().textContent).toContain('Open the PAE plot');
   });
 
+  it('the compact body under the row (viewer › Scene › Other rows): the line and its Open; refused, disabled with the reason', async () => {
+    await sceneOf(withoutScore(afdbCif()), recordingAssets(afdbAnswers(residuesOf())));
+    await pick();
+    const compact = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`)!;
+    // the row keeps its icon (it does not open); its compact body is under it
+    expect(paeRow()!.getAttribute('aria-expanded')).toBeNull();
+    expect(compact().textContent).toContain('Not loaded · AlphaFold DB');
+    // another row picked (the structure's), so the press below shows whether it picks
+    await click(scene().querySelector<HTMLElement>(`[data-scene-key="${structures()[0]}"]`));
+    // its Open's press is its own: the row is not picked by it
+    await click(button(compact(), 'Fetch PAE (AlphaFold DB)'));
+    expect(paeRow()!.getAttribute('aria-selected')).toBe('false');
+    await plugin!.settle();
+    await settle();
+    expect(compact().textContent).toContain('6 residues · 1 chain');
+    expect(viewer!.panes.value).toContain(PaePlaceIds.pane);
+    expect(button(compact(), 'Open the PAE plot')).toBeTruthy();
+  });
+
+  it("the compact body's Open, refused: disabled with the reason as its tip", async () => {
+    const listed = embeddedSecurityDefaults({ hosts: ['example.org'] });
+    await sceneOf(afdbCif(), recordingAssets(afdbAnswers(residuesOf())), {
+      host: 'embedded',
+      embedded: { ...embeddedSecurityDefaults(), person: listed.file },
+    });
+    await pick();
+    const compact = scene().querySelector<HTMLElement>(`[data-struct-other-compact="${PaePlaceIds.row}"]`)!;
+    const open = buttons(compact).find((b) => /Fetch PAE/.test(b.textContent ?? ''))!;
+    expect(open.disabled).toBe(true);
+    expect(open.getAttribute('data-tip')).toContain('alphafold.ebi.ac.uk');
+  });
+
   it('1TQN: no PAE row', async () => {
     await sceneOf(
       afdbCif().replace(/AF-P69905-F1/g, '1TQN'),

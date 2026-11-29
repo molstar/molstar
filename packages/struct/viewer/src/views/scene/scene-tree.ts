@@ -24,7 +24,16 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
-import { type OtherItem, placeKey, placeOf, SceneOther, type SceneOtherHost, sameItem } from './scene-other.js';
+import {
+  type OtherItem,
+  placeBodyKey,
+  placeKey,
+  placeOf,
+  placeOfBody,
+  SceneOther,
+  type SceneOtherHost,
+  sameItem,
+} from './scene-other.js';
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
 import { FramedStructures, isPickedGroup, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
@@ -43,8 +52,11 @@ export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' |
 
 /** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
 export interface SceneRow {
-  /** `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on. */
-  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density' | 'place';
+  /**
+   * `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on; `place-body`: an
+   * other row's compact body, under its row (viewer › Scene › Other rows).
+   */
+  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density' | 'place' | 'place-body';
   readonly key: string;
   readonly level: number;
   /** It opens (it has children, or may: a lazy group). */
@@ -300,15 +312,14 @@ export class SceneTreeModel {
           if (row(density ? { ...d, id: density.id } : d))
             list(density!.id, channels, level + 2, (c) => node(c, level + 2));
         }
-        for (const p of places)
-          row({
-            type: 'place',
-            key: placeKey(s.id, p.entry.id),
-            level: level + 1,
-            expandable: false,
-            structure: s.id,
-            place: p,
-          });
+        for (const p of places) {
+          const key = placeKey(s.id, p.entry.id);
+          // a compact body under its row whenever the row shows (viewer › Scene › Other rows): the row keeps its icon
+          const compact = p.kind === 'entry' && !!(p.entry as { compact?: unknown }).compact;
+          const at = { level: level + 1, structure: s.id, place: p } as const;
+          row({ type: 'place', key, expandable: false, ...at });
+          if (compact) row({ type: 'place-body', key: placeBodyKey(key), expandable: false, ...at, level: level + 2 });
+        }
       }
     };
     if (q) {
@@ -419,7 +430,8 @@ export class SceneTreeModel {
     else if (row.type === 'place') {
       this.pickNode(row.key);
       this.other.rows?.picked(row);
-    } else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
+    } else if (row.type === 'place-body') this.pickNode(placeOfBody(row.key));
+    else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
     // a list's frame row: its list (the playback is in the list's inspector)
     else if (row.type === 'group' && row.group === 'frames') this.pickNode(row.structure);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
@@ -572,7 +584,7 @@ export class SceneTreeModel {
     if (row.type === 'show-all') return new State(`Show all (${count(row.count!)})`);
     if (row.type === 'loading') return new State('Loading…');
     if (row.type === 'density') return new State('Density');
-    if (row.type === 'place') return new State(row.place!.entry.label ?? '');
+    if (row.type === 'place' || row.type === 'place-body') return new State(row.place!.entry.label ?? '');
     const node = this.node(row.id!);
     return (
       this.particles.label(row) ??

@@ -553,6 +553,15 @@ one look, and a row's buttons are where every row has them.
   folded, unpicked, the structure gone (EC-224). A row gone (`when` false, its structure removed) is unpicked. Why the
   body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where
   the picked row's details do.
+- **A compact body** (`compact`, optional): the extension's view under its row in the tree, one row high (a select, a
+  line with a button: `place-body`, its key `<row key>:compact`), shown whenever its row is (folded only with the
+  structure's Other group: the row itself does not open and keeps its icon); never empty (a state in words while there
+  is nothing to choose); a placeholder has none. Mounted while drawn (the tree's window), with the body's context;
+  `edit` waits once a row and command, shared with the inspector's body (the last call runs), and a body's unmount
+  cancels what it armed (EC-224). A press on one of its controls is the control's (stopped, as a trailing button's: ui
+  tree, `TreeRowView`); one on its text picks its row. The full body stays the inspector's. Why both: the tree's row is
+  where a quick choice is made without picking (Assembly symmetry's symmetry select, PAE's Open), the inspector where
+  the whole of it is read; one row high keeps the tree virtualized (ui tree §1).
 - **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
   Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 
@@ -598,7 +607,8 @@ one look, and a row's buttons are where every row has them.
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
   (`changedPath`: the deepest key the values part at, a mapped value's `name`); Color theme's help is the viewer's
-  (`help`, ui's param help over the engine's: `representationThemeHelp`). Only representations have one so far.
+  (`help`, ui's param help over the engine's: `representationThemeHelp`). Representations have one, and a node whose
+  kind names its update command (`SceneNode.update`, plugin › Scene › Kinds: Assembly symmetry's axes).
 - **A press is a gesture**: from a press in the quick section or the full form to its release, the runs carry one
   `gesture`, so a slider's drag is one undo step (`coalesce`).
 - **Following** (EC-42): a change from elsewhere loads into the forms, sharing what is equal (`keepSame`), so only the
