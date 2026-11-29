@@ -154,6 +154,20 @@ describe('a URL read is bounded by the read policy, in the asset manager every l
     expect((q as StructPluginInternals).host.engine.state.data.cells.size).toBe(1);
     expect(q.models.history.steps.value).toHaveLength(0);
   });
+
+  it('a read past the bound says so: the limit and the size, not that nothing was read', async () => {
+    const base = testSecurityDefaults({ hosts: ['files.test'] });
+    const q = await make({ config: { security: { test: { ...base, person: { ...base.person, maxBytes: 100 } } } } });
+    const url = 'https://files.test/data/1crn.cif';
+    for (const r of [await q.api.data.download({ url }), await q.api.data.loadUrl({ url })]) {
+      expect(r.ok).toBe(false);
+      if (r.ok) continue;
+      // the limit in words, by its own code: not "The load failed: nothing was read"
+      expect(r.message).toMatch(/larger than the 100 bytes this viewer reads/);
+      expect(r.message).not.toMatch(/nothing was read/);
+      expect(r.detail).toMatchObject({ code: 'struct.security.bound-exceeded' });
+    }
+  });
 });
 
 describe('data.load-url', () => {

@@ -255,6 +255,28 @@ describe('a level dragged, a curve edited: the node shown again once the run end
     expect(m.level.value).toBe(now);
   });
 
+  it('a drag released where it was last moved says nothing of a no-op at its end', async () => {
+    const { i, ref, m } = await open();
+    const { stats } = m.info.value!;
+    // what the status line is told: each run's message
+    const said: string[] = [];
+    const heard = plugin.events.command.subscribe((e) => {
+      if (e.result.ok && e.result.message) said.push(e.result.message);
+    });
+    const before = steps();
+    i.beginGesture();
+    for (const s of [1.6, 1.8, 2]) m.moveLevel(ref, stats.mean + s * stats.sigma);
+    // the release: the histogram's last run, where it was let go, the same level again
+    m.moveLevel(ref, stats.mean + 2 * stats.sigma);
+    i.endGesture();
+    await settled();
+    expect(params(ref).type.params.isoValue).toEqual({ kind: 'relative', relativeValue: 2 });
+    expect(steps()).toBe(before + 1);
+    heard.unsubscribe();
+    expect(said.filter((t) => /so already/.test(t))).toEqual([]);
+    expect(m.level.value).toBeCloseTo(stats.mean + 2 * stats.sigma, 5);
+  });
+
   it('a curve whose run fails shows the node’s points again, not the edited ones', async () => {
     const { i } = await open();
     const values = new State<Record<string, unknown> | undefined>({

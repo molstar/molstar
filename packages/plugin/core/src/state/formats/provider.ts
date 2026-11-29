@@ -186,8 +186,8 @@ function sniffCifVariant(info: FileNameInfo, data: Uint8Array | StringLike | Sni
           return 'sfcif';
         }
       }
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // a short or truncated header holds no variant: quiet, the next sniffer is tried
     }
   } else if (info.ext === 'cif') {
     // a string, bytes or a response, searched in the form it is held in (`Sniffable.sniffText`)

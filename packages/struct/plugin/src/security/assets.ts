@@ -33,6 +33,11 @@ export interface PolicyAssetManager extends AssetManager {
    * never by whichever run holds the lane; the latest binding of a prefix wins. Returns its removal.
    */
   bindScope(prefix: string, scope: ReadScope): () => void;
+  /**
+   * Why the latest read of `location` stopped at the policy's bound (its size or time), if it did: a read the engine's
+   * transform ran fails without its reason (the state reverts the node), and the load that asked says it.
+   */
+  refusalOf(location: string): SecurityRefusal | undefined;
 }
 
 export interface PolicyAssetManagerOptions {
@@ -64,11 +69,26 @@ function mergedOptions(
   };
 }
 
+/** A size bound in the person's words: `50 MB`, `1 GB`. */
+function bytesWord(n: number): string {
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${Number(v.toFixed(1))} ${units[i]}`;
+}
+
+/** What a read past `maxBytes` says: the limit, in words (not "the limit"). */
+const largerThan = (maxBytes: number) => `larger than the ${bytesWord(maxBytes)} this viewer reads`;
+
 /** Core's refusals of a read in progress, coded: a refused redirect, else a size or time bound. */
-const coded = (uri: string) => (why: string) =>
+const coded = (uri: string, grant: ReadGrant) => (why: string) =>
   new SecurityRefusal(
     /redirect/.test(why) ? 'struct.security.redirect-refused' : 'struct.security.bound-exceeded',
-    why,
+    why === 'larger than the limit' ? largerThan(grant.maxBytes) : why,
     uri,
   );
 
@@ -80,7 +100,11 @@ async function within<T>(
   f: (s: AbortSignal) => Promise<T>,
 ): Promise<T> {
   try {
-    return await bounded(uri, signal, f, { timeoutMs: grant.timeoutMs, redirect: grant.redirect, refuse: coded(uri) });
+    return await bounded(uri, signal, f, {
+      timeoutMs: grant.timeoutMs,
+      redirect: grant.redirect,
+      refuse: coded(uri, grant),
+    });
   } catch (e) {
     if (isSecurityRefusal(e) || Task.isAbort(e) || signal?.aborted) throw e;
     // the inner manager's messages name the location whole (a query's token): what the log shows is redacted
@@ -102,6 +126,23 @@ export function policyAssetManager(
     const r = new SecurityRefusal(j.code, j.reason, uri);
     options.onRefused?.(r);
     return r;
+  };
+  /** Why each URL's latest read stopped at a bound (the latest few: a load asks right after its read failed). */
+  const stopped = new Map<string, SecurityRefusal>();
+  /** The key of a location: the URL as the parser writes it (a load and the manager name one URL alike). */
+  const keyOf = (location: string) => {
+    try {
+      return new URL(location).href;
+    } catch {
+      return location;
+    }
+  };
+  const stoppedAt = (location: string, e: unknown) => {
+    if (!isSecurityRefusal(e) || e.code !== 'struct.security.bound-exceeded') return;
+    const url = keyOf(location);
+    stopped.delete(url);
+    stopped.set(url, e);
+    if (stopped.size > 16) stopped.delete(stopped.keys().next().value!);
   };
   /** The net options each held asset was read with: a held asset is judged by origin, served by its own read. */
   const heldNet = new Map<string, Net>();
@@ -147,6 +188,8 @@ export function policyAssetManager(
   ) {
     if (!Asset.isUrl(asset)) return inner.resolve(asset, type, store);
     return Task.create(`Read ${redactLocation(asset.url)}`, async (ctx) => {
+      // any later outcome of the URL (a success, another failure) replaces what an earlier read stopped at
+      stopped.delete(keyOf(asset.url));
       const j = judge(asset, scope(asset.url));
       const given = typeof store === 'object' ? store.signal : undefined;
       const t = target(asset, j.url);
@@ -154,6 +197,9 @@ export function policyAssetManager(
       const result = await within(asset.url, j, given, (signal) => {
         const o = mergedOptions(store, j, signal, h);
         return inner.resolve(t, type, o).runInContext(ctx);
+      }).catch((e) => {
+        stoppedAt(asset.url, e);
+        throw e;
       });
       const keeps = typeof store === 'object' ? store.store !== false : store !== false;
       if (t === asset && keeps && !h) {
@@ -180,7 +226,7 @@ export function policyAssetManager(
       );
       if (reader.size > j.maxBytes) {
         reader.dispose();
-        throw new SecurityRefusal('struct.security.bound-exceeded', `larger than ${j.maxBytes} bytes`, asset.url);
+        throw new SecurityRefusal('struct.security.bound-exceeded', largerThan(j.maxBytes), asset.url);
       }
       return reader;
     });
@@ -216,6 +262,7 @@ export function policyAssetManager(
   };
   return Object.assign(view(fromRunner), {
     check: (location: string, origin: ReadOrigin) => policy.check(location, origin),
+    refusalOf: (location: string) => stopped.get(keyOf(location)),
     forScope: (scope: ReadScope) => view(() => scope),
     bindScope: (prefix: string, scope: ReadScope) => {
       const binding = { prefix, scope };

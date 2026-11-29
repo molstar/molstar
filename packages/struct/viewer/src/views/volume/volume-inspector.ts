@@ -98,6 +98,9 @@ export class VolumeReprModel {
   readonly #params: ReadonlyState<Values | undefined>;
   /** A level dragged: shown at once, until the node is read again after the release. */
   readonly #drag = new State<number | undefined>(undefined);
+  /** The level the drag's last run was for, and the runs in flight: the release at that level runs nothing. */
+  #sent: string | undefined;
+  #inflight = 0;
   /** A curve edited: shown at once, until it is committed and read again. */
   readonly #points = new State<readonly TransferPoint[] | undefined>(undefined);
   readonly #stop: () => void;
@@ -112,7 +115,12 @@ export class VolumeReprModel {
     this.unit = rows.unit;
     this.#params = derive(i.values, (v) => (v?.type as { params?: Values } | undefined)?.params);
     // the node read again: what was dragged is what it holds now
-    this.#stop = listen(i.values, () => this.#drag.set(undefined));
+    this.#stop = listen(i.values, () => {
+      this.#drag.set(undefined);
+      // the node changed beyond the drag's runs (an undo): the same level dragged again is a change
+      if (!this.#inflight && JSON.stringify((this.#params.value as Values | undefined)?.isoValue) !== this.#sent)
+        this.#sent = undefined;
+    });
   }
 
   // --- a slice's plane (grid mode: frame and plane slices are placed by their form) ---
@@ -186,16 +194,29 @@ export class VolumeReprModel {
   /**
    * A marker moved (pointer rate): shown at once and run within the press's gesture (one step). Once its run settles
    * the node's value is shown again: the read that follows a change, at once for one that changed nothing (a drag back
-   * to where it was) or failed.
+   * to where it was) or failed. The release, where the last move left the marker, runs nothing: the drag's last result
+   * is the one the status line keeps, not "so already".
    */
   moveLevel(id: string, value: number) {
     const v = this.info.value;
     if (id !== this.ref || !v) return;
     this.#drag.set(value);
-    void this.i.edit('type.params.isoValue', isoIn(this.unit.value, value, v.stats))?.then((r) => {
-      const changed = r.ok && (r as { result?: { changed?: boolean } }).result?.changed !== false;
-      if (!changed && this.#drag.value === value) this.#drag.set(undefined);
-    });
+    const iso = isoIn(this.unit.value, value, v.stats);
+    const key = JSON.stringify(iso);
+    if (key === this.#sent) return;
+    const running = this.i.edit('type.params.isoValue', iso);
+    if (!running) return;
+    this.#sent = key;
+    this.#inflight++;
+    void running
+      .then((r) => {
+        const changed = r.ok && (r as { result?: { changed?: boolean } }).result?.changed !== false;
+        if (!changed) {
+          if (this.#sent === key) this.#sent = undefined;
+          if (this.#drag.value === value) this.#drag.set(undefined);
+        }
+      })
+      .finally(() => this.#inflight--);
   }
 
   /** The level's field in the unit shown: its text, and the value in the other unit. */
