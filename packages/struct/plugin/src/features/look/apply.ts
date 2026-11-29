@@ -369,8 +369,17 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
         const code = (r as { detail?: { code?: string } }).detail?.code ?? 'struct.preset.failed';
         throw codedError(code, r.message);
       }
-      const label = `Preset: ${preset.title}`;
-      return { ...Changed(label), label, data: { nodes: r.value ?? [] } };
+      // a targeted apply says what to (plugin › History, Step labels); else the preset's own step
+      // the step's words, loaded with the first step that needs them (off the app's start)
+      const { nodeWords, StepWords, targetWords } = await import('../../commands/step-words.js');
+      const to = args.target === undefined ? undefined : targetWords(args.target, nodeWords(scene()));
+      const label = StepWords.preset(preset.title, to);
+      return {
+        ...Changed(`Preset: ${preset.title}`),
+        label,
+        ...(to !== undefined ? { target: '' } : {}),
+        data: { nodes: r.value ?? [] },
+      };
     },
     async dryRun(args) {
       const structures = structuresFor(ctx, args.target);

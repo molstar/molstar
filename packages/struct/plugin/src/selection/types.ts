@@ -48,6 +48,11 @@ export interface Target {
   /** Scene node ids; default 'current' (plugin › Scene › Current structures). */
   readonly structures?: 'current' | readonly Ref[];
   readonly select: Address;
+  /**
+   * What the person called it, when a compiled form is all the target holds (a script's selection as written: `resn
+   * REA`): the words a step says (plugin › History › Step labels); never read to resolve it.
+   */
+  readonly label?: string;
 }
 
 /** A `Target`, or one of its text forms read by the target reader. */

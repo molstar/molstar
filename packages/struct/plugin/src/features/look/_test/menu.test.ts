@@ -390,7 +390,7 @@ describe('the legends of the themes in use (plugin › Themes › Legends)', () 
   it("secondary structure's legend in the theme's words, not its keys", async () => {
     await p.run('representation.color-by', { target: 'all', theme: 'secondary-structure' });
     const labels = p.models.lookMenu.legends.value[0].legend.items.map((i) => i.label);
-    expect(labels).toEqual(expect.arrayContaining(['Alpha helix', 'Three ten helix', 'Beta strand', 'DNA', 'Other']));
+    expect(labels).toEqual(expect.arrayContaining(['Alpha helix', '3-10 helix', 'Beta strand', 'DNA', 'Other']));
     expect(labels.some((l) => /[a-z][A-Z]/.test(l))).toBe(false);
   });
 

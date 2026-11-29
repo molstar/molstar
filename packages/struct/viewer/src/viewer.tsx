@@ -71,6 +71,7 @@ import { framesChrome } from './views/trajectory/frames-bar.js';
 import { openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
 import { hostsPromptChrome } from './hosts-prompt.js';
 import { scenePickedCell } from './views/scene/scene-picked.js';
+import { followLogFilter } from './views/history/history-tab.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -169,15 +170,17 @@ export async function createStructViewer(
     const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
       (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person', ...options });
     const bridge = statusBridge(plugin, {
-      // a failure's Show: the Log at its problems
+      // a failure's Show: History, the Log under its steps at its problems
       showLog: () => {
         plugin.models.log.setFilter(LogProblems);
-        void run('view.open', { view: 'core.card.log' });
+        void run('view.open', { view: 'core.tab.history' });
       },
       ...(options.timers ? { timers: options.timers } : {}),
       ...(spec.busy?.showAfterMs !== undefined ? { busyAfterMs: spec.busy.showAfterMs } : {}),
     });
     undo.push(() => bridge.dispose());
+    // the Log's filter as the person left it, followed (viewer › History and Log)
+    undo.push(followLogFilter(plugin));
     const theme = themeState(plugin, spec.theme ?? 'auto');
     const root = document.createElement('div');
     root.setAttribute(ViewerRoot, '');
@@ -467,7 +470,7 @@ export async function createStructViewer(
         pane={m.pane}
         splash={spec.splash !== false}
         reserve={spec.bottomRow?.reservePx ?? 160}
-        openLog={() => void run('view.open', { view: 'core.card.log' })}
+        openLog={() => void run('view.open', { view: 'core.tab.history' })}
         canvasRef={(el) => {
           canvasEl = el;
           chrome.attach(el);

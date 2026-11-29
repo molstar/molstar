@@ -54,11 +54,18 @@ const union = (xs: readonly Loci[], parent: StructureElement.Loci['structure']) 
 const PolymerTypes: ReadonlySet<RepType> = new Set(['cartoon', 'putty', 'tube', 'backbone']);
 
 /** The component's representation of a type, as the type asks (licorice sticks, a wireframe mesh, a tube). */
-export async function addRepresentation(ops: Ops, structure: Ref, component: Ref, type: RepType): Promise<void> {
+export async function addRepresentation(
+  ops: Ops,
+  structure: Ref,
+  component: Ref,
+  type: RepType,
+  words?: string,
+): Promise<void> {
   const rep = MolstarReps[type];
   await ops.ensureNames({ representations: [rep.type] });
   await ops.run('representation.set', {
-    target: { structures: [structure], select: { node: component } },
+    // the selection as written names the step ("Show chain A as ball & stick"), not the console's component
+    target: { structures: [structure], select: { node: component }, ...(words ? { label: words } : {}) },
     type: rep.type,
     ...(rep.typeParams ? { params: rep.typeParams } : {}),
   });
@@ -71,7 +78,14 @@ export async function addRepresentation(ops: Ops, structure: Ref, component: Ref
 }
 
 /** Adds atoms to the console's component of a type, making it when there is none. */
-async function addOwn(ops: Ops, w: Where, shown: readonly Shown[], type: RepType, atoms: Loci): Promise<void> {
+async function addOwn(
+  ops: Ops,
+  w: Where,
+  shown: readonly Shown[],
+  type: RepType,
+  atoms: Loci,
+  words?: string,
+): Promise<void> {
   // What another component shows as this type already: not drawn twice. A polymer representation takes the polymer
   // only (`show cartoon` after a load: the waters and the ligand left, PyMOL draws nothing more; Mol* would refuse).
   const others = shown.filter((x) => !x.own && x.types.includes(type)).map((x) => x.loci);
@@ -91,7 +105,7 @@ async function addOwn(ops: Ops, w: Where, shown: readonly Shown[], type: RepType
   const ref = made.value?.ref;
   if (!ref) throw new HostFailure(`Could not make a component for ${type}.`);
   ops.names.update({ display: { ...ops.names.value.display, [ref]: type } });
-  await addRepresentation(ops, w.ref, ref, type);
+  await addRepresentation(ops, w.ref, ref, type, words);
 }
 
 /** Takes atoms out of what shows a type: the console's component, and the others (in place, or by splitting). */
@@ -151,7 +165,7 @@ export async function display(ops: Ops, cmd: Extract<Command, { kind: 'display' 
     if (cmd.mode !== 'hide') {
       if (cmd.reps === 'all')
         throw new HostFailure('Showing everything at once is not supported.', 'Name a representation.');
-      for (const t of cmd.reps) await addOwn(ops, w, shownOf(ops, w), t, w.loci);
+      for (const t of cmd.reps) await addOwn(ops, w, shownOf(ops, w), t, w.loci, cmd.sel.text);
     }
     atoms += atomCount(w.loci);
   }
@@ -178,7 +192,7 @@ export async function cartoon(ops: Ops, cmd: Extract<Command, { kind: 'cartoon' 
     const y = StructureElement.Loci.intersect(drawn, w.loci);
     if (!atomCount(y)) continue;
     for (const t of from) await hideType(ops, w, t, y);
-    await addOwn(ops, w, shownOf(ops, w), to, y);
+    await addOwn(ops, w, shownOf(ops, w), to, y, cmd.sel.text);
     atoms += atomCount(y);
   }
   if (!atoms) return `Nothing in '${cmd.sel.text}' is shown as a cartoon: show it first (show cartoon, …).`;

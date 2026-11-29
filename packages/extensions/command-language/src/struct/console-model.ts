@@ -157,6 +157,11 @@ export interface ConsoleModelOptions {
   readonly now?: () => number;
   /** The entries kept (`ConsoleDefaults.maxEntries`); past it the oldest go. */
   readonly maxEntries?: number;
+  /**
+   * The plugin's one log (reporting › One log): a submission refused before it runs (a line that does not read, a file
+   * not given) is written there, as a failed run is by the runner; the console's quiet runs say nothing else.
+   */
+  readonly log?: { write(entry: { text: string; kind: 'error'; source: string; code?: string }): unknown };
 }
 
 export class ConsoleModel {
@@ -341,15 +346,13 @@ export class ConsoleModel {
     const preview = this.preview(text, dialect, files);
     const errors = preview.diagnostics.filter((d) => d.severity === 'error');
     if (errors.length) {
-      return this.#finish(
-        entry,
-        'failed',
-        errors.map((d) => ({
-          kind: 'error',
-          text: formatDiagnostic(text, { ...d, hint: undefined } as typeof d),
-          ...(d.hint ? { hint: d.hint } : {}),
-        })),
-      );
+      const lines = errors.map((d) => ({
+        kind: 'error' as const,
+        text: formatDiagnostic(text, { ...d, hint: undefined } as typeof d),
+        ...(d.hint ? { hint: d.hint } : {}),
+      }));
+      this.#logRefusal(lines.map((l) => l.text).join('\n'), 'command-language.invalid');
+      return this.#finish(entry, 'failed', lines);
     }
     const lone = preview.commands.length === 1 ? preview.commands[0] : undefined;
     const commands = this.options.commands;
@@ -369,12 +372,20 @@ export class ConsoleModel {
       | undefined;
     const lines: ConsoleLine[] = (value?.outputs ?? []).map((o) => ({ kind: o.kind, text: o.text }));
     if (!r.ok) {
+      // a refusal (`check`) is no run the runner logs; a failed run it logged already
+      if (r.code === 'invalid' || r.code === 'blocked')
+        this.#logRefusal(r.message, (r.detail as { code?: string } | undefined)?.code);
       return this.#finish(entry, 'failed', [
         ...lines,
         { kind: 'error', text: r.message, ...(r.hint ? { hint: r.hint } : {}) },
       ]);
     }
     return this.#finish(entry, 'done', lines.length ? lines : [{ kind: 'did', text: r.message || 'Done.' }]);
+  }
+
+  /** A refused submission in the plugin's log, as the runner writes a failed run (source `script`). */
+  #logRefusal(text: string, code?: string) {
+    this.options.log?.write({ text, kind: 'error', source: 'script', ...(code ? { code } : {}) });
   }
 
   /** A new entry, running, at the end; past `maxEntries` the oldest go (the copy is at most that long). */

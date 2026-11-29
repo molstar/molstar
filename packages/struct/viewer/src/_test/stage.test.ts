@@ -9,6 +9,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { State, Subject } from '@molstar/core/reactive';
 import { domView, flush } from '@molstar/ui/dom';
+import { findView } from '@molstar/ui/shell/layout';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
@@ -91,10 +92,11 @@ describe('the stage and its chrome', () => {
       ['error', 'data'],
       ['error', 'data'],
     ]);
-    // Show opens the Log, at its problems
+    // Show opens History, the Log under its steps at its problems
     status.current.value!.actions![1].run();
     await microtasks();
-    expect(m.viewer.shell.card.value?.ref).toBe('core.card.log');
+    expect(m.viewer.shell.card.value).toBeUndefined();
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.history')?.group.active).toBe('core.tab.history');
     expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
     plugin.models.log.setFilter({});
     // a task past the wait, with Cancel aborting its signal

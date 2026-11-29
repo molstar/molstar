@@ -7,11 +7,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DomHost, flush, render } from '../../dom/index.js';
+import { showPopovers } from '../../testing/popovers.js';
 import { shownInOrder } from '../../testing/virtual-list.js';
 import { axeViolations } from '../../testing/axe.js';
-import { LogModel } from '../log-model.js';
+import { type LogFilter, LogModel } from '../log-model.js';
 import { DefaultLogViewLabels, LogView } from '../log-view.js';
 
 // The log's view (log §3): recycled one-line rows, newest last and kept at the bottom, the filters and the text filter.
@@ -28,6 +29,12 @@ const tick = () => {
   flush();
 };
 
+let removePopoverStyle: (() => void) | undefined;
+beforeAll(() => {
+  removePopoverStyle = showPopovers();
+});
+afterAll(() => removePopoverStyle?.());
+
 beforeEach(() => {
   DomHost.requestAnimationFrame = (f) => void queue.push(f);
 });
@@ -38,10 +45,10 @@ afterEach(() => {
   queue = [];
 });
 
-function mount(log: LogModel) {
+function mount(log: LogModel, kept?: LogFilter[]) {
   const el = document.createElement('div');
   document.body.append(el);
-  const dispose = render(() => <LogView log={log} />, el);
+  const dispose = render(() => <LogView log={log} onFilter={kept ? (f) => kept.push(f) : undefined} />, el);
   return { el, dispose };
 }
 
@@ -50,8 +57,18 @@ const texts = (el: HTMLElement) => {
   return shownInOrder(el, '[data-kind]').map((e) => e.querySelector('[data-tip-part]')?.textContent ?? '');
 };
 
-const pick = (el: HTMLElement, label: string) =>
-  ([...el.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement).click();
+const button = (root: ParentNode, label: string) =>
+  [...root.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement;
+const pick = (el: HTMLElement, label: string) => button(el, label).click();
+/** The More filters popover (opened if closed), in the document: it floats over the view. */
+const more = (el: HTMLElement) => {
+  if (!document.querySelector('[role=dialog]')) {
+    pick(el, 'More filters');
+    flush();
+  }
+  return document.querySelector<HTMLElement>('[role=dialog]')!;
+};
+const pickMore = (el: HTMLElement, label: string) => button(more(el), label).click();
 
 describe('LogView', () => {
   it('lists the entries oldest first, newest last, each a one-line row with the side tooltip', () => {
@@ -126,21 +143,24 @@ describe('LogView', () => {
     log.flush();
     flush();
     expect(texts(el)).toHaveLength(4);
-    const pressed = () => [...el.querySelectorAll('[aria-pressed=true]')].map((b) => b.getAttribute('aria-label'));
+    const pressed = () =>
+      [...document.querySelectorAll('[aria-pressed=true]')].map((b) => b.getAttribute('aria-label'));
     expect(pressed()).toEqual(['All']);
-    pick(el, 'Transforms');
+    pickMore(el, 'Transforms');
     expect(log.filter.value).toEqual({ source: 'Transforms' });
     expect(texts(el)).toEqual(['Created Model', 'Created Structure']);
-    pick(el, 'Messages');
+    pickMore(el, 'Messages');
     expect(texts(el)).toEqual(['Colored the polymer', 'No such chain']);
     pick(el, 'Warnings');
     expect(texts(el)).toEqual(['No such chain']);
-    expect(pressed()).toEqual(['Warnings', 'Messages']);
+    // the popover's choice in force: its button reads pressed
+    expect(pressed()).toEqual(['Warnings', 'More filters', 'Messages']);
     pick(el, 'Info');
     expect(texts(el)).toEqual(['Colored the polymer', 'No such chain']);
     // A pressed source again: every source.
-    pick(el, 'Messages');
-    expect(pressed()).toEqual(['Info', 'Warnings']);
+    pickMore(el, 'Messages');
+    flush();
+    expect(pressed()).toEqual(['Warnings', 'Info']);
     expect(texts(el)).toHaveLength(4);
 
     pick(el, 'All');
@@ -186,6 +206,122 @@ describe('LogView', () => {
     // none of it on a plain entry
     expect(plain.textContent).not.toContain('×');
     expect([...plain.querySelectorAll('button')].every((b) => b.hidden)).toBe(true);
+  });
+
+  it('a few icons in the toolbar (All, Errors, Warnings, Info), each with its count; the rest under More filters', () => {
+    const log = new LogModel();
+    const { el } = mount(log);
+    log.write({ text: 'a', kind: 'error' });
+    log.write({ text: 'b', kind: 'error' });
+    log.write({ text: 'c', kind: 'warning' });
+    log.write({ text: 'd', kind: 'success', source: 'data' });
+    log.flush();
+    flush();
+    const toolbar = el.querySelector<HTMLElement>('[role=toolbar]')!;
+    const names = [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['All', 'Errors', 'Warnings', 'Info', 'More filters']);
+    // the counts: beside the icon, and in the tooltip; none at none
+    expect(button(toolbar, 'Errors').textContent).toBe('2');
+    expect(button(toolbar, 'Errors').getAttribute('data-tip')).toBe('Show the errors (2)');
+    expect(button(toolbar, 'Warnings').textContent).toBe('1');
+    expect(button(toolbar, 'Info').textContent).toBe('');
+    expect(button(toolbar, 'Info').getAttribute('data-tip')).toBe('Show the info messages');
+    expect(button(toolbar, 'All').getAttribute('data-tip')).toBe('Show everything (4)');
+    log.write({ text: 'e', kind: 'error' });
+    log.flush();
+    flush();
+    expect(button(toolbar, 'Errors').textContent).toBe('3');
+    // the rest: the other kinds, then Messages and a source each, named
+    expect(button(toolbar, 'More filters').getAttribute('aria-expanded')).toBe('false');
+    const popover = more(el);
+    expect(button(toolbar, 'More filters').getAttribute('aria-expanded')).toBe('true');
+    expect(popover.getAttribute('aria-label')).toBe('Filters');
+    expect([...popover.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Success',
+      'Debug',
+      'Messages',
+      'data',
+    ]);
+    expect(button(popover, 'Success').getAttribute('data-tip')).toBe('Show what succeeded (1)');
+  });
+
+  it('each filter shows its kind: Errors, Warnings, Info; Success and Debug from the popover', () => {
+    const log = new LogModel();
+    const { el } = mount(log);
+    for (const kind of ['info', 'success', 'warning', 'error', 'debug'] as const) log.write({ text: kind, kind });
+    log.flush();
+    const only = (open: () => void, kinds: string[]) => {
+      open();
+      expect(texts(el)).toEqual(kinds);
+      pick(el, 'All');
+      expect(texts(el)).toHaveLength(5);
+    };
+    only(() => pick(el, 'Errors'), ['error']);
+    only(() => pick(el, 'Warnings'), ['warning']);
+    only(() => pick(el, 'Info'), ['info']);
+    only(() => pickMore(el, 'Success'), ['success']);
+    only(() => pickMore(el, 'Debug'), ['debug']);
+    // toggles combine across the toolbar and the popover
+    pick(el, 'Errors');
+    pickMore(el, 'Success');
+    expect(texts(el)).toEqual(['success', 'error']);
+    expect(button(el, 'More filters').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('the popover closes on Escape (the focus back on its button) and on a press outside (the shared rule)', async () => {
+    const log = new LogModel();
+    const { el } = mount(log);
+    more(el);
+    await new Promise((r) => setTimeout(r, 0));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(button(el, 'More filters'));
+    more(el);
+    await new Promise((r) => setTimeout(r, 0));
+    const outside = document.createElement('div');
+    document.body.append(outside);
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    flush();
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+  });
+
+  it('tells a person’s filter to `onFilter` (the app keeps it), not one set otherwise (a status line’s)', () => {
+    const log = new LogModel();
+    const kept: LogFilter[] = [];
+    const { el } = mount(log, kept);
+    log.write({ text: 'x', source: 'data' });
+    log.flush();
+    flush();
+    pick(el, 'Errors');
+    pick(el, 'Warnings');
+    pickMore(el, 'data');
+    pick(el, 'All');
+    log.setFilter({ kinds: ['warning', 'error'] });
+    expect(kept).toEqual([
+      { kinds: ['error'] },
+      { kinds: ['warning', 'error'] },
+      { kinds: ['warning', 'error'], source: 'data' },
+      {},
+    ]);
+  });
+
+  it('a kept filter on a source that writes nothing now shows in the popover, pressed, so it can be cleared', () => {
+    const log = new LogModel();
+    log.setFilter({ kinds: ['error'], source: 'gone' });
+    const { el } = mount(log);
+    log.write({ text: 'x', kind: 'error' });
+    log.flush();
+    flush();
+    expect(button(el, 'More filters').getAttribute('aria-pressed')).toBe('true');
+    const popover = more(el);
+    expect(button(popover, 'gone').getAttribute('aria-pressed')).toBe('true');
+    button(popover, 'gone').click();
+    flush();
+    expect(log.filter.value).toEqual({ kinds: ['error'] });
+    expect(texts(el)).toEqual(['x']);
+    // cleared, it is gone from the popover (nothing writes it)
+    expect(button(more(el), 'gone')).toBeUndefined();
   });
 
   it('says when nothing is logged yet', () => {

@@ -32,7 +32,8 @@ describe('nameToLabel (sentence case, styles §2)', () => {
     expect(nameToLabel('ssao')).toBe('SSAO');
     // a color map's keys (secondary structure's): molecule types in capitals
     expect(nameToLabel('dna')).toBe('DNA');
-    expect(nameToLabel('threeTenHelix')).toBe('Three ten helix');
+    expect(nameToLabel('threeTenHelix')).toBe('3-10 helix');
+    expect(nameToLabel('piHelix')).toBe('Pi helix');
     expect(nameToLabel('probeRadiusÅ')).toBe('Probe radius Å');
     expect(nameToLabel('offsetZ')).toBe('Offset Z');
     // element symbols as names

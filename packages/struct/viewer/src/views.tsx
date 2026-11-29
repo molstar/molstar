@@ -18,7 +18,7 @@ import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Granularity, NodeKind, NodeLevel } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution } from './spec.js';
-import { HistoryTabView, LogCardView } from './views/history/history-tab.js';
+import { HistoryTabView } from './views/history/history-tab.js';
 import { HomeView } from './views/home/home-view.js';
 import { ExportView } from './views/export/export-view.js';
 import { HelpView } from './views/help/help-tab.js';
@@ -231,14 +231,6 @@ export function DefaultParts(): PlaceContribution[] {
       fill: true,
       heading: (v) => storyHeading(v.plugin),
       view: StoryCardView,
-    },
-    // the Log (viewer › History and Log): opened from History's header and the status line, at its problems
-    {
-      place: 'card',
-      id: 'core.card.log',
-      label: 'Log',
-      icon: 'scroll-text',
-      view: LogCardView,
     },
     // the toolbar's pill, minimal (viewer › Stage › The toolbar): Clear focus while something is focused ·
     // Interact | Select (the level beside it) · Reset camera, Expand · View options: Spin, Measure, Canvas settings,

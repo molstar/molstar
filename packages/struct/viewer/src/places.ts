@@ -119,7 +119,7 @@ function overridden<P extends { readonly id: string; readonly place: string }>(
  * The spec's places, then its eager extensions' (owned by each), overridden and ordered; throws `struct.viewer.*` on an
  * id nobody contributes. Two parts with one id fail when the model takes them (`struct.compose.duplicate-id`).
  */
-export function resolvePlaces(spec: StructViewerSpec): Omit<ResolvedPlaces, 'model'> {
+export function resolvePlaces(spec: StructViewerSpec): Omit<ResolvedPlaces, 'model'> & { retired: string[] } {
   const overrides = spec.overrides ?? {};
   const listed: (readonly [string, PlaceContribution])[] = [
     ...spec.places.map((p) => ['viewer', p] as const),
@@ -132,9 +132,18 @@ export function resolvePlaces(spec: StructViewerSpec): Omit<ResolvedPlaces, 'mod
     ...listed.map(([, p]) => p.id),
     ...(spec.extensions ?? []).filter(isLazy).flatMap((e) => stubRows(e).map((p) => p.id)),
   ]);
-  const removed = new Set<string>();
+  // a retired part a host spec still names (an order list, an override): left out and said (`retired`: the composition
+  // warns, `struct.viewer.retired-part`), never a failure at start; a part still contributed under the id keeps it
+  const retired = Object.keys(RetiredParts).filter(
+    (id) =>
+      id.includes('.') &&
+      !ids.has(id) &&
+      [spec.tabs, spec.cards, spec.toolbar, Object.keys(overrides)].some((l) => l?.includes(id)),
+  );
+  const removed = new Set<string>(retired);
   for (const [id, o] of Object.entries(overrides)) {
-    if (!ids.has(id)) fail('struct.viewer.unknown-override', `The override '${id}' names no part.`, id);
+    if (!ids.has(id) && !removed.has(id))
+      fail('struct.viewer.unknown-override', `The override '${id}' names no part.`, id);
     if (o === null) removed.add(id);
   }
   const owned = listed.flatMap(([owner, p]) => {
@@ -156,6 +165,7 @@ export function resolvePlaces(spec: StructViewerSpec): Omit<ResolvedPlaces, 'mod
     editors: of('editor'),
     sections: places.filter((p): p is SectionPart => SectionPlaces.has(p.place as SectionPlace)),
     owned,
+    retired,
   };
 }
 
@@ -178,6 +188,13 @@ export function composePlaces(
     if (!composed.has(e.id))
       fail('struct.viewer.unknown-extension', `The viewer part '${e.id}' has no plugin part: compose '${e.id}'.`, e.id);
   const resolved = resolvePlaces(spec);
+  for (const id of resolved.retired)
+    plugin.models.log.write({
+      text: `'${id}' is retired (now ${RetiredParts[id]}): left out of the spec.`,
+      kind: 'warning',
+      code: 'struct.viewer.retired-part',
+      source: id,
+    });
   const lazy = (spec.extensions ?? []).filter(isLazy);
   // a lazy viewer part not in yet (its error, once its chunk or its rows failed): its owner reads `loading` while its
   // plugin part is loaded, `failed` once it failed, so its stub stays drawn with what happened and Retry
@@ -308,8 +325,18 @@ export function composePlaces(
 }
 
 /**
+ * Retired parts by their id or name, and the part that took them in (viewer › History and Log: the Log card is
+ * History's lower part): a script, a link or a kept layout naming one still opens.
+ */
+export const RetiredParts: Readonly<Record<string, string>> = {
+  'core.card.log': 'core.tab.history',
+  log: 'core.tab.history',
+};
+
+/**
  * The views a caller's name may mean: the part's id, else every part whose last segment it is (`scene` for
- * `core.tab.scene`); one is the view, none or several an error the caller says.
+ * `core.tab.scene`), else what took in a retired part (`RetiredParts`); one is the view, none or several an error the
+ * caller says.
  */
 export function partIdsOf(name: string, ids: Iterable<string>): string[] {
   const found: string[] = [];
@@ -317,7 +344,8 @@ export function partIdsOf(name: string, ids: Iterable<string>): string[] {
     if (id === name) return [id];
     if (id.slice(id.lastIndexOf('.') + 1) === name) found.push(id);
   }
-  return found;
+  const heir = RetiredParts[name];
+  return found.length || heir === undefined ? found : partIdsOf(heir, ids);
 }
 
 /** What each plugin was told of the places' failures: once an entry and a kind. */

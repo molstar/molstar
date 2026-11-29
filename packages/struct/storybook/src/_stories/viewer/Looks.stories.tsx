@@ -130,6 +130,23 @@ export const Legends = looksStory({}, [
   ...common,
 ]);
 
+/** The legends in their themes' words: secondary structure and entities, never a raw key. */
+export const LegendWords = {
+  name: 'Legends in words',
+  ...looksStory(
+    {
+      then: async (v) => {
+        await v.run('representation.color-by', { target: 'polymer', theme: 'secondary-structure' });
+        await v.run('representation.color-by', { target: 'ligand', theme: 'entity-id' });
+      },
+    },
+    [
+      'check: the corner’s Secondary Structure legend in words: "Alpha helix", "3-10 helix", "Beta strand", "DNA" (never alphaHelix, threeTenHelix); the Entity Id legend "Entity 2" (never "2|0").',
+      ...common,
+    ],
+  ),
+};
+
 /** The canvas settings card. */
 export const CanvasSettings = looksStory({ then: (v) => void v.run('view.open', { view: 'core.card.canvas' }) }, [
   "check: the card in the panel's place: Background and Lighting and effects open (Lighting, Occlusion, Shadow, Outline, Fog, Illumination, Depth of field, Bloom), Marking, Camera, Clipping folded, then This device ⌁ folded (Pixel scale, Resolution, Antialiasing, Sharpening, Transparency, Hi-Z, Backend, …: neither undone nor saved).",

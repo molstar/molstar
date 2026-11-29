@@ -675,6 +675,23 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   it fits; no per-step budget turns undo off. An undo slower than `config.history.applyBudgetMs` is said
   (`struct.history.slow-step`).
 
+### Step labels
+
+A step says what was done to what: a command naming a target and a theme or a style returns its run's `label` from the
+one words module (`commands/step-words.ts`: `StepWords`, `targetWords`, `nodeWords`, `colorWords`, `inSentence`; loaded
+with the first step that needs it, off the app's start), and `target: ''` (the target is in the label, not repeated
+beside it): `representation.color-by` "Color all by secondary structure", `representation.set` "Show polymer as ball &
+stick", `representation.color` "Color ligand red", `representation.add-layer` "Add transparency layer to water" (no
+article before a kind: it reads for every kind), a cleared value (`'clear'`) "Clear transparency on water", "Clear color
+on ligand", a targeted `structure.apply-preset` "Apply polymer cartoon to 1CBS" (untargeted or over `all`: "Preset:
+<title>"). A target reads by its `label` when it has one (what the person called it: a script's selection as written,
+"resn REA"), else as typed; a node it names (`@ref`, `@ref: chain A`, `{ node }`) by its label, else its kind ("a
+component"), never its ref ("chain A of 1CBS"); a compiled query "the query", a combination "the combined selection",
+exact atoms "the picked atoms". A color by its name when it has one ("red", from `#ff0000` too), else as hex. A title
+inside a sentence takes the forms' casing (ui's `nameToLabel`: "chain ID"), lower case but for initialisms and words
+written their own way (`pLDDT`). Why: "Color by" with "all" beside it read as "Color by all", and a ref is no word
+(reporting › Language: one module per area).
+
 ### Groups
 
 The manager's `groupHooks` are the runner's: `begin` takes one checkpoint and one engine transaction (a history group),
@@ -737,10 +754,12 @@ viewer reacts (EC-240).
 
 ## Targets
 
-`Target` (`src/selection/types.ts`): plain JSON, what a command takes, a component holds, a session stores. Its `select`
-is an address form: `all`, `selection` (the live selection, read at run time), `keyword`, `address`, `query` (with its
-`language`), `expression` (compiled MolScript), `bundle` (exact atoms, with a `structureHash`), `node`, `combine`
-(union, intersect, subtract), `around` (a radius, whole residues by default), `live` (`selection`, `focus`).
+`Target` (`src/selection/types.ts`): plain JSON, what a command takes, a component holds, a session stores; an optional
+`label`, what the person called it (a script's selection as written), is the words a step says and never resolves
+anything (plugin › History › Step labels). Its `select` is an address form: `all`, `selection` (the live selection, read
+at run time), `keyword`, `address`, `query` (with its `language`), `expression` (compiled MolScript), `bundle` (exact
+atoms, with a `structureHash`), `node`, `combine` (union, intersect, subtract), `around` (a radius, whole residues by
+default), `live` (`selection`, `focus`).
 
 - **The target reader** (`plugin.targets`, `src/selection/reader.ts`) is the core's: every composition has it. Text is
   read in order: `selection`, `focus`, `all`; `@<node>`; a keyword (any case and number, `Ligands`) or an address; a
@@ -3188,9 +3207,12 @@ the table's order; a table by chain (`chain-id`) its chains, keyed as the theme 
 naming several, a palette wrapped, keeps those drawn); other tables and gradients as the theme gives them. Why one
 source: a cut made where one view aggregated (the corner) was missed by the next view that read the theme (the help
 listed the periodic table again); a legend says what is drawn, never the periodic table. A table's entries are in the
-theme's words: a key of the theme's color map params (secondary structure's `alphaHelix`, molecule type's `water`) reads
-as its param's label, else as every form names it (ui's `nameToLabel`: "Alpha helix", "DNA"); keys in capitals
-(elements, residues) stay. Why: a legend speaks as the form that edits those colors.
+theme's words (`entryWords`, after the cut to what is drawn, by the table's keys): a key of the theme's color map params
+(secondary structure's `alphaHelix`, molecule type's `water`) reads as its param's label, else as every form names it
+(ui's `nameToLabel`: "Alpha helix", "3-10 helix", "DNA"); a camelCase key or the theme's own name as its entry
+(uniform's) in words ("Uniform"); an entity key (`<id>|<serial>`, entity id's and illustrative's) as its entity ("Entity
+1", "Entity 1 (2)" for a later source); keys in capitals (elements, residues) and other keys stay. Why: a legend speaks
+as the form that edits those colors, and never shows a raw name; a lower case key alone stays (a chain's id may be one).
 
 **A representation's legend** (`representation.set-legend { ref, show? }`, toggled without `show`): its legend shown or
 hidden on the canvas; effect `view` (no undo step), held in `lookMenu.hiddenLegends` for the plugin's life, never saved,
