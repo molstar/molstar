@@ -404,7 +404,10 @@ describe("An other row's compact body", () => {
       expect(placeRow('stand.row.other').getAttribute('aria-selected')).toBe('false');
       act().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
       flush();
-      expect(pings()).toEqual([]);
+      // the timers run: the control's own edit is the only run (a double-click on it opens nothing)
+      vi.advanceTimersByTime(100);
+      flush();
+      expect(pings()).toEqual(['compact']);
     } finally {
       vi.useRealTimers();
     }
