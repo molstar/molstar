@@ -43,6 +43,8 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
   - `set { structure, symmetry?, colorByCluster? }`: a step. The choice (the axes follow when shown) and the coloring of
     the structure's representations by the chosen symmetry's clusters; off puts back each representation's color from
     before, else its type's default.
+  - `set-axes { ref, path, value }`: a step (coalesced, a slider's drag one). One of the axes' params by its path (a
+    mapped `name` starts its choice's defaults): the inspector's full form over the axes' node.
   - Failures by code: no structure `struct.scene.not-found`; not applicable `struct.properties.not-applicable`; the
     fetch `struct.properties.failed` ("Could not get the symmetry of "4HHB" from RCSB PDB: …"); C1 only or a number
     without axes `struct.structure.no-symmetry`.
@@ -61,6 +63,10 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 - **One fetch a structure**: concurrent asks (a double Fetch, a Retry while one runs) join the one in flight, by the
   structure object; the query is cancelled when its last asker is. A result for a structure removed or replaced
   meanwhile is dropped (the ask fails `struct.scene.not-found`); no status is kept for a structure gone.
+- **The axes' node** (`ext:assembly-symmetry-axes`, a scene kind the loaded part registers in its `init`): under its
+  structure's Other group (its label the engine's, "Global Symmetry"), not a root shape; its kind's `update` is
+  `set-axes`, so Scene's inspector draws v5's params as the full form (plugin › Scene › Kinds). Why: the axes belong to
+  their structure, beside the row that shows them.
 - **Sessions**: the axes' transformer is the stub's session kind (`ms-plugin:assembly-symmetry-3d`): a session holding
   axes loads the extension first.
 
@@ -90,7 +96,7 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 | hidden unless one applicable structure is picked                        | the row's `when` (EC-222)                                                                                   |
 | `serverType`, `serverUrl` (hidden params; config items)                 | the engine's config items, set by a host; the row and errors name the service                               |
 | the property's params (custom properties)                               | `structure.list-properties` (the Source panel's properties)                                                 |
-| the axes' params (visuals, scale, axes and cage colors, mesh)           | the axes' node (a shape) in Scene, its inspector (`scene.read-node`)                                        |
+| the axes' params (visuals, scale, axes and cage colors, mesh)           | the axes' node under the structure's Other group, its inspector's full form (`set-axes`)                    |
 | the cluster theme and its palette                                       | Color by cluster; the theme in Color by once loaded                                                         |
 | Enable (the preset), `ApplyColors`                                      | the preset "Assembly Symmetry" (the stub's, Annotation; its Color by cluster), the eye and Color by cluster |
 | the behavior's `autoAttach`                                             | off; `structure.compute-properties` attaches on demand                                                      |

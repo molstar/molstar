@@ -344,6 +344,7 @@ export class StructSceneModel implements SceneModel {
             }
           : undefined,
       opens,
+      ...(kind.update ? { update: kind.update } : {}),
       version: 0,
     };
   }
@@ -606,6 +607,7 @@ function sameNodeContent(a: SceneNode, b: SceneNode) {
     a.state === b.state &&
     a.error?.message === b.error?.message &&
     a.opens === b.opens &&
+    a.update === b.update &&
     a.fetch?.state === b.fetch?.state &&
     sameStrings(a.tags, b.tags)
   );

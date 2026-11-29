@@ -5,8 +5,9 @@
  */
 
 // Assembly symmetry's Struct* plugin part (the package's `_spec`, Plugin part; plugin › Extensions › Lazy): a stub that
-// declares the commands (`assembly-symmetry.fetch`, `.show`, `.hide`, `.set`), the axes' session kind and v5's preset;
-// the engine part (the fetch, the property, the axes, the cluster theme, the model) is a chunk loaded at the first use.
+// declares the commands (`assembly-symmetry.fetch`, `.show`, `.hide`, `.set`, `.set-axes`), the axes' session kind and
+// v5's preset; the engine part (the fetch, the property, the axes and their scene kind, the cluster theme, the model)
+// is a chunk loaded at the first use.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { LazyStructExtension } from '@molstar/struct-plugin';
@@ -19,7 +20,9 @@ export {
   AssemblySymmetryId,
   type FetchArgs,
   type HideArgs,
+  AxesKind,
   type SetArgs,
+  type SetAxesArgs,
   type ShowArgs,
   type SymmetryInfo,
   type SymmetryRow,
@@ -64,6 +67,12 @@ export const AssemblySymmetry: LazyStructExtension = {
       {
         id: Ids.set,
         title: 'Set the assembly symmetry',
+        category,
+        effect: 'commit',
+      },
+      {
+        id: Ids.setAxes,
+        title: 'Set the symmetry axes',
         category,
         effect: 'commit',
       },

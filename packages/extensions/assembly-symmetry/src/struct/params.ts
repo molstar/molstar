@@ -22,4 +22,5 @@ export const AssemblySymmetryParams = {
     symmetry: PD.Numeric(0, { min: 0, step: 1 }, { description: 'A symmetry by its number (1, 2, …); 0: unchanged' }),
     colorByCluster: PD.Boolean(false),
   }),
+  setAxes: () => ({ ref: PD.Text(''), path: PD.Text(''), value: PD.Value<unknown>(undefined) }),
 } as const;

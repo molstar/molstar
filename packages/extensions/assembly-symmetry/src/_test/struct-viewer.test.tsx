@@ -13,7 +13,7 @@ import { createStructViewer, DefaultStructViewerSpec, type StructViewer } from '
 import { loadSceneOther } from '@molstar/struct-viewer/views/scene/scene-other';
 import { flush } from '@molstar/ui/dom';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AssemblySymmetry } from '../struct-plugin.js';
+import { AssemblySymmetry, AxesKind } from '../struct-plugin.js';
 import { AssemblySymmetryViews, SymmetryRowId } from '../struct-viewer.js';
 import {
   AsymmetricSymmetry,
@@ -159,6 +159,28 @@ describe("assembly symmetry's Scene other row", () => {
     // folded with its row
     await click(symmetryRow()!.querySelector<HTMLElement>('[data-tree-toggle]')!);
     expect(compact()).toBeNull();
+  });
+
+  it("the axes' node under the structure's Other group (not a root Shapes row); picked, its params as a form", async () => {
+    await open(hemoglobinCif(), HemoglobinSymmetry);
+    await pick();
+    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    await plugin!.settle();
+    await settle();
+    const axes = plugin!.models.scene.children(structure(), 'other').value.find((n) => n.kind === AxesKind)!;
+    const row = rowOf(axes.id)!;
+    const other = rowOf(`${structure()}/other`)!;
+    expect(row.getAttribute('aria-level')).toBe(String(Number(other.getAttribute('aria-level')) + 1));
+    expect(rowOf('section:shapes')).toBeUndefined();
+    await click(row);
+    await plugin!.settle();
+    await settle();
+    // the full form over its params (v5's: the mesh's, then visuals, scale, the axes' and cage's colors under Advanced)
+    const form = () => inspector().querySelector<HTMLElement>('.msui-params-params-form-form')!;
+    expect(form().textContent).toContain('Opacity');
+    await click([...form().querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === 'Advanced'));
+    expect(form().textContent).toContain('Scale');
+    for (const label of ['Axes color', 'Cage color', 'Visuals']) expect(form().textContent).toContain(label);
   });
 
   it('a failure names RCSB PDB with Retry (EC-223); an entry with only C1 says so', async () => {

@@ -1348,6 +1348,11 @@ or an agent's run never replaces a person's pick (`scene.pick` is the canvas's: 
   transform, custom properties: plumbing.
 - `parent` is a ref, `skip-to-parent` (the nearest ancestor that is a node) or undefined (a root);
   `CellView.structureRef` is the nearest structure-kind ancestor.
+- **An update command** (`update`, optional; the node's `update`): the command that edits a node's params by
+  `{ ref, path, value }`, as `representation.update` does; the viewer's inspector draws the full form for a node with
+  one. An extension's kind gives its own (Assembly symmetry's axes: `assembly-symmetry.set-axes`), registered from its
+  `init` (`ctx.models.scene.registerKind`), gone with it. Why: an extension's node is edited where every node is, with
+  no viewer code of its own.
 
 ### Visibility
 

@@ -22,7 +22,11 @@ export const AssemblySymmetryCommandIds = {
   show: 'assembly-symmetry.show',
   hide: 'assembly-symmetry.hide',
   set: 'assembly-symmetry.set',
+  setAxes: 'assembly-symmetry.set-axes',
 } as const;
+
+/** The axes' scene kind: their node under the structure's Other group (the package's `_spec`, Plugin part). */
+export const AxesKind = 'ext:assembly-symmetry-axes';
 
 /** `assembly-symmetry.fetch`: the symmetries the service has for a structure's assembly (a read, no step). */
 export interface FetchArgs {
@@ -47,6 +51,15 @@ export interface SetArgs {
   readonly structure: Ref;
   readonly symmetry?: number;
   readonly colorByCluster?: boolean;
+}
+
+/** `assembly-symmetry.set-axes`: one of the axes' params (v5's visuals, scale, colors, mesh) by its path. */
+export interface SetAxesArgs {
+  /** The axes' node. */
+  readonly ref: Ref;
+  /** A path into its params (`scale`, `axesColor.name`, `visuals`). */
+  readonly path: string;
+  readonly value: unknown;
 }
 
 /** One symmetry of an assembly, as the service lists it. */

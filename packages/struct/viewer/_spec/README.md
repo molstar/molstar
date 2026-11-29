@@ -604,7 +604,8 @@ one look, and a row's buttons are where every row has them.
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
   (`changedPath`: the deepest key the values part at, a mapped value's `name`); Color theme's help is the viewer's
-  (`help`, ui's param help over the engine's: `representationThemeHelp`). Only representations have one so far.
+  (`help`, ui's param help over the engine's: `representationThemeHelp`). Representations have one, and a node whose
+  kind names its update command (`SceneNode.update`, plugin › Scene › Kinds: Assembly symmetry's axes).
 - **A press is a gesture**: from a press in the quick section or the full form to its release, the runs carry one
   `gesture`, so a slider's drag is one undo step (`coalesce`).
 - **Following** (EC-42): a change from elsewhere loads into the forms, sharing what is equal (`keepSame`), so only the

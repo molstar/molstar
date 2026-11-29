@@ -239,3 +239,43 @@ describe("assembly symmetry's preset", () => {
     expect(p.models.presets.applied(structure).value?.id).not.toBe(Id);
   });
 });
+
+// The axes' node (the package's `_spec`, Plugin part): their scene kind puts them under the structure's Other group,
+// their params edited by path (`set-axes`, the inspector's full form).
+describe("assembly symmetry's axes node", () => {
+  it('is under its structure, in its Other group, not a root shape; its kind edits its params', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    expect((await run(p, 'assembly-symmetry.show', { structure })).ok).toBe(true);
+    await p.settle();
+    const roots = p.models.scene.roots.value;
+    expect(roots.filter((n) => n.kind === 'shape')).toEqual([]);
+    const other = p.models.scene.children(structure, 'other').value;
+    const axes = other.find((n) => n.kind === 'ext:assembly-symmetry-axes')!;
+    expect(axes).toMatchObject({ parent: structure, group: 'other', update: 'assembly-symmetry.set-axes' });
+  });
+
+  it("set-axes edits one param by its path, a step; a mapped name starts its choice's defaults", async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    expect((await run(p, 'assembly-symmetry.show', { structure })).ok).toBe(true);
+    await p.settle();
+    const ref = p.models.scene
+      .children(structure, 'other')
+      .value.find((n) => n.kind === 'ext:assembly-symmetry-axes')!.id;
+    const params = async () =>
+      ((await run(p, 'scene.read-node', { node: ref })).value as { params: Record<string, unknown> }).params;
+    const before = steps(p);
+    expect((await run(p, 'assembly-symmetry.set-axes', { ref, path: 'scale', value: 3 })).ok).toBe(true);
+    expect((await params()).scale).toBe(3);
+    expect((await run(p, 'assembly-symmetry.set-axes', { ref, path: 'axesColor.name', value: 'uniform' })).ok).toBe(
+      true,
+    );
+    expect((await params()).axesColor).toMatchObject({ name: 'uniform', params: { colorValue: expect.any(Number) } });
+    expect(steps(p)).toBe(before + 2);
+    expect((await run(p, 'assembly-symmetry.set-axes', { ref: structure, path: 'scale', value: 1 })).detail).toEqual(
+      expect.objectContaining({ code: 'struct.scene.not-found' }),
+    );
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    expect((await params()).axesColor).toMatchObject({ name: 'byOrder' });
+  });
+});
