@@ -262,7 +262,9 @@ export function createEffectPointer(): MutableEffectPointer {
 
 /**
  * Sets `pointer` to a move of the pointer at `x`, `y` (CSS pixels from the canvas's top-left, as `InputObserver`'s)
- * with `buttons` held, `pixelRatio` the device pixels per CSS pixel of the drawing buffer; returns whether it changed
+ * with `buttons` held, `pixelRatio` the device pixels per CSS pixel of the drawing buffer; returns whether it changed.
+ * Moves outside the canvas after the one that left are not its (`InputObserver` reports the window's): it keeps where
+ * it left
  */
 export function updatePointer(
   pointer: MutableEffectPointer,
@@ -272,6 +274,7 @@ export function updatePointer(
   inside: boolean,
   pixelRatio: number,
 ) {
+  if (!inside && !pointer.inside) return false;
   const px = x * pixelRatio;
   const py = y * pixelRatio;
   const pressed = pointer.buttons === 0 && buttons !== 0;
@@ -284,6 +287,16 @@ export function updatePointer(
     pointer.pressY = py;
   }
   pointer.buttons = buttons;
+  return true;
+}
+
+/**
+ * The buttons of `pointer` released (a mouse button up, a touch's end: `InputObserver.interactionEnd`, which has no
+ * position and comes without a move); returns whether it changed
+ */
+export function releasePointer(pointer: MutableEffectPointer) {
+  if (pointer.buttons === 0) return false;
+  pointer.buttons = 0;
   return true;
 }
 

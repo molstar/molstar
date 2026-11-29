@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Scene } from '@molstar/graphics/gl/scene';
-import { createEffectPointer, readsPointer, type ScreenEffect, updatePointer } from '../effect.js';
+import { createEffectPointer, readsPointer, releasePointer, type ScreenEffect, updatePointer } from '../effect.js';
 
 const scene = {} as Scene;
 
@@ -35,6 +35,25 @@ describe('the pointer of the effects', () => {
     expect(updatePointer(pointer, 10, 20, 0, true, 2)).toBe(false);
     expect(updatePointer(pointer, 10, 20, 0, false, 2)).toBe(true);
     expect(pointer.inside).toBe(false);
+  });
+
+  it('ignores moves outside the canvas after the one that left: it keeps where it left', () => {
+    const pointer = createEffectPointer();
+    updatePointer(pointer, 10, 20, 0, true, 1);
+    expect(updatePointer(pointer, 30, 40, 0, false, 1)).toBe(true);
+    expect(pointer).toMatchObject({ inside: false, x: 30, y: 40 });
+    expect(updatePointer(pointer, 500, 600, 1, false, 1)).toBe(false);
+    expect(pointer).toMatchObject({ inside: false, x: 30, y: 40, buttons: 0 });
+    expect(updatePointer(pointer, 5, 6, 0, true, 1)).toBe(true);
+    expect(pointer).toMatchObject({ inside: true, x: 5, y: 6 });
+  });
+
+  it('is released without a move (a button up, the end of a touch)', () => {
+    const pointer = createEffectPointer();
+    updatePointer(pointer, 5, 5, 1, true, 1);
+    expect(releasePointer(pointer)).toBe(true);
+    expect(pointer.buttons).toBe(0);
+    expect(releasePointer(pointer)).toBe(false);
   });
 
   it('keeps where the last press began, the buttons from none to some', () => {

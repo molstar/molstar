@@ -62,7 +62,13 @@ import { isMaterialColorMarker, MarkingParams } from './passes/marking.js';
 import type { TransparencyMode } from './passes/draw.js';
 import { createSupportedPropsLimiter } from './passes/supported-props.js';
 import { type CanvasEffect, EffectList } from './effects/effect-list.js';
-import { createEffectPointer, readsPointer, type ScreenEffect, updatePointer } from './effects/effect.js';
+import {
+  createEffectPointer,
+  readsPointer,
+  releasePointer,
+  type ScreenEffect,
+  updatePointer,
+} from './effects/effect.js';
 import { camelCaseToWords } from '@molstar/core/util/string';
 import type { MultiSampleHelper, MultiSamplePass } from './passes/multi-sample.js';
 import { Passes } from './passes/passes.js';
@@ -2483,6 +2489,9 @@ namespace Canvas3D {
         if (!pointer.inside) return;
         pointer.inside = false;
         pointerMoved();
+      }),
+      input.interactionEnd.subscribe(() => {
+        if (releasePointer(pointer)) pointerMoved();
       }),
     ];
 
