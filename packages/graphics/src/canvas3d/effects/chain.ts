@@ -60,13 +60,25 @@ function phaseOf(effect: ScreenEffect, perSample: boolean): EffectPhase {
   return perSample ? 'sample' : (effect.phase ?? 'sample');
 }
 
-/** `effects` (in stage order) with the output step where they lack it: at its stage, by its order */
+/**
+ * The stage `effect` runs in: an underlay's the first, whatever it declares (it runs first of the chain, beneath the
+ * scene: `ScreenEffect.underlay`), its declared one else
+ */
+function stageOf(effect: ScreenEffect): EffectStage {
+  return effect.underlay ? EffectStages[0] : effect.stage;
+}
+
+/** `effects` (in stage order) with the output step where they lack it: at its stage, by its order, after the underlays */
 function withOutputStep(effects: readonly ScreenEffect[]): readonly ScreenEffect[] {
   if (effects.includes(ToneMappingEffect)) return effects;
   const stage = EffectStages.indexOf(ToneMappingEffect.stage);
   let at = 0;
   while (at < effects.length) {
     const e = effects[at];
+    if (e.underlay) {
+      at++;
+      continue;
+    }
     const s = EffectStages.indexOf(e.stage);
     if (s > stage || (s === stage && e.order > ToneMappingEffect.order)) break;
     at++;
@@ -254,7 +266,7 @@ export class EffectChain {
       // without the overlay the stages and phase decide alone (where the overlay goes needs every effect that draws):
       // no instance made of an effect not planned (a chain of the antialias stage, the marking pass's; on WebGL an
       // instance compiles its programs)
-      if (!overlay && stages && !stages.includes(effect.stage)) continue;
+      if (!overlay && stages && !stages.includes(stageOf(effect))) continue;
       if (!overlay && phase && this.phaseOf(effect, false, false) !== phase) continue;
       const instance = this.instanceOf(effect);
       if (instance.isSupported && !instance.isSupported(value)) continue;
@@ -266,7 +278,7 @@ export class EffectChain {
     if (overlay) for (let i = 0; i < drawing.length; ++i) if (underHelpers(drawing[i])) cut = i;
     for (let i = 0; i < drawing.length; ++i) {
       const effect = drawing[i];
-      if (stages && !stages.includes(effect.stage)) continue;
+      if (stages && !stages.includes(stageOf(effect))) continue;
       if (phase && this.phaseOf(effect, overlay, i <= cut && !effect.underlay) !== phase) continue;
       active.push(effect);
     }

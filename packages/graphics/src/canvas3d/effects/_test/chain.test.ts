@@ -447,4 +447,30 @@ describe('EffectChain', () => {
       create.mockRestore();
     }
   });
+
+  it('draws an underlay first whatever its stage: beneath the output step, of the first stage for its filters', () => {
+    const draws: Draw[] = [];
+    const create = vi.spyOn(ToneMappingEffect, 'create').mockImplementation(() => ({
+      plan: (_b, io) => draws.push({ id: 'toneMapping', input: io.input, output: io.output }),
+      setSize: () => {},
+      getByteCount: () => 0,
+      dispose: () => {},
+    }));
+    try {
+      const sky = effect('sky', 'final', draws, { underlay: true });
+      const list = new EffectList([sky, effect('dof', 'optics', draws), effect('aa', 'antialias', draws)]);
+      const chain = new EffectChain(targets, list.screen, 8, 8);
+      chain.setHdr(true);
+      chain.setColorSpace('linear');
+      const io = { input: fakeTarget(8, 8, 'none', 'fp16'), products: new FrameProductTable(), camera, scene };
+      const props = { enabled: true, sky: true, dof: true, aa: true, toneMapping: { name: 'on', params: {} } };
+      chain.plan(builder, io, props);
+      expect(draws.map((d) => d.id)).toEqual(['sky', 'dof', 'toneMapping', 'aa']);
+      // in the chains of the first stage (`optics`), not in those of its declared one
+      expect(chain.isEnabled({ enabled: true, sky: true }, scene, ['final'])).toBe(false);
+      expect(chain.isEnabled({ enabled: true, sky: true }, scene, ['optics'])).toBe(true);
+    } finally {
+      create.mockRestore();
+    }
+  });
 });
