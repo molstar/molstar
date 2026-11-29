@@ -25,7 +25,15 @@ import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { domView, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader, ViewDivider, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import {
+  PinnedHeader,
+  ViewDivider,
+  ViewEmpty,
+  ViewPart,
+  ViewRow,
+  ViewStack,
+  ViewToolbar,
+} from '@molstar/ui/shell/view-frame';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
 import { createMarkdownHost } from '../../markdown.js';
 import type { StructViewContext } from '../../spec.js';
@@ -33,7 +41,7 @@ import { browserPorts } from '../export/browser-ports.js';
 import { readFiles } from '../home/home-model.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
 
-/** The editor's height under the list (the list fills the rest). */
+/** The editor's height under the list (the list as tall as its rows, up to the rest). */
 export const EditorHeightPx = 360;
 
 const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
@@ -469,7 +477,7 @@ interface PersonRun {
   run(id: string, args: object, options: { origin: 'person' }): Promise<StructResult>;
 }
 
-/** The Snapshots tab (a `rail-tab` part's view, `fill`: the list fills, the editor keeps its height). */
+/** The Snapshots tab (a `rail-tab` part's view, `fill`: the list its rows' height, the editor under it at its own). */
 export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
   const ports = browserPorts();
   const model = new SnapshotsPanelModel({
@@ -504,9 +512,10 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
       >
         {() => (
           <>
-            <div style="flex: 1; min-height: 0; display: flex; flex-direction: column;">
+            {/* the list as tall as its rows, the editor right under it (styles §8.4, a stacked part) */}
+            <ViewPart>
               <List model={model} />
-            </div>
+            </ViewPart>
             <Show when={derive(model.editor, (e) => e !== undefined)}>
               {() => (
                 <>

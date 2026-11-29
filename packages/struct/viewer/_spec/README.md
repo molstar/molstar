@@ -1115,12 +1115,13 @@ edits are saved, never undone (plugin › Session › Snapshots).
   `when`: no state server, not https, nothing loaded), then the page with `?snapshot-url=` (the app opens it first),
   copied where the page has a clipboard and shown under the toolbar (Copy, Close). While one runs, More is greyed with
   what runs.
-- **Editor** (the current step's, under the list at a fixed height, its header the step and "n of N"): Name
-  (`snapshot.rename`), Key (`snapshot.set-key`: the `#key` and `apply-snapshot=` links to it renamed in every
-  description in the same edit), Show for in seconds (`snapshot.set-duration`; the list's delay is `null`), Description
-  in Markdown (`snapshot.set-description`) and its Preview, whose links are drawn and run nothing (no click, no
-  highlight). The key is checked as it is typed (EC-181: empty, not a key, another step's), said at the field, never
-  set; the form follows the step unless a refused key is being typed.
+- **Editor** (the current step's, right under the list at a fixed height, the list as tall as its rows: ui styles §8.4,
+  `ViewPart`, its header the step and "n of N"): Name (`snapshot.rename`), Key (`snapshot.set-key`: the `#key` and
+  `apply-snapshot=` links to it renamed in every description in the same edit), Show for in seconds
+  (`snapshot.set-duration`; the list's delay is `null`), Description in Markdown (`snapshot.set-description`) and its
+  Preview, whose links are drawn and run nothing (no click, no highlight). The key is checked as it is typed (EC-181:
+  empty, not a key, another step's), said at the field, never set; the form follows the step unless a refused key is
+  being typed.
 
 ## Story
 

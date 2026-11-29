@@ -255,6 +255,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   return (
     <div
       style="flex: 1; min-height: 0; display: flex; flex-direction: column;"
+      data-view-part="fill"
       ref={(el: HTMLElement) => (host = el)}
       onPointerOver={over}
       onPointerLeave={leave}

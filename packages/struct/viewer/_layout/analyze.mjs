@@ -352,6 +352,24 @@ export function analyzeLayout(options) {
       }
     }
 
+    // L6: a part stacked over another (before a view's divider, styles §8.4) is as tall as what it shows: no empty band
+    // under its content above the divider (a list of a few rows over its editor), unless it fills on purpose
+    // (`ViewPart fill`, `data-view-part="fill"`: a virtual list over its inspector). Read from the part: the divider, a
+    // hairline, is no box `visible` counts.
+    const divider = el.nextElementSibling;
+    if (
+      divider?.getAttribute('role') === 'separator' &&
+      divider.getAttribute('aria-orientation') === 'horizontal' &&
+      el.getAttribute('data-view-part') !== 'fill'
+    ) {
+      let bottom = r.top;
+      for (const d of el.querySelectorAll('*')) {
+        if (!d.closest(Skip) && visible(d)) bottom = Math.max(bottom, d.getBoundingClientRect().bottom);
+      }
+      const band = r.bottom - bottom;
+      if (band > 16) report('part-gap', el, `${Math.round(band)} px empty under its content, above its divider`);
+    }
+
     // L3: a strip that wraps is an even grid: segments of one width, on the first row's columns
     if (el.getAttribute('role') === 'radiogroup') {
       const segs = [...el.querySelectorAll(':scope > [role="radio"]')].filter(visible);
