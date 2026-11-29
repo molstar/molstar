@@ -311,11 +311,12 @@ export function ViewEmpty(props: { children: Child; action?: Child }) {
  * part-gap rule reads it).
  */
 export function ViewPart(props: { children: Child; fill?: boolean }) {
-  return (
-    <div class={classes.part} data-view-part={props.fill ? 'fill' : 'fit'}>
-      {props.children}
-    </div>
-  );
+  return <div {...viewPart(props.fill)}>{props.children}</div>;
+}
+
+/** A `ViewPart`'s props, for an element of a view's own that is the part (its handlers, its ref): spread on it. */
+export function viewPart(fill?: boolean): { class: string; 'data-view-part': 'fill' | 'fit' } {
+  return { class: classes.part, 'data-view-part': fill ? 'fill' : 'fit' };
 }
 
 /**

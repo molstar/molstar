@@ -27,6 +27,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import { PinnedHeader, ViewDivider, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { viewPart } from '@molstar/ui/shell/view-frame';
 import { SnfgGlyph } from '@molstar/ui/components/icon/snfg';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
@@ -254,8 +255,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   };
   return (
     <div
-      style="flex: 1; min-height: 0; display: flex; flex-direction: column;"
-      data-view-part="fill"
+      {...viewPart(true)}
       ref={(el: HTMLElement) => (host = el)}
       onPointerOver={over}
       onPointerLeave={leave}
