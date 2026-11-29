@@ -299,23 +299,28 @@ describe('the band', () => {
     const real = seq.extend.bind(seq);
     let release: (() => void) | undefined;
     let registered: Promise<unknown> | undefined;
+    // the plugin's viewer outlives the test: a held `extend` left on it would hold the next band's brush for ever
     const extend = vi.spyOn(seq, 'extend').mockImplementation((e) => {
       const done = new Promise<void>((r) => (release = r)).then(() => real(e));
       registered = done;
       return done;
     });
-    const el = document.createElement('div');
-    document.body.append(el);
-    const part = mountSequenceBand(plugin, el);
-    // the chunk and the viewer first: then the brush is asked for
-    for (let i = 0; i < 100 && !release; i++) await microtasks(4);
-    expect(extend).toHaveBeenCalledTimes(1);
-    part.dispose();
-    release!();
-    await registered;
-    await microtasks(8);
-    expect(seq.behaviors.has('navigator')).toBe(false);
-    el.remove();
+    try {
+      const el = document.createElement('div');
+      document.body.append(el);
+      const part = mountSequenceBand(plugin, el);
+      // the chunk and the viewer first: then the brush is asked for
+      for (let i = 0; i < 100 && !release; i++) await microtasks(4);
+      expect(extend).toHaveBeenCalledTimes(1);
+      part.dispose();
+      release!();
+      await registered;
+      await microtasks(8);
+      expect(seq.behaviors.has('navigator')).toBe(false);
+      el.remove();
+    } finally {
+      extend.mockRestore();
+    }
   });
 
   it('a band mounted and unmounted on a page with no 2D canvas leaves no observer: a later theme switch reads nothing', async () => {

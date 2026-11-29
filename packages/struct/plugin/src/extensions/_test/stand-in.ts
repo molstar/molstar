@@ -36,6 +36,8 @@ export function standMarker(id = 'stand'): StateTransformer {
   if (!t) {
     t = StateTransformer.create<SO.Root, SO.Data.String, { note: string }>(id, {
       name: 'marker',
+      // `state.applicable` lists every process-wide transformer by its display name
+      display: { name: 'Marker' },
       from: [SO.Root],
       to: [SO.Data.String],
       params: () => ({ note: PD.Text('') }),

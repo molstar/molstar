@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -47,17 +48,35 @@ async function render(fragDepthInBundles?: boolean) {
     // pipelines (and the probe) settle, then frames record and replay: until a frame skips no draw and leaves nothing
     // pending (a pipeline a later frame starts compiling skips that frame's draws, slower under load)
     const { pending } = canvas.graphics.resources;
+    let settledFrames = false;
     for (let i = 0; i < 20; ++i) {
       const skipped = stats.skippedDraws;
       frame();
       const settled = stats.skippedDraws === skipped && pending.isReady();
       await pending.whenReady();
-      if (settled) break;
+      if (settled) {
+        settledFrames = true;
+        break;
+      }
     }
-    const replayed = stats.drawLists.replayed;
-    for (let i = 0; i < 4; ++i) frame();
+    // the counted frames skip no draw: one that did (a pipeline compiling late, under load) is counted again once
+    // the pipelines are ready, so the count is the frames' own and never the machine's
+    let counted = 0;
+    let quiet = false;
+    for (let attempt = 0; attempt < 10; ++attempt) {
+      const replayed = stats.drawLists.replayed;
+      const skipped = stats.skippedDraws;
+      for (let i = 0; i < 4; ++i) frame();
+      counted = stats.drawLists.replayed - replayed;
+      quiet = stats.skippedDraws === skipped && pending.isReady();
+      if (quiet) break;
+      await pending.whenReady();
+    }
+    // the condition both loops waited for: a failure names it, not a count that differs
+    expect(settledFrames, 'frames that skip no draw once the pipelines are ready').toBe(true);
+    expect(quiet, 'the counted frames skipped no draw').toBe(true);
     const image = await plugin.getImageRaw({ width: Size, height: Size });
-    return { replayed: stats.drawLists.replayed - replayed, image: Array.from(image.data) };
+    return { replayed: counted, image: Array.from(image.data) };
   } finally {
     plugin.dispose();
   }

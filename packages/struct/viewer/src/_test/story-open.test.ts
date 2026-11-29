@@ -84,7 +84,8 @@ const mvs = (keys?: readonly string[], root: object = tree) =>
       : { metadata: Metadata, root },
   );
 
-describe('the Story card opens on its own after a story loads (EC-58)', () => {
+// each test builds on the story list the ones before it left: in file order whatever the shuffle
+describe('the Story card opens on its own after a story loads (EC-58)', { shuffle: false }, () => {
   it("never on the person's own adds", async () => {
     await plugin.commands.run('snapshot.add', { title: 'One' });
     await plugin.commands.run('snapshot.add', { title: 'Two' });

@@ -48,7 +48,8 @@ const settle = async () => {
 const card = () => el.querySelector<HTMLElement>('[data-story-card]');
 const heading = () => el.querySelector<HTMLElement>('[data-story-heading]')?.textContent;
 
-describe('the Markdown host (viewer › Markdown)', () => {
+// the later tests read the snapshots the first one added: in file order whatever the shuffle
+describe('the Markdown host (viewer › Markdown)', { shuffle: false }, () => {
   it('reads each link by the link table: steps, inert and blocked ones with their reasons, commands as `link`', async () => {
     await plugin.commands.run('snapshot.add', { title: 'Site' });
     const host = createMarkdownHost(plugin);
@@ -104,7 +105,8 @@ describe('the Markdown host (viewer › Markdown)', () => {
   });
 });
 
-describe('the Story card (viewer › Story)', () => {
+// each test builds on the story the ones before it loaded: in file order whatever the shuffle
+describe('the Story card (viewer › Story)', { shuffle: false }, () => {
   it('with no story it says so, with a way to the list (EC-180)', async () => {
     await plugin.commands.run('snapshot.clear', { confirm: true });
     await loadStoryCard();
