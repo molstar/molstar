@@ -28,8 +28,10 @@ recommended"; video export's defaults configurable).
 
 ## Next
 
-1. PAE-BOX-2 merged; Finalize (the author, 2026-11-29: "yes, finalize with this and write slice 4 plan": slice-4 the queued fixes, slice-5 the author's walk and its plan, slice-6 the remaining extensions).
+- None: slice-4 (`../slice-4/state.md`).
 
 ## Verify
 
-Plugin minimal +146.4 of +147 kB; the app's start 4,934,365 of 4,940,000; the single file 8,585,046 of 8,600,000 (each under 0.2 %: trim before the next raise).
+Plugin minimal +146.8 of +147 kB; the app's start 4,941,445 of 4,945,000; the single file 8,595,763 of 8,600,000 (slice-4's TRIM first).
+
+Closed 2026-11-29: records/slice-3/2026-11-29-slice-3.md
