@@ -290,6 +290,8 @@ export class MultiSamplePass {
     drawPass.postprocessing.setOcclusionOffset(0, 0);
     if (b.drawing) {
       clearJitter(camera);
+      // every sample drawn again: what another view drew is replaced (`invalidateInput`)
+      this.current.inputStale = false;
       this.current.kept = true;
     }
 
@@ -451,16 +453,19 @@ export class MultiSamplePass {
    * The chain's `output` effects drawn again over the kept average (a frame only they asked for,
    * `EffectView.requestOutputFrame`: a live background), then the host's layer and marking over them (its layer kept,
    * composited again); the accumulation as it was. False where nothing is kept (a lazy first frame, another view's
-   * draws since) or no output effect draws: the caller draws a frame
+   * draws since) or no output effect draws: the caller draws a frame. `started` is called once it draws, before it
+   * records
    */
-  presentOutput(ctx: RenderContext, props: Props): boolean {
+  presentOutput(ctx: RenderContext, props: Props, started?: () => void): boolean {
     this.use(ctx.history);
     const { current } = this;
     if (!current.kept || current.inputStale) return false;
     const b = this.renderBuilder;
     this.syncSize();
     this.drawPass.useEffects(ctx.effects, props.postprocessing.priority);
-    if (!this.planOutputEffects(b, ctx, props, this.composeTarget)) return false;
+    if (!this.hasOutputEffects(ctx, props)) return false;
+    started?.();
+    this.planOutputEffects(b, ctx, props, this.composeTarget);
     const { drawPass, colorTarget: base } = this;
     this.setProducts(base, this.isLinear);
     drawPass.drawLayer(b, ctx, 'afterChain', base, 'read-only', this.products);
@@ -502,9 +507,9 @@ export class MultiSamplePass {
    */
   private planOutputEffects(b: PassBuilder, ctx: RenderContext, props: Props, image: RenderTarget) {
     const { drawPass, colorTarget } = this;
-    const { camera, scene } = ctx;
+    const { camera } = ctx;
     const pp = props.postprocessing;
-    if (!drawPass.chain.isEnabled(pp, scene, undefined, 'output', OverlayPass.isEnabled(ctx.helper))) return false;
+    if (!this.hasOutputEffects(ctx, props)) return false;
     const products = drawPass.plannedProducts;
     if (StereoCamera.is(camera)) {
       drawPass.planChain(b, { ...ctx, camera: camera.left }, image, products, pp, colorTarget, 'output');
@@ -513,6 +518,12 @@ export class MultiSamplePass {
       drawPass.planChain(b, { ...ctx, camera }, image, products, pp, colorTarget, 'output');
     }
     return true;
+  }
+
+  /** Whether an effect of the chain's `output` phase draws (`ScreenEffect.phase`) */
+  private hasOutputEffects(ctx: RenderContext, props: Props) {
+    const { chain } = this.drawPass;
+    return chain.isEnabled(props.postprocessing, ctx.scene, undefined, 'output', OverlayPass.isEnabled(ctx.helper));
   }
 
   /**

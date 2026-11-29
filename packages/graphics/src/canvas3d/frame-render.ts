@@ -141,7 +141,9 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     const { graphics, renderer, passes, scene, helper, camera, frame, history, effects, props: p } = parts;
     passes.draw.useEffects(effects, p.postprocessing.priority);
     passes.claim(history, finishMarking);
-    host.events.started('output', frameId, host.time(), camera, graphics.pixelRatio, parts.output);
+    // once the pass draws: a start where it keeps nothing would have no `drawn` (the caller draws a whole frame)
+    const started = () =>
+      host.events.started('output', frameId, host.time(), camera, graphics.pixelRatio, parts.output);
     const ctx = {
       renderer,
       camera,
@@ -156,8 +158,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     };
     if (isTimingMode) graphics.timer.group('Canvas3D.render', { captureStats: true });
     const drawn = illuminationEnabled
-      ? passes.illumination!.presentOutput(ctx, p)
-      : passes.multiSample!.presentOutput(ctx, p);
+      ? passes.illumination!.presentOutput(ctx, p, started)
+      : passes.multiSample!.presentOutput(ctx, p, started);
     if (isTimingMode) graphics.timer.groupEnd('Canvas3D.render');
     if (!drawn) return false;
     drawAfterFrame(camera);
@@ -264,18 +266,26 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
       ? getJitterOffsets(p.multiSample.sampleLevel)
       : SingleSample;
 
+    /** an illumination iteration draws at this tick, unless restarted: iterations left, not paused by interaction */
+    const illuminationIterates = () =>
+      illumination!.shouldRender(p.illumination, history) &&
+      ((!host.isActivelyInteracting() && scene.count > 0) ||
+        illumination!.getIteration(history) === 0 ||
+        p.userInteractionReleaseMs === 0);
+
     // the output-phase effects again over the kept image (a live background): while multi-sampling or illumination
-    // accumulate, their next frame draws them with the rest; once done, over their average. Not a host's frame, XR or
-    // stereo, and a single sample keeps no image before its effects: a whole frame
+    // accumulate, their next frame draws them with the rest; once done or paused, over their average. Not a host's
+    // frame, XR or stereo, and a single sample keeps no image before its effects: a whole frame, but never in place of
+    // an accumulation's next frame (it would restart it)
     if (outputOnly && !shouldRender && !markingUpdated) {
       const kept = !plan && ownsTargets && !xrFrame && p.camera.stereo.name !== 'on';
       const accumulating = illuminationEnabled
-        ? illumination.shouldRender(p.illumination, history)
+        ? illuminationIterates()
         : multiSampleEnabled && p.multiSample.mode === 'temporal' && multiSampleHelper.nextSample !== -2;
       if (kept && (illuminationEnabled || multiSampleEnabled) && !accumulating) {
         if (presentOutput(illuminationEnabled)) return true;
         shouldRender = true;
-      } else if (!kept || !accumulating) {
+      } else if (!accumulating) {
         shouldRender = true;
       }
     }
@@ -295,19 +305,17 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     if (canRedrawMarking && markingUpdated) {
       // illumination multi-samples are expensive (full depth pass each), so add them over frames
       const progressive = illuminationEnabled || p.multiSample.mode === 'temporal';
-      if (redrawMarking(illuminationEnabled, markingOffsets, true, progressive ? 1 : markingOffsets.length))
+      if (redrawMarking(illuminationEnabled, markingOffsets, true, progressive ? 1 : markingOffsets.length)) {
+        // the output effects' request not met by the marking alone: asked again for the next tick
+        if (outputOnly) host.requestOutputFrame();
         return true;
+      }
     }
 
     if (illuminationEnabled) {
       if (shouldRender || markingUpdated) illumination.restart(false, history);
 
-      if (
-        illumination.shouldRender(p.illumination, history) &&
-        ((!host.isActivelyInteracting() && scene.count > 0) ||
-          illumination.getIteration(history) === 0 ||
-          p.userInteractionReleaseMs === 0)
-      ) {
+      if (illuminationIterates()) {
         // the inputs (tracing, back depth) culled by occlusion only on the GPU with its second phase: the image
         // accumulates them, what an earlier frame's pyramid hides and the view reveals would stay missing; so no CPU
         // test, which lags behind (WebGL: none). Set per frame, other passes (e.g. pick) reset them

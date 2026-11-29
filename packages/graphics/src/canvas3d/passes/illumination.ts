@@ -924,9 +924,9 @@ export class IlluminationPass {
    * `EffectView.requestOutputFrame`: a live background), then the host's layer and marking (its layer kept, composited
    * again); the iterations as they were. In 'on' multi-sampling the `output` effects over the samples' average, else
    * the chain over the last iteration's composite. False where nothing is kept (no iteration yet, another view's draws
-   * since) or no effect draws: the caller draws a frame
+   * since) or no effect draws: the caller draws a frame. `started` is called once it draws, before it records
    */
-  presentOutput(ctx: RenderContext<Camera>, props: Props): boolean {
+  presentOutput(ctx: RenderContext<Camera>, props: Props, started?: () => void): boolean {
     if (!this._supported || !this.initialized) return false;
     const current = this.use(ctx.history);
     if (current.iteration === 0 || current.inputStale) return false;
@@ -938,6 +938,12 @@ export class IlluminationPass {
     const multiSample = props.multiSample.mode === 'on';
     const phase = multiSample ? 'output' : undefined;
     if (!drawPass.chain.isEnabled(pp, ctx.scene, undefined, phase, overlay)) return false;
+    started?.();
+    // the renderer as an iteration's compose sets it (the helpers' overlay in the chain reads it): other passes (pick)
+    // leave theirs
+    this.setupRenderer(ctx, props);
+    // the products of the last iteration drawn: a plan that did not draw since (the targets' release) cleared `planned`
+    this.planned.copyFrom(this._products);
     const input = multiSample ? this.multiSampleComposeTarget : this.tracing.composeTarget;
     const image = drawPass.planChain(b, ctx, input, this.planned, pp, this.outputTarget, phase, true);
     // never the drawing buffer: the output is a target
