@@ -69,7 +69,15 @@ export const SsaoParams = {
   ),
   bias: PD.Numeric(0.8, { min: 0, max: 3, step: 0.1 }),
   blurKernelSize: PD.Numeric(15, { min: 1, max: MaxBlurKernelSize, step: 2 }),
-  blurDepthBias: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }),
+  blurDepthBias: PD.Numeric(
+    0.5,
+    { min: 0, max: 1, step: 0.01 },
+    {
+      description:
+        'Depth difference the blur averages across; 0 turns the blur off. With multi-scale, the least: it grows ' +
+        'on sloped surfaces',
+    },
+  ),
   resolutionScale: PD.Numeric(
     0.5,
     { min: 0.1, max: 1, step: 0.05 },
@@ -234,7 +242,10 @@ export class SsaoPass {
 
   private nSamples: number;
   private blurKernelSize: number;
-  /** a depth bias of 0 blurs nothing (no sample is within it): the blur passes are skipped */
+  /**
+   * a depth bias of 0 turns the blur off, its passes skipped: single scale it would blur nothing (no tap within it),
+   * multi-scale the bias is only the least under the one that grows with the slope
+   */
   private blur = true;
   private texSize: [number, number];
   private invProjection = Mat4.identity();
@@ -604,6 +615,7 @@ export class SsaoPass {
 
     // the multi-scale thresholds count CSS pixels, the pass's pixel size is an SSAO texel's: by the texels per drawing
     // buffer pixel and the pixel ratio, so that the levels depend neither on the SSAO resolution nor the pixel ratio
+    // (down to 0.5 texels per CSS pixel, the default at a pixel ratio of 1; below it `NearTexels` raises the near end)
     const texHeight = this.renderable.values.uTexSize.ref.value[1];
     const texelsPerCssPixel = h > 0 ? (texHeight / h) * this.graphics.pixelRatio : 1;
     ValueCell.updateIfChanged(this.renderable.values.uPixelScale, texelsPerCssPixel);

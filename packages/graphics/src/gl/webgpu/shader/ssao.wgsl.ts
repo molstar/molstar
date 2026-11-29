@@ -27,8 +27,8 @@ override oLevels: i32 = 4;
 
 const PI = 3.14159265;
 // multi-scale samples this far from the pixel (SSAO texels) read the half and the quarter depth copies: their texels
-// at most 1/16 of the offset wide, as close to the full depth as a fraction of the screen picked them on large screens
-// and closer on small ones, without rings where the copy changes
+// at most 1/16 of the offset wide, without rings where the copy changes; closer to the full depth than a fraction of
+// the screen (0.05 / 0.1) picked them on targets up to about 640 texels, a little coarser on larger ones
 const QuarterThreshold = 64.0;
 const HalfThreshold = 32.0;
 

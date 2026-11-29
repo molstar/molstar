@@ -14,9 +14,9 @@
   - **The blur had to follow** (not planned): the lattice brought occlusion back far away, but grainy: the blur's taps
     beyond the nearest stopped at 0.8 Å (`BlurMaxDistance`, against over-blurring single-scale detail at larger view
     distances) and its depth bias was a fixed 0.5 Å, both narrower than a pixel there. With multi-scale the taps reach
-    the near threshold (the smallest size a level has; reaching the kernel's 7 texels instead doubled the blur's extent
-    on screen at half resolution: 100 instead of 17 pixels off the full-resolution image by more than 16) and the bias
-    is at least twice the tap's distance in view space (slopes to about 63°); single scale unchanged.
+    10 CSS pixels (`BlurMaxCssPixels`, at least 2 texels; reaching the kernel's 7 texels instead doubled the blur's
+    extent on screen at half resolution: 100 instead of 17 pixels off the full-resolution image by more than 16) and the
+    bias is at least twice the tap's distance in view space (slopes to about 63°); single scale unchanged.
   - **Step 4 dropped**: the relative range kernel with the nearest-depth fallback measured the same as the old weight
     against full resolution (`multi-scale`: 23 / 364 / 1596 pixels off by more than 16 / 8 / 4, the old 18 / 335 / 1658,
     RMS 1.37 both; the ladder 223 pixels apart by more than 4, none visible). `1 / (0.001 + |Δz|)` is relative in effect
@@ -27,11 +27,17 @@
     the rings where the copy changed (faint arcs in the ladder's cells) gone.
   - **Thresholds by pixel size** (after review, option 8): the near threshold derived, the far one `reach` viewport
     heights. On the ladder (spacing 3): the near threshold at 6 / 10 / 16 CSS pixels (3 / 5 / 8 texels at pixel ratio
-    1. 120 / 87 / 44 pixels jumping by more than 10 % over seven zoom steps; with `reach` the cells' occlusion at pixel
-       ratio 2 (384 CSS px, 768 px) within 0.3 points of ratio 1's, at 1440 px within 0.5 of 384 px's. `reach` 1 lowers
-       the far cells' occlusion from 7-11 % to 5-7 %. Spacing 2 is smoother (31 against 52 jumping pixels, the cells
-       8.7-11.1 % against 6.3-11.0 %) but costs 0.29 ms against 0.16 at 2560x1440 (a fourth level in the window of a
-       tall viewport): spacing stays 3.
+    one): 120 / 87 / 44 pixels jumping by more than 10 % over seven zoom steps; with `reach` the cells' occlusion at
+    pixel ratio 2 (384 CSS px, 768 px) within 0.3 points of ratio 1's, at 1440 px within 0.5 of 384 px's. `reach` 1
+    lowers the far cells' occlusion from 7-11 % to 5-7 %. Spacing 2 is smoother (31 against 52 jumping pixels, the cells
+    8.7-11.1 % against 6.3-11.0 %) but costs 0.29 ms against 0.16 at 2560x1440 (a fourth level in the window of a tall
+    viewport): spacing stays 3.
+  - **After the branch review**: the window at least `spacing + 2` octaves wide (with `4 * near` alone small frames and
+    small `reach`es had zoom ranges without a level at full weight, or without any), the frame's height rather than a
+    crop's, frames above 4000 CSS pixels with that one's far end (the level count allows no more), `spacing` at least 1
+    (its param's bound); the blur's taps by `BlurMaxCssPixels` (10) again, not the near threshold (at least 8 texels,
+    the whole default kernel); props missing or not finite (a state from before the lattice, a partial `setProps`, a
+    snapshot's precompile) their defaults, not a NaN level count.
   - **Cost** (step 6; `render/assembly-60-spacefill-ssao-multiscale`, 2560x1440, RTX 4070 Ti, three runs of 41): WebGPU
     the SSAO pass 0.16 ms as before (0.18 with the thresholds of 10 and 1500 CSS pixels), the blur 0.03 → 0.04-0.05 ms;
     WebGL2 the SSAO pass 0.17-0.18 → 0.18-0.19 ms, the blur 0.03 → 0.06 ms; single scale unchanged. WebGL2's GPU timings
