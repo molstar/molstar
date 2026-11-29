@@ -20,8 +20,7 @@ import {
   type StructExtension,
   type StructModels,
 } from '@molstar/struct-plugin';
-import { setPath } from '@molstar/struct-plugin/features/representation/index';
-import { updateCellParams } from '@molstar/struct-plugin/models/scene-edit';
+import { setParamPath, updateCellParams } from '@molstar/struct-plugin/models/scene-edit';
 import type { SceneKind } from '@molstar/struct-plugin/models/scene-types';
 import { AssemblySymmetryClusterColorThemeProvider } from '../color.js';
 import { AssemblySymmetryDataProvider, AssemblySymmetryProvider } from '../prop.js';
@@ -371,6 +370,7 @@ function commands(models: StructModels): StructCommand[] {
     title: 'Set the symmetry axes',
     category: 'Assembly symmetry',
     effect: 'commit',
+    needs: ['loaded-structure'],
     coalesce: Ids.setAxes,
     params: Params.setAxes,
     async run(args) {
@@ -379,7 +379,10 @@ function commands(models: StructModels): StructCommand[] {
       const cell = m?.part.engine.state.data.cells.get(args.ref);
       if (!m || !node || node.kind !== AxesKind || !cell)
         throw codedError('struct.scene.not-found', `No symmetry axes '${args.ref}'`);
-      const next = setPath(cell.transform.params as object, cell.params?.definition, args.path, args.value);
+      const next = setParamPath(cell.transform.params as object, cell.params?.definition, args.path, args.value, {
+        noPath: 'struct.assembly-symmetry.no-path',
+        badValue: 'struct.assembly-symmetry.bad-value',
+      });
       if (!(await updateCellParams(m.part.engine, args.ref, next)))
         return { changed: false, message: `'${node.label}' already has its ${args.path} so` };
       return { changed: true, message: `'${node.label}': ${args.path} set` };

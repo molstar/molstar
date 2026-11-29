@@ -47,7 +47,9 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
     the structure's representations by the chosen symmetry's clusters; off puts back each representation's color from
     before, else its type's default.
   - `set-axes { ref, path, value }`: a step (coalesced, a slider's drag one). One of the axes' params by its path (a
-    mapped `name` starts its choice's defaults): the inspector's full form over the axes' node.
+    mapped `name` starts its choice's defaults; plugin › Scene › Commands, `setParamPath`): the inspector's full form
+    over the axes' node; needs a loaded structure. A path its params lack (a prototype's key too) is
+    `struct.assembly-symmetry.no-path`, a value its param refuses `struct.assembly-symmetry.bad-value`.
   - Failures by code: no structure `struct.scene.not-found`; not applicable `struct.properties.not-applicable`; the
     fetch `struct.properties.failed` ("Could not get the symmetry of "4HHB" from RCSB PDB: …"); C1 only or a number
     without axes `struct.structure.no-symmetry`.

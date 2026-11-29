@@ -92,6 +92,11 @@ export const SceneCodes = {
     message: 'No param "{path}"',
     when: '`representation.update` of a path its params lack',
   },
+  'struct.representation.bad-value': {
+    class: 'invalid',
+    message: '"{path}" cannot be that value',
+    when: '`representation.update` (and the volume and particle updates) of a value its param refuses: a choice it has not, a number out of range, a wrong type',
+  },
   'struct.view.none': {
     class: 'blocked',
     message: 'No view is attached',

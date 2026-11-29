@@ -8,7 +8,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AssemblySymmetry, type AssemblySymmetryModel, type SymmetryRow } from '../struct-plugin.js';
+import { AssemblySymmetry, type AssemblySymmetryModel, AxesKind, type SymmetryRow } from '../struct-plugin.js';
 import {
   assemblyCif,
   AsymmetricSymmetry,
@@ -329,5 +329,33 @@ describe("assembly symmetry's axes node", () => {
     expect((await p.commands.run('history.undo', {})).ok).toBe(true);
     await p.settle();
     expect((await params()).axesColor).toMatchObject({ name: 'byOrder' });
+  });
+
+  it('set-axes refuses a prototype path, a choice its mapped param has not, a value its param refuses (its own codes)', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    expect((await run(p, 'assembly-symmetry.show', { structure })).ok).toBe(true);
+    await p.settle();
+    const ref = p.models.scene.children(structure, 'other').value.find((n) => n.kind === AxesKind)!.id;
+    const before = steps(p);
+    for (const path of ['constructor', '__proto__.polluted', 'axesColor.hasOwnProperty'])
+      expect((await run(p, 'assembly-symmetry.set-axes', { ref, path, value: 1 })).detail).toMatchObject({
+        code: 'struct.assembly-symmetry.no-path',
+      });
+    for (const [path, value] of [
+      ['axesColor.name', 'rainbow'],
+      ['scale', 'big'],
+      ['scale', 99],
+      ['visuals', ['axes', 'halo']],
+      ['cageColor', -1],
+    ] as const)
+      expect((await run(p, 'assembly-symmetry.set-axes', { ref, path, value })).detail).toMatchObject({
+        code: 'struct.assembly-symmetry.bad-value',
+      });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(steps(p)).toBe(before);
+    // its need: a loaded structure (nothing loaded: blocked before it runs)
+    expect((await run(p, 'session.clear', { confirm: true })).ok).toBe(true);
+    const none = await run(p, 'assembly-symmetry.set-axes', { ref, path: 'scale', value: 3 });
+    expect(none).toMatchObject({ ok: false, code: 'blocked', detail: { code: 'struct.command.nothing-loaded' } });
   });
 });

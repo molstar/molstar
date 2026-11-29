@@ -80,3 +80,113 @@ export function sameValue(a: unknown, b: unknown): boolean {
     if (!sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false;
   return true;
 }
+
+/** The codes a path's edit fails with: a path its params lack, a value its definition refuses (the caller's area). */
+export interface ParamPathCodes {
+  readonly noPath: `struct.${string}`;
+  readonly badValue: `struct.${string}`;
+}
+
+/**
+ * `params` with the value at `path` (dot-separated) replaced (plugin › Scene › Edit): each segment one of the params'
+ * own keys (`Object.hasOwn`: never a prototype's), a mapped param's `name` one of its choices, its `params` then the
+ * new choice's defaults; the leaf checked against its definition where the cell has one (a number in its range, a
+ * select's option, a color, …). Why one helper: every update by path (representations, volumes, particles, an
+ * extension's node) refuses the same malformed edits with its own codes.
+ */
+export function setParamPath(
+  params: object,
+  definition: PD.Params | undefined,
+  path: string,
+  value: unknown,
+  codes: ParamPathCodes,
+): object {
+  const keys = path.split('.');
+  const noPath = () => codedError(codes.noPath, `No param '${path}'`, undefined, undefined, { path });
+  const bad = (why: string) =>
+    codedError(codes.badValue, `'${path}' cannot be ${JSON.stringify(value)}: ${why}`, undefined, undefined, { path });
+  const go = (obj: Record<string, unknown>, def: PD.Any | PD.Params | undefined, i: number): object => {
+    const k = keys[i];
+    if (!Object.hasOwn(obj, k)) throw noPath();
+    const childDef = childDefinition(def, obj, k);
+    if (i === keys.length - 1) {
+      const out: Record<string, unknown> = { ...obj, [k]: value };
+      const mapped = def && (def as PD.Any).type === 'mapped' ? (def as PD.Mapped<PD.NamedParams>) : undefined;
+      if (k === 'name' && mapped) {
+        if (!mapped.select.options.some(([v]) => v === value)) throw bad('not one of its choices');
+        if (value !== obj.name) {
+          const choice = mapped.map(value as string);
+          out.params = choice.type === 'group' ? PD.getDefaultValues(choice.params) : choice.defaultValue;
+        }
+      } else {
+        const why = misfit(childDef, value);
+        if (why) throw bad(why);
+      }
+      return out;
+    }
+    const child = obj[k];
+    if (!child || typeof child !== 'object') throw noPath();
+    return { ...obj, [k]: go(child as Record<string, unknown>, childDef, i + 1) };
+  };
+  return go(params as Record<string, unknown>, definition, 0);
+}
+
+export function childDefinition(
+  def: PD.Any | PD.Params | undefined,
+  obj: Record<string, unknown>,
+  key: string,
+): PD.Any | PD.Params | undefined {
+  if (!def) return undefined;
+  // a params record has no string `type` (its `type` key, if any, is a param)
+  const any = def as PD.Any;
+  if (any.type === 'group')
+    return Object.hasOwn(any.params, key) ? (any as PD.Group<PD.Params>).params[key] : undefined;
+  if (any.type === 'mapped') {
+    if (key !== 'params') return undefined;
+    const mapped = any as PD.Mapped<PD.NamedParams>;
+    return mapped.select.options.some(([v]) => v === obj.name) ? mapped.map(obj.name as string) : undefined;
+  }
+  if (typeof any.type === 'string') return undefined;
+  return Object.hasOwn(def, key) ? (def as PD.Params)[key] : undefined;
+}
+
+const isRecord = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Why `value` does not fit its definition; undefined when it does (or there is none to judge by). */
+function misfit(def: PD.Any | PD.Params | undefined, value: unknown): string | undefined {
+  const p = def as PD.Any | undefined;
+  if (!p || typeof p.type !== 'string') return undefined;
+  switch (p.type) {
+    case 'number': {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return 'not a number';
+      const { min, max } = p as PD.Numeric;
+      if ((min !== undefined && value < min) || (max !== undefined && value > max)) return `outside ${min} to ${max}`;
+      return undefined;
+    }
+    case 'boolean':
+      return typeof value === 'boolean' ? undefined : 'not true or false';
+    case 'text':
+      return typeof value === 'string' ? undefined : 'not text';
+    case 'color':
+      return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffff
+        ? undefined
+        : 'not a color';
+    case 'select':
+      return (p as PD.Select<unknown>).options.some(([v]) => v === value) ? undefined : 'not one of its options';
+    case 'multi-select': {
+      const options = (p as PD.MultiSelect<string>).options;
+      return Array.isArray(value) && value.every((x) => options.some(([v]) => v === x))
+        ? undefined
+        : 'not a list of its options';
+    }
+    case 'group':
+      return isRecord(value) ? undefined : 'not a group of values';
+    case 'mapped':
+      return isRecord(value) &&
+        (p as PD.Mapped<PD.NamedParams>).select.options.some(([v]) => v === (value as { name?: unknown }).name)
+        ? undefined
+        : 'not one of its choices';
+    default:
+      return undefined;
+  }
+}

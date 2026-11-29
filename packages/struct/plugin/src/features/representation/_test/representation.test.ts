@@ -84,6 +84,25 @@ describe('representation.update, set-visibility, remove (F-REPR-2)', () => {
     });
   });
 
+  it('refuses a path through a prototype, a choice the mapped param has not, a value its param refuses', async () => {
+    const before = JSON.stringify(params(one.cartoon));
+    for (const path of ['constructor', 'type.params.constructor', '__proto__.x', 'type.toString'])
+      await expect(p.run('representation.update', { ref: one.cartoon, path, value: 1 })).rejects.toMatchObject({
+        code: 'struct.representation.no-path',
+      });
+    for (const [path, value] of [
+      ['colorTheme.name', 'no-such-theme'],
+      ['type.params.alpha', 'half'],
+      ['type.params.alpha', 7],
+      ['type.params.quality', 'ultra'],
+      ['colorTheme', 'chain-id'],
+    ] as const)
+      await expect(p.run('representation.update', { ref: one.cartoon, path, value })).rejects.toMatchObject({
+        code: 'struct.representation.bad-value',
+      });
+    expect(JSON.stringify(params(one.cartoon))).toBe(before);
+  });
+
   it("a mapped param's name starts its params from the new choice's defaults", async () => {
     // the minimal engine registers the themes its representations bring: element symbol and chain id
     await p.run('representation.update', { ref: one.cartoon, path: 'colorTheme.name', value: 'element-symbol' });
