@@ -1851,7 +1851,9 @@ run and the first model shown with a canvas (plugin › Commands › Lazy).
 A cut is a clip object (`@molstar/core/util/clip`) written into the `clip` params of the representations it cuts; the
 engine's tree is the record, so a clip set by code or a file lists too. Equal objects on several representations are one
 cut, addressed by its `tag` (`clip-<id>`: the `ref` of every `clipping.*` command; an untagged one is `cut-<n>`). The
-engine's own "clip everything" objects are no cuts.
+engine's own "clip everything" objects are no cuts. The code (`features/clipping/`): the commands and the feature in
+`index.ts`, the placement (`clipping.add`) in `add.ts`, the kept-whole part in `keep-whole.ts` (over `kept.ts`'s
+layers), what they share (the cuts, the representations, the one commit a step writes) in `context.ts`.
 
 - **Shapes**: a plane, a sphere (an ellipsoid: its three sizes the scale's, turned by its rotation; round when placed),
   a box, a cylinder (elliptic: its diameters the scale's x and z, its height y; round when placed), a cone (round: its
