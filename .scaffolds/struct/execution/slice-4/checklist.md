@@ -16,7 +16,7 @@
 
 <!-- Stage 3: Clipping and History -->
 - [x] **CLIPPING-3** (`98008c449`) (`briefs/clipping-3.md`, strong) one representations field (a summary, a checklist with All and None, labels, search), `clipping/index.ts` split, CLIPPING-2's section into the designs
-- [ ] **HIST-LOG-2** (`briefs/hist-log-2.md`, strong) the Log with History, its filters a few icons and a popover; History's and the legends' words
+- [x] **HIST-LOG-2** (`544b8980a`) (`briefs/hist-log-2.md`, strong) the Log with History, its filters a few icons and a popover; History's and the legends' words
 
 <!-- Stage 4: data and order -->
 - [ ] **DATA-FIX** (`briefs/data-fix.md`, Sonnet) the sniffers on a truncated BinaryCIF header, `maxBytes`' reason, bad params `invalid` before the lazy part, a level drag's end message, the confidence track's band edges

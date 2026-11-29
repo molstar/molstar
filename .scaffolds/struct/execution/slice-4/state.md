@@ -10,11 +10,9 @@ listed, the three questions as recommended (`plan.md` › Gate 0). Starts after 
 
 ## In progress
 
-- Stages 1–2 merged: TRIM, HOVER-PERF, HOVER-PERF-2, UI-FIX, SCENE-FIX (`863c143d9`, `f1c299b2a`).
-- The layout check's RTL pass fixed (the author, 2026-11-29: "Yes, fix it now"; `210ed9ea9`: `dir` set after the load and
-  kept, a page not laid out rtl fails): the full run 825 pages, 0 findings (165 rtl pages laid out right to left).
-- Stage 3: CLIPPING-3 and HIST-LOG-2 in their fix rounds (reviews strong); the single file's budget to be raised at
-  their merges (~8,620,000); the start 276 B under 4,910,000.
+- Stages 1–3 merged: TRIM, HOVER-PERF, HOVER-PERF-2, UI-FIX, SCENE-FIX (-2), CLIPPING-3, HIST-LOG-2 (`544b8980a`); checks green
+  (4,159 tests, layout 835 pages 0 with the real RTL pass).
+- Stage 4: DATA-FIX and ORDER-FIX (Sonnet, fresh, `.claude/worktrees/{data-fix,order-fix}` at `278aa1c92`) running.
 
 ## Owners
 
@@ -24,7 +22,8 @@ warmest; MODEL-ARCHIVE, VIDEO, SYMMETRY, CMDLANG, SCENE-OTHER, EXT-ICONS cold.
 
 ## Next
 
-1. Stage 3: CLIPPING-3 and HIST-LOG-2 briefs, worktrees, lanes.
+1. DATA-FIX and ORDER-FIX: reviews, merges.
+2. Last: the measurements; the author's short gate on the fixed items; Finalize with slice-5's plan.
 
 ## Blockers and open questions
 
