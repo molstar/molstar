@@ -10,9 +10,11 @@
 
 import type { LazyStructExtension } from '@molstar/struct-plugin';
 import type { VideoRendererBackend } from './backend.js';
-import { VideoCommandIds as Ids, VideoExportId } from './struct/types.js';
+import { VideoCommandIds as Ids, VideoExportId } from './struct/ids.js';
 
-export * from './struct/types.js';
+export { AnimationOutputId, VideoCommandIds, VideoExportId } from './struct/ids.js';
+// the shapes only: the start carries no defaults nor labels (the chunk's)
+export type * from './struct/types.js';
 
 /** The composition's options: the encoder (the WebCodecs one by default; the H.264 WASM one where there is none). */
 export interface VideoExportOptions {

@@ -11,7 +11,7 @@
 
 import type { StructViewerExtension } from '@molstar/struct-viewer';
 import { chunkView } from '@molstar/struct-viewer/places';
-import { AnimationOutputId, VideoExportId } from './struct/types.js';
+import { AnimationOutputId, VideoExportId } from './struct/ids.js';
 
 export { AnimationOutputId };
 

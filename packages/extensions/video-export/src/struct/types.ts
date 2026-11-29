@@ -13,13 +13,7 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { StructFile } from '@molstar/struct-plugin';
 import type { ImageRequest } from '@molstar/struct-plugin/features/export/plan';
 
-/** The extension's id: `plugin.models.ext[id]`, its viewer part's owner. */
-export const VideoExportId = 'video-export';
-
-/** The Export output's id (viewer › Export, Outputs): the other side of Image | Animation. */
-export const AnimationOutputId = 'video-export.output.animation';
-
-export const VideoCommandIds = { export: 'video.export', encoders: 'video.encoders' } as const;
+export { AnimationOutputId, VideoCommandIds, VideoExportId } from './ids.js';
 
 /** The four tasks (Animation's first four); an engine animation is `animation:<name>` (Other). */
 export type VideoTask = 'spin' | 'rock' | 'story' | 'trajectory';
