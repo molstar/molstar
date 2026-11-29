@@ -19,11 +19,11 @@ slice-4's Open, carried, frozen but for bugs that block slice-3.
 
 - **The busy card covers the panel** (the orchestrator's look at VIDEO, 2026-11-29): the shell's busy overlay is centred on the window and covers Export's form while it renders; centre it on the canvas. Owner: the shell's owner.
 
-- **The confidence track's band edges** (MODEL-ARCHIVE-2, 2026-11-29): the track's binned palette puts a score of exactly 90, 70 or 50 one band higher than the 3D theme's "above 90" rule. One rule for both. Owner: MODEL-ARCHIVE's agent.
+- ✓ (DATA-FIX, 9f6234d89) **The confidence track's band edges** (MODEL-ARCHIVE-2, 2026-11-29): the track's binned palette puts a score of exactly 90, 70 or 50 one band higher than the 3D theme's "above 90" rule. One rule for both. Owner: MODEL-ARCHIVE's agent.
 
 - **A click on a Scene row once closed the panel** (the orchestrator's look at MODEL-ARCHIVE, twice, 2026-11-29: right after a load, on "Other" and on "Sequence"); a click by its ref did not. Watched; reproduce first. Owner: SCENE.
 
-- **A level drag's end says "'Isosurface' is so already"** (the orchestrator's look at VOLUME-2, 2026-11-27): the status line reports the release's own run as a no-op after the drag moved the level. The gesture's last run should be silent, or the drag's one result said. Owner: the fix stage, or VOLUME-2's agent beside a later lane.
+- ✓ (DATA-FIX, 9f6234d89) **A level drag's end says "'Isosurface' is so already"** (the orchestrator's look at VOLUME-2, 2026-11-27): the status line reports the release's own run as a no-op after the drag moved the level. The gesture's last run should be silent, or the drag's one result said. Owner: the fix stage, or VOLUME-2's agent beside a later lane.
 
 - **Clipping's Through chips don't scale and have no All or None** (the author, 2026-11-27, with a screenshot of New cuts: "this might not work very well if there are many representations; and also missing select none/all options"); they show raw type ids ("ball-and-stick"). Owner: CLIPPING-3 (CLIPPING-2's agent): one shared representations field, a summary ("Cartoon, Ball & Stick", "All representations", "2 of 7") opening a checklist with All and None, the registry's labels and a search past a few, the chain picker's pattern; used by New cuts' Through, a cut's Cuts through, and Selection's Representations wherever a list of representations is picked.
 
@@ -33,7 +33,7 @@ slice-4's Open, carried, frozen but for bugs that block slice-3.
 
 - An export test failed once in a shuffled run (PARTICLES' fix round, 2026-11-27; the in-file shuffle, where Snapshots' chained tests fail by design): check it file-shuffled. Owner: the next ORDER-FIX.
 
-- **Format sniffers log errors on a truncated BinaryCIF header** (the orchestrator's look, 2026-11-27): `looksLikeMmcifParticles` and `sniffCifVariant` decode the first bytes' msgpack and throw "truncated: no value at byte 65740", logged as errors on every load of a large bcif. A sniff should read a short header without throwing. Owner: a later data lane.
+- ✓ (DATA-FIX, 9f6234d89) **Format sniffers log errors on a truncated BinaryCIF header** (the orchestrator's look, 2026-11-27): `looksLikeMmcifParticles` and `sniffCifVariant` decode the first bytes' msgpack and throw "truncated: no value at byte 65740", logged as errors on every load of a large bcif. A sniff should read a short header without throwing. Owner: a later data lane.
 
 - `packages/struct/plugin/src/behaviors/registry.ts` is 806 lines (`file-size`, at EXPORT-2's merge): split or say why it stays whole. Owner: the next lane in behaviors.
 
@@ -49,7 +49,7 @@ slice-4's Open, carried, frozen but for bugs that block slice-3.
 
 - **History's and the legends' words** (the orchestrator's look, 2026-11-27, `Viewer/History/After work`): a color step reads "Color by all" (the target where the theme should be: "Color all by secondary structure"); the Secondary Structure legend shows raw names ("alphaHelix", "threeTenHelix"), through `nameToLabel` or the theme's own labels. Owner: FIX stage B (or the next looks lane).
 
-- A refused read past the policy's `maxBytes` says "The load failed: nothing was read", losing the bound's reason (HOME-2's finding, 2026-11-27). Owner: a later data lane.
+- ✓ (DATA-FIX, 9f6234d89) A refused read past the policy's `maxBytes` says "The load failed: nothing was read", losing the bound's reason (HOME-2's finding, 2026-11-27). Owner: a later data lane.
 
 - Seq*'s `pairs-filter-bins` fails in one shuffled order (HOME-2's run, 2026-11-27; seeded reruns pass): an order dependence in Seq*'s tests. Owner: Seq*'s next lane.
 

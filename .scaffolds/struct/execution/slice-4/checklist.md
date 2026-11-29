@@ -19,7 +19,7 @@
 - [x] **HIST-LOG-2** (`544b8980a`) (`briefs/hist-log-2.md`, strong) the Log with History, its filters a few icons and a popover; History's and the legends' words
 
 <!-- Stage 4: data and order -->
-- [ ] **DATA-FIX** (`briefs/data-fix.md`, Sonnet) the sniffers on a truncated BinaryCIF header, `maxBytes`' reason, bad params `invalid` before the lazy part, a level drag's end message, the confidence track's band edges
+- [x] **DATA-FIX** (`9f6234d89`; item 3 to slice-5) (`briefs/data-fix.md`, Sonnet) the sniffers on a truncated BinaryCIF header, `maxBytes`' reason, bad params `invalid` before the lazy part, a level drag's end message, the confidence track's band edges
 - [ ] **ORDER-FIX** (`briefs/order-fix.md`, Sonnet) the shuffled export test, Seq\*'s `pairs-filter-bins`, the stand-in's marker transformer, `webgpu-bundle-frag-depth` under load
 
 <!-- Last: measure, finalize -->
