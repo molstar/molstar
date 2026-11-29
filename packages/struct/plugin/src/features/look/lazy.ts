@@ -58,6 +58,14 @@ export const LazyThemes: Readonly<Record<string, LazyTheme>> = {
   },
 };
 
+/** A lazy extension's color theme, listed by its stub: its owner's load registers it. */
+export interface ExtensionTheme {
+  readonly name: string;
+  readonly label: string;
+  readonly category: string;
+  readonly owner: string;
+}
+
 /** Names a document uses, by kind: what `LookRegistry.names` registers. */
 export interface LookNames {
   readonly representations?: readonly string[];
@@ -73,7 +81,12 @@ export class LookRegistry {
   readonly #undo: (() => void)[] = [];
   #disposed = false;
 
-  constructor(private readonly engine: PluginContext) {}
+  constructor(
+    private readonly engine: PluginContext,
+    /** The lazy extensions' themes (their stubs'): a name of these loads its owner. */
+    readonly extensionThemes: readonly ExtensionTheme[] = [],
+    private readonly loadOwner: (owner: string) => Promise<void> = async () => {},
+  ) {}
 
   /** Loads and registers `key`'s entry once; later calls wait for the first. */
   ensure(key: string, load: Load): Promise<void> {
@@ -101,6 +114,8 @@ export class LookRegistry {
   async theme(name: string): Promise<boolean> {
     const registry = this.engine.representation.structure.themes.colorThemeRegistry;
     if (!registry.has(name) && LazyThemes[name]) await this.ensure(`theme:${name}`, LazyThemes[name].load);
+    const owner = !registry.has(name) && this.extensionThemes.find((t) => t.name === name)?.owner;
+    if (owner) await this.loadOwner(owner).catch(() => undefined);
     return registry.has(name);
   }
 

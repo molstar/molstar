@@ -20,6 +20,8 @@ import { AssemblySymmetryViews } from '@molstar/assembly-symmetry-extension/stru
 import { CommandLanguage } from '@molstar/command-language-extension/struct-plugin';
 import { CommandLanguageViews } from '@molstar/command-language-extension/struct-viewer';
 import { GeometryExport } from '@molstar/geo-export-extension/struct';
+import { ModelArchive } from '@molstar/model-archive-extension/struct-plugin';
+import { ModelArchiveViews } from '@molstar/model-archive-extension/struct-viewer';
 import { VideoExport } from '@molstar/video-export-extension/struct-plugin';
 import { VideoExportViews } from '@molstar/video-export-extension/struct-viewer';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
@@ -36,13 +38,20 @@ import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 /**
  * The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`), with the
  * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export) and the
- * assembly symmetry, the command language and video export (lazy: their stubs only until first use).
+ * assembly symmetry, the command language, Model Archive and video export (lazy: their stubs only until first use).
  */
 export function appPluginSpec(): StructPluginSpec {
   const spec = DefaultStructPluginSpec();
   return {
     ...spec,
-    extensions: [...(spec.extensions ?? []), GeometryExport, AssemblySymmetry, CommandLanguage, VideoExport],
+    extensions: [
+      ...(spec.extensions ?? []),
+      GeometryExport,
+      AssemblySymmetry,
+      CommandLanguage,
+      ModelArchive,
+      VideoExport,
+    ],
     config: { security: { host: 'app' } },
   };
 }
@@ -55,10 +64,14 @@ export function appPorts(): StructPluginOptions {
 /** The app's viewer spec: the default one with the extensions' viewer parts, embedded by the URL's option only. */
 export function appViewerSpec(url: UrlOptions): StructViewerSpec {
   const base = DefaultStructViewerSpec();
-  const spec = {
-    ...base,
-    extensions: [...(base.extensions ?? []), AssemblySymmetryViews, CommandLanguageViews, VideoExportViews],
-  };
+  const extensions = [
+    ...(base.extensions ?? []),
+    AssemblySymmetryViews,
+    CommandLanguageViews,
+    ModelArchiveViews,
+    VideoExportViews,
+  ];
+  const spec = { ...base, extensions };
   return url.embedded ? { ...spec, layout: { ...spec.layout, mode: 'embedded' } } : spec;
 }
 

@@ -22,7 +22,7 @@ import { readOriginOf, type SecurityRefusal } from '../../security/codes.js';
 import { type SecurityConfig, securityInForce } from '../../security/config.js';
 import { HostsPromptModel, unconfirmedHosts } from '../../security/hosts-prompt.js';
 import { checkRunOrigin, type LinkCommands } from '../../security/links.js';
-import { type ReadScope, readPolicy } from '../../security/policy.js';
+import { type AssetPolicy, type ReadScope, readPolicy } from '../../security/policy.js';
 import { redactLocation } from '../../security/text.js';
 import type { StructFeature } from '../../spec.js';
 
@@ -30,6 +30,8 @@ declare module '../../commands/types.js' {
   interface StructModels {
     /** The unknown-hosts prompt: a pending request a host answers (plugin › Security › Files). */
     readonly hostsPrompt: HostsPromptModel;
+    /** The read policy's answer without reading (plugin › Security › Policy, `check`): a view disables an action. */
+    readonly readPolicy?: AssetPolicy;
   }
 }
 
@@ -152,7 +154,8 @@ export const Security: StructFeature = {
       const code = 'struct.compose.policy-not-built-in';
       throw codedError(code, codeMessage(code, { id: 'security' }), undefined, undefined, { id: 'security' });
     }
-    return { hostsPrompt: part.hostsPrompt };
+    const assets = part.assets;
+    return { hostsPrompt: part.hostsPrompt, readPolicy: { check: (l, o) => assets.check(l, o) } satisfies AssetPolicy };
   },
   init(ctx) {
     const part = Parts.get(ctx.config)!;

@@ -62,10 +62,12 @@ like any other; what it needs that the root lacks is the plugin's to add.
   mounted fails creation, `struct.viewer.unknown-extension` (EC-221). A lazy one (`LazyStructViewerExtension`:
   `{ id, stub: { places }, load }`) declares its Scene other rows (`place`, `id`, `label`, `icon`, `when`), drawn as
   placeholders; its chunk loads as its plugin part starts loading, and its rows replace the stubs (same id) once both
-  are in: until then the owner reads `loading`, so a picked stub stays. Its other places are not lazy yet (TODO). A
-  chunk that fails, or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub says so
-  with Retry, which asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed from the
-  plugin takes its viewer part's entries with it.
+  are in: until then the owner reads `loading`, so a picked stub stays. Its other places are given whole in the stub (a
+  stage pane, a toolbar button, a menu row) and composed at creation as an eager part's, owned by its id: their views
+  are the part's own chunks (`chunkView`), so the start carries their ids, labels and `when`s only. A chunk that fails,
+  or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub says so with Retry, which
+  asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed from the plugin takes its
+  viewer part's entries with it.
 - **A part's view** is a `ViewRenderer<StructViewContext>`: the shell's context with `plugin` and `viewer`. Every view
   reads the plugin's models and runs its commands; none reaches the engine.
 - **Creation** (`createStructViewer(plugin, element, spec?, options?)`, after the plugin is made): resolve the places;
@@ -129,15 +131,16 @@ are `config.<area>.<item>` (plugin › Configuration).
   A pane's `when(viewer)` (optional) closes it when it turns false; `view.open` of one whose `when` is false fails
   `struct.viewer.view-unavailable`. A pane's marks are `highlight.mark`s owned by its id: cleared
   (`highlight.unmark { owner }`) when it leaves the open list (closed, its `when` false, none showing), kept while
-  another pane's tab shows (EC-226). `view.open` opens one where the person left it (the kept place: floating stays
-  floating), else at `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top
-  corner below the bands over the canvas (`stage-top`, their heights now: `LayoutKeeper`'s `top`), `stagePane.floating`
-  (420 × 480, 12 px in), drawn over every stage chrome (the shell's windows are over its region's dividers: a band's
-  never crosses a pane, ui shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out and
-  Back to the panel (docked; Back closes the pane, the panel shows), Dock (floating). One open pane shows its title
-  only; two or more their names over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5,
-  `segmentedFits`; never a second tab strip), switching keeps the others open, the list emptied when none shows. Not a
-  pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
+  another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's toolbar button is pressed while its id is
+  in it). `view.open` opens one where the person left it (the kept place: floating stays floating), else at
+  `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top corner below the bands
+  over the canvas (`stage-top`, their heights now: `LayoutKeeper`'s `top`), `stagePane.floating` (420 × 480, 12 px in),
+  drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui
+  shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out and Back to the panel (docked;
+  Back closes the pane, the panel shows), Dock (floating). One open pane shows its title only; two or more their names
+  over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5, `segmentedFits`; never a second tab
+  strip), switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
+  `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
   shown before it opens (`conditionalTabs`, EC-209); its place in a kept layout stays (EC-202).
 - **Pages** (`page` parts): the full main area, opaque, over the stage (the shell's page layer), off the rail; opened by
@@ -198,8 +201,9 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   inspector's track list read `plugin.models.sequence.tracks` (the built-ins, then the extensions').
 - **Menu rows** (`atom-menu`, `summary-menu`, `node-menu`; `menuRows`): a label, an icon, a `command` run with
   `args(on)` as the person's, `when(on)` on the target (`{ target }`: the atom's, the selection) or the node
-  (`{ node }`); left out when its command is not composed. The atom menu's after its own rows (Copy address), the
-  selection summary's before More in Selection, a node's after its own; the first separated.
+  (`{ node }`), with `plugin` (the viewer's: a `when` reads its models); left out when its command is not composed. The
+  atom menu's after its own rows (Copy address), the selection summary's before More in Selection, a node's after its
+  own; the first separated.
 
 ## Stage
 
@@ -533,15 +537,17 @@ one look, and a row's buttons are where every row has them.
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
   muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
-  load runs (Open greyed meanwhile), Open (`panel-right`, the `opens.title` its name) and the eye (`eye.shown`; a press
-  runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click
-  runs `opens`. Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is
-  said in the log (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with
-  the row; its eye state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no
-  eye). Its key `<structure>/place:<id>`.
+  load runs (a spinner in Open's place meanwhile), Open (`panel-right`, the `opens.title` its name; disabled while
+  `opens.refused(on)` gives a reason, the reason its tip) and the eye (`eye.shown`; a press runs `eye.command` with
+  `{ structure, visible }` or its `args`; the row dims while hidden). Enter or a double-click runs `opens`. Open and the
+  eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the log
+  (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with the row; its eye
+  state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
+  `<structure>/place:<id>`.
 - **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
-  lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and `opens.title` as
-  the primary action (`ActionFooter`). The body is mounted only while picked and unfolded;
+  lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and the primary
+  action (`ActionFooter`): `opens.label(on)` when given ("Fetch PAE (AlphaFold DB)" before a fetch), else `opens.title`,
+  disabled with `opens.refused`'s reason. The body is mounted only while picked and unfolded;
   `edit(command, args, ms = 300)` runs once after the last call, and a pending one is cancelled as the body unmounts:
   folded, unpicked, the structure gone (EC-224). A row gone (`when` false, its structure removed) is unpicked. Why the
   body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where

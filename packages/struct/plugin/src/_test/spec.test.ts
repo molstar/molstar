@@ -55,6 +55,26 @@ describe('the plugin spec', () => {
     });
   });
 
+  it("an extension's command areas: its id and its stub's; two extensions declaring one fail (struct.compose.duplicate-area)", async () => {
+    const lazy = (id: string, areas: string[]): LazyStructExtension => ({
+      id,
+      title: id,
+      stub: { areas },
+      load: async () => ({ id, title: id }),
+    });
+    await expect(
+      testStructPlugin({ extensions: [lazy('x-ext', ['pae']), lazy('y-ext', ['pae'])] }),
+    ).rejects.toMatchObject({
+      code: 'struct.compose.duplicate-area',
+      data: { area: 'pae', parts: ['x-ext', 'y-ext'] },
+    });
+    await expect(testStructPlugin({ extensions: [lazy('x-ext', ['y-ext']), feature('y-ext')] })).rejects.toMatchObject({
+      code: 'struct.compose.duplicate-area',
+    });
+    const p = await testStructPlugin({ extensions: [lazy('x-ext', ['pae']), lazy('y-ext', ['other'])] });
+    await p.dispose();
+  });
+
   it('EC-12: a duplicate id fails naming it', async () => {
     await expect(testStructPlugin({ features: [feature('a')], extensions: [feature('a')] })).rejects.toMatchObject({
       code: 'struct.compose.duplicate-id',

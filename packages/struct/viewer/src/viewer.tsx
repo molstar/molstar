@@ -12,7 +12,7 @@
 // theme in the `layout` store, renders into `element`, and attaches the canvas when a host gives one. Disposal runs it
 // backwards; a creation that fails half way disposes what it made before it rejects (EC-241).
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
@@ -101,6 +101,8 @@ export interface StructViewer {
   readonly places: ResolvedPlaces;
   /** The one editor registry every form of the viewer draws with (viewer › Places, Editor). */
   readonly editors: ParamsEditors;
+  /** The stage panes open, by id, in order (viewer › Layout › Stage panes): a pane's toolbar button is pressed. */
+  readonly panes: ReadonlyState<readonly string[]>;
   /**
    * Runs a command by id as the person would (a part's button). `gesture`: the runs of one drag with it are one undo
    * step (a command that coalesces). A gesture's id is unique to it (a new text per press); it ends when a command
@@ -210,6 +212,8 @@ export async function createStructViewer(
       spec.layout?.cornerRowBelowPx ?? DefaultViewerLayout.cornerRowBelowPx,
     );
     undo.push(() => menu.dispose());
+    // the panes' open list, the stage panes' (made below, with the viewer)
+    const openPanes = new State<readonly string[]>([]);
     const viewer: StructViewer = {
       plugin,
       spec,
@@ -221,6 +225,7 @@ export async function createStructViewer(
       menu,
       places,
       editors: placeEditors(plugin, places.editors),
+      panes: openPanes,
       get view() {
         return view;
       },
@@ -252,6 +257,8 @@ export async function createStructViewer(
       },
     });
     undo.push(() => panes.dispose());
+    const paneList = panes.open.subscribe((l) => openPanes.set(l));
+    undo.push(() => paneList.unsubscribe());
     // what the shell shows, followed (a derived constant would never tell: each state on its own)
     const paneSyncs = [shell.card.subscribe(() => panes.sync()), shell.layout.subscribe(() => panes.sync())];
     undo.push(() => paneSyncs.forEach((s) => s.unsubscribe()));

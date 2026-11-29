@@ -30,7 +30,7 @@ import type { SequenceRuntime } from './runtime.js';
 import {
   bandCommands,
   bandTracks,
-  DefaultBand,
+  defaultBand,
   polymerChainList,
   SequenceGroup,
   type SequenceBand,
@@ -297,7 +297,9 @@ class SequenceModel implements StructSequenceModel {
   }
 
   band(structure: Ref): SequenceBand {
-    return this.state.bands.value.get(structure) ?? DefaultBand;
+    return (
+      this.state.bands.value.get(structure) ?? defaultBand(this.#ctx, this.#ctx.models.scene.structureData(structure))
+    );
   }
 
   chains(structure: Ref): readonly SequenceChain[] {

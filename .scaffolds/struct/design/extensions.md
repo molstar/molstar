@@ -276,8 +276,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **Adds**: the `.g3d` format, a trajectory per resolution, haplotype components, genomic position in hover labels.
 - **Places**: load option; inspector section "Resolution" on the model.
 - **UI**: a resolution select; haplotypes as ordinary components.
-- **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
-  `url` and `file` origins, EC-344).
+- **Reads**: on the run's asset manager (the AlphaFold DB API and file, Model Archive's associated file), judged by the
+  run's origin (EC-344 lifted); the package's `_spec` › Plugin part.
 - **Mock**: none (a section of the inspector mock).
 
 #### Geometry export — planned, F-EXT-GEO-1
@@ -315,11 +315,11 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **Adds**: streamed segment meshes with Off, Select, All and detail levels.
 - **Place**: inside the Volume and segmentation tab.
 - **UI**: mode, detail sliders, the segment list (shared with volume and segmentation).
-- **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
-  `url` and `file` origins, EC-344).
+- **Reads**: on the run's asset manager (the AlphaFold DB API and file, Model Archive's associated file), judged by the
+  run's origin (EC-344 lifted); the package's `_spec` › Plugin part.
 - **Mock**: part of `Struct*/Extensions/Volume and segmentation/Mock`.
 
-#### Model Archive (quality, PAE) — planned, F-EXT-MA-1 … 4
+#### Model Archive (quality, PAE) — built, F-EXT-MA-1 … 4
 
 - **Adds**: confidence and QMEAN themes, an automatic quality preset, a confidence sequence track, PAE read or fetched.
 - **Places**: registry entries (the confidence theme with its fixed bands as its quick view and legend; QMEAN; no PAE
@@ -336,8 +336,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   failed fetch the offer stays as before, the failure in the status line. The row's line "149 residues · 2 chains" /
   "Not loaded · AlphaFold DB"; the button while a model has or can fetch one. `pae.show { structure, target? }` opens
   the pane (the picker and the atom menu row). Confidence keeps its fixed bands (cut-offs later).
-- **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
-  `url` and `file` origins, EC-344).
+- **Reads**: on the run's asset manager (the AlphaFold DB API and file, Model Archive's associated file), judged by the
+  run's origin (EC-344 lifted); the package's `_spec` › Plugin part.
 - **Details** (from the deleted mock; the author, 2026-11-27: "Keep them"): the pair line "A 12 · B 40 · 3.2 Å" (highlight written only when
   the cell changes); the axes by chain letter with residue numbers every 20 and a longer tick where a chain starts; the
   box's aligned range yellow and its scored range orange (its outline and left-axis range yellow, its top-axis range and
@@ -372,8 +372,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   with clashes".
 - **Places**: registry entries; annotations; the report source (server or a file) in Settings.
 - **UI**: legends; the clashes representation in the representation picker with its size; the command in the palette.
-- **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
-  `url` and `file` origins, EC-344).
+- **Reads**: on the run's asset manager (the AlphaFold DB API and file, Model Archive's associated file), judged by the
+  run's origin (EC-344 lifted); the package's `_spec` › Plugin part.
 - **Mock**: none (pickers).
 
 #### SB NCBR (partial charges, tunnels) — planned, F-EXT-SBNCBR-1, 2
@@ -382,8 +382,8 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
 - **Places**: registry entry and inspector section "Charges"; Home import section "Tunnels"; scene other row "Tunnels".
 - **UI**: charge range, use range, charge-set select, a gradient legend, charges in the hover label; tunnels: a source
   form (PDB ids, UniProt accessions, a URL), a list (label, type, color, eye, focus), "ChannelsDB lists no tunnels".
-- **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
-  `url` and `file` origins, EC-344).
+- **Reads**: on the run's asset manager (the AlphaFold DB API and file, Model Archive's associated file), judged by the
+  run's origin (EC-344 lifted); the package's `_spec` › Plugin part.
 - **Mock**: `Struct*/Extensions/SB NCBR/Mock`.
 
 #### Video export — built, F-EXT-VIDEO-1 (with F-EXPORT-10, F-ANIM-3, EC-309)
@@ -534,8 +534,8 @@ renderer); plugin › Canvas › Animation (providers, F-ANIM-3).
   params folded; segment opacity, Toggle all, a virtualized segment list (select, hover, eye; names cut with a tooltip,
   placeholders for unnamed) (EC-227); the selected segment's annotation with its external references; every control
   disabled while its change runs, reverted on failure.
-- **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
-  `url` and `file` origins, EC-344).
+- **Reads**: on the run's asset manager (the AlphaFold DB API and file, Model Archive's associated file), judged by the
+  run's origin (EC-344 lifted); the package's `_spec` › Plugin part.
 - **Mock**: `Struct*/Extensions/Volume and segmentation/Mock` (with 3,000 segments).
 
 #### wwPDB (chemical components, connections) — planned, F-EXT-WWPDB-1, 2
@@ -553,8 +553,8 @@ renderer); plugin › Canvas › Animation (providers, F-ANIM-3).
 - **UI**: record id, DOI or link with List files (Enter); the title (quoted, EC-229) with Clear; file rows (name with
   fade-out, kind · size, Load; unreadable ones disabled); a pair picker for trajectories; "No such record", "The record
   lists no files".
-- **Reads**: today some fetches bypass the asset manager; moved onto the manager in its lane (until then refused for
-  `url` and `file` origins, EC-344).
+- **Reads**: on the run's asset manager (the AlphaFold DB API and file, Model Archive's associated file), judged by the
+  run's origin (EC-344 lifted); the package's `_spec` › Plugin part.
 - **Mock**: `Struct*/Extensions/Zenodo/Mock`.
 
 #### Deferred

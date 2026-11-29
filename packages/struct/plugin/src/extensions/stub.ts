@@ -54,6 +54,16 @@ export function stubProblem(stub: LazyStructExtension, ext: StructExtension): st
       'v5 translators',
       (ext.session?.translate ?? []).map((t) => t.v5),
       s.session?.v5,
+    ) ??
+    undeclared(
+      'sequence tracks',
+      (ext.sequenceTracks ?? []).map((t) => t.id),
+      s.sequenceTracks?.map((t) => t.id),
+    ) ??
+    undeclared(
+      'label lines',
+      (ext.labels ?? []).map((l) => l.id),
+      s.labels?.map((l) => l.id),
     )
   );
 }

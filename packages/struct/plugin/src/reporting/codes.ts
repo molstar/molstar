@@ -82,6 +82,11 @@ export const ComposeCodes = {
     message: 'Two features give the model "{name}"',
     when: 'creation: a model name twice',
   },
+  'struct.compose.duplicate-area': {
+    class: 'error',
+    message: 'The command area "{area}" is declared by "{a}" and "{b}"',
+    when: "creation: two extensions' command areas (an id, a stub's `areas`) are one",
+  },
   'struct.compose.duplicate-command': {
     class: 'error',
     message: 'The command "{id}" is registered by "{a}" and "{b}"',
