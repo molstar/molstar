@@ -7,7 +7,7 @@
  */
 
 import { type Child, createRoot, DomHost, isInside, menuKeys, on, rememberFocus } from '../../dom/index.js';
-import { Icon, type IconName } from '../icon/icon.js';
+import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { classes } from './_generated/context-menu.module.css.js';
 
@@ -15,7 +15,7 @@ import { classes } from './_generated/context-menu.module.css.js';
 export interface ContextMenuItem {
   id: string;
   label: string;
-  icon?: IconName;
+  icon?: IconRef;
   /** Why it cannot be used now: greyed, not run, the reason in its tooltip and its description (still focusable). */
   disabled?: string;
   /**

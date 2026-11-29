@@ -260,7 +260,7 @@ function story(options: Options, notes: readonly string[]): StoryObj {
 }
 
 const pane = [
-  'check: the pane "Predicted aligned error" in the panel\'s place; no structure picker (one structure); the toolbar button (panel-right) pressed.',
+  'check: the pane "Predicted aligned error" in the panel\'s place; no structure picker (one structure); the toolbar button (the PAE glyph) pressed.',
 ];
 
 /** Docked: the plot with its axes by chain letter, chain bands, the pLDDT strips, the ticked scale. */

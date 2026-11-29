@@ -10,7 +10,7 @@ import { derive, isState } from '@molstar/core/reactive';
 import type { Child } from '../../dom/index.js';
 import type { MaybeReactive } from '../../dom/index.js';
 import { held } from '../../state.js';
-import { Icon, type IconName } from '../icon/icon.js';
+import { Icon, type IconRef } from '../icon/icon.js';
 import { classes } from './_generated/button.module.css.js';
 
 export interface ButtonProps {
@@ -26,7 +26,7 @@ export interface ButtonProps {
    * the button is square and needs a `title`. Why a name is drawn: a name passed as a node rendered as text over the
    * row (Settings' Options showed "sliders-horizontal").
    */
-  icon?: IconName | Child;
+  icon?: IconRef | Child;
   children?: Child;
   /**
    * Tooltip (the app's, `data-tip`: no native `title`) and, without an `aria-label`, an icon-only button's accessible
@@ -104,7 +104,7 @@ export function Button(props: ButtonProps) {
     >
       {props.icon !== undefined ? (
         <span class={classes.icon}>
-          {typeof props.icon === 'string' ? <Icon name={props.icon as IconName} /> : props.icon}
+          {typeof props.icon === 'string' ? <Icon name={props.icon as IconRef} /> : props.icon}
         </span>
       ) : null}
       {props.children}

@@ -24,7 +24,7 @@ import {
   watch,
 } from '../../dom/index.js';
 import { held, state } from '../../state.js';
-import { Icon, type IconName } from '../icon/icon.js';
+import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { Floating } from '../select/select.js';
 import { classes } from './_generated/toolbar.module.css.js';
@@ -35,7 +35,7 @@ import { classes } from './_generated/toolbar.module.css.js';
 
 /** What a button looks like now, for a button whose icon and title change (a theme switch, a mode). */
 export interface ToolbarFace {
-  icon: IconName;
+  icon: IconRef;
   title: string;
 }
 
@@ -44,7 +44,7 @@ export interface ToolbarMenuRow {
   id: string;
   label: string;
   /** A 12px mark in the row's icon slot (styles §4.1: a menu's icons mark commands); the slot is kept without one. */
-  icon?: IconName;
+  icon?: IconRef;
   /** Quiet text at the row's end (a key, a value). */
   hint?: string;
   /**
@@ -73,7 +73,7 @@ export interface ToolbarMenuRow {
 /** A toolbar button. */
 export interface ToolbarItem {
   id: string;
-  icon: IconName;
+  icon: IconRef;
   /** Its accessible name and tooltip. */
   title: string;
   /** Its icon and title when they change; `icon` and `title` are then what it starts with only in the types. */
@@ -104,7 +104,7 @@ export interface ToolbarItem {
    * select button). On a button with a menu it takes the corner mark's place, and a press on it opens the menu as the
    * mark's does.
    */
-  badge?: IconName | ReadonlyState<IconName | undefined>;
+  badge?: IconRef | ReadonlyState<IconRef | undefined>;
 }
 
 /** A block of buttons. */
@@ -331,7 +331,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   const expanded = hasMenu ? menus.shown.key(item) : undefined;
   // The icon: fixed, or the face's (replaced when its name changes).
   const slot = (<span class={classes.face}>{face ? null : <Icon name={item.icon} />}</span>) as HTMLElement;
-  let shownIcon: IconName | undefined;
+  let shownIcon: IconRef | undefined;
   // A press held on a button with an action and a menu opens the menu; the click that ends it then does not run.
   let held = false;
   const hold =
@@ -345,7 +345,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   const badgeSlot = badge
     ? ((<span class={classes.badge} data-toolbar-mark="" aria-hidden="true" />) as HTMLElement)
     : undefined;
-  let shownBadge: IconName | undefined;
+  let shownBadge: IconRef | undefined;
   const button = (
     <button
       type="button"
@@ -448,7 +448,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     if (visible) setAttr(button, 'hidden', !visible.value);
     else if (item.visible === false) setAttr(button, 'hidden', true);
     if (badgeSlot) {
-      const b = isState(badge) ? (badge as ReadonlyState<IconName | undefined>).value : (badge as IconName);
+      const b = isState(badge) ? (badge as ReadonlyState<IconRef | undefined>).value : (badge as IconRef);
       if (b !== shownBadge) {
         shownBadge = b;
         badgeSlot.replaceChildren(...(b ? [Icon({ name: b })] : []));
@@ -462,7 +462,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   if (expanded) sources.push(expanded);
   if (disabled) sources.push(disabled);
   if (visible) sources.push(visible);
-  if (isState(badge)) sources.push(badge as ReadonlyState<IconName | undefined>);
+  if (isState(badge)) sources.push(badge as ReadonlyState<IconRef | undefined>);
   if (sources.length) watch(sources, render);
   else render();
   return button;

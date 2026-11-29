@@ -573,3 +573,32 @@ describe('the app: video export (lazy)', () => {
     }
   });
 });
+
+describe('the app: extensions’ icons', () => {
+  type Iconed = { place: string; icon?: string };
+  const places = () =>
+    (appViewerSpec(readUrlOptions('')).extensions ?? []).flatMap((e) =>
+      ('stub' in e ? e.stub.places : e.places).map((p) => [e.id, p as Iconed] as const),
+    );
+
+  it('never gives an extension’s canvas toolbar button the open and dock affordance panel-right; the PAE’s is a glyph', () => {
+    const buttons = places().filter(([, p]) => p.place === 'canvas-toolbar');
+    expect(buttons.map(([id]) => id)).toContain('model-archive');
+    for (const [, p] of buttons) {
+      expect(p.icon).not.toBe('panel-right');
+    }
+    expect(buttons.find(([id]) => id === 'model-archive')?.[1].icon?.startsWith('<')).toBe(true);
+  });
+
+  it('shows the PAE as one glyph: its toolbar button, stage pane, Scene row and atom menu row', () => {
+    const pae = places().filter(([id]) => id === 'model-archive');
+    expect(pae.map(([, p]) => p.place).sort()).toEqual([
+      'atom-menu',
+      'canvas-toolbar',
+      'scene-other-row',
+      'stage-pane',
+    ]);
+    expect(new Set(pae.map(([, p]) => p.icon)).size).toBe(1);
+    expect(pae[0]![1].icon?.startsWith('<')).toBe(true);
+  });
+});
