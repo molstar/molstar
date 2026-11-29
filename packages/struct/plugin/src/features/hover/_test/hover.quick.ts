@@ -91,17 +91,22 @@ describe('the hover path', () => {
     task,
   }) => {
     marked = 0;
-    quickCase(task, 'struct-plugin hover, with the engine highlight', step);
+    const { r } = quickCase(task, 'struct-plugin hover, with the engine highlight', step);
     // the provider measured: every move's highlight reached the canvas
     expect(marked).toBeGreaterThan(Moves);
+    // a bound beside the baseline, kept by `--update`: a label provider of the engine's labels every highlight, +4,250 B
+    // a move (the Interactions part, registered by the focus surroundings with nothing focused)
+    expect(r.bytesPerStep).toBeLessThan(1_100);
   });
 
   it('through the engine’s subject: its rxjs `next` and the bridge’s delivery, the flush with the engine', ({
     task,
   }) => {
-    quickCase(task, 'struct-plugin hover, through the engine', (i) => {
+    const { r } = quickCase(task, 'struct-plugin hover, through the engine', (i) => {
       hover(p.engine, path[i % Moves]);
       flush();
     });
+    // as above: the baseline's bound, kept by `--update`
+    expect(r.bytesPerStep).toBeLessThan(1_400);
   });
 });
