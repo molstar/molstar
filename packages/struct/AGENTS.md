@@ -14,6 +14,6 @@ code: code and specs cite the packages' `_spec/` sections).
   clock): no network, no real timers but `settle()`'s.
 - **A typed command adds its probes** to `plugin/src/_test/api-types.ts` (`@ts-expect-error` on a wrong call), checked
   by `tsc -b`.
-- **A new code joins `plugin/src/reporting/codes.ts`** and the spec's catalog; a test asserts it.
+- **A new code joins a part of `plugin/src/reporting/catalog/`** and the spec's catalog; a test asserts it.
 - **rxjs only in `plugin/src/engine/bridge.ts`**; the plugin imports no view layer (`biome.json` enforces both).
 - **Open items** are [TODO.md](TODO.md).

@@ -44,7 +44,7 @@ import {
   type StructureSide,
   structureFacts,
 } from '@molstar/seqx-viewer/headless';
-import type { RunScope, StructOrigin, StructRunOptions } from '../../commands/types.js';
+import type { RunScope, StructRunOptions } from '../../commands/types.js';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import type { PendingWork } from '../../engine/settle.js';
 import { checkFileSize, fileBytes } from '../../load/pipeline.js';
@@ -75,10 +75,10 @@ import {
   type TrackLayers,
 } from './describe.js';
 import { bandTracks, defaultBand } from './band.js';
+import { complexesOf, HasScheme, isZip, originOf, sourceLocations } from './runtime-util.js';
 import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequenceState } from './index.js';
 
 const decoder = new TextDecoder();
-const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
 
 /** A Seq* edit waiting for its `sequence.edit` run. */
 interface WaitingEdit {
@@ -96,45 +96,11 @@ interface Linked {
   readonly dispose: () => void;
 }
 
-/**
- * Who made a Seq* edit, as the plugin's origins say it. The plugin has no `agent` origin: an agent's edit runs as the
- * person's, its turn the run's `gesture`, so a turn's edits are one step.
- */
-const originOf = (kind: string): StructOrigin =>
-  kind === 'script' || kind === 'link' || kind === 'host' ? kind : 'person';
-
 /** A document read as nothing allowed yet: the file's scope, no host granted. */
 const NoDocument: SequenceDocument = { scope: { origin: 'file' } };
 
-const HasScheme = /^[a-z][a-z0-9+.-]*:/i;
-
-/** The locations a spec's sources read (`uri`, `index`), each once: what its open asks the hosts of. */
-function sourceLocations(node: Node, out = new Set<string>()): Set<string> {
-  if (node.kind === 'source')
-    for (const k of ['uri', 'index'] as const) {
-      const v = node.params?.[k];
-      if (typeof v === 'string') out.add(v);
-    }
-  for (const c of node.children ?? []) sourceLocations(c, out);
-  return out;
-}
-
 /** What Seq*'s match of complexes to structures did (a guard: a frame never re-walks them). */
 export const RuntimeCounts = { matched: 0 };
-
-/** A SeqViewSpec's complexes, by address (`/data/<id>`), with their names. */
-function complexesOf(root: Node): { address: string; name?: string }[] {
-  const out: { address: string; name?: string }[] = [];
-  for (const d of root.children ?? []) {
-    if (d.kind !== 'data') continue;
-    for (const c of d.children ?? []) {
-      if (c.kind !== 'complex' || !c.id) continue;
-      const name = c.params?.name;
-      out.push({ address: `/data/${c.id}`, ...(typeof name === 'string' ? { name } : {}) });
-    }
-  }
-  return out;
-}
 
 export class SequenceRuntime {
   readonly viewer: SeqViewer;

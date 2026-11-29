@@ -10,6 +10,9 @@
 // width, then the worked examples. Not listed in the sidebar (`!dev`): the page shows them. A Do is built only from
 // `@molstar/ui`'s components and tokens on fake data, except the drawings of proposed additions (support.tsx), each
 // captioned; a Don't may hand-style, and says so. Light and dark by the toolbar's theme.
+//
+// Stays whole (past 800 lines): one story file is one Storybook title, whose ids `visual-language.mdx`'s `<Canvas of>` and
+// the layout gate name; the stories share its fake data and helpers, so a split changes the ids for no gain.
 
 import { derive, State } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';

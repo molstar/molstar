@@ -54,7 +54,7 @@
       "filename": "struct-viewer.js"
     },
     "budgets": {
-      "index.js": 4945000,
+      "index.js": 4910000,
       "struct-viewer.js": 8600000
     }
   }

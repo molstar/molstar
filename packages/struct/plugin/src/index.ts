@@ -57,7 +57,7 @@ export type {
 } from './engine/ports.js';
 export type { PendingWork, SettleOptions, SettleResult } from './engine/settle.js';
 export { createStructPlugin, type StructPlugin, type StructPluginOptions, type StructView } from './plugin.js';
-export { StructCodeCatalog } from './reporting/codes.js';
+export { loadCodeCatalog, StructCodeCatalog } from './reporting/codes.js';
 export { type CodedError, codedError, isCodedError, type StructCode } from './reporting/errors.js';
 export type { LogAction, LogContext, StructIssue, StructLogEntry } from './reporting/log.js';
 export type {

@@ -10,51 +10,39 @@
 // fails half way disposes what it made before it rejects (EC-241). Nothing public returns or accepts the engine.
 
 import type { LabelProvider } from './models/hover-labels.js';
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
 import { addComposed, BehaviorRegistry } from './behaviors/registry.js';
-import type { CommandRunEvent, StructBehaviors } from './behaviors/types.js';
+import type { CommandRunEvent } from './behaviors/types.js';
 import { toDefinition } from './commands/adapter.js';
 import { createApi } from './commands/api.js';
 import { Generated, type GeneratedCommands } from './commands/menu-generated.js';
 import { MenuHost } from './commands/menu-host.js';
 import { CommandRunner, type RunFrame, type RunObserver } from './commands/runner.js';
-import type { StructApi, StructCommandManager } from './commands/table.js';
+import type { StructCommandManager } from './commands/table.js';
 import type { RunScope, StructCommand, StructCommandContext, StructModels } from './commands/types.js';
 import { compose } from './compose.js';
-import { applyConfigPatch, DefaultStructPluginConfig, type StructPluginConfig } from './config.js';
-import type { CanvasHost } from './engine/canvas-host.js';
-import { createEngineHost, type EngineHost } from './engine/host.js';
+import { applyConfigPatch, DefaultStructPluginConfig } from './config.js';
+import { createEngineHost } from './engine/host.js';
 import { StructInput } from './events/input.js';
 import { StructEventStreams } from './events/streams.js';
-import type { StructEvents, StructOn } from './events/types.js';
-import {
-  type AssetManagerProvider,
-  type AssetReadSeam,
-  memoryStorage,
-  type StructClock,
-  type StructMediaPort,
-  type StructStorage,
-} from './engine/ports.js';
-import type { SettleOptions, SettleResult, SettleSource } from './engine/settle.js';
-import { codeMessage } from './reporting/codes.js';
+import { type AssetReadSeam, memoryStorage } from './engine/ports.js';
+import type { SettleSource } from './engine/settle.js';
+import { codeMessage, loadCodeCatalog } from './reporting/codes.js';
 import type { StructSceneModel } from './models/scene.js';
 import type { SettingsModel } from './features/settings/settings-model.js';
-import { type RunTask, runTaskOf, StructTasks } from './models/tasks.js';
-import type { CameraState } from './features/camera/model.js';
-import type { CanvasLook } from './features/canvas/look.js';
-import type { ImageRequest, ImageResult } from './features/export/plan.js';
+import { runTaskOf, StructTasks } from './models/tasks.js';
+import type { ImageResult } from './features/export/plan.js';
 import { StructTargetReader } from './selection/reader.js';
-import type { TargetReader } from './selection/types.js';
 import { codedError, isCodedError } from './reporting/errors.js';
 import type { ExtensionHost, ExtensionHostPorts } from './extensions/host.js';
 import { runLoadingStubs } from './extensions/stub-run.js';
 import { previewPort } from './features/look/preview-port.js';
-import type { ExtensionInfo, StructExtensions } from './extensions/types.js';
+import type { ExtensionInfo } from './extensions/types.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
 import {
   type FeatureDisposal,
@@ -70,88 +58,9 @@ import {
   type StructPluginSpec,
 } from './spec.js';
 
-/** What one instance is given: its ports, Node-safe by default (plugin › Ports). */
-export interface StructPluginOptions {
-  /** Default: a new `DefaultAssetManager` per plugin, disposed with it. */
-  assets?: AssetManagerProvider;
-  /** Default: a manual clock. */
-  clock?: StructClock;
-  /** The read policy's seam over the assets port (the security part's). */
-  readSeam?: AssetReadSeam;
-  /** What is kept between visits. Default: in memory for the run. */
-  storage?: StructStorage;
-  /** Namespaces storage; one plugin per key on a page. Default none. */
-  persistKey?: string;
-  /** What plays a description's audio. Default none: `audio.*` is unsupported (headless). */
-  media?: StructMediaPort;
-}
+import type { StructPlugin, StructPluginInternals, StructPluginOptions, StructView } from './plugin-types.js';
 
-/** A view on a canvas: one in v6 ('main'), the API plural. */
-export interface StructView {
-  readonly id: string;
-  readonly size: ReadonlyState<readonly [w: number, h: number]>;
-  /** Also `plugin.models.camera.view(id)` (the camera feature's). */
-  readonly camera: ReadonlyState<CameraState>;
-  /** The look: `scene.canvas[id]` in the session, edited by `canvas.set` (the canvas feature's). */
-  readonly canvas: ReadonlyState<CanvasLook>;
-  /** The one image path (`export.image` for this view): PNG bytes by default; rejects with the run's failure. */
-  image(request?: Partial<ImageRequest>): Promise<ImageResult>;
-  dispose(): void;
-}
-
-/** The one object a host gets. */
-export interface StructPlugin {
-  readonly spec: StructPluginSpec;
-  /** The composed configuration. */
-  readonly config: StructPluginConfig;
-  /** `@molstar/ui`'s `CommandManager`, its `run` and `group` typed: every action is a command. */
-  readonly commands: StructCommandManager;
-  /** Typed helpers that run the same commands. */
-  readonly api: StructApi;
-  /** What it does on its own: list, register, update, switch off (plugin › Behaviors). */
-  readonly behaviors: StructBehaviors;
-  /** Reactive, read-only from outside. */
-  readonly models: StructModels;
-  /** Read text into targets, resolve them, print them back (plugin › Targets). */
-  readonly targets: TargetReader;
-  /** What composition and the current open reported. */
-  readonly issues: ReadonlyState<readonly StructIssue[]>;
-  /** What happened: a read-only stream per kind, beside the models' states (plugin › Events). */
-  readonly events: StructEvents;
-  /** A listener of one kind with a filter (surface, button, modifiers); returns the unlisten. */
-  readonly on: StructOn;
-  settle(options?: SettleOptions): Promise<SettleResult>;
-  /** The attached views; one in v6. */
-  readonly views: ReadonlyState<readonly StructView[]>;
-  attachCanvas(host: CanvasHost, options?: { id?: string }): Promise<StructView>;
-  /** The view, else every view; the scene stays. */
-  detachCanvas(view?: StructView | string): void;
-  /**
-   * A host's own work as a task (in `models.tasks`, shown and cancelled as a command's; never a history step): a core
-   * `Task`, or a label and an async function (plugin › Reporting › Tasks).
-   */
-  readonly runTask: RunTask;
-  /** The extensions (plugin › Extensions): listed with their state, a lazy one loaded, one mounted at run time. */
-  readonly extensions: StructExtensions;
-  /** Stops what is in flight, then disposes creation backwards, awaiting each feature's disposal. */
-  dispose(): Promise<void>;
-}
-
-/** The plugin's internals for its own modules and tests (never on the public type). */
-export interface StructPluginInternals extends StructPlugin {
-  readonly host: EngineHost;
-  readonly runner: CommandRunner;
-  readonly log: StructLog;
-  /** The behaviors and the occurrences they hear (`plugin.events` builds on it). */
-  readonly registry: BehaviorRegistry;
-  /** The pointer and key input: the viewer forwards its surfaces' gestures and keys here. */
-  readonly input: StructInput;
-  readonly streams: StructEventStreams;
-  /** What the command menu reads (plugin › Commands › Menu): the parts, the formats' slot, the groups. */
-  readonly menuHost: MenuHost;
-  /** The tasks behind `models.tasks` (the runner's and the bridge's writer). */
-  readonly tasks: StructTasks;
-}
+export type { StructPlugin, StructPluginInternals, StructPluginOptions, StructView } from './plugin-types.js';
 
 function featureFailed(part: StructFeature, e: unknown): never {
   if (isCodedError(e) && e.code.startsWith('struct.compose.')) throw e;
@@ -232,6 +141,8 @@ export async function createStructPlugin(
   spec: StructPluginSpec,
   options: StructPluginOptions = {},
 ): Promise<StructPlugin> {
+  // The message texts first (plugin › Codes): every message below is made after they exist.
+  await loadCodeCatalog();
   const config = applyConfigPatch(DefaultStructPluginConfig(), spec.config);
   const composition = compose(spec);
   const eager = composition.parts.filter((p): p is StructFeature => !isLazy(p));
