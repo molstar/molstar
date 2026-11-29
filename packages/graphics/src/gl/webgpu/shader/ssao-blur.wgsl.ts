@@ -72,7 +72,9 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     // only if kernelSize is odd
     for (var i = -halfKernelSize; i <= halfKernelSize; i++) {
         let fi = f32(i);
-        if (abs(fi) > 1.0 && abs(fi) * pixelSize > 0.8) {
+        // no taps beyond \`uBlurMaxDistance\` in view space (single scale: the occlusion's detail is of a fixed size)
+        // nor beyond \`uBlurMaxTexels\` (multi-scale: of a size on screen)
+        if (abs(fi) > 1.0 && (abs(fi) * pixelSize > uObject.uBlurMaxDistance || abs(fi) > uObject.uBlurMaxTexels)) {
             continue;
         }
 
@@ -88,7 +90,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         }
 
         let sampleViewZ = getViewZ(sampleDepth);
-        if (abs(selfViewZ - sampleViewZ) >= uObject.uBlurDepthBias) {
+        // the bias grows with the tap's distance on sloped surfaces (\`uBlurDepthSlope\`, multi-scale)
+        if (abs(selfViewZ - sampleViewZ) >= max(uObject.uBlurDepthBias, uObject.uBlurDepthSlope * abs(fi) * pixelSize)) {
             continue;
         }
 

@@ -14,12 +14,13 @@ import { ShaderCode } from '@molstar/graphics/gl/shader-code';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import { deepEqual, ValueCell } from '@molstar/core/util';
+import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { ICamera } from '../camera.js';
+import { Camera, type ICamera } from '../camera.js';
+import { Viewport } from '../camera/util.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 import { Color } from '@molstar/core/util/color';
@@ -30,33 +31,33 @@ import type { PassTargets } from './pass-targets.js';
 
 /** max. array lengths in uniform blocks, see `SsaoParams` */
 const MaxSamples = 256;
-const MaxLevels = 16;
 const MaxBlurKernelSize = 25;
+
+/** multi-scale SSAO's params, see `SsaoParams.multiScale` */
+export const SsaoMultiScaleParams = {
+  baseRadius: PD.Numeric(
+    2,
+    { min: -4, max: 20, step: 0.1 },
+    { description: 'A radius of the levels is 2^x, the others 2^(x + k * spacing) for any whole k' },
+  ),
+  spacing: PD.Numeric(3, { min: 1, max: 8, step: 0.5 }, { description: 'Octaves between the levels' }),
+  reach: PD.Numeric(
+    3,
+    { min: 0.25, max: 3, step: 0.25 },
+    {
+      description:
+        'The largest level on screen, in viewport heights: levels run at full weight up to half of it and fade ' +
+        "out by it (beyond 3 most of a level's samples would fall off screen)",
+    },
+  ),
+};
 
 export const SsaoParams = {
   samples: PD.Numeric(32, { min: 1, max: MaxSamples, step: 1 }),
   multiScale: PD.MappedStatic(
     'off',
     {
-      on: PD.Group({
-        levels: PD.ObjectList(
-          {
-            radius: PD.Numeric(5, { min: 0, max: 20, step: 0.1 }, { description: 'Final occlusion radius is 2^x' }),
-            bias: PD.Numeric(1, { min: 0, max: 3, step: 0.1 }),
-          },
-          (o) => `${o.radius}, ${o.bias}`,
-          {
-            defaultValue: [
-              { radius: 2, bias: 1 },
-              { radius: 5, bias: 1 },
-              { radius: 8, bias: 1 },
-              { radius: 11, bias: 1 },
-            ],
-          },
-        ),
-        nearThreshold: PD.Numeric(10, { min: 0, max: 50, step: 1 }),
-        farThreshold: PD.Numeric(1500, { min: 0, max: 10000, step: 100 }),
-      }),
+      on: PD.Group(SsaoMultiScaleParams),
       off: PD.Group({}),
     },
     { cycle: true },
@@ -68,7 +69,15 @@ export const SsaoParams = {
   ),
   bias: PD.Numeric(0.8, { min: 0, max: 3, step: 0.1 }),
   blurKernelSize: PD.Numeric(15, { min: 1, max: MaxBlurKernelSize, step: 2 }),
-  blurDepthBias: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }),
+  blurDepthBias: PD.Numeric(
+    0.5,
+    { min: 0, max: 1, step: 0.01 },
+    {
+      description:
+        'Depth difference the blur averages across; 0 turns the blur off. With multi-scale, the least: it grows ' +
+        'on sloped surfaces',
+    },
+  ),
   resolutionScale: PD.Numeric(
     0.5,
     { min: 0.1, max: 1, step: 0.05 },
@@ -108,25 +117,83 @@ export function updateOcclusionUpsample(
   return true;
 }
 
-type Levels = {
-  count: number;
-  radius: number[];
-  bias: number[];
-};
+/**
+ * Single-scale SSAO blurs taps beyond the nearest only within this view space distance (Å), against over-blurring the
+ * occlusion's detail at larger view distances
+ */
+const BlurMaxDistance = 0.8;
 
-function getLevels(props: { radius: number; bias: number }[], scale: number, levels?: Levels): Levels {
-  const count = Math.min(props.length, MaxLevels);
-  const { radius, bias } = levels || {
-    radius: new Array(count * 3).fill(0),
-    bias: new Array(count * 3).fill(0),
+/** a blur bound that bounds nothing */
+const MaxBlurBound = 1e30;
+
+/** max. multi-scale levels a pixel runs, see `getLevelCount` */
+const MaxLevels = 16;
+
+/**
+ * The smallest multi-scale level on screen, in CSS pixels and in SSAO texels (the larger applies): half of the kernel's
+ * samples lie within a third of its radius (`getSamples`), and a level only measures occlusion with them at least ~2.5
+ * texels out, beyond the pixel's own upsampling footprint and rotation tile; 16 CSS pixels are those 8 texels at the
+ * default resolution scale and a pixel ratio of 1, so that the levels don't change with the pixel ratio
+ */
+const NearCssPixels = 16;
+const NearTexels = 8;
+
+/**
+ * The tallest frame (CSS pixels) the multi-scale level count allows for, so that a resize doesn't recompile; a taller
+ * one (an image export) has the far threshold of this one
+ */
+const MaxViewportCssPixels = 4000;
+
+/**
+ * Multi-scale blurs taps beyond the nearest only within this size on screen (CSS pixels): wider (the default kernel's
+ * 7 texels at half resolution and a pixel ratio of 1) the blur measured twice as far off the full-resolution image
+ */
+const BlurMaxCssPixels = 10;
+
+/** ... but at least this many texels, so that it averages the kernel's 4x4 rotation tile */
+const BlurMinTexels = 2;
+
+const tmpFrame = Viewport.zero();
+
+const MultiScaleOnParams = SsaoMultiScaleParams;
+type MultiScaleOnProps = PD.Values<typeof SsaoMultiScaleParams>;
+
+/**
+ * The multi-scale props as the pass uses them: each missing or not finite one its default, each within its param's
+ * bounds. Not every path normalizes the props (a viewport file, `setProps`, a snapshot's precompile), and a state from
+ * before the lattice has a `levels` list and pixel thresholds instead: without this the level count would be NaN, a
+ * shader that does not compile
+ */
+export function getMultiScaleProps(props: Partial<MultiScaleOnProps> | undefined): MultiScaleOnProps {
+  const value = (name: keyof MultiScaleOnProps) => {
+    const param = MultiScaleOnParams[name];
+    const v = props?.[name];
+    if (typeof v !== 'number' || !Number.isFinite(v)) return param.defaultValue;
+    return Math.min(param.max ?? v, Math.max(param.min ?? v, v));
   };
-  props = props.slice().sort((a, b) => a.radius - b.radius);
-  for (let i = 0; i < count; ++i) {
-    const p = props[i];
-    radius[i] = Math.pow(2, p.radius) * scale;
-    bias[i] = p.bias;
-  }
-  return { count, radius, bias };
+  return { baseRadius: value('baseRadius'), spacing: value('spacing'), reach: value('reach') };
+}
+
+/**
+ * The window of the multi-scale levels' sizes on screen (CSS pixels): from `NearCssPixels` (or `NearTexels`) to
+ * `reach` frame heights (the frame at most `MaxViewportCssPixels` tall), and at least `spacing + 2` octaves wide: a
+ * level is at full weight from an octave above the near end to an octave below the far end, and one of every `spacing`
+ * octaves falls there, so that at any pixel size a level is at full weight
+ */
+export function getLevelWindow(reach: number, spacing: number, texelsPerCssPixel: number, frameCssHeight: number) {
+  const near = Math.max(NearCssPixels, NearTexels / texelsPerCssPixel);
+  const far = Math.max(near * Math.pow(2, spacing + 2), reach * Math.min(frameCssHeight, MaxViewportCssPixels));
+  return { near, far };
+}
+
+/**
+ * How many lattice radii, `spacing` octaves apart, fit into the widest window (`getLevelWindow`: the smallest near
+ * threshold, the tallest frame, or the least width): the levels a pixel runs, those outside a narrower window skipped
+ * by their weight
+ */
+export function getLevelCount(reach: number, spacing: number) {
+  const octaves = Math.max(spacing + 2, Math.log2((reach * MaxViewportCssPixels) / NearCssPixels));
+  return Math.min(MaxLevels, Math.floor(octaves / spacing) + 1);
 }
 
 export class SsaoPass {
@@ -175,7 +242,10 @@ export class SsaoPass {
 
   private nSamples: number;
   private blurKernelSize: number;
-  /** a depth bias of 0 blurs nothing (no sample is within it): the blur passes are skipped */
+  /**
+   * a depth bias of 0 turns the blur off, its passes skipped: single scale it would blur nothing (no tap within it),
+   * multi-scale the bias is only the least under the one that grows with the slope
+   */
   private blur = true;
   private texSize: [number, number];
   private invProjection = Mat4.identity();
@@ -187,9 +257,6 @@ export class SsaoPass {
     // at most the resolution of CSS pixels for high pixel ratios
     return Math.min(1, resolutionScale, 1 / this.graphics.pixelRatio);
   }
-
-  private levelsCameraScale = -1;
-  private levels: { radius: number; bias: number }[];
 
   // the SSAO pass reads the full-resolution depth at any SSAO resolution: a downsampled copy (nearest texels) widens
   // silhouettes, more samples near them would hit the object and the occlusion would grow with lower resolutions
@@ -230,7 +297,6 @@ export class SsaoPass {
     this.blurKernelSize = 1;
     this.ssaoScale = this.calcSsaoScale(this.resolutionScale);
     this.texSize = [width, height];
-    this.levels = [];
 
     const sw = Math.floor(width * this.ssaoScale);
     const sh = Math.floor(height * this.ssaoScale);
@@ -451,20 +517,16 @@ export class SsaoPass {
     }
 
     if (props.multiScale.name === 'on') {
-      const mp = props.multiScale.params;
-      if (this.levelsCameraScale !== camera.scale || !deepEqual(this.levels, mp.levels)) {
+      const mp = getMultiScaleProps(props.multiScale.params);
+      const spacing = mp.spacing;
+      const levelCount = getLevelCount(mp.reach, spacing);
+      if (this.renderable.values.dLevels.ref.value !== levelCount) {
         needsUpdateSsao = true;
 
-        this.levelsCameraScale = camera.scale;
-        this.levels = mp.levels;
-        const levels = getLevels(mp.levels, camera.scale);
-        ValueCell.updateIfChanged(this.renderable.values.dLevels, levels.count);
-
-        ValueCell.update(this.renderable.values.uLevelRadius, levels.radius);
-        ValueCell.update(this.renderable.values.uLevelBias, levels.bias);
+        ValueCell.update(this.renderable.values.dLevels, levelCount);
       }
-      ValueCell.updateIfChanged(this.renderable.values.uNearThreshold, mp.nearThreshold);
-      ValueCell.updateIfChanged(this.renderable.values.uFarThreshold, mp.farThreshold);
+      ValueCell.updateIfChanged(this.renderable.values.uBaseRadius, Math.pow(2, mp.baseRadius) * camera.scale);
+      ValueCell.updateIfChanged(this.renderable.values.uSpacing, spacing);
     } else {
       ValueCell.updateIfChanged(this.renderable.values.uRadius, Math.pow(2, props.radius) * camera.scale);
     }
@@ -496,10 +558,10 @@ export class SsaoPass {
       this.ssaoDepthTransparentTexture.define(sw, sh);
       this.depthBlurProxyTexture.define(sw, sh);
 
-      const hw = Math.floor(sw * 0.5);
-      const hh = Math.floor(sh * 0.5);
-      const qw = Math.floor(sw * 0.25);
-      const qh = Math.floor(sh * 0.25);
+      const hw = Math.max(1, Math.floor(sw * 0.5));
+      const hh = Math.max(1, Math.floor(sh * 0.5));
+      const qw = Math.max(1, Math.floor(sw * 0.25));
+      const qh = Math.max(1, Math.floor(sh * 0.25));
 
       this.depthHalfTargetOpaque.setSize(hw, hh);
       this.depthQuarterTargetOpaque.setSize(qw, qh);
@@ -549,6 +611,37 @@ export class SsaoPass {
         this.blurSecondPassRenderable.values.uTexSize,
         Vec2.set(this.blurSecondPassRenderable.values.uTexSize.ref.value, sw, sh),
       );
+    }
+
+    // the multi-scale thresholds count CSS pixels, the pass's pixel size is an SSAO texel's: by the texels per drawing
+    // buffer pixel and the pixel ratio, so that the levels depend neither on the SSAO resolution nor the pixel ratio
+    // (down to 0.5 texels per CSS pixel, the default at a pixel ratio of 1; below it `NearTexels` raises the near end)
+    const texHeight = this.renderable.values.uTexSize.ref.value[1];
+    const texelsPerCssPixel = h > 0 ? (texHeight / h) * this.graphics.pixelRatio : 1;
+    ValueCell.updateIfChanged(this.renderable.values.uPixelScale, texelsPerCssPixel);
+
+    if (props.multiScale.name === 'on') {
+      // the frame the field of view spans (`Camera.getFrame`), not the drawn part of a crop: the pixel sizes are the
+      // projection's, of the frame
+      const frameHeight = Camera.getFrame(tmpFrame, camera).height;
+      const frameCssHeight = (frameHeight > 0 ? frameHeight : h) / this.graphics.pixelRatio;
+      const mp = getMultiScaleProps(props.multiScale.params);
+      const levelWindow = getLevelWindow(mp.reach, mp.spacing, texelsPerCssPixel, frameCssHeight);
+      ValueCell.updateIfChanged(this.renderable.values.uNearThreshold, levelWindow.near);
+      ValueCell.updateIfChanged(this.renderable.values.uFarThreshold, levelWindow.far);
+    }
+
+    // multi-scale levels are chosen by their size on screen, so is the blur: its taps within a size on screen
+    // (`BlurMaxCssPixels`), not within a view space distance, and a depth bias that grows on sloped surfaces (to about
+    // 63°) rather than a fixed one (far away a pixel is wider than it)
+    const multiScaleBlur = props.multiScale.name === 'on';
+    const blurMaxDistance = multiScaleBlur ? MaxBlurBound : BlurMaxDistance;
+    const blurMaxTexels = multiScaleBlur ? Math.max(BlurMinTexels, BlurMaxCssPixels * texelsPerCssPixel) : MaxBlurBound;
+    const blurDepthSlope = multiScaleBlur ? 2 : 0;
+    for (const r of [this.blurFirstPassRenderable, this.blurSecondPassRenderable]) {
+      ValueCell.updateIfChanged(r.values.uBlurMaxDistance, blurMaxDistance);
+      ValueCell.updateIfChanged(r.values.uBlurMaxTexels, blurMaxTexels);
+      ValueCell.updateIfChanged(r.values.uBlurDepthSlope, blurDepthSlope);
     }
 
     if (needsUpdateSsao) {
@@ -686,11 +779,15 @@ export const SsaoSchema = {
   uBias: UniformSpec('f'),
 
   dMultiScale: DefineSpec('boolean'),
+  /** the levels a pixel runs (`getLevelCount`), of the lattice `uBaseRadius * 2^(k * uSpacing)` */
   dLevels: DefineSpec('number'),
-  uLevelRadius: UniformSpec('f[]', undefined, undefined, MaxLevels, 'dLevels'),
-  uLevelBias: UniformSpec('f[]', undefined, undefined, MaxLevels, 'dLevels'),
+  uBaseRadius: UniformSpec('f'),
+  uSpacing: UniformSpec('f'),
+  /** the window of the levels' sizes on screen, in CSS pixels (`getLevelWindow`) */
   uNearThreshold: UniformSpec('f'),
   uFarThreshold: UniformSpec('f'),
+  /** SSAO texels per CSS pixel */
+  uPixelScale: UniformSpec('f'),
 };
 export const SsaoShaderCode = ShaderCode('ssao');
 
@@ -735,13 +832,14 @@ function getSsaoRenderable(
     uBias: ValueCell.create(0.8),
 
     dMultiScale: ValueCell.create(false),
-    dLevels: ValueCell.create(3),
-    uLevelRadius: ValueCell.create([Math.pow(2, 2), Math.pow(2, 5), Math.pow(2, 8)]),
-    uLevelBias: ValueCell.create([0.8, 0.8, 0.8]),
+    dLevels: ValueCell.create(4),
+    uBaseRadius: ValueCell.create(Math.pow(2, 2)),
+    uSpacing: ValueCell.create(3),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),
-    uNearThreshold: ValueCell.create(10.0),
-    uFarThreshold: ValueCell.create(1500.0),
+    uNearThreshold: ValueCell.create(NearCssPixels),
+    uFarThreshold: ValueCell.create(3000),
+    uPixelScale: ValueCell.create(1),
   };
 
   const schema = { ...SsaoSchema };
@@ -758,6 +856,12 @@ export const SsaoBlurSchema = {
   uKernel: UniformSpec('f[]', undefined, undefined, MaxBlurKernelSize, 'dOcclusionKernelSize'),
   dOcclusionKernelSize: DefineSpec('number'),
   uBlurDepthBias: UniformSpec('f'),
+  /** view space distance of the taps beyond the nearest, see `BlurMaxDistance` */
+  uBlurMaxDistance: UniformSpec('f'),
+  /** the taps' distance in texels beyond the nearest */
+  uBlurMaxTexels: UniformSpec('f'),
+  /** the depth bias of a tap at least this times its distance (view space), 0 for the bias alone */
+  uBlurDepthSlope: UniformSpec('f'),
 
   uBlurDirectionX: UniformSpec('f'),
   uBlurDirectionY: UniformSpec('f'),
@@ -785,6 +889,9 @@ function getSsaoBlurRenderable(
     uKernel: ValueCell.create(getBlurKernel(15)),
     dOcclusionKernelSize: ValueCell.create(15),
     uBlurDepthBias: ValueCell.create(0.5),
+    uBlurMaxDistance: ValueCell.create(BlurMaxDistance),
+    uBlurMaxTexels: ValueCell.create(MaxBlurBound),
+    uBlurDepthSlope: ValueCell.create(0),
 
     uBlurDirectionX: ValueCell.create(direction === 'horizontal' ? 1 : 0),
     uBlurDirectionY: ValueCell.create(direction === 'vertical' ? 1 : 0),

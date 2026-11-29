@@ -71,8 +71,11 @@ float getDepth(const in vec2 coords, const in int transparentFlag) {
     }
 #endif
 
-#define dQuarterThreshold 0.1
-#define dHalfThreshold 0.05
+// multi-scale samples this far from the pixel (SSAO texels) read the half and the quarter depth copies: their texels
+// at most 1/16 of the offset wide, without rings where the copy changes; closer to the full depth than a fraction of
+// the screen (0.05 / 0.1) picked them on targets up to about 640 texels, a little coarser on larger ones
+#define dQuarterThreshold 64.0
+#define dHalfThreshold 32.0
 
 float getLevelDepth(const in sampler2D tex, const in vec2 coords) {
     #ifdef dPackedDepthLevels
@@ -83,7 +86,7 @@ float getLevelDepth(const in sampler2D tex, const in vec2 coords) {
 }
 
 float getMappedDepth(const in vec2 coords, const in vec2 selfCoords) {
-    float d = distance(coords, selfCoords);
+    float d = distance(coords * uTexSize, selfCoords * uTexSize);
     if (d > dQuarterThreshold) {
         return getLevelDepth(tDepthQuarter, coords);
     } else if (d > dHalfThreshold) {
@@ -95,7 +98,7 @@ float getMappedDepth(const in vec2 coords, const in vec2 selfCoords) {
 
 #if defined(dIncludeTransparent)
     vec2 getMappedDepthTransparentWithAlpha(const in vec2 coords, const in vec2 selfCoords) {
-        float d = distance(coords, selfCoords);
+        float d = distance(coords * uTexSize, selfCoords * uTexSize);
         if (d > dQuarterThreshold) {
             return unpackRGBAToDepthWithAlpha(texture2D(tDepthQuarterTransparent, coords));
         } else if (d > dHalfThreshold) {
@@ -187,18 +190,23 @@ void main(void) {
 
     float occlusion = 0.0;
     #ifdef dMultiScale
-        float pixelSize = getPixelSize(selfCoords, selfDepth);
+        // the levels are radii of a lattice, \`uBaseRadius * 2^(k * uSpacing)\` for any integer k; the \`dLevels\` from
+        // the first whose size on screen (CSS pixels) is at least \`uNearThreshold\` run, each faded in and out over an
+        // octave at the ends of [\`uNearThreshold\`, \`uFarThreshold\`]: continuous with the distance, at any distance
+        float pixelSize = getPixelSize(selfCoords, selfDepth) * uPixelScale;
+        float firstLevel = ceil(log2(uNearThreshold * pixelSize / uBaseRadius) / uSpacing);
 
         for(int l = 0; l < dLevels; l++) {
-            // TODO: smooth transition
-            if (pixelSize * uNearThreshold > uLevelRadius[l]) continue;
-            if (pixelSize * uFarThreshold < uLevelRadius[l]) continue;
+            float levelRadius = uBaseRadius * exp2((firstLevel + float(l)) * uSpacing);
+            float levelPixels = levelRadius / pixelSize;
+            float levelWeight = smoothstep(uNearThreshold, 2.0 * uNearThreshold, levelPixels) * (1.0 - smoothstep(0.5 * uFarThreshold, uFarThreshold, levelPixels));
+            if (levelWeight <= 0.0) continue;
 
             float levelOcclusion = 0.0;
             for(int i = 0; i < dNSamples; i++) {
                 // get sample position:
                 vec3 sampleViewPos = TBN * uSamples[i];
-                sampleViewPos = selfViewPos + sampleViewPos * uLevelRadius[l];
+                sampleViewPos = selfViewPos + sampleViewPos * levelRadius;
 
                 // project sample position:
                 vec4 offset = vec4(sampleViewPos, 1.0);
@@ -214,7 +222,7 @@ void main(void) {
                         float sampleDepth = getMappedDepth(offset.xy, selfCoords);
                         if (!isBackground(sampleDepth)) {
                             float sampleViewZ = screenSpaceToViewSpace(vec3(offset.xy, sampleDepth), uInvProjection).z;
-                            sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, uLevelRadius[l] / abs(selfViewPos.z - sampleViewZ)) * uLevelBias[l];
+                            sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZ));
                         }
                 #ifdef dIllumination
                     }
@@ -223,14 +231,14 @@ void main(void) {
                     vec2 sampleDepthWithAlpha = getMappedDepthTransparentWithAlpha(offset.xy, selfCoords);
                     if (!isBackground(sampleDepthWithAlpha.x))  {
                         float sampleViewZWithAlpha = screenSpaceToViewSpace(vec3(offset.xy, sampleDepthWithAlpha.x), uInvProjection).z;
-                        sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, uLevelRadius[l] / abs(selfViewPos.z - sampleViewZWithAlpha)) * uLevelBias[l] * sampleDepthWithAlpha.y);
+                        sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);
                     }
                 #endif
 
                 levelOcclusion += sampleOcc;
             }
             levelOcclusion /= float(dNSamples);
-            occlusion = max(occlusion, levelOcclusion);
+            occlusion = max(occlusion, levelWeight * levelOcclusion);
         }
     #else
         for(int i = 0; i < dNSamples; i++) {

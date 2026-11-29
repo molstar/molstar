@@ -1610,3 +1610,14 @@ instead of the first only, so a concatenated file now yields all its bytes. A me
 throws, among several as well as alone; trailing zero padding after the last member is skipped. A caller that relied
 on getting the first member's bytes alone, or partial bytes from a damaged file, gets the whole content or an error
 (Mol\*'s plugin fetch, core's assets and data source).
+
+## Multi-scale SSAO levels
+
+`SsaoParams.multiScale.on` (`PostprocessingProps.occlusion`) has `baseRadius` and `spacing` instead of `levels` (a
+list of `{ radius, bias }`): the levels are every radius `2^(baseRadius + k * spacing)`, those a pixel runs chosen by
+their size on screen, so occlusion stays at any distance. The per-level bias is gone, the top-level `bias` applies.
+`nearThreshold` and `farThreshold` (SSAO texels) are gone: the smallest level on screen follows from the kernel's
+resolution (16 CSS pixels, at least 8 SSAO texels), the largest is `reach` viewport heights (default 3). Code setting
+`levels` sets `baseRadius` (the smallest radius's exponent) and `spacing` (the exponents' step); the old default list
+is `baseRadius: 2, spacing: 3`; code setting `farThreshold` sets `reach` (or leaves the default). A stored `levels`
+list and stored thresholds are ignored.

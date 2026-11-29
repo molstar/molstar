@@ -88,14 +88,9 @@ function adjustPluginProps(ctx: PluginContext) {
           multiScale: {
             name: 'on',
             params: {
-              levels: [
-                { radius: 2, bias: 1.0 },
-                { radius: 5, bias: 1.0 },
-                { radius: 8, bias: 1.0 },
-                { radius: 11, bias: 1.0 },
-              ],
-              nearThreshold: 10,
-              farThreshold: 1500,
+              baseRadius: 2,
+              spacing: 3,
+              reach: 3,
             },
           },
           radius: 5,
