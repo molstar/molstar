@@ -219,6 +219,13 @@ describe('model archive (Struct* plugin part)', () => {
     expect(themes.has('qmean-score')).toBe(true);
     expect(engine.customModelProperties.get('ma_quality_assessment')).toBeDefined();
     expect(engine.builders.structure.representation.hasPreset({ id: QualityAutoPreset.id })).toBe(true);
+    // v5's options kept (the package's `_spec`, v5's options): each theme's metric choice, the property not auto-attached
+    const structure = p.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    const data = { structure: p.models.scene.structureData(structure) };
+    expect(Object.keys(themes.get('plddt-confidence').getParams(data))).toContain('metricId');
+    expect(Object.keys(themes.get('qmean-score').getParams(data))).toContain('metricId');
+    const autoAttach = engine.customModelProperties.getParams(data.structure!.model).autoAttach.defaultValue;
+    expect(autoAttach).not.toContain('ma_quality_assessment');
     await p.dispose();
     plugin = undefined;
     expect(themes.has('plddt-confidence')).toBe(false);
