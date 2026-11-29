@@ -11,6 +11,7 @@ import { DomCounts, flush } from '@molstar/ui/dom';
 import { findView } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
+import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The shell (viewer › Layout): a test per F-SHELL row, over a real plugin, every move a command.
@@ -176,6 +177,27 @@ describe('the shell', () => {
     } finally {
       sub.unsubscribe();
     }
+  });
+
+  it("the Canvas card's search has the Escape first: with text it empties, empty the card closes (shell §4)", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    await loadCanvasCard();
+    await run('view.open', { view: 'canvas' });
+    for (let i = 0; i < 10; i++) await microtasks();
+    const search = m.el.querySelector<HTMLInputElement>(
+      '[data-card="core.card.canvas"] input[aria-label="Search canvas settings"]',
+    )!;
+    search.focus();
+    search.value = 'occ';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    key(search, 'Escape');
+    await microtasks();
+    expect(search.value).toBe('');
+    expect(m.viewer.shell.card.value?.ref).toBe('core.card.canvas');
+    key(search, 'Escape');
+    await microtasks();
+    expect(m.viewer.shell.card.value).toBeUndefined();
   });
 
   it('F-SHELL-7: Escape closes the innermost thing, one per press', async () => {
