@@ -11,7 +11,10 @@ listed, the three questions as recommended (`plan.md` › Gate 0). Starts after 
 ## In progress
 
 - Stages 1–2 merged: TRIM, HOVER-PERF, HOVER-PERF-2, UI-FIX, SCENE-FIX (`863c143d9`, `f1c299b2a`).
-- Asked: the layout check's RTL pass (never rendered RTL: `check.mjs`'s `addInitScript`); fix now or slice-5.
+- The layout check's RTL pass fixed (the author, 2026-11-29: "Yes, fix it now"; `210ed9ea9`: `dir` set after the load and
+  kept, a page not laid out rtl fails): the full run 825 pages, 0 findings (165 rtl pages laid out right to left).
+- Stage 3: CLIPPING-3 and HIST-LOG-2 in their fix rounds (reviews strong); the single file's budget to be raised at
+  their merges (~8,620,000); the start 276 B under 4,910,000.
 
 ## Owners
 
