@@ -81,6 +81,27 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return true;
 }
 
+/**
+ * A cell's params definition as an update of it applies now: its transformer's, built over its parent's object with
+ * the engine (themes and types registered since the cell was made among the choices), else the one the cell keeps.
+ * Why: a cell's kept definition dates from its last update, so a theme loaded on demand later is not among its
+ * choices; checking against it refused valid edits.
+ */
+export function currentDefinition(engine: PluginContext, ref: Ref): PD.Params | undefined {
+  const state = engine.state.data;
+  const cell = state.cells.get(ref);
+  if (!cell) return undefined;
+  const t = cell.transform;
+  const parent = state.cells.get(t.parent)?.obj;
+  try {
+    return t.transformer.definition.params
+      ? (t.transformer.definition.params(parent as never, state.globalContext) as PD.Params)
+      : cell.params?.definition;
+  } catch {
+    return cell.params?.definition;
+  }
+}
+
 /** The codes a path's edit fails with: a path its params lack, a value its definition refuses (the caller's area). */
 export interface ParamPathCodes {
   readonly noPath: `struct.${string}`;

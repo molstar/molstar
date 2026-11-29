@@ -1436,7 +1436,9 @@ An update by path (`representation.update`, the volume and particle updates, an 
 through one helper, `setParamPath` (`src/models/scene-edit.ts`): each segment one of the params' own keys
 (`Object.hasOwn`: never a prototype's, `constructor` or `__proto__` is no param), a mapped param's `name` one of its
 choices (its `params` then that choice's defaults), the leaf checked against its definition where the cell has one (a
-number in its range, a select's option, a color, a boolean, …). A refused edit changes nothing and fails with the
+number in its range, a select's option, a color, a boolean, …). The definition is the one the update applies with
+(`currentDefinition`: the transformer's, built now over the parent's object), never the cell's kept one: a theme or type
+registered after the cell was made (loaded on demand) is a choice. A refused edit changes nothing and fails with the
 caller's codes: the built-ins' `struct.representation.no-path` and `.bad-value`, an extension's its own. Why one helper:
 every path edit refuses the same malformed calls, a host's or an agent's as a form's.
 

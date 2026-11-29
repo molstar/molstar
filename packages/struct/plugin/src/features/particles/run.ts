@@ -29,6 +29,7 @@ import { ParticleListUnitcell3D } from '@molstar/plugin/state/transforms/particl
 import type { StructCommandReturn } from '../../commands/types.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 import {
+  currentDefinition,
   Changed,
   cellOf,
   nodeOf,
@@ -155,7 +156,7 @@ export async function setRepresentation(h: ParticlesHost, args: SetParticleRepre
   const current = (cell.params?.values ?? cell.transform.params) as ReprParams;
   if (args.path) {
     // one param by its path, as `representation.update` (an inspector's form; a type's name resets its params)
-    const next = setPath(current, cell.params?.definition, args.path, args.value);
+    const next = setPath(current, currentDefinition(engine, node.id), args.path, args.value);
     if (!(await updateCellParams(engine, node.id, next))) return Unchanged(`'${node.label}' is so already`);
     return Changed(`'${node.label}' set`);
   }

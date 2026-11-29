@@ -37,6 +37,7 @@ import {
 } from '../../load/pipeline.js';
 import type { LoadResult } from '../../load/types.js';
 import {
+  currentDefinition,
   Changed,
   cellOf,
   nodeOf,
@@ -289,7 +290,7 @@ export async function setRepresentation(ctx: StructFeatureContext, args: SetVolu
   const current = cell.transform.params as ReprParams;
   if (args.path) {
     // one param by its path, as `representation.update` (an inspector's form; a type's name resets its params)
-    const next = setPath(current, cell.params?.definition, args.path, args.value);
+    const next = setPath(current, currentDefinition(engine, node.id), args.path, args.value);
     if (!(await updateCellParams(engine, node.id, next))) return Unchanged(`'${node.label}' is so already`);
     return Changed(`'${node.label}' set`);
   }
