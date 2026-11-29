@@ -14,8 +14,14 @@ recommended"; video export's defaults configurable).
 - Stage 3 merged (2026-11-29, after a cold pickup): VIDEO `51a88aa1b`, MODEL-ARCHIVE `aa196df70`, MODEL-ARCHIVE-2
   (the confidence track drawn) merged after it; budgets: the start 4,940,000, the single file 8,600,000. Checks green
   (3,569 tests, layout 820 pages 0). The looks' leftovers in slice-2's fixes.md › Slice-4.
-- For the author: the box's two tones in 3D (an engine channel; Model Archive's TODO); an extension row's body (the
-  compact body under its row).
+- Agreed (the author, 2026-11-29, the gate's try: "we should have the two colors"): the box's two tones in 3D, an
+  engine change. PAE-BOX (`.claude/worktrees/pae-box`, fresh, strong): the box's pointer fixes, a ✕ on the box (`OverlayButton`),
+  the diagonal, the axis labels, the crosshair (`2f084a5d5`); the two tones in 3D, one marker bit (`bbc61052d`). Asked:
+  the box's marks kept under a hover (a second bit) or the hover winning; graphics' `backend-neutral` test red on
+  struct-viewer (its `.extensions` pattern), the lane narrowing it. EXT-ICONS merged (5fff0fd66; the author: "custom icons per extension if we are going to
+  show them on the main canvas toolbar"; `.claude/worktrees/ext-icons`, fresh, Sonnet): an icon is a name or an
+  extension's own glyph; PAE's glyph on its toolbar button, pane and row. Still asked: an
+  extension row's body (the compact body under its row).
 - For SCENE-OTHER-2 (its owner, after a slot frees): the compact body under its row, if agreed; the Storybook
   stand-in's marker transformer has no display name, failing state-tree and origins tests in a shuffled run
   (SYMMETRY's seed 1795820625252).
