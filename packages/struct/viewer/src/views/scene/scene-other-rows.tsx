@@ -189,6 +189,15 @@ export class OtherRows {
     return otherRowView(this, row);
   }
 
+  /** A compact body's tree row (Scene's `rowView` for a `place-body` row): the extension's view in the row's place. */
+  compact(row: SceneRow, ctx: StructViewContext): TreeRowView {
+    const part = this.part(row);
+    return {
+      label: part?.label ?? '',
+      content: part?.compact ? <Body row={row} part={part} view={part.compact} ctx={ctx} compact /> : undefined,
+    };
+  }
+
   /** The inspector of the picked row. */
   inspector(row: SceneRow, ctx: StructViewContext): Child {
     return <OtherInspector rows={this} row={row} ctx={ctx} />;
@@ -276,8 +285,17 @@ function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
   };
 }
 
-/** The body, mounted while unfolded: its context the view's with the structure and its debounced edits (EC-224). */
-function Body(props: { rows: OtherRows; row: SceneRow; part: SceneOtherRowPart; ctx: StructViewContext }) {
+/**
+ * A body, mounted while unfolded (the inspector's) or while its row is open and drawn (the tree's compact one): its
+ * context the view's with the structure and its debounced edits, a pending one cancelled as it unmounts (EC-224).
+ */
+function Body(props: {
+  row: SceneRow;
+  part: SceneOtherRowPart;
+  view: NonNullable<SceneOtherRowPart['view']>;
+  ctx: StructViewContext;
+  compact?: boolean;
+}) {
   const { part, ctx } = props;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let gone = false;
@@ -286,7 +304,9 @@ function Body(props: { rows: OtherRows; row: SceneRow; part: SceneOtherRowPart; 
     clearTimeout(timer);
   });
   const host = document.createElement('div');
-  host.setAttribute('data-struct-other-body', part.id);
+  host.setAttribute(props.compact ? 'data-struct-other-compact' : 'data-struct-other-body', part.id);
+  // the compact body fills the row's content box (one row high), its controls on the row's line
+  if (props.compact) host.style.cssText = 'display: flex; align-items: center; min-width: 0; flex: 1;';
   const body: SceneOtherRowContext = Object.assign(Object.create(ctx) as StructViewContext, {
     structure: props.row.structure!,
     edit(command: string, args: object, ms = EditMs) {
@@ -298,7 +318,7 @@ function Body(props: { rows: OtherRows; row: SceneRow; part: SceneOtherRowPart; 
       }, ms);
     },
   });
-  onCleanup(mountPlace(ctx.plugin, part.id, part.view!, host, body, getScope()!));
+  onCleanup(mountPlace(ctx.plugin, part.id, props.view, host, body, getScope()!));
   return host;
 }
 
@@ -328,7 +348,7 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
     <PinnedHeader header={header}>
       {part.view ? (
         <Expandable title={part.label} open={open} variant="flat">
-          {() => <Show when={open}>{() => <Body rows={rows} row={row} part={part} ctx={props.ctx} />}</Show>}
+          {() => <Show when={open}>{() => <Body row={row} part={part} view={part.view!} ctx={props.ctx} />}</Show>}
         </Expandable>
       ) : null}
       {rows.opens(row) ? (

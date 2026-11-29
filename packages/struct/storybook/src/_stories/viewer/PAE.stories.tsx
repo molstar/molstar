@@ -303,6 +303,7 @@ export const Failed = story({ step: 'offer', service: 'fails' }, [
 /** Scene's Other group: the row "PAE" picked. */
 export const Row = story({ step: 'row' }, [
   'check: Other, opened: "PAE" with its line "Not loaded · AlphaFold DB" and Open (panel-right); the inspector\'s primary action "Fetch PAE (AlphaFold DB)".',
+  'check: under the row, its compact body on one row: the line whole, then "Fetch PAE (AlphaFold DB)" as a small button; the row\'s chevron folds it.',
 ]);
 
 /** The band's confidence track under the letters. */

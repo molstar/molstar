@@ -69,6 +69,9 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
   naming the service with Retry (EC-223); C1 only, "RCSB PDB lists no symmetry but C1"; then the Symmetry select (C1
   left out; `D3 · global · A3B3`: point group, kind, stoichiometry) and the Color by cluster switch. Each control a
   command.
+- **The compact body** (under the row in the tree, viewer › Scene › Other rows): the Symmetry select once fetched (C1
+  left out, the body's choice), Fetch before a fetch and Retry after a failure, nothing while fetching or for C1 only
+  (the line says it). Why: a symmetry chosen from the tree without picking the row; Color by cluster stays the body's.
 
 ## v5's options
 

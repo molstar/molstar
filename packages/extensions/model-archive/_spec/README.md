@@ -116,7 +116,10 @@ comments cite its sections.
   DB", "Fetching from AlphaFold DB…", "AlphaFold DB failed"), Open (`pae.show`), the primary action "Fetch PAE
   (AlphaFold DB)" before a fetch, then "Open the PAE plot" (`opens.label`), both disabled with the policy's reason
   (`opens.refused`). Its body explains, never acts (one action: the primary): where the PAE comes from and the host,
-  busy, the failure, then what the line does not say (the highest error, the note).
+  busy, the failure, then what the line does not say (the highest error, the note). Its compact body (under the row in
+  the tree, viewer › Scene › Other rows): the line whole and the primary action as a small button (its label, disabled
+  while fetching or with the policy's reason as its tip). Why: Open from the tree without picking the row, the label
+  saying whether it fetches.
 - **The atom menu row** "Show in PAE" (`model-archive.atom-menu.pae`): on an atom of a structure that may have a PAE;
   `pae.show { target }`.
 

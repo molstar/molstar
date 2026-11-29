@@ -552,6 +552,13 @@ one look, and a row's buttons are where every row has them.
   folded, unpicked, the structure gone (EC-224). A row gone (`when` false, its structure removed) is unpicked. Why the
   body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where
   the picked row's details do.
+- **A compact body** (`compact`, optional): the extension's view under its row in the tree, one row high (a select, a
+  line with a button: `place-body`, its key `<row key>:compact`), folded with the row: a row with one opens (its chevron
+  in its icon's place, open until the person folds it); a placeholder has none. Mounted while the row is open and drawn
+  (the tree's window), with the same context and `edit` as the body, a pending edit cancelled as it unmounts (EC-224); a
+  click on it picks its row. The full body stays the inspector's. Why both: the tree's row is where a quick choice is
+  made without picking (Assembly symmetry's symmetry select, PAE's Open), the inspector where the whole of it is read;
+  one row high keeps the tree virtualized (ui tree §1).
 - **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
   Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 

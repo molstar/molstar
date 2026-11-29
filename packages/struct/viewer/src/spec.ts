@@ -251,6 +251,12 @@ export interface SceneOtherRowPart {
   };
   /** The folded body: in the inspector while the row is picked and its fold open. */
   readonly view?: ViewRenderer<SceneOtherRowContext>;
+  /**
+   * A compact body under its row in the tree (one row high: a select, a line with a button), folded with the row (open
+   * until the person folds it); mounted while the row is open and drawn, its pending edit cancelled as it unmounts.
+   * The full body stays the inspector's (`view`).
+   */
+  readonly compact?: ViewRenderer<SceneOtherRowContext>;
 }
 
 /** A lazy viewer part's row, declared before its code loads (drawn as its label, a placeholder and Retry). */

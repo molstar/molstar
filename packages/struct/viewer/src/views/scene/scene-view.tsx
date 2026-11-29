@@ -99,10 +99,11 @@ function LiveIcon(props: { name: ReadonlyState<string> }) {
 }
 
 /** What a row shows: its icon, label, facts, the marks, the eye and "…" (its key marked for the one pointer listener). */
-function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
+function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): TreeRowView {
   if (row.type === 'loading') return { icon: 'loader-circle', label: 'Loading…', busy: true };
   if (row.type === 'show-all') return { label: model.label(row) };
   if (row.type === 'place') return model.other.rows!.view(row);
+  if (row.type === 'place-body') return model.other.rows!.compact(row, ctx);
   const node = row.id ? model.node(row.id) : undefined;
   const visible = model.visible(row);
   const label = model.label(row);
@@ -220,7 +221,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"
       edge
-      render={(r) => rowView(model, r)}
+      render={(r) => rowView(model, r, ctx)}
     />
   );
   // one pointer listener for the whole window of rows: the row under the pointer lights its target (no listener a row)

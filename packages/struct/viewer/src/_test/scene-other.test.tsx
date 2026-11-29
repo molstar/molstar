@@ -14,12 +14,12 @@
 // folds or the structure goes (EC-224); a lazy part's stub row before its chunk loads.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { flush } from '@molstar/ui/dom';
+import { domView, flush } from '@molstar/ui/dom';
 import { railGroup } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { DefaultStructViewerSpec, type StructViewerSpec } from '../index.js';
+import { DefaultStructViewerSpec, type SceneOtherRowContext, type StructViewerSpec } from '../index.js';
 import { key, load1cbs, microtasks, mountViewer } from './fixture.js';
 import {
   lazyMarker,
@@ -336,5 +336,70 @@ describe('A click on a Scene row right after a load', () => {
     await settle();
     expect(rail()).toMatchObject({ active: 'core.tab.scene' });
     expect(rail().collapsed).toBeFalsy();
+  });
+});
+
+// viewer › Scene › Other rows: an extension's compact body under its row, folded with it; its full body the inspector's.
+describe("An other row's compact body", () => {
+  const compactRow = () => {
+    const row = standInOtherRow(standInSwitches());
+    return {
+      ...row,
+      compact: domView<SceneOtherRowContext>(({ ctx }) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = `Compact ${ctx.structure === structure() ? 'here' : 'elsewhere'}`;
+        b.setAttribute('data-stand-compact', '');
+        b.onclick = () => ctx.edit('stand.ping', { on: 'compact' }, 50);
+        return b;
+      }),
+    };
+  };
+  const compact = () =>
+    scene().querySelector('[data-struct-other-compact="stand.row.other"]')?.closest<HTMLElement>('[role="treeitem"]');
+
+  it('draws under its row, open until folded; its row folds it; its click picks the row', async () => {
+    await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
+    const row = placeRow('stand.row.other');
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    expect(compact()?.querySelector('[data-struct-other-compact="stand.row.other"] [data-stand-compact]')).toBeTruthy();
+    expect(compact()!.textContent).toContain('Compact here');
+    expect(compact()!.getAttribute('aria-level')).toBe(String(Number(row.getAttribute('aria-level')) + 1));
+    // a click on the body's row picks its row: the full body in the inspector, as before
+    await click(compact()!);
+    expect(row.getAttribute('aria-selected')).toBe('true');
+    expect(inspector().querySelector('[data-struct-other-body="stand.row.other"] [data-stand]')).toBeTruthy();
+    // folded with its row
+    await click(row.querySelector<HTMLElement>('[data-tree-toggle]')!);
+    expect(compact()).toBeFalsy();
+    expect(placeRow('stand.row.other').getAttribute('aria-expanded')).toBe('false');
+    await click(placeRow('stand.row.other').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    expect(compact()).toBeTruthy();
+  });
+
+  it('EC-224: an edit pending as its row folds is cancelled; one left alone runs once', async () => {
+    await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
+    const press = () => compact()!.querySelector<HTMLButtonElement>('[data-stand-compact]')!.click();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      press();
+      press();
+      vi.advanceTimersByTime(100);
+      expect(pings()).toEqual(['compact']);
+      press();
+      placeRow('stand.row.other').querySelector<HTMLElement>('[data-tree-toggle]')!.click();
+      flush();
+      expect(compact()).toBeFalsy();
+      vi.advanceTimersByTime(100);
+      expect(pings()).toEqual(['compact']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a row without one does not open: no fold, no row under it', async () => {
+    await open();
+    expect(placeRow('stand.row.other').getAttribute('aria-expanded')).toBeNull();
+    expect(compact()).toBeFalsy();
   });
 });

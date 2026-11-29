@@ -137,6 +137,30 @@ describe("assembly symmetry's Scene other row", () => {
     expect(body()!.querySelector('[aria-label="Color by cluster"]')!.getAttribute('aria-checked')).toBe('true');
   });
 
+  it('the compact body under the row (viewer › Scene › Other rows): Fetch, then the symmetry select; folded with the row', async () => {
+    await open(hemoglobinCif(), HemoglobinSymmetry);
+    // the stub's row has none (a placeholder does not open)
+    expect(symmetryRow()!.getAttribute('aria-expanded')).toBeNull();
+    await pick();
+    const compact = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${SymmetryRowId}"]`);
+    expect(symmetryRow()!.getAttribute('aria-expanded')).toBe('true');
+    // before a fetch: Fetch
+    await click(button(compact()!, 'Fetch'));
+    expect(symmetryRow()!.textContent).toContain('2 symmetries');
+    // then the select (C1 left out), the same choice as the inspector's
+    const select = compact()!.querySelector<HTMLButtonElement>('[aria-label="Symmetry"]')!;
+    expect(select.textContent).toContain('C2 · global · A2B2');
+    await click(select);
+    await click(
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('D2')),
+    );
+    expect(compact()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
+    expect(body()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
+    // folded with its row
+    await click(symmetryRow()!.querySelector<HTMLElement>('[data-tree-toggle]')!);
+    expect(compact()).toBeNull();
+  });
+
   it('a failure names RCSB PDB with Retry (EC-223); an entry with only C1 says so', async () => {
     await open(hemoglobinCif());
     await pick();

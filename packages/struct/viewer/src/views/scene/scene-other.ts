@@ -29,6 +29,14 @@ const Mark = '/place:';
 /** An other row's key: `<structure>/place:<id>` (its structure's, so the state tree opens at it). */
 export const placeKey = (structure: Ref, id: string) => `${structure}${Mark}${id}`;
 
+const BodyMark = ':compact';
+
+/** An other row's compact body's key: under its row's (viewer › Scene › Other rows). */
+export const placeBodyKey = (key: string) => `${key}${BodyMark}`;
+
+/** The row's key of a compact body's key. */
+export const placeOfBody = (key: string) => key.slice(0, -BodyMark.length);
+
 /** An other row's key read back; undefined for another row's. */
 export function placeOf(key: string | undefined): { structure: Ref; id: string } | undefined {
   const i = key ? key.indexOf(Mark) : -1;
