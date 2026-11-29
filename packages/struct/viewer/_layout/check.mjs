@@ -213,15 +213,30 @@ async function laidOut(page, quiet = QuietMs, max = SettleMaxMs) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** Sets the page right to left and keeps it so (a later write of `dir` is undone); fails if the layout does not follow. */
+async function keepRtl(page) {
+  const direction = await page.evaluate(() => {
+    const root = document.documentElement;
+    const rtl = () => root.getAttribute('dir') !== 'rtl' && root.setAttribute('dir', 'rtl');
+    rtl();
+    new MutationObserver(rtl).observe(root, { attributes: true, attributeFilter: ['dir'] });
+    return getComputedStyle(document.body).direction;
+  });
+  if (direction !== 'rtl') throw new Error(`laid out ${direction}, not rtl`);
+}
+
 /**
  * Lays out one page and measures it: as it opens, then with each fold opened in turn (a list of sections may keep one
  * open), with the folds it holds opened too; then each menu or popover a trigger opens (one of each kind of trigger);
  * then its hover-only parts with hover forced. The findings of all, once each. Every fold is opened: a page with more
  * takes longer (bounded by `PageMaxMs`), never fewer checked.
  */
-async function measure(page, url, width, shot) {
+async function measure(page, url, width, shot, dir) {
   await page.setViewportSize({ width, height: Height });
   await page.goto(url, { waitUntil: 'load' });
+  // right to left set after the page loads and kept: a script run as the document starts was gone by the time the
+  // story rendered, so every "rtl" page was measured left to right
+  if (dir === 'rtl') await keepRtl(page);
   // the story rendered (Storybook mounts it after the page's load; a fixture page is its body), else a page with no
   // plugin yet reads as settled
   await page
@@ -435,13 +450,12 @@ async function main() {
         const job = jobs[next++];
         const context = await localContext(browser, origin);
         const page = await context.newPage();
-        if (job.dir === 'rtl') await page.addInitScript(() => document.documentElement.setAttribute('dir', 'rtl'));
         const url = `${origin}/iframe.html?id=${job.id}&viewMode=story&globals=theme:${job.theme}`;
         try {
           const shot = shots && path.join(shots, `${job.id}@${job.width}-${job.theme}-${job.dir}`);
           if (shots) fs.mkdirSync(shots, { recursive: true });
           const findings = await Promise.race([
-            measure(page, url, job.width, shot),
+            measure(page, url, job.width, shot, job.dir),
             new Promise((_, reject) =>
               setTimeout(() => reject(new Error(`not measured in ${PageMaxMs / 1000} s`)), PageMaxMs).unref(),
             ),
