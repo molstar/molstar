@@ -376,7 +376,10 @@ keeps its state (a canvas is not rebuilt).
 - **Busy** (`busy` prop, a `ShellBusy`): a scrim and one card holding the app (`role="alertdialog"`): the current
   value's label, a progress bar (indeterminate without `progress`), Cancel while the current value has `cancel`
   (pressed, that one's). Why: the card says one task; its Cancel must stop what it says, not the first task's. The rest
-  of the shell is inert; the focus goes to it (Cancel, else the card), stays in it, and goes back when it ends.
+  of the shell is inert; the focus goes to it (Cancel, else the card), stays in it, and goes back when it ends. The
+  overlay is a compositing layer of its own (`will-change: transform`). Why: a GPU canvas under it (the stage's, drawing
+  each frame of a video) is composited as its own layer, and the scrim and the card painted with the page went under it,
+  the structure over the card.
 - **File drop** (`onDropFiles`): files dragged over the shell show one overlay (`labels.dropFiles`, and `dropFormats`
   under it: what can be dropped); the cursor says copy; dropped, they go to `onDropFiles`, unless a view under the drop
   took it (prevented its default). Without it, no overlay and no handling.

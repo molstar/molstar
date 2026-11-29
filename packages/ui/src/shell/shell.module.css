@@ -572,11 +572,15 @@
   overflow: hidden;
 }
 
-/* What holds the app (a task with `busy`): a scrim and one card with its progress and Cancel. */
+/* What holds the app (a task with `busy`): a scrim and one card with its progress and Cancel. Its own compositing
+   layer (`will-change: transform`): a GPU canvas under it (the stage's WebGPU or WebGL one, drawing each frame of a
+   video) is composited as a layer of its own, and a scrim and card painted with the page went under it, the structure
+   drawn over the card. */
 .busy {
   position: absolute;
   inset: 0;
   z-index: var(--msui-z-dialog);
+  will-change: transform;
   display: grid;
   place-items: center;
   background: var(--msui-scrim);
