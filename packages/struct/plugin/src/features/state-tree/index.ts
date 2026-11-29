@@ -145,7 +145,7 @@ export function stateCommands(
    * is not kept, so the next run tries again.
    */
   let loading: Promise<StateParts> | undefined;
-  /** The part once loaded: `check` reads its definitions at once (before, it waits for the load). */
+  /** The part once loaded: `check` reads its definitions (before, the run checks the params itself). */
   let ready: StateParts | undefined;
   const parts = () =>
     (loading ??= load().then(
@@ -158,19 +158,6 @@ export function stateCommands(
         throw e;
       },
     ));
-
-  /**
-   * Params checked against the definition the run would use: at once once the part is loaded, else after its load (a host's
-   * run waits for the answer, so a bad param is `invalid` before as after the load; a failed load is the run's to say).
-   */
-  const checkParams = (kind: 'transformer' | 'action', where: string, id: string, params: object | undefined) => {
-    if (!params) return undefined;
-    if (ready) return ready.paramsProblem(kind, where, id, params);
-    return parts().then(
-      (p) => p.paramsProblem(kind, where, id, params),
-      () => undefined,
-    );
-  };
 
   /**
    * v5's actions read around the read policy and `config.data` (a download, a file): only the person, the host and a
@@ -300,7 +287,7 @@ export function stateCommands(
     params: () => ({ parent: NodeField.parent(), transformer: PD.Text(''), params: optional(PD.Value<object>({})) }),
     check(input) {
       const a = input as { parent: string; transformer: string; params?: object };
-      return checkParams('transformer', a.parent, a.transformer, a.params);
+      return ready?.paramsProblem('transformer', a.parent, a.transformer, a.params);
     },
     async run(args) {
       const parent = parentOf(args.parent);
@@ -333,7 +320,7 @@ export function stateCommands(
     params: () => ({ ref: NodeField.parent(), action: PD.Text(''), params: optional(PD.Value<object>({})) }),
     check(input) {
       const a = input as { ref: string; action: string; params?: object };
-      return checkParams('action', a.ref, a.action, a.params);
+      return ready?.paramsProblem('action', a.ref, a.action, a.params);
     },
     async run(args, _ctx, _signal, options) {
       refuseActions(options);

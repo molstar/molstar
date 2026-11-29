@@ -20,7 +20,7 @@ import { CommandRegistry, type LazyCommands, type LazyRegistration } from './reg
 import { checkFormat } from './format.js';
 import { type GroupFrame, type GroupOptions, type GroupScope, openFrame, RunGroups } from './group.js';
 import { type CommandRun, inLane, type RunEntry, RunQueue, waitTurn } from './run-queue.js';
-import { checkArgs, isThenable, mergeArgs, refusalOf } from './validate.js';
+import { checkArgs, mergeArgs, refusalOf } from './validate.js';
 import type {
   CommandArgs,
   CommandAssistant,
@@ -484,8 +484,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (!command) return { ok: false, code: 'not-found', message: `No command "${id}".` };
     if (signal?.aborted) return aborted;
     const ctx = this.#options.context.value;
-    let prepared = this.#prepare(command, args, ctx);
-    if (isThenable(prepared)) prepared = await prepared;
+    const prepared = this.#prepare(command, args, ctx);
     if (!('args' in prepared)) return prepared;
     if (dryRun) {
       if (!command.dryRun) return { ok: false, code: 'invalid', message: `${titleOf(command)} has no dry run.` };
@@ -544,11 +543,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
   }
 
   /** A host's args checked and completed (defaults, shared values) the way the menu does, or why not. */
-  #prepare(
-    command: CommandDefinition<Ctx>,
-    given: object,
-    ctx: Ctx,
-  ): { args: CommandArgs } | Failure | Promise<{ args: CommandArgs } | Failure> {
+  #prepare(command: CommandDefinition<Ctx>, given: object, ctx: Ctx): { args: CommandArgs } | Failure {
     let args: Record<string, unknown>;
     try {
       const params = command.params?.(ctx, given as CommandValues);
@@ -579,19 +574,9 @@ export class CommandManager<Ctx> extends ReactiveModel {
           ...(r.hint ? { hint: r.hint } : {}),
         };
     }
-    const refused = (problem: ReturnType<typeof refusalOf>): Failure | undefined =>
-      problem ? { ok: false, code: 'invalid', ...problem } : undefined;
     try {
-      const answer = command.check?.(args, ctx);
-      // a check that awaits (a lazy part's definitions): the run waits for it, as for the menu's sync one
-      if (isThenable(answer)) {
-        return Promise.resolve(answer).then(
-          (a) => refused(refusalOf(a)) ?? { args },
-          (e) => ({ ok: false, code: 'invalid', message: errorMessage(e) }) as Failure,
-        );
-      }
-      const failed = refused(refusalOf(answer));
-      if (failed) return failed;
+      const problem = refusalOf(command.check?.(args, ctx));
+      if (problem) return { ok: false, code: 'invalid', ...problem };
     } catch (e) {
       return { ok: false, code: 'invalid', message: errorMessage(e) };
     }

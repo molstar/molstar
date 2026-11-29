@@ -40,17 +40,14 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `alias?`, `shortcut?`, `scope?`, `when?(ctx): true | string | CommandRefusal` (a reason greys it and says
 why), `params?(ctx, values)`, `fields?`, `action?`, `reshapes?`, `presets?`, `defaults?`, `preview?`, `count?`,
-`check?(args, ctx): string | undefined | CommandRefusal | Promise<…>`, `effect?` (§2.4),
-`dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
+`check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4), `dryRun?(args, ctx, signal, options?)`
+(§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
   `check`'s `field` names the param: the outcome's `field`, the form's) instead of a string. The menu, a button and the
   invocation show `message` as they show a string; a host's `run` carries `{ code, data }` as the outcome's `detail`
   (`blocked` from `when`, `invalid` from `check`), and `describe` returns `message` as `reason` and the refusal as
   `detail` (§4.6). Why: a host's program reads a stable code (a need missing, a confirmation required), never the words.
-  A `check` may answer a promise (a lazy part's definitions): a host's `run` waits for it; the menu's and the
-  invocation's synchronous reading takes it as no refusal, the run then fails as it would. Why: a bad param is refused
-  `invalid` before the part has loaded as after.
 - **`run`'s fourth argument** is the run's options (`CommandRunOptions`, §4.6), passed on every path (the menu's, a
   key's, a host's, a group's): the caller's `origin` and `gesture`, the run's own `signal`, an `onProgress` the manager
   made, and `callerSignal`, the signal the caller gave (a run made inside another passes that run's: a host finds the

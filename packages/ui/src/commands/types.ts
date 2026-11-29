@@ -225,10 +225,7 @@ export interface CommandDefinition<Ctx> {
    * A last check across fields before running; a message blocks the run. `{ message, code, data? }` as for `when`: a
    * host's run is `invalid` with `detail` `{ code, data }` (commands §4.6).
    */
-  check?(
-    args: CommandArgs,
-    ctx: Ctx,
-  ): string | undefined | CommandRefusal | PromiseLike<string | undefined | CommandRefusal>;
+  check?(args: CommandArgs, ctx: Ctx): string | undefined | CommandRefusal;
   /** What a run may change, which decides what runs beside it (commands §2.4; default `commit`). */
   effect?: CommandEffect;
   /**
