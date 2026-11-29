@@ -56,6 +56,15 @@ describe('the held clock', () => {
     expect(times[3]).toBe(1015);
   });
 
+  it('held at a whole millisecond (the next): `t0 + 300 - t0` is 300 on a clock that started anywhere (EC-309)', () => {
+    const now = 1795940716646.123;
+    const clock = holdableClock({ now: () => now, requestFrame: () => () => {} } as StructClock);
+    const stepper = clock.hold();
+    expect(stepper.time).toBe(1795940716647);
+    expect(stepper.time + 300 - stepper.time).toBe(300);
+    stepper.release();
+  });
+
   it('a step waits for the bound settle, and an aborted one rejects', async () => {
     const clock = holdableClock({ now: () => 0, requestFrame: () => () => {} } as StructClock);
     const seen: (AbortSignal | undefined)[] = [];

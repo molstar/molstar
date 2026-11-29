@@ -256,7 +256,7 @@ describe('the runner', () => {
     expect(effects.map((e) => e.context?.command)).toEqual(['test.sneaky']);
   });
 
-  it('`restores`: a run beside the lane that puts the document back is not checked (a video playing a story)', async () => {
+  it('`restores`: an output the runner puts back (the tree, every level), never checked (a video playing a story)', async () => {
     const restoring: StructFeature = {
       id: 'restoring',
       title: 'Restoring',
@@ -275,8 +275,13 @@ describe('the runner', () => {
     };
     const p = (await testStructPlugin({ features: [restoring] })) as StructPluginInternals;
     try {
+      const steps = p.models.history.steps.value.length;
       await p.commands.run('test.restores' as never);
+      // the runner put the document back (History's checkpoint, no step)
+      expect(groupLabels(p.host.engine)).toEqual([]);
+      expect(p.models.history.steps.value.length).toBe(steps);
       await p.commands.run('test.unsaid' as never);
+      expect(groupLabels(p.host.engine)).toEqual(['test.unsaid']);
       p.log.model.flush();
       const effects = p.log.entries.value.filter((e) => e.code === 'struct.command.effect');
       expect(effects.map((e) => e.context?.command)).toEqual(['test.unsaid']);

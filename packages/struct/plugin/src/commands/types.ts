@@ -120,9 +120,9 @@ export interface StructCommand<P extends object = object, R = unknown>
    */
   replacesData?: boolean;
   /**
-   * A run beside the lane that changes the document and puts it back before it ends, on every outcome (a video playing
-   * a story): not checked against its effect, a level's revision moving with what it set back (plugin › Commands ›
-   * Effects).
+   * An `output` that changes the document while it runs (a video playing a story): the runner checkpoints the document
+   * (the tree, every level) before it and restores it after it, on every outcome, outside History; not checked against
+   * its effect (plugin › Commands › Effects).
    */
   restores?: boolean;
   /** Runs with the same key in one gesture are one undo step (a drag). */

@@ -32,7 +32,7 @@ describe('the frame renderer', () => {
     expect(fake.calls).toHaveLength(0);
   });
 
-  it('resolves and prepares once; each frame reads the scene again as RGBA, the overlays in the props', async () => {
+  it('resolves once; each frame sets the props again and reads the scene as RGBA, the overlays in the props', async () => {
     const fake = fakeImagePass();
     await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
     const frames = await p.models.export.frames({ size: { width: 64, height: 48 }, overlays: { axes: true } });
@@ -44,9 +44,11 @@ describe('the frame renderer', () => {
     // the content's pixel at the middle is the pass's
     expect([...a.subarray((24 * 64 + 32) * 4, (24 * 64 + 32) * 4 + 4)]).toEqual([...pixelAt(32, 24)]);
     expect(b).toEqual(a);
-    // two reads, the props set once (before the first frame)
+    // two reads; the props resolved once and set again before each frame (the pass is shared: a preview may run
+    // between frames), the same each time
     expect(fake.calls).toHaveLength(2);
-    expect(fake.props.length).toBe(props);
+    expect(fake.props.length).toBe(props + 2);
+    expect(fake.props.at(-1)).toEqual(fake.props[props - 1]);
     const axes = (fake.props.at(-1)!.cameraHelper as { axes: { name: string } }).axes;
     expect(axes.name).not.toBe('off');
   });

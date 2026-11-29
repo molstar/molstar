@@ -68,7 +68,7 @@ export function isManualClock(clock: StructClock): clock is ManualClock {
 
 /** A held clock's stepper (plugin › Ports, The held clock): frames run only by `step`, until `release`. */
 export interface ClockStepper {
-  /** The held frame time: the clock's `now` at the hold, moved only by `step`. */
+  /** The held frame time: the clock's `now` at the hold rounded up to a whole millisecond, moved only by `step`. */
   readonly time: number;
   /**
    * Moves frame time by `ms`, runs the frames asked for before it once each, then waits for the plugin's pending work
@@ -127,7 +127,8 @@ export function holdableClock(base: StructClock): HoldableClock & { settle?: (si
         e.cancel?.();
         e.cancel = undefined;
       }
-      const h = (held = { time: base.now() });
+      // a whole millisecond (the next): a frame time `t0 + n` is exact, so a step's duration compares as written (EC-309)
+      const h = (held = { time: Math.ceil(base.now()) });
       return {
         get time() {
           return h.time;

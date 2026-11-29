@@ -57,19 +57,24 @@ The four (Animation's first four), then Other; each greyed with its reason when 
 ## The run
 
 In order (`run.ts`): resolve the task, the frames (`ceil(length × fps)`, or the task's own) and the frame (the shared
-frame: the export model's request unless `frame` is given); the plan (the image path's, the sides rounded down to the
-codec's: even for H.264 and H.265, EC-394; a drawn crop every frame, Auto-crop the whole frame, EC-396); check the
-encoder (`resolveVideoParams`); the frame renderer (plugin › Canvas › Image); hold the clock (plugin › Ports); start the
-task; then for each frame the task's frame, the clock stepped to `t0 + i × 1000 / fps` (never a sum of steps), the frame
-read as RGBA, added to the encoder at `i / fps`; finish. Progress: "Rendering frame 2 of 120", then "Finishing the
-file". Frames never wait for the screen (EC-309, EC-399).
+frame: the export model's request unless `frame` is given); the plan (the image path's, the frame renderer's own
+rounding, `frameRegion`, the sides rounded down to the codec's: even for H.264 and H.265, EC-394; a drawn crop every
+frame, Auto-crop the whole frame, EC-396); check the encoder (`resolveVideoParams`); the frame renderer (plugin › Canvas
+› Image); hold the clock (plugin › Ports); start the task; then for each frame the task's frame, the clock stepped to
+`t0 + i × 1000 / fps` to the microsecond, `t0` a whole millisecond (never a sum of steps), the frame read as RGBA, added
+to the encoder at `i / fps`; finish. Progress: "Rendering frame 2 of 120", then "Finishing the file". Frames never wait
+for the screen (EC-309, EC-399).
 
 ## The restore
 
-On every outcome (finished, failed, cancelled: EC-397), in order: the task stopped, the encoder disposed (nothing
-saved), the clock released, then the scene put back: the data tree (one engine update to the tree held at the start,
-when it differs), the story's current step and its time, the camera. A step that fails to put back is a warning, never
-the run's outcome. No history entry: an output; its story steps drop the redo list as any shown step does.
+On every outcome (finished, failed, cancelled: EC-397). The run puts back what is not the document: the task stopped,
+the encoder disposed (nothing saved), the clock released, the story's current step and its time, the camera, an engine
+animation that played before (stopped for the run, played again after). The document is the runner's (`restores`, plugin
+› Commands › Effects): History's checkpoint (the tree and every checkpoint level: a step's look, behaviors, selections)
+taken before the run and restored after it, outside History. The run is an output in the lane: a commit, an export or a
+second video asked for meanwhile waits until it is back, so the restore never undoes another run. No history entry; a
+story's steps and a trajectory's frames drop the redo list, as any shown step or frame does. The clock first: held by
+another holder, `struct.video.busy` before anything is prepared.
 
 ## Encoders
 

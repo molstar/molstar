@@ -170,16 +170,18 @@ function prepare(req: ImageRequest, plan: ExportPlan, env: RenderEnv) {
   let pass = Passes.get(c);
   if (!pass) Passes.set(c, (pass = c.getImagePass({})));
   // what a tiled render cannot draw, judged with the scene now (bloom's emissive mode)
-  pass.setProps(passProps(c, req, env, []));
+  let props = passProps(c, req, env, []);
+  pass.setProps(props);
   // what cannot tile: the look's (judged with the scene now: bloom's emissive mode) and what reaches past the overlap
   const off = grid.tiles > 1 ? [...new Set([...pass.untileableEffects(), ...grid.off])] : [];
   if (off.length) {
     if (env.config.export.tile.untileable === 'refuse')
       throw codedError('struct.export.untileable', `A tiled image cannot draw ${off.join(', ')}`);
-    pass.setProps(passProps(c, req, env, off));
+    props = passProps(c, req, env, off);
+    pass.setProps(props);
     env.warn?.(off);
   }
-  return { pass, grid, off };
+  return { pass, grid, off, props };
 }
 
 /** Renders `plan` of `req`; aborted between tiles by the request's or the run's signal. */
@@ -269,7 +271,7 @@ export interface FrameRenderer {
  */
 export async function frameRenderer(req: FrameRequest, plan: ExportPlan, env: RenderEnv): Promise<FrameRenderer> {
   const c = env.canvas3d;
-  const { pass, grid, off } = prepare(req, plan, env);
+  const { pass, grid, off, props } = prepare(req, plan, env);
   const { rounded: _, ...region } = frameRegion(plan.width, plan.height, req.crop, req.align);
   await pass.updateBackground();
   return {
@@ -278,6 +280,8 @@ export async function frameRenderer(req: FrameRequest, plan: ExportPlan, env: Re
     plan,
     off,
     async frame(signal) {
+      // the pass is shared (a preview's export may run between frames): its props this run's, every frame
+      pass.setProps(props);
       c.commit(true);
       const pixels = await pass.getPixels(SyncRuntimeContext, plan.width, plan.height, {
         region,

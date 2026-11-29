@@ -12,9 +12,8 @@
 // screenshot helper's pass).
 
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
-import type { StateTree } from '@molstar/core/state';
 import { codedError, isCodedError } from '@molstar/struct-plugin';
-import type { FrameRenderer } from '@molstar/struct-plugin/features/export/render';
+import { frameRegion } from '@molstar/struct-plugin/features/export/render';
 import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
 import { alignmentOf, backendValues } from './encoders.js';
 import { defaultAnimation, playingTask, type TaskHost } from './tasks.js';
@@ -90,14 +89,13 @@ export async function videoPlan(
   const exp = host.ctx.models.export;
   const plan = exp.resolve({ ...r.frame, format: 'rgba' });
   if ('refused' in plan) throw codedError(plan.code, plan.refused);
-  const crop = typeof r.frame.crop === 'object' ? r.frame.crop : undefined;
-  const w0 = crop ? Math.round(plan.width * crop.width) : plan.width;
-  const h0 = crop ? Math.round(plan.height * crop.height) : plan.height;
+  // the frame renderer's own rounding (`frameRegion`): one, for the plan and the frames
+  const crop = r.drawn ? r.frame.crop : 'none';
+  const { width: w0, height: h0 } = frameRegion(plan.width, plan.height, crop);
   const format = args.format ?? VideoDefaults.format;
   const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
   const align = alignmentOf(backend, probe.codec);
-  const width = Math.max(align, Math.floor(w0 / align) * align);
-  const height = Math.max(align, Math.floor(h0 / align) * align);
+  const { width, height } = frameRegion(plan.width, plan.height, crop, align);
   if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
   return {
     width,
@@ -141,18 +139,25 @@ async function encoderFor(
   }
 }
 
-/** What the run puts back on every outcome (EC-397): the data tree, the camera, the story's step and time. */
-function saveScene(host: TaskHost) {
+/**
+ * What the run puts back itself on every outcome (EC-397): the camera, the story's step and time, an engine animation
+ * that played before (stopped for the run, played again). The document (the tree, every checkpoint level) is the
+ * runner's to put back (`restores`: plugin › Commands › Effects).
+ */
+async function saveScene(host: TaskHost) {
   const { engine } = host;
-  const data = engine.state.data;
-  const tree = (data.tree as StateTree & { asImmutable?(): StateTree }).asImmutable?.() ?? data.tree;
   const camera: Camera.Snapshot | undefined = engine.canvas3d?.camera.getSnapshot();
   const snapshots = engine.managers.snapshot;
   const current = snapshots.state.current;
   const time = snapshots.state.currentAnimationTimeMs;
+  const animation = engine.managers.animation;
+  const played = animation.isAnimating && !animation.isAnimatingStateTransition ? animation.getSnapshot() : undefined;
+  if (played) await animation.stop();
   return async () => {
-    const now = (data.tree as StateTree & { asImmutable?(): StateTree }).asImmutable?.() ?? data.tree;
-    if (now !== tree) await engine.runTask(data.updateTree(tree, { doNotLogTiming: true }));
+    if (played) {
+      const def = animation.animations.find((a) => a.name === played.state.params.current);
+      if (def) await animation.play(def, played.current?.paramValues ?? {});
+    }
     if (current) {
       snapshots.setCurrent(current);
       if (time) snapshots.setSnapshotAnimationFrame(time, false);
@@ -175,31 +180,32 @@ export async function runVideo(
   const transparent = plan.codec === 'vp9' && args.encoding?.alpha === 'keep';
   const config = { width: plan.width, height: plan.height, fps: plan.fps };
   const { values } = await encoderFor(backend, config, args, plan.format);
-  const restore = saveScene(host);
-  let renderer: FrameRenderer;
+  // the clock first: held by another run, refused before anything is prepared (the pass, the scene)
+  if (ctx.clock.held) throw codedError('struct.video.busy', 'Another run is rendering frame by frame');
+  const stepper = ctx.clock.hold();
+  let restore: (() => Promise<void>) | undefined;
+  let encoder: VideoRendererSession | undefined;
   try {
-    renderer = await ctx.models.export.frames({
+    restore = await saveScene(host);
+    const renderer = await ctx.models.export.frames({
       ...r.frame,
       crop: r.drawn ? r.frame.crop : 'none',
       format: 'rgba',
       ...(transparent ? { transparent: true } : {}),
       align: alignmentOf(backend, plan.codec),
     });
-  } catch (e) {
-    throw isCodedError(e) ? e : codedError('struct.video.failed', message(e), undefined, e);
-  }
-  let encoder: VideoRendererSession | undefined;
-  const stepper = ctx.clock.hold();
-  try {
+    if (renderer.width !== plan.width || renderer.height !== plan.height)
+      throw codedError('struct.video.failed', `The frames are ${renderer.width} × ${renderer.height}, not the plan's`);
     encoder = await backend.create(config, values);
     progress(0, r.frames, `Rendering frame 1 of ${r.frames}`);
     await r.task.start();
     const dt = 1000 / r.fps;
+    // the held clock starts at a whole millisecond; each frame's time from the start (never a sum of steps), to the
+    // microsecond: the same times on every run (EC-309)
     const t0 = stepper.time;
     for (let i = 0; i < r.frames; i++) {
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      // the frame's time from the start, never a sum of steps: no drift over a long run
-      const time = t0 + i * dt;
+      const time = t0 + Math.round((i * 1e6) / r.fps) / 1000;
       await r.task.frame?.(i, r.frames, time);
       await stepper.step(time - stepper.time, signal);
       if (!engine.canvas3d) throw codedError('struct.video.context-lost', 'The view was lost while rendering');
@@ -225,7 +231,12 @@ export async function runVideo(
       : codedError('struct.video.failed', `The video could not be made: ${message(e)}`, undefined, e);
   } finally {
     // every outcome: what plays stopped, the encoder disposed (nothing saved), the clock released, the scene restored
-    const steps: (() => unknown)[] = [() => r.task.stop(), () => encoder?.dispose(), () => stepper.release(), restore];
+    const steps: (() => unknown)[] = [
+      () => r.task.stop(),
+      () => encoder?.dispose(),
+      () => stepper.release(),
+      () => restore?.(),
+    ];
     for (const s of steps) {
       try {
         await s();

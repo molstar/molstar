@@ -1183,29 +1183,30 @@ tested in Node.
   camera and the plan made then and dropped when the tab is hidden (the view's scope inactive, `onActive`) or the
   section folds; shown again, one render, at once (not after the 300 ms: the section opening resizes the stage, and each
   step of it restarted the wait, so the first picture came seconds late; what changes meanwhile renders once after it);
-  hidden, no render, run or message: why, a hidden preview would render on every scene change): a change marks a settled
-  preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change
-  mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a
-  drag outside it draws one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the
-  opposite edges kept; a drag of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it
-  a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its
-  default prevented, the preview `user-select: none`): the page's selection over the picture was a "selected" tint; v5's
-  Crop fits the settled preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop
-  is `crop: 'auto'` (the content box with `config.export.crop.autoMargin` around it, inside the frame: the box shown on
-  the preview is the render's), on for a new export (why: an image without the empty frame around it); Auto-crop and
-  Crop say which crop is on, pressed and marked (the primary variant: over a picture a pressed shade alone read as off):
-  Auto-crop while on, Crop while a drawn box is; and Reset crop (shown while the crop is not Auto) returns to it, not to
-  the whole frame (Auto-crop off): a reset goes back to where an export starts; its box shown only once the preview
-  settled (the content box of its picture, EC-195), and Download with it waits for the settle up to
-  `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
-  (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
-  converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
-  (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,
-  Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
-  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
-  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
-  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
-  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
+  paused too while a task holds the app (a video on the shared pass: `stale`, again when it ends); hidden, no render,
+  run or message: why, a hidden preview would render on every scene change): a change marks a settled preview `stale`, a
+  render that saw one ends `stale` and renders once more after it (a pending flag: a change mid-render is shown)
+  (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a drag outside it draws
+  one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the opposite edges kept; a drag
+  of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it a frame pixel (Shift: 10),
+  Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its default prevented, the preview
+  `user-select: none`): the page's selection over the picture was a "selected" tint; v5's Crop fits the settled
+  preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'`
+  (the content box with `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the
+  render's), on for a new export (why: an image without the empty frame around it); Auto-crop and Crop say which crop is
+  on, pressed and marked (the primary variant: over a picture a pressed shade alone read as off): Auto-crop while on,
+  Crop while a drawn box is; and Reset crop (shown while the crop is not Auto) returns to it, not to the whole frame
+  (Auto-crop off): a reset goes back to where an export starts; its box shown only once the preview settled (the content
+  box of its picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs`
+  (2,000), then the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom
+  (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and
+  rounded only where shown (back and forth keeps the pixels); Format (WebP only where the page encodes it:
+  `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's;
+  v5's path tracer rows, Extra iterations and Iteration time, sent as `illumination` with the look's illumination on);
+  the footer (ui's `ActionFooter`: the output line as its info, Copy as its second action, Download greyed with
+  `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at once, in the gesture, its PNG a promise
+  (Safari takes a write only there); without a clipboard for images, or the write refused, the PNG is shown to copy by
+  hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).
