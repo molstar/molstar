@@ -4,10 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { deepActiveElement, eventTarget, isInside, on, onActive, onCleanup } from '../../dom/index.js';
+import { deepActiveElement, eventTarget, isEditable, isInside, on, onActive, onCleanup } from '../../dom/index.js';
 
-// How an overlay (a popover, a select's options, a menu, a toolbar's menu, a context menu) closes: one rule for all,
-// so layers opened from one another (a select in a popover, a submenu) agree on whose a press or a key is.
+// How an overlay (a popover, a select's options, a menu, a toolbar's menu, a context menu, a card) closes: one rule for
+// all (shell §4, Escape), so layers opened from one another (a select in a popover, a submenu) agree on whose a press
+// or a key is. Escape and a press outside close the topmost overlay wherever the focus is; closed from the keyboard
+// with the focus in it, the focus goes back to what opened it.
 
 /** Why a layer closed: a press outside it, or a key (Escape, Tab: from the keyboard). */
 export type DismissReason = 'outside' | 'escape' | 'tab';
@@ -20,8 +22,9 @@ export interface DismissOptions {
   /** Closes it. */
   close(reason: DismissReason): void;
   /**
-   * Where the focus goes after Escape or Tab closed it while the focus was in it (its button), so it never drops to
-   * the page; without it the caller places it (told by the reason). Tab then moves on from there.
+   * Where the focus goes after Escape or Tab closed it while the focus was in it, so it never drops to the page.
+   * Default: its anchor (what opened it); one that returns nothing leaves it to the caller (told by the reason). Tab
+   * then moves on from there.
    */
   refocus?(reason: DismissReason): HTMLElement | undefined;
   /** Tab from inside it closes it (a menu, a list: its rows are no Tab stops); default false (a dialog keeps it). */
@@ -31,8 +34,9 @@ export interface DismissOptions {
   /** A press outside closes it (default true). */
   outside?: boolean;
   /**
-   * Whether Escape pressed outside it and its anchor is its own. Default: only with the focus lost (on the body); a key
-   * with the focus on another surface (a dialog, a field) is that surface's.
+   * Whether Escape pressed outside it and its anchor is its own. Default: wherever the focus is (the canvas, a panel,
+   * the page), but not in a text field or on another surface that keeps its own (a window or a dialog it was not opened
+   * from: `onOtherSurface`).
    */
   ownsKey?(e: KeyboardEvent): boolean;
 }
@@ -79,19 +83,31 @@ function inOwn(e: Event, el: Element | undefined): boolean {
   return false;
 }
 
-function focusLost(e: Event): boolean {
+/**
+ * The surfaces that keep their own Escape: a window, a dialog (a popover is one, the command menu another), a floating
+ * layer (`[popover]`: another overlay's, or a list a control floats on its own).
+ */
+const Surface = '[data-window], [role="dialog"], [role="alertdialog"], [popover]';
+
+/**
+ * Whether the key comes from what keeps its own Escape: a text field (it may clear itself; viewer › Escape: what has the
+ * focus first), or a surface the layer was not opened from (a window, another dialog or floating layer). A layer opened
+ * from a dialog (a select in a popover) still takes the Escape from it.
+ */
+export function onOtherSurface(e: Event, opener: Element | undefined): boolean {
   const t = eventTarget(e);
-  if (!(t instanceof Element)) return true;
-  const doc = t.ownerDocument;
-  return t === doc.body || t === doc.documentElement;
+  if (isEditable(t)) return true;
+  const surface = t instanceof Element ? t.closest(Surface) : null;
+  return !!surface && !(opener && surface.contains(opener));
 }
 
 /** Whether the key is the layer's: in it, on its anchor (Escape), or (Escape) one it owns from outside. */
 function claims(layer: Layer, e: KeyboardEvent): boolean {
   if (inOwn(e, layer.options.layer())) return true;
   if (e.key === 'Tab') return false;
-  if (isInside(e, anchorOf(layer))) return true;
-  return layer.options.ownsKey ? layer.options.ownsKey(e) : focusLost(e);
+  const anchor = anchorOf(layer);
+  if (isInside(e, anchor)) return true;
+  return layer.options.ownsKey ? layer.options.ownsKey(e) : !onOtherSurface(e, anchor ?? layer.options.layer());
 }
 
 /** Whether the layer's element was set and is no longer in a document. */
@@ -136,9 +152,10 @@ function inLaterLayer(e: Event, self: Layer): boolean {
 
 /**
  * Closes an overlay on a press outside it and its anchor (a press in a layer opened after it, nested in it, is that
- * layer's), on Escape and, with `tab`, on Tab from inside it. Layers nest: a key goes to the innermost open layer that
- * claims it, so Escape in a select's options closes them and not the popover they are in. A keyboard close moves the
- * focus to `refocus()` when the focus was in the layer (or lost). In a scope: its listeners are `on`'s (paused with
+ * layer's), on Escape wherever the focus is (not on another surface: `ownsKey`) and, with `tab`, on Tab from inside it.
+ * Layers nest: a key goes to the innermost open layer that claims it, so Escape in a select's options closes them and
+ * not the popover they are in. A keyboard close moves the focus to `refocus()` (default: the anchor) when the focus was
+ * in the layer (or lost). In a scope: its listeners are `on`'s (paused with
  * it), the layer leaves the stack with it.
  */
 export function dismissable(options: DismissOptions): void {
@@ -167,10 +184,10 @@ export function dismissable(options: DismissOptions): void {
     const before = deepActiveElement();
     const hadFocus = !before || !!el?.contains(before);
     options.close(reason);
-    if (!hadFocus || !options.refocus) return;
+    if (!hadFocus) return;
     const now = deepActiveElement();
     if (now && !el?.contains(now)) return;
-    options.refocus(reason)?.focus({ preventScroll: true });
+    (options.refocus ? options.refocus(reason) : defaultRefocus(anchorOf(self)))?.focus({ preventScroll: true });
   };
 
   const onDown = (e: PointerEvent) => {
@@ -182,6 +199,11 @@ export function dismissable(options: DismissOptions): void {
 
   on(document, 'keydown', onKey, { capture: true });
   on(document, 'pointerdown', onDown, { capture: true });
+}
+
+/** What opened a layer takes the focus back, when it can (an element that is still in the document). */
+function defaultRefocus(anchor: Element | undefined): HTMLElement | undefined {
+  return anchor instanceof HTMLElement && anchor.isConnected ? anchor : undefined;
 }
 
 /** Moves the focus to `target` when it is in `layer` or lost (a pick closed the layer that had it). */

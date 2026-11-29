@@ -19,7 +19,6 @@ import {
   deepActiveElement,
   drag,
   effect,
-  eventTarget,
   focusables,
   focusedByKeyboard,
   For,
@@ -1804,9 +1803,8 @@ function CardHost(props: { shell: ShellModel; bodies: ViewBodies; into: HTMLElem
             anchor: open.anchor,
             close: () => shell.close(open.ref),
             outside: !open.def.persistent,
-            // Escape anywhere is the card's, but not with the focus in a window or a dialog: that one's (shell §3.6).
-            ownsKey: (e) => !(eventTarget(e) as Element | null)?.closest?.('[data-window], [role="dialog"]'),
-            refocus: () => open.anchor as HTMLElement | undefined,
+            // Escape anywhere is the card's, not in a text field, a window or a dialog: that one's (the shared rule,
+            // shell §4 Escape); the focus back on its anchor.
           });
           // Back (shell §3.6): to the card it was opened from, by its button; a key is the host's (`view.back`).
           // Its target follows the registrations: none left, Back hides.

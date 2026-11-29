@@ -333,19 +333,20 @@ a press on a button that takes no focus (Safari) left it in the field that had i
 - **Closed however the focus moved** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't
   have focus"): its scrim lets the pointer through (ui's `passThrough`), so the canvas behind stays usable. **Escape's
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
-  what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it), then the
-  tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the topmost overlay (the
-  command menu), then the keymap, whose Escape is the last rung: the focus cleared, else the selection (`focus.escape`,
-  plugin › Focus › Escape); on the page's body too, one press one rung (taken there, the engine's window listener, the
-  canvas's keys, never sees it; with the menu closed and the pointer over the canvas, its keys run the same keymap).
-  Never in a text field (the key input's rule). Why the focus and the selection on two presses: one press is one rung
-  everywhere in the order, and the focus (what a click made) goes before the selection (what the person built, which
-  Escape should not lose with it); the cleared selection's Restore stays in the bar's place. **A press outside it**
-  closes it and does nothing else: on the page's chrome (a panel, the toolbar, the rail, its own corner item) the press
-  and its click are held; on the canvas a click is taken by the plugin's `canvasClicks` port (the viewer extension's),
-  no binding run; a drag is no click: it turns the camera and leaves the menu. **Not modal** (no `aria-modal`, no Tab
-  trap): with the focus on the page's body, Tab or the menu's key goes back into its input; closing gives the focus back
-  to what opened it.
+  what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it; ui's overlays,
+  a popover, a menu, a select's list, a toolbar's menu, a card, take it wherever the focus is: ui shell §4, the
+  dismissal rule), then the tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the
+  topmost overlay (the command menu), then the keymap, whose Escape is the last rung: the focus cleared, else the
+  selection (`focus.escape`, plugin › Focus › Escape); on the page's body too, one press one rung (taken there, the
+  engine's window listener, the canvas's keys, never sees it; with the menu closed and the pointer over the canvas, its
+  keys run the same keymap). Never in a text field (the key input's rule). Why the focus and the selection on two
+  presses: one press is one rung everywhere in the order, and the focus (what a click made) goes before the selection
+  (what the person built, which Escape should not lose with it); the cleared selection's Restore stays in the bar's
+  place. **A press outside it** closes it and does nothing else: on the page's chrome (a panel, the toolbar, the rail,
+  its own corner item) the press and its click are held; on the canvas a click is taken by the plugin's `canvasClicks`
+  port (the viewer extension's), no binding run; a drag is no click: it turns the camera and leaves the menu. **Not
+  modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's key goes back into its
+  input; closing gives the focus back to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.
