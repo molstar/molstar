@@ -106,7 +106,8 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
 - Failure is all or nothing: the stub is put back, a status error says why, the place shows a Retry, a later call
   retries (EC-220). A stub's place never draws anything but its label, a placeholder and Retry.
 - A stub costs at most 2 kB of the app's start; past it the stub trims, or the author raises the allowance, named in
-  the raise's commit. Why: three unplanned start raises in slice-3.
+  the raise's commit. Why: three unplanned start raises in slice-3. Raised: Model Archive 3.2 kB (the author,
+  2026-11-29: "Yes, raise it"; three commands, two presets, two themes, the track, four places and its glyph).
 
 ### The engine hook
 
