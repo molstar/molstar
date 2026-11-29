@@ -387,3 +387,87 @@ describe('the app: the command language', () => {
     }
   });
 });
+
+describe("the app's Model Archive (lazy)", () => {
+  /** An AlphaFold DB model in a few atoms (`AF-P69905-F1`, 4 residues), its pLDDT in ModelCIF's local metric. */
+  const afdbCif = (id = 'AF-P69905-F1') =>
+    [
+      `data_${id}`,
+      `_entry.id ${id}`,
+      'loop_',
+      '_entity.id',
+      '_entity.type',
+      '1 polymer',
+      'loop_',
+      ...['id', 'name', 'type', 'mode'].map((f) => `_ma_qa_metric.${f}`),
+      '2 pLDDT pLDDT local',
+      'loop_',
+      ...['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_comp_id', 'label_asym_id', 'label_entity_id']
+        .concat(['label_seq_id', 'Cartn_x', 'Cartn_y', 'Cartn_z', 'B_iso_or_equiv', 'auth_seq_id', 'auth_asym_id'])
+        .concat(['pdbx_PDB_model_num'])
+        .map((f) => `_atom_site.${f}`),
+      ...[1, 2, 3, 4].map((r) => `ATOM ${r} C CA ALA A 1 ${r} ${r * 3.8} 0 0 ${100 - r * 15} ${r} A 1`),
+      'loop_',
+      ...['ordinal_id', 'model_id', 'label_asym_id', 'label_seq_id', 'label_comp_id', 'metric_id', 'metric_value'].map(
+        (f) => `_ma_qa_metric_local.${f}`,
+      ),
+      ...[1, 2, 3, 4].map((r) => `${r} 1 A ${r} ALA 2 ${100 - r * 15}`),
+      '',
+    ].join('\n');
+  const api = 'https://alphafold.ebi.ac.uk/api/prediction/P69905';
+  const file = 'https://alphafold.ebi.ac.uk/files/AF-P69905-F1-predicted_aligned_error_v6.json';
+  const serve = (url: string) =>
+    url === api
+      ? JSON.stringify([{ entryId: 'AF-P69905-F1', paeDocUrl: file, latestVersion: 6 }])
+      : url === file
+        ? JSON.stringify([
+            { predicted_aligned_error: [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => Math.abs(i - j) + 1)) },
+          ])
+        : undefined;
+
+  it('composes both parts as stubs; an AlphaFold model gets the toolbar button, its pae.show fetches through the app policy and opens the pane; 1TQN none', async () => {
+    expect(appPluginSpec().extensions?.map((e) => e.id)).toContain('model-archive');
+    expect(appViewerSpec(readUrlOptions('')).extensions?.map((e) => e.id)).toContain('model-archive');
+    const el = document.createElement('div');
+    document.body.append(el);
+    const assets = recordingAssets(serve);
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets, clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    try {
+      const { flush } = await import('@molstar/ui/dom');
+      const settle = async () => {
+        await viewer.settle();
+        for (let i = 0; i < 8; i++) await Promise.resolve();
+        flush();
+      };
+      const info = () => plugin.extensions.list.value.find((e) => e.id === 'model-archive');
+      expect(info()).toMatchObject({ lazy: true, state: 'stub' });
+      const tool = () =>
+        [...el.querySelectorAll<HTMLButtonElement>('button')].find(
+          (b) => b.getAttribute('aria-label') === 'Predicted aligned error' && !b.hidden,
+        );
+      // 1TQN's shape (no AlphaFold DB id): nothing shown
+      const r0 = await plugin.api.data.loadData({ data: afdbCif('1TQN'), format: 'mmcif' }, { origin: 'host' });
+      expect(r0.ok).toBe(true);
+      await settle();
+      expect(tool()).toBeUndefined();
+      const r = await plugin.api.data.loadData({ data: afdbCif(), format: 'mmcif' }, { origin: 'host' });
+      expect(r.ok).toBe(true);
+      await settle();
+      expect(tool()).toBeTruthy();
+      expect(info()?.state).toBe('stub');
+      expect((await viewer.run('pae.show', {})).ok).toBe(true);
+      await settle();
+      expect(info()?.state).toBe('loaded');
+      expect(assets.reads).toEqual([api, file]);
+      expect(viewer.panes.value).toContain('model-archive.pane.pae');
+      expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+});
