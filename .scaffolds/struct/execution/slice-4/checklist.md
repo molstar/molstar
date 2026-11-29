@@ -12,7 +12,7 @@
 
 <!-- Stage 2: shared patterns and Scene -->
 - [x] **UI-FIX** (`briefs/ui-fix.md`, strong, `82370a761`) a Select's disabled options with a reason, the overlays' dismissal rule, the busy card on the canvas, Help's clicks table, Snapshots' list gap, Superpose's empty band
-- [ ] **SCENE-FIX** (`briefs/scene-fix.md`, strong) a Scene row's click closing the panel, Select mode squeezing Scene's panel, an extension row's compact body, Assembly symmetry's preset and axes
+- [x] **SCENE-FIX** (`briefs/scene-fix.md`, strong, `863c143d9`, `f1c299b2a`; items 1–2 not reproduced or not found: slice-5) a Scene row's click closing the panel, Select mode squeezing Scene's panel, an extension row's compact body, Assembly symmetry's preset and axes
 
 <!-- Stage 3: Clipping and History -->
 - [ ] **CLIPPING-3** (`briefs/clipping-3.md`, strong) one representations field (a summary, a checklist with All and None, labels, search), `clipping/index.ts` split, CLIPPING-2's section into the designs

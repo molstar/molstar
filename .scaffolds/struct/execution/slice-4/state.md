@@ -10,10 +10,8 @@ listed, the three questions as recommended (`plan.md` › Gate 0). Starts after 
 
 ## In progress
 
-- Stage 1 merged: TRIM, HOVER-PERF, HOVER-PERF-2 (`3497e0b24`); checks green (7,864 tests; layout 1 intermittent finding,
-  to UI-FIX).
-- Stage 2: UI-FIX (strong, fresh, `.claude/worktrees/ui-fix`, `struct/ui-fix` at `048e23462`) running; SCENE-FIX
-  starting.
+- Stages 1–2 merged: TRIM, HOVER-PERF, HOVER-PERF-2, UI-FIX, SCENE-FIX (`863c143d9`, `f1c299b2a`).
+- Asked: the layout check's RTL pass (never rendered RTL: `check.mjs`'s `addInitScript`); fix now or slice-5.
 
 ## Owners
 
@@ -23,8 +21,7 @@ warmest; MODEL-ARCHIVE, VIDEO, SYMMETRY, CMDLANG, SCENE-OTHER, EXT-ICONS cold.
 
 ## Next
 
-1. UI-FIX and SCENE-FIX: reviews, looks, merges.
-2. Stage 3: CLIPPING-3 and HIST-LOG-2 briefs.
+1. Stage 3: CLIPPING-3 and HIST-LOG-2 briefs, worktrees, lanes.
 
 ## Blockers and open questions
 
