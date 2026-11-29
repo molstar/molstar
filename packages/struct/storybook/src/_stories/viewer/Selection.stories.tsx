@@ -137,7 +137,31 @@ export const Clipping = selectionStory(
     'check: the clip tool’s chip over the canvas ("Clip", "Drag a handle to move, turn or size the cut", Esc, Done); the cut’s handles in 3D: drag an arrow (it moves; one undo step on release), a ring (it turns), a knob (it sizes); a click on a handle never selects nor focuses; Esc or Done hides them.',
     'check: fold Clipping, open Color or switch to Scene: the handles and their translucent body go, the cut stays; open Clipping again: they come back.',
     'check: Slab: a box keeping a slice through the ligand, its Depth slider under the flip; Around it: a sphere keeping the pocket, its Diameter; Settings › Ghost on shows what the cut removes as a faint tint; Cut by Instance says "whole copies".',
-    'check: New cuts › Through narrowed to one type cuts only that type; Scene’s row menu “Clip this…” on the polymer makes a plane, active.',
+    'check: New cuts › Representations narrowed to one type cuts only that type; Scene’s row menu “Clip this…” on the polymer makes a plane, active.',
+    ...gestures,
+  ],
+);
+
+/**
+ * Seven representations of the ligand (its three and four more): the representations field (params §3's checklist)
+ * where a list of them is picked: New cuts' Representations, the cut's own, Color's.
+ */
+export const ClippingSevenRepresentations = selectionStory(
+  {
+    select: 'ligand',
+    then: async (v) => {
+      for (const type of ['spacefill', 'gaussian-surface', 'line', 'point'])
+        await v.run('representation.set', { target: 'selection', type });
+      await v.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+      const r = await v.run('clipping.add', { target: 'selection', keepWhole: true });
+      const ref = r.ok ? (r.value as { ref?: string } | undefined)?.ref : undefined;
+      if (ref) await v.run('tool.set', { tool: 'clip', args: { ref } });
+    },
+  },
+  [
+    'check: New cuts › Representations says "All representations"; opened, under the field: All and None, a search ("Search representations"), the seven types by their names (Cartoon, Ball & Stick, Spacefill, …), each checked; None says "None" and greys the kinds "needs a type to cut"; one checked says its name, two "Cartoon, Ball & Stick", three "3 of 7"; "surf" in the search leaves the surface; Escape or a press outside closes it.',
+    'check: the cut’s editor: Representations under its size, the same field over every representation ("Spacefill of …"); one off cuts it no more (one undo step), the list staying open; None is refused (a cut keeps one) and the field puts them back.',
+    'check: Color, transparency, glow › Representations: "All representations"; opened, every registered type with a search; one picked, Apply colors only that type.',
     ...gestures,
   ],
 );

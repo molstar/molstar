@@ -473,10 +473,37 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
     ("points 2–3", "needs 4 points", "of the selection"), greyed with why, a click adds it (one step; no Add); the
     measurements made with their value and points, each its "…" (its own options: label text, colors, line width, text
     size, the unit; Hide, Focus, Remove); the options for every measurement in a fold.
-  - **Clipping**: Prism's (CLIPPING, 2026-11-26): + Add a cut through what the selection is drawn as (Through its
-    types, Keep the selection whole), one active cut with its 3D handles (the clip tool), rows (shape, what it cuts,
-    drawn in the scene, remove), the editor (shape, flip, Cuts through, Kept whole, Position and size, In the scene)
-    and Settings (cut by, solid surface, fade arrow, ghost); Clip this… in Scene's row menus.
+  - **Clipping**: Prism's (CLIPPING, 2026-11-26), rebuilt from the core tasks (CLIPPING-2, 2026-11-27: the author kept
+    it as built, provisional, "we will be iterating on this anyway with the volumes"; CLIPPING-3, 2026-11-29):
+    - **Cut: the kinds, a row each, a press adds** (Measure's shape, no + Add): Front away (a plane through the
+      selection facing you), Slab (a box 12 Å deep keeping its inside, `clipping.add { place: 'slab' }`), Around it (a
+      sphere keeping what is within 6 Å, `place: 'around'`; needs a selection). Why: a ligand's pocket, a slab through
+      an assembly and the front half off for a figure were four to six presses each (add, shape, flip, sizes); now one
+      after the selection. `place` is a small amendment to the frozen `clipping.add` (`config.clipping.placement.slab`,
+      `.around`).
+    - **Slab is one box**, not two planes. Why: one cut, one row, its depth one knob; two planes would be two rows that
+      move apart (still reachable: Front away twice, one flipped).
+    - **New cuts** (a fold while something is selected): Representations, what they go through (the types the
+      selection is drawn as), and Keep whole, on by default only for a small selection (up to
+      `config.clipping.keepWholeMaxAtoms`, 300: a ligand, a few residues), never for Around it. Why: a chain kept whole
+      leaves the cut nothing to cut, and Around keeps its inside already; the kinds' hints say when it is on.
+    - **One representations field** wherever a list of representations is picked (New cuts, a cut's own, Color's):
+      closed, a summary ("Cartoon, Ball & Stick", "3 of 7", "All representations"); open, a checklist with All and None
+      (two buttons), a search past five, the options by their names, never ids: New cuts' and Color's types by the
+      registry's names, a cut's own representations by theirs ("Ball & Stick of Ligand").
+      Why: the author (2026-11-27, of Through's chips): they "might not work very well if there are many
+      representations; and also missing select none/all options".
+    - **The handles live with the section**: shown only while it is (open, its panel showing, its tab on) with an active
+      cut; folded, another section, another tab, the panel closed: the clip tool ends, the cut stays; shown again, the
+      cut active before gets its handles back. Esc, Done or another tool ends it for good. Why: handles left over a
+      canvas whose editor is closed claim its clicks with nothing saying why.
+    - **The editor**: the shape strip, the flip, its one size unfolded (a sphere's or cylinder's diameter, a box's
+      depth, a cone's half-angle; a plane none), its Representations, then folds: Kept whole, Position and size, In the
+      scene. Why the size unfolded: a size by number without opening Position and size; the drag is the handles'.
+    - **Settings › Ghost stays a look** (saved, undone, exported, shown with the section closed); the handles' own
+      translucent body and a drag's ghosts go with the handles. Why: a ghost shown only while editing would make a
+      figure with it impossible.
+    - Clip this… and Slab through this… in Scene's row menus.
   - **Move**: Prism's (MOVE, 2026-11-26: "the move section also needs the same treatment"): the models that can be
     moved, the one shown with Move by hand (its handles: Blender's gizmo at a fixed size on screen, a drag previewed
     and committed once), its pose as numbers (position, turn axis and angle: v5's transform), Reset, Done; Move… in
@@ -1119,6 +1146,7 @@ listed as view state in its view's spec section; everything else is a model, and
 | each view's models and commands | viewer › Views |
 | views as spec entries | viewer › Composition |
 | the models the views bind | plugin › Models |
+| Selection › Clipping: the kinds, New cuts, the handles' lifetime, the editor, one representations field | viewer › Selection › Panel › Clipping |
 
 ## Open
 

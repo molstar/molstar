@@ -47,7 +47,10 @@ describe('ParamsForm overlays: nothing opens inline', () => {
       field.click();
       await flush();
       const list = container.querySelector('[role=listbox]')!;
-      expect(list.closest('[popover]')!.getAttribute('data-placement'), label).toBe('over');
+      // a multi-select's checklist opens under its field, its summary seen as it changes (params §3)
+      expect(list.closest('[popover]')!.getAttribute('data-placement'), label).toBe(
+        label === 'Chains' ? 'below' : 'over',
+      );
       expect(rowCount(container)).toBe(rows);
       field.click();
       await flush();

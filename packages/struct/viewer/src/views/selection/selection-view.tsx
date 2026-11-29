@@ -25,6 +25,7 @@ import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
+import { RepresentationsWords } from './clipping-model.js';
 import { ClippingBody } from './clipping-view.js';
 import { Choice, FieldRow } from '../field-row.js';
 import type { MoveBody as MoveBodyFn } from './move-view.js';
@@ -291,7 +292,7 @@ function ColorSection(props: { model: SelectionPanelModel }) {
                 )
               }
             </Show>
-            <Show when={model.layerOn}>{(form) => <ParamsForm form={form} />}</Show>
+            <Show when={model.layerOn}>{(form) => <ParamsForm form={form} labels={RepresentationsWords} />}</Show>
           </FormGroup>
           <LayerList model={model.layerList} />
         </>

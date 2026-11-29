@@ -304,6 +304,7 @@ function ParamRow(props: {
           param={param}
           binding={binding}
           labels={place.labels}
+          disabled={disabledAt(place)}
         />,
       );
     case 'mat4':

@@ -1866,7 +1866,9 @@ run and the first model shown with a canvas (plugin › Commands › Lazy).
 A cut is a clip object (`@molstar/core/util/clip`) written into the `clip` params of the representations it cuts; the
 engine's tree is the record, so a clip set by code or a file lists too. Equal objects on several representations are one
 cut, addressed by its `tag` (`clip-<id>`: the `ref` of every `clipping.*` command; an untagged one is `cut-<n>`). The
-engine's own "clip everything" objects are no cuts.
+engine's own "clip everything" objects are no cuts. The code (`features/clipping/`): the commands and the feature in
+`index.ts`, the placement (`clipping.add`) in `add.ts`, the kept-whole part in `keep-whole.ts` (over `kept.ts`'s
+layers), what they share (the cuts, the representations, the one commit a step writes) in `context.ts`.
 
 - **Shapes**: a plane, a sphere (an ellipsoid: its three sizes the scale's, turned by its rotation; round when placed),
   a box, a cylinder (elliptic: its diameters the scale's x and z, its height y; round when placed), a cone (round: its
@@ -1895,8 +1897,9 @@ engine's own "clip everything" objects are no cuts.
   what it cuts.
 - `.apply { ref, representations, on }`: the cut on or off those representations, one step; never off every one
   (`struct.clipping.last-representation`: remove it instead). `.update`'s `representations` is the whole set at once.
-- `.representations { target? }` (a read): what a cut can be on, each its ref, type and name ("Cartoon of Polymer"), of
-  the target's structures (none: every one). `.get-settings` (a read) answers the settings: a view refreshing after each
+- `.representations { target? }` (a read): what a cut can be on, each its ref, type, name ("Cartoon of Polymer") and its
+  type's name as the registry gives it (`typeLabel`, "Cartoon": a view lists types by it, never by the id), of the
+  target's structures (none: every one). `.get-settings` (a read) answers the settings: a view refreshing after each
   step never closes a gesture, as a commit would.
 - `.list` (`CutInfo`: ref, its number, label, shape, flip, position, normal, twist, scale, a cone's angle, its
   representations, drawn, the atoms kept); `.remove`, `.clear`.
