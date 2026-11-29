@@ -91,6 +91,34 @@ function effect(
 }
 
 describe('EffectChain', () => {
+  it('drops the instance of a descriptor no list holds any more, one another list holds kept', () => {
+    const draws: Draw[] = [];
+    const disposed: string[] = [];
+    const withDispose = (e: ScreenEffect<boolean>, tag: string): ScreenEffect<boolean> => ({
+      ...e,
+      create: (ctx) => ({ ...e.create(ctx), dispose: () => disposed.push(tag) }),
+    });
+    const first = withDispose(effect('fx', 'optics', draws), 'first');
+    const list = new EffectList([first]);
+    const other = new EffectList([first]);
+    const chain = new EffectChain(targets, list.screen, 8, 8);
+    const io = { input: fakeTarget(), products: new FrameProductTable(), camera, scene };
+    chain.plan(builder, io, { enabled: true, fx: true });
+    // replaced in one list: still in the other, its instance kept
+    const second = withDispose(effect('fx', 'optics', draws), 'second');
+    list.replace(second);
+    expect(disposed).toEqual([]);
+    // in none: dropped, the new one made on its use
+    other.remove(first);
+    expect(disposed).toEqual(['first']);
+    chain.use(list.screen);
+    chain.plan(builder, io, { enabled: true, fx: true });
+    list.remove(second);
+    expect(disposed).toEqual(['first', 'second']);
+    chain.dispose();
+    expect(disposed).toEqual(['first', 'second']);
+  });
+
   it('runs the enabled effects in stage order, each over the last one, the last into the output', () => {
     const draws: Draw[] = [];
     const effects = [

@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import type { Subscription } from 'rxjs';
 import type { RenderTargetType } from '@molstar/graphics/gl/context';
 import type { ColorSpace } from '@molstar/graphics/gl/renderer';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
@@ -26,6 +27,7 @@ import {
   EffectStages,
   underHelpers,
 } from './effect.js';
+import { EffectUnlisted } from './effect-list.js';
 import { ToneMappingEffect } from './tone-mapping.js';
 
 /** The output step's value where it draws though off: a clamp (`EffectChain.setHdr`) */
@@ -129,6 +131,8 @@ export class EffectChain {
    * only for effects that draw, its targets' storage released by `PassTargets` when unused
    */
   private readonly instances = new Map<ScreenEffect, EffectInstance>();
+  /** the instance of a descriptor no list holds any more dropped (`EffectUnlisted`) */
+  private readonly unlistedSub: Subscription;
   private readonly builder: PassEffectBuilder;
   /** the effects of the plan being made (`collect`) */
   private readonly active: ScreenEffect[] = [];
@@ -174,6 +178,13 @@ export class EffectChain {
     this.effects = effects;
     this.withOutputStep = withOutputStep(effects);
     this.builder = new PassEffectBuilder(graphics);
+    // made again on its next use where it comes back
+    this.unlistedSub = EffectUnlisted.subscribe((effect) => {
+      const instance = this.instances.get(effect as ScreenEffect);
+      if (!instance) return;
+      instance.dispose();
+      this.instances.delete(effect as ScreenEffect);
+    });
     this.io = {
       input: this.target.texture,
       output: this.target,
@@ -405,6 +416,7 @@ export class EffectChain {
   }
 
   dispose() {
+    this.unlistedSub.unsubscribe();
     for (const instance of this.instances.values()) instance.dispose();
     this.instances.clear();
   }

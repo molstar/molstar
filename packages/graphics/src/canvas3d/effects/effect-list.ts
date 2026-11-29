@@ -32,6 +32,31 @@ type EffectValues = Record<string, any>;
 /** Not effects: the post-processing props of the passes themselves */
 const PassKeys = new Set(['enabled', 'background', 'priority']);
 
+/** how many lists list each descriptor (`EffectList`): one no list holds any more is said by `EffectUnlisted` */
+const ListedBy = new WeakMap<CanvasEffect, number>();
+
+/**
+ * A descriptor no effect list holds any more (removed, or replaced by another of its id, `EffectList.replace`): what
+ * holds instances of descriptors (`EffectChain`) drops its instance, so that a descriptor made again (e.g. of an
+ * extension's registry, its presets changed) does not keep the programs of each before it. A list dropped without
+ * removing its effects keeps them listed, their instances kept
+ */
+export const EffectUnlisted = new Subject<CanvasEffect>();
+
+function listedBy(effect: CanvasEffect) {
+  ListedBy.set(effect, (ListedBy.get(effect) ?? 0) + 1);
+}
+
+function unlistedBy(effect: CanvasEffect) {
+  const count = (ListedBy.get(effect) ?? 1) - 1;
+  if (count > 0) {
+    ListedBy.set(effect, count);
+    return;
+  }
+  ListedBy.delete(effect);
+  EffectUnlisted.next(effect);
+}
+
 /**
  * The effects a canvas draws (`Canvas3D.effects`), each by its id, which is its key in `Canvas3DProps.postprocessing`.
  * The instances are the context's, shared by its canvases (made per descriptor on first use, `EffectChain`,
@@ -73,6 +98,7 @@ export class EffectList {
     this.counts.set(effect, count + 1);
     if (count > 0) return false;
     this.byId.set(effect.id, effect);
+    listedBy(effect);
     return true;
   }
 
@@ -181,6 +207,7 @@ export class EffectList {
     this.byId.delete(listed.id);
     this.update();
     this.changed.next();
+    unlistedBy(listed);
     return true;
   }
 
@@ -191,8 +218,10 @@ export class EffectList {
     if (listed) this.counts.delete(listed);
     this.counts.set(effect, 1);
     this.byId.set(effect.id, effect);
+    listedBy(effect);
     this.update();
     this.changed.next();
+    if (listed) unlistedBy(listed);
   }
 
   /**
