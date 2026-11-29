@@ -119,8 +119,7 @@ function overridden<P extends { readonly id: string; readonly place: string }>(
  * The spec's places, then its eager extensions' (owned by each), overridden and ordered; throws `struct.viewer.*` on an
  * id nobody contributes. Two parts with one id fail when the model takes them (`struct.compose.duplicate-id`).
  */
-export function resolvePlaces(spec_: StructViewerSpec): Omit<ResolvedPlaces, 'model'> & { retired: string[] } {
-  const { spec, retired } = withoutRetired(spec_);
+export function resolvePlaces(spec: StructViewerSpec): Omit<ResolvedPlaces, 'model'> & { retired: string[] } {
   const overrides = spec.overrides ?? {};
   const listed: (readonly [string, PlaceContribution])[] = [
     ...spec.places.map((p) => ['viewer', p] as const),
@@ -133,9 +132,18 @@ export function resolvePlaces(spec_: StructViewerSpec): Omit<ResolvedPlaces, 'mo
     ...listed.map(([, p]) => p.id),
     ...(spec.extensions ?? []).filter(isLazy).flatMap((e) => stubRows(e).map((p) => p.id)),
   ]);
-  const removed = new Set<string>();
+  // a retired part a host spec still names (an order list, an override): left out and said (`retired`: the composition
+  // warns, `struct.viewer.retired-part`), never a failure at start; a part still contributed under the id keeps it
+  const retired = Object.keys(RetiredParts).filter(
+    (id) =>
+      id.includes('.') &&
+      !ids.has(id) &&
+      [spec.tabs, spec.cards, spec.toolbar, Object.keys(overrides)].some((l) => l?.includes(id)),
+  );
+  const removed = new Set<string>(retired);
   for (const [id, o] of Object.entries(overrides)) {
-    if (!ids.has(id)) fail('struct.viewer.unknown-override', `The override '${id}' names no part.`, id);
+    if (!ids.has(id) && !removed.has(id))
+      fail('struct.viewer.unknown-override', `The override '${id}' names no part.`, id);
     if (o === null) removed.add(id);
   }
   const owned = listed.flatMap(([owner, p]) => {
@@ -162,44 +170,6 @@ export function resolvePlaces(spec_: StructViewerSpec): Omit<ResolvedPlaces, 'mo
 }
 
 /**
- * A host spec naming a retired part (`RetiredParts`: `cards: ['core.card.log']`, an override of it) as it was: the
- * part is another now (the Log is History's), so the name is dropped from the order lists and the overrides, and said
- * (`retired`: the composition warns, `struct.viewer.retired-part`), never a failure at start. A part still contributed
- * under that id (an extension's) keeps it.
- */
-function withoutRetired(spec: StructViewerSpec): { spec: StructViewerSpec; retired: string[] } {
-  const contributed = new Set([
-    ...spec.places.map((p) => p.id),
-    ...(spec.extensions ?? []).flatMap((e) => (isEager(e) ? e.places : e.stub.places).map((p) => p.id)),
-  ]);
-  const gone = (id: string) => id in RetiredParts && id.includes('.') && !contributed.has(id);
-  const retired = new Set<string>();
-  const list = (order: PlaceOrder | undefined) => {
-    if (!order) return order;
-    for (const id of order) if (gone(id)) retired.add(id);
-    return order.filter((id) => !gone(id));
-  };
-  const out = {
-    ...spec,
-    ...(spec.tabs ? { tabs: list(spec.tabs) } : {}),
-    ...(spec.cards ? { cards: list(spec.cards) } : {}),
-    ...(spec.toolbar ? { toolbar: list(spec.toolbar) } : {}),
-    ...(spec.overrides
-      ? {
-          overrides: Object.fromEntries(
-            Object.entries(spec.overrides).filter(([id]) => {
-              if (!gone(id)) return true;
-              retired.add(id);
-              return false;
-            }),
-          ),
-        }
-      : {}),
-  } as StructViewerSpec;
-  return { spec: retired.size ? out : spec, retired: [...retired] };
-}
-
-/**
  * The viewer's places (viewer › Places): resolved, and held in the plugin's places model, the spec's own first, then
  * each extension's; a lazy viewer part's rows as its stubs. A viewer part whose plugin part is not composed fails
  * (EC-221). `follow` loads a lazy part as its plugin part loads (its rows over its stubs once that one is loaded) and
@@ -220,7 +190,7 @@ export function composePlaces(
   const resolved = resolvePlaces(spec);
   for (const id of resolved.retired)
     plugin.models.log.write({
-      text: `The viewer spec names '${id}', a part retired: it is ${RetiredParts[id]}'s now, and the name is left out.`,
+      text: `'${id}' is retired (now ${RetiredParts[id]}): left out of the spec.`,
       kind: 'warning',
       code: 'struct.viewer.retired-part',
       source: id,

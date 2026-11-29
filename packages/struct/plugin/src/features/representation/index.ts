@@ -27,7 +27,6 @@ import {
   updateCellParams,
 } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
-import { nodeWords, StepWords, targetWords } from '../../commands/step-words.js';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyCommands } from '../../commands/lazy.js';
 import { childDefinition, currentDefinition, optional, setParamPath } from '../../models/scene-edit.js';
@@ -144,6 +143,8 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
       if (added + updated + drop.length + components.length === 0) return Unchanged(`Already shown as ${args.type}`);
       // the step says what was done to what (plugin › History, Step labels)
       const type = engine.representation.structure.registry.get(args.type)?.label ?? args.type;
+      // the step's words, loaded with the first step that needs them (off the app's start)
+      const { nodeWords, StepWords, targetWords } = await import('../../commands/step-words.js');
       const label = StepWords.showAs(targetWords(args.target, nodeWords(ctx.models.scene)), type);
       return { ...Changed(`Shown as ${args.type}`), label, target: '' };
     },

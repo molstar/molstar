@@ -23,7 +23,6 @@ import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin
 import { WiggleStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/wiggle';
 import type { Cmd } from '../../commands/table.js';
 import type { Counts, ScriptExpression } from '../../selection/types.js';
-import { colorWords, nodeWords, StepWords, targetWords } from '../../commands/step-words.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
   isLayersTag,
@@ -495,6 +494,8 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
         : plural(c.residues, 'residue')
       : plural(refs.length, 'structure');
     // the step says what was done to what (plugin › History, Step labels)
+    // the step's words, loaded with the first step that needs them (off the app's start)
+    const { colorWords, nodeWords, StepWords, targetWords } = await import('../../commands/step-words.js');
     const target = targetWords(args.target, nodeWords(scene()));
     // a cleared value reads as clearing, never as adding (`isClear`)
     const label = isClear(value)

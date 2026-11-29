@@ -8,11 +8,9 @@
 // mounted into the part's host once loaded; closed before then, nothing is mounted.
 
 import type { ViewRenderer } from '@molstar/ui/dom';
-import type { LogFilter, LogKind } from '@molstar/ui/log/log-model';
+import { type LogFilter, LogKinds } from '@molstar/ui/log/log-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
-
-const Kinds: readonly string[] = ['info', 'success', 'warning', 'error', 'debug'];
 
 /** What History keeps in the `layout` store (`history`): the Log's height (px) and the person's filter. */
 export interface KeptHistory {
@@ -24,13 +22,26 @@ export function keptHistory(plugin: StructPlugin): KeptHistory {
   return (plugin.models.settings.group('layout').value.history ?? {}) as KeptHistory;
 }
 
-/** The Log's kept filter, checked (a kept value from another version is dropped): the kinds known, the source a name. */
-export function keptLogFilter(plugin: StructPlugin): LogFilter | undefined {
-  const f = keptHistory(plugin).filter as { kinds?: unknown; source?: unknown } | undefined;
-  if (!f || typeof f !== 'object') return undefined;
-  const kinds = Array.isArray(f.kinds) ? (f.kinds.filter((k) => Kinds.includes(k)) as LogKind[]) : [];
-  const source = typeof f.source === 'string' || f.source === null ? f.source : undefined;
-  return { ...(kinds.length ? { kinds } : {}), ...(source !== undefined ? { source } : {}) };
+/**
+ * Follows the Log's kept filter (viewer › History and Log): applied when it changes (the store may load after the
+ * viewer is made), never on another layout write (a Show's problems stay); checked: kinds the log knows, a source a
+ * name or `null`. Returns its stop.
+ */
+export function followLogFilter(plugin: StructPlugin): () => void {
+  let last = '';
+  const apply = () => {
+    const f = keptHistory(plugin).filter;
+    const key = JSON.stringify(f ?? 0);
+    if (key === last) return;
+    last = key;
+    if (!f) return;
+    const kinds = Array.isArray(f.kinds) ? f.kinds.filter((k) => LogKinds.includes(k)) : [];
+    const source = typeof f.source === 'string' || f.source === null ? f.source : undefined;
+    plugin.models.log.setFilter(kinds.length ? { kinds, source } : { source });
+  };
+  apply();
+  const sub = plugin.models.settings.group('layout').subscribe(apply);
+  return () => sub.unsubscribe();
 }
 
 /** Loads the panels' chunk (once; a test or a host may load it ahead). */

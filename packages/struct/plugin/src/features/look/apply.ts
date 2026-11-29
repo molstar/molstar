@@ -17,7 +17,6 @@ import type { PluginContext } from '@molstar/plugin/context';
 import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
 import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
 import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { nodeWords, StepWords, targetWords } from '../../commands/step-words.js';
 import type { Cmd, StructGroupScope } from '../../commands/table.js';
 import type { SceneDiff, StructCommand } from '../../commands/types.js';
 import type { SavedComponent, SavedPresetData } from '../../models/look-config.js';
@@ -371,6 +370,8 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
         throw codedError(code, r.message);
       }
       // a targeted apply says what to (plugin › History, Step labels); else the preset's own step
+      // the step's words, loaded with the first step that needs them (off the app's start)
+      const { nodeWords, StepWords, targetWords } = await import('../../commands/step-words.js');
       const to = args.target === undefined ? undefined : targetWords(args.target, nodeWords(scene()));
       const label = StepWords.preset(preset.title, to);
       return {
