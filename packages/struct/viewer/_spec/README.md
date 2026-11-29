@@ -1486,7 +1486,9 @@ first. The rules:
 - **L5 nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest surface or
   clipping box; no panel, card, menu or overlay scrolls sideways (a table or code in text, a sequence (`data-scroll-x`)
   may).
-- **L6 no overlap** of siblings in a row (`overlap`).
+- **L6 no overlap** of siblings in a row (`overlap`); nothing in a table cell painted past it into the next column
+  (`cell-overlap`: a key cap that does not wrap); no empty band under a stacked part's content above its divider
+  (`part-gap`, but a `ViewPart fill`: ui styles §8.4).
 - **L7 targets** (`small-target`): a press target at least a line of text (16 px) either way.
 - **L8 labelled fields** (`field-unlabelled`): a select or text input in a row has its label in the row's label column
   (text of the row beside the control), never only an `aria-label` that shows the value alone.
