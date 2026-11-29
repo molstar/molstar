@@ -152,14 +152,15 @@ describe('History (viewer › History and Log)', () => {
     ]);
   });
 
-  it('the Log from History’s header: every message with its detail and code, a repeat as one entry with its count', async () => {
+  it('the Log under the steps in one panel: every message with its detail and code, a repeat as one entry with its count', async () => {
     await openTab();
-    button(panel(), 'Log')!.click();
-    await quiet();
-    await loadHistoryPanels();
-    await quiet();
-    const log = el.querySelector<HTMLElement>('[data-log-panel]')!;
+    // no card of its own, no Log button: it is the panel's lower part
+    expect(button(panel(), 'Log')).toBeUndefined();
+    const log = panel().querySelector<HTMLElement>('[data-log-panel]')!;
     expect(log).toBeTruthy();
+    expect(panel().querySelector('[data-history-steps]')!.compareDocumentPosition(log)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     const w = plugin.models.log.write({
       text: 'Skipped 3 residues',
       kind: 'warning',
@@ -174,18 +175,32 @@ describe('History (viewer › History and Log)', () => {
     const row = shown('[data-log-panel] [data-kind]').find((r) => r.textContent?.includes('Skipped 3 residues'))!;
     expect(row.textContent).toContain('They have no coordinates. · struct.test.skip · data');
     expect(row.textContent).toContain('×2');
-    // the filters: All, the kinds, Messages and a source each, and the text filter
-    for (const name of ['All', 'Info', 'Success', 'Warnings', 'Errors', 'Messages', 'data'])
-      expect(button(log, name), name).toBeTruthy();
     expect(log.querySelector('input[aria-label="Filter the log"]')).toBeTruthy();
-    expect(opened.at(-1)).toBe('core.card.log');
     // its action is a command
     [...row.querySelectorAll('button')].find((b) => b.textContent === 'Show')!.click();
     await quiet();
     expect(opened.at(-1)).toBe('core.tab.scene');
   });
 
-  it('the status line’s failure opens the Log at its problems (Show), the failure logged once', async () => {
+  it('the divider between the steps and the Log moves by key, its height kept in the layout store and shown again', async () => {
+    await run('settings.set', { area: 'layout', values: { history: { log: 200 } } });
+    await openTab();
+    const divider = panel().querySelector<HTMLElement>('[role="separator"][aria-label="Resize the log"]')!;
+    expect(divider).toBeTruthy();
+    expect(divider.getAttribute('aria-valuenow')).toBe('200');
+    divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    await quiet();
+    expect((plugin.models.settings.group('layout').value.history as { log: number }).log).toBe(216);
+    expect(divider.getAttribute('aria-valuenow')).toBe('216');
+    // closed and opened again: at its kept height
+    await plugin.commands.run('view.open', { view: 'core.tab.scene' });
+    await openTab();
+    expect(
+      panel().querySelector('[role="separator"][aria-label="Resize the log"]')!.getAttribute('aria-valuenow'),
+    ).toBe('216');
+  });
+
+  it('the status line’s failure opens History at the Log’s problems (Show), the failure logged once', async () => {
     const before = plugin.models.log.entries.value.length;
     await run('data.load-url', { url: 'fixture:missing.cif' });
     await quiet();
@@ -197,17 +212,28 @@ describe('History (viewer › History and Log)', () => {
     const show = viewer.status.current.value?.actions?.find((a) => a.label === 'Show');
     show!.run();
     await quiet();
-    expect(opened.at(-1)).toBe('core.card.log');
+    expect(opened.at(-1)).toBe('core.tab.history');
     expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
     plugin.models.log.setFilter({});
+  });
+
+  it('the retired Log card’s id and name open History (a script, a link, an old kept layout)', async () => {
+    await plugin.commands.run('view.open', { view: 'core.tab.scene' });
+    await quiet();
+    for (const name of ['core.card.log', 'log']) {
+      await plugin.commands.run('view.open', { view: 'core.tab.scene' });
+      expect((await plugin.commands.run('view.open', { view: name })).ok, name).toBe(true);
+      await loadHistoryPanels();
+      await quiet();
+      expect(viewer.shell.card.value).toBeUndefined();
+      expect(panel().querySelector('[data-log-panel]'), name).toBeTruthy();
+    }
   });
 
   it('a failed command’s entry in the Log has Retry, which runs the command again with its arguments', async () => {
     await run('data.load-url', { url: 'fixture:missing.cif' });
     plugin.models.log.setFilter({});
-    await plugin.commands.run('view.open', { view: 'core.card.log' });
-    await loadHistoryPanels();
-    await quiet();
+    await openTab();
     plugin.models.log.flush();
     await quiet();
     const rows = shown('[data-log-panel] [data-kind="error"]');
@@ -223,17 +249,39 @@ describe('History (viewer › History and Log)', () => {
     off();
     expect(loads).toEqual([{ url: 'fixture:missing.cif' }]);
   });
+});
 
-  it('History’s header opens the whole Log, after a failure’s Show left it at the problems', async () => {
-    await run('data.load-url', { url: 'fixture:missing.cif' });
-    await quiet();
-    viewer.status.current.value!.actions!.find((a) => a.label === 'Show')!.run();
-    await quiet();
-    expect(plugin.models.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
-    await openTab();
-    button(panel(), 'Log')!.click();
-    await quiet();
-    expect(opened.at(-1)).toBe('core.card.log');
-    expect(plugin.models.log.filter.value).toEqual({});
+describe('a kept layout naming the retired Log card', () => {
+  it('still opens: the viewer mounts, the Log is History’s', async () => {
+    const p = await defaultPlugin();
+    const first = await mountViewer(p);
+    const saved = JSON.parse(JSON.stringify(first.viewer.shell.save())) as {
+      root: unknown;
+      hidden: string[];
+    };
+    await first.close();
+    // the old card named where a kept layout holds views: a group's list and the hidden ones
+    const visit = (n: unknown): boolean => {
+      const node = n as { views?: string[]; children?: unknown[] };
+      if (Array.isArray(node.views)) {
+        node.views.push('core.card.log');
+        return true;
+      }
+      return (node.children ?? []).some(visit);
+    };
+    visit(saved.root);
+    saved.hidden.push('core.card.log');
+    await p.commands.run('settings.set', { area: 'layout', values: { shell: saved } });
+    const second = await mountViewer(p);
+    try {
+      expect((await p.commands.run('view.open', { view: 'core.card.log' })).ok).toBe(true);
+      await loadHistoryPanels();
+      await microtasks();
+      flush();
+      expect(second.el.querySelector('[data-history-panel] [data-log-panel]')).toBeTruthy();
+    } finally {
+      await second.close();
+      await p.dispose();
+    }
   });
 });

@@ -308,8 +308,18 @@ export function composePlaces(
 }
 
 /**
+ * Retired parts by their id or name, and the part that took them in (viewer › History and Log: the Log card is
+ * History's lower part): a script, a link or a kept layout naming one still opens.
+ */
+export const RetiredParts: Readonly<Record<string, string>> = {
+  'core.card.log': 'core.tab.history',
+  log: 'core.tab.history',
+};
+
+/**
  * The views a caller's name may mean: the part's id, else every part whose last segment it is (`scene` for
- * `core.tab.scene`); one is the view, none or several an error the caller says.
+ * `core.tab.scene`), else what took in a retired part (`RetiredParts`); one is the view, none or several an error the
+ * caller says.
  */
 export function partIdsOf(name: string, ids: Iterable<string>): string[] {
   const found: string[] = [];
@@ -317,7 +327,8 @@ export function partIdsOf(name: string, ids: Iterable<string>): string[] {
     if (id === name) return [id];
     if (id.slice(id.lastIndexOf('.') + 1) === name) found.push(id);
   }
-  return found;
+  const heir = RetiredParts[name];
+  return found.length || heir === undefined ? found : partIdsOf(heir, ids);
 }
 
 /** What each plugin was told of the places' failures: once an entry and a kind. */

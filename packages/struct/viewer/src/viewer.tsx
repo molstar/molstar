@@ -169,10 +169,10 @@ export async function createStructViewer(
     const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
       (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person', ...options });
     const bridge = statusBridge(plugin, {
-      // a failure's Show: the Log at its problems
+      // a failure's Show: History, the Log under its steps at its problems
       showLog: () => {
         plugin.models.log.setFilter(LogProblems);
-        void run('view.open', { view: 'core.card.log' });
+        void run('view.open', { view: 'core.tab.history' });
       },
       ...(options.timers ? { timers: options.timers } : {}),
       ...(spec.busy?.showAfterMs !== undefined ? { busyAfterMs: spec.busy.showAfterMs } : {}),
@@ -467,7 +467,7 @@ export async function createStructViewer(
         pane={m.pane}
         splash={spec.splash !== false}
         reserve={spec.bottomRow?.reservePx ?? 160}
-        openLog={() => void run('view.open', { view: 'core.card.log' })}
+        openLog={() => void run('view.open', { view: 'core.tab.history' })}
         canvasRef={(el) => {
           canvasEl = el;
           chrome.attach(el);

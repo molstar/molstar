@@ -6,9 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// History and the Log as the viewer builds them (viewer › History and Log), over the real plugin: History after work
-// and an undo, the Log with problems and a repeat, a running task with its parts, empty. They replaced the
-// `Mocks/History` design mock. The plugin reads fixtures only (the stories' read policy).
+// History and the Log in one panel as the viewer builds them (viewer › History and Log), over the real plugin: the steps
+// above, the Log below a divider the person moves; after work and an undo, the Log with problems and a repeat, a running
+// task with its parts, empty. They replaced the `Mocks/History` design mock. The plugin reads fixtures only (the
+// stories' read policy).
 
 import { State } from '@molstar/core/reactive';
 import { onCleanup, Show } from '@molstar/ui/dom';
@@ -30,7 +31,7 @@ interface HistoryOptions {
   readonly empty?: boolean;
   /** Three changes after the load, then an undo. */
   readonly work?: boolean;
-  /** The Log open at its problems: a failed load, and a warning written three times (one entry, its count). */
+  /** History open, the Log at its problems: a failed load, and a warning written three times (one entry, its count). */
   readonly problems?: boolean;
   /** A task running with its parts (a download and a parse), shown at once. */
   readonly task?: boolean;
@@ -64,7 +65,7 @@ async function act(r: RealPlugin, viewer: StructViewer, options: HistoryOptions)
     log.repeat(w.id);
     log.repeat(w.id);
     log.setFilter(LogProblems);
-    await run('view.open', { view: 'core.card.log' });
+    await run('view.open', { view: 'core.tab.history' });
     return;
   }
   if (options.task) {
@@ -128,7 +129,8 @@ function historyStory(options: HistoryOptions, notes: readonly string[]): StoryO
 }
 
 const common = [
-  'check: every control is a command (the ran strip): Undo history.undo, Redo history.redo, a row’s Undo to / Redo to and Start history.go { step } (Start: 0); the Log’s button view.open core.card.log.',
+  'check: every control is a command (the ran strip): Undo history.undo, Redo history.redo, a row’s Undo to / Redo to and Start history.go { step } (Start: 0); the divider’s release settings.set layout history.log.',
+  'gesture: drag the divider between the steps and the Log (or focus it, ArrowUp / ArrowDown): the Log grows and shrinks, neither part under 64 px; closed and opened again, it is at that height.',
 ];
 
 /** Three colorings after the load, then an undo: the undone step muted after the position. */
@@ -138,7 +140,7 @@ export const AfterWork: StoryObj = {
     'check: Start at the top, the load (its runs under it), then the colorings oldest first; the position on the second coloring (the accent), the third muted after it with Redo to on hover.',
     'check: each step its origin’s icon and name (the page loaded 1CBS; You colored) and what it changed ("all", "polymer") before its time.',
     'gesture: Undo to the load (on its row): the colorings go, one history.go; Redo puts the next back; the status line says each.',
-    'gesture: the toolbar’s Log opens the Log card; Back returns to History.',
+    'check: the Log under the steps, a hairline divider between them: the load’s and the colorings’ messages, newest last.',
     ...common,
   ]),
 };
@@ -147,8 +149,8 @@ export const AfterWork: StoryObj = {
 export const LogProblemsStory: StoryObj = {
   name: 'Log with problems',
   ...historyStory({ problems: true }, [
-    'check: the Log card, Warnings and Errors pressed: the failed load (its hint and code: "struct.data.load-failed", source data) and the ligand without bonds, one row with ×3.',
-    'check: the error stays in the status line with Retry and Show; Show opens this card at the problems.',
+    'check: History open, the Log under its steps at the problems: the failed load (its hint and code: "struct.data.load-failed", source data) and the ligand without bonds, one row with ×3.',
+    'check: the error stays in the status line with Retry and Show; Show opens History, the Log at the problems.',
     'gesture: All, then Messages (the status line’s results: "Loaded …"), then a source; the text filter finds a code ("no-bonds").',
     ...common,
   ]),
@@ -168,7 +170,7 @@ export const RunningTask: StoryObj = {
 /** Nothing done yet. */
 export const Empty: StoryObj = {
   ...historyStory({ empty: true }, [
-    'check: "Nothing has happened yet."; Undo and Redo greyed; the Log button.',
+    'check: "Nothing has happened yet."; Undo and Redo greyed; the Log under it, empty or with the start’s messages.',
     ...common,
   ]),
 };
@@ -176,7 +178,7 @@ export const Empty: StoryObj = {
 /** A narrow viewer: History in the sheet. */
 export const Narrow: StoryObj = {
   ...historyStory({ work: true, width: '380px', height: '720px' }, [
-    'check: at 380 px the toolbar (Undo, Redo, the count, Log) and the rows fit; long labels fade; nothing past the panel.',
+    'check: at 380 px the toolbar (Undo, Redo, the count), the rows and the Log’s filters fit; long labels fade; nothing past the panel.',
     ...common,
   ]),
 };

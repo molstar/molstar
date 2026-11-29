@@ -1,0 +1,62 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* Two parts of a view, a divider the person moves between them (styles §8.4): the part above takes the rest. */
+.split {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.top,
+.bottom {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Moved: its own height, the part above the rest. */
+.bottom[data-sized] {
+  flex: none;
+}
+
+/* The view's hairline (`ViewDivider`'s), across its width, with a hit area over it that lights while used. */
+.divider {
+  position: relative;
+  flex: none;
+  height: 0;
+  margin-inline: calc(-1 * var(--msui-view-pad, 0px));
+  border-top: 1px solid var(--msui-shell-line, var(--msui-line));
+  cursor: row-resize;
+  touch-action: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: calc(-1 * var(--msui-space-1) - 1px);
+    height: calc(2 * var(--msui-space-1));
+  }
+
+  &:hover::before,
+  &:focus-visible::before,
+  &[data-dragging]::before {
+    background: color-mix(in oklab, var(--msui-accent) 40%, transparent);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  & + * {
+    padding-top: var(--msui-space-2);
+  }
+}
