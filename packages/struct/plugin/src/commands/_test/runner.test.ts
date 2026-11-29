@@ -290,6 +290,47 @@ describe('the runner', () => {
     }
   });
 
+  it('`restores`: a restore that fails is a warning (struct.command.restore-failed), never the run’s outcome', async () => {
+    let n = 0;
+    const failing: StructFeature = {
+      id: 'failing',
+      title: 'Failing',
+      init(ctx) {
+        ctx.checkpoint.add({
+          id: 'failing-level',
+          revision: () => n,
+          checkpoint: () => n,
+          restore: () => {
+            throw new Error('cannot put it back');
+          },
+        });
+        return undefined;
+      },
+      commands: () => [
+        {
+          id: 'test.restores-bump',
+          title: 'Bump and restore',
+          category: 'Test',
+          effect: 'output' as const,
+          restores: true,
+          async run() {
+            n++;
+            return {};
+          },
+        },
+      ],
+    };
+    const p = (await testStructPlugin({ features: [failing] })) as StructPluginInternals;
+    try {
+      expect((await p.commands.run('test.restores-bump' as never)).ok).toBe(true);
+      p.log.model.flush();
+      const entry = p.log.entries.value.find((e) => e.code === 'struct.command.restore-failed');
+      expect(entry?.text).toBe('"test.restores-bump" could not put the document back: cannot put it back');
+    } finally {
+      await p.dispose();
+    }
+  });
+
   it('a need missing is `blocked` with `struct.command.needs-missing` and the needs', async () => {
     expect(await plugin.commands.run('test.needy')).toMatchObject({
       ok: false,
