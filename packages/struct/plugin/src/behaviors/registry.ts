@@ -13,13 +13,14 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { checkArgs } from '@molstar/ui/commands/validate';
-import { type Ambient, narrower } from '../commands/runner.js';
+import type { Ambient } from '../commands/runner.js';
 import type { StructCommandManager } from '../commands/table.js';
 import type { RunScope, StructModels, StructResult } from '../commands/types.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError, isCodedError, type StructCode } from '../reporting/errors.js';
 import type { StructIssue } from '../reporting/log.js';
+import { type BehaviorLayer, type KeptLayers, mergeParams, paramsProblem, plain } from './layers.js';
+import { HostSource, narrowest, PersonSource, type Source, sourceOf } from './source.js';
 import type {
   BehaviorHandle,
   BehaviorInfo,
@@ -30,35 +31,8 @@ import type {
   StructBehaviorParamsContext,
 } from './types.js';
 
-/** Where an occurrence comes from: the scope of the run that caused it (its origin) and the chain's depth. */
-export interface Source {
-  readonly scope: RunScope;
-  readonly depth: number;
-}
-
-/** A change made outside any run: the host's (the UI theme, a port). */
-export const HostSource: Source = { scope: { origin: 'host' }, depth: 0 };
-/** A person's gesture (a pointer, a key): what the pointer events are emitted with. */
-export const PersonScope: RunScope = { origin: 'person' };
-const PersonSource: Source = { scope: PersonScope, depth: 0 };
-
-export function sourceOf(scope: RunScope | undefined): Source {
-  if (scope === PersonScope) return PersonSource;
-  return scope ? { scope, depth: typeof scope.depth === 'number' ? scope.depth : 0 } : HostSource;
-}
-
-/** Both at once: the scope that may do less, the deeper depth (what a later run of either takes). */
-function narrowest(a: Source | undefined, b: Source): Source {
-  if (!a) return b;
-  const scope = narrower(b.scope, a.scope) ? b.scope : a.scope;
-  return { scope, depth: Math.max(a.depth, b.depth) };
-}
-
-/** A layer of a behavior's settings: its on/off and the params it changes. */
-export interface BehaviorLayer {
-  readonly enabled?: boolean;
-  readonly params?: object;
-}
+export { type BehaviorLayer, type KeptLayers, mergeParams, paramsProblem } from './layers.js';
+export { HostSource, PersonScope, type Source, sourceOf } from './source.js';
 
 type Fn = (v: any) => any;
 
@@ -110,45 +84,6 @@ export interface BehaviorRegistryOptions {
   accepts?(id: string): boolean;
   /** Work settle waits for: a behavior's params read from the engine. */
   track?(work: Promise<unknown>): void;
-}
-
-/** The person's kept layers (`settings` under `behaviors.<id>`, plugin › Behaviors › Layers). */
-export interface KeptLayers {
-  read(): Readonly<Record<string, unknown>>;
-  write(id: string, layer: BehaviorLayer | undefined): void;
-  listen(fn: () => void): () => void;
-}
-
-const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-
-/**
- * `patch` over `base` key by key; a table (an object param) by entry, an entry's `undefined` removing it from the
- * layer, so the layer below shows again (plugin › Behaviors › Params).
- */
-export function mergeParams(base: object, patch: object | undefined): object {
-  if (!patch) return base;
-  const out: Record<string, unknown> = { ...base };
-  for (const [k, v] of Object.entries(patch)) {
-    if (v === undefined) continue;
-    const b = out[k];
-    out[k] = plain(v) && (plain(b) || b === undefined) ? byEntry(plain(b) ? b : {}, v) : v;
-  }
-  return out;
-}
-
-function byEntry(base: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
-  const out = { ...base, ...patch };
-  for (const [k, v] of Object.entries(patch)) if (v === undefined) delete out[k];
-  return out;
-}
-
-/**
- * A layer's problem under the behavior's params, as `checkArgs` says it (`params.<name>`), then the behavior's own
- * `check` (what a `Value` param holds: a table's entries).
- */
-export function paramsProblem(behavior: StructBehavior<any>, params: unknown) {
-  if (!plain(params)) return { field: 'params', message: '"params" takes an object.', allowed: ['an object'] };
-  return checkArgs(behavior.params as PD.Params, params, 'params.') ?? behavior.check?.(params);
 }
 
 const Aborted: StructResult = { ok: false, code: 'aborted', message: 'The behavior was switched off' };
