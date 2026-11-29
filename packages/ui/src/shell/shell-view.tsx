@@ -1937,7 +1937,11 @@ function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel
         watch([props.busy], () => {
           const p = props.busy.value?.progress;
           bar.style.width = p === undefined ? '' : `${Math.round(Math.max(0, Math.min(1, p)) * 100)}%`;
-          setAttr(progress, 'aria-valuenow', p === undefined ? false : String(Math.round(p * 100)));
+          setAttr(
+            progress,
+            'aria-valuenow',
+            p === undefined ? false : String(Math.round(Math.max(0, Math.min(1, p)) * 100)),
+          );
         });
         // The card's place: the main area's box in the overlay's (the shell's), read after layout, never from a box
         // with no size (none laid out yet: the whole overlay, centred as before).
@@ -1958,14 +1962,18 @@ function BusyOverlay(props: { busy: ReadonlyState<ShellBusy | undefined>; cancel
             </div>
           </div>
         ) as HTMLElement;
+        // Placed by its four edges from the overlay's (physical, as the boxes are measured: never over-constrained, so
+        // right to left places it the same); a main area with no size: back on the whole overlay, never a stale box.
         const measure = () => {
           const shellBox = place.parentElement?.getBoundingClientRect();
           const main = props.over.getBoundingClientRect();
-          if (!shellBox || main.width <= 0 || main.height <= 0) return;
-          place.style.left = `${main.left - shellBox.left}px`;
-          place.style.top = `${main.top - shellBox.top}px`;
-          place.style.width = `${main.width}px`;
-          place.style.height = `${main.height}px`;
+          if (!shellBox || main.width <= 0 || main.height <= 0) {
+            place.style.inset = '';
+            return;
+          }
+          const top = main.top - shellBox.top;
+          const left = main.left - shellBox.left;
+          place.style.inset = `${top}px ${shellBox.width - left - main.width}px ${shellBox.height - top - main.height}px ${left}px`;
         };
         const overlay = (
           <div

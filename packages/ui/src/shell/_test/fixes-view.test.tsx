@@ -68,12 +68,8 @@ describe('the shell view’s review regressions', () => {
     flush();
     const place = m.q<HTMLElement>('[role="alertdialog"] [data-busy-place]')!;
     expect(place).not.toBeNull();
-    expect([place.style.left, place.style.top, place.style.width, place.style.height]).toEqual([
-      '48px',
-      '0px',
-      '640px',
-      '600px',
-    ]);
+    // its four edges from the overlay's: left 48, right 1000 − 48 − 640, top and bottom 0
+    expect(place.style.inset).toBe('0px 312px 0px 48px');
     expect(place.querySelector('[role="progressbar"]')).not.toBeNull();
     // the fill a share of its track, never past it (the layout check measures the box in both directions)
     const fill = () => place.querySelector<HTMLElement>('[role="progressbar"] > span')!.style.width;
@@ -83,6 +79,15 @@ describe('the shell view’s review regressions', () => {
       return fill();
     });
     expect(widths).toEqual(['0%', '0%', '50%', '100%', '100%']);
+    expect(place.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('100');
+    // the main area with no size (hidden): back on the whole overlay
+    vi.spyOn(m.main(), 'getBoundingClientRect').mockReturnValue(rect(0, 0, 0, 0));
+    busy.set(undefined);
+    flush();
+    busy.set({ label: 'Again' });
+    flush();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(m.q<HTMLElement>('[role="alertdialog"] [data-busy-place]')!.style.inset).toBe('');
     busy.set(undefined);
     flush();
     m.dispose();
