@@ -52,6 +52,34 @@ describe('the shell view’s review regressions', () => {
     m.dispose();
   });
 
+  it('the busy card is centred on the main area (the canvas), not the shell: the panels beside it stay in sight', async () => {
+    const busy = new State<ShellBusy | undefined>(undefined);
+    const m = mountShell([probeView('home')], {}, { busy });
+    const rect = (x: number, y: number, width: number, height: number) =>
+      ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => ({}) }) as DOMRect;
+    // the overlay (over the shell) 1000 × 600 at (10, 20); the main area its left 640 px past a 48 px rail
+    vi.spyOn(m.main(), 'getBoundingClientRect').mockReturnValue(rect(58, 20, 640, 600));
+    busy.set({ label: 'Rendering frame 2 of 12' });
+    flush();
+    vi.spyOn(m.q<HTMLElement>('[role="alertdialog"]')!, 'getBoundingClientRect').mockReturnValue(
+      rect(10, 20, 1000, 600),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    flush();
+    const place = m.q<HTMLElement>('[role="alertdialog"] [data-busy-place]')!;
+    expect(place).not.toBeNull();
+    expect([place.style.left, place.style.top, place.style.width, place.style.height]).toEqual([
+      '48px',
+      '0px',
+      '640px',
+      '600px',
+    ]);
+    expect(place.querySelector('[role="progressbar"]')).not.toBeNull();
+    busy.set(undefined);
+    flush();
+    m.dispose();
+  });
+
   it('a view registered anew under its id is a new rail button (its new title and icon)', () => {
     const m = mountShell([probeView('home')]);
     m.shell.show('home');

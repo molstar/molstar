@@ -11,6 +11,7 @@ import { defineStyles } from '../../styles/registry.js';
 export const classes = {
   'busy': 'msui-shell-busy',
   'busyCard': 'msui-shell-busyCard',
+  'busyPlace': 'msui-shell-busyPlace',
   'busyRow': 'msui-shell-busyRow',
   'card': 'msui-shell-card',
   'cardSlot': 'msui-shell-cardSlot',
@@ -565,6 +566,13 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   z-index: var(--msui-z-dialog);
   will-change: transform;
   background: var(--msui-scrim);
+  place-items: center;
+  display: grid;
+  position: absolute;
+  inset: 0;
+}
+
+.msui-shell-busyPlace {
   place-items: center;
   display: grid;
   position: absolute;

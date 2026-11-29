@@ -586,6 +586,14 @@
   background: var(--msui-scrim);
 }
 
+/* The card's place: the main area's box (the canvas), measured by the script; the whole overlay until then. */
+.busyPlace {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
 .busyCard {
   display: grid;
   gap: var(--msui-space-2);
