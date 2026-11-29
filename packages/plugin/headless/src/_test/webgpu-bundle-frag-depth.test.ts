@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -54,10 +55,19 @@ async function render(fragDepthInBundles?: boolean) {
       await pending.whenReady();
       if (settled) break;
     }
-    const replayed = stats.drawLists.replayed;
-    for (let i = 0; i < 4; ++i) frame();
+    // the counted frames skip no draw: one that did (a pipeline compiling late, under load) is counted again once
+    // the pipelines are ready, so the count is the frames' own and never the machine's
+    let counted = 0;
+    for (let attempt = 0; attempt < 10; ++attempt) {
+      const replayed = stats.drawLists.replayed;
+      const skipped = stats.skippedDraws;
+      for (let i = 0; i < 4; ++i) frame();
+      counted = stats.drawLists.replayed - replayed;
+      if (stats.skippedDraws === skipped && pending.isReady()) break;
+      await pending.whenReady();
+    }
     const image = await plugin.getImageRaw({ width: Size, height: Size });
-    return { replayed: stats.drawLists.replayed - replayed, image: Array.from(image.data) };
+    return { replayed: counted, image: Array.from(image.data) };
   } finally {
     plugin.dispose();
   }
