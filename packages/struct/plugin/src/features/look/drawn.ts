@@ -7,7 +7,8 @@
 // A theme's legend over what is drawn (plugin › Themes › Legends): a table by element lists the elements of the drawn
 // data, a table by chain its chains; the other themes keep their table. The one source of a legend's entries: the
 // canvas corner and every theme help read it through `ThemeInfo.legend`. Its entries in the theme's own words: a color
-// map's param labels as every form shows them (ui's `nameToLabel`: "Alpha helix", not `alphaHelix`).
+// map's param labels as every form shows them (ui's `nameToLabel`: "Alpha helix", "3-10 helix", not `alphaHelix`), a
+// key that is a name in words ("Uniform"), an entity's key as the entity ("Entity 1"), never a raw name.
 
 import { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
@@ -139,12 +140,34 @@ export function themeLabels(params: PD.Params): ReadonlyMap<string, string> {
   return out;
 }
 
-/** The look menu's legend cut (`StructThemesModel.setLegendCut`): the table in the theme's words, cut to what is drawn. */
+/** A key that is a name in camelCase (`alphaHelix`): a lower case word, then capitalized ones. */
+const NameKey = /^[a-z]+(?:[A-Z][a-z0-9]*)+$/;
+/** An entity's key in the entity themes' tables (`<label_entity_id>|<source serial>`). */
+const EntityKey = /^([^|,\s]+)\|(\d+)$/;
+
+/**
+ * A categorical entry in words (plugin › Themes › Legends): the theme's label for its key (`themeLabels`), else a name
+ * key in words (`nameToLabel`: a camelCase key, or the theme's own name as its one entry, uniform's), else an entity key
+ * as its entity ("Entity 1", the source's serial after it when not the first: "Entity 1 (2)"); anything else as the
+ * theme wrote it (elements, residues, chains, an extension's own words). Why not every lower case word: a chain's id
+ * may be one (`a`).
+ */
+export function entryWords(key: string, labels?: ReadonlyMap<string, string>, theme?: string): string {
+  const label = labels?.get(key);
+  if (label) return label;
+  if (NameKey.test(key) || key === theme) return nameToLabel(key);
+  const entity = EntityKey.exec(key);
+  if (entity) return `Entity ${entity[1]}${entity[2] === '0' ? '' : ` (${Number(entity[2]) + 1})`}`;
+  return key;
+}
+
+/**
+ * The look menu's legend cut (`StructThemesModel.setLegendCut`): cut to what is drawn (by the table's keys), then in
+ * the theme's words.
+ */
 export const legendCut: LegendCut = (name, legend, props, params, drawn) => {
-  const labels = legend.kind === 'categorical' ? themeLabels(params) : undefined;
-  const worded =
-    labels && labels.size
-      ? { ...legend, items: legend.items.map((i) => ({ ...i, label: labels.get(i.label) ?? i.label })) }
-      : legend;
-  return cutsToDrawn(name) ? drawnLegend(name, worded, props, drawn()) : worded;
+  const cut = cutsToDrawn(name) ? drawnLegend(name, legend, props, drawn()) : legend;
+  if (cut.kind !== 'categorical') return cut;
+  const labels = themeLabels(params);
+  return { ...cut, items: cut.items.map((i) => ({ ...i, label: entryWords(i.label, labels, name) })) };
 };

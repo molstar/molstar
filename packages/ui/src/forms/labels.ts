@@ -54,6 +54,8 @@ const Spelled: Readonly<Record<string, string>> = {
   webgl2: 'WebGL 2',
   webgpu: 'WebGPU',
   webxr: 'WebXR',
+  // a 3-10 helix (secondary structure's `threeTenHelix`), as a structural biologist writes it
+  threeten: '3-10',
 };
 
 /**
