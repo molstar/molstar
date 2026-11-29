@@ -129,8 +129,17 @@ export function policyAssetManager(
   };
   /** Why each URL's latest read stopped at a bound (the latest few: a load asks right after its read failed). */
   const stopped = new Map<string, SecurityRefusal>();
-  const stoppedAt = (url: string, e: unknown) => {
-    if (!isSecurityRefusal(e)) return;
+  /** The key of a location: the URL as the parser writes it (a load and the manager name one URL alike). */
+  const keyOf = (location: string) => {
+    try {
+      return new URL(location).href;
+    } catch {
+      return location;
+    }
+  };
+  const stoppedAt = (location: string, e: unknown) => {
+    if (!isSecurityRefusal(e) || e.code !== 'struct.security.bound-exceeded') return;
+    const url = keyOf(location);
     stopped.delete(url);
     stopped.set(url, e);
     if (stopped.size > 16) stopped.delete(stopped.keys().next().value!);
@@ -179,6 +188,8 @@ export function policyAssetManager(
   ) {
     if (!Asset.isUrl(asset)) return inner.resolve(asset, type, store);
     return Task.create(`Read ${redactLocation(asset.url)}`, async (ctx) => {
+      // any later outcome of the URL (a success, another failure) replaces what an earlier read stopped at
+      stopped.delete(keyOf(asset.url));
       const j = judge(asset, scope(asset.url));
       const given = typeof store === 'object' ? store.signal : undefined;
       const t = target(asset, j.url);
@@ -186,16 +197,10 @@ export function policyAssetManager(
       const result = await within(asset.url, j, given, (signal) => {
         const o = mergedOptions(store, j, signal, h);
         return inner.resolve(t, type, o).runInContext(ctx);
-      }).then(
-        (r) => {
-          stopped.delete(asset.url);
-          return r;
-        },
-        (e) => {
-          stoppedAt(asset.url, e);
-          throw e;
-        },
-      );
+      }).catch((e) => {
+        stoppedAt(asset.url, e);
+        throw e;
+      });
       const keeps = typeof store === 'object' ? store.store !== false : store !== false;
       if (t === asset && keeps && !h) {
         const o = mergedOptions(store, j, new AbortController().signal);
@@ -257,7 +262,7 @@ export function policyAssetManager(
   };
   return Object.assign(view(fromRunner), {
     check: (location: string, origin: ReadOrigin) => policy.check(location, origin),
-    refusalOf: (location: string) => stopped.get(location),
+    refusalOf: (location: string) => stopped.get(keyOf(location)),
     forScope: (scope: ReadScope) => view(() => scope),
     bindScope: (prefix: string, scope: ReadScope) => {
       const binding = { prefix, scope };

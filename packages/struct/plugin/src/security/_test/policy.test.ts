@@ -350,6 +350,34 @@ describe('F-SEC-1: the policy-checking manager', () => {
     });
   });
 
+  it('what a read stopped at is kept for its URL until the next read of it: a 404 or a success clears it', async () => {
+    const outcomes: ('too-big' | 'missing' | 'ok')[] = ['too-big', 'missing', 'too-big', 'ok'];
+    const manager = {
+      ...memoryManager().manager,
+      resolve: () =>
+        Task.create('read', async () => {
+          const o = outcomes.shift();
+          if (o === 'too-big') throw Object.assign(new Error('too big'), { name: 'SizeLimitExceeded' });
+          if (o === 'missing') throw new Error('404');
+          return { data: 'data', dispose: () => {} } as any;
+        }),
+    } as unknown as AssetManager;
+    const assets = policyAssetManager(manager, readPolicy(app), { scope: () => ({ origin: 'person' }) });
+    const url = 'https://files.rcsb.org/a?x=1';
+    const read = () => assets.resolve(Asset.Url(url), 'string').run();
+    await expect(read()).rejects.toMatchObject({ code: 'struct.security.bound-exceeded' });
+    expect(assets.refusalOf(url)?.message).toMatch(/larger than the .* this viewer reads/);
+    // another failure of the same URL: the old reason is gone
+    await expect(read()).rejects.toThrow('404');
+    expect(assets.refusalOf(url)).toBeUndefined();
+    await expect(read()).rejects.toMatchObject({ code: 'struct.security.bound-exceeded' });
+    expect(assets.refusalOf(url)).toBeDefined();
+    // a success clears it; the lookup is by the URL as the parser writes it
+    expect(assets.refusalOf('https://FILES.rcsb.org/a?x=1')).toBeDefined();
+    await read();
+    expect(assets.refusalOf(url)).toBeUndefined();
+  });
+
   it("the plugin's own readers sit on the same manager, judged as their scope", async () => {
     const { manager } = memoryManager({ 'https://files.rcsb.org/a.json': '{"a":1}' });
     const assets = policyAssetManager(manager, readPolicy(app));
