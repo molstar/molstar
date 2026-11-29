@@ -68,9 +68,18 @@ export function carriesPae(model: Model): boolean {
   );
 }
 
-/** The PAE metric of a ModelCIF frame (the model's own, or its associated file's) over the model; none without one. */
-export function cifMatrix(model: Model, frame: CifFrame): PaeMatrix | undefined {
-  const found = QualityAssessment.findModelArchiveCIFPAEMetrics(frame)[0];
+/** A ModelCIF frame's PAE metrics (id, name), in the file's order (the pane's metric choice). */
+export function paeMetrics(frame: CifFrame): readonly { readonly id: number; readonly name: string }[] {
+  return QualityAssessment.findModelArchiveCIFPAEMetrics(frame);
+}
+
+/**
+ * A PAE metric of a ModelCIF frame (the model's own, or its associated file's) over the model, by id (none: the first);
+ * none without one.
+ */
+export function cifMatrix(model: Model, frame: CifFrame, metricId?: number): PaeMatrix | undefined {
+  const metrics = QualityAssessment.findModelArchiveCIFPAEMetrics(frame);
+  const found = metrics.find((m) => m.id === metricId) ?? metrics[0];
   if (!found) return undefined;
   const metric = QualityAssessment.pairwiseMetricFromModelArchiveCIF(model, frame, found.id);
   if (!metric) return undefined;
@@ -98,8 +107,8 @@ export function cifMatrix(model: Model, frame: CifFrame): PaeMatrix | undefined 
 }
 
 /** A model's own PAE (its file's pairwise metric); none without one. */
-export function ownMatrix(model: Model): PaeMatrix | undefined {
-  return MmcifFormat.is(model.sourceData) ? cifMatrix(model, model.sourceData.data.frame) : undefined;
+export function ownMatrix(model: Model, metric?: number): PaeMatrix | undefined {
+  return MmcifFormat.is(model.sourceData) ? cifMatrix(model, model.sourceData.data.frame, metric) : undefined;
 }
 
 /** AlphaFold DB's JSON over the model's polymer residues; a message when it is no PAE or does not fit the model. */

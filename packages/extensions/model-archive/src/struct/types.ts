@@ -69,6 +69,8 @@ export interface FetchArgs {
 export interface ShowArgs {
   readonly structure?: Ref;
   readonly target?: TargetInput;
+  /** One of the model's own PAE metrics (`row.metrics`): the pane shows it. */
+  readonly metric?: number;
 }
 
 /** `pae.set-strips`: the pane's confidence strips along both axes (the view's, never saved). */
@@ -93,6 +95,15 @@ export interface PaeRow {
   readonly size?: { readonly residues: number; readonly chains: number };
   /** A fetched PAE of another version than the model file's. */
   readonly note?: string;
+  /** The host a fetch contacts (`alphafold.ebi.ac.uk`; an associated file's own, its address from the file). */
+  readonly host?: string;
+  /** The matrix's identity: a new one (another model, a refetch, another metric) is another number. */
+  readonly matrix?: number;
+  /** The highest error (Å), once it has one. */
+  readonly max?: number;
+  /** The model's own PAE metrics, when its file has several (the pane's choice), and the one shown. */
+  readonly metrics?: readonly { readonly id: number; readonly name: string }[];
+  readonly metric?: number;
 }
 
 /** What `pae.show` asked last: the pane follows it (the structure in its picker, the residue under its cursor). */
@@ -125,13 +136,17 @@ export function paeModelOf(models: { readonly ext: Readonly<Record<string, objec
   return (models.ext[ModelArchiveId] as { pae?: PaeModel } | undefined)?.pae;
 }
 
+/** The service as a person reads it: an associated file's names its host (its address is the file's). */
+export const serviceName = (r: PaeRow) =>
+  r.service === 'Model Archive' && r.host ? `Model Archive (${r.host})` : (r.service ?? 'the service');
+
 /** The row's line: "149 residues · 2 chains", "Fetching from AlphaFold DB…", "Not loaded · AlphaFold DB". */
 export function rowLine(r: PaeRow): string {
-  if (r.fetching) return `Fetching from ${r.service ?? 'the service'}…`;
+  if (r.fetching) return `Fetching from ${serviceName(r)}…`;
   if (r.has && r.size) {
     const { residues, chains } = r.size;
     return `${residues} residue${residues === 1 ? '' : 's'} · ${chains} chain${chains === 1 ? '' : 's'}`;
   }
   if (r.error) return `${r.service ?? 'The service'} failed`;
-  return r.service ? `Not loaded · ${r.service}` : 'Not loaded';
+  return r.service ? `Not loaded · ${serviceName(r)}` : 'Not loaded';
 }

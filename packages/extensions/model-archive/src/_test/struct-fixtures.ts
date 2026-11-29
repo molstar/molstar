@@ -127,3 +127,41 @@ export const withoutScore = (cif: string) =>
     .replace(/^_entry\.id AF-/m, '_entry.id model-')
     .replace(/loop_\n_ma_qa_metric\.id[\s\S]*?2 pLDDT pLDDT local \.\n/, '')
     .replace(/loop_\n_ma_qa_metric_local[\s\S]*$/, '\n');
+
+/** A copy of a model's atoms as a second model (`pdbx_PDB_model_num` 2): a trajectory of two frames. */
+export function twoModels(cif: string): string {
+  const atoms = cif.split('\n').filter((l) => l.startsWith('ATOM '));
+  const second = atoms.map((l) => l.replace(/ 1$/, ' 2'));
+  return cif.replace(atoms[atoms.length - 1], `${atoms[atoms.length - 1]}\n${second.join('\n')}`);
+}
+
+/**
+ * A ModelCIF with its own PAE metrics (`local-pairwise`, ids 3 and 4: "PAE" `paeAt`, "PAE rerun" twice it) over chain
+ * A's `n` residues, beside its pLDDT.
+ */
+export function ownPaeCif(n = 6): string {
+  const rows: string[] = [];
+  let k = 0;
+  for (const [id, scale] of [
+    [3, 1],
+    [4, 2],
+  ])
+    for (let i = 1; i <= n; i++)
+      for (let j = 1; j <= n; j++) rows.push(`${++k} 1 A ${i} A ${j} ${id} ${scale * paeAt(i - 1, j - 1)}`);
+  return afdbCif('Q0000', [['A', n]])
+    .replace(/AF-Q0000-F1/g, 'ma-test-1')
+    .replace(
+      '2 pLDDT pLDDT local .',
+      "2 pLDDT pLDDT local .\n3 PAE PAE local-pairwise .\n4 'PAE rerun' PAE local-pairwise .",
+    )
+    .concat(
+      [
+        'loop_',
+        ...['ordinal_id', 'model_id', 'label_asym_id_1', 'label_seq_id_1', 'label_asym_id_2', 'label_seq_id_2']
+          .concat(['metric_id', 'metric_value'])
+          .map((f) => `_ma_qa_metric_local_pairwise.${f}`),
+        ...rows,
+        '',
+      ].join('\n'),
+    );
+}

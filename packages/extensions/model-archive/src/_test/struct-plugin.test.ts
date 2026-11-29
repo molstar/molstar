@@ -20,7 +20,9 @@ import {
   gatedAssets,
   paeAt,
   plddtAt,
+  ownPaeCif,
   residuesOf,
+  twoModels,
   withoutScore,
 } from './struct-fixtures.js';
 
@@ -98,6 +100,7 @@ describe('model archive (Struct* plugin part)', () => {
       has: false,
       service: 'AlphaFold DB',
       id: 'AF-P69905-F1',
+      host: 'alphafold.ebi.ac.uk',
       fetching: false,
     });
     const steps = p.models.history.steps.value.length;
@@ -309,3 +312,158 @@ describe('model archive: the stub lists what the start knows (v5 fidelity, L1, L
 function experimentalCifNoScore() {
   return withoutScore(afdbCif().replace(/AF-P69905-F1/g, '1TQN'));
 }
+
+describe('model archive: the model across replacements, aborts and scopes (review 1, 2, 3, 7, 9, 10)', () => {
+  const rowOf = (p: StructPlugin, s: string) => pae(p).row(s).value;
+
+  it('a frame switch keeps the ref with another model: its PAE fetched again is another matrix of the same size', async () => {
+    let answers = 0;
+    const assets = recordingAssets((url) => {
+      if (url === AfdbApi()) return afdbAnswers(residuesOf())(url);
+      if (url !== AfdbPae()) return undefined;
+      answers++;
+      const json = JSON.parse(afdbAnswers(residuesOf())(url)!);
+      if (answers > 1)
+        json[0].predicted_aligned_error = json[0].predicted_aligned_error.map((r: number[]) => r.map((v) => v * 2));
+      return JSON.stringify(json);
+    });
+    const { p, structure } = await setup(twoModels(afdbCif()), assets);
+    expect((await run(p, 'pae.fetch', { structure })).ok).toBe(true);
+    const first = rowOf(p, structure).matrix;
+    expect(pae(p).matrix(structure)!.values[1]).toBe(paeAt(0, 1));
+    expect((await run(p, 'trajectory.set-frame', { structure, frame: 1 })).ok).toBe(true);
+    await p.settle();
+    // the new model has none yet: no error, nothing fetching, not the old matrix
+    expect(rowOf(p, structure)).toMatchObject({ has: false, fetching: false });
+    expect(rowOf(p, structure).error).toBeUndefined();
+    expect((await run(p, 'pae.fetch', { structure })).ok).toBe(true);
+    const second = rowOf(p, structure);
+    expect(second.size).toEqual({ residues: 6, chains: 1 });
+    expect(second.matrix).not.toBe(first);
+    expect(pae(p).matrix(structure)!.values[1]).toBe(2 * paeAt(0, 1));
+  });
+
+  it("one caller's abort is its own: the other's fetch completes from the one read; all gone, the read stops with no error", async () => {
+    const assets = gatedAssets(afdbAnswers(residuesOf()));
+    const { p, structure } = await setup(afdbCif(), assets);
+    await p.extensions.load('model-archive');
+    const gone = new AbortController();
+    const a = p.commands.run('pae.fetch' as never, { structure } as never, { signal: gone.signal } as never);
+    const b = run(p, 'pae.fetch', { structure });
+    await ticks();
+    gone.abort();
+    expect((await a).ok).toBe(false);
+    assets.release();
+    expect((await b).ok).toBe(true);
+    expect(assets.reads.filter((u) => u === AfdbApi())).toHaveLength(1);
+    expect(rowOf(p, structure)).toMatchObject({ has: true, fetching: false });
+
+    // all callers gone: the read is aborted, no failure kept
+    await plugin!.dispose();
+    const late = gatedAssets(afdbAnswers(residuesOf()));
+    const r = await setup(afdbCif(), late);
+    await r.p.extensions.load('model-archive');
+    const c = new AbortController();
+    const x = r.p.commands.run(
+      'pae.fetch' as never,
+      { structure: r.structure } as never,
+      { signal: c.signal } as never,
+    );
+    await ticks();
+    c.abort();
+    expect((await x).ok).toBe(false);
+    late.release();
+    await ticks(16);
+    expect(rowOf(r.p, r.structure)).toMatchObject({ has: false, fetching: false });
+    expect(rowOf(r.p, r.structure).error).toBeUndefined();
+  });
+
+  it('removed while fetching, then restored by Undo: the count never goes below 0, a new fetch is busy and lands', async () => {
+    const assets = gatedAssets(afdbAnswers(residuesOf()));
+    const { p, structure } = await setup(afdbCif(), assets);
+    await p.extensions.load('model-archive');
+    const a = run(p, 'pae.fetch', { structure });
+    await ticks();
+    expect((await run(p, 'structure.remove', { structure })).ok).toBe(true);
+    // the plugin's settle would wait for the gated read: released first
+    const undone = run(p, 'history.undo', {});
+    await ticks();
+    assets.release();
+    expect((await undone).ok).toBe(true);
+    await a;
+    await p.settle();
+    await ticks(16);
+    const status = pae(p).status.value.get(structure) as { fetching: number } | undefined;
+    expect(status?.fetching ?? 0).toBe(0);
+    const b = run(p, 'pae.fetch', { structure });
+    await ticks(2);
+    expect(rowOf(p, structure).fetching || rowOf(p, structure).has).toBe(true);
+    expect((await b).ok).toBe(true);
+    expect(rowOf(p, structure)).toMatchObject({ has: true, fetching: false });
+  });
+
+  it("a narrower scope's refusal does not fail the person's ask: each scope reads on its own", async () => {
+    const assets = gatedAssets(afdbAnswers(residuesOf()));
+    const embedded = embeddedSecurityDefaults({ hosts: ['example.org'] });
+    const { p, structure } = await setup(afdbCif(), assets, { host: 'embedded', embedded });
+    await p.extensions.load('model-archive');
+    const scoped = p.commands.run(
+      'pae.fetch' as never,
+      { structure } as never,
+      {
+        scope: { origin: 'url' },
+      } as never,
+    ) as Promise<{ ok: boolean }>;
+    const person = run(p, 'pae.fetch', { structure });
+    await ticks();
+    assets.release();
+    expect((await scoped).ok).toBe(false);
+    expect((await person).ok).toBe(true);
+  });
+
+  it("a ModelCIF's own PAE metrics: listed when several, the first shown; pae.show { metric } shows another", async () => {
+    const { p, structure } = await setup(ownPaeCif());
+    await p.extensions.load('model-archive');
+    const row = rowOf(p, structure);
+    expect(row).toMatchObject({ has: true, metric: 3 });
+    expect(row.metrics?.map((m) => m.name)).toEqual(['PAE', 'PAE rerun']);
+    expect(pae(p).matrix(structure)!.values[1]).toBe(paeAt(0, 1));
+    expect((await run(p, 'pae.show', { structure, metric: 4 })).ok).toBe(true);
+    expect(rowOf(p, structure).metric).toBe(4);
+    expect(rowOf(p, structure).matrix).not.toBe(row.matrix);
+    expect(pae(p).matrix(structure)!.values[1]).toBe(2 * paeAt(0, 1));
+    expect((await run(p, 'pae.show', { structure, metric: 9 })).ok).toBe(false);
+  });
+
+  it('the host a fetch contacts: AlphaFold DB, or the associated file named by the model (its own address)', async () => {
+    const { modelCif } = await import('./associated-fixture.js');
+    const { p, structure } = await setup(modelCif({ kind: 'cif', url: 'https://files.example.org/ma/pae.cif' }));
+    await p.extensions.load('model-archive');
+    expect(rowOf(p, structure)).toMatchObject({ service: 'Model Archive', host: 'files.example.org' });
+  });
+
+  it('undo of the quality preset and of a theme with the extension loaded', async () => {
+    const { p, structure } = await setup(afdbCif());
+    await p.settle();
+    const steps = p.models.history.steps.value.length;
+    const applied = await run(p, 'structure.apply-preset', {
+      target: { structures: [structure], select: { all: true } },
+      preset: 'model-archive.preset.qmean',
+      mode: 'replace',
+    });
+    expect(applied.message).toBeDefined();
+    expect(applied.ok).toBe(true);
+    expect(p.models.history.steps.value.length).toBe(steps + 1);
+    expect((await run(p, 'history.undo', {})).ok).toBe(true);
+    // a theme step: by chain, then back to pLDDT with the extension's theme, each undone
+    for (const theme of ['chain-id', 'plddt-confidence']) {
+      const r = await run(p, 'representation.color-by', { target: 'all', theme });
+      expect(r.message).toBeDefined();
+      expect(r.ok).toBe(true);
+    }
+    expect(p.models.history.steps.value.length).toBe(steps + 2);
+    expect((await run(p, 'history.undo', {})).ok).toBe(true);
+    expect((await run(p, 'history.undo', {})).ok).toBe(true);
+    expect(p.models.history.steps.value.length).toBe(steps);
+  });
+});

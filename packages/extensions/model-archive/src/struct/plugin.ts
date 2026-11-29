@@ -28,6 +28,7 @@ import {
   type StructExtension,
   type StructExtensionContext,
   type StructModels,
+  type StructRunOptions,
   type TargetInput,
 } from '@molstar/struct-plugin';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
@@ -38,7 +39,7 @@ import { PLDDTConfidenceColorThemeProvider } from '../quality-assessment/color/p
 import { QmeanScoreColorThemeProvider } from '../quality-assessment/color/qmean.js';
 import { QualityAssessmentProvider } from '../quality-assessment/prop.js';
 import { AfdbError, type AfdbEntry, afdbApiUrl, afdbEntryOf, readAfdbPae } from './afdb.js';
-import { carriesPae, cifMatrix, jsonMatrix, ownMatrix } from './matrix.js';
+import { carriesPae, cifMatrix, jsonMatrix, ownMatrix, paeMetrics } from './matrix.js';
 import { QualityLabel, QualityQuerySymbols } from './quality.js';
 import { confidenceLayer } from './track.js';
 import {
@@ -56,12 +57,37 @@ import {
 } from './types.js';
 
 type Engine = StructEngineContext['engine'];
-type Status = { readonly fetching: number; readonly error?: string };
+/** A structure's fetch status, for the model it was asked for (a replaced model's is not the new one's). */
+type Status = { readonly model: Model; readonly fetching: number; readonly error?: string };
 /** A fetched PAE, kept for the model it was fetched for (a structure replaced meanwhile drops it). */
 type Fetched = { readonly model: Model; readonly matrix: PaeMatrix; readonly note?: string };
 
+/** A read in flight: its model and scope, its result, the read's own abort, how many runs wait on it. */
+type Inflight = {
+  readonly model: Model;
+  readonly scope: string;
+  readonly done: Promise<Fetched>;
+  readonly read: AbortController;
+  waiting: number;
+};
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const sameRow = (a: PaeRow, b: PaeRow) => JSON.stringify(a) === JSON.stringify(b);
+/** Each matrix's number (`row.matrix`): a new matrix of the same size is another row. */
+const MatrixIds = new WeakMap<PaeMatrix, number>();
+let matrixCount = 0;
+const matrixId = (m: PaeMatrix) => {
+  let id = MatrixIds.get(m);
+  if (id === undefined) MatrixIds.set(m, (id = ++matrixCount));
+  return id;
+};
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host || undefined;
+  } catch {
+    return undefined;
+  }
+};
 const sizeOf = (m: PaeMatrix) => ({ residues: m.size, chains: new Set(m.residues.map((r) => r.chain)).size });
 
 /** A transform's address parameter (a text or an asset's `{ url }`), if any. */
@@ -81,14 +107,16 @@ class Pae implements PaeModel {
   readonly #shown = new State<PaeShown>({ asked: 0 });
   readonly #rows = new Map<Ref, ReadonlyState<PaeRow>>();
   readonly #applies = new Map<Ref, ReadonlyState<boolean>>();
-  /** By model: its own matrix, read once (null: none). */
-  readonly #own = new WeakMap<Model, PaeMatrix | null>();
+  /** By model and metric: its own matrix, read once (null: none). */
+  readonly #own = new WeakMap<Model, Map<number | undefined, PaeMatrix | null>>();
+  /** The metric chosen per structure (`pae.show { metric }`), of its model's own. */
+  readonly metricChoice = new Map<Ref, number>();
   readonly #carries = new WeakMap<Model, boolean>();
   readonly structures: ReadonlyState<readonly Ref[]>;
   readonly strips = this.#strips.asReadonly;
   readonly shown = this.#shown.asReadonly;
   /** Each structure's fetch in flight (one read however many ask), by the model it was asked for. */
-  readonly inflight = new Map<Ref, { readonly model: Model; readonly done: Promise<Fetched> }>();
+  readonly inflight = new Map<Ref, Inflight[]>();
 
   constructor(
     readonly engine: Engine,
@@ -103,11 +131,18 @@ class Pae implements PaeModel {
     return this.models.scene.structureData(ref)?.model;
   }
 
-  /** The model's own PAE, read once. */
-  own(model: Model): PaeMatrix | undefined {
-    let m = this.#own.get(model);
-    if (m === undefined) this.#own.set(model, (m = ownMatrix(model) ?? null));
+  /** The model's own PAE (a metric by id, none: the first), read once. */
+  own(model: Model, metric?: number): PaeMatrix | undefined {
+    let byMetric = this.#own.get(model);
+    if (!byMetric) this.#own.set(model, (byMetric = new Map()));
+    let m = byMetric.get(metric);
+    if (m === undefined) byMetric.set(metric, (m = ownMatrix(model, metric) ?? null));
     return m ?? undefined;
+  }
+
+  /** The model's own PAE metrics (none unless its file lists them). */
+  metrics(model: Model): readonly { readonly id: number; readonly name: string }[] {
+    return this.#carriesPae(model) && MmcifFormat.is(model.sourceData) ? paeMetrics(model.sourceData.data.frame) : [];
   }
 
   #carriesPae(model: Model): boolean {
@@ -120,7 +155,7 @@ class Pae implements PaeModel {
     const model = this.modelOf(ref);
     if (!model) return undefined;
     if (this.#carriesPae(model)) {
-      const own = this.own(model);
+      const own = this.own(model, this.metricChoice.get(ref));
       if (own) return own;
     }
     const f = this.fetched.get(ref);
@@ -194,26 +229,31 @@ class Pae implements PaeModel {
     return s;
   }
 
-  read(ref: Ref, status: Status | undefined): PaeRow {
+  read(ref: Ref, kept: Status | undefined): PaeRow {
     const model = this.modelOf(ref);
+    // a status of the model it was asked for only: a replaced model's fetch and error are not this one's
+    const status = kept && kept.model === model ? kept : undefined;
     const fetching = (status?.fetching ?? 0) > 0;
     if (!model) return { has: false, fetching: false };
     const has = this.has(ref, model);
     const source = has ? undefined : this.source(ref, model);
     const f = this.fetched.get(ref);
     const m = has ? this.matrix(ref) : undefined;
-    const refused =
-      source &&
-      this.#refused(source.service === 'AlphaFold DB' ? afdbApiUrl(source.entry!.accession) : source.file!.url);
+    const url = source && (source.service === 'AlphaFold DB' ? afdbApiUrl(source.entry!.accession) : source.file!.url);
+    const refused = url && this.#refused(url);
+    const host = url && hostOf(url);
     const error = fetching || has ? undefined : status?.error;
+    const metrics = this.metrics(model);
     return {
       has,
       ...(source ? { service: source.service, id: source.id } : {}),
+      ...(host ? { host } : {}),
       fetching,
       ...(error ? { error } : {}),
       ...(refused ? { refused } : {}),
-      ...(m ? { size: sizeOf(m) } : {}),
-      ...(has && f?.note ? { note: f.note } : {}),
+      ...(m ? { size: sizeOf(m), matrix: matrixId(m), max: m.max } : {}),
+      ...(has && f?.note && f.model === model ? { note: f.note } : {}),
+      ...(metrics.length > 1 ? { metrics, metric: this.metricChoice.get(ref) ?? metrics[0].id } : {}),
     };
   }
 
@@ -223,11 +263,16 @@ class Pae implements PaeModel {
     return check && !check.allowed ? check.reason : undefined;
   }
 
-  /** A structure's status, written only while it is there: a fetch ending after its removal leaves no entry. */
-  setStatus(ref: Ref, f: (s: Status) => Status) {
+  /**
+   * A structure's status for `model`, written only while it is there (a fetch ending after its removal leaves no entry)
+   * and only for that model (another model's is started afresh); its count never below 0.
+   */
+  setStatus(ref: Ref, model: Model, f: (s: Status) => Omit<Status, 'model'>) {
     if (!this.engine.state.data.cells.has(ref)) return;
     const m = new Map(this.status.value);
-    m.set(ref, f(m.get(ref) ?? { fetching: 0 }));
+    const kept = m.get(ref);
+    const next = f(kept && kept.model === model ? kept : { model, fetching: 0 });
+    m.set(ref, { ...next, model, fetching: Math.max(0, next.fetching) });
     this.status.set(m);
   }
 
@@ -254,8 +299,10 @@ class Pae implements PaeModel {
     for (const map of [this.#rows, this.#applies] as Map<Ref, unknown>[])
       for (const ref of map.keys()) if (!cells.has(ref)) map.delete(ref);
     for (const [ref, f] of this.fetched) if (this.modelOf(ref) !== f.model) this.fetched.delete(ref);
-    if ([...this.status.value.keys()].some((ref) => !cells.has(ref)))
-      this.status.set(new Map([...this.status.value].filter(([ref]) => cells.has(ref))));
+    for (const ref of this.metricChoice.keys()) if (!cells.has(ref)) this.metricChoice.delete(ref);
+    // gone, or of another model (its error and count not the new one's)
+    const stale = ([ref, s]: [Ref, Status]) => !cells.has(ref) || this.modelOf(ref) !== s.model;
+    if ([...this.status.value].some(stale)) this.status.set(new Map([...this.status.value].filter((e) => !stale(e))));
   }
 }
 
@@ -326,10 +373,12 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
   };
 
   /**
-   * The PAE of a structure, fetched once through the run's assets (none: refused, never the engine's manager).
-   * Concurrent asks share one read; a result for a structure removed or replaced meanwhile is dropped.
+   * The PAE of a structure, fetched through the run's assets (none: refused, never the engine's manager). Concurrent
+   * asks of one model and one read scope share one read, which lives while any of them waits (each caller's abort is
+   * its own); a narrower or wider scope reads on its own. A result for a structure removed or replaced meanwhile is
+   * dropped.
    */
-  const fetched = async (ref: Ref, assets: AssetManager | undefined, signal: AbortSignal) => {
+  const fetched = async (ref: Ref, assets: AssetManager | undefined, signal: AbortSignal, scope: string) => {
     const { m, model, name } = structureOf(ref);
     if (m.has(ref, model)) return { m, name, already: true as const };
     const source = m.source(ref, model);
@@ -343,44 +392,61 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
         'struct.properties.failed',
         `No read policy to fetch from ${source.service}: compose the security feature`,
       );
-    let f = m.inflight.get(ref);
-    if (!f || f.model !== model) {
-      m.setStatus(ref, (x) => ({ fetching: x.fetching + 1 }));
-      const read = (url: string) => readUrl(assets, url, 'json', signal);
+    const list = m.inflight.get(ref) ?? [];
+    let f = list.find((e) => e.model === model && e.scope === scope);
+    if (!f) {
+      const read = new AbortController();
+      m.setStatus(ref, model, (x) => ({ fetching: x.fetching + 1 }));
+      const json = (url: string) => readUrl(assets, url, 'json', read.signal);
       const done = (async (): Promise<Fetched> => {
         if (source.service === 'AlphaFold DB') {
-          const got = await readAfdbPae(source.entry, read, signal);
+          const got = await readAfdbPae(source.entry, json, read.signal);
           const mx = jsonMatrix(model, got.json);
           if (typeof mx === 'string') throw new Error(`the PAE from ${got.url} does not fit "${name}": ${mx}`);
           return { model, matrix: mx, ...(got.note ? { note: got.note } : {}) };
         }
-        return { model, ...(await readAssociated(assets, source.file, model, signal)) };
+        return { model, ...(await readAssociated(assets, source.file, model, read.signal)) };
       })();
-      const entry = { model, done };
-      m.inflight.set(ref, entry);
+      const entry: Inflight = { model, scope, done, read, waiting: 0 };
+      m.inflight.set(ref, [...list, entry]);
+      const leave = () => {
+        const rest = (m.inflight.get(ref) ?? []).filter((e) => e !== entry);
+        if (rest.length) m.inflight.set(ref, rest);
+        else m.inflight.delete(ref);
+      };
       done.then(
         (x) => {
-          if (m.inflight.get(ref) === entry) m.inflight.delete(ref);
+          leave();
           // a result for a model replaced meanwhile is not the new one's
           if (m.modelOf(ref) === model) m.fetched.set(ref, x);
-          m.setStatus(ref, (s) => ({ fetching: s.fetching - 1 }));
+          m.setStatus(ref, model, (s) => ({ fetching: s.fetching - 1 }));
           m.bump();
         },
         (e: unknown) => {
-          if (m.inflight.get(ref) === entry) m.inflight.delete(ref);
+          leave();
           const why = e instanceof AfdbError ? e.message : message(e);
           const text = `Could not fetch the PAE of ${source.id}: ${why}`;
-          const current = m.modelOf(ref) === model;
-          m.setStatus(ref, (s) => ({
+          // every asker gone: no failure to keep
+          m.setStatus(ref, model, (s) => ({
             fetching: s.fetching - 1,
-            ...(current && !signal.aborted ? { error: text } : {}),
+            ...(read.signal.aborted ? {} : { error: text }),
           }));
         },
       );
       f = entry;
     }
+    const entry = f;
+    entry.waiting++;
+    // this caller's abort is its own: the read stops when the last one waiting leaves
+    let off = () => {};
+    const aborted = new Promise<never>((_, reject) => {
+      const stop = () => reject(signal.reason ?? new Error('Aborted'));
+      if (signal.aborted) return stop();
+      signal.addEventListener('abort', stop, { once: true });
+      off = () => signal.removeEventListener('abort', stop);
+    });
     try {
-      await f.done;
+      await Promise.race([entry.done, aborted]);
     } catch (e) {
       if (signal.aborted) throw signal.reason ?? new Error('Aborted');
       const why = e instanceof AfdbError ? e.message : message(e);
@@ -391,6 +457,9 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
         undefined,
         e,
       );
+    } finally {
+      off();
+      if (--entry.waiting === 0 && signal.aborted) entry.read.abort(signal.reason);
     }
     if (m.modelOf(ref) !== model)
       throw codedError('struct.scene.not-found', `"${name}" changed while its PAE was fetched`, undefined, undefined, {
@@ -399,14 +468,17 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     return { m, name, already: false as const, service: source.service };
   };
 
+  /** A run's read scope as a key: one read is shared by the runs of one scope only. */
+  const scopeOf = (o: StructRunOptions | undefined) => JSON.stringify(o?.scope ?? { origin: o?.origin ?? 'person' });
+
   const fetch: StructCommand<FetchArgs> = {
     id: Ids.fetch,
     title: 'Fetch the PAE',
     category: 'Model quality',
     effect: 'read',
     params: () => ({ structure: PD.Text('') }),
-    async run(args, c, signal) {
-      const r = await fetched(args.structure, c.assets, signal);
+    async run(args, c, signal, options) {
+      const r = await fetched(args.structure, c.assets, signal, scopeOf(options));
       if (r.already) return { changed: false, message: `"${r.name}" has a PAE already` };
       const mx = r.m.matrix(args.structure)!;
       return {
@@ -421,8 +493,12 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     title: 'Open the PAE plot',
     category: 'Model quality',
     effect: 'view',
-    params: () => ({ structure: PD.Text(''), target: PD.Optional(PD.Value<TargetInput>('')) as never }),
-    async run(args, c, signal) {
+    params: () => ({
+      structure: PD.Text(''),
+      target: PD.Optional(PD.Value<TargetInput>('')) as never,
+      metric: PD.Optional(PD.Numeric(0)) as never,
+    }),
+    async run(args, c, signal, options) {
       const m = pae();
       const target = args.target || undefined;
       const atoms = target !== undefined ? c.targets.resolveLoci(target).loci : undefined;
@@ -430,11 +506,22 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
       const picked = atoms && [...atoms].find(([s, l]) => l.elements.length > 0 && m.appliesNow(s))?.[0];
       const ref = args.structure || picked || m.structures.value[0];
       if (!ref) throw codedError('struct.properties.not-applicable', 'No structure has or can fetch a PAE');
-      const r = await fetched(ref, c.assets, signal);
+      // one of the model's own metrics (the pane's choice): checked against the file's
+      if (args.metric !== undefined) {
+        const model = m.modelOf(ref);
+        if (!model || !m.metrics(model).some((x) => x.id === args.metric))
+          throw codedError('struct.properties.not-applicable', `The model has no PAE metric ${args.metric}`);
+        m.metricChoice.set(ref, args.metric);
+        m.bump();
+      }
+      const r = await fetched(ref, c.assets, signal, scopeOf(options));
       const loci = atoms?.get(ref);
       m.ask(ref, target, loci && residueIn(m.matrix(ref), loci));
       if (ctx.commands.registered('view.open') !== undefined)
-        await ctx.commands.run('view.open', { view: PaePlaceIds.pane }, { quiet: true, signal } as never);
+        await ctx.commands.run('view.open', { view: PaePlaceIds.pane }, {
+          quiet: true,
+          signal,
+        } satisfies StructRunOptions);
       return { changed: true, message: `The PAE of "${r.name}"` };
     },
   };
