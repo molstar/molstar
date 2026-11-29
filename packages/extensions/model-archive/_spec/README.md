@@ -69,7 +69,8 @@ comments cite its sections.
   several residues), on by default; the query symbols `model-archive.plddt` and `.qmean` (registered with the
   extension), read from the model's metrics once a model, no property to attach.
 - **The confidence track** (`model-archive.confidence`, plugin › Sequence › Tracks): each residue's pLDDT under the
-  letters, a Seq\* color layer in the four bands; listed from the stub, a band command showing it loads the extension.
+  letters, a Seq\* `values` layer (a list an entity: the band makes its values node) in the four bands (a `binned`
+  palette); listed from the stub, a band command showing it loads the extension.
 
 ## Viewer part
 

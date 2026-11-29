@@ -223,6 +223,32 @@ describe('the band: chains, tracks, colors (the document)', () => {
     expect(q.log.issues.value.filter((i) => i.code === 'struct.sequence.track-failed')).toEqual([]);
   });
 
+  it("a track's values: a Seq* values node an entity on its sequence, the layer drawn over it", async () => {
+    const values: LazyStructExtension = {
+      id: 'lazy-values',
+      title: 'Lazy values',
+      stub: { sequenceTracks: [{ id: 'lazy_values.signal', label: 'Signal', auto: () => true }] },
+      load: async () => ({
+        id: 'lazy-values',
+        title: 'Lazy values',
+        sequenceTracks: [
+          {
+            id: 'lazy_values.signal',
+            label: 'Signal',
+            layer: () => ({ type: 'values', color: 'token:value', values: new Map([[0, [1, Number.NaN, 3]]]) }),
+          },
+        ],
+      }),
+    };
+    const { q } = await make([], [values]);
+    await q.settle();
+    const layer = nodes(q, 'layer').find((n) => n.id === 'lazy_values.signal');
+    expect(layer?.params).toMatchObject({ type: 'values', color: 'token:value', data: '/data/lazy_values.signal-e0' });
+    expect(layer?.params).not.toHaveProperty('values');
+    const data = nodes(q, 'values').find((n) => n.id === 'lazy_values.signal-e0');
+    expect([...(data?.params?.values as Float32Array)]).toEqual([1, Number.NaN, 3]);
+  });
+
   it('a loaded part with a track its stub does not declare fails its load; the band is unchanged', async () => {
     const { q } = await make([], [lazyTracks(false)]);
     const r = await q.commands.run('sequence.add-track', { track: 'lazy_tracks.units' });

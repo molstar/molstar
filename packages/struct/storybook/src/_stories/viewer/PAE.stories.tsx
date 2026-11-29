@@ -146,7 +146,7 @@ interface Options {
    * What the person did: `row` (Scene's Other group, the row picked), `offer` (the pane opened alone, before a fetch),
    * `plot` (the pane through `pae.show`), `box` (then a box grown by the keys), `band` (the band's confidence track).
    */
-  readonly step: 'row' | 'offer' | 'plot' | 'box' | 'band';
+  readonly step: 'row' | 'offer' | 'plot' | 'box' | 'band' | 'band-auto';
   readonly floating?: boolean;
   readonly twoPanes?: boolean;
   readonly width?: string;
@@ -168,6 +168,8 @@ async function walk(plugin: StructPlugin, viewer: StructViewer, host: HTMLElemen
     await viewer.run('sequence.set-tracks', { tracks: ['ruler', 'letters', ConfidenceTrackId] });
     return tick();
   }
+  // the band as the model loaded it: the confidence track shown by default (its `auto`), the part loaded lazily
+  if (options.step === 'band-auto') return tick();
   if (options.step === 'row') {
     await viewer.run('view.open', { view: 'scene' });
     const rowOf = (key: string) =>
@@ -243,7 +245,7 @@ function story(options: Options, notes: readonly string[]): StoryObj {
           real.set(r);
           await r.plugin.api.data.loadData({ data: afdbCif(), format: 'mmcif' }, { origin: 'host' });
           await r.plugin.settle();
-          if (options.step !== 'band') await viewer.run('sequence.show', { structure: null });
+          if (!options.step.startsWith('band')) await viewer.run('sequence.show', { structure: null });
           await walk(r.plugin, viewer, host, options);
         });
         return (
@@ -306,6 +308,11 @@ export const Row = story({ step: 'row' }, [
 /** The band's confidence track under the letters. */
 export const BandTrack = story({ step: 'band' }, [
   'check: the band shows the ruler, the letters and "Confidence" under them, each residue in its pLDDT band\'s color (dark blue, light blue, yellow, orange).',
+]);
+
+/** The band as an AlphaFold model loads: the confidence track shown by default, drawn once its part loads. */
+export const BandTrackDefault = story({ step: 'band-auto' }, [
+  'check: with no track asked, the band shows the ruler, the letters, the secondary structure and "Confidence" with each residue drawn in its pLDDT band\'s color: the row is never empty.',
 ]);
 
 /** Narrow: the sheet. */

@@ -481,6 +481,57 @@ describe("the app's Model Archive (lazy)", () => {
       el.remove();
     }
   });
+
+  it("an AlphaFold model loaded first: the band's confidence track draws each residue's pLDDT (its layer's values)", async () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets: recordingAssets(serve), clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    /** The band's Seq* viewer: its described document (a layer of a type Seq* has not, or naming no data, draws nothing). */
+    interface BandNode {
+      kind: string;
+      id?: string;
+      params?: Record<string, unknown>;
+      children?: BandNode[];
+    }
+    interface ResolvedLayer {
+      address?: string;
+      type: string;
+      placed: boolean;
+    }
+    interface Band {
+      spec: { root: { value: BandNode } };
+      view: { resolved: { value: { sections: { tracks: { layers: ResolvedLayer[] }[] }[] } } };
+    }
+    const band = () => (plugin.models.sequence as unknown as { current: Band }).current;
+    const all = (n: BandNode): BandNode[] => [n, ...(n.children ?? []).flatMap(all)];
+    try {
+      // the band shows the structure while the theme's load of the part is in flight
+      const r = await plugin.api.data.loadData({ data: afdbCif(), format: 'mmcif' }, { origin: 'host' });
+      expect(r.ok).toBe(true);
+      await viewer.settle();
+      await plugin.settle();
+      expect(plugin.extensions.list.value.find((e) => e.id === 'model-archive')?.state).toBe('loaded');
+      const nodes = all(band().spec.root.value);
+      // the track's layer: a Seq* values layer over a values node on the entity's sequence, each residue's pLDDT
+      const layer = nodes.find((n) => n.kind === 'layer' && String(n.id).startsWith('model-archive.confidence'));
+      expect(layer?.params?.type).toBe('values');
+      const data = nodes.find((n) => n.kind === 'values' && `/data/${n.id}` === layer?.params?.data);
+      expect([...((data?.params?.values as ArrayLike<number>) ?? [])]).toEqual([85, 70, 55, 40]);
+      // drawn: Seq* resolves it placed (its type known, its data reaching the section)
+      const resolved = band()
+        .view.resolved.value.sections.flatMap((x) => x.tracks.flatMap((t) => t.layers))
+        .filter((l) => l.address?.includes('model-archive.confidence'));
+      expect(resolved.map((l) => [l.type, l.placed])).toEqual([['values', true]]);
+      expect(plugin.log.issues.value.filter((i) => i.code === 'struct.sequence.track-failed')).toEqual([]);
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
 });
 
 describe('the app: video export (lazy)', () => {
