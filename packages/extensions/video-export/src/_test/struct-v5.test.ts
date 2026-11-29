@@ -148,11 +148,20 @@ describe("v5's video export options, each reachable on Struct*", () => {
   });
 
   it('State snapshots → Story (the whole story); State snapshot transition → Story, this step’s animation', async () => {
-    const r = await run({ ...small, animation: 'story', params: { steps: 'all' } }, { dryRun: true });
-    // no story here: refused naming it, the mapping the args' (EC-392)
-    expect(r.message).toBe('No story: add a step in Snapshots');
+    const steps = (id: string, args: object) => plugin.commands.run(id as never, args as never);
+    await steps('snapshot.add', { title: 'a' });
+    await steps('snapshot.add', { title: 'b' });
+    await steps('snapshot.set-duration', { key: 'a', ms: 500 });
+    await steps('snapshot.set-duration', { key: 'b', ms: 250 });
+    // the whole story: each step for its duration (v5's State snapshots), 0.75 s at 8 fps
+    seen.length = 0;
+    const whole = await run<VideoResult>({ ...small, animation: 'story', params: { steps: 'all' }, fps: 8 });
+    expect(whole.ok, whole.message).toBe(true);
+    expect(whole.value?.frames).toBe(6);
+    // this step's animation (v5's State snapshot transition): a step without one is refused naming it (EC-392)
     const t = await run({ ...small, animation: 'story', params: { steps: 'current' } }, { dryRun: true });
-    expect(t.message).toBe('No story: add a step in Snapshots');
+    expect(t.message).toBe('No animation in this step');
+    await steps('snapshot.clear', { confirm: true });
   });
 
   it('Animate trajectory mode, direction, duration (fixed, computed, sequential) → Mode, Direction, Pacing', () => {

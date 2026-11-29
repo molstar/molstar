@@ -111,7 +111,10 @@ Custom, Format, Quality or Quantization, Encoding folded: Preset, Codec, bitrate
 footer (`ActionFooter`): "Checking the encoder…", greyed with the dry run's refusal, the output line ("1288 × 720 · 120
 frames · 4.0 s · 1290 → 1288 px for H.264", "Narration is not recorded": EC-394, EC-401), Render; "Saved 1tqn_spin.mp4 ·
 4.2 MB" with Save again and ✕ (the file kept until ✕, the next Render or the view goes, EC-400); "Cancelled · nothing
-saved". v5's presets (Balanced, Fast preview, High quality, Smooth motion) set the frame rate and the quality.
+saved". v5's presets (Balanced, Fast preview, High quality, Smooth motion) set the frame rate and the quality. Axis
+Custom is v5's free vector (x, y, z in camera space). The form opens on `config.video.defaults`, every row they name,
+and sends its values back as they are. A run's result is the plugin's (`video.last`): saved when it ends even if the
+view went meanwhile, and shown by the next view with Save again and ✕.
 
 ## v5's options
 

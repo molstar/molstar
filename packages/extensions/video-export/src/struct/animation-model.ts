@@ -53,7 +53,17 @@ export function animationParams(options: readonly AnimationOption[]) {
     ['up', 'Up'],
     ['right', 'Right'],
     ['forward', 'Forward'],
+    ['custom', 'Custom'],
   ];
+  const custom = (label: string) =>
+    PD.Numeric(
+      0,
+      { min: -1, max: 1, step: 0.01 },
+      {
+        label,
+        ...hide((v) => v.axis !== 'custom' || (v.animation !== 'spin' && v.animation !== 'rock')),
+      },
+    );
   return {
     animation: PD.Select<string>('spin', animations, { label: 'Animation' }),
     turns: PD.Numeric(
@@ -75,6 +85,10 @@ export function animationParams(options: readonly AnimationOption[]) {
       label: 'Axis',
       ...hide((v) => v.animation !== 'spin' && v.animation !== 'rock'),
     }),
+    // v5's free axis (camera space), under Custom: up is (0, -1, 0)
+    axisX: custom('Axis x'),
+    axisY: { ...custom('Axis y'), defaultValue: -1 },
+    axisZ: custom('Axis z'),
     direction: PD.Select<string>(
       'ccw',
       [
@@ -305,26 +319,52 @@ export class AnimationModel {
       plugin.models.export.request.subscribe(() => void this.check()),
     );
     this.#pickAnimation(this.form.values.value.animation);
+    // a file rendered before (this view or one closed meanwhile) shown with Save again and ✕ (EC-400)
+    const last = video.last.value;
+    if (last) this.footer.set({ kind: 'saved', result: last });
     void this.checkEncoders().then(() => this.check());
   }
 
-  /** `video.export`'s args from a values object (`config.video.defaults`) for the form. */
+  /** `video.export`'s args (`config.video.defaults`) as the form's values: every row they name (fix-round 6). */
   #fromArgs(a: VideoExportArgs): Partial<AnimationValues> {
     const p = (a.params ?? {}) as Record<string, any>;
+    const e = a.encoding ?? {};
+    const animation = a.animation ?? this.#video.defaultAnimation.value;
     const fps = a.fps ?? VideoDefaults.fps;
-    return {
-      animation: a.animation ?? this.#video.defaultAnimation.value,
-      ...(p.turns !== undefined ? { turns: p.turns } : {}),
-      ...(p.angle !== undefined ? { angle: p.angle } : {}),
-      ...(p.swings !== undefined ? { swings: p.swings } : {}),
-      ...(typeof p.axis === 'string' ? { axis: p.axis } : {}),
-      ...(a.length !== undefined ? { length: a.length } : {}),
+    const out: Record<string, unknown> = {
+      animation,
       rate: (Rates as readonly number[]).includes(fps) ? String(fps) : 'custom',
       fps,
-      ...(a.format ? { format: a.format } : {}),
-      ...(a.quality ? { quality: a.quality } : {}),
-      ...(a.name ? { name: a.name } : {}),
     };
+    const set = (k: string, v: unknown) => v !== undefined && (out[k] = v);
+    set('turns', p.turns);
+    set('angle', p.angle);
+    set('swings', p.swings);
+    if (typeof p.axis === 'string') set('axis', p.axis);
+    else if (p.axis && typeof p.axis === 'object') {
+      Object.assign(out, { axis: 'custom', axisX: p.axis.x, axisY: p.axis.y, axisZ: p.axis.z });
+    }
+    if (animation === 'trajectory') set('trajectoryDirection', p.direction);
+    else set('direction', p.direction);
+    set('steps', p.steps);
+    set('pacing', p.pacing);
+    set('mode', p.mode);
+    set('length', a.length);
+    set('format', a.format);
+    set('quality', a.quality);
+    set('quantization', e.quantization);
+    set('name', a.name);
+    const defaults = PD.getDefaultValues(this.form?.params ?? animationParams([])).encoding;
+    out.encoding = {
+      ...defaults,
+      ...(e.codec ? { codec: e.codec } : {}),
+      ...Object.fromEntries(
+        (['bitrate', 'bitrateMode', 'keyFrameInterval', 'hardwareAcceleration', 'profile', 'alpha'] as const)
+          .filter((k) => e[k] !== undefined)
+          .map((k) => [k, e[k]]),
+      ),
+    };
+    return out as Partial<AnimationValues>;
   }
 
   /** The form's values as `video.export`'s args (the shared frame is the export model's: not here). */
@@ -332,11 +372,12 @@ export class AnimationModel {
     const v = this.form.values.value;
     const e = v.encoding;
     const id = v.animation;
+    const axis = v.axis === 'custom' ? { x: v.axisX, y: v.axisY, z: v.axisZ } : v.axis;
     const params: object =
       id === 'spin'
-        ? { turns: v.turns, axis: v.axis, direction: v.direction }
+        ? { turns: v.turns, axis, direction: v.direction }
         : id === 'rock'
-          ? { angle: v.angle, swings: v.swings, axis: v.axis }
+          ? { angle: v.angle, swings: v.swings, axis }
           : id === 'story'
             ? { steps: v.steps }
             : id === 'trajectory'
@@ -436,14 +477,14 @@ export class AnimationModel {
   async render(): Promise<string> {
     this.footer.set({ kind: 'rendering' });
     const r = await this.#run(VideoCommandIds.export, this.args(), { origin: 'person' });
-    if (this.#disposed) return '';
     if (!r.ok) {
       const cancelled = r.code === 'aborted';
-      this.footer.set(cancelled ? { kind: 'cancelled' } : { kind: 'failed', reason: r.message });
+      if (!this.#disposed) this.footer.set(cancelled ? { kind: 'cancelled' } : { kind: 'failed', reason: r.message });
       return cancelled ? 'Cancelled · nothing saved' : r.message;
     }
+    // the run's result is the plugin's (`video.last`): saved even when the view went meanwhile, shown by the next one
     const result = r.value as VideoResult;
-    this.footer.set({ kind: 'saved', result });
+    if (!this.#disposed) this.footer.set({ kind: 'saved', result });
     await this.ports.save(result.file);
     return `Saved ${result.file.name} · ${mb(result.bytes)}`;
   }
