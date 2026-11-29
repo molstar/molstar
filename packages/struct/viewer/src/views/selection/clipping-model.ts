@@ -7,9 +7,9 @@
 // The Selection panel's Clipping section, headless (viewer › Selection › Clipping): the core tasks as kinds (Front away,
 // Slab, Around it: each a press), what new cuts go through, one active cut (its editor open, its handles shown while the
 // section is: the clip tool on it), each row's shape, what it cuts, drawn in the scene and remove; the editor (the shape,
-// the flip, its one size, Cuts through, Kept whole, Position and size, In the scene) and the Settings. Every action is a
-// `clipping.*` command; the cuts, settings and representations are read from the plugin after each step (their `list`,
-// `settings` and `representations` reads).
+// the flip, its one size, its Representations, Kept whole, Position and size, In the scene) and the Settings. Every
+// action is a `clipping.*` command; the cuts, settings and representations are read from the plugin after each step
+// (their `list`, `settings` and `representations` reads).
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
@@ -337,10 +337,10 @@ export class ClippingSectionModel {
   readonly #host: ClippingHost;
   readonly cuts = new State<readonly CutInfo[]>([]);
   readonly settings = new State<ClipSettings | undefined>(undefined);
-  /** Every representation a cut can be on (the editor's Cuts through), and those the selection is drawn as. */
+  /** Every representation a cut can be on (the editor's Representations), and those the selection is drawn as. */
   readonly representations = new State<readonly ClippableInfo[]>([]);
   readonly selectedRepresentations = new State<readonly ClippableInfo[]>([]);
-  /** Add's Through: the types new cuts leave out (a type drawn later comes in). */
+  /** New cuts' Representations: the types new cuts leave out (a type drawn later comes in). */
   readonly excluded = new State<readonly string[]>([]);
   /**
    * Keep the selection whole for new cuts: on by default for a small selection (a ligand, a few residues: up to
