@@ -10,7 +10,8 @@
 // JSX runtime's `jsx` (a `.ts` module: the package's `./*` export maps `.ts` files only).
 
 import { derive, State } from '@molstar/core/reactive';
-import type { StructViewContext } from '@molstar/struct-viewer';
+import type { ExportOutputContext } from '@molstar/struct-viewer';
+import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { browserPorts } from '@molstar/struct-viewer/views/export/browser-ports';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
@@ -23,7 +24,7 @@ import { VideoExportId } from './types.js';
 
 /** The Animation side for `ctx` with `ports` (a test's; the page's download by default). */
 export function animationView(ports?: AnimationPorts) {
-  return domView<StructViewContext>(({ ctx }) => {
+  return domView<ExportOutputContext>(({ ctx }) => {
     const { plugin, viewer } = ctx;
     const say = (t: string) => t && viewer.status.post(t);
     const model = new State<AnimationModel | undefined>(undefined);
@@ -44,22 +45,27 @@ export function animationView(ports?: AnimationPorts) {
           when: failed,
           children: (m: string) => jsx(ViewEmpty, { children: `Video export could not load: ${m}` }),
         }),
-        jsx(Show, { when: model, children: (m: AnimationModel) => body(m, say) }),
+        jsx(Show, { when: model, children: (m: AnimationModel) => body(m, say, ctx.exportFrame) }),
       ],
     });
   });
 }
 
-function body(model: AnimationModel, say: (t: string) => void) {
+function body(model: AnimationModel, say: (t: string) => void, frame?: ParamsFormModel) {
   const run = (f: () => Promise<string>) => () => void f().then(say, (e: unknown) => say(String(e)));
   const saved = derive(model.footer, (f) => (f.kind === 'saved' ? f.result : undefined));
   return jsx(ViewStack, {
     children: [
-      jsx(FormGroup, { children: jsx(ParamsForm, { form: model.form }) }),
-      jsx(Show, {
-        when: model.otherForm,
-        children: (form: NonNullable<AnimationModel['otherForm']['value']>) =>
-          jsx(FormGroup, { children: jsx(ParamsForm, { form }) }),
+      // the shared frame's rows first, then the animation's and Other's: one group, one value column
+      jsx(FormGroup, {
+        children: [
+          frame ? jsx(ParamsForm, { form: frame }) : null,
+          jsx(ParamsForm, { form: model.form }),
+          jsx(Show, {
+            when: model.otherForm,
+            children: (form: NonNullable<AnimationModel['otherForm']['value']>) => jsx(ParamsForm, { form }),
+          }),
+        ],
       }),
       jsx(Show, {
         when: saved,

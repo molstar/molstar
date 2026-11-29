@@ -1168,9 +1168,11 @@ tested in Node.
   that output picked (its subject; the command menu's "Export a video…"). Why a slot, not a command check: the output
   brings its own options and footer (Prism's Image & animation).
 - **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Axes, Scale and Legend
-  are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`); below them the image's own rows
-  (Format and its quality, Transparent, Name, the path tracer's: `imageForm`) and its footer, or the picked part's view.
-  Both forms are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
+  are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the output
+  in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the path
+  tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
+  labelled rows of a section share one value column (the layout check's L2), and only forms in one group do. Both forms
+  are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
   (`models.export.request`: size, crop, overlays). Why: an animation is framed as the image is; flipping the switch
   never loses the framing.
 - **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its

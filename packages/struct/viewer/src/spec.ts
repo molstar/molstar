@@ -12,6 +12,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { ParamEditor, ParamEditorKey } from '@molstar/ui/components/params/params-editors';
+import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
@@ -33,6 +34,14 @@ export const UiThemes: readonly UiTheme[] = ['auto', 'light', 'dark', 'blue', 'c
 export interface StructViewContext extends ShellViewContext {
   readonly plugin: StructPlugin;
   readonly viewer: StructViewer;
+}
+
+/**
+ * An `export-output` part's context (viewer › Export, The shared frame): the frame's rows (Resolution, Axes, Scale,
+ * Legend) as a form for the part to draw first in its own `FormGroup`, so they share its value column.
+ */
+export interface ExportOutputContext extends StructViewContext {
+  readonly exportFrame?: ParamsFormModel;
 }
 
 interface PartBase {

@@ -548,13 +548,15 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
     expect(image().textContent).toContain('Image');
     expect(image().textContent).not.toContain('Image & animation');
     expect(switchOf()).toBeNull();
+    let frameGiven: unknown;
     const undo = viewer.shell.registerSections([
       {
         id: 'stub.animation',
         slot: 'export-output',
         title: 'Animation',
         render: {
-          mount(host: HTMLElement) {
+          mount(host: HTMLElement, ctx: { exportFrame?: unknown }) {
+            frameGiven = ctx.exportFrame;
             const p = document.createElement('p');
             p.setAttribute('data-stub-output', '');
             p.textContent = 'The animation’s options';
@@ -578,7 +580,9 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
       flush();
       expect(image().querySelector('[data-stub-output]')).not.toBeNull();
       expect(image().querySelector('[data-export-preview]')).not.toBeNull();
-      for (const row of ['Resolution', 'Axes', 'Scale', 'Legend']) expect(text()).toContain(row);
+      // the frame's rows handed to the output, to draw on its own form's columns
+      expect((frameGiven as { values?: { value: object } })?.values?.value).toHaveProperty('resolution');
+      expect(frameGiven).not.toHaveProperty('values.value.format');
       for (const row of ['Format', 'Name', 'Download']) expect(text()).not.toContain(row);
       options()[0].click();
       flush();
