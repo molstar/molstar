@@ -75,6 +75,14 @@ describe('the shell view’s review regressions', () => {
       '600px',
     ]);
     expect(place.querySelector('[role="progressbar"]')).not.toBeNull();
+    // the fill a share of its track, never past it (the layout check measures the box in both directions)
+    const fill = () => place.querySelector<HTMLElement>('[role="progressbar"] > span')!.style.width;
+    const widths = [-0.5, 0, 0.5, 1, 1.5].map((progress) => {
+      busy.set({ label: 'Rendering', progress });
+      flush();
+      return fill();
+    });
+    expect(widths).toEqual(['0%', '0%', '50%', '100%', '100%']);
     busy.set(undefined);
     flush();
     m.dispose();
