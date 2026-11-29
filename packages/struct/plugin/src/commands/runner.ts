@@ -101,6 +101,8 @@ export function narrower(a: RunScope, b: RunScope): boolean {
 
 export class CommandRunner {
   readonly history: HistoryModel<Checkpoint>;
+  /** History's checkpoint port: what a `restores` run is put back with. */
+  #port!: ReturnType<typeof checkpointPort>;
   readonly levels = new CheckpointLevels();
   readonly #options: RunnerOptions;
   #guards: RunGuard[] = [];
@@ -134,12 +136,12 @@ export class CommandRunner {
   constructor(options: RunnerOptions) {
     this.#options = options;
     const { config, engine, log } = options;
-    const port = checkpointPort(engine, this.levels, (ms) => {
+    const port = (this.#port = checkpointPort(engine, this.levels, (ms) => {
       if (ms <= config.history.applyBudgetMs) return;
       const label = this.history.lastMove.value?.steps[0]?.label ?? '';
       const code = 'struct.history.slow-step';
       log.report({ code, severity: 'info', message: codeMessage(code, { label, ms: Math.round(ms) }) });
-    });
+    }));
     this.history = new HistoryModel<Checkpoint>(port, {
       checkpoints: config.history.limit,
       // Undo stays on whatever a checkpoint costs; only one over every byte allowed is not kept (EC-132).
@@ -579,6 +581,7 @@ export class CommandRunner {
       this.dropRedo();
       return result;
     }
+    if (def.restores) return this.#restoring(def, args, ctx, signal, options);
     const check = this.#options.config.commands.checkEffects && !this.#lane;
     const epoch = this.#laneEpoch;
     const before = check ? this.revision() : undefined;
@@ -592,6 +595,32 @@ export class CommandRunner {
       );
     }
     return result;
+  }
+
+  /**
+   * A `restores` run (an output in the lane: a video playing a story): the whole document (the tree and every checkpoint
+   * level) checkpointed before it and put back after it, on every outcome, outside History; not checked against its
+   * effect. The lane holds every commit asked for meanwhile until it is back (plugin › Commands › Effects).
+   */
+  async #restoring(
+    def: StructCommand,
+    args: object,
+    ctx: StructCommandContext,
+    signal: AbortSignal,
+    options: StructRunOptions,
+  ): Promise<StructCommandReturn<unknown>> {
+    const saved = this.#port.checkpoint();
+    try {
+      return await def.run(args, ctx, signal, options);
+    } finally {
+      try {
+        await this.#port.restore(saved);
+      } catch (e) {
+        const code = 'struct.command.restore-failed';
+        const message = codeMessage(code, { id: def.id, reason: e instanceof Error ? e.message : String(e) });
+        this.#options.log.report({ code, severity: 'warning', message, source: def.id }, { command: def.id });
+      }
+    }
   }
 
   /** One engine transaction: the engine's updates inside it are one (its own revert on a throw, then the checkpoint). */

@@ -42,6 +42,7 @@ export {
   type SceneOtherRowPart,
   type SceneOtherRowStub,
   type SceneRowPart,
+  type ExportOutputContext,
   type SectionPart,
   type SectionPlace,
   type StagePanePart,

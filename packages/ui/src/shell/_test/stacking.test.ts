@@ -41,3 +41,12 @@ describe('the main area stacking', () => {
     expect(z('.maximizedPane')).toBeGreaterThanOrEqual(windows);
   });
 });
+
+describe('what holds the app over a GPU canvas', () => {
+  it('the busy overlay is a compositing layer of its own: a canvas drawing each frame (a video) never paints over it', () => {
+    const at = css.indexOf('\n.busy {');
+    expect(at).toBeGreaterThanOrEqual(0);
+    const block = css.slice(at, css.indexOf('\n}', at));
+    expect(block).toMatch(/\n {2}will-change: transform;/);
+  });
+});

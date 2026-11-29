@@ -250,6 +250,30 @@ describe('the preview lives only while Export › Image is shown (viewer › Exp
     m.dispose();
   });
 
+  it('paused while a task holds the app (a video on the shared pass): stale, no `export.image`; rendered after it', async () => {
+    const m = new ExportImageModel(plugin, ports, { debounceMs: 5 });
+    const stop = m.watch();
+    await wait(40);
+    await plugin.settle();
+    const runs: string[] = [];
+    const sub = plugin.events.command.subscribe((e) => e.id === 'export.image' && runs.push(e.id));
+    let done!: () => void;
+    const task = plugin.runTask('A video', () => new Promise<void>((r) => (done = r)), { holds: true });
+    await plugin.commands.run('camera.reset', {} as never);
+    await wait(40);
+    expect(runs).toEqual([]);
+    expect(m.preview.value).toBe('stale');
+    done();
+    await task;
+    await wait(40);
+    await plugin.settle();
+    expect(runs).toHaveLength(1);
+    expect(m.preview.value).toBe('settled');
+    stop();
+    sub.unsubscribe();
+    m.dispose();
+  });
+
   it('the first preview starts when the section is shown, not after the debounce', async () => {
     // a debounce no test waits for: only the first render may come at once
     const m = new ExportImageModel(plugin, ports, { debounceMs: 60_000 });

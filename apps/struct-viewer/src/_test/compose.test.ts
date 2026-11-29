@@ -482,3 +482,43 @@ describe("the app's Model Archive (lazy)", () => {
     }
   });
 });
+
+describe('the app: video export (lazy)', () => {
+  it('composes it lazy: its stub only (video.export, video.encoders), Export’s Animation output; showing it loads the part', async () => {
+    expect(appPluginSpec().extensions?.map((e) => e.id)).toContain('video-export');
+    expect(appViewerSpec(readUrlOptions('')).extensions?.map((e) => e.id)).toContain('video-export');
+    const el = document.createElement('div');
+    document.body.append(el);
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    try {
+      const info = () => plugin.extensions.list.value.find((e) => e.id === 'video-export');
+      expect(info()).toMatchObject({ lazy: true, state: 'stub' });
+      expect(plugin.commands.get('video.export')).toBeDefined();
+      expect(plugin.commands.get('video.encoders')).toBeDefined();
+      expect(viewer.shell.sections('export-output').value.map((s) => [s.id, s.title])).toEqual([
+        ['video-export.output.animation', 'Animation'],
+      ]);
+      // "Export a video…": the Export tab on the Animation side, which loads the extension
+      const { flush } = await import('@molstar/ui/dom');
+      const { loadAnimationView } = await import('@molstar/video-export-extension/struct-viewer');
+      await loadAnimationView();
+      expect(await plugin.extensions.load('video-export')).toEqual({ ok: true });
+      expect((await viewer.run('view.export', { output: 'video-export.output.animation' })).ok).toBe(true);
+      await plugin.settle();
+      for (let i = 0; i < 16; i++) await Promise.resolve();
+      flush();
+      expect(info()?.state).toBe('loaded');
+      const section = el.querySelector<HTMLElement>('[data-section="image"]');
+      expect(section?.textContent).toContain('Image & animation');
+      // no view attached: Render greyed with its reason
+      expect(section?.textContent).toContain('No view is attached');
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+});

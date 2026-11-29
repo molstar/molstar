@@ -25,7 +25,7 @@ import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewHost, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
-import type { StructViewContext } from '../../spec.js';
+import type { ExportOutputContext, StructViewContext } from '../../spec.js';
 import { ViewerRoot } from '../../theme.js';
 import { Choice } from '../field-row.js';
 import { browserPorts } from './browser-ports.js';
@@ -286,8 +286,9 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
 }
 
 /**
- * The Image section: the image's body, or with `export-output` parts (an animation, slice-3) the Image | … switch over
- * the image's body and each output's view (viewer › Export › Image).
+ * The Image section: the shared frame (the preview with its crop, Resolution, Axes, Scale, Legend: viewer › Export,
+ * Outputs) for every output, then the image's own options and footer, or with `export-output` parts (an animation)
+ * the Image | … switch over them and each output's view below the frame.
  */
 function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
   const { ctx, model } = props;
@@ -295,6 +296,7 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
   // the picked output's part, none for the image (nor for a part no longer there)
   const picked = derive([model.mode, outputs], (m, o) => o.find((s) => s.id === m));
   effect(outputs, (o) => model.offerOutputs(o.map((s) => s.id)));
+  const outputCtx: ExportOutputContext = { ...ctx, exportFrame: model.frameForm };
   return (
     <ViewStack>
       <Show when={derive(outputs, (o) => (o.length ? o : undefined))}>
@@ -302,8 +304,10 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
           <OutputSwitch options={[['image', 'Image'], ...o.map((s) => [s.id, s.title] as const)]} value={model.mode} />
         )}
       </Show>
+      <SharedFrame model={model} />
       <Show when={derive(picked, (p) => !p)}>{() => <ImageBody {...props} />}</Show>
-      <Show when={picked}>{(part) => <ViewHost renderer={part.render} ctx={ctx} />}</Show>
+      {/* the output's view draws the frame's rows on its form's columns (`ExportOutputContext.exportFrame`) */}
+      <Show when={picked}>{(part) => <ViewHost renderer={part.render} ctx={outputCtx} />}</Show>
     </ViewStack>
   );
 }
@@ -323,7 +327,11 @@ function OutputSwitch(props: { options: readonly (readonly [string, string])[]; 
   );
 }
 
-function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
+/**
+ * The shared frame's preview, kept current while shown, and its crop; its rows (`frameForm`) are drawn by each output on
+ * its own form's columns (one `FormGroup`: the rows of a section share one value column).
+ */
+function SharedFrame(props: { model: ExportImageModel }) {
   const { model } = props;
   // the preview kept current while the section is shown (the model's: viewer › Export › Image); its picture as a URL
   const image = new State<string | undefined>(undefined);
@@ -349,15 +357,20 @@ function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say
       image.set(url);
     });
   });
-  effect(model.request, () => void model.check());
   onCleanup(() => {
     stop?.();
     if (url) URL.revokeObjectURL(url);
   });
+  return <Preview model={model} image={image} />;
+}
+
+/** The image's own options (Format, Transparent, Name, the path tracer's) and its footer (Download, Copy). */
+function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
+  const { model } = props;
+  effect(model.request, () => void model.check());
   const run = (f: () => Promise<string>) => () => void f().then(props.say, (e: unknown) => props.say(String(e)));
   return (
     <ViewStack>
-      <Preview model={model} image={image} />
       <Show when={model.copyFallback}>
         {(png) => (
           <div data-export-copy-fallback="">
@@ -372,7 +385,8 @@ function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say
         )}
       </Show>
       <FormGroup>
-        <ParamsForm form={model.form} />
+        <ParamsForm form={model.frameForm} />
+        <ParamsForm form={model.imageForm} />
       </FormGroup>
       <ActionFooter
         label="Download"
@@ -469,6 +483,13 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
     ...(maxWaitMs !== undefined ? { maxWaitMs } : {}),
   });
   onCleanup(() => image.dispose());
+  // `view.export { output }` (its subject): that output picked (the command menu's "Export a video…")
+  const pick = (subject: unknown) => {
+    const output = (subject as { output?: unknown } | undefined)?.output;
+    if (typeof output === 'string') image.mode.set(output);
+  };
+  pick(ctx.subject.value);
+  onCleanup(ctx.subject.listen(pick));
   const files = new ExportFilesModel(plugin, ports);
   const has = (id: string) => plugin.commands.get(id) !== undefined;
   const text = (s: State<string>, label: string, placeholder?: string) => (

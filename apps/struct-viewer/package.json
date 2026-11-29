@@ -55,7 +55,7 @@
     },
     "budgets": {
       "index.js": 4930000,
-      "struct-viewer.js": 8290000
+      "struct-viewer.js": 8560000
     }
   }
 }

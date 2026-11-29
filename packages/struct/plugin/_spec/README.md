@@ -415,6 +415,17 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
 - **An idle canvas given work asks for a frame**: the attached canvas's `wake` (a state update's representations, a
   camera move, a resize) and a state animation's start (the bridge's `canvas` events) ask the clock for one. Why: no
   other frame comes; without it a snapshot step's scene waits for the next settle.
+- **The held clock** (`engine/ports.ts`, `holdableClock`): the port is wrapped once (`StructFeatureContext.clock`, an
+  extension's `StructExtensionContext.clock`); a run that renders frame by frame (a video) takes it, `clock.hold()` → a
+  stepper, one holder at a time (a second hold throws; the export lane already serializes them). While held the port's
+  own frames run nothing (those asked before are dropped and asked again at the release), `now` is the held time (the
+  port's `now` at the hold, rounded up to a whole millisecond: a frame time `t0 + n` is exact, EC-309), and settle
+  neither lists nor drives a frame. `step(ms, signal?, { timeoutMs }?)` moves the held time, runs the frames asked for
+  before it once each (the loop's tick, a story's, a trajectory's, a transition's), then waits for the features' and the
+  engine's pending work without frames and without the runner's and the pointer's sources (the holder's own run is in
+  flight), bounded by the step's `timeoutMs` (else `config.settle.timeoutMs`). `release()` gives the frames back; the
+  holder releases on every outcome. A manual port keeps its `step`, inert while held. Why: a story and a trajectory play
+  on the clock port, and stepping it is the only way they render frame-exact, the same frames on every run (EC-309).
 
 ### Storage
 
@@ -496,7 +507,12 @@ taken against); it is no step. `commit` (the document; one step), `view`, `trans
 or in it, ui's §4.7), `history` (undo, redo: refused while the lane is busy, EC-130). A `view`, `transient`, `read` or
 `output` run is checked against what it changed while no lane run started meanwhile (`config.commands.checkEffects`, on
 unless a production build): a change of the engine's data tree or of a checkpoint level's revision is logged as
-`struct.command.effect` (warning). Why: a misdeclared effect breaks undo and concurrency silently.
+`struct.command.effect` (warning). Why: a misdeclared effect breaks undo and concurrency silently. An `output` that
+declares `restores` (a video playing a story or a trajectory) is put back by the runner: History's checkpoint (the tree,
+every level) taken before it and restored after it, on every outcome, outside History (no step; a restore that fails is
+`struct.command.restore-failed`, a warning); it is not checked. The lane holds every commit asked for meanwhile, so the
+restore never undoes another run's commit. Why: a story step sets more than the tree (the look, the behaviors, the
+levels); one checkpoint puts all of it back, as an undo does.
 
 ### Ids
 
@@ -878,6 +894,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.plugin.settle-timeout`           | error     | Not settled after {ms} ms: {pending}                                    | `settle` past its timeout, naming what is pending                                                                                 |
 | `struct.plugin.clock-paused`             | issue     | The clock draws no frames: settle does not wait for one                 | `settle` with a frame asked for on a paused clock: told once per pause                                                            |
 | `struct.command.effect`                  | issue     | "{id}" is a {effect} command but changed the document                   | development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes                                   |
+| `struct.command.restore-failed`          | issue     | "{id}" could not put the document back: {reason}                        | a `restores` run whose checkpoint failed to restore                                                                               |
 | `struct.command.needs-missing`           | blocked   | "{id}" needs {needs}                                                    | a need of the command is not composed (`data`: the needs)                                                                         |
 | `struct.command.nothing-loaded`          | blocked   | Nothing is loaded.                                                      | a command needing a loaded structure (`needs: ['loaded-structure']`) while none is (EC-6)                                         |
 | `struct.history.nothing-to-undo`         | blocked   | Nothing to undo                                                         | `history.undo` with no step                                                                                                       |
@@ -1173,6 +1190,11 @@ nature. The areas add their rows.
 The core's `config.<area>.<item>` (`CoreConfig`, `src/config.ts`); each area's type joins `StructPluginConfig` and its
 defaults `DefaultStructPluginConfig()` at its merge. A spec's patch is applied by item at any depth (lists and functions
 whole).
+
+**Extensions' areas** (`ExtensionConfigs`): an extension adds its area by `declare module` on that interface (video
+export's `config.video`), every item optional and its defaults its own, read where used; `StructPluginConfig` has them
+optional, so a host patches them as any area. Why: an extension's defaults are settings too (configurable when in
+doubt), and the core's defaults never name an extension.
 
 | Item                                                                     | Default                                                                                                                                                                      |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2261,6 +2283,15 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
   a TODO.
+- **The frame renderer** (`models.export.frames(request)`, `render.ts`'s `frameRenderer`): for a run that holds the
+  export lane (a video), which cannot run `export.image` per frame (it would wait behind itself) and should not resolve
+  and prepare per frame. The request resolved once (refused with the plan's code, `struct.view.none` with no view), the
+  pass's props set once (what cannot tile turned off with the one warning), the background prepared once; then
+  `frame(signal?)` sets the props again (the pass is shared: a preview may run between frames) and reads the scene as it
+  is now as raw RGBA, the overlays drawn in, aborted between tiles. The frames' part (`frameRegion`): a drawn crop's box
+  every frame, else the whole frame (an Auto-crop's box would jump, EC-396), its sides rounded down to multiples of the
+  request's `align` (an encoder's even sides, EC-394). The code is the image's chunk; the model's method alone is in the
+  minimal bundle.
 - **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
   listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
   Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`
@@ -2304,7 +2335,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 ### Animation
 
 Not built yet (TODO): animations as providers stepped by the clock port, with the engine's clock for its loop and
-Canvas3D.
+Canvas3D. Until then a run that renders an animation (video export) plays the engine's animations through its engine
+hook on the held clock (Ports): `engine/animations.ts` lists the exportable ones no feature registers (Unwind assembly,
+Spin structure, Animate time) for that hook to register; it is a module of its own, in no bundle but its importer's
+chunk.
 
 ## Loading
 

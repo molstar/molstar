@@ -16,8 +16,10 @@ import { optional } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { type ExportPlan, type ImageRequest, type ImageResult, isRefusal, type PlanEnv, resolvePlan } from './plan.js';
+import type { FrameRenderer, FrameRequest } from './render.js';
 
 export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './plan.js';
+export type { FrameRenderer, FrameRequest } from './render.js';
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
@@ -54,7 +56,19 @@ export class ExportModel {
   readonly queue: ReadonlyState<ExportQueue> = this.#queue.asReadonly;
   #edited = false;
 
-  constructor(private readonly env: () => PlanEnv) {}
+  constructor(
+    private readonly env: () => PlanEnv,
+    private readonly renderer: (request: FrameRequest) => Promise<FrameRenderer>,
+  ) {}
+
+  /**
+   * A frame renderer (plugin › Canvas › Image, The frame renderer): the request resolved and the pass prepared once,
+   * each frame raw RGBA on demand; for a run that holds the export lane (a video). Rejects with the refusal's code, or
+   * `struct.view.none`.
+   */
+  frames(request: FrameRequest): Promise<FrameRenderer> {
+    return this.renderer(request);
+  }
 
   /**
    * A request resolved, not rendered: the dry run's path that needs no view (`export.image`'s `when` blocks a run, and
@@ -230,7 +244,23 @@ export const ExportFeature: StructFeature = {
   title: 'Export',
   depends: ['canvas'],
   models(ctx) {
-    const model = new ExportModel(() => planEnv(ctx));
+    const model = new ExportModel(
+      () => planEnv(ctx),
+      async (request) => {
+        const canvas3d = ctx.engine.canvas3d;
+        if (!canvas3d) throw codedError('struct.view.none', 'No view is attached');
+        const env = planEnv(ctx);
+        const plan = resolvePlan(request, env);
+        if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
+        const warn = (off: readonly string[]) =>
+          ctx.report({
+            code: 'struct.export.effects-off',
+            severity: 'warning',
+            message: `Turned off: ${off.join(', ')}`,
+          });
+        return (await import('./render.js')).frameRenderer(request, plan, { ...env, canvas3d, warn });
+      },
+    );
     Models.set(ctx.config, model);
     return { export: model };
   },

@@ -1159,20 +1159,28 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 ## Export
 
 `views/export/`: the Export tab (`core.tab.export`, the rail's Export after Snapshots, the panels' width), opened by
-`view.export { section? }` (mod+E; the toolbar's export button, the canvas menu's Screenshot, `export.image`'s place in
-the menu). Why a tab, not a card of its own width: one place for every export (Prism's Export tab), and a crop at the
-panel's width is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`), tested in
-Node.
+`view.export { section?, output? }` (mod+E; the toolbar's export button, the canvas menu's Screenshot, `export.image`'s
+place in the menu). Why a tab, not a card of its own width: one place for every export (Prism's Export tab), and a crop
+at the panel's width is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`),
+tested in Node.
 
 - **Sections** (expandable wells, open as the person left them this session): Image (open first), Camera, Session &
   state, Upload to the state server, Geometry, Models; extensions' `export-section` parts after.
 - **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;
   with one or more it is "Image & animation" (`outputsTitle`: the parts' labels after Image) with an Image | … switch
   over the body (a strip while the names fit, else an Output select: ui's styles §5, `segmentedFits`)
-  (`ExportImageModel.mode`: `image` or the part's id), the picked part's view in place of the image's; a picked part
-  that goes takes the switch back to the image (`offerOutputs`), and the plugin's request follows the switch (`output`).
-  Why a slot, not a command check: the output brings its own options and footer (Prism's Image & animation); the image's
-  preview stops while another output is shown.
+  (`ExportImageModel.mode`: `image` or the part's id); a picked part that goes takes the switch back to the image
+  (`offerOutputs`), and the plugin's request follows the switch (`output`). `view.export { output }` opens the tab with
+  that output picked (its subject; the command menu's "Export a video…"). Why a slot, not a command check: the output
+  brings its own options and footer (Prism's Image & animation).
+- **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Axes, Scale and Legend
+  are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the output
+  in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the path
+  tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
+  labelled rows of a section share one value column (the layout check's L2), and only forms in one group do. Both forms
+  are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
+  (`models.export.request`: size, crop, overlays). Why: an animation is framed as the image is; flipping the switch
+  never loses the framing.
 - **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
   `edit` on each change, with the whole request: `edit` merges, so what the view leaves out is cleared; its `plan`
   re-resolved with the look and the view's size, its `preview`); the preview (the same `export.image` path run quiet: no
@@ -1181,29 +1189,30 @@ Node.
   camera and the plan made then and dropped when the tab is hidden (the view's scope inactive, `onActive`) or the
   section folds; shown again, one render, at once (not after the 300 ms: the section opening resizes the stage, and each
   step of it restarted the wait, so the first picture came seconds late; what changes meanwhile renders once after it);
-  hidden, no render, run or message: why, a hidden preview would render on every scene change): a change marks a settled
-  preview `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change
-  mid-render is shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a
-  drag outside it draws one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the
-  opposite edges kept; a drag of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it
-  a frame pixel (Shift: 10), Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its
-  default prevented, the preview `user-select: none`): the page's selection over the picture was a "selected" tint; v5's
-  Crop fits the settled preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop
-  is `crop: 'auto'` (the content box with `config.export.crop.autoMargin` around it, inside the frame: the box shown on
-  the preview is the render's), on for a new export (why: an image without the empty frame around it); Auto-crop and
-  Crop say which crop is on, pressed and marked (the primary variant: over a picture a pressed shade alone read as off):
-  Auto-crop while on, Crop while a drawn box is; and Reset crop (shown while the crop is not Auto) returns to it, not to
-  the whole frame (Auto-crop off): a reset goes back to where an export starts; its box shown only once the preview
-  settled (the content box of its picture, EC-195), and Download with it waits for the settle up to
-  `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the options as one form
-  (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change
-  converting the numbers, the exact size held and rounded only where shown (back and forth keeps the pixels); Format
-  (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale,
-  Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
-  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
-  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
-  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
-  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
+  paused too while a task holds the app (a video on the shared pass: `stale`, again when it ends); hidden, no render,
+  run or message: why, a hidden preview would render on every scene change): a change marks a settled preview `stale`, a
+  render that saw one ends `stale` and renders once more after it (a pending flag: a change mid-render is shown)
+  (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a drag outside it draws
+  one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the opposite edges kept; a drag
+  of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it a frame pixel (Shift: 10),
+  Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its default prevented, the preview
+  `user-select: none`): the page's selection over the picture was a "selected" tint; v5's Crop fits the settled
+  preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'`
+  (the content box with `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the
+  render's), on for a new export (why: an image without the empty frame around it); Auto-crop and Crop say which crop is
+  on, pressed and marked (the primary variant: over a picture a pressed shade alone read as off): Auto-crop while on,
+  Crop while a drawn box is; and Reset crop (shown while the crop is not Auto) returns to it, not to the whole frame
+  (Auto-crop off): a reset goes back to where an export starts; its box shown only once the preview settled (the content
+  box of its picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs`
+  (2,000), then the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom
+  (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and
+  rounded only where shown (back and forth keeps the pixels); Format (WebP only where the page encodes it:
+  `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's;
+  v5's path tracer rows, Extra iterations and Iteration time, sent as `illumination` with the look's illumination on);
+  the footer (ui's `ActionFooter`: the output line as its info, Copy as its second action, Download greyed with
+  `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at once, in the gesture, its PNG a promise
+  (Safari takes a write only there); without a clipboard for images, or the write refused, the PNG is shown to copy by
+  hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).

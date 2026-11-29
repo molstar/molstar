@@ -110,7 +110,7 @@
         "http.server",
         "1343",
         "--directory",
-        "/Users/davinci001/projects/molstar/molstar-v6/.claude/worktrees/symmetry"
+        "/Users/davinci001/projects/molstar/molstar-v6/.claude/worktrees/model-archive"
       ],
       "port": 1343
     }

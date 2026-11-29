@@ -1,0 +1,129 @@
+# Video export: the Struct\* entries
+
+`@molstar/video-export-extension`'s Struct\* entries: an animation rendered frame by frame and encoded as a video file,
+Export's Animation output. The encoders (`backend.ts`, `backends/`: the WebCodecs one over Mediabunny, the H.264 WASM
+one) are the package's own; the v5 (`index.ts`, `ui.tsx`, `controls.ts`, `encoder.ts`, `headless.ts`) and Prism
+(`prism-viewer*.ts`) entries stay as they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
+`src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
+
+## Lazy
+
+- `./struct-plugin` exports `videoExport({ backend? })` and `VideoExport` (a `LazyStructExtension`: the WebCodecs
+  encoder), the ids and the shapes as types; `./struct-viewer` exports `VideoExportViews` (the `export-output` place,
+  its id and label, its view a `chunkView`) and `loadAnimationView`. The stubs import `src/struct/ids.ts` only. Why: the
+  app's start carries the ids (about 0.6 kB with both stubs); the plugin part (`src/struct/plugin.ts`) loads at the
+  first use (a command, the Animation side shown), the encoder library (`mediabunny`) is a chunk of its own loaded by
+  the first `video.encoders` or run.
+- Biome holds both entries and `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no
+  `@molstar/plugin`): the engine is reached through the hook's handle; the engine's exportable animations through the
+  plugin's `engine/animations.ts`, imported by the hook.
+
+## Commands
+
+- **`video.export { animation?, params?, length?, fps?, format?, quality?, encoding?, name?, frame? }`**: an output (no
+  step), `holds: true` (the busy overlay with its frames and Cancel), `restores: true` (it puts back what it changes:
+  plugin › Commands › Effects), cancellable by its signal only (no `video.cancel`). Its `when`: a view attached
+  (`struct.view.none`). Its dry run is the plan
+  `{ width, height, frames, seconds, fps, format, codec, animation, rounded?, crop, silent?, name }` or the refusal:
+  what the footer greys Render with. Result `{ file, width, height, frames, seconds, bytes }`; the file is the result's
+  and the model's (`last`, for Save again), never written by the plugin (a viewer saves it through its port).
+- **`video.encoders { width, height, fps }`**: a read; each format and codec the composed encoder offers at that size
+  and rate, `ok` or its reason; `reason` "This browser cannot encode video" when none (EC-197); `quantization` when the
+  encoder's own row replaces Quality (the WASM one). Cached by its args for the session.
+- **Codes** (the extension's): `struct.video.cannot-play` (the animation cannot play now, naming why: `invalid`, EC-392:
+  an argument's state, so not `when`'s `blocked`), `struct.video.no-length` (EC-393, `field: 'length'`),
+  `struct.video.too-many-frames` (past `config.video.maxFrames`, EC-394), `struct.video.bad-rate`,
+  `struct.video.no-encoder` (the codec's reason with "try a smaller size or another codec", or EC-197's),
+  `struct.video.failed`, `struct.video.context-lost` (EC-397), `struct.video.restore-failed` (a warning).
+
+## The tasks
+
+The four (Animation's first four), then Other; each greyed with its reason when it cannot play (EC-392).
+
+- **Spin** and **Rock**: the camera turned about an axis in camera space through its target (`turnedCamera`, v5's Camera
+  Spin and Camera Rock math): Spin `2π × turns × i / n`, Rock `sin(2π × swings × i / n) × angle`; frame `i` of `n` from
+  the camera at the start, so a turn loops without a doubled frame. Axis up is v5's `(0, -1, 0)` (counter- clockwise
+  seen from above), right and forward likewise; clockwise negates it.
+- **Story**: the first step shown (`snapshot.apply`), then `snapshot.play` (each step its duration, else the list's
+  delay); this step's animation is `snapshot.play-transition`. Its length is the story's; a looping transition or a
+  story of zero duration has none (EC-393).
+- **Trajectory**: `trajectory.set-frame` per video frame for each structure with frames (or the one named), each frame
+  waiting for its data: a pass (once, palindrome there and back; backward reversed); a frame per video frame (a loop
+  with a Length repeats the pass) or a Length the pass fills.
+- **Other**: the engine's exportable animations (`isExportable`, the four's own excluded) with their own params
+  (`model.paramsOf`), played by the engine's animation manager, each frame ticked at its time with its phase (v5's
+  encoder's) and again by the loop's tick on the held clock.
+
+## The run
+
+In order (`run.ts`): resolve the task, the frames (`ceil(length × fps)`, or the task's own) and the frame (the shared
+frame: the export model's request unless `frame` is given); the plan (the image path's, the frame renderer's own
+rounding, `frameRegion`, the sides rounded down to the codec's: even for H.264 and H.265, EC-394; a drawn crop every
+frame, Auto-crop the whole frame, EC-396); check the encoder (`resolveVideoParams`); the frame renderer (plugin › Canvas
+› Image); hold the clock (plugin › Ports); start the task; then for each frame the task's frame, the clock stepped to
+`t0 + i × 1000 / fps` to the microsecond, `t0` a whole millisecond (never a sum of steps), the frame read as RGBA, added
+to the encoder at `i / fps`; finish. Progress: "Rendering frame 2 of 120", then "Finishing the file". Frames never wait
+for the screen (EC-309, EC-399).
+
+## The restore
+
+On every outcome (finished, failed, cancelled: EC-397). The run puts back what is not the document: the task stopped,
+the encoder disposed (nothing saved), the clock released, the story's current step and its time, the camera, an engine
+animation that played before (stopped for the run, played again after). The document is the runner's (`restores`, plugin
+› Commands › Effects): History's checkpoint (the tree and every checkpoint level: a step's look, behaviors, selections)
+taken before the run and restored after it, outside History. The run is an output in the lane: a commit, an export or a
+second video asked for meanwhile waits until it is back, so the restore never undoes another run. No history entry; a
+story's steps and a trajectory's frames drop the redo list, as any shown step or frame does. The clock first: held by
+another holder, `struct.video.busy` before anything is prepared.
+
+## Encoders
+
+`encoders.ts`: the composed backend (`videoExport({ backend })`: one or its loader; default the WebCodecs one) by its
+params: `containers` (Mediabunny: Format → `container`, Encoding › Codec → `codec.name`, Quality → `rate`, Custom
+bitrate → `rate.bitrate` in Mbps with its mode, Advanced → hardware acceleration, `fullCodecString`, keyframe interval,
+VP9's alpha in WebM or MKV), `quantized` (the H.264 WASM encoder: MP4 and H.264 only, Encoding's `quantization`, 18), or
+`plain` (a custom one: its defaults). The frames are opaque on the look's background unless VP9 keeps alpha (EC-395):
+v5's `customBackground` is the look's.
+
+## Defaults
+
+Each a setting (`config.video`, plugin › Configuration, Extensions' areas): `config.video.defaults` (`video.export`'s
+args, under a command's own: `model.withDefaults`; the form opens on them), `config.video.maxFrames` (18,000: 10 min at
+30 fps, the file held in memory until saved), `config.video.frameTimeoutMs` (10,000: how long a frame waits for its
+scene, a story's step or a trajectory's frame, before the run fails; never settle's 30 s silently).
+
+| Item                      | Default                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| animation                 | Story when there is a story; else Trajectory when a structure has frames; else Spin      |
+| Spin                      | 1 turn, 4 s, the view's up axis, counter-clockwise from above                            |
+| Rock                      | ±10°, 1 swing, 4 s, the up axis                                                          |
+| Story, Trajectory         | the whole story; a frame per video frame, once, forward, every structure with frames     |
+| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (else the format's first that encodes)                        |
+| quality                   | High; Custom bitrate 8 Mbps, variable; keyframe interval 2 s; hardware acceleration auto |
+| size, crop, transparency  | the shared frame's, even sides for H.264 and H.265; a drawn crop, else the whole; opaque |
+| name                      | `<entries>_<animation>` with the format's extension (`1tqn_spin.mp4`)                    |
+
+## Viewer part
+
+`src/struct/viewer.tsx` over `animation-model.ts` (DOM-free): below the shared frame (viewer › Export, Outputs) one form
+(Animation, the task's rows by `hideIf`, Length where it is the task's or asked for, Frame rate 24 · 25 · 30 · 50 · 60 ·
+Custom, Format, Quality or Quantization, Encoding folded: Preset, Codec, bitrate, Advanced; Name) and Other's form; the
+footer (`ActionFooter`): "Checking the encoder…", greyed with the dry run's refusal, the output line ("1288 × 720 · 120
+frames · 4.0 s · 1290 → 1288 px for H.264", "Narration is not recorded": EC-394, EC-401), Render; "Saved 1tqn_spin.mp4 ·
+4.2 MB" with Save again and ✕ (the file kept until ✕, the next Render or the view goes, EC-400); "Cancelled · nothing
+saved". v5's presets (Balanced, Fast preview, High quality, Smooth motion) set the frame rate and the quality. Axis
+Custom is v5's free vector (x, y, z in camera space). The form opens on `config.video.defaults`, every row they name,
+and sends its values back as they are. A run's result is the plugin's (`video.last`): saved when it ends even if the
+view went meanwhile, and shown by the next view with Save again and ✕.
+
+## v5's options
+
+Each reachable (`_test/struct-v5.test.ts`, a test each): Animation select → Animation (the four, then Other); Camera
+Spin duration, speed, axis → Length, Turns, Axis; Camera Rock duration, speed, angle, axis → Length, Swings, Angle,
+Axis; Unwind assembly, Spin structure, Animate time → Other; State snapshots → Story (whole); State snapshot transition
+→ Story (this step's animation); Animate trajectory mode, direction, duration → Mode, Direction, Pacing; Resolution →
+the shared frame; Frame rate; Format; Codec → Encoding › Codec; Quality, Custom bitrate → Quality; presets → Encoding ›
+Preset; Hardware acceleration, Codec profile, Keyframe interval, Transparency → Encoding › Advanced; the WASM
+Quantization → Quality's place; Render, Save Animation, Clear → Render, Save again, ✕; the headless `saveAnimation` →
+`video.export` headless (a canvas host and `videoExport({ backend: H264WasmBackend })`); `customBackground` → the look's
+background.

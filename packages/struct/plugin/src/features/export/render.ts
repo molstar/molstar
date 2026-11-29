@@ -163,23 +163,32 @@ async function encode(px: Uint8Array, w: number, h: number, req: ImageRequest): 
   });
 }
 
-/** Renders `plan` of `req`; aborted between tiles by the request's or the run's signal. */
-export async function renderImage(req: ImageRequest, plan: ExportPlan, env: RenderEnv, signal: AbortSignal) {
+/** The pass made ready for `plan` (props once: what cannot tile turned off with one warning, or refused). */
+function prepare(req: ImageRequest, plan: ExportPlan, env: RenderEnv) {
   const c = env.canvas3d;
-  const { width: w, height: h } = plan;
-  const grid = gridOf(w, h, { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) });
+  const grid = gridOf(plan.width, plan.height, { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) });
   let pass = Passes.get(c);
   if (!pass) Passes.set(c, (pass = c.getImagePass({})));
   // what a tiled render cannot draw, judged with the scene now (bloom's emissive mode)
-  pass.setProps(passProps(c, req, env, []));
+  let props = passProps(c, req, env, []);
+  pass.setProps(props);
   // what cannot tile: the look's (judged with the scene now: bloom's emissive mode) and what reaches past the overlap
   const off = grid.tiles > 1 ? [...new Set([...pass.untileableEffects(), ...grid.off])] : [];
   if (off.length) {
     if (env.config.export.tile.untileable === 'refuse')
       throw codedError('struct.export.untileable', `A tiled image cannot draw ${off.join(', ')}`);
-    pass.setProps(passProps(c, req, env, off));
+    props = passProps(c, req, env, off);
+    pass.setProps(props);
     env.warn?.(off);
   }
+  return { pass, grid, off, props };
+}
+
+/** Renders `plan` of `req`; aborted between tiles by the request's or the run's signal. */
+export async function renderImage(req: ImageRequest, plan: ExportPlan, env: RenderEnv, signal: AbortSignal) {
+  const c = env.canvas3d;
+  const { width: w, height: h } = plan;
+  const { pass, grid, off } = prepare(req, plan, env);
   const box = typeof req.crop === 'object' ? req.crop : undefined;
   const region = box ? cropRegion(box, w, h) : undefined;
   c.commit(true);
@@ -213,4 +222,76 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
     height = r.height;
   }
   return { image: await encode(data, width, height, req), width, height, tiles: pixels.grid.tiles.length, off };
+}
+
+/**
+ * The part of a `width` × `height` frame a frame renderer reads (plugin › Canvas › Image, The frame renderer): a drawn
+ * crop's box, else the whole frame (an Auto-crop's box would move from frame to frame), its sides rounded down to
+ * multiples of `align` (an encoder's: even sides for H.264).
+ */
+export function frameRegion(
+  width: number,
+  height: number,
+  crop: ImageRequest['crop'],
+  align = 1,
+): ImageRect & { readonly rounded: boolean } {
+  const r = typeof crop === 'object' ? cropRegion(crop, width, height) : { x: 0, y: 0, width, height };
+  const a = Math.max(1, Math.floor(align));
+  const w = Math.max(a, Math.floor(r.width / a) * a);
+  const h = Math.max(a, Math.floor(r.height / a) * a);
+  return {
+    x: r.x,
+    y: r.y,
+    width: Math.min(w, width - r.x),
+    height: Math.min(h, height - r.y),
+    rounded: w !== r.width || h !== r.height,
+  };
+}
+
+/** A frame renderer's request: an image request whose sides are rounded down to multiples of `align`. */
+export interface FrameRequest extends ImageRequest {
+  readonly align?: number;
+}
+
+/** Frames read one by one with the plan resolved once and the pass prepared once (plugin › Canvas › Image). */
+export interface FrameRenderer {
+  /** The frames' size: the plan's, or the crop's, rounded to `align`. */
+  readonly width: number;
+  readonly height: number;
+  readonly plan: ExportPlan;
+  /** The effects a tiled frame turns off. */
+  readonly off: readonly string[];
+  /** The scene as it is now, as raw RGBA (`width` × `height`), the overlays drawn in; aborted between tiles. */
+  frame(signal?: AbortSignal): Promise<Uint8Array>;
+}
+
+/**
+ * A frame renderer for a run that holds the export lane (a video): `export.image` per frame would wait behind its own
+ * run, and resolve and prepare again each frame. The canvas, the scene and the camera are untouched.
+ */
+export async function frameRenderer(req: FrameRequest, plan: ExportPlan, env: RenderEnv): Promise<FrameRenderer> {
+  const c = env.canvas3d;
+  const { pass, grid, off, props } = prepare(req, plan, env);
+  const { rounded: _, ...region } = frameRegion(plan.width, plan.height, req.crop, req.align);
+  await pass.updateBackground();
+  return {
+    width: region.width,
+    height: region.height,
+    plan,
+    off,
+    async frame(signal) {
+      // the pass is shared (a preview's export may run between frames): its props this run's, every frame
+      pass.setProps(props);
+      c.commit(true);
+      const pixels = await pass.getPixels(SyncRuntimeContext, plan.width, plan.height, {
+        region,
+        maxTargetSize: grid.maxSide,
+        overlap: grid.overlap,
+        onTile: () => {
+          if (signal?.aborted) throw new Error('Aborted');
+        },
+      });
+      return pixels.data;
+    },
+  };
 }
