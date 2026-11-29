@@ -27,6 +27,7 @@ import {
   type StructViewer,
 } from '@molstar/struct-viewer';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
+import { ViewEmpty } from '@molstar/ui/shell/view-frame';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin, ServedFixtureAssets } from '../support/real-plugin.js';
@@ -136,12 +137,7 @@ const OtherPane: StagePanePart = {
   id: 'story.pane.other',
   label: 'Another plot',
   icon: 'layout-grid',
-  view: domView(() => {
-    const el = document.createElement('div');
-    el.textContent = 'Another plot';
-    el.style.padding = '12px';
-    return el;
-  }),
+  view: domView(() => <ViewEmpty>Another plot</ViewEmpty>),
 };
 
 interface Options {

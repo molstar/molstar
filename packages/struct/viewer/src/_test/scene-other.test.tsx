@@ -131,7 +131,7 @@ describe("Scene's other rows", () => {
     expect(placeRow('stand.row.other')).toBeTruthy();
   });
 
-  it('the eye and Open run their commands; busy while one runs (Open greyed), then not', async () => {
+  it("the eye and Open run their commands; busy while one runs (a spinner in Open's place), then not", async () => {
     await open();
     let release!: () => void;
     log.gate = new Promise<void>((r) => (release = r));
@@ -141,10 +141,11 @@ describe("Scene's other rows", () => {
     await microtasks(8);
     expect(pings()).toEqual(['open']);
     expect(row.querySelector('[data-tip="Working"]')).toBeTruthy();
-    expect(button(row, 'Open the stand-in plot')!.disabled).toBe(true);
+    expect(button(row, 'Open the stand-in plot')).toBeUndefined();
     release();
     await settle();
     expect(row.querySelector('[data-tip="Working"]')).toBeNull();
+    expect(button(row, 'Open the stand-in plot')).toBeTruthy();
     log.gate = undefined;
     on.eye.set(true);
     await click(button(row, 'Show or hide Stand-in row')!);
