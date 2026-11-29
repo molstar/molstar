@@ -396,11 +396,18 @@ describe("An other row's compact body", () => {
 
   it("a press on its control is the control's (nothing picked); a press on its text picks its row", async () => {
     await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
-    await click(act());
-    expect(placeRow('stand.row.other').getAttribute('aria-selected')).toBe('false');
-    act().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    await settle();
-    expect(pings()).toEqual([]);
+    // the control's edit waits 50 ms: on a clock of the test's, never one a slow settle outlasts
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      act().click();
+      flush();
+      expect(placeRow('stand.row.other').getAttribute('aria-selected')).toBe('false');
+      act().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      expect(pings()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
     await click(compact()!.querySelector<HTMLElement>('span > span')!);
     expect(placeRow('stand.row.other').getAttribute('aria-selected')).toBe('true');
     expect(inspector().querySelector('[data-struct-other-body="stand.row.other"] [data-stand]')).toBeTruthy();

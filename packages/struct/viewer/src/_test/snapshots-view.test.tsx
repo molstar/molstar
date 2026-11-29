@@ -55,7 +55,8 @@ async function openTab() {
   flush();
 }
 
-describe('the Snapshots tab (viewer › Snapshots)', () => {
+// each test builds on the rows the ones before it made: in file order whatever the shuffle
+describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
   it('empty: says how to add one, with Add; no playback chrome (EC-180)', async () => {
     await openTab();
     expect(panel().textContent).toContain('No snapshots. Add the current scene as one.');

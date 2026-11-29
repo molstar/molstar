@@ -473,6 +473,8 @@ describe('Scene', () => {
         for (const d of folds) d.click();
         flush();
       }
+      // quiet before the baseline: a render the folds started late is not the edit's
+      await settle();
       const fields = inspector().querySelectorAll('input, [role="combobox"], button').length;
       expect(fields).toBeGreaterThan(100);
       // an edit driven through the form: the field typed in, its command run, the node read back and loaded
