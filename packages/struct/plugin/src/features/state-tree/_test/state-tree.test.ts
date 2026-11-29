@@ -446,16 +446,17 @@ describe('state.* commands (F-TREE-1)', () => {
       expect(r).toMatchObject({ ok: false, code: 'invalid', field, detail: { code: 'struct.state.bad-params' } });
     };
     const flakyArgs = { parent: 'root', transformer: 'ms-plugin.struct-test-flaky' };
-    // before the lazy part loads the run refuses them itself (failed); once loaded, the check (invalid)
+    // before the lazy part loads the check waits for it: invalid as after the load
     const cold = stateCommands({
       engine: p.engine,
       models: p.models,
       config: { scene: { visibilityUndoable: true } },
     } as never).find((c) => c.id === 'state.apply')!;
-    expect(cold.check?.({ ...flakyArgs, params: { n: 'two' } }, {} as never)).toBeUndefined();
-    await expect(
-      cold.run({ ...flakyArgs, params: { n: 'two' } }, {} as never, new AbortController().signal, {}),
-    ).rejects.toMatchObject({ code: 'struct.state.bad-params' });
+    await expect(cold.check?.({ ...flakyArgs, params: { n: 'two' } }, {} as never)).resolves.toMatchObject({
+      field: 'params.n',
+      code: 'struct.state.bad-params',
+    });
+    expect(await cold.check?.({ ...flakyArgs, params: { n: 2 } }, {} as never)).toBeUndefined();
     await get(one.structure);
     await bad('state.apply', { ...flakyArgs, params: { n: 'two' } }, 'params.n');
     await bad('state.apply', { ...flakyArgs, params: { nope: 1 } }, 'params.nope');

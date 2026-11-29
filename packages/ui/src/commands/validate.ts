@@ -158,14 +158,21 @@ function isColor(v: unknown): boolean {
   return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 0xffffff;
 }
 
+/** A promise-like: a `check` answer that is read by awaiting it. */
+export function isThenable(v: unknown): v is PromiseLike<unknown> {
+  return typeof v === 'object' && v !== null && typeof (v as { then?: unknown }).then === 'function';
+}
+
 /**
  * A `when` or `check` answer as a refusal (commands §4.6): a string is its message; `{ message, code, data?, field? }` also
  * carries `detail` (and the `field`). `true`, `undefined` and an empty string are no refusal.
  */
 export function refusalOf(
-  answer: true | string | undefined | CommandRefusal,
+  answer: true | string | undefined | CommandRefusal | PromiseLike<string | undefined | CommandRefusal>,
 ): { message: string; field?: string; detail?: { code: string; data?: unknown } } | undefined {
   if (answer === true || !answer) return undefined;
+  // a `check` that awaits (a lazy part's definitions) is read by a host's run only, which awaits it
+  if (isThenable(answer)) return undefined;
   if (typeof answer === 'string') return { message: answer };
   const { message, code, data, field } = answer;
   return {

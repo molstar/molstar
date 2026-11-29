@@ -1999,7 +1999,8 @@ script only (`struct.data.origin-refused`, as `data.run-action`: an action reads
 `config.data`); for other origins `.applicable` lists no actions and `.read-params { action }` is refused.
 `state.apply`'s reads are judged by its run's origin (the engine's assets). **Params**: `.apply`'s and `.run-action`'s
 `params` are checked against the definition (`invalid`, `struct.state.bad-params`: an unknown key, a wrong type) and
-normalized over its defaults.
+normalized over its defaults. A `check` before the lazy part has loaded waits for it (its answer is a promise), so a bad
+param is `invalid` before as after the load; a failed load is the run's to say.
 
 ## Interaction
 

@@ -246,6 +246,31 @@ describe('run(id, args, options)', () => {
     expect(log()).toEqual([]);
   });
 
+  it('a check may answer later: a host run waits for it, the menu’s sync reading takes it as no refusal', async () => {
+    const { manager, log, write } = make([
+      {
+        id: 't.late',
+        title: 'Late',
+        category: 'T',
+        params: () => ({ n: PD.Numeric(1, {}, { min: 0, max: 9 }) }),
+        check: async (args) => (args.n === 3 ? { message: 'Not 3.', code: 'a.three', field: 'n' } : undefined),
+        run: () => write('ran') as never,
+      },
+      { id: 't.broken', title: 'Broken', category: 'T', check: () => Promise.reject(new Error('later')), run: () => ({}) },
+    ]);
+    expect(await manager.run('t.late', { n: 3 })).toEqual({
+      ok: false,
+      code: 'invalid',
+      message: 'Not 3.',
+      field: 'n',
+      detail: { code: 'a.three' },
+    });
+    expect(log()).toEqual([]);
+    expect((await manager.run('t.late', { n: 2 })).ok).toBe(true);
+    expect(log()).toEqual(['ran']);
+    expect(await manager.run('t.broken')).toMatchObject({ ok: false, code: 'invalid', message: 'later' });
+  });
+
   it("when and check may say why for a program: the outcome's detail, the menu's message", async () => {
     const needs = { message: 'Needs a canvas.', code: 'app.command.needs-missing', data: { needs: ['canvas'] } };
     const confirm = { message: 'Clearing loses 3 steps.', code: 'app.command.confirm-required' };
