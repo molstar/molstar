@@ -46,9 +46,19 @@ const AppEffect = createShaderBackgroundEffect([
 const Defaults = PD.getDefaultValues(
   (ShaderBackgroundEffect.param as PD.Mapped<any>).map('on').params as PD.Params,
 ) as ShaderBackgroundValues;
-const on = (p: Partial<ShaderBackgroundValues>): ShaderBackgroundProps => ({
+/** the value of the effect on: `preset` by its id, its params' values `presetParams` (their defaults where not given) */
+type OnValues = Omit<Partial<ShaderBackgroundValues>, 'preset'> & {
+  preset?: string;
+  presetParams?: Record<string, unknown>;
+};
+const on = ({ preset, presetParams, ...p }: OnValues): ShaderBackgroundProps => ({
   name: 'on',
-  params: { ...Defaults, animate: false, ...p },
+  params: {
+    ...Defaults,
+    animate: false,
+    ...p,
+    ...(preset === undefined ? {} : { preset: { name: preset, params: presetParams ?? {} } }),
+  },
 });
 
 describe('the shader background on WebGL', () => {

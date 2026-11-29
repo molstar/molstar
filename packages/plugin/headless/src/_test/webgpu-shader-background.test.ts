@@ -38,9 +38,18 @@ const Center = Size >> 1;
 const Defaults = PD.getDefaultValues(
   (ShaderBackgroundEffect.param as PD.Mapped<any>).map('on').params as PD.Params,
 ) as ShaderBackgroundValues;
-const on = (p: Partial<ShaderBackgroundValues>): ShaderBackgroundProps => ({
+/** the value of the effect on: `preset` by its id, its params' values `presetParams` (their defaults where not given) */
+type OnValues = Omit<Partial<ShaderBackgroundValues>, 'preset'> & {
+  preset?: string;
+  presetParams?: Record<string, unknown>;
+};
+const on = ({ preset, presetParams, ...p }: OnValues): ShaderBackgroundProps => ({
   name: 'on',
-  params: { ...Defaults, ...p },
+  params: {
+    ...Defaults,
+    ...p,
+    ...(preset === undefined ? {} : { preset: { name: preset, params: presetParams ?? {} } }),
+  },
 });
 /** An app's own effect, its list with a preset whose WGSL fails on its second line (its GLSL fine) */
 const Broken: ShaderBackgroundPreset = {
@@ -293,8 +302,9 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
           }
         }
         const measured = sum / n;
-        expect(measured < ThemeThreshold, `${preset.id}: ${measured.toFixed(3)} vs ${preset.luminance}`).toBe(
-          preset.luminance! < ThemeThreshold,
+        const hint = ShaderBackgroundEffect.luminance!(props)!;
+        expect(measured < ThemeThreshold, `${preset.id}: ${measured.toFixed(3)} vs ${hint}`).toBe(
+          hint < ThemeThreshold,
         );
         expect(Array.from(drawn.subarray(0, Size * 4)), preset.id).not.toEqual(Array.from(plain.subarray(0, Size * 4)));
       }
@@ -321,6 +331,32 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
       expect(corner[3]).toBe(255);
       // the block over it, as it was
       expect(pixel(sky, Center, Center)).toEqual(pixel(plain, Center, Center));
+      expect(graphics.takeErrors()).toEqual([]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("draws a preset's params: a colour changed, the same program, no compile", {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
+    const { graphics, image, dispose } = await setup();
+    try {
+      const sky = await image(on({ preset: 'sky' }));
+      const { pending } = graphics.resources;
+      const tracked = pending.trackedCount;
+      const red = 0xcc2222;
+      const props = on({ preset: 'sky', presetParams: { zenith: red, horizon: red, ground: red } });
+      const reddened = await image(props);
+      // uniforms of the program drawn: no pipeline or module compiled for the change
+      expect(pending.trackedCount).toBe(tracked);
+      expect(getShaderBackgroundState(graphics, props).state).toBe('ready');
+      const corner = pixel(reddened, 0, 0);
+      expect(corner).not.toEqual(pixel(sky, 0, 0));
+      expect(corner[0]).toBeGreaterThan(corner[2]);
+      // the block over it, as it was
+      expect(pixel(reddened, Center, Center)).toEqual(pixel(sky, Center, Center));
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       dispose();

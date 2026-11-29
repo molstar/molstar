@@ -4,11 +4,12 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-// Backgrounds drawn by a fragment shader of the user's, on the canvas's effect API: an underlay effect
-// (`ScreenEffect.underlay`) whose program is written at runtime (`@molstar/graphics/gl/runtime-program`)
+// Backgrounds drawn by a fragment shader, a choice of presets (an app adds its own), on the canvas's effect API: an
+// underlay effect (`ScreenEffect.underlay`) whose program is written at runtime (`@molstar/graphics/gl/runtime-program`)
 
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { ShaderBackgroundEffect } from './effect.js';
+import { DefaultShaderBackgroundPresets } from './presets.js';
+import { ShaderBackgroundPresets } from './registry.js';
 
 export {
   createShaderBackgroundEffect,
@@ -16,6 +17,7 @@ export {
   ShaderBackgroundEffect,
   ShaderBackgroundId,
   type ShaderBackgroundParams,
+  type ShaderBackgroundPresetValue,
   type ShaderBackgroundProps,
   type ShaderBackgroundState,
   type ShaderBackgroundValues,
@@ -31,6 +33,12 @@ export {
   WavesPreset,
 } from './presets.js';
 export {
+  type BackgroundParam,
+  type BackgroundParams,
+  checkBackgroundParams,
+} from './params.js';
+export { ShaderBackgroundPresetKind, ShaderBackgroundPresets } from './registry.js';
+export {
   type BackgroundLanguage,
   type BackgroundSources,
   getSourceReads,
@@ -38,5 +46,8 @@ export {
   wrapSource,
 } from './wrapper.js';
 
-/** The shader background listed by the plugin's canvas (`PluginContext.canvas3dEffects`), off until turned on */
-export const ShaderBackground: PluginRegistryEntry = { canvas3d: { effects: [ShaderBackgroundEffect] } };
+/**
+ * The shader background with the default presets, listed by the plugin's canvas (`PluginContext.canvas3dEffects`), off
+ * until turned on; an app adds its own presets with `ShaderBackgroundPresets`
+ */
+export const ShaderBackground: PluginRegistryEntry = ShaderBackgroundPresets(DefaultShaderBackgroundPresets);

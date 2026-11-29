@@ -2,8 +2,8 @@
 
 ## Status
 
-Steps 1–6 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its
-package; its settings in both viewers; presets). Goal: a background drawn by a fragment shader (procedural skies,
+Steps 1–7 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its
+package; its settings in both viewers; presets; params per preset and presets from registry entries). Goal: a background drawn by a fragment shader (procedural skies,
 noise, patterns), live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings,
 sessions and MVS. Presets only (decision 8): Mol\* is not a shader editor. Built as an extension
 (`extensions/shader-backgrounds`) on the screen-effect API, with a few generic additions to it in graphics. Decisions
@@ -74,8 +74,9 @@ it be an extension on what exists? And what does a live background cost a frame,
    `vec4 background(BackgroundInput i)` in GLSL, `fn background(i: BackgroundInput) -> vec4f` in WGSL, with
    `BackgroundInput` holding `uv` (0–1 in the view, bottom-left), `pixel` (device pixels), `resolution`, `ray` (the
    world direction through the pixel, a perspective copy for orthographic cameras, as the skybox), `time`, `delta`,
-   `frame`, `pointer` (uv) and `pointerDown`, and the camera (`position`, `direction`, `up`, `view`, `projection`,
-   `near`, `far`, `fov`). The wrapper declares the inputs from the schema, builds the struct, calls the function and
+   `frame`, `pointer` (uv) and `pointerDown`, the camera (`position`, `direction`, `up`, `view`, `projection`,
+   `near`, `far`, `fov`), and the preset's own params (`params`: a `BackgroundParams` struct generated per preset, left
+   out where it has none). The wrapper declares the inputs from the schema, builds the struct, calls the function and
    applies the post-steps (the composite of the scene); a line offset maps errors to the preset's lines. The colours
    returned are display values, decoded where the space is linear, unless set to linear output (`output: 'linear'`,
    light above 1 kept in the HDR chain).
@@ -98,15 +99,28 @@ it be an extension on what exists? And what does a live background cost a frame,
 7. **Errors are state.** The effect exposes the compile status of its preset (decision 2) for the settings, the errors
    in the preset's lines (for an app writing its own presets); a failing preset draws nothing (the background
    underneath shows) and never throws out of the draw.
-8. **Presets only.** The setting is a preset, by id (`preset`): the state stores the id, not the code, so a session
-   follows an improved preset; an unknown id (a preset of an app not here) draws nothing and the settings say which.
-   No code of the user's (typed in the settings or loaded from a file): Mol\* is not a shader editor, and with only
-   code that ships with Mol\* or the app there is nothing to guard (a hang, a context loss) in shared sessions. An app
-   adds its own presets in code (`createShaderBackgroundEffect(presets)`, the default `ShaderBackgroundEffect` of
-   `DefaultShaderBackgroundPresets`; its effect of the same id in place of the default). A `ShaderBackgroundPreset`:
-   `id`, `label`, its code per language, a luminance hint for themes. Open: params per preset (colours, scale:
-   uniforms the wrapper passes); a per-plugin registry filled by `PluginRegistryEntry`s (the effect's `param` is built
-   from the list, so it would be made again on a change).
+8. **Presets only.** The setting is a preset, by id, with the values of its params (`preset`, a mapped param:
+   `{ name, params }`): the state stores the id and the values, not the code, so a session follows an improved preset.
+   An unknown id set directly draws nothing and the settings say which; a session's is normalized to the first preset
+   (`PD.normalizeParam` maps a name not listed to the default, as for any mapped param), so a session of a preset not
+   registered loads with the default. No code of the user's (typed in the settings or loaded from a file): Mol\* is
+   not a shader editor, and with only code that ships with Mol\* or the app there is nothing to guard (a hang, a
+   context loss) in shared sessions. A `ShaderBackgroundPreset`: `id`, `label`, its code per language, its params,
+   a luminance hint for themes (a number, or a function of the params' values where its colours make its look).
+   - **Params** (`params.ts`): numbers, colours (display rgb 0–1, as a colour written in the code) and switches, each
+     a uniform (`uBgParam_<name>`, in the item's schema) the code reads as `i.params.<name>`; another kind or a name
+     not an identifier is refused (`checkBackgroundParams`). A change is a uniform's: the program is the code's, never
+     compiled again.
+   - **Presets from registry entries** (`registry.ts`): the presets are an extension kind
+     (`ShaderBackgroundPresetKind`, `definePluginExtensionKind`), `ShaderBackgroundPresets(presets)` an entry of them
+     (`PluginRegistryEntry.kinds`): plugin core counts them per plugin, a different preset of a listed id or one
+     of params a shader cannot read (`validate`) a conflict, in the plugin's one conflict error and undone with the
+     entry. The kind derives the effect of the plugin's presets (in the order registered, the first the default), an
+     entry core registers in the same transaction, in the last one's place. `ShaderBackground` is the default presets'
+     entry; the effect listed directly (`canvas3d.effects`) conflicts with the derived one.
+     A canvas outside a plugin lists `createShaderBackgroundEffect(presets)` (`ShaderBackgroundEffect`: the defaults').
+     A descriptor no list holds any more has its instances dropped (`EffectUnlisted`): one made again per
+     registration does not keep its programs.
 
 ## Steps
 
@@ -163,8 +177,7 @@ it be an extension on what exists? And what does a live background cost a frame,
    underlay's luminance (`CanvasState.underlayLuminance`, `CanvasBackgroundProps.underlayLuminance`). The classic
    Viewer shows the effect in its full settings with the other effects, without the status line. Changelog:
    `.v6/changelogs/shader-backgrounds.md`. Tests: Prism unit (the Background section's params, values and props; the
-   status line with an error's line; the theme), the extension's `statusOf` and luminance, both apps' registries. Left:
-   params per preset.
+   status line with an error's line; the theme), the extension's `statusOf` and luminance, both apps' registries.
 6. **Presets** (done). Six, written for Mol\*, each in GLSL and WGSL: `sky` (the default: still, turning with `ray`),
    `stars` (cells on the sphere of directions, twinkling: turns with the view), `clouds` (value noise in five octaves,
    drifting), `aurora` (bands waving), `spotlight` (follows the pointer, brighter while pressed: no time, so drawn on
@@ -172,7 +185,15 @@ it be an extension on what exists? And what does a live background cost a frame,
    default view). Tests: unit (both languages, unique ids, the same reads in both: still, live, pointer); Dawn (each
    compiles and draws around the block, on the side of the theme its hint is); medium (native GL,
    `webgl-shader-background.test.ts`): each preset's GLSL compiles, an app's preset's GLSL error in its line (not run
-   here: no native `gl`; its first run is CI's medium job). Not as the plan said: no params per preset (open), a
-   Dawn pixel check per preset in place of a visual case.
-7. **Later.** Params per preset; textures as inputs (images, the skybox cube); MVS support (a proposal for its spec:
+   here: no native `gl`; its first run is CI's medium job). Not as the plan said: a Dawn pixel check per preset in place
+   of a visual case.
+7. **Params per preset, presets from registry entries** (done, decision 8). The six presets' params at defaults of
+   today's looks (colours to 8 bits); `sky`, `clouds` and `waves` hint their luminance from their colours. Plugin core:
+   extension kinds (`PluginRegistryEntry.kinds`, `definePluginExtensionKind`: `validate`, `derive`). Graphics:
+   `EffectUnlisted`, the chain dropping the instance of a descriptor no list holds. Tests: unit (the wrapper's struct
+   and lines, the params' kinds and names, each preset's params read in both languages, luminance of colours; the
+   kind: order, counting, conflicts, undo, one rebuild per registration; plugin core's kinds: counting, conflicts,
+   derived entries swapped in one step, a clash or a throwing `derive` leaving the plugin as it was; the chain's drop);
+   Dawn: a colour param changing the sky with no compile.
+8. **Later.** Textures as inputs (images, the skybox cube); MVS support (a proposal for its spec:
    the preset by id).

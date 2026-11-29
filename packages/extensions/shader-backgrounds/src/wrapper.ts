@@ -6,9 +6,11 @@
 
 // The user's code wrapped into the fragment stage of a runtime program (`gl/runtime-program`): the inputs it reads
 // (`BackgroundInput`), the call of its `background` function, the colour decoded where the space is linear, the scene
-// composited over it (premultiplied). The user's code declares no uniforms; its errors are mapped to its own lines
+// composited over it (premultiplied). The user's code declares no uniforms (its params are `i.params`, generated per
+// preset: `params.ts`); its errors are mapped to its own lines
 
 import { countLineBreaks } from '@molstar/graphics/gl/runtime-program';
+import { type BackgroundParams, paramsFill, paramsStruct } from './params.js';
 
 /** A preset's code, per language: a `background` function of a `BackgroundInput` returning the colour (rgba) */
 export interface BackgroundSources {
@@ -41,10 +43,12 @@ export function getSourceReads(code: string): SourceReads {
   };
 }
 
-const GlslPrefix = `precision highp float;
+const GlslHeader = `precision highp float;
 precision highp int;
 
-struct BackgroundInput {
+`;
+
+const GlslInput = `struct BackgroundInput {
     vec2 uv;
     vec2 pixel;
     vec2 resolution;
@@ -106,6 +110,7 @@ void main() {
     i.far = uBgFar;
     i.fov = uBgFov;
     i.orthographic = uBgOrthographic;
+#params
     vec4 color = background(i);
     // into the chain's space: display values decoded where it is linear, light encoded where it is not
     if (uBgLinear && !uBgOutputLinear) color.rgb = bgSrgbToLinear(color.rgb);
@@ -116,7 +121,7 @@ void main() {
 }
 `;
 
-const WgslPrefix = `struct BackgroundInput {
+const WgslInput = `struct BackgroundInput {
     uv: vec2<f32>,
     pixel: vec2<f32>,
     resolution: vec2<f32>,
@@ -177,6 +182,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     i.far = uObject.uBgFar;
     i.fov = uObject.uBgFov;
     i.orthographic = uObject.uBgOrthographic != 0u;
+#params
     var color = background(i);
     // into the chain's space: display values decoded where it is linear, light encoded where it is not
     if (uObject.uBgLinear != 0u && uObject.uBgOutputLinear == 0u) {
@@ -190,11 +196,22 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 `;
 
-/** The line breaks before the user's code in the wrapped source of `language` */
-export const UserLineOffset: Readonly<Record<BackgroundLanguage, number>> = {
-  glsl: countLineBreaks(GlslPrefix),
-  wgsl: countLineBreaks(WgslPrefix),
-};
+/** What comes before the user's code in `language`: the header, the params' struct, the input with its `params` */
+function prefixOf(language: BackgroundLanguage, params: BackgroundParams | undefined) {
+  const struct = paramsStruct(language, params);
+  const input = language === 'glsl' ? GlslInput : WgslInput;
+  if (struct === '') return language === 'glsl' ? `${GlslHeader}${input}` : input;
+  const member = language === 'glsl' ? '    BackgroundParams params;' : '    params: BackgroundParams,';
+  // the member last in the input
+  const end = input.lastIndexOf('};');
+  const withParams = `${input.slice(0, end)}${member}\n${input.slice(end)}`;
+  return `${language === 'glsl' ? GlslHeader : ''}${struct}${withParams}`;
+}
+
+/** The line breaks before the user's code in the wrapped source of `language`, with `params` (the preset's) */
+export function userLineOffset(language: BackgroundLanguage, params?: BackgroundParams) {
+  return countLineBreaks(prefixOf(language, params));
+}
 
 const GlslComposite = `    vec4 scene = texture2D(tColor, gl_FragCoord.xy * uTexSizeInv);
     gl_FragColor = scene + color * (1.0 - scene.a);
@@ -206,23 +223,25 @@ const WgslComposite = `    let scene = textureLoad(tColor, vec2<i32>(in.position
 /**
  * The fragment stage of the runtime program for the user's `code` in `language`: the scene composited over the colour
  * (`composite`), or the colour alone, premultiplied (into a target of its own: `resolution` below 1, the scene
- * composited by `shader-background-composite`)
+ * composited by `shader-background-composite`); `params` the preset's (`i.params`, from their uniforms)
  */
-export function wrapSource(language: BackgroundLanguage, code: string, composite = true) {
+export function wrapSource(language: BackgroundLanguage, code: string, composite = true, params?: BackgroundParams) {
+  const fill = paramsFill(language, params);
   if (language === 'glsl') {
     const suffix = composite ? GlslSuffix : GlslSuffix.replace(GlslComposite, '    gl_FragColor = color;\n');
-    return `${GlslPrefix}${code}${suffix}`;
+    return `${prefixOf(language, params)}${code}${suffix.replace('#params\n', fill)}`;
   }
   const suffix = composite ? WgslSuffix : WgslSuffix.replace(WgslComposite, '    return premultiplied;\n');
-  return `${WgslPrefix}${code}${suffix}`;
+  return `${prefixOf(language, params)}${code}${suffix.replace('#params\n', fill)}`;
 }
 
 /**
- * A line of the wrapped source of `language` (`ProgramError.line`) in the user's code of `lineCount` lines; undefined
- * where it is in the wrapper (an error the user's code caused there, e.g. no `background` function)
+ * A line of the wrapped source (`ProgramError.line`) in the user's code of `lineCount` lines, after the wrapper's
+ * `offset` line breaks (`userLineOffset`); undefined where it is in the wrapper (an error the user's code caused there,
+ * e.g. no `background` function)
  */
-export function toUserLine(language: BackgroundLanguage, line: number | undefined, lineCount: number) {
+export function toUserLine(offset: number, line: number | undefined, lineCount: number) {
   if (line === undefined) return undefined;
-  const user = line - UserLineOffset[language];
+  const user = line - offset;
   return user >= 1 && user <= lineCount ? user : undefined;
 }

@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
@@ -49,9 +50,30 @@ describe('the shader background for the settings', () => {
     expect(ShaderBackgroundEffect.status!(graphics, off)).toBeUndefined();
   });
 
-  it("tells a preset's luminance, none for a preset not listed or while off", () => {
-    expect(ShaderBackgroundEffect.luminance!(on({}))).toBe(SkyPreset.luminance);
-    expect(ShaderBackgroundEffect.luminance!(on({ preset: 'gone' }))).toBeUndefined();
+  it("tells a preset's luminance, of its colours' values, none for a preset not listed or while off", () => {
+    // the measured one at the defaults
+    expect(ShaderBackgroundEffect.luminance!(on({}))).toBeCloseTo(0.35, 6);
+    const dark = Color.fromNormalizedRgb(0.05, 0.05, 0.08);
+    const darker = ShaderBackgroundEffect.luminance!(
+      on({ preset: { name: 'sky', params: { zenith: dark, horizon: dark, ground: dark } } }),
+    );
+    expect(darker).toBeLessThan(0.05);
+    // a colour not given: its default's
+    expect(ShaderBackgroundEffect.luminance!(on({ preset: { name: 'sky', params: {} } }))).toBeCloseTo(0.35, 6);
+    // a preset of a number: that number
+    expect(ShaderBackgroundEffect.luminance!(on({ preset: { name: 'stars', params: {} } }))).toBe(0.003);
+    expect(ShaderBackgroundEffect.luminance!(on({ preset: { name: 'gone', params: {} } }))).toBeUndefined();
     expect(ShaderBackgroundEffect.luminance!(off)).toBeUndefined();
+    expect(typeof SkyPreset.luminance).toBe('function');
+  });
+
+  it("defaults to the first preset with its params' defaults, each preset's params under its name", () => {
+    expect(Defaults.preset).toEqual({ name: 'sky', params: PD.getDefaultValues(SkyPreset.params!) });
+    const param = (ShaderBackgroundEffect.param as PD.Mapped<any>).map('on') as PD.Group<any>;
+    const preset = param.params.preset as PD.Mapped<any>;
+    const ids = preset.select.options.map((o: [string, string]) => o[0]);
+    expect(ids).toEqual(['sky', 'stars', 'clouds', 'aurora', 'spotlight', 'waves']);
+    const stars = Object.keys((preset.map('stars') as PD.Group<any>).params);
+    expect(stars).toEqual(['density', 'brightness', 'twinkle', 'color']);
   });
 });

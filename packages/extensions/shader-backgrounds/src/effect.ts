@@ -24,8 +24,16 @@ import { type ComputeRenderable, createComputeRenderable } from '@molstar/graphi
 import { TextureSpec, UniformSpec, type Values } from '@molstar/graphics/gl/renderable/schema';
 import { acquireRuntimeProgram, type RuntimeProgram } from '@molstar/graphics/gl/runtime-program';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
+import { checkBackgroundParams, createParamsValues, paramsSchema, updateParamsValues } from './params.js';
 import { DefaultShaderBackgroundPresets, type ShaderBackgroundPreset } from './presets.js';
-import { type BackgroundLanguage, getSourceReads, type SourceReads, toUserLine, wrapSource } from './wrapper.js';
+import {
+  type BackgroundLanguage,
+  getSourceReads,
+  type SourceReads,
+  toUserLine,
+  userLineOffset,
+  wrapSource,
+} from './wrapper.js';
 // the composite of a background drawn at a fraction of the view, per backend (a build of one backend stubs the other's)
 import './composite.glsl-programs.js';
 import './composite.wgsl-programs.js';
@@ -33,14 +41,20 @@ import './composite.wgsl-programs.js';
 /** The effect's key in the canvas props' `postprocessing` */
 export const ShaderBackgroundId = 'shaderBackground';
 
+/** A preset chosen, by its id, and the values of its params (`ShaderBackgroundPreset.params`) */
+export interface ShaderBackgroundPresetValue {
+  readonly name: string;
+  readonly params: Record<string, unknown>;
+}
+
 function getParams(presets: readonly ShaderBackgroundPreset[]) {
-  const first = presets[0];
+  const map: Record<string, PD.Group<any>> = {};
+  for (const p of presets) map[p.id] = PD.Group(p.params ?? {}, { isFlat: true });
   return {
-    preset: PD.Select(
-      first?.id ?? '',
-      presets.map((p) => [p.id, p.label] as [string, string]),
-      { description: 'The background: a session keeps its name, not its code' },
-    ),
+    preset: PD.MappedStatic(presets[0]?.id ?? '', map, {
+      options: presets.map((p) => [p.id, p.label] as [string, string]),
+      description: 'The background, and what it lets change: a session keeps its name and values, not its code',
+    }) as PD.Mapped<ShaderBackgroundPresetValue>,
     animate: PD.Boolean(true, { description: 'Runs with the time: off, it shows the time below' }),
     speed: PD.Numeric(1, { min: 0, max: 10, step: 0.05 }, { hideIf: (p) => !p.animate, immediateUpdate: true }),
     time: PD.Numeric(0, { min: 0, max: 1000, step: 0.1 }, { hideIf: (p) => p.animate, immediateUpdate: true }),
@@ -86,7 +100,7 @@ const States = new WeakMap<GraphicsContext, Map<string, ShaderBackgroundState>>(
 
 /** what a state is of: the preset, and whether drawn at a fraction of the view (another program) */
 function stateKey(props: ShaderBackgroundProps) {
-  return props.name === 'on' ? `${props.params.preset}|${props.params.resolution >= 1 ? 1 : 0}` : 'off';
+  return props.name === 'on' ? `${props.params.preset.name}|${props.params.resolution >= 1 ? 1 : 0}` : 'off';
 }
 
 const Languages: Readonly<Record<BackgroundLanguage, string>> = { glsl: 'GLSL', wgsl: 'WGSL' };
@@ -168,7 +182,7 @@ function getClockTime(graphics: GraphicsContext, viewTime: number | undefined, s
 /** The pointer of the last view frame per context (uv of its view, bottom-left), which an image pass draws with */
 const LastPointers = new WeakMap<GraphicsContext, Vec2>();
 
-const Schema = {
+const BaseSchema = {
   ...QuadSchema,
   tColor: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   uTexSizeInv: UniformSpec('v2'),
@@ -192,10 +206,17 @@ const Schema = {
   uBgLinear: UniformSpec('b'),
   uBgOutputLinear: UniformSpec('b'),
 };
-type SchemaValues = Values<typeof Schema>;
+/** the inputs' uniforms, and those of the preset's params (`uBgParam_<name>`, `paramsSchema`) */
+type SchemaValues = Values<typeof BaseSchema> & Record<string, ValueCell<any>>;
 
-function createValues(input: EffectIO['input'], width: number, height: number): SchemaValues {
+function createValues(
+  input: EffectIO['input'],
+  width: number,
+  height: number,
+  preset: ShaderBackgroundPreset,
+): SchemaValues {
   return {
+    ...createParamsValues(preset.params),
     ...QuadValues,
     tColor: ValueCell.create(input),
     uTexSizeInv: ValueCell.create(Vec2.create(1 / width, 1 / height)),
@@ -291,10 +312,13 @@ type CompositeValues = Values<typeof CompositeSchema>;
 /** the program and renderable of one code in one language */
 interface Drawn {
   readonly code: string;
+  readonly preset: ShaderBackgroundPreset;
   /** the scene composited by the program (`resolution` 1), else by `CompositeShaderCode` */
   readonly composite: boolean;
   readonly language: BackgroundLanguage;
   readonly lineCount: number;
+  /** the wrapper's line breaks before the code (`userLineOffset`: its params' struct among them) */
+  readonly lineOffset: number;
   readonly reads: SourceReads;
   readonly program: RuntimeProgram;
   readonly renderable: ComputeRenderable<SchemaValues>;
@@ -330,6 +354,10 @@ interface ViewFrames {
 export function createShaderBackgroundEffect(
   presets: readonly ShaderBackgroundPreset[] = DefaultShaderBackgroundPresets,
 ): ScreenEffect<ShaderBackgroundProps> {
+  for (const preset of presets) {
+    const invalid = checkBackgroundParams(preset.params);
+    if (invalid) throw new Error(`Shader background preset '${preset.id}': ${invalid}`);
+  }
   const params = getParams(presets);
   const param = PD.MappedStatic(
     'off',
@@ -347,7 +375,8 @@ export function createShaderBackgroundEffect(
   const readsOf = new Map(
     presets.map((p) => [p, { glsl: getSourceReads(p.glsl), wgsl: getSourceReads(p.wgsl) }] as const),
   );
-  const presetOf = (props: ShaderBackgroundProps) => (props.name === 'on' ? byId.get(props.params.preset) : undefined);
+  const presetOf = (props: ShaderBackgroundProps) =>
+    props.name === 'on' ? byId.get(props.params.preset.name) : undefined;
 
   return {
     id: ShaderBackgroundId,
@@ -369,8 +398,12 @@ export function createShaderBackgroundEffect(
     },
     status: (graphics, props) =>
       props.name === 'on' ? statusOf(getShaderBackgroundState(graphics, props)) : undefined,
-    // the preset's, where it tells it
-    luminance: (props) => presetOf(props)?.luminance,
+    // the preset's, where it tells it (of its params' values where it depends on them)
+    luminance: (props) => {
+      const luminance = presetOf(props)?.luminance;
+      if (typeof luminance !== 'function') return luminance;
+      return props.name === 'on' ? luminance(props.params.preset.params) : undefined;
+    },
     create(ctx) {
       const { graphics } = ctx;
       const language: BackgroundLanguage = graphics.capabilities.backend === 'webgpu' ? 'wgsl' : 'glsl';
@@ -391,7 +424,13 @@ export function createShaderBackgroundEffect(
       let width = ctx.width;
       let height = ctx.height;
 
-      const entryKey = (code: string, composite: boolean) => `${composite ? 1 : 0}|${code}`;
+      /** the code and its params' struct (two presets of one code may differ in their params) */
+      const paramsKey = (preset: ShaderBackgroundPreset) =>
+        Object.entries(preset.params ?? {})
+          .map(([name, p]) => `${name}:${p.type}`)
+          .join(',');
+      const entryKey = (preset: ShaderBackgroundPreset, code: string, composite: boolean) =>
+        `${composite ? 1 : 0}|${paramsKey(preset)}|${code}`;
 
       const dispose = (entry: Drawn | Failed) => {
         if ('failed' in entry) return;
@@ -411,17 +450,21 @@ export function createShaderBackgroundEffect(
         }
       };
 
-      const make = (code: string, reads: SourceReads, composite: boolean): Drawn | Failed => {
-        const source = wrapSource(language, code, composite);
+      const make = (preset: ShaderBackgroundPreset, reads: SourceReads, composite: boolean): Drawn | Failed => {
+        const code = preset[language];
+        const source = wrapSource(language, code, composite, preset.params);
         const program = acquireRuntimeProgram('shader-background', { [language]: source });
-        const values = createValues(ctx.input, width, height);
+        const values = createValues(ctx.input, width, height, preset);
+        const schema = { ...BaseSchema, ...paramsSchema(preset.params) };
         try {
-          const item = graphics.createComputeRenderItem('triangles', program.shaderCode, { ...Schema }, values);
+          const item = graphics.createComputeRenderItem('triangles', program.shaderCode, schema, values);
           return {
             code,
+            preset,
             composite,
             language,
             lineCount: code.split('\n').length,
+            lineOffset: userLineOffset(language, preset.params),
             reads,
             program,
             renderable: createComputeRenderable(item, values),
@@ -434,14 +477,14 @@ export function createShaderBackgroundEffect(
         }
       };
 
-      /** the entry of `code` and `composite`, made where there is none; now the most recently used */
-      const getEntry = (code: string, reads: SourceReads, composite: boolean) => {
-        const key = entryKey(code, composite);
+      /** the entry of `preset`'s code and `composite`, made where there is none; now the most recently used */
+      const getEntry = (preset: ShaderBackgroundPreset, reads: SourceReads, composite: boolean) => {
+        const key = entryKey(preset, preset[language], composite);
         let entry = entries.get(key);
         if (entry) {
           entries.delete(key);
         } else {
-          entry = make(code, reads, composite);
+          entry = make(preset, reads, composite);
         }
         entries.set(key, entry);
         trim();
@@ -452,16 +495,15 @@ export function createShaderBackgroundEffect(
       const prepare = (props: ShaderBackgroundProps): Drawn | undefined => {
         const setState = (state: ShaderBackgroundState) => setShaderBackgroundState(graphics, props, state);
         if (props.name !== 'on') return undefined;
-        const preset = byId.get(props.params.preset);
+        const preset = byId.get(props.params.preset.name);
         if (!preset) {
-          // a session's preset of an app or extension not here
-          setState({ state: 'error', errors: [{ message: `no preset '${props.params.preset}'` }] });
+          // a preset of an app or extension not here, set directly (a session's is normalized to the default)
+          setState({ state: 'error', errors: [{ message: `no preset '${props.params.preset.name}'` }] });
           return undefined;
         }
-        const code = preset[language];
         // at a fraction of the view where its composite is there (both backends have it): else at full size
         const composite = props.params.resolution >= 1 || !getCompositor();
-        const entry = getEntry(code, readsOf.get(preset)![language], composite);
+        const entry = getEntry(preset, readsOf.get(preset)![language], composite);
         if ('failed' in entry) {
           setState({ state: 'error', language, errors: entry.failed });
           return undefined;
@@ -485,9 +527,9 @@ export function createShaderBackgroundEffect(
             setState({ state: 'ready', language, reads: entry.reads });
             return entry;
           case 'error': {
-            const { lineCount } = entry;
+            const { lineCount, lineOffset } = entry;
             const errors = status.errors.map((e) => {
-              const line = toUserLine(language, e.line, lineCount);
+              const line = toUserLine(lineOffset, e.line, lineCount);
               return line === undefined ? { message: e.message } : { message: e.message, line, column: e.column };
             });
             setState({ state: 'error', language, errors });
@@ -584,7 +626,7 @@ export function createShaderBackgroundEffect(
           const rect = target ? scaled(lowViewport, viewport, p.resolution) : viewport;
           if (b.drawing) {
             const { view } = io;
-            drawnBy.set(view, entryKey(d.code, d.composite));
+            drawnBy.set(view, entryKey(d.preset, d.code, d.composite));
             const frames = framesOf(view);
             if (frames.code !== d.code) {
               frames.code = d.code;
@@ -605,6 +647,8 @@ export function createShaderBackgroundEffect(
             updateCamera(values, io.camera, viewport.width / Math.max(1, viewport.height));
             ValueCell.updateIfChanged(values.uBgLinear, !!io.linear);
             ValueCell.updateIfChanged(values.uBgOutputLinear, p.output === 'linear');
+            // the preset's params: uniforms of the same program, never compiled again for a change
+            updateParamsValues(values, d.preset.params, p.preset.params);
             if (p.animate && d.reads.time && view) scheduleFrame(view, frames, p.frameRate);
           }
           if (!target) {

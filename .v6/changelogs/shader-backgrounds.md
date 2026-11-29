@@ -7,6 +7,15 @@
   a fraction of the view for costly shaders. An app adds presets of its own (`createShaderBackgroundEffect`): a
   `background` function of a `BackgroundInput` (the position in the view, the ray through the pixel, the time, the
   pointer, the camera) in GLSL for WebGL and WGSL for WebGPU, its compile errors shown in its lines.
+- Each preset has params of its own in the settings (the sky's colours, the stars' density and twinkle, the clouds'
+  scale and coverage, ...): uniforms of the same program, changed without a compile; a session keeps the preset's id
+  and its values. An app's preset declares its params (numbers, colours, switches) and reads them as `i.params.<name>`.
+- Presets from registry entries: `ShaderBackgroundPresets(presets)` adds an app's presets to the default ones (or
+  others' entries), counted and undone with the entry, a different preset of a listed id a conflict.
+- Extension kinds (`definePluginExtensionKind`, `@molstar/plugin/extension-kinds`): an extension's own kind of
+  provider in registry entries (`PluginRegistryEntry.kinds`), counted per plugin (`PluginContext.extensionProviders`),
+  checked for conflicts with the rest of a registration and undone with it; a kind may derive an entry of its
+  providers (e.g. an effect of presets), registered in the same transaction.
 - A live background no longer draws the scene again: once multi-sampling or illumination converged, its frames draw
   the output effects alone over the kept image (4V6X ball-and-stick, 1280×800: 1.99 → 0.31 ms a frame), and the
   accumulation goes on instead of restarting.
