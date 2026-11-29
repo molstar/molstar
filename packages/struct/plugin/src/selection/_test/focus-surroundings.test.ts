@@ -54,6 +54,9 @@ const focusCells = () => {
   return out;
 };
 const tags = () => focusCells().map((c) => c.tag);
+/** The drawing's engine behaviors (its own refs). */
+const drawn = (q: SceneTestPlugin) =>
+  ['struct-focus-interactions', 'struct-focus-surroundings'].filter((r) => q.engine.state.behaviors.cells.has(r));
 const behaviorInfo = async () =>
   (await p.run<readonly BehaviorInfo[]>('behavior.list')).data!.find((b) => b.id === Id)!;
 const sceneIds = () => {
@@ -109,6 +112,27 @@ describe('the focus surroundings', () => {
     expect(surr.params.label).toContain('7 Å');
     expect(sceneIds()).toEqual(before);
     expect(p.plugin.issues.value.filter((i) => i.code === 'struct.command.effect')).toEqual([]);
+  });
+
+  it('nothing registered before a focus asks: no engine behavior, no label provider on the hover path', async () => {
+    // a fresh plugin: the shared one has focused before
+    const q = await sessionTestPlugin({
+      features: sessionFeatures(DefaultStructPluginSpec().features as StructFeature[]),
+    });
+    try {
+      await load1cbs(q.engine);
+      await q.settle();
+      expect((await q.run<readonly BehaviorInfo[]>('behavior.list')).data!.find((b) => b.id === Id)!.state).toBe('on');
+      expect(drawn(q)).toEqual([]);
+      // the engine labels every highlight once it has a provider (plugin › Performance)
+      expect(q.engine.managers.lociLabels.providers).toEqual([]);
+      await q.run('focus.set', { target: 'ligand' });
+      await q.settle();
+      expect(drawn(q)).toEqual(['struct-focus-interactions', 'struct-focus-surroundings']);
+      expect(q.engine.managers.lociLabels.providers.length).toBe(1);
+    } finally {
+      await q.dispose();
+    }
   });
 
   it('showInteractions draws the interactions (the engine’s Interactions part, pulled in)', async () => {
