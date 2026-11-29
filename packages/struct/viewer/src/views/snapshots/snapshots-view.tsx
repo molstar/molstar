@@ -154,7 +154,7 @@ function List(props: { model: SnapshotsPanelModel }) {
   );
 }
 
-const includeParams = {
+export const includeParams = {
   include: PD.MultiSelect<SessionLevel>(
     ['data', 'scene', 'camera'],
     IncludeLevels.map(([l, n]) => [l, n]),

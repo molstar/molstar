@@ -855,18 +855,19 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     color the person sets in the picker, one line of nine at a docked panel's width); an amount (0–1) or a material
     (metalness, roughness, bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
     `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations":
-    every registered type, read once from a representation's form by `scene.read-node`; none: All); Reset (v5's Reset
-    color, Reset material) the kind's `clear`. An Apply shows at once: the status line says what was colored ("Colored 8
-    residues") with Undo, and the selection's mark turns to an outline (plugin › Selection › Marks) so the color reads
-    while the selection stays. Below, the layers of the selection's structures (every current one with nothing selected)
-    as `@molstar/ui`'s layer list (`layer-row` spec; `SelectionPanelModel.layerList`): each row's value is its picture
-    or control and edits in place: a pick in the swatch's picker or a change of an amount runs
-    `representation.update-layer { ref, value }` (a drag one gesture, one step: `viewer.run`'s `gesture`, a text unique
-    to the press that ends when another command runs, no `endGesture`; the command coalesces), the grip's drag or arrows
-    `representation.move-layer { ref, to }` (the place among the structure's layers), Remove always shown
-    (`representation.remove-layer`), Clear all (`representation.clear-layers` per structure, one group: one step). A
-    layer keeps each structure's own part of the selection and says where it is (plugin › Themes › Layers). The wiggle
-    layer (v5's) is the looks lane's.
+    every registered type by its name, read once from a representation's form by `scene.read-node`; the representations
+    field, ui's params §3, its `everyChosen` "All representations": none or every one is that and sends none, so a type
+    registered later is on too); Reset (v5's Reset color, Reset material) the kind's `clear`. An Apply shows at once:
+    the status line says what was colored ("Colored 8 residues") with Undo, and the selection's mark turns to an outline
+    (plugin › Selection › Marks) so the color reads while the selection stays. Below, the layers of the selection's
+    structures (every current one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec;
+    `SelectionPanelModel.layerList`): each row's value is its picture or control and edits in place: a pick in the
+    swatch's picker or a change of an amount runs `representation.update-layer { ref, value }` (a drag one gesture, one
+    step: `viewer.run`'s `gesture`, a text unique to the press that ends when another command runs, no `endGesture`; the
+    command coalesces), the grip's drag or arrows `representation.move-layer { ref, to }` (the place among the
+    structure's layers), Remove always shown (`representation.remove-layer`), Clear all (`representation.clear-layers`
+    per structure, one group: one step). A layer keeps each structure's own part of the selection and says where it is
+    (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
   - **Show as**: Type (a select of the common types) and Replace (a switch, `showOptions`: on, `replace: true`, the
     others go; off, beside them); `representation.set { target: 'selection', type }`.
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
@@ -901,28 +902,35 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     adds it; greyed with why): Front away (a plane through the selection's center facing the viewer, or through the
     middle with nothing selected: `clipping.add`), Slab (`place: 'slab'`: a box keeping a slice, 12 Å deep through the
     middle or holding a small selection), Around it (`place: 'around'`: a sphere keeping what is within 6 Å of the
-    selection; needs a selection). **New cuts** (a fold while something is selected; its meta what differs): Through
-    (the types the selection is drawn as, each in or out; none in: "needs a type to cut") and Keep whole (a switch on
-    the section's value column; on by default only for a small selection, up to `config.clipping.keepWholeMaxAtoms`
-    (300: a ligand, a few residues), off for a larger one (a chain kept whole leaves the cut nothing to cut, and costs a
-    loci pass); set again when the selection changes, the switch overriding it until then; never sent for Around it,
-    which keeps its inside already; the kinds' hints say ", the selection kept whole" while on). Why kinds, not + Add
-    then edit: each core task was four to six presses (add, shape, flip, sizes); now one. One active cut: the clip
-    tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its editor open; a kind and Scene's
-    Clip this… (a plane through what the row draws) and Slab through this… (`place: 'slab'`) make theirs active, a row's
-    name toggles it. **The handles live with the section**: the clip tool is on only while the section is shown (its
-    body's activity: open, its panel showing, its tab on; `ClippingSectionModel.setShown`). Folded, another section
-    opened, another tab, the panel closed or Expand: the tool ends (`tool.clear`), the cut stays; shown again, the cut
-    active before gets its handles back unless another tool is on or the cut is gone (the cuts read again first: one
-    removed or undone while hidden never comes back). The calls run one at a time, each to the latest shown state (a
-    show arriving during a hide's clear is not lost). Esc, Done or another tool while shown is the person's end: nothing
-    comes back. The clip tool turned on while the section is hidden (a command) opens it (`view.show-section`). Why:
-    handles left over a canvas whose editor is closed claim its clicks with nothing saying why. **Cuts**: a row each,
-    the shape's icon and name ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`),
-    remove (the active one's tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the
-    other side (or the outside), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion;
-    a box's depth; a cone's half-angle; a plane none: a slider, one step a drag), then folds closed at first: Cuts
-    through (`x/N`, the representations it is on first, each `clipping.apply`), Kept whole (keep the selection, cut them
+    selection; needs a selection). **New cuts** (a fold while something is selected; its meta what differs):
+    Representations, what they go through (the types the selection is drawn as, by the registry's names,
+    `clipping.representations`' `typeLabel`; the representations field, ui's params §3; every one at first; none: "needs
+    a type to cut"; shown past one type; its form made again only when the types change, so an open checklist stays
+    open) and Keep whole (a switch on the section's value column; on by default only for a small selection, up to
+    `config.clipping.keepWholeMaxAtoms` (300: a ligand, a few residues), off for a larger one (a chain kept whole leaves
+    the cut nothing to cut, and costs a loci pass); set again when the selection changes, the switch overriding it until
+    then; never sent for Around it, which keeps its inside already; the kinds' hints say ", the selection kept whole"
+    while on). Why kinds, not + Add then edit: each core task was four to six presses (add, shape, flip, sizes); now
+    one. One active cut: the clip tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its
+    editor open; a kind and Scene's Clip this… (a plane through what the row draws) and Slab through this…
+    (`place: 'slab'`) make theirs active, a row's name toggles it. **The handles live with the section**: the clip tool
+    is on only while the section is shown (its body's activity: open, its panel showing, its tab on;
+    `ClippingSectionModel.setShown`). Folded, another section opened, another tab, the panel closed or Expand: the tool
+    ends (`tool.clear`), the cut stays; shown again, the cut active before gets its handles back unless another tool is
+    on or the cut is gone (the cuts read again first: one removed or undone while hidden never comes back). The calls
+    run one at a time, each to the latest shown state (a show arriving during a hide's clear is not lost). Esc, Done or
+    another tool while shown is the person's end: nothing comes back. The clip tool turned on while the section is
+    hidden (a command) opens it (`view.show-section`). Why: handles left over a canvas whose editor is closed claim its
+    clicks with nothing saying why. **Cuts**: a row each, the shape's icon and name ("Plane 1"), what it cuts (a count
+    past three), drawn in the scene (`clipping.show-cut`), remove (the active one's tool ends first). The editor: the
+    shape strip (`clipping.update { shape }`), cut away the other side (or the outside), its one size unfolded (a
+    sphere's and a cylinder's diameter, the others in proportion; a box's depth; a cone's half-angle; a plane none: a
+    slider, one step a drag), its Representations on the same label column (what it cuts through: every representation
+    by its name, the representations field; a change applies what was added and what was left out, `clipping.apply` on
+    then off; the picks applied one at a time, each against what the one before applied, the latest winning, so a quick
+    double toggle ends as picked, a step each; None refused, a cut keeps one, EC-97, and the field puts back what it
+    cuts by itself; it follows the cut after an undo, never while picks are being applied; the row is not made again for
+    it, so the checklist stays open while picked), then folds closed at first: Kept whole (keep the selection, cut them
     again), Position and size (a box's and an ellipsoid's up, twist and three sizes, a cylinder's axis, twist, two
     diameters and height, a cone's axis and half-angle; only the fields changed sent, one update in flight, the form
     following the cut after), In the scene (while drawn: the drawing's options). A Settings fold under the cuts: Cut by

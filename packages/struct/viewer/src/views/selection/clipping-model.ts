@@ -7,9 +7,9 @@
 // The Selection panel's Clipping section, headless (viewer › Selection › Clipping): the core tasks as kinds (Front away,
 // Slab, Around it: each a press), what new cuts go through, one active cut (its editor open, its handles shown while the
 // section is: the clip tool on it), each row's shape, what it cuts, drawn in the scene and remove; the editor (the shape,
-// the flip, its one size, Cuts through, Kept whole, Position and size, In the scene) and the Settings. Every action is a
-// `clipping.*` command; the cuts, settings and representations are read from the plugin after each step (their `list`,
-// `settings` and `representations` reads).
+// the flip, its one size, its Representations, Kept whole, Position and size, In the scene) and the Settings. Every
+// action is a `clipping.*` command; the cuts, settings and representations are read from the plugin after each step
+// (their `list`, `settings` and `representations` reads).
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
@@ -280,6 +280,21 @@ export const DrawingFormParams = {
   ),
 };
 
+/**
+ * A list of representations picked (params §3's checklist: All, None, a search, the summary), by their names: New
+ * cuts' types by the registry's names, a cut's representations by theirs (viewer › Selection › Clipping).
+ */
+export const representationsParams = (options: readonly (readonly [string, string])[]) => ({
+  representations: PD.MultiSelect<string>([], options),
+});
+export type RepresentationsParams = ReturnType<typeof representationsParams>;
+/** The representations field's words: every one chosen is "All representations" (params §3: a host says what). */
+export const RepresentationsWords = { everyChosen: 'All representations' };
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The same set of refs, in any order. */
+const sameSet = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
+
 export const NewCutsParams = {
   keepWhole: PD.Boolean(true, {
     label: 'Keep whole',
@@ -327,10 +342,10 @@ export class ClippingSectionModel {
   readonly #host: ClippingHost;
   readonly cuts = new State<readonly CutInfo[]>([]);
   readonly settings = new State<ClipSettings | undefined>(undefined);
-  /** Every representation a cut can be on (the editor's Cuts through), and those the selection is drawn as. */
+  /** Every representation a cut can be on (the editor's Representations), and those the selection is drawn as. */
   readonly representations = new State<readonly ClippableInfo[]>([]);
   readonly selectedRepresentations = new State<readonly ClippableInfo[]>([]);
-  /** Add's Through: the types new cuts leave out (a type drawn later comes in). */
+  /** New cuts' Representations: the types new cuts leave out (a type drawn later comes in). */
   readonly excluded = new State<readonly string[]>([]);
   /**
    * Keep the selection whole for new cuts: on by default for a small selection (a ligand, a few residues: up to
@@ -349,6 +364,10 @@ export class ClippingSectionModel {
   /** The types the selection is drawn as, and those Add cuts. */
   readonly types: ReadonlyState<readonly string[]>;
   readonly chosen: ReadonlyState<readonly string[]>;
+  /** New cuts' Representations (Through): the types the selection is drawn as, by their names; none past one type. */
+  readonly through: ReadonlyState<ParamsFormModel<RepresentationsParams> | undefined>;
+  /** The active cut's Representations (Cuts through): every one a cut can be on, by its name; a change is applied. */
+  readonly cutsThrough: ReadonlyState<ParamsFormModel<RepresentationsParams> | undefined>;
   readonly names: ReadonlyState<ReadonlyMap<Ref, string>>;
   readonly settingsForm: ParamsFormModel<typeof SettingsFormParams>;
   /** The active cut's Position and size and In the scene forms (made again for another cut or shape). */
@@ -389,8 +408,34 @@ export class ClippingSectionModel {
     this.#host = host;
     const tool = host.plugin.models.tool;
     this.active = derive(tool, (t) => (t?.id === 'clip' ? (t.args.ref as Ref | undefined) : undefined));
-    this.types = derive(this.selectedRepresentations, (rs) => [...new Set(rs.map((r) => r.type))]);
+    // the types by the registry's names, made again only when they change (an open checklist stays open)
+    const typeOptions = derive(
+      this.selectedRepresentations,
+      (rs) => [...new Map(rs.map((r) => [r.type, r.typeLabel]))],
+      sameJson,
+    );
+    this.types = derive(typeOptions, (o) => o.map(([t]) => t));
     this.chosen = derive([this.types, this.excluded], (ts, ex) => ts.filter((t) => !ex.includes(t)));
+    // only New cuts' checklist sets `excluded`: the form never needs to follow it
+    this.through = derive(typeOptions, (o) =>
+      o.length > 1
+        ? new ParamsFormModel(
+            representationsParams(o),
+            { representations: [...this.chosen.value] },
+            { onChange: (v) => this.excluded.set(this.types.value.filter((t) => !v.representations.includes(t))) },
+          )
+        : undefined,
+    );
+    const options = derive(this.representations, (rs) => rs.map((r) => [r.ref, r.label] as const), sameJson);
+    this.cutsThrough = derive([this.active, options], (ref, o) =>
+      ref === undefined
+        ? undefined
+        : new ParamsFormModel(
+            representationsParams(o),
+            { representations: [...(this.cuts.value.find((c) => c.ref === ref)?.representations ?? [])] },
+            { onChange: (v) => this.#cutThrough(ref, v.representations) },
+          ),
+    );
     this.names = derive(this.representations, (rs) => new Map(rs.map((r) => [r.ref, r.label])));
     const selection = host.plugin.models.selection.summary;
     const canAdd = host.plugin.commands.get('clipping.add') !== undefined;
@@ -428,11 +473,14 @@ export class ClippingSectionModel {
     const keep = this.keepNew.subscribe((k) => {
       if (this.newCutsForm.values.value.keepWhole !== k) this.newCutsForm.load({ keepWhole: k });
     });
+    // the cut's checklist follows what it cuts (an undo, a refused None)
+    const cuts = this.cuts.subscribe(() => this.#reloadThrough());
     const follow = this.active.subscribe(() => this.#follow());
     const track = this.active.subscribe((ref) => this.#track(ref));
     this.#off = () => {
       small.unsubscribe();
       keep.unsubscribe();
+      cuts.unsubscribe();
       follow.unsubscribe();
       track.unsubscribe();
     };
@@ -653,10 +701,53 @@ export class ClippingSectionModel {
     return r;
   }
 
-  /** Through: a type in or out of what new cuts cut. */
-  toggleType(type: string) {
-    const ex = this.excluded.value;
-    this.excluded.set(ex.includes(type) ? ex.filter((t) => t !== type) : [...ex, type]);
+  /** Cuts through picked: the representations added put on, those left out off (never the last: refused, EC-97). */
+  /** The last pick of a cut's Representations, and what the changes so far applied (none between sequences). */
+  #want: { readonly ref: Ref; readonly picked: readonly Ref[] } | undefined;
+  #applied: { readonly ref: Ref; readonly reps: readonly Ref[] } | undefined;
+  /** Picks being applied: the field is not reloaded from a read meanwhile (it holds what is being picked). */
+  #picking = 0;
+  /**
+   * The picks applied one at a time, each against what the one before applied (never a read that may be stale), the
+   * latest pick winning: a quick double toggle ends as picked, each change its own step.
+   */
+  readonly #through = latestWins(async () => {
+    const want = this.#want;
+    if (!want) return;
+    const { ref, picked } = want;
+    let reps =
+      this.#applied?.ref === ref
+        ? this.#applied.reps
+        : (this.cuts.value.find((c) => c.ref === ref)?.representations ?? []);
+    const on = picked.filter((r) => !reps.includes(r));
+    const off = reps.filter((r) => !picked.includes(r));
+    if (on.length && (await this.#run('clipping.apply', { ref, representations: on, on: true })).ok)
+      reps = [...reps, ...on];
+    if (off.length && (await this.#run('clipping.apply', { ref, representations: off, on: false })).ok)
+      reps = reps.filter((r) => !off.includes(r));
+    this.#applied = { ref, reps };
+  });
+
+  /** Cuts through picked: the representations added put on, those left out off (never the last: refused, EC-97). */
+  #cutThrough(ref: Ref, picked: readonly Ref[]) {
+    this.#want = { ref, picked };
+    this.#picking++;
+    void this.#through
+      .run()
+      .then(() => this.refresh())
+      .finally(() => {
+        if (--this.#picking) return;
+        this.#applied = undefined;
+        this.#reloadThrough();
+      });
+  }
+
+  /** The cut's field follows what it cuts (an undo, a refused None), unless picks are being applied. */
+  #reloadThrough() {
+    const form = this.cutsThrough.value;
+    const now = this.cuts.value.find((c) => c.ref === this.active.value)?.representations;
+    if (this.#picking || !form || !now || sameSet(form.values.value.representations, now)) return;
+    form.load({ representations: [...now] });
   }
 
   /** A cut's editor opened (it becomes the active cut: the clip tool on it, its handles shown) or closed. */
@@ -682,11 +773,6 @@ export class ClippingSectionModel {
   };
   flip = async (cut: CutInfo) => {
     await this.#run('clipping.update', { ref: cut.ref, params: { invert: !cut.invert } });
-    await this.refresh();
-  };
-  /** Cuts through: a representation on or off (one step; never the last off). */
-  apply = async (ref: Ref, representations: readonly Ref[], on: boolean) => {
-    await this.#run('clipping.apply', { ref, representations, on });
     await this.refresh();
   };
   /** Kept whole: the selection kept whole against the cut, or every atom it keeps cut again. */

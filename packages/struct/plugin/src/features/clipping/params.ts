@@ -49,11 +49,15 @@ export interface CutParams {
   representations?: readonly Ref[];
 }
 
-/** A representation a cut can be on: its ref, its type, its name ("Cartoon of Polymer"). */
+/**
+ * A representation a cut can be on: its ref, its type, its name ("Cartoon of Polymer"), and its type's name as the
+ * registry gives it ("Cartoon"; a view lists types by it, never by the id).
+ */
 export interface ClippableInfo {
   ref: Ref;
   type: string;
   label: string;
+  typeLabel: string;
 }
 
 /** How a cut is drawn (the engine's clip volumes shape's options, its tags the cut's). */
