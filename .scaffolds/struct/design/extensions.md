@@ -382,7 +382,7 @@ Status is the features list's; ids cite it. Each mock is `Struct*/Extensions/<Na
   `url` and `file` origins, EC-344).
 - **Mock**: `Struct*/Extensions/SB NCBR/Mock`.
 
-#### Video export — planned, F-EXT-VIDEO-1 (with F-EXPORT-10, F-ANIM-3, EC-309)
+#### Video export — built, F-EXT-VIDEO-1 (with F-EXPORT-10, F-ANIM-3, EC-309)
 
 - **Adds** (plugin part, `@molstar/video-export-extension/struct-plugin`, lazy):
   - `video.export { animation, params?, length?, fps, format, quality, encoding?, name?, frame?, dryRun? }`: renders the

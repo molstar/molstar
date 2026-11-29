@@ -2328,7 +2328,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 ### Animation
 
 Not built yet (TODO): animations as providers stepped by the clock port, with the engine's clock for its loop and
-Canvas3D.
+Canvas3D. Until then a run that renders an animation (video export) plays the engine's animations through its engine
+hook on the held clock (Ports): `engine/animations.ts` lists the exportable ones no feature registers (Unwind assembly,
+Spin structure, Animate time) for that hook to register; it is a module of its own, in no bundle but its importer's
+chunk.
 
 ## Loading
 

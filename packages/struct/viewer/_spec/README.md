@@ -1153,20 +1153,26 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 ## Export
 
 `views/export/`: the Export tab (`core.tab.export`, the rail's Export after Snapshots, the panels' width), opened by
-`view.export { section? }` (mod+E; the toolbar's export button, the canvas menu's Screenshot, `export.image`'s place in
-the menu). Why a tab, not a card of its own width: one place for every export (Prism's Export tab), and a crop at the
-panel's width is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`), tested in
-Node.
+`view.export { section?, output? }` (mod+E; the toolbar's export button, the canvas menu's Screenshot, `export.image`'s
+place in the menu). Why a tab, not a card of its own width: one place for every export (Prism's Export tab), and a crop
+at the panel's width is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`export-model.ts`),
+tested in Node.
 
 - **Sections** (expandable wells, open as the person left them this session): Image (open first), Camera, Session &
   state, Upload to the state server, Geometry, Models; extensions' `export-section` parts after.
 - **Outputs** (`export-output` parts, an extension's animation): with none the section is Image, its body the image's;
   with one or more it is "Image & animation" (`outputsTitle`: the parts' labels after Image) with an Image | … switch
   over the body (a strip while the names fit, else an Output select: ui's styles §5, `segmentedFits`)
-  (`ExportImageModel.mode`: `image` or the part's id), the picked part's view in place of the image's; a picked part
-  that goes takes the switch back to the image (`offerOutputs`), and the plugin's request follows the switch (`output`).
-  Why a slot, not a command check: the output brings its own options and footer (Prism's Image & animation); the image's
-  preview stops while another output is shown.
+  (`ExportImageModel.mode`: `image` or the part's id); a picked part that goes takes the switch back to the image
+  (`offerOutputs`), and the plugin's request follows the switch (`output`). `view.export { output }` opens the tab with
+  that output picked (its subject; the command menu's "Export a video…"). Why a slot, not a command check: the output
+  brings its own options and footer (Prism's Image & animation).
+- **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Axes, Scale and Legend
+  are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`); below them the image's own rows
+  (Format and its quality, Transparent, Name, the path tracer's: `imageForm`) and its footer, or the picked part's view.
+  Both forms are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
+  (`models.export.request`: size, crop, overlays). Why: an animation is framed as the image is; flipping the switch
+  never loses the framing.
 - **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
   `edit` on each change, with the whole request: `edit` merges, so what the view leaves out is cleared; its `plan`
   re-resolved with the look and the view's size, its `preview`); the preview (the same `export.image` path run quiet: no
