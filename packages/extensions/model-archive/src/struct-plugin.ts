@@ -13,12 +13,15 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { LazyStructExtension } from '@molstar/struct-plugin';
 import { autoPreset, CommonPresetParams } from '@molstar/struct-plugin/features/look/presets';
 import { hasConfidenceScore } from '@molstar/struct-plugin/models/look-facts';
+import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { Expression } from '@molstar/query-language/language/expression';
+import type { TargetKeyword } from '@molstar/struct-plugin/selection/types';
 import {
   ConfidenceTrackId,
-  ConfidentPlddt,
   ModelArchiveId,
   PaeCommandIds as Ids,
   QualityLabelId,
+  QualitySymbols,
 } from './struct/types.js';
 
 export {
@@ -37,6 +40,17 @@ export {
   type SetStripsArgs,
   type ShowArgs,
 } from './struct/types.js';
+
+/** v5's selection query "Confident pLDDT (> 70)": whole residues above 70 (the loaded part's symbol). */
+const ConfidentPlddt: TargetKeyword = {
+  name: 'confident-plddt',
+  description: 'Residues with a pLDDT above 70 (confident)',
+  expression: MS.struct.modifier.wholeResidues([
+    MS.struct.generator.atomGroups({
+      'residue-test': MS.core.rel.gr([Expression.Apply(Expression.Symbol(QualitySymbols.plddt)), 70]),
+    }),
+  ]) as unknown as TargetKeyword['expression'],
+};
 
 const category = 'Model quality';
 const quality = 'Validation';

@@ -25,8 +25,7 @@ import type { StructViewContext } from '@molstar/struct-viewer';
 import { type PaeMatrix, paePairTarget, paeRangeTarget } from '../pae/data.js';
 import { type PaeBox, type PaeCell, PaePlot } from './plot.js';
 import { ModelArchiveId, PaeCommandIds as Ids, type PaeModel, type PaeRow, PaePlaceIds, paeModelOf } from './types.js';
-import { openLabel, whereFrom } from './viewer.js';
-import { serviceName } from './types.js';
+import { openLabel, serviceName, whereFrom } from './viewer.js';
 
 /** What the pane's gestures run: the viewer's `run`, as the person's. */
 type Run = (id: string, args?: object) => void;

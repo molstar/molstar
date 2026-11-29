@@ -11,86 +11,65 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import type { LazyStructViewerExtension, SceneOtherRowOn, StructViewer } from '@molstar/struct-viewer';
+import type { LazyStructViewerExtension, StructViewer } from '@molstar/struct-viewer';
 import { chunkView } from '@molstar/struct-viewer/places';
 import { ModelArchiveId, PaeCommandIds, PaePlaceIds } from './struct/types.js';
 
 export { PaePlaceIds };
-
-/** An AlphaFold DB id (`AF-P69905-F1`). */
-const AfdbId = /AF-[A-Z0-9]+(?:-\d+)?-F\d+/i;
-
-type Frame = { readonly header?: string; readonly categories?: Readonly<Record<string, unknown>> };
-type PlainModel = {
-  readonly entryId?: string;
-  readonly label?: string;
-  readonly sourceData?: { readonly data?: { readonly frame?: Frame } };
-};
 
 /**
  * Whether a structure may have a PAE, coarse (no extension code): an AlphaFold DB id in its entry id, label or file
  * header, or a ModelCIF listing a pairwise metric or associated files. The loaded part's `applies` is exact.
  */
 export function mayHavePae(plugin: StructPlugin, structure: string): boolean {
-  const s = plugin.models.scene.structureData(structure) as { readonly model?: PlainModel } | undefined;
-  const m = s?.model;
-  if (!m) return false;
-  const frame = m.sourceData?.data?.frame;
-  if ([m.entryId, m.label, frame?.header].some((t) => !!t && AfdbId.test(t))) return true;
-  const c = frame?.categories;
-  return !!c && ('ma_qa_metric_local_pairwise' in c || 'ma_entry_associated_files' in c);
+  const m = plugin.models.scene.structureData(structure)?.model as
+    | { entryId: string; label: string; sourceData: { data?: { frame?: { header?: string; categories?: object } } } }
+    | undefined;
+  const f = m?.sourceData.data?.frame;
+  return (
+    !!m &&
+    (/AF-[A-Z0-9-]+-F\d/i.test(`${m.entryId} ${m.label} ${f?.header}`) ||
+      /ma_qa_metric_local_pairwise|ma_entry_associated_files/.test(Object.keys(f?.categories ?? {}).join()))
+  );
 }
 
-const Coarse = new WeakMap<object, Map<string, ReadonlyState<boolean>>>();
-
-/** The stub row's `when`: one state a plugin and structure, asked again as its node changes (a load, a replace). */
-export function coarseWhen(on: SceneOtherRowOn): ReadonlyState<boolean> {
-  let byRef = Coarse.get(on.plugin);
-  if (!byRef) Coarse.set(on.plugin, (byRef = new Map()));
-  let s = byRef.get(on.structure);
-  if (!s)
-    byRef.set(
-      on.structure,
-      (s = derive(on.plugin.models.scene.node(on.structure), () => mayHavePae(on.plugin, on.structure))),
-    );
-  return s;
-}
-
-const Any = new WeakMap<object, ReadonlyState<boolean>>();
-
-/** Some structure in the scene may have a PAE: the pane is available and its toolbar button shown (before a fetch). */
-export function anyPae(plugin: StructPlugin): ReadonlyState<boolean> {
-  let s = Any.get(plugin);
-  if (!s)
-    Any.set(
-      plugin,
-      (s = derive(plugin.models.scene.roots, (roots) =>
-        roots.some((n) => n.kind === 'structure' && mayHavePae(plugin, n.id)),
-      )),
-    );
-  return s;
-}
-
-const Pressed = new WeakMap<object, ReadonlyState<boolean>>();
-const pressed = (viewer: StructViewer) => {
-  let s = Pressed.get(viewer);
-  if (!s) Pressed.set(viewer, (s = derive(viewer.panes, (l) => l.includes(PaePlaceIds.pane))));
+/** One state a key and plugin (or viewer): a view asking again follows the same state. */
+const Kept = new WeakMap<object, Map<string, ReadonlyState<boolean>>>();
+const kept = (o: object, key: string, make: () => ReadonlyState<boolean>) => {
+  let m = Kept.get(o);
+  if (!m) Kept.set(o, (m = new Map()));
+  let s = m.get(key);
+  if (!s) m.set(key, (s = make()));
   return s;
 };
 
+/** Some structure in the scene may have a PAE: the pane is available, its toolbar button shown (before a fetch). */
+export const anyPae = (p: StructPlugin) =>
+  kept(p, '', () => derive(p.models.scene.roots, (r) => r.some((n) => n.kind === 'structure' && mayHavePae(p, n.id))));
+const pressed = (v: StructViewer) => kept(v, '', () => derive(v.panes, (l) => l.includes(PaePlaceIds.pane)));
 const label = 'Predicted aligned error';
+const icon = 'layout-grid';
 
 /** Model Archive's viewer part, lazy: compose it in the viewer spec's `extensions` (its plugin part is `ModelArchive`). */
 export const ModelArchiveViews: LazyStructViewerExtension = {
   id: ModelArchiveId,
   stub: {
     places: [
-      { place: 'scene-other-row', id: PaePlaceIds.row, label: 'PAE', icon: 'layout-grid', when: coarseWhen },
+      {
+        place: 'scene-other-row',
+        id: PaePlaceIds.row,
+        label: 'PAE',
+        icon,
+        when: (on) =>
+          kept(on.plugin, on.structure, () =>
+            derive(on.plugin.models.scene.node(on.structure), () => mayHavePae(on.plugin, on.structure)),
+          ),
+      },
       {
         place: 'stage-pane',
         id: PaePlaceIds.pane,
         label,
-        icon: 'layout-grid',
+        icon,
         when: (v) => anyPae(v.plugin),
         view: chunkView(() => import('./struct/pane.js').then((m) => m.PaePaneView), 'The PAE plot'),
       },
@@ -99,9 +78,9 @@ export const ModelArchiveViews: LazyStructViewerExtension = {
         id: PaePlaceIds.toolbar,
         label,
         icon: 'panel-right',
-        group: 'model-archive',
+        group: ModelArchiveId,
         command: PaeCommandIds.show,
-        // the button opens the pane, pressed while it is open, and closes it
+        // opens the pane, pressed while it is open, and closes it
         run: (v) =>
           void (pressed(v).value ? v.run('view.close', { pane: PaePlaceIds.pane }) : v.run(PaeCommandIds.show)),
         pressed,
@@ -111,15 +90,14 @@ export const ModelArchiveViews: LazyStructViewerExtension = {
         place: 'atom-menu',
         id: PaePlaceIds.atomMenu,
         label: 'Show in PAE',
-        icon: 'layout-grid',
+        icon,
         command: PaeCommandIds.show,
-        args: (on) => (on.target !== undefined ? { target: on.target } : {}),
-        when: (on) => {
-          const p = on.plugin;
-          const s = typeof on.target === 'object' ? on.target.structures : undefined;
-          if (!p) return false;
-          return Array.isArray(s) ? s.some((r) => mayHavePae(p, r)) : anyPae(p).value;
-        },
+        args: (on) => ({ target: on.target }),
+        when: ({ plugin: p, target: t }) =>
+          !!p &&
+          (typeof t === 'object' && Array.isArray(t.structures)
+            ? t.structures.some((r) => mayHavePae(p, r))
+            : anyPae(p).value),
       },
     ],
   },

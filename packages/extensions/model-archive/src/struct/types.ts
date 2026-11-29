@@ -10,9 +10,6 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Ref, TargetInput } from '@molstar/struct-plugin';
-import type { TargetKeyword } from '@molstar/struct-plugin/selection/types';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import { Expression } from '@molstar/query-language/language/expression';
 import type { PaeMatrix } from '../pae/data.js';
 
 export type { PaeMatrix, PaeResidue } from '../pae/data.js';
@@ -39,17 +36,6 @@ export const QualityLabelId = 'model-archive.quality';
 
 /** The query symbols the loaded part registers (the residue's pLDDT, its QMEAN), by id. */
 export const QualitySymbols = { plddt: 'model-archive.plddt', qmean: 'model-archive.qmean' } as const;
-
-/** v5's selection query "Confident pLDDT (> 70)": whole residues above 70 (the loaded part's symbol). */
-export const ConfidentPlddt: TargetKeyword = {
-  name: 'confident-plddt',
-  description: 'Residues with a pLDDT above 70 (confident)',
-  expression: MS.struct.modifier.wholeResidues([
-    MS.struct.generator.atomGroups({
-      'residue-test': MS.core.rel.gr([Expression.Apply(Expression.Symbol(QualitySymbols.plddt)), 70]),
-    }),
-  ]) as unknown as TargetKeyword['expression'],
-};
 
 /** The confidence track of the sequence band (plugin › Sequence › Tracks). */
 export const ConfidenceTrackId = 'model-archive.confidence';
@@ -134,19 +120,4 @@ export interface PaeModel {
 /** The model of a plugin whose Model Archive part is loaded; undefined before. */
 export function paeModelOf(models: { readonly ext: Readonly<Record<string, object>> }): PaeModel | undefined {
   return (models.ext[ModelArchiveId] as { pae?: PaeModel } | undefined)?.pae;
-}
-
-/** The service as a person reads it: an associated file's names its host (its address is the file's). */
-export const serviceName = (r: PaeRow) =>
-  r.service === 'Model Archive' && r.host ? `Model Archive (${r.host})` : (r.service ?? 'the service');
-
-/** The row's line: "149 residues · 2 chains", "Fetching from AlphaFold DB…", "Not loaded · AlphaFold DB". */
-export function rowLine(r: PaeRow): string {
-  if (r.fetching) return `Fetching from ${serviceName(r)}…`;
-  if (r.has && r.size) {
-    const { residues, chains } = r.size;
-    return `${residues} residue${residues === 1 ? '' : 's'} · ${chains} chain${chains === 1 ? '' : 's'}`;
-  }
-  if (r.error) return `${r.service ?? 'The service'} failed`;
-  return r.service ? `Not loaded · ${serviceName(r)}` : 'Not loaded';
 }

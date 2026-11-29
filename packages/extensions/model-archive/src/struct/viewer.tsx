@@ -16,22 +16,28 @@ import { domView, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
-import {
-  ModelArchiveId,
-  PaeCommandIds as Ids,
-  type PaeModel,
-  type PaeRow,
-  PaePlaceIds,
-  paeModelOf,
-  rowLine,
-  serviceName,
-} from './types.js';
+import { ModelArchiveId, PaeCommandIds as Ids, type PaeModel, type PaeRow, PaePlaceIds, paeModelOf } from './types.js';
 
 /** The plugin part's model (the viewer part loads after it). */
 export function modelOf(plugin: StructPlugin): PaeModel {
   const m = paeModelOf(plugin.models);
   if (!m) throw new Error('Model Archive is not loaded');
   return m;
+}
+
+/** The service as a person reads it: an associated file's names its host (its address is the file's). */
+export const serviceName = (r: PaeRow) =>
+  r.service === 'Model Archive' && r.host ? `Model Archive (${r.host})` : (r.service ?? 'the service');
+
+/** The row's line: "149 residues · 2 chains", "Fetching from AlphaFold DB…", "Not loaded · AlphaFold DB". */
+export function rowLine(r: PaeRow): string {
+  if (r.fetching) return `Fetching from ${serviceName(r)}…`;
+  if (r.has && r.size) {
+    const { residues, chains } = r.size;
+    return `${residues} residue${residues === 1 ? '' : 's'} · ${chains} chain${chains === 1 ? '' : 's'}`;
+  }
+  if (r.error) return `${r.service ?? 'The service'} failed`;
+  return r.service ? `Not loaded · ${serviceName(r)}` : 'Not loaded';
 }
 
 /** The primary action's label: a fetch first, then the plot. */
