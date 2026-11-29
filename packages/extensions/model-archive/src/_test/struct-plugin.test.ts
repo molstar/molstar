@@ -216,11 +216,11 @@ describe('model archive (Struct* plugin part)', () => {
     expect((await run(p, 'sequence.add-track', { structure, track: ConfidenceTrackId })).ok).toBe(true);
     expect(state(p)).toBe('loaded');
     const provider = (await import('../struct/plugin.js')).ModelArchiveLoaded.sequenceTracks![0];
-    const layer = provider.layer({ structure, data: p.models.scene.structureData(structure) }) as {
-      annotation: { value: { index: number[]; value: number[] } };
-    };
-    expect(layer.annotation.value.index).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(layer.annotation.value.value).toEqual([0, 1, 2, 3, 4, 5].map(plddtAt));
+    const layer = provider.layer({ structure, data: p.models.scene.structureData(structure) });
+    // a Seq* values layer (the band describes its values node on the entity's sequence), a value a position
+    expect(layer.type).toBe('values');
+    expect([...layer.values!.keys()]).toEqual([0]);
+    expect(layer.values!.get(0)).toEqual([0, 1, 2, 3, 4, 5].map(plddtAt));
   });
 
   it('the quality themes, the property and the automatic preset: registered with the engine hook, gone on disposal', async () => {

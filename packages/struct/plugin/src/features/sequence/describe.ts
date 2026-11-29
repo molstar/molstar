@@ -22,6 +22,7 @@ import type { ResidueIndex } from '@molstar/model/model/structure/model/indexing
 import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seqx-viewer/headless';
+import type { SequenceTrackLayer } from '../../spec.js';
 import { type BandTrack, BandTracks, BuiltInTrackLabels, DefaultBand, type SequenceBand } from './band.js';
 
 type SpecBuilder = ReturnType<typeof createSeqSpec>;
@@ -128,10 +129,24 @@ export function describeStructure(
   // the tracks in the band's order, each named as the band's track list names it; the letters colored by the band's
   // scheme (its alphabet's default without one); an extension's track: its layer asked once a description, one that
   // throws left out (EC-123)
-  const layers = new Map<string, object | undefined>();
+  const layers = new Map<string, SequenceTrackLayer | undefined>();
   const layerOf = (t: string) => {
     if (!layers.has(t)) layers.set(t, extra.layer(t));
     return layers.get(t);
+  };
+  // a track's values nodes, made once a description (both styles' sections name them): an entity the band shows each
+  const valueNodes = new Map<string, [number, ReturnType<typeof b.data.values>][]>();
+  const valuesOf = (t: string, values: NonNullable<SequenceTrackLayer['values']>) => {
+    let nodes = valueNodes.get(t);
+    if (!nodes) {
+      nodes = [];
+      for (const [e, list] of values) {
+        const target = entities.get(e);
+        if (target) nodes.push([e, b.data.values(`${t}-e${e}`, { target, values: Float32Array.from(list) })]);
+      }
+      valueNodes.set(t, nodes);
+    }
+    return nodes;
   };
   const tracks = (s: SectionBuilder) => {
     for (const t of band.tracks) {
@@ -145,7 +160,17 @@ export function describeStructure(
         continue;
       }
       const layer = layerOf(t);
-      if (layer) s.track(t).layer(t, layer as never);
+      if (!layer) continue;
+      const { values, ...params } = layer;
+      if (!values) {
+        s.track(t).layer(t, params as never);
+        continue;
+      }
+      // its values: a layer a polymer entity shown, over the entity's values node (plugin › Sequence › Tracks)
+      const track = s.track(t);
+      valuesOf(t, values).forEach(([e, data], i) =>
+        track.layer(i ? `${t}-e${e}` : t, { ...params, type: 'values', data } as never),
+      );
     }
   };
   const sections = (v: ViewBuilder) => {
@@ -224,7 +249,7 @@ function secondaryRows(structure: Structure, u: Unit.Atomic): SecondaryRows | un
 
 /** The extensions' tracks' layers by id (plugin › Sequence › Tracks): none for one unknown or failed. */
 export interface TrackLayers {
-  layer(track: string): object | undefined;
+  layer(track: string): SequenceTrackLayer | undefined;
 }
 
 const NoTracks: TrackLayers = { layer: () => undefined };

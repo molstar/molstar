@@ -258,6 +258,17 @@ export interface StructFeature {
 }
 
 /**
+ * A track's Seq* layer (plugin › Sequence › Tracks): its params; with `values`, the data it reads, a list a polymer
+ * entity (by the model's entity index; a value a sequence position, `label_seq_id - 1`, NaN missing), each described as
+ * a Seq* `values` node on the entity's sequence and the layer drawn over it. Why: a layer names its data by address,
+ * and only the band's description holds the sequences' addresses.
+ */
+export interface SequenceTrackLayer {
+  readonly [param: string]: unknown;
+  readonly values?: ReadonlyMap<number, ArrayLike<number>>;
+}
+
+/**
  * A track of the sequence band (plugin › Sequence › Tracks): its id (`sequence.add-track`'s name), its label, and the
  * Seq* layer it draws for a structure (`{ type: 'ruler' }`, a theme's layer). One that throws is left out with a
  * warning, the band kept (EC-123).
@@ -266,7 +277,7 @@ export interface SequenceTrackProvider {
   readonly id: string;
   readonly label: string;
   /** The structure's ref and its data (none while it is not loaded). */
-  layer(ctx: { readonly structure: Ref; readonly data?: Structure }): Readonly<Record<string, unknown>>;
+  layer(ctx: { readonly structure: Ref; readonly data?: Structure }): SequenceTrackLayer;
   /** A lazy extension's track (declared by its stub): the extension, loaded before a band command shows the track. */
   readonly owner?: string;
   /** A lazy extension's track: whether its part is in (the plugin's; none for an eager part's). */

@@ -2580,15 +2580,18 @@ and SeqViewSpec loading work with no UI (a host, a test).
   the band can show the built-ins (`ruler`, `letters`, `secondary`), then each composed part's tracks in the composed
   order (`plugin.models.sequence.tracks`: id and label; `sequence.add-track` and `set-tracks` accept them). A track's id
   is a Seq\* id (`<owner>_<name>` or `<owner>.<name>`: letters, digits, `_`, `.`, `+`, `-`); its `layer({ structure })`
-  is the Seq\* layer it draws, asked once a description (`data`: the structure's, none while it is not loaded). A lazy
-  extension's tracks are its stub's (`stub.sequenceTracks`: id and label), listed from creation; `sequence.add-track`
-  and `set-tracks` naming one load the part first (a failed load fails the command, the band unchanged), and its layer
-  is the loaded part's. A provider's `auto(data)` adds its track to a structure's band while none is set (the confidence
-  track for a model with a confidence score). A lazy part's track a band draws before the part is in (a default track, a
-  session's band) loads the part, then the band is described again: not a failure; a failure is said again after a track
-  drew. Why: a band shows a track without the extension in the start bundle. One that throws, or a track in a band no
-  part provides (a session from another composition), is left out and said once a track (`struct.sequence.track-failed`,
-  a warning; EC-123); the band and its other tracks are kept.
+  is the Seq\* layer it draws, asked once a description (`data`: the structure's, none while it is not loaded); with
+  `values` (a list a polymer entity, a value a sequence position) the band describes a Seq\* `values` node on each
+  entity's sequence and draws the layer over it. Why: a layer names its data by address, and only the band's description
+  holds the sequences' addresses (a layer of a type Seq\* has not draws nothing, silently). A lazy extension's tracks
+  are its stub's (`stub.sequenceTracks`: id and label), listed from creation; `sequence.add-track` and `set-tracks`
+  naming one load the part first (a failed load fails the command, the band unchanged), and its layer is the loaded
+  part's. A provider's `auto(data)` adds its track to a structure's band while none is set (the confidence track for a
+  model with a confidence score). A lazy part's track a band draws before the part is in (a default track, a session's
+  band) loads the part, then the band is described again: not a failure; a failure is said again after a track drew.
+  Why: a band shows a track without the extension in the start bundle. One that throws, or a track in a band no part
+  provides (a session from another composition), is left out and said once a track (`struct.sequence.track-failed`, a
+  warning; EC-123); the band and its other tracks are kept.
 - **Not built**: track order and visibility apart from removal, ensembles (`config.sequence.ensemble`),
   `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
   the description, the `sequences` session level's save and open (the `sequence-bands` level is saved and opened, with
