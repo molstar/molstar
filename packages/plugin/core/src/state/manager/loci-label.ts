@@ -10,6 +10,7 @@ import { Loci } from '@molstar/model/model/loci';
 import { Representation } from '@molstar/graphics/repr/representation';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { arrayRemoveAtInPlace } from '@molstar/core/util/array';
+import { config } from 'rxjs';
 
 // any represents React element. For compatibility to including the type
 export type LociLabel = string | any;
@@ -22,9 +23,17 @@ export type LociLabelProvider = {
 
 /**
  * The labels of the current highlights, from the registered providers, sent on `behaviors.labels.highlight`. Made only
- * for a consumer: each highlight while the event has an observer (the classic UI's label), else when its value's
- * `labels` is read. Why: a plugin that reads the providers itself (Struct*'s hover lines) would otherwise pay every
+ * for a consumer. Why: a plugin that reads the providers itself (Struct*'s hover lines) would otherwise pay every
  * provider's label on every hover move (the Interactions part's, about 4 kB a move).
+ *
+ * - While the event has an observer (the classic UI's label), as before: each highlight (not a `noRender` one) is
+ *   labelled then and sent as a fresh `{ labels }` object.
+ * - While it has none, its value is one reused object, sent once (code polling its identity sees no change): its
+ *   `labels` (a non-enumerable getter, so `JSON.stringify`, `structuredClone` and a console run no provider) are those
+ *   of the current highlights, `noRender` marks included, made at the first read after a change with the providers'
+ *   state at that read. A provider reading them while labelling gets the previous labels; a provider's throw is
+ *   reported as an unhandled error is in rxjs (`config.onUnhandledError`, else thrown in a timeout), as the throw from
+ *   a highlight was, and the read gets the previous labels.
  */
 export class LociLabelManager {
   providers: LociLabelProvider[] = [];
@@ -116,8 +125,23 @@ export class LociLabelManager {
   private readonly unobserved: { readonly labels: ReadonlyArray<LociLabel> } = Object.defineProperty(
     {} as { readonly labels: ReadonlyArray<LociLabel> },
     'labels',
-    { get: () => this.getLabels(), enumerable: true },
+    { get: () => this.readLabels(), enumerable: false },
   );
+
+  /** Labelling now: a read from inside a provider gets the previous labels. */
+  private labelling = false;
+
+  /** The unobserved value's labels (class doc): never recursive, never throwing into the reader. */
+  private readLabels(): ReadonlyArray<LociLabel> {
+    try {
+      return this.getLabels();
+    } catch (e) {
+      // the previous labels kept (`getLabels` swaps them in at its end); the next change labels again
+      this.isDirty = false;
+      reportUnhandled(e);
+      return this.labels;
+    }
+  }
 
   /**
    * Sends the labels of the current highlights: made now for an observer (the classic UI's label, as before), else
@@ -131,31 +155,43 @@ export class LociLabelManager {
   }
 
   private getLabels() {
-    if (this.isDirty) {
-      this.groupedLabels.clear();
-      this.labels.length = 0;
-      for (const provider of this.providers) {
-        for (const loci of this.locis) {
-          if (Loci.isEmpty(loci.loci)) continue;
-          const label = provider.label(loci.loci, loci.repr);
-          if (label) {
-            const hash = provider.group ? provider.group(label) : label.toString();
-            const group = this.groupedLabels.get(hash);
-            if (group) group.push(label);
-            else this.groupedLabels.set(hash, [label]);
-          }
-        }
+    // a provider reading the labels while they are made (either path) gets the previous ones
+    if (this.isDirty && !this.labelling) {
+      this.labelling = true;
+      try {
+        this.label();
+      } finally {
+        this.labelling = false;
       }
-      this.labels.length = 0;
-      this.groupedLabels.forEach((group, hash) => {
-        const count = group.length;
-        const entry = count > 1 && group[0] !== group[1] ? hash : group[0];
-
-        this.labels.push(count === 1 ? entry : `${entry} <small>|| \u00D7 ${count}</small>`);
-      });
-      this.isDirty = false;
     }
     return this.labels;
+  }
+
+  /** The current highlights labelled (the class doc: grouped, a count when repeated), swapped in when done. */
+  private label() {
+    this.groupedLabels.clear();
+    // a new array, swapped in when done: a read while labelling (or after a throw) gets the previous labels
+    const labels: LociLabel[] = [];
+    for (const provider of this.providers) {
+      for (const loci of this.locis) {
+        if (Loci.isEmpty(loci.loci)) continue;
+        const label = provider.label(loci.loci, loci.repr);
+        if (label) {
+          const hash = provider.group ? provider.group(label) : label.toString();
+          const group = this.groupedLabels.get(hash);
+          if (group) group.push(label);
+          else this.groupedLabels.set(hash, [label]);
+        }
+      }
+    }
+    this.groupedLabels.forEach((group, hash) => {
+      const count = group.length;
+      const entry = count > 1 && group[0] !== group[1] ? hash : group[0];
+
+      labels.push(count === 1 ? entry : `${entry} <small>|| \u00D7 ${count}</small>`);
+    });
+    this.labels = labels;
+    this.isDirty = false;
   }
 
   constructor(public ctx: PluginContext) {
@@ -166,4 +202,12 @@ export class LociLabelManager {
       if (!noRender) this.showLabels();
     });
   }
+}
+
+/** As rxjs reports an error thrown in a subscriber (where a highlight's labelling threw before): asynchronously. */
+function reportUnhandled(e: unknown) {
+  setTimeout(() => {
+    if (config.onUnhandledError) config.onUnhandledError(e);
+    else throw e;
+  });
 }

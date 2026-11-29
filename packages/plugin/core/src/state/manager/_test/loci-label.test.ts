@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, config } from 'rxjs';
 import type { PluginContext } from '@molstar/plugin/context';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { DataLoci } from '@molstar/model/model/loci';
@@ -169,6 +169,92 @@ describe('LociLabelManager', () => {
       sub.unsubscribe();
       mark(2);
       expect(calls()).toBe(3);
+    });
+
+    it('observed, then unsubscribed: a later highlight is in the value’s labels when read', () => {
+      const highlight = new BehaviorSubject<{ labels: ReadonlyArray<string> }>({ labels: [] });
+      let mark: ((loci: unknown, action: number, noRender?: boolean) => void) | undefined;
+      const plugin = {
+        behaviors: { labels: { highlight } },
+        managers: { interactivity: { lociHighlights: { addProvider: (fn: typeof mark) => (mark = fn) } } },
+      } as unknown as PluginContext;
+      const manager = new LociLabelManager(plugin);
+      manager.addProvider({ label: (l) => `#${(l as unknown as { elements: number[] }).elements[0]}` });
+      const at = (i: number) => ({ loci: DataLoci('t', {}, [i], undefined, () => '') });
+      const sub = highlight.subscribe(() => {});
+      mark!(at(1), MarkerAction.Highlight);
+      expect(highlight.value.labels).toEqual(['#1']);
+      sub.unsubscribe();
+      mark!(at(1), MarkerAction.RemoveHighlight, true);
+      mark!(at(2), MarkerAction.Highlight);
+      expect(highlight.value.labels).toEqual(['#2']);
+      // a noRender mark is in it too
+      mark!(at(3), MarkerAction.Highlight, true);
+      expect(highlight.value.labels).toEqual(['#2', '#3']);
+    });
+
+    it('the unobserved value’s labels are not enumerable: serializing it runs no provider', () => {
+      const { highlight, mark, calls } = withSubject();
+      mark(0);
+      expect(Object.keys(highlight.value)).toEqual([]);
+      expect(JSON.stringify(highlight.value)).toBe('{}');
+      expect(structuredClone(highlight.value)).toEqual({});
+      expect(calls()).toBe(0);
+      expect(highlight.value.labels).toEqual(['a']);
+    });
+
+    it('a provider reading the labels while labelling gets the previous ones, no recursion', () => {
+      const highlight = new BehaviorSubject<{ labels: ReadonlyArray<string> }>({ labels: [] });
+      let mark: ((loci: unknown, action: number, noRender?: boolean) => void) | undefined;
+      const plugin = {
+        behaviors: { labels: { highlight } },
+        managers: { interactivity: { lociHighlights: { addProvider: (fn: typeof mark) => (mark = fn) } } },
+      } as unknown as PluginContext;
+      const manager = new LociLabelManager(plugin);
+      const seen: (readonly string[])[] = [];
+      manager.addProvider({
+        label: (l) => {
+          seen.push([...highlight.value.labels]);
+          return `#${(l as unknown as { elements: number[] }).elements[0]}`;
+        },
+      });
+      const at = (i: number) => ({ loci: DataLoci('t', {}, [i], undefined, () => '') });
+      mark!(at(1), MarkerAction.Highlight);
+      expect(highlight.value.labels).toEqual(['#1']);
+      mark!(at(1), MarkerAction.RemoveHighlight, true);
+      mark!(at(2), MarkerAction.Highlight);
+      expect(highlight.value.labels).toEqual(['#2']);
+      expect(seen).toEqual([[], ['#1']]);
+    });
+
+    it('a provider’s throw at a read is reported as rxjs reports one, the read gets the previous labels', async () => {
+      vi.useFakeTimers();
+      const reported: unknown[] = [];
+      const before = config.onUnhandledError;
+      config.onUnhandledError = (e) => reported.push(e);
+      try {
+        const { highlight, manager, mark } = withSubject();
+        mark(0);
+        expect(highlight.value.labels).toEqual(['a']);
+        const error = new Error('provider');
+        manager.addProvider({
+          label: () => {
+            throw error;
+          },
+        });
+        mark(1);
+        expect(highlight.value.labels).toEqual(['a']);
+        expect(reported).toEqual([]);
+        vi.runAllTimers();
+        expect(reported).toEqual([error]);
+        // reported once: the next read keeps the previous labels without labelling again
+        expect(highlight.value.labels).toEqual(['a']);
+        vi.runAllTimers();
+        expect(reported).toEqual([error]);
+      } finally {
+        config.onUnhandledError = before;
+        vi.useRealTimers();
+      }
     });
   });
 });
