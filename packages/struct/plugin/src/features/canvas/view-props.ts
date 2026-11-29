@@ -90,7 +90,7 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
     out.illumination = { ...pick(illumination.params ?? {}, IlluminationLook), enabled };
   }
   if (marking) {
-    for (const k of ['highlightColor', 'selectColor'] as const)
+    for (const k of ['highlightColor', 'selectColor', 'markPrimaryColor', 'markSecondaryColor'] as const)
       if (marking[k] !== undefined) renderer[k] = color(marking[k]);
     for (const k of ['highlightStrength', 'selectStrength'] as const)
       if (marking[k] !== undefined) renderer[k] = marking[k];

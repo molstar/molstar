@@ -255,7 +255,7 @@ export class MarksWriter implements SettleSource {
   #writeMarks(marks: ReadonlyMap<string, readonly HighlightMark[]>) {
     const h = this.engine.managers.interactivity?.lociHighlights;
     if (!h) return;
-    // every owner's marks in their tones (`config.interaction.marks.tones`; plugin › Interaction › Channels), resolved
+    // every owner's marks in their tones (the look's `marking` tones; plugin › Interaction › Channels), resolved
     // first: the clear renders unless a mark follows (each renders), so a stale tone never stays when none resolves
     const drawn: [StructureElement.Loci, 'primary' | 'secondary'][] = [];
     for (const list of marks.values())

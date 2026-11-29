@@ -53,7 +53,7 @@ afterEach(() => {
 
 const Size = 240;
 
-/** The tones the pane passes (`config.interaction.marks.tones`). */
+/** The tones the pane passes (the look's mark tones, `paeTones`). */
 const tones = new State({ aligned: '#ff6699', scored: '#e8730c' });
 
 /** A `calc(a% + bpx)` position on the plot, in pixels. */
@@ -223,13 +223,27 @@ describe('the Struct* PAE plot: the box under a real pointer', () => {
     p.dispose();
   });
 
-  it('no stroke on the diagonal for the scored range (it ran past the box)', () => {
+  it("the box's two ranges on the diagonal, each a segment in its tone (the scored one outside the box: designed)", () => {
     const p = mount();
     p.dragFrom(40, 120, 100, 200);
-    const strokes = [...p.plot.querySelectorAll('line')]
-      .filter((l) => l.getAttribute('visibility') !== 'hidden')
-      .map((l) => l.getAttribute('stroke'));
-    expect(strokes).not.toContain('#e8730c');
+    expect(p.box()).toEqual({ i0: 30, i1: 50, j0: 10, j1: 25 });
+    const seg = (range: string) => p.plot.querySelector(`[data-pae-diagonal-range="${range}"]`)!;
+    const extent = (l: Element) => ['x1', 'y1', 'x2', 'y2'].map((a) => Number(l.getAttribute(a)));
+    for (const r of ['aligned', 'scored']) expect(seg(r).getAttribute('visibility')).toBe('visible');
+    expect(extent(seg('aligned'))).toEqual([30, 30, 51, 51]);
+    expect(extent(seg('scored'))).toEqual([10, 10, 26, 26]);
+    expect(seg('aligned').getAttribute('stroke')).toBe('#ff6699');
+    expect(seg('scored').getAttribute('stroke')).toBe('#e8730c');
+    // the ranges projected to the axes too (the bars)
+    for (const r of ['aligned', 'scored'])
+      expect(p.host.querySelector<HTMLElement>(`[data-pae-range="${r}"]`)!.style.display).toBe('block');
+    // the aligned wide under the scored narrow: both read where they overlap
+    expect(Number(seg('aligned').getAttribute('stroke-width'))).toBeGreaterThan(
+      Number(seg('scored').getAttribute('stroke-width')),
+    );
+    expect(seg('aligned').compareDocumentPosition(seg('scored')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    p.close().click();
+    for (const r of ['aligned', 'scored']) expect(seg(r).getAttribute('visibility')).toBe('hidden');
     p.dispose();
   });
 });

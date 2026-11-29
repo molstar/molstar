@@ -48,9 +48,10 @@ export interface StructureSide {
   onFocus?(fn: (target: StructureTarget) => void): () => void;
   /**
    * The structure viewer's own lit ranges (a box's two tones), each on a highlight channel of Seq\*'s by name: drawn in
-   * `config.highlight.colors[channel]`; `null` clears that channel. Cleared with the link.
+   * `color` (0xRRGGBB) when given, else `config.highlight.colors[channel]`; `null` clears that channel. Cleared with the
+   * link.
    */
-  onChannel?(fn: (channel: string, target: StructureTarget | null) => void): () => void;
+  onChannel?(fn: (channel: string, target: StructureTarget | null, color?: number) => void): () => void;
   /** Aborted when the structure viewer goes: the link clears and disposes itself. */
   readonly signal?: AbortSignal;
 }
@@ -270,7 +271,7 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
   const channels = new Set<string>();
   if (side.onChannel)
     offs.push(
-      side.onChannel((channel, target) => {
+      side.onChannel((channel, target, color) => {
         if (disposed) return;
         const loc = target ? onSequences(target) : undefined;
         if (!loc || isEmptyLocation(loc)) {
@@ -279,7 +280,12 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
           return;
         }
         channels.add(channel);
-        viewer.highlight.set(channel, { elements: EmptyKeys, location: loc, shown: loc });
+        viewer.highlight.set(channel, {
+          elements: EmptyKeys,
+          location: loc,
+          shown: loc,
+          ...(color === undefined ? {} : { color }),
+        });
       }),
     );
 

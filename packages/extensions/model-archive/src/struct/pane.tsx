@@ -14,6 +14,8 @@
 // `selection.set` of both, the strips `pae.set-strips`. The model loads first when the pane opens alone (a kept layout).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { Color } from '@molstar/core/util/color';
+import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Row } from '@molstar/ui/components/params/extra-controls';
@@ -34,12 +36,19 @@ const Owner = PaePlaceIds.pane;
 
 /**
  * The box's tones as the 3D view draws its marks (plugin › Interaction › Channels): aligned (`primary`) and scored
- * (`secondary`), `config.interaction.marks.tones`, the canvas's one source. A constant: the config is fixed with the
- * plugin, so the tones never change while it runs.
+ * (`secondary`), the look's `marking.markPrimaryColor` and `markSecondaryColor` (`CanvasModel.markTones`, the one
+ * source), following a look change; with no canvas feature, the engine's defaults.
  */
 export function paeTones(plugin: StructPlugin): ReadonlyState<PaeTones> {
-  const { primary, secondary } = plugin.config.interaction.marks.tones;
-  return new State<PaeTones>({ aligned: primary, scored: secondary }).asReadonly;
+  const hex = (primary: number, secondary: number): PaeTones => ({
+    aligned: Color.toHexStyle(Color(primary)),
+    scored: Color.toHexStyle(Color(secondary)),
+  });
+  if (!('canvas' in plugin.models)) {
+    const r = Canvas3DParams.renderer.params;
+    return new State(hex(r.markPrimaryColor.defaultValue, r.markSecondaryColor.defaultValue)).asReadonly;
+  }
+  return derive(plugin.models.canvas.markTones(), (t) => hex(t.primary, t.secondary));
 }
 
 /** The plot of one structure's matrix, its gestures as commands over that structure. */

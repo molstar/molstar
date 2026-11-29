@@ -54,6 +54,12 @@ export interface CanvasLook {
   readonly marking: {
     readonly highlightColor: number;
     readonly selectColor: number;
+    /**
+     * A mark's two tones (plugin › Interaction › Channels: a PAE box's aligned and scored ranges), drawn in 3D, on the
+     * PAE plot and in the band; absent in a look saved before them (`markTonesOf` reads the defaults then).
+     */
+    readonly markPrimaryColor?: number;
+    readonly markSecondaryColor?: number;
     readonly highlightStrength: number;
     readonly selectStrength: number;
     /** Dim color and strength, marker priority, color marker; the edges (`marking`). */
@@ -147,9 +153,8 @@ export const CanvasPropSides = {
     pickingAlphaThreshold: D,
     colorMarker: L,
     highlightColor: L,
-    // the config's (`interaction.marks.tones`), written with the look, never saved in it
-    markPrimaryColor: D,
-    markSecondaryColor: D,
+    markPrimaryColor: L,
+    markSecondaryColor: L,
     selectColor: L,
     dimColor: L,
     highlightStrength: L,
@@ -248,6 +253,8 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
     marking: {
       highlightColor: r.highlightColor,
       selectColor: r.selectColor,
+      markPrimaryColor: r.markPrimaryColor,
+      markSecondaryColor: r.markSecondaryColor,
       highlightStrength: r.highlightStrength,
       selectStrength: r.selectStrength,
       params: { ...pick(r, MarkingRendererRest), ...p.marking },
@@ -261,6 +268,21 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
       radiusFactor: p.sceneRadiusFactor,
       ghost: effectOf(p.clipGhost as Mapped, onDefaults(Canvas3DParams.clipGhost)),
     },
+  };
+}
+
+/** A mark's two tones (plugin › Interaction › Channels). */
+export interface MarkTones {
+  readonly primary: number;
+  readonly secondary: number;
+}
+
+/** A look's mark tones, the engine's defaults where a look saved before them has none. */
+export function markTonesOf(look: CanvasLook): MarkTones {
+  const r = Canvas3DParams.renderer.params;
+  return {
+    primary: look.marking.markPrimaryColor ?? r.markPrimaryColor.defaultValue,
+    secondary: look.marking.markSecondaryColor ?? r.markSecondaryColor.defaultValue,
   };
 }
 

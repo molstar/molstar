@@ -1979,10 +1979,11 @@ over the same translation.
 - **The side** (`StructureSide`, plain data, the host's): `highlight(target | null)`, `select(target | null)`,
   `focus(target, { durationMs })`, and optionally `onHover`, `onSelect`, `onFocus`, `onChannel` (each returning its
   unsubscribe) and a `signal`. A target is a Location on units (structured-cloneable).
-- **The side's channels** (`onChannel(fn(channel, target | null))`): ranges the structure viewer lights of its own (a
-  PAE box's two tones), each through `fromUnits` as the selection is onto Seq\*'s highlight channel of that name, in
-  `config.highlight.colors[channel]` (the host names the colors at creation); `null` clears it, the link's end clears
-  every one it set. In only: Seq\*'s highlight channels go nowhere. Why: a host's marks light every surface showing its
+- **The side's channels** (`onChannel(fn(channel, target | null, color?))`): ranges the structure viewer lights of its
+  own (a PAE box's two tones), each through `fromUnits` as the selection is onto Seq\*'s highlight channel of that name,
+  in the side's `color` when it gives one (`Emphasized.color`, 0xRRGGBB: a host's color that changes as it runs, a
+  change of it alone a redraw), else `config.highlight.colors[channel]`; `null` clears it, the link's end clears every
+  one it set. In only: Seq\*'s highlight channels go nowhere. Why: a host's marks light every surface showing its
   residues, the band among them.
 - **Pending** (EC-169): a hover or a selection whose `toUnits` says `pending` and reaches nothing yet is held, never
   sent as nothing (the last sent stays); the store's nodes arriving (`nodeVersion`) sends it again, then as it resolves.

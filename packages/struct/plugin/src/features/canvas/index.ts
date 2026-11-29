@@ -230,13 +230,6 @@ export const CanvasFeature: StructFeature = {
         const p = propsOfLook(model.look(DefaultView).value, c.props);
         const shown = model.shownBackground(DefaultView).value;
         const mark = model.shownMark.value;
-        // a mark's tones (plugin › Interaction › Channels): the config's, not the look's (never saved)
-        const { primary, secondary } = ctx.config.interaction.marks.tones;
-        p.renderer = {
-          ...p.renderer,
-          markPrimaryColor: Color.fromHexStyle(primary),
-          markSecondaryColor: Color.fromHexStyle(secondary),
-        };
         if (shown !== undefined) p.renderer = { ...p.renderer, backgroundColor: Color(shown) };
         if (mark) {
           const { selectEdgeColor, ...r } = mark;

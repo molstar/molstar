@@ -90,9 +90,11 @@ comments cite its sections.
   the pointer leaves (the keyboard's cursor stays only while the plot has the focus); a click on a cell `selection.set`
   of the pair (an act, with Restore; never while a box shows: EC-226); a dragged box (new, moved, resized by its edges
   and corners, its handles with resize cursors) marks its aligned range `primary` (its outline, a bar on the left axis)
-  and its scored range `secondary` (a bar on the top axis; no stroke on the diagonal, which ran past the box), in the 3D
-  view's tones (`paeTones`: `config.interaction.marks.tones`, fuchsia and brown by default, apart from pLDDT's bands;
-  read once, the config fixed with the plugin; none fixed in the plot) by `highlight.mark` owned by the pane's id, so
+  and its scored range `secondary` (a bar on the top axis), each range also a segment of the diagonal ((i0, i0)–(i1, i1)
+  and (j0, j0)–(j1, j1), the scored one outside the box by design: a range against itself), the aligned wide under the
+  scored narrow so both read where they overlap, over the heat map and under the box and its handles; in the 3D view's
+  tones (`paeTones`: the look's `marking.markPrimaryColor` and `markSecondaryColor`, fuchsia and brown by default, apart
+  from pLDDT's bands; following a look change; none fixed in the plot) by `highlight.mark` owned by the pane's id, so
   the viewer clears them when the pane closes (EC-226), and the plot unmarks them when it goes (another structure, its
   PAE gone). Select selects both ranges. **The box's hit test**: an edge is grabbed 6 px outside it and at most a third
   of the box's side inside, the nearer of two opposite edges, so a small box keeps a middle that moves it (all four

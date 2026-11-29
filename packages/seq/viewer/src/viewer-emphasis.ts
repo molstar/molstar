@@ -154,7 +154,7 @@ export class ViewerEmphasis {
       // its element keys too: a layer of keyed items draws those it holds (a pair's arc, EmphasisHighlight.elements)
       out.push({
         location,
-        color: highlightColorOf(viewer, name),
+        color: h.color ?? highlightColorOf(viewer, name),
         ...(h.elements.keys.length ? { elements: h.elements } : {}),
         ...(h.style ? { style: h.style } : {}),
       });

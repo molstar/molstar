@@ -59,20 +59,34 @@ describe('the engine writes the view', () => {
     expect(standIn.props.renderer.backgroundColor).toBe(0xffffff);
   });
 
-  it("a mark's two tones are the config's (`interaction.marks.tones`), written to the renderer", async () => {
+  it("a mark's two tones are the look's (`marking.markPrimaryColor`, `markSecondaryColor`), written to the renderer", async () => {
     const standIn = await attached();
-    // the defaults: the PAE plot's aligned yellow and scored orange
+    // the defaults: the engine's fuchsia and brown
     expect(standIn.props.renderer.markPrimaryColor).toBe(0xc026d3);
     expect(standIn.props.renderer.markSecondaryColor).toBe(0x8d6e63);
-    await q!.dispose();
-    const tones = { primary: '#22aa44', secondary: '#3366ff' };
-    const other = await attached({ config: { interaction: { marks: { tones } } } as never });
-    expect(other.props.renderer.markPrimaryColor).toBe(0x22aa44);
-    expect(other.props.renderer.markSecondaryColor).toBe(0x3366ff);
-    // a look written again keeps them
+    const told: unknown[] = [];
+    const off = q!.models.canvas.markTones().listen((t) => told.push(t));
+    // a change in the look reaches the renderer and the tones' readers (the plot, the band), once
+    await q!.commands.run('canvas.set', {
+      look: { marking: { markPrimaryColor: '#22aa44', markSecondaryColor: 0x3366ff } },
+    });
+    await q!.settle();
+    expect(standIn.props.renderer.markPrimaryColor).toBe(0x22aa44);
+    expect(standIn.props.renderer.markSecondaryColor).toBe(0x3366ff);
+    expect(told).toEqual([{ primary: 0x22aa44, secondary: 0x3366ff }]);
+    // another look change keeps them (told nothing), a shown background too
+    await q!.commands.run('canvas.set', { look: { fog: { on: false } } });
     await q!.commands.run('canvas.set-shown-background', { color: 0xffffff });
     await q!.settle();
-    expect(other.props.renderer.markPrimaryColor).toBe(0x22aa44);
-    expect(other.props.renderer.markSecondaryColor).toBe(0x3366ff);
+    expect(standIn.props.renderer.markPrimaryColor).toBe(0x22aa44);
+    expect(told).toHaveLength(1);
+    // a host's defaults (`config.canvas.lookDefaults`), the one place a host sets them
+    off();
+    await q!.dispose();
+    const other = await attached({
+      config: { canvas: { lookDefaults: { marking: { markPrimaryColor: 0x112233 } } } } as never,
+    });
+    expect(other.props.renderer.markPrimaryColor).toBe(0x112233);
+    expect(other.props.renderer.markSecondaryColor).toBe(0x8d6e63);
   });
 });
