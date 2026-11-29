@@ -68,8 +68,10 @@ describe('the held clock', () => {
   it('a step waits for the bound settle, and an aborted one rejects', async () => {
     const clock = holdableClock({ now: () => 0, requestFrame: () => () => {} } as StructClock);
     const seen: (AbortSignal | undefined)[] = [];
-    clock.settle = async (signal) => {
+    const timeouts: (number | undefined)[] = [];
+    clock.settle = async (signal, timeoutMs) => {
       seen.push(signal);
+      timeouts.push(timeoutMs);
       if (signal?.aborted) throw new Error('aborted');
     };
     const stepper = clock.hold();
@@ -78,6 +80,9 @@ describe('the held clock', () => {
     abort.abort();
     await expect(stepper.step(10, abort.signal)).rejects.toThrow('aborted');
     expect(seen).toEqual([undefined, abort.signal]);
+    // a step's settle bounded by the holder's own timeout (a story's step), else the plugin's
+    await stepper.step(10, undefined, { timeoutMs: 5000 });
+    expect(timeouts).toEqual([undefined, undefined, 5000]);
     stepper.release();
   });
 });

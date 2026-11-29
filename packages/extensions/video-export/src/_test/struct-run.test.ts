@@ -51,7 +51,7 @@ afterEach(async () => {
   plugin = undefined;
 });
 
-async function setup(backend: VideoRendererBackend, o: { t0?: number } = {}) {
+async function setup(backend: VideoRendererBackend, o: { t0?: number; config?: object } = {}) {
   const clock = manualClock();
   if (o.t0) clock.step(o.t0);
   plugin = await testStructPlugin({
@@ -59,6 +59,7 @@ async function setup(backend: VideoRendererBackend, o: { t0?: number } = {}) {
     replace: true,
     extensions: [videoExport({ backend })],
     clock,
+    ...(o.config ? { config: o.config } : {}),
   });
   const r = await plugin.api.data.loadData({ data: bytes('1cbs_updated.cif'), format: 'mmcif' } as never, {
     origin: 'host',
@@ -206,5 +207,23 @@ describe('video.export against the rest of the plugin', () => {
     expect([r.value?.width, r.value?.height]).toEqual([plan.value?.width, plan.value?.height]);
     // each frame the encoder gets is the size it was made for
     expect(rec.sizes.every((s) => s.endsWith(':true'))).toBe(true);
+  });
+
+  it('each frame waits for its scene at most config.video.frameTimeoutMs (10,000 by default)', async () => {
+    const steps: (number | undefined)[] = [];
+    const { plugin: p } = await setup(encoder().backend, { config: { video: { frameTimeoutMs: 2500 } } });
+    const clock = (p as unknown as { host: { clock: { hold(): { step: Function } } } }).host.clock;
+    const hold = clock.hold.bind(clock);
+    clock.hold = () => {
+      const s = hold();
+      const step = s.step.bind(s);
+      s.step = (ms: number, signal?: AbortSignal, o?: { timeoutMs?: number }) => (
+        steps.push(o?.timeoutMs), step(ms, signal, o)
+      );
+      return s;
+    };
+    const r = await run(p, 'video.export', { ...small, animation: 'spin', length: 0.5, fps: 4 });
+    expect(r.ok, r.message).toBe(true);
+    expect(steps).toEqual([2500, 2500]);
   });
 });

@@ -74,7 +74,7 @@ export interface ClockStepper {
    * Moves frame time by `ms`, runs the frames asked for before it once each, then waits for the plugin's pending work
    * (its features' and the engine's, not the frames nor the commands in flight: the holder's own run is one).
    */
-  step(ms: number, signal?: AbortSignal): Promise<void>;
+  step(ms: number, signal?: AbortSignal, options?: { readonly timeoutMs?: number }): Promise<void>;
   /** Gives the frames back to the clock (those asked for while held asked of it again); again: nothing. */
   release(): void;
 }
@@ -91,7 +91,9 @@ export interface HoldableClock extends StructClock {
  * asked for wait for the stepper (the port's own, asked before, are dropped and asked again at the release); settle
  * neither lists nor drives a frame. A manual port keeps its `step` (inert while held). `settle` is bound by the plugin.
  */
-export function holdableClock(base: StructClock): HoldableClock & { settle?: (signal?: AbortSignal) => Promise<void> } {
+export function holdableClock(
+  base: StructClock,
+): HoldableClock & { settle?: (signal?: AbortSignal, timeoutMs?: number) => Promise<void> } {
   type Entry = { fn: (time: number) => void; cancel?: () => void };
   const asked = new Set<Entry>();
   let held: { time: number } | undefined;
@@ -103,7 +105,7 @@ export function holdableClock(base: StructClock): HoldableClock & { settle?: (si
       e.fn(t);
     });
   };
-  const clock: HoldableClock & { settle?: (signal?: AbortSignal) => Promise<void> } = {
+  const clock: HoldableClock & { settle?: (signal?: AbortSignal, timeoutMs?: number) => Promise<void> } = {
     now: () => (held ? held.time : base.now()),
     get paused() {
       return base.paused;
@@ -133,13 +135,13 @@ export function holdableClock(base: StructClock): HoldableClock & { settle?: (si
         get time() {
           return h.time;
         },
-        async step(ms, signal) {
+        async step(ms, signal, options) {
           if (held !== h) throw new Error('The clock was released');
           h.time += ms;
           const frames = [...asked];
           asked.clear();
           for (const e of frames) e.fn(h.time);
-          await clock.settle?.(signal);
+          await clock.settle?.(signal, options?.timeoutMs);
         },
         release() {
           if (held !== h) return;

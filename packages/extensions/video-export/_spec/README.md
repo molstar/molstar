@@ -89,7 +89,8 @@ v5's `customBackground` is the look's.
 
 Each a setting (`config.video`, plugin › Configuration, Extensions' areas): `config.video.defaults` (`video.export`'s
 args, under a command's own: `model.withDefaults`; the form opens on them), `config.video.maxFrames` (18,000: 10 min at
-30 fps, the file held in memory until saved).
+30 fps, the file held in memory until saved), `config.video.frameTimeoutMs` (10,000: how long a frame waits for its
+scene, a story's step or a trajectory's frame, before the run fails; never settle's 30 s silently).
 
 | Item                      | Default                                                                                  |
 | ------------------------- | ---------------------------------------------------------------------------------------- |

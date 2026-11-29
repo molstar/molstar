@@ -420,12 +420,12 @@ The defaults are Node-safe: nothing of `src/engine/` imports the DOM.
   stepper, one holder at a time (a second hold throws; the export lane already serializes them). While held the port's
   own frames run nothing (those asked before are dropped and asked again at the release), `now` is the held time (the
   port's `now` at the hold, rounded up to a whole millisecond: a frame time `t0 + n` is exact, EC-309), and settle
-  neither lists nor drives a frame. `step(ms, signal?)` moves the held time, runs the frames asked for before it once
-  each (the loop's tick, a story's, a trajectory's, a transition's), then waits for the features' and the engine's
-  pending work without frames and without the runner's and the pointer's sources (the holder's own run is in flight).
-  `release()` gives the frames back; the holder releases on every outcome. A manual port keeps its `step`, inert while
-  held. Why: a story and a trajectory play on the clock port, and stepping it is the only way they render frame-exact,
-  the same frames on every run (EC-309).
+  neither lists nor drives a frame. `step(ms, signal?, { timeoutMs }?)` moves the held time, runs the frames asked for
+  before it once each (the loop's tick, a story's, a trajectory's, a transition's), then waits for the features' and the
+  engine's pending work without frames and without the runner's and the pointer's sources (the holder's own run is in
+  flight), bounded by the step's `timeoutMs` (else `config.settle.timeoutMs`). `release()` gives the frames back; the
+  holder releases on every outcome. A manual port keeps its `step`, inert while held. Why: a story and a trajectory play
+  on the clock port, and stepping it is the only way they render frame-exact, the same frames on every run (EC-309).
 
 ### Storage
 

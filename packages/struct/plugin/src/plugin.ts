@@ -452,8 +452,9 @@ export async function createStructPlugin(
     const settleSources: SettleSource[] = [runner.settleSource, input.settleSource];
     // a held clock's step waits for the features' and the engine's work, never the runs in flight (its holder's is one)
     // nor the pointer's frames (plugin › Ports, The held clock)
-    host.clock.settle = async (signal) => {
-      await host.settle({ frames: false, ...(signal ? { signal } : {}) }, settleSources.slice(2));
+    host.clock.settle = async (signal, timeoutMs) => {
+      const o = { frames: false, ...(signal ? { signal } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) };
+      await host.settle(o, settleSources.slice(2));
     };
     const featureContext: StructFeatureContext = {
       ...extensionContext,

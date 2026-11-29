@@ -203,11 +203,13 @@ export async function runVideo(
     // the held clock starts at a whole millisecond; each frame's time from the start (never a sum of steps), to the
     // microsecond: the same times on every run (EC-309)
     const t0 = stepper.time;
+    // each frame's wait for its scene bounded (`config.video.frameTimeoutMs`), never settle's 30 s default silently
+    const timeoutMs = ctx.config.video?.frameTimeoutMs ?? VideoDefaults.frameTimeoutMs;
     for (let i = 0; i < r.frames; i++) {
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       const time = t0 + Math.round((i * 1e6) / r.fps) / 1000;
       await r.task.frame?.(i, r.frames, time);
-      await stepper.step(time - stepper.time, signal);
+      await stepper.step(time - stepper.time, signal, { timeoutMs });
       if (!engine.canvas3d) throw codedError('struct.video.context-lost', 'The view was lost while rendering');
       const px = await renderer.frame(signal);
       await encoder.addFrame(px, i / r.fps, Math.min(dt, (r.frames - i) * dt) / 1000);

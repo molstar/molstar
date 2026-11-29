@@ -40,7 +40,7 @@ export interface EngineHost {
   readonly loop: EngineLoop;
   readonly views: EngineViews;
   /** The clock port, holdable (plugin › Ports, The held clock); its stepper's settle is bound by the plugin. */
-  readonly clock: HoldableClock & { settle?: (signal?: AbortSignal) => Promise<void> };
+  readonly clock: HoldableClock & { settle?: (signal?: AbortSignal, timeoutMs?: number) => Promise<void> };
   /** Each dynamic behavior with the parts that list it. */
   readonly behaviors: readonly { readonly id: string; readonly by: readonly string[] }[];
   /** Waits for the engine's sources and `extra` (the plugin's own: its commands, lazy parts, properties). */

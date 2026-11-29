@@ -210,6 +210,8 @@ export interface VideoConfig {
   readonly defaults?: VideoExportArgs;
   /** 18,000 (10 min at 30 fps): the file is held in memory until saved. */
   readonly maxFrames?: number;
+  /** 10,000: how long a frame waits for its scene (a story's step, a trajectory's frame) before the run fails. */
+  readonly frameTimeoutMs?: number;
 }
 
 declare module '@molstar/struct-plugin/config' {
@@ -224,6 +226,7 @@ export const VideoDefaults = {
   format: 'mp4' as VideoFormat,
   quality: 'high' as VideoQuality,
   maxFrames: 18_000,
+  frameTimeoutMs: 10_000,
   spin: { turns: 1, seconds: 4, axis: 'up' as VideoAxis, direction: 'ccw' as const },
   rock: { angle: 10, swings: 1, seconds: 4, axis: 'up' as VideoAxis },
   bitrate: 8,
