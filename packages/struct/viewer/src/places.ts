@@ -100,6 +100,12 @@ type ViewerPart = NonNullable<StructViewerSpec['extensions']>[number];
 const isEager = (e: ViewerPart): e is StructViewerExtension => 'places' in e;
 const isLazy = (e: ViewerPart): e is LazyStructViewerExtension => !('places' in e);
 
+/** A lazy part's Scene other rows (placeholders until it loads) and its other places (whole, composed at creation). */
+const stubRows = (e: LazyStructViewerExtension) =>
+  e.stub.places.filter((p) => p.place === 'scene-other-row') as SceneOtherRowPart[];
+const stubParts = (e: LazyStructViewerExtension) =>
+  e.stub.places.filter((p): p is PlaceContribution => p.place !== 'scene-other-row');
+
 /** An override applied: removed (`null`, undefined), patched (its `id` and `place` kept), or as it is. */
 function overridden<P extends { readonly id: string; readonly place: string }>(
   p: P,
@@ -118,11 +124,13 @@ export function resolvePlaces(spec: StructViewerSpec): Omit<ResolvedPlaces, 'mod
   const listed: (readonly [string, PlaceContribution])[] = [
     ...spec.places.map((p) => ['viewer', p] as const),
     ...(spec.extensions ?? []).filter(isEager).flatMap((e) => e.places.map((p) => [e.id, p] as const)),
+    // a lazy part's places but its Scene other rows: whole in its stub, composed as an eager part's
+    ...(spec.extensions ?? []).filter(isLazy).flatMap((e) => stubParts(e).map((p) => [e.id, p] as const)),
   ];
   // a lazy part's rows are known by their stubs: an override may name them (composition: Parts have ids)
   const ids = new Set([
     ...listed.map(([, p]) => p.id),
-    ...(spec.extensions ?? []).filter(isLazy).flatMap((e) => e.stub.places.map((p) => p.id)),
+    ...(spec.extensions ?? []).filter(isLazy).flatMap((e) => stubRows(e).map((p) => p.id)),
   ]);
   const removed = new Set<string>();
   for (const [id, o] of Object.entries(overrides)) {
@@ -265,7 +273,7 @@ export function composePlaces(
     if (owner !== 'viewer') removals.set(owner, remove);
     i = j;
   }
-  for (const e of lazy) model.add(e.id, rows(e.stub.places as SceneOtherRowPart[]), true);
+  for (const e of lazy) model.add(e.id, rows(stubRows(e)), true);
   return {
     places: { ...resolved, model },
     follow() {
@@ -398,6 +406,7 @@ export function menuRows(
   on: MenuRowContext,
 ): ContextMenuItem[] {
   const out: ContextMenuItem[] = [];
+  on = { ...on, plugin: viewer.plugin };
   for (const r of placeEntries<MenuRowPart>(viewer.places, place, on)) {
     if (!viewer.plugin.commands.get(r.command)) continue;
     out.push({

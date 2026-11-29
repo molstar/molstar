@@ -101,6 +101,18 @@ export class OtherRows {
     return this.#composed(this.part(row)?.opens);
   }
 
+  /** Why its `opens` cannot run now (the extension's reason); none: it can. */
+  refused(row: SceneRow): ReadonlyState<string | undefined> {
+    const opens = this.opens(row);
+    return (opens?.refused && guarded(() => opens.refused!(this.on(row)), undefined)) ?? new State(undefined);
+  }
+
+  /** The primary action's label: the extension's now, else its `title`. */
+  openLabel(row: SceneRow): ReadonlyState<string> {
+    const opens = this.opens(row);
+    return (opens?.label && guarded(() => opens.label!(this.on(row)), undefined)) ?? new State(opens?.title ?? '');
+  }
+
   /** Its eye, when its command is composed. */
   eye(row: SceneRow) {
     return this.#composed(this.part(row)?.eye);
@@ -147,7 +159,7 @@ export class OtherRows {
   open(row: SceneRow) {
     if (row.place?.kind === 'placeholder') return this.load(row);
     const opens = this.opens(row);
-    if (!opens) return;
+    if (!opens || this.refused(row).value !== undefined) return;
     const on = this.on(row);
     const args = guarded(() => opens.args?.(on), undefined) ?? { structure: on.structure };
     return this.#track(row, () => this.host.run(opens.command, args));
@@ -222,17 +234,27 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
           Retry
         </Button>
       ) : null}
-      {opens ? (
-        <Button
-          variant="ghost"
-          size="xs"
-          title={opens.title}
-          aria-label={opens.title}
-          disabled={busy}
-          icon={<Icon name="panel-right" />}
-          onClick={quiet(() => rows.open(row))}
-        />
-      ) : null}
+      {opens
+        ? (() => {
+            // Open: a spinner in its place while busy; refused, disabled with the reason as its tip
+            const refused = rows.refused(row);
+            return (
+              <Show when={derive(busy, (b) => !b)}>
+                {() => (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    title={derive(refused, (r) => r ?? opens.title)}
+                    aria-label={opens.title}
+                    disabled={derive(refused, (r) => r !== undefined)}
+                    icon={<Icon name="panel-right" />}
+                    onClick={quiet(() => rows.open(row))}
+                  />
+                )}
+              </Show>
+            );
+          })()
+        : null}
       {shown ? (
         <Eye visible={shown} label={`Show or hide ${item.entry.label ?? ''}`} onClick={() => rows.toggle(row)} />
       ) : null}
@@ -310,7 +332,13 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
         </Expandable>
       ) : null}
       {rows.opens(row) ? (
-        <ActionFooter label={part.opens!.title} busy={busy} onApply={() => void rows.open(row)} />
+        <ActionFooter
+          label={rows.openLabel(row)}
+          busy={busy}
+          disabled={derive(rows.refused(row), (r) => r !== undefined)}
+          reason={rows.refused(row)}
+          onApply={() => void rows.open(row)}
+        />
       ) : null}
     </PinnedHeader>
   );

@@ -188,7 +188,8 @@ describe('model archive (Struct* plugin part)', () => {
     const { p, structure } = await setup(afdbCif());
     expect((await run(p, 'pae.show', { target: 'A:3' })).ok).toBe(true);
     expect(pae(p).row(structure).value.has).toBe(true);
-    expect(pae(p).shown.value).toMatchObject({ structure, target: 'A:3', asked: 1 });
+    // the target's residue: its index in the matrix (the pane's cursor)
+    expect(pae(p).shown.value).toMatchObject({ structure, target: 'A:3', residue: 2, asked: 1 });
     const steps = p.models.history.steps.value.length;
     expect(pae(p).strips.value).toBe(true);
     expect((await run(p, 'pae.set-strips', { on: false })).ok).toBe(true);

@@ -19,6 +19,7 @@ import { unzip } from '@molstar/core/util/zip/zip';
 import { CIF } from '@molstar/io/reader/cif';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import type { Model } from '@molstar/model/model/structure';
+import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
 import {
   codedError,
   type Ref,
@@ -26,6 +27,7 @@ import {
   type StructExtension,
   type StructExtensionContext,
   type StructModels,
+  type TargetInput,
 } from '@molstar/struct-plugin';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
 import type { PaeMatrix } from '../pae/data.js';
@@ -231,8 +233,13 @@ class Pae implements PaeModel {
     this.#strips.set(on);
   }
 
-  ask(structure: Ref, target: ShowArgs['target']) {
-    this.#shown.set({ structure, ...(target !== undefined ? { target } : {}), asked: this.#shown.value.asked + 1 });
+  ask(structure: Ref, target: ShowArgs['target'], residue: number | undefined) {
+    this.#shown.set({
+      structure,
+      ...(target !== undefined ? { target } : {}),
+      ...(residue !== undefined ? { residue } : {}),
+      asked: this.#shown.value.asked + 1,
+    });
   }
 
   bump() {
@@ -285,6 +292,17 @@ async function readAssociated(assets: AssetManager, file: AssociatedPae, model: 
   const m = frame && cifMatrix(model, frame);
   if (!m) throw new Error("it has no PAE over the model's residues");
   return { matrix: m };
+}
+
+/** The matrix's index of a target's first residue (author chain, number and insertion code); none outside it. */
+function residueIn(m: PaeMatrix | undefined, loci: StructureElement.Loci): number | undefined {
+  const l = m && StructureElement.Loci.getFirstLocation(loci);
+  if (!l) return undefined;
+  const chain = StructureProperties.chain.auth_asym_id(l);
+  const seq = StructureProperties.residue.auth_seq_id(l);
+  const ins = StructureProperties.residue.pdbx_PDB_ins_code(l) ?? '';
+  const k = m!.residues.findIndex((r) => r.chain === chain && r.seq === seq && r.insCode === ins);
+  return k < 0 ? undefined : k;
 }
 
 const Models = new WeakMap<object, Pae>();
@@ -401,13 +419,18 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     title: 'Open the PAE plot',
     category: 'Model quality',
     effect: 'view',
-    params: () => ({ structure: PD.Text(''), target: PD.Optional(PD.Text('')) as never }),
+    params: () => ({ structure: PD.Text(''), target: PD.Optional(PD.Value<TargetInput>('')) as never }),
     async run(args, c, signal) {
       const m = pae();
-      const ref = args.structure || m.structures.value[0];
+      const target = args.target || undefined;
+      const atoms = target !== undefined ? c.targets.resolveLoci(target).loci : undefined;
+      // the atom menu's: the structure its target is in, else the first that has or can fetch one
+      const picked = atoms && [...atoms].find(([s, l]) => l.elements.length > 0 && m.appliesNow(s))?.[0];
+      const ref = args.structure || picked || m.structures.value[0];
       if (!ref) throw codedError('struct.properties.not-applicable', 'No structure has or can fetch a PAE');
       const r = await fetched(ref, c.assets, signal);
-      m.ask(ref, args.target || undefined);
+      const loci = atoms?.get(ref);
+      m.ask(ref, target, loci && residueIn(m.matrix(ref), loci));
       if (ctx.commands.registered('view.open') !== undefined)
         await ctx.commands.run('view.open', { view: PaePlaceIds.pane }, { quiet: true, signal } as never);
       return { changed: true, message: `The PAE of "${r.name}"` };

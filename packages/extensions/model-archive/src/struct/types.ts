@@ -80,6 +80,8 @@ export interface PaeShown {
   readonly structure?: Ref;
   /** A residue's address (`A:12`) the pane's cursor goes to. */
   readonly target?: TargetInput;
+  /** The matrix's index of the target's residue (its first), when it is in the matrix. */
+  readonly residue?: number;
   /** Moves at each ask (a second ask of the same structure moves the cursor again). */
   readonly asked: number;
 }

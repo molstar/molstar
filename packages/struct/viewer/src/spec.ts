@@ -160,6 +160,8 @@ export interface CanvasOverlayPart {
 export interface MenuRowContext {
   readonly target?: TargetInput;
   readonly node?: SceneNode;
+  /** The plugin the menu is over (set by the viewer): a `when` reads its models. */
+  readonly plugin?: StructPlugin;
 }
 
 /**
@@ -229,7 +231,15 @@ export interface SceneOtherRowPart {
    * The view it has elsewhere (a stage pane, a card), by its open command, which may be async (fetch, then open): the
    * row's Open button, Enter or a double-click, and the inspector's primary action, `title` ("Open the PAE plot").
    */
-  readonly opens?: { readonly command: string; readonly title: string; args?(on: SceneOtherRowOn): object };
+  readonly opens?: {
+    readonly command: string;
+    readonly title: string;
+    args?(on: SceneOtherRowOn): object;
+    /** The primary action's label now, when it differs from `title` (before a fetch: "Fetch PAE (AlphaFold DB)"). */
+    label?(on: SceneOtherRowOn): ReadonlyState<string>;
+    /** Why it cannot run now (a read the policy refuses): Open and the primary action disabled, the reason their tip. */
+    refused?(on: SceneOtherRowOn): ReadonlyState<string | undefined>;
+  };
   /** The folded body: in the inspector while the row is picked and its fold open. */
   readonly view?: ViewRenderer<SceneOtherRowContext>;
 }
@@ -248,11 +258,13 @@ export interface StructViewerExtension {
 
 /**
  * A lazy viewer part: its Scene other rows declared (`stub`), drawn as placeholders until its plugin part loads; then
- * `load` brings its rows (each over the stub of its id). Its other places are not lazy yet (TODO).
+ * `load` brings its rows (each over the stub of its id). Its other places are given whole in the stub, composed at
+ * creation as an eager part's (their views the part's own chunks, `chunkView`: the start carries their ids, labels and
+ * `when`s only).
  */
 export interface LazyStructViewerExtension {
   readonly id: string;
-  readonly stub: { readonly places: readonly SceneOtherRowStub[] };
+  readonly stub: { readonly places: readonly (SceneOtherRowStub | Exclude<PlaceContribution, SceneOtherRowPart>)[] };
   load(): Promise<{ readonly id: string; readonly places: readonly SceneOtherRowPart[] }>;
 }
 
