@@ -678,13 +678,17 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 ### Step labels
 
 A step says what was done to what: a command naming a target and a theme or a style returns its run's `label` from the
-one words module (`commands/step-words.ts`: `StepWords`, `targetWords`, `inSentence`), and `target: ''` (the target is
-in the label, not repeated beside it): `representation.color-by` "Color all by secondary structure",
+one words module (`commands/step-words.ts`: `StepWords`, `targetWords`, `nodeWords`, `inSentence`), and `target: ''`
+(the target is in the label, not repeated beside it): `representation.color-by` "Color all by secondary structure",
 `representation.set` "Show polymer as ball & stick", `representation.color` "Color ligand red",
-`representation.add-layer` "Add a transparency layer to water", a targeted `structure.apply-preset` "Apply polymer
-cartoon to @s" (untargeted: "Preset: <title>"). A target reads as typed, else its address's words (a node by its label,
-"the selection"); a title inside a sentence lowers its capitalized words and keeps acronyms (`pLDDT`). Why: "Color by"
-with "all" beside it read as "Color by all" (reporting › Language: one module per area).
+`representation.add-layer` "Add transparency layer to water" (no article before a kind: it reads for every kind), a
+cleared value (`'clear'`) "Clear transparency on water", "Clear color on ligand", a targeted `structure.apply-preset`
+"Apply polymer cartoon to 1CBS" (untargeted: "Preset: <title>"). A target reads as typed; a node it names (`@ref`,
+`@ref: chain A`, `{ node }`) by its label, else its kind ("a component"), never its ref ("chain A of 1CBS"); a compiled
+query "the query", a combination "the combined selection", exact atoms "the picked atoms". A title inside a sentence
+takes the forms' casing (ui's `nameToLabel`: "chain ID"), lower case but for initialisms and words written their own way
+(`pLDDT`). Why: "Color by" with "all" beside it read as "Color by all", and a ref is no word (reporting › Language: one
+module per area).
 
 ### Groups
 

@@ -40,7 +40,7 @@ describe('step labels (plugin › History, Step labels)', () => {
     );
     expect(latest()).toEqual({ label: 'Color all by secondary structure', target: undefined });
     await p.run('representation.color-by', { target: 'polymer', theme: 'chain-id' });
-    expect(latest().label).toBe('Color polymer by chain id');
+    expect(latest().label).toBe('Color polymer by chain ID');
   });
 
   it('representation.set: "Show ligand as spacefill", "Show polymer as ball & stick"', async () => {
@@ -55,11 +55,23 @@ describe('step labels (plugin › History, Step labels)', () => {
     expect(latest()).toEqual({ label: 'Color ligand red', target: undefined });
   });
 
-  it('representation.add-layer: "Add a transparency layer to water"', async () => {
+  it('representation.add-layer: "Add transparency layer to water", "Add emissive layer to ligand"', async () => {
     expect(
       (await p.run('representation.add-layer', { target: 'water', kind: 'transparency', value: 0.5 })).changed,
     ).toBe(true);
-    expect(latest()).toEqual({ label: 'Add a transparency layer to water', target: undefined });
+    expect(latest()).toEqual({ label: 'Add transparency layer to water', target: undefined });
+    await p.run('representation.add-layer', { target: 'ligand', kind: 'emissive', value: 0.5 });
+    expect(latest().label).toBe('Add emissive layer to ligand');
+  });
+
+  it('a cleared layer reads as clearing: "Clear transparency on water", "Clear color on ligand"', async () => {
+    await p.run('representation.add-layer', { target: 'water', kind: 'transparency', value: 0.5 });
+    const r = await p.run('representation.add-layer', { target: 'water', kind: 'transparency', value: 'clear' });
+    expect(r.changed).toBe(true);
+    expect(latest().label).toBe('Clear transparency on water');
+    await p.run('representation.color', { target: 'ligand', color: 'red' });
+    await p.run('representation.color', { target: 'ligand', color: 'clear' });
+    expect(latest().label).toBe('Clear color on ligand');
   });
 
   it('structure.apply-preset with a target says what to; without, the preset’s own step', async () => {
@@ -67,6 +79,12 @@ describe('step labels (plugin › History, Step labels)', () => {
     expect(latest().label).toBe('Preset: Polymer and ligand');
     const structure = p.models.scene.current.value[0];
     await p.run('structure.apply-preset', { preset: 'polymer-cartoon', mode: 'replace', target: `@${structure}` });
-    expect(latest()).toEqual({ label: `Apply polymer cartoon to @${structure}`, target: undefined });
+    // a node named by its label, never its ref
+    const label = p.models.scene.get(structure)!.label;
+    expect(latest()).toEqual({ label: `Apply polymer cartoon to ${label}`, target: undefined });
+    expect(latest().label).not.toContain('@');
+    const polymer = p.models.scene.children(structure, 'components').value[0];
+    await p.run('representation.color-by', { target: { select: { node: polymer.id } }, theme: 'secondary-structure' });
+    expect(latest().label).toBe(`Color ${polymer.label} by secondary structure`);
   });
 });

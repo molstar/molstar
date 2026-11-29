@@ -49,7 +49,7 @@ describe('a layer of the live selection', () => {
     );
     await p.run('selection.set', { target: { structures: [one.structure], select: { address: 'A:10-12' } } });
     const r = await p.run('representation.add-layer', { target: 'selection', kind: 'transparency', value: 0.5 });
-    expect(r.message).toBe('Added a transparency layer to 3 residues');
+    expect(r.message).toBe('Added transparency to 3 residues');
     await p.run('selection.set', {
       target: { structures: [one.structure], select: { address: 'A:12.CA' } },
       granularity: 'element',
