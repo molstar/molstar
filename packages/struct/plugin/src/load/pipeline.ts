@@ -142,10 +142,15 @@ export function readRefusal(config: StructPluginConfig, options: StructRunOption
   return codedError(j.code, `${redactLocation(url)}: ${j.reason}`, undefined, undefined, { reason: j.reason });
 }
 
-/** A cell the engine could not make (a read that failed): the load fails with what the engine said. */
-function checked<S extends StateObjectSelector>(s: S | undefined): S {
+/**
+ * A cell the engine could not make (a read that failed): the load fails with what the engine said; a read stopped at the
+ * policy's bound (its reverted node says nothing) with the bound's reason, as the policy worded it.
+ */
+function checked<S extends StateObjectSelector>(ctx: LoadContext, s: S | undefined, url?: string): S {
   const cell = s?.cell;
   if (s && cell && cell.status !== 'error' && cell.obj) return s;
+  const stopped = url !== undefined && !cell?.errorText ? securityPartOf(ctx.config)?.assets?.refusalOf(url) : undefined;
+  if (stopped) throw codedError(stopped.code, redactText(stopped.message));
   const code = 'struct.data.load-failed';
   throw codedError(code, codeMessage(code, { message: redactText(cell?.errorText ?? 'nothing was read') }));
 }
@@ -174,11 +179,13 @@ export async function dataCell(
     if (refused) throw refused;
     const isBinary = source.binary === true || ((source.binary ?? 'auto') === 'auto' && !!format?.binary);
     return checked(
+      ctx,
       await engine.builders.data.download({
         url: Asset.Url(source.url),
         isBinary,
         ...(label !== undefined ? { label } : {}),
       }),
+      source.url,
     );
   }
   if ('file' in source) {
@@ -203,6 +210,7 @@ export async function downloadCell(
   const refused = refusalOf(ctx, args.url);
   if (refused) throw refused;
   return checked(
+    ctx,
     await ctx.engine.builders.data.download({
       url: Asset.Url(args.url),
       ...(args.label ? { label: args.label } : {}),
@@ -210,6 +218,7 @@ export async function downloadCell(
       ...(args.asResponse !== undefined ? { asResponse: args.asResponse } : {}),
       ...(args.decompress !== undefined ? { decompress: args.decompress } : {}),
     }),
+    args.url,
   );
 }
 
@@ -230,11 +239,13 @@ export async function boundedUrlCell(
   const held = await ctx.engine.runTask(ctx.engine.managers.asset.resolve(asset, 'binary', { maxBytes }));
   try {
     return checked(
+      ctx,
       await ctx.engine.builders.data.download({
         url: asset,
         isBinary: true,
         ...(label !== undefined ? { label } : {}),
       }),
+      url,
     );
   } finally {
     held.dispose();

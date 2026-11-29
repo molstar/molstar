@@ -3289,7 +3289,9 @@ key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` 
 - **The manager**: `policyAssetManager(inner, policy, { scope, onRefused })` wraps the `assets` port's manager;
   `resolve` of a URL is judged before the inner manager is asked, and the inner manager is told the grant's credentials,
   redirect rule and `maxBytes` (the stricter of the caller's and the grant's); a read past `timeoutMs` rejects (core's
-  `bounded`). Files the person picked pass. `check(location, origin)` answers without reading, so a view disables an
+  `bounded`) or past `maxBytes` is `struct.security.bound-exceeded` saying the bound ("larger than the 50 MB this viewer
+  reads"); the engine reverts the node of a failed read and its reason with it, so `refusalOf(location)` keeps the latest
+  bound's refusal and the load that asked fails with it, not with "nothing was read". Files the person picked pass. `check(location, origin)` answers without reading, so a view disables an
   action before a press (`plugin.models.readPolicy`, the security feature's: an extension's row disables its fetch with
   the reason).
 - **A held asset** is judged by the origin of each read, and served with the net options it was first read with (the
