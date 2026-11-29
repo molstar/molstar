@@ -109,4 +109,21 @@ describe('the hover path', () => {
     // as above: the baseline's bound, kept by `--update`
     expect(r.bytesPerStep).toBeLessThan(1_400);
   });
+
+  it('after a focus and its clear: the engine’s highlight with nothing of the surroundings left registered', async ({
+    task,
+  }) => {
+    // the focus's surroundings are registered while a focus exists: their Interactions part's label provider had the
+    // engine label every highlight (+4,250 B a move) once a focus had been cleared. Last here: after the cases above
+    // the focus's drawing (its representations made and removed) reads about 46 B a move over them, 940 B run alone,
+    // nothing of it left in the engine's state (its cells, behaviors and providers as before the focus)
+    await p.plugin.commands.run('focus.set', { target: 'ligand' });
+    await p.settle();
+    await p.plugin.commands.run('focus.clear');
+    await p.settle();
+    expect(p.engine.managers.lociLabels.providers).toEqual([]);
+    const { r } = quickCase(task, 'struct-plugin hover, after a focus cleared', step);
+    // as above: the baseline's bound, kept by `--update`
+    expect(r.bytesPerStep).toBeLessThan(1_100);
+  });
 });
