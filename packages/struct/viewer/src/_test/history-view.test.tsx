@@ -9,7 +9,7 @@
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { StructViewer } from '../index.js';
+import { DefaultStructViewerSpec, type StructViewer } from '../index.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -114,7 +114,7 @@ describe('History (viewer › History and Log)', () => {
     // what was done to what (plugin › History, Step labels), then who ran it
     expect(labels()).toEqual([
       'Start',
-      'Color all by chain id',
+      'Color all by chain ID',
       'Color all by element symbol',
       'Color all by secondary structure',
     ]);
@@ -287,6 +287,42 @@ describe('the Log’s filter kept (viewer › History and Log)', () => {
       expect(p.models.log.filter.value).toEqual({ kinds: ['error'] });
     } finally {
       await second.close();
+      await p.dispose();
+    }
+  });
+});
+
+describe('a host spec naming the retired Log card', () => {
+  it('cards and overrides naming it start the viewer: dropped, said once a name as a warning', async () => {
+    const p = await defaultPlugin();
+    const spec = {
+      ...DefaultStructViewerSpec(),
+      cards: ['core.card.log', '...'],
+      overrides: { 'core.card.log': { label: 'Messages' } },
+    };
+    const v = await mountViewer(p, spec);
+    try {
+      p.models.log.flush();
+      const warned = p.models.log.entries.value.filter((e) => e.code === 'struct.viewer.retired-part');
+      expect(warned.map((e) => [e.kind, e.source])).toEqual([['warning', 'core.card.log']]);
+      expect((await p.commands.run('view.open', { view: 'core.card.log' })).ok).toBe(true);
+      await loadHistoryPanels();
+      await microtasks();
+      flush();
+      expect(v.el.querySelector('[data-history-panel] [data-log-panel]')).toBeTruthy();
+    } finally {
+      await v.close();
+      await p.dispose();
+    }
+  });
+
+  it('a removal of it (`null`) too', async () => {
+    const p = await defaultPlugin();
+    const v = await mountViewer(p, { ...DefaultStructViewerSpec(), overrides: { 'core.card.log': null } });
+    try {
+      expect(v.viewer.shell.views.value.has('core.tab.history')).toBe(true);
+    } finally {
+      await v.close();
       await p.dispose();
     }
   });

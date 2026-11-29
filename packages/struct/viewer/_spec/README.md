@@ -1336,7 +1336,8 @@ kept in the `layout` store (`history: { log, filter }`, `settings.set`); the fil
   failure's Show open History (Show at the problems: `LogProblems`, not kept).
 - **The Log card retired**: `core.card.log` and `log` resolve to `core.tab.history` (`RetiredParts`, `partIdsOf`), so a
   script, a link or a kept layout naming it still opens; a kept layout listing it places nothing (the shell drops a view
-  it does not have).
+  it does not have); a host spec naming it (`cards`, `tabs`, `toolbar`, `overrides`) has the name dropped and said once
+  a name (`struct.viewer.retired-part`, a warning), never a failure at start (its overrides are not History's).
 
 ## Help
 
