@@ -81,7 +81,9 @@ export const ModelArchive: LazyStructExtension = {
     ],
     // v5's "Quality Assessment (pLDDT)" and "(QMEAN)": the automatic choice colored by the score
     presets: QualityPresets.map(([id, name, theme]) => ({
-      id: `model-archive.preset.${id}`,
+      // the `ext:` form (the Preset group's rows take no dots); the id of slice-3's sessions kept as an alias
+      id: `ext:model-archive-${id}`,
+      aliases: [`model-archive.preset.${id}`],
       kind: 'representation' as const,
       title: `Quality Assessment (${name})`,
       group: 'Annotation',

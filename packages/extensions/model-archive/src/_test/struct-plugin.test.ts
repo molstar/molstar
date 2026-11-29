@@ -272,7 +272,12 @@ describe('model archive: the stub lists what the start knows (v5 fidelity, L1, L
     const themes = plugin.models.themes.catalog.value.map((t) => t.name);
     expect(themes).toEqual(expect.arrayContaining(['plddt-confidence', 'qmean-score']));
     const presets = plugin.models.presets.catalog.value.map((x) => x.id);
-    expect(presets).toEqual(expect.arrayContaining(['model-archive.preset.plddt', 'model-archive.preset.qmean']));
+    expect(presets).toEqual(expect.arrayContaining(['ext:model-archive-plddt', 'ext:model-archive-qmean']));
+    // both rows in the command menu's Preset group (its key takes no dots), the earlier ids resolved, never listed
+    for (const id of ['ext:model-archive-plddt', 'ext:model-archive-qmean'])
+      expect(plugin.commands.get(`structure.apply-preset.${id}`)).toBeDefined();
+    expect(plugin.models.presets.get('model-archive.preset.plddt')?.id).toBe('ext:model-archive-plddt');
+    expect(presets).not.toContain('model-archive.preset.qmean');
     expect(state(plugin)).toBe('stub');
   });
 
@@ -448,6 +453,7 @@ describe('model archive: the model across replacements, aborts and scopes (revie
     const steps = p.models.history.steps.value.length;
     const applied = await run(p, 'structure.apply-preset', {
       target: { structures: [structure], select: { all: true } },
+      // the id a slice-3 session recorded: its alias still applies (and is recorded as asked)
       preset: 'model-archive.preset.qmean',
       mode: 'replace',
     });

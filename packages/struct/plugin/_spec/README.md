@@ -2971,6 +2971,10 @@ spec composes `Look.with({ wrapped: false })` (the pure catalog only). The hiera
   without its extension). A preset whose `applies` refuses is `struct.preset.not-applicable` with its reason; a failure
   at any point (after the removal, partway through the write) leaves nothing changed (`struct.preset.failed`, or the
   failing code).
+- **Ids** are letters, digits, `:`, `_` and `-` (an extension's `ext:<name>`): the command menu's Preset rows are
+  `structure.apply-preset.<id>`, whose key takes no dot, so a dotted id is in the catalog but never in the menu. A
+  renamed preset keeps its earlier ids as `aliases`: `presets.get` resolves them (a session's applied preset, a load
+  naming one), never listed.
 - **Offered** (`offered(facts)`, optional; `presets.offeredNow`): where the menu offers it, greyed elsewhere with its
   reason, while it still applies when asked (a load, a host's run): for a preset whose `after` judges each structure
   itself (an annotation's service keeping the look where it has nothing). Why apart from `applies`, which refuses: a

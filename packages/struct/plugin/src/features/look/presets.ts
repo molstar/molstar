@@ -50,8 +50,13 @@ export interface PresetResult {
 }
 
 export interface StructPreset<P extends PD.Params = PD.Params> {
-  /** 'atomic-detail', 'ext:anvil-membrane'. */
+  /**
+   * 'atomic-detail', 'ext:anvil-membrane': letters, digits, `:`, `_` and `-` (the command menu's Preset rows are
+   * `structure.apply-preset.<id>`, its key no dots).
+   */
   readonly id: string;
+  /** Its earlier ids: `presets.get` resolves them (a saved session's applied preset, a load naming one); never listed. */
+  readonly aliases?: readonly string[];
   readonly kind: 'hierarchy' | 'representation';
   readonly title: string;
   readonly description?: string;
