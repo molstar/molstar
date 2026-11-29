@@ -82,16 +82,20 @@ async function setup(backend: Backend, modules: ExternalModules) {
   }));
   let time = now();
   const tick = () => canvas.tick((time += 16) as now.Timestamp, { isSynchronous: true, manualDraw: true });
-  /** ticks and draws until the canvas wants no more frames (programs compiled, the scene committed) */
+  /**
+   * ticks and draws until the canvas wants no more frames (programs compiled, the scene committed, reads such as the
+   * Hi-Z levels' arrived): by time, not frames, as a software adapter (CI's lavapipe) answers reads late
+   */
   const settle = async () => {
-    for (let i = 0; i < 40; ++i) {
+    const start = performance.now();
+    for (let i = 0; performance.now() - start < 10_000; ++i) {
       tick();
       canvas.renderView({ isSynchronous: true });
       await canvas.graphics.resources.pending.whenReady();
       if (!canvas.wantsFrames) return i;
-      await new Promise((r) => setTimeout(r, 1));
+      await new Promise((r) => setTimeout(r, 5));
     }
-    throw new Error('the canvas kept wanting frames');
+    throw new Error('the canvas kept wanting frames for 10 s');
   };
   canvas.requestCameraReset({ durationMs: 0 });
   await settle();
