@@ -147,8 +147,9 @@ export const CanvasPropSides = {
     pickingAlphaThreshold: D,
     colorMarker: L,
     highlightColor: L,
-    // the config's (`interaction.marks.tones.secondary`), written with the look, never saved in it
-    highlightSecondaryColor: D,
+    // the config's (`interaction.marks.tones`), written with the look, never saved in it
+    markPrimaryColor: D,
+    markSecondaryColor: D,
     selectColor: L,
     dimColor: L,
     highlightStrength: L,

@@ -5,10 +5,11 @@
   corner clears it (kept inside the plot at its edge); the crosshair goes when the pointer leaves; no scored stroke on the
   diagonal running past the box; axis numbers no longer drawn over a chain's letter ("80B0").
 - `@molstar/ui`: `OverlayButton` (`components/button/button`), a named round chip for a control on a drawing.
-- The PAE box's two ranges are drawn in 3D in two tones: aligned in the highlight color, scored in
-  `config.interaction.marks.tones.secondary` (default `#e8730c`); the plot's outline, axis bars and summary swatches
-  read the same tones.
-- Graphics: a marker's bit 4, the highlight's second tone (`MarkerAction.HighlightSecondary` /
-  `RemoveHighlightSecondary`, cleared by `Clear`), drawn in the renderer's new `highlightSecondaryColor` where neither
-  the highlight nor the select is (WebGL and WebGPU); `LociHighlightManager.highlightSecondary`;
-  `MarkerActions.isAdding` / `isRemoving`.
+- The PAE box's two ranges are drawn in 3D in their tones and stay there while a hover (the plot's crosshair, a
+  residue) is drawn over them: aligned `config.interaction.marks.tones.primary` (default `#f2b400`), scored `.secondary`
+  (default `#e8730c`); the plot's outline, axis bars and summary swatches read the same tones. The marks channel no
+  longer takes part in the one 3D highlight (`config.interaction.channels.marks` is gone).
+- Graphics: a mark's two tones as marker bits of their own, 8 primary and 4 secondary (`MarkerAction.MarkPrimary` /
+  `UnmarkPrimary`, `MarkSecondary` / `UnmarkSecondary`, cleared by `Clear`), drawn in the renderer's new
+  `markPrimaryColor` and `markSecondaryColor` under the highlight and the select (WebGL and WebGPU, the marking pass's
+  fill and edges too); `LociHighlightManager.markTone` / `clearMarkTones`; `MarkerActions.isAdding` / `isRemoving`.

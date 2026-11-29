@@ -388,8 +388,10 @@ export function createTemplateCopyMarkers(getBudget?: () => number): TemplateCop
               k === 'select'
                 ? MarkerAction.Select
                 : k === 'secondary'
-                  ? MarkerAction.HighlightSecondary
-                  : MarkerAction.Highlight;
+                  ? MarkerAction.MarkSecondary
+                  : k === 'primary'
+                    ? MarkerAction.MarkPrimary
+                    : MarkerAction.Highlight;
             forEachCopy(t, (q) => markers.markIndices(q, marked, add));
             all = all ? OrderedSet.union(all, marked) : marked;
             delete w[k];
@@ -425,8 +427,8 @@ export function createTemplateCopyMarkers(getBudget?: () => number): TemplateCop
   };
 }
 
-/** what a template-wide mark is kept by (`TemplateCopyMarkers`): selected, highlighted or in the highlight's second tone */
-type MarkKind = 'select' | 'highlight' | 'secondary';
+/** what a template-wide mark is kept by (`TemplateCopyMarkers`): selected, highlighted or in a mark's tone */
+type MarkKind = 'select' | 'highlight' | 'secondary' | 'primary';
 
 /** the kinds `action` adds to or takes from (none: a toggle, which a template-wide mark is not kept through) */
 function getMarkKinds(action: MarkerAction): readonly MarkKind[] {
@@ -437,11 +439,14 @@ function getMarkKinds(action: MarkerAction): readonly MarkKind[] {
     case MarkerAction.Highlight:
     case MarkerAction.RemoveHighlight:
       return ['highlight'];
-    case MarkerAction.HighlightSecondary:
-    case MarkerAction.RemoveHighlightSecondary:
+    case MarkerAction.MarkSecondary:
+    case MarkerAction.UnmarkSecondary:
       return ['secondary'];
+    case MarkerAction.MarkPrimary:
+    case MarkerAction.UnmarkPrimary:
+      return ['primary'];
     case MarkerAction.Clear:
-      return ['select', 'highlight', 'secondary'];
+      return ['select', 'highlight', 'secondary', 'primary'];
     default:
       return [];
   }

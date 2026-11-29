@@ -27,12 +27,12 @@ export type MarkerData = {
 };
 
 /**
- * The entries marked in two marker bytes (a 16-bit half of a word), for bytes 0–7 (the marker's bits: highlight,
- * select, the highlight's second tone); filled once
+ * The entries marked in two marker bytes (a 16-bit half of a word), for bytes 0–15 (the marker's bits: highlight,
+ * select, a mark's two tones); filled once
  */
-const MarkerCountLut = new Uint8Array(0x0707 + 1);
-for (let hi = 0; hi <= 7; ++hi) {
-  for (let lo = 0; lo <= 7; ++lo) MarkerCountLut[(hi << 8) | lo] = (hi ? 1 : 0) + (lo ? 1 : 0);
+const MarkerCountLut = new Uint8Array(0x0f0f + 1);
+for (let hi = 0; hi <= 15; ++hi) {
+  for (let lo = 0; lo <= 15; ++lo) MarkerCountLut[(hi << 8) | lo] = (hi ? 1 : 0) + (lo ? 1 : 0);
 }
 
 /**

@@ -53,7 +53,7 @@ afterEach(() => {
 
 const Size = 240;
 
-/** The tones the pane passes (the highlight color and the config's second tone). */
+/** The tones the pane passes (`config.interaction.marks.tones`). */
 const tones = new State({ aligned: '#ff6699', scored: '#e8730c' });
 
 function mount() {

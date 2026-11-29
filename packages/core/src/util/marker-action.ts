@@ -5,9 +5,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A marker is a byte of bits: 1 highlight, 2 select, 4 the highlight's second tone (a mark's `secondary`, drawn in the
-// renderer's `highlightSecondaryColor` where neither of the others is set). Statuses (a whole object's marker) are
-// such bytes, 0–7, or -1 when mixed.
+// A marker is a byte of bits: 1 highlight, 2 select, and a mark's two tones, 8 primary and 4 secondary (drawn in the
+// renderer's `markPrimaryColor`, `markSecondaryColor`). Drawn by precedence: the highlight, the select (by
+// `markerPriority` where both), then the primary tone, then the secondary; a mark stays under a highlight and shows again
+// when it goes. Statuses (a whole object's marker) are such bytes, 0–15, or -1 when mixed.
 
 import { Interval } from '@molstar/core/data/int/interval';
 import type { OrderedSet } from '@molstar/core/data/int/ordered-set';
@@ -22,9 +23,12 @@ export enum MarkerAction {
   Deselect = 0x8,
   Toggle = 0x10,
   Clear = 0x20,
-  /** the highlight's second tone (bit 4) */
-  HighlightSecondary = 0x40,
-  RemoveHighlightSecondary = 0x80,
+  /** a mark's secondary tone (bit 4) */
+  MarkSecondary = 0x40,
+  UnmarkSecondary = 0x80,
+  /** a mark's primary tone (bit 8) */
+  MarkPrimary = 0x100,
+  UnmarkPrimary = 0x200,
 }
 
 export type MarkerActions = BitFlags<MarkerAction>;
@@ -33,16 +37,20 @@ export namespace MarkerActions {
 
   export const All = (MarkerAction.Highlight |
     MarkerAction.RemoveHighlight |
-    MarkerAction.HighlightSecondary |
-    MarkerAction.RemoveHighlightSecondary |
+    MarkerAction.MarkSecondary |
+    MarkerAction.UnmarkSecondary |
+    MarkerAction.MarkPrimary |
+    MarkerAction.UnmarkPrimary |
     MarkerAction.Select |
     MarkerAction.Deselect |
     MarkerAction.Toggle |
     MarkerAction.Clear) as MarkerActions;
   export const Highlighting = (MarkerAction.Highlight |
     MarkerAction.RemoveHighlight |
-    MarkerAction.HighlightSecondary |
-    MarkerAction.RemoveHighlightSecondary |
+    MarkerAction.MarkSecondary |
+    MarkerAction.UnmarkSecondary |
+    MarkerAction.MarkPrimary |
+    MarkerAction.UnmarkPrimary |
     MarkerAction.Clear) as MarkerActions;
   export const Selecting = (MarkerAction.Select |
     MarkerAction.Deselect |
@@ -55,8 +63,10 @@ export namespace MarkerActions {
       (a === MarkerAction.RemoveHighlight && b === MarkerAction.Highlight) ||
       (a === MarkerAction.Select && b === MarkerAction.Deselect) ||
       (a === MarkerAction.Deselect && b === MarkerAction.Select) ||
-      (a === MarkerAction.HighlightSecondary && b === MarkerAction.RemoveHighlightSecondary) ||
-      (a === MarkerAction.RemoveHighlightSecondary && b === MarkerAction.HighlightSecondary) ||
+      (a === MarkerAction.MarkSecondary && b === MarkerAction.UnmarkSecondary) ||
+      (a === MarkerAction.UnmarkSecondary && b === MarkerAction.MarkSecondary) ||
+      (a === MarkerAction.MarkPrimary && b === MarkerAction.UnmarkPrimary) ||
+      (a === MarkerAction.UnmarkPrimary && b === MarkerAction.MarkPrimary) ||
       (a === MarkerAction.Toggle && b === MarkerAction.Toggle)
     );
   }
@@ -66,7 +76,8 @@ export namespace MarkerActions {
     return (
       a === MarkerAction.Highlight ||
       a === MarkerAction.Select ||
-      a === MarkerAction.HighlightSecondary ||
+      a === MarkerAction.MarkSecondary ||
+      a === MarkerAction.MarkPrimary ||
       a === MarkerAction.Toggle
     );
   }
@@ -76,14 +87,15 @@ export namespace MarkerActions {
     return (
       a === MarkerAction.RemoveHighlight ||
       a === MarkerAction.Deselect ||
-      a === MarkerAction.RemoveHighlightSecondary ||
+      a === MarkerAction.UnmarkSecondary ||
+      a === MarkerAction.UnmarkPrimary ||
       a === MarkerAction.Clear
     );
   }
 }
 
-/** A marker's bits (0–7), or -1: mixed. */
-export type MarkerStatus = -1 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** A marker's bits (0–15), or -1: mixed. */
+export type MarkerStatus = -1 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
 
 /** The bit an action sets or clears (0 for `Toggle`, `Clear`, `None`). */
 function markerBit(action: MarkerAction): number {
@@ -94,9 +106,12 @@ function markerBit(action: MarkerAction): number {
     case MarkerAction.Select:
     case MarkerAction.Deselect:
       return 2;
-    case MarkerAction.HighlightSecondary:
-    case MarkerAction.RemoveHighlightSecondary:
+    case MarkerAction.MarkSecondary:
+    case MarkerAction.UnmarkSecondary:
       return 4;
+    case MarkerAction.MarkPrimary:
+    case MarkerAction.UnmarkPrimary:
+      return 8;
     default:
       return 0;
   }
@@ -126,11 +141,17 @@ export function applyMarkerActionAtPosition(array: Uint8Array, i: number, action
     case MarkerAction.Clear:
       array[i] = 0;
       break;
-    case MarkerAction.HighlightSecondary:
+    case MarkerAction.MarkSecondary:
       array[i] |= 4;
       break;
-    case MarkerAction.RemoveHighlightSecondary:
+    case MarkerAction.UnmarkSecondary:
       array[i] &= ~4;
+      break;
+    case MarkerAction.MarkPrimary:
+      array[i] |= 8;
+      break;
+    case MarkerAction.UnmarkPrimary:
+      array[i] &= ~8;
       break;
   }
 }
@@ -178,11 +199,17 @@ export function applyMarkerAction(array: Uint8Array, set: OrderedSet, action: Ma
       case MarkerAction.Clear:
         for (let i = viewStart; i < viewEnd; ++i) view[i] = 0;
         break;
-      case MarkerAction.HighlightSecondary:
+      case MarkerAction.MarkSecondary:
         for (let i = viewStart; i < viewEnd; ++i) view[i] |= 0x04040404;
         break;
-      case MarkerAction.RemoveHighlightSecondary:
+      case MarkerAction.UnmarkSecondary:
         for (let i = viewStart; i < viewEnd; ++i) view[i] &= ~0x04040404;
+        break;
+      case MarkerAction.MarkPrimary:
+        for (let i = viewStart; i < viewEnd; ++i) view[i] |= 0x08080808;
+        break;
+      case MarkerAction.UnmarkPrimary:
+        for (let i = viewStart; i < viewEnd; ++i) view[i] &= ~0x08080808;
         break;
       default:
         assertUnreachable(action);
@@ -215,11 +242,17 @@ export function applyMarkerAction(array: Uint8Array, set: OrderedSet, action: Ma
       case MarkerAction.Clear:
         for (let i = 0, il = set.length; i < il; ++i) array[set[i]] = 0;
         break;
-      case MarkerAction.HighlightSecondary:
+      case MarkerAction.MarkSecondary:
         for (let i = 0, il = set.length; i < il; ++i) array[set[i]] |= 4;
         break;
-      case MarkerAction.RemoveHighlightSecondary:
+      case MarkerAction.UnmarkSecondary:
         for (let i = 0, il = set.length; i < il; ++i) array[set[i]] &= ~4;
+        break;
+      case MarkerAction.MarkPrimary:
+        for (let i = 0, il = set.length; i < il; ++i) array[set[i]] |= 8;
+        break;
+      case MarkerAction.UnmarkPrimary:
+        for (let i = 0, il = set.length; i < il; ++i) array[set[i]] &= ~8;
         break;
       default:
         assertUnreachable(action);
@@ -235,7 +268,7 @@ export interface MarkerInfo {
    * -1: unclear, need to be calculated
    */
   average: 0 | 1 | -1;
-  /** All marked alike: their bits (0: none marked; 1 highlighted, 2 selected, 4 the second tone, or-ed); -1: mixed */
+  /** All marked alike: their bits (0: none marked; 1 highlighted, 2 selected, 4 and 8 a mark's tones, or-ed); -1: mixed */
   status: MarkerStatus;
 }
 
@@ -245,9 +278,7 @@ export function getMarkerInfo(action: MarkerAction, currentStatus: MarkerStatus)
   if (action === MarkerAction.None) return { average: -1, status: -1 };
   if (currentStatus === -1) {
     // mixed: a bit set everywhere leaves all marked; one cleared or toggled, unclear
-    const adds =
-      action === MarkerAction.Highlight || action === MarkerAction.Select || action === MarkerAction.HighlightSecondary;
-    return { average: adds ? 1 : -1, status: -1 };
+    return { average: MarkerActions.isAdding(action) && action !== MarkerAction.Toggle ? 1 : -1, status: -1 };
   }
   let status: number;
   if (action === MarkerAction.Toggle) status = currentStatus ^ 2;
@@ -266,11 +297,13 @@ export function getPartialMarkerAverage(action: MarkerAction, currentStatus: Mar
   switch (action) {
     case MarkerAction.Highlight:
     case MarkerAction.Select:
-    case MarkerAction.HighlightSecondary:
+    case MarkerAction.MarkSecondary:
+    case MarkerAction.MarkPrimary:
       return 0.5;
     case MarkerAction.RemoveHighlight:
     case MarkerAction.Deselect:
-    case MarkerAction.RemoveHighlightSecondary:
+    case MarkerAction.UnmarkSecondary:
+    case MarkerAction.UnmarkPrimary:
       if (currentStatus === -1) return -1;
       if (currentStatus === 0) return 0;
       // another bit everywhere: some marked still; only this bit, unclear

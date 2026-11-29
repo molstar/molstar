@@ -90,19 +90,19 @@ comments cite its sections.
   of the pair (an act, with Restore; never while a box shows: EC-226); a dragged box (new, moved, resized by its edges
   and corners, its handles with resize cursors) marks its aligned range `primary` (its outline, a bar on the left axis)
   and its scored range `secondary` (a bar on the top axis; no stroke on the diagonal, which ran past the box), in the 3D
-  view's tones (`paeTones`: the canvas look's highlight color, `config.interaction.marks.tones`; none fixed in the plot)
-  by `highlight.mark` owned by the pane's id, so the viewer clears them when the pane closes (EC-226), and the plot
-  unmarks them when it goes (another structure, its PAE gone). Select selects both ranges. **The box's hit test**: an
-  edge is grabbed 6 px outside it and at most a third of the box's side inside, the nearer of two opposite edges, so a
-  small box keeps a middle that moves it (all four edges at once collapsed it to a cell); a press off the box draws a
-  new one, released without a drag it clears the box (a box filling the plot leaves no room to draw: its ✕, Escape);
-  Escape during a drag ends it, the box as it was. **Its ✕** is `@molstar/ui`'s `OverlayButton` (a control on a drawing)
-  at the box's top-right corner, outside it and kept inside the plot where the box meets its edge, beside the plot (an
-  image's content is presentational), named "Clear the box"; it unmarks, as the summary's ✕ does. In 3D the two ranges
-  are drawn in those tones (plugin › Interaction › Channels: the highlight and its second tone); while a hover (the
-  plot's crosshair too) wins the one highlight, it is drawn instead. Keys in the focused plot: arrows move a cell
-  cursor, Shift+arrows grow a box from it, Enter selects the pair, Escape clears the box. `pae.show`'s residue puts the
-  cursor there. Pointer input once a frame (EC-225).
+  view's tones (`paeTones`: `config.interaction.marks.tones`, yellow and orange by default; none fixed in the plot) by
+  `highlight.mark` owned by the pane's id, so the viewer clears them when the pane closes (EC-226), and the plot unmarks
+  them when it goes (another structure, its PAE gone). Select selects both ranges. **The box's hit test**: an edge is
+  grabbed 6 px outside it and at most a third of the box's side inside, the nearer of two opposite edges, so a small box
+  keeps a middle that moves it (all four edges at once collapsed it to a cell); a press off the box draws a new one,
+  released without a drag it clears the box (a box filling the plot leaves no room to draw: its ✕, Escape); Escape
+  during a drag ends it, the box as it was. **Its ✕** is `@molstar/ui`'s `OverlayButton` (a control on a drawing) at the
+  box's top-right corner, outside it and kept inside the plot where the box meets its edge, beside the plot (an image's
+  content is presentational), named "Clear the box"; it unmarks, as the summary's ✕ does. In 3D the two ranges are drawn
+  in those tones and stay while a hover (the plot's crosshair, a residue) is drawn over them (plugin › Interaction ›
+  Channels: marks are their own channel). Keys in the focused plot: arrows move a cell cursor, Shift+arrows grow a box
+  from it, Enter selects the pair, Escape clears the box. `pae.show`'s residue puts the cursor there. Pointer input once
+  a frame (EC-225).
 - **The toolbar button** (`model-archive.toolbar.pae`, "Predicted aligned error", the PAE glyph of `struct/glyph.ts`: a
   square split in four with a block on its diagonal; the pane, the row and the atom menu row carry it too): shown while
   a model may have a PAE (before a fetch), pressed while the pane is open (`viewer.panes`); a press opens it

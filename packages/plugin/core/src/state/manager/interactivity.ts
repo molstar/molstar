@@ -199,8 +199,8 @@ namespace InteractivityManager {
 
   export class LociHighlightManager extends LociMarkManager {
     private prev: Representation.Loci[] = [];
-    /** what `highlightSecondary` marked (the highlight's second tone, `MarkerAction.HighlightSecondary`) */
-    private prevSecondary: Representation.Loci[] = [];
+    /** what `markTone` marked, its action's removal with it (a mark's tones: bits of their own, under the highlight) */
+    private marked: { loci: Representation.Loci; remove: MarkerAction }[] = [];
 
     private isHighlighted(loci: Representation.Loci) {
       for (const p of this.prev) {
@@ -219,22 +219,26 @@ namespace InteractivityManager {
         this.mark(p, MarkerAction.RemoveHighlight, noRender);
       }
       this.prev.length = 0;
-      for (const p of this.prevSecondary) {
-        this.mark(p, MarkerAction.RemoveHighlightSecondary, noRender);
-      }
-      this.prevSecondary.length = 0;
     };
 
     /**
-     * Marks `current` in the highlight's second tone (the renderer's `highlightSecondaryColor`, drawn where no highlight
-     * or select is); cleared with the highlights (`clearHighlights`).
+     * Marks `current` in a mark's tone (the renderer's `markPrimaryColor` or `markSecondaryColor`, drawn under the
+     * highlight and the select): its own bits, so a highlight comes and goes over it; cleared by `clearMarkTones`.
      */
-    highlightSecondary(current: Representation.Loci, applyGranularity = true) {
+    markTone(current: Representation.Loci, tone: 'primary' | 'secondary', applyGranularity = true) {
       const normalized = this.normalizedLoci(current, applyGranularity);
-      for (const p of this.prevSecondary) if (Representation.Loci.areEqual(p, normalized)) return;
-      this.mark(normalized, MarkerAction.HighlightSecondary);
-      this.prevSecondary.push(normalized);
+      const primary = tone === 'primary';
+      this.mark(normalized, primary ? MarkerAction.MarkPrimary : MarkerAction.MarkSecondary);
+      this.marked.push({
+        loci: normalized,
+        remove: primary ? MarkerAction.UnmarkPrimary : MarkerAction.UnmarkSecondary,
+      });
     }
+
+    clearMarkTones = (noRender = false) => {
+      for (const m of this.marked) this.mark(m.loci, m.remove, noRender);
+      this.marked.length = 0;
+    };
 
     highlight(current: Representation.Loci, applyGranularity = true) {
       const normalized = this.normalizedLoci(current, applyGranularity);
@@ -279,7 +283,7 @@ namespace InteractivityManager {
     dispose() {
       super.dispose();
       this.prev.length = 0;
-      this.prevSecondary.length = 0;
+      this.marked.length = 0;
     }
   }
 

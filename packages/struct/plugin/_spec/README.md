@@ -1238,8 +1238,8 @@ doubt), and the core's defaults never name an extension.
 | `config.interaction.clickSlopPx`                                         | 4 px; 10 on touch (`pointer`, `touch`)                                                                                                                                       |
 | `config.interaction.labels.maxLines`, `formats`, `budgetMs`              | 6; `text`, `html`, `markdown`; 2 ms                                                                                                                                          |
 | `config.interaction.labels.delayMs`, `priority`                          | the core's 0, the extensions' 120 ms; each provider's own                                                                                                                    |
-| `config.interaction.channels.<name>.priority`, `.color`                  | hover 50, link 45, preview 40, measurement 35, search 30, marks 10; the theme's                                                                                              |
-| `config.interaction.marks.tones`                                         | the theme's two                                                                                                                                                              |
+| `config.interaction.channels.<name>.priority`, `.color`                  | hover 50, link 45, preview 40, measurement 35, search 30; the theme's                                                                                                        |
+| `config.interaction.marks.tones`                                         | `#f2b400`, `#e8730c` (3D and 2D)                                                                                                                                             |
 | `config.interaction.touch.holdMs`, `hover`, `plot.click`                 | 400; `'hold'`; `'select'` (the viewer's)                                                                                                                                     |
 | `config.events.doubleClick`, `doubleClickMs`                             | `'immediate'`; 300                                                                                                                                                           |
 | `config.focus.history.limit`, `radius`, `frame`                          | 10; 5 Å; on                                                                                                                                                                  |
@@ -2006,23 +2006,23 @@ pick (the measure tool's, a plot's) and a host's ask the same pass the pointer d
 `highlight.mark { owner, target, tone?, dim? }`, one mark per tone, a new one of a tone replacing it;
 `highlight.unmark { owner, target? }`). A channel is written only when its target changes (`changed: false` otherwise).
 2D surfaces light rows from both, each channel's color `config.interaction.channels.<name>.color` (unset: the theme's).
-**A mark's two tones** are the 3D view's and every 2D surface reads them from one place: `primary` is the highlight (the
-canvas look's highlight color; `config.interaction.marks.tones.primary` recolors only 2D surfaces), `secondary` the
-highlight's second tone, `config.interaction.marks.tones.secondary` (default `#e8730c`, the PAE plot's scored orange),
-which the canvas feature writes to the renderer as `highlightSecondaryColor` with the look (a config value: never saved
-in the look, classified `device` in `CanvasPropSides`). The engine draws it from a marker's bit 4
-(`MarkerAction.HighlightSecondary`, `LociHighlightManager.highlightSecondary`, cleared by `clearHighlights` and
-`Clear`): where neither the highlight (bit 1) nor the select (bit 2) is, so a hover over a secondary mark reads as the
-hover and a selection as today. Why one bit, not two: the highlight is one color for hover and primary marks alike, and
-the shader decodes one more bit at no cost. **In 3D one highlight**: the channel of the highest priority
-(`config.interaction.channels.<name>.priority`: hover 50, link 45, preview 40, measurement 35, search 30, marks 10)
-draws it, every owner's marks together in their tones, written to the engine's highlight manager (drawn on the attached
-canvas through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the
-canvas is cleared and what wins written, as a hover cleared while detached reached no canvas) once a microtask (however
-many changes came; a settle source while pending) and only when what wins changed: its kind, name and version, or the
-scene (an engine update redraws, an undo and a redo too). The comparison reads numbers and names; a hover's pick goes to
-the engine as it gave it, with the hover level as the highlight's granularity (the engine makes the level's atoms).
-Selection is not a channel (plugin › Selection).
+**Marks are their own channel in 3D**, drawn always while their owner has them, under the one highlight: each tone a
+marker bit of its own (the engine's bits 8 primary and 4 secondary, `MarkerAction.MarkPrimary`, `MarkSecondary`;
+`LociHighlightManager.markTone`, cleared by `clearMarkTones` and `Clear`), so a hover (bit 1) comes and goes over them
+and a selection (bit 2) is drawn as today; precedence hover > select > primary > secondary, and where both tones share a
+residue the primary wins (one color a residue, as the plot's outline is the primary's). Why: the author kept the box's
+ranges visible while pointing at the plot or a residue ("Yes, keep them"). The tones are one source,
+`config.interaction.marks.tones` (`primary` `#f2b400`, `secondary` `#e8730c`, the PAE plot's yellow and orange): the
+canvas feature writes them to the renderer (`markPrimaryColor`, `markSecondaryColor`) with the look (config values:
+never saved in the look, classified `device` in `CanvasPropSides`), and every 2D surface reads them there. **In 3D one
+highlight**: the channel of the highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45,
+preview 40, measurement 35, search 30) draws it, written to the engine's highlight manager (drawn on the attached canvas
+through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the canvas is
+cleared and what wins written, as a hover cleared while detached reached no canvas) once a microtask (however many
+changes came; a settle source while pending) and only when what wins changed: its kind, name and version, or the scene
+(an engine update redraws, an undo and a redo too); the marks likewise when they or the scene changed. The comparison
+reads numbers and names; a hover's pick goes to the engine as it gave it, with the hover level as the highlight's
+granularity (the engine makes the level's atoms). Selection is not a channel (plugin › Selection).
 
 ### Granularity
 

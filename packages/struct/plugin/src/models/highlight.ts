@@ -6,8 +6,8 @@
 
 // `plugin.models.highlight` (plugin › Interaction › Channels): lit targets by channel (`hover` from the hover model,
 // `link`, `preview`, `search`, `measurement`, a host's own) and marks by owner, two tones. Every 2D surface lights
-// rows from both; in 3D one highlight, the channel of the highest priority drawing it (marks in their two tones: the
-// highlight and its second tone, the engine's marker bit 4), written once a microtask (the hover feature's marks writer). A channel is written only when its target changes; one
+// rows from both; in 3D one highlight, the channel of the highest priority drawing it, and the marks under it in their
+// two tones (marker bits of their own), written once a microtask (the hover feature's marks writer). A channel is written only when its target changes; one
 // whose structure left the scene is cleared.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';

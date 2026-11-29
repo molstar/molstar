@@ -251,8 +251,9 @@ export const RendererParams = {
       'Tint marked and dim unmarked objects, by the marking pass when enabled, otherwise in the material color.',
   }),
   highlightColor: PD.Color(Color.fromNormalizedRgb(1.0, 0.4, 0.6)),
-  // the highlight's second tone (a marker's bit 4, marker-action.ts): where neither the highlight nor the select is
-  highlightSecondaryColor: PD.Color(Color(0xe8730c)),
+  // a mark's two tones (a marker's bits 8 and 4, marker-action.ts): under the highlight and the select
+  markPrimaryColor: PD.Color(Color(0xf2b400)),
+  markSecondaryColor: PD.Color(Color(0xe8730c)),
   selectColor: PD.Color(Color.fromNormalizedRgb(0.2, 1.0, 0.1)),
   dimColor: PD.Color(Color.fromNormalizedRgb(1.0, 1.0, 1.0)),
   highlightStrength: PD.Numeric(0.3, { min: 0.0, max: 1.0, step: 0.1 }),
@@ -571,7 +572,8 @@ namespace Renderer {
       uPickingAlphaThreshold: ValueCell.create(p.pickingAlphaThreshold),
 
       uHighlightColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.highlightColor)),
-      uHighlightSecondaryColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.highlightSecondaryColor)),
+      uMarkPrimaryColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.markPrimaryColor)),
+      uMarkSecondaryColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.markSecondaryColor)),
       uSelectColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.selectColor)),
       uDimColor: ValueCell.create(Color.toVec3Normalized(Vec3(), p.dimColor)),
       uHighlightStrength: ValueCell.create(p.highlightStrength),
@@ -1628,14 +1630,18 @@ namespace Renderer {
             Color.toVec3Normalized(globalUniforms.uHighlightColor.ref.value, p.highlightColor),
           );
         }
-        if (
-          props.highlightSecondaryColor !== undefined &&
-          props.highlightSecondaryColor !== p.highlightSecondaryColor
-        ) {
-          p.highlightSecondaryColor = props.highlightSecondaryColor;
+        if (props.markPrimaryColor !== undefined && props.markPrimaryColor !== p.markPrimaryColor) {
+          p.markPrimaryColor = props.markPrimaryColor;
           ValueCell.update(
-            globalUniforms.uHighlightSecondaryColor,
-            Color.toVec3Normalized(globalUniforms.uHighlightSecondaryColor.ref.value, p.highlightSecondaryColor),
+            globalUniforms.uMarkPrimaryColor,
+            Color.toVec3Normalized(globalUniforms.uMarkPrimaryColor.ref.value, p.markPrimaryColor),
+          );
+        }
+        if (props.markSecondaryColor !== undefined && props.markSecondaryColor !== p.markSecondaryColor) {
+          p.markSecondaryColor = props.markSecondaryColor;
+          ValueCell.update(
+            globalUniforms.uMarkSecondaryColor,
+            Color.toVec3Normalized(globalUniforms.uMarkSecondaryColor.ref.value, p.markSecondaryColor),
           );
         }
         if (props.selectColor !== undefined && props.selectColor !== p.selectColor) {

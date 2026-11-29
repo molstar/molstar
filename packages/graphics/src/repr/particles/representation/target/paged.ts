@@ -11,7 +11,7 @@ import { Interval, OrderedSet, SortedArray } from '@molstar/core/data/int';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import type { Boundary } from '@molstar/core/math/geometry/boundary';
 import { Quat, Vec3 } from '@molstar/core/math/linear-algebra';
-import { applyMarkerAction, MarkerAction } from '@molstar/core/util/marker-action';
+import { applyMarkerAction, MarkerAction, MarkerActions } from '@molstar/core/util/marker-action';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import {
   type ParticleList,
@@ -1017,8 +1017,8 @@ export function createTargetPagedObject(materialId: number, graphics: GraphicsCo
     if (copyMarkers.copyCount === 0) return none;
     if (isEveryLoci(loci)) return { copies: copyMarkers.markAll(action), store: false };
     if (!Particle.isLoci(loci) || loci.particles !== list) return none;
-    const adds =
-      action === MarkerAction.Highlight || action === MarkerAction.Select || action === MarkerAction.HighlightSecondary;
+    // a bit set, not a toggle
+    const adds = MarkerActions.isAdding(action) && action !== MarkerAction.Toggle;
     let copies = false;
     let storeChanged = false;
     const spread = (of: number) => {

@@ -76,9 +76,8 @@ vec4 getEdge(const in vec2 coords) {
 
     float visibility = marked.x > 0.5 ? 1.0 : 0.0;
     float mask = texture2D(tMaskTexture, coords).r;
-    float marker = marked.y > 0.75 ? 1.0 : marked.y > 0.25 ? 0.5 : 0.0;
     float fogAlpha = marked.z;
-    return vec4(visibility, mask, marker, edge * fogAlpha);
+    return vec4(visibility, mask, marked.y, edge * fogAlpha);
 }
 
 void main() {
@@ -103,8 +102,8 @@ void main() {
         float coverage = 1.0 - m.r;
         if (coverage > 0.0) {
             vec3 marked = clamp((m.gba - m.r) / max(coverage, 0.001), 0.0, 1.0);
-            fillRgb = marked.y > 0.75 ? uHighlightFillColor : marked.y > 0.25 ? uHighlightSecondaryFillColor : uSelectFillColor;
-            float fillStrength = marked.y > 0.25 ? uHighlightFillStrength : uSelectFillStrength;
+            fillRgb = marked.y > 0.83 ? uHighlightFillColor : marked.y > 0.5 ? uMarkPrimaryFillColor : marked.y > 0.17 ? uMarkSecondaryFillColor : uSelectFillColor;
+            float fillStrength = marked.y > 0.17 ? uHighlightFillStrength : uSelectFillStrength;
             fillFogAlpha = marked.z;
             // marked.x: 1.0 = hidden, 0.0 = visible; without depth test every marked texel reads as hidden
             float visibility = uDepthTest && marked.x > 0.5 ? 0.0 : 1.0;
@@ -151,10 +150,10 @@ void main() {
     float edgeAlpha = 0.0;
     if (e.a > 0.0) {
         vec3 edgeValue = e.rgb;
-        edgeRgb = edgeValue.z > 0.75 ? uHighlightEdgeColor : edgeValue.z > 0.25 ? uHighlightSecondaryEdgeColor : uSelectEdgeColor;
+        edgeRgb = edgeValue.z > 0.83 ? uHighlightEdgeColor : edgeValue.z > 0.5 ? uMarkPrimaryEdgeColor : edgeValue.z > 0.17 ? uMarkSecondaryEdgeColor : uSelectEdgeColor;
         edgeRgb = edgeValue.y > 0.5 ? edgeRgb : edgeRgb * uInnerEdgeFactor;
         edgeAlpha = (edgeValue.x > 0.5 ? uGhostEdgeStrength : 1.0) * e.a;
-        edgeAlpha *= edgeValue.z > 0.25 ? uHighlightEdgeStrength : uSelectEdgeStrength;
+        edgeAlpha *= edgeValue.z > 0.17 ? uHighlightEdgeStrength : uSelectEdgeStrength;
     }
 
     // premultiplied, so that partially covered pixels are not weighted by alpha twice; dim, fill, edge from bottom to top

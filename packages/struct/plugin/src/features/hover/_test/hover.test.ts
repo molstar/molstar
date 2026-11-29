@@ -291,32 +291,49 @@ describe('highlight channels and marks', () => {
     expect(p.models.highlight.marks.value.has('pae')).toBe(false);
   });
 
-  it("a mark's tones in 3D: primary the highlight, secondary the highlight's second tone; cleared with its owner", async () => {
+  it("a mark's tones in 3D: bits of their own, drawn while their owner has them, a hover over and off them; cleared with the owner", async () => {
     const h = lociHighlights();
     const actions: { action: MarkerAction; residues: number }[] = [];
     const provider = (l: { loci: unknown }, action: MarkerAction) =>
       actions.push({ action, residues: StructureElement.Loci.size(l.loci as StructureElement.Loci) });
     h.addProvider(provider as never);
+    const isMark = (a: MarkerAction) =>
+      a === MarkerAction.MarkPrimary ||
+      a === MarkerAction.MarkSecondary ||
+      a === MarkerAction.UnmarkPrimary ||
+      a === MarkerAction.UnmarkSecondary;
     try {
       const a = { structures: [p.structureRef], select: { address: 'A:1-3' } };
       const b = { structures: [p.structureRef], select: { address: 'A:30-31' } };
       await p.run('highlight.mark', { owner: 'pae', target: a, tone: 'primary' });
       await p.settle();
-      expect(actions.map((x) => x.action)).toEqual([MarkerAction.Highlight]);
+      expect(actions.map((x) => x.action)).toEqual([MarkerAction.MarkPrimary]);
       actions.length = 0;
       await p.run('highlight.mark', { owner: 'pae', target: b, tone: 'secondary' });
       await p.settle();
-      // the marks written again: the primary's cleared first, then each in its tone
-      const marked = actions.filter((x) => x.action !== MarkerAction.RemoveHighlight);
-      expect(marked.map((x) => x.action)).toEqual([MarkerAction.Highlight, MarkerAction.HighlightSecondary]);
+      // the marks written again: cleared first, then each in its tone
+      const marked = actions.filter((x) => x.action !== MarkerAction.UnmarkPrimary);
+      expect(marked.map((x) => x.action)).toEqual([MarkerAction.MarkPrimary, MarkerAction.MarkSecondary]);
       expect(marked[1].residues).toBe(
         StructureElement.Loci.size(reader().resolveLoci('A:30-31').loci.get(p.structureRef)!),
       );
+      // a hover over them (the plot's crosshair) and off: the highlight comes and goes, the marks stay
+      actions.length = 0;
+      await p.run('hover.set', {
+        target: { structures: [p.structureRef], select: { address: 'A:2' } },
+        surface: 'pae',
+      });
+      await p.settle();
+      expect(actions.map((x) => x.action)).toContain(MarkerAction.Highlight);
+      await p.run('hover.clear', { surface: 'pae' });
+      await p.settle();
+      expect(actions.map((x) => x.action)).toContain(MarkerAction.RemoveHighlight);
+      expect(actions.filter((x) => isMark(x.action))).toEqual([]);
       actions.length = 0;
       await p.run('highlight.unmark', { owner: 'pae' });
       await p.settle();
       expect(actions.map((x) => x.action).sort()).toEqual(
-        [MarkerAction.RemoveHighlight, MarkerAction.RemoveHighlightSecondary].sort(),
+        [MarkerAction.UnmarkPrimary, MarkerAction.UnmarkSecondary].sort(),
       );
     } finally {
       h.removeProvider(provider as never);

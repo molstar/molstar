@@ -14,9 +14,10 @@ import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
-// The highlight's second tone (a marker's bit 4, `marker-action.ts`) drawn on WebGPU: in the renderer's
-// `highlightSecondaryColor` where neither the highlight nor the select is; a highlight over it reads as the highlight,
-// a select as today. Both paths: a whole object's status (the uniform) and a part of it (the marker texture).
+// A mark's two tones (a marker's bits 8 and 4, `marker-action.ts`) drawn on WebGPU: in the renderer's
+// `markPrimaryColor` and `markSecondaryColor`, the primary where both; a highlight over them reads as the highlight, a
+// select as today, and the mark shows again when they go. Both paths: a whole object's status (the uniform) and a part
+// of it (the marker texture).
 
 /** a grid of atoms, one chain */
 const GridPdb = `${Array.from({ length: 24 }, (_, i) => {
@@ -61,7 +62,8 @@ async function checkTones(marking: boolean) {
         colorMarker: true,
         backgroundColor: Color(0x000000),
         highlightColor: Color(0xff0000),
-        highlightSecondaryColor: Color(0x0000ff),
+        markPrimaryColor: Color(0x0000ff),
+        markSecondaryColor: Color(0x00ffff),
         selectColor: Color(0x00ff00),
         highlightStrength: 1,
         selectStrength: 1,
@@ -83,7 +85,17 @@ async function checkTones(marking: boolean) {
       for (let o = 0; o < px.length; o += 4) for (let c = 0; c < 3; ++c) s[c] += px[o + c];
       return s;
     };
-    const dominant = (s: number[]) => ['red', 'green', 'blue'][s.indexOf(Math.max(...s))];
+    /** the nearest of the test's colors to the drawn pixels' (by direction) */
+    const Colors = { red: [1, 0, 0], green: [0, 1, 0], blue: [0, 0, 1], cyan: [0, 1, 1] } as const;
+    const dominant = (s: number[]) => {
+      let best = '';
+      let score = -1;
+      for (const [name, c] of Object.entries(Colors)) {
+        const d = (s[0] * c[0] + s[1] * c[1] + s[2] * c[2]) / (Math.hypot(...s) * Math.hypot(...c) || 1);
+        if (d > score) [best, score] = [name, d];
+      }
+      return best;
+    };
     canvas.commit(true);
     const plain = await sums();
     expect(plain[0]).toBeGreaterThan(0);
@@ -95,26 +107,38 @@ async function checkTones(marking: boolean) {
     {
       const enabled = marking;
       canvas.setProps({ marking: { ...canvas.props.marking, enabled } });
-      // a whole object (its status, the uniform)
-      canvas.mark({ loci: EveryLoci }, MarkerAction.HighlightSecondary);
-      expect(dominant(await sums()), `secondary, marking ${enabled}`).toBe('blue');
+      const at = `marking ${enabled}`;
+      // a whole object (its status, the uniform): primary blue, secondary cyan, the primary where both
+      canvas.mark({ loci: EveryLoci }, MarkerAction.MarkPrimary);
+      expect(dominant(await sums()), `primary, ${at}`).toBe('blue');
+      canvas.mark({ loci: EveryLoci }, MarkerAction.MarkSecondary);
+      expect(dominant(await sums()), `both: the primary, ${at}`).toBe('blue');
+      canvas.mark({ loci: EveryLoci }, MarkerAction.UnmarkPrimary);
+      expect(dominant(await sums()), `secondary, ${at}`).toBe('cyan');
+      canvas.mark({ loci: EveryLoci }, MarkerAction.MarkPrimary);
+      // a hover over the mark, then off it: the mark again
       canvas.mark({ loci: EveryLoci }, MarkerAction.Highlight);
-      expect(dominant(await sums()), `highlight over secondary, marking ${enabled}`).toBe('red');
+      expect(dominant(await sums()), `a hover over it, ${at}`).toBe('red');
       canvas.mark({ loci: EveryLoci }, MarkerAction.RemoveHighlight);
-      expect(dominant(await sums()), `secondary again, marking ${enabled}`).toBe('blue');
+      expect(dominant(await sums()), `the hover gone, ${at}`).toBe('blue');
       canvas.mark({ loci: EveryLoci }, MarkerAction.Select);
-      expect(dominant(await sums()), `select over secondary, marking ${enabled}`).toBe('green');
+      expect(dominant(await sums()), `a select over it, ${at}`).toBe('green');
+      canvas.mark({ loci: EveryLoci }, MarkerAction.Deselect);
+      expect(dominant(await sums()), `the select gone, ${at}`).toBe('blue');
       canvas.mark({ loci: EveryLoci }, MarkerAction.Clear);
       const cleared = await sums();
       expect(Math.abs(cleared[2] - plain[2])).toBeLessThan(plain[2] * 0.05 + 1);
 
       // a part (the marker texture): half the atoms, the rest unmarked
-      half(MarkerAction.HighlightSecondary);
+      half(MarkerAction.MarkPrimary);
       const toned = await sums();
-      expect(toned[2], `a part in the second tone, marking ${enabled}`).toBeGreaterThan(plain[2] * 1.5);
+      expect(toned[2], `a part in the primary tone, ${at}`).toBeGreaterThan(plain[2] * 1.5);
       half(MarkerAction.Highlight);
       const over = await sums();
-      expect(over[0], `a part highlighted over it, marking ${enabled}`).toBeGreaterThan(over[2]);
+      expect(over[0], `a part hovered over it, ${at}`).toBeGreaterThan(over[2]);
+      half(MarkerAction.RemoveHighlight);
+      const back = await sums();
+      expect(Math.abs(back[2] - toned[2]), `the part's mark back, ${at}`).toBeLessThan(toned[2] * 0.05 + 1);
       canvas.mark({ loci: EveryLoci }, MarkerAction.Clear);
     }
   } finally {
@@ -123,7 +147,7 @@ async function checkTones(marking: boolean) {
 }
 
 describe.skipIf(!WebGPU.module)("the highlight's second tone on WebGPU", () => {
-  it('drawn in its color; under a highlight the highlight, under a select the select; cleared (the tint)', async () => {
+  it('both tones in their colors, the primary where both; a hover or a select over them, then the mark again (the tint)', async () => {
     await checkTones(false);
   }, 60_000);
 

@@ -59,16 +59,20 @@ describe('the engine writes the view', () => {
     expect(standIn.props.renderer.backgroundColor).toBe(0xffffff);
   });
 
-  it("a mark's second tone is the config's (`interaction.marks.tones.secondary`), written to the renderer", async () => {
+  it("a mark's two tones are the config's (`interaction.marks.tones`), written to the renderer", async () => {
     const standIn = await attached();
-    // the default: the PAE plot's scored orange
-    expect(standIn.props.renderer.highlightSecondaryColor).toBe(0xe8730c);
+    // the defaults: the PAE plot's aligned yellow and scored orange
+    expect(standIn.props.renderer.markPrimaryColor).toBe(0xf2b400);
+    expect(standIn.props.renderer.markSecondaryColor).toBe(0xe8730c);
     await q!.dispose();
-    const other = await attached({ config: { interaction: { marks: { tones: { secondary: '#3366ff' } } } } as never });
-    expect(other.props.renderer.highlightSecondaryColor).toBe(0x3366ff);
-    // a look written again keeps it
+    const tones = { primary: '#22aa44', secondary: '#3366ff' };
+    const other = await attached({ config: { interaction: { marks: { tones } } } as never });
+    expect(other.props.renderer.markPrimaryColor).toBe(0x22aa44);
+    expect(other.props.renderer.markSecondaryColor).toBe(0x3366ff);
+    // a look written again keeps them
     await q!.commands.run('canvas.set-shown-background', { color: 0xffffff });
     await q!.settle();
-    expect(other.props.renderer.highlightSecondaryColor).toBe(0x3366ff);
+    expect(other.props.renderer.markPrimaryColor).toBe(0x22aa44);
+    expect(other.props.renderer.markSecondaryColor).toBe(0x3366ff);
   });
 });

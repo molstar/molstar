@@ -64,7 +64,7 @@ describe('a structure that leaves', () => {
       target: { structures: [p.structureRef], select: { address: 'A:1-10' } },
     });
     await p.settle();
-    const draw = vi.spyOn(p.engine.managers.interactivity.lociHighlights, 'highlight');
+    const draw = vi.spyOn(p.engine.managers.interactivity.lociHighlights, 'markTone');
     const cartoon = [...p.engine.state.data.cells.values()].find((c) => c.obj?.type.name === 'Structure 3D')?.transform
       .ref;
     expect(cartoon).toBeDefined();
