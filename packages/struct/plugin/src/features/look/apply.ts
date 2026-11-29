@@ -17,6 +17,7 @@ import type { PluginContext } from '@molstar/plugin/context';
 import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
 import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
 import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
+import { nodeLabel, StepWords, targetWords } from '../../commands/step-words.js';
 import type { Cmd, StructGroupScope } from '../../commands/table.js';
 import type { SceneDiff, StructCommand } from '../../commands/types.js';
 import type { SavedComponent, SavedPresetData } from '../../models/look-config.js';
@@ -369,8 +370,15 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
         const code = (r as { detail?: { code?: string } }).detail?.code ?? 'struct.preset.failed';
         throw codedError(code, r.message);
       }
-      const label = `Preset: ${preset.title}`;
-      return { ...Changed(label), label, data: { nodes: r.value ?? [] } };
+      // a targeted apply says what to (plugin › History, Step labels); else the preset's own step
+      const to = args.target === undefined ? undefined : targetWords(args.target, nodeLabel(scene()));
+      const label = StepWords.preset(preset.title, to);
+      return {
+        ...Changed(`Preset: ${preset.title}`),
+        label,
+        ...(to !== undefined ? { target: '' } : {}),
+        data: { nodes: r.value ?? [] },
+      };
     },
     async dryRun(args) {
       const structures = structuresFor(ctx, args.target);

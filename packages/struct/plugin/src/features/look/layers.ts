@@ -23,6 +23,7 @@ import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin
 import { WiggleStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/wiggle';
 import type { Cmd } from '../../commands/table.js';
 import type { Counts, ScriptExpression } from '../../selection/types.js';
+import { colorWords, nodeLabel, StepWords, targetWords } from '../../commands/step-words.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
   isLayersTag,
@@ -493,7 +494,16 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
         ? plural(c.atoms, 'atom')
         : plural(c.residues, 'residue')
       : plural(refs.length, 'structure');
-    return { ...Changed(`${args.kind === 'color' ? 'Colored' : `Added a ${args.kind} layer to`} ${what}`), data };
+    // the step says what was done to what (plugin › History, Step labels)
+    const target = targetWords(args.target, nodeLabel(scene()));
+    const label =
+      args.kind === 'color' ? StepWords.color(target, colorWords(args.value)) : StepWords.layer(args.kind, target);
+    return {
+      ...Changed(`${args.kind === 'color' ? 'Colored' : `Added a ${args.kind} layer to`} ${what}`),
+      data,
+      label,
+      target: '',
+    };
   };
 
   const color: StructCommand<{ target: TargetInput; color: string | number; types?: readonly string[] }, { ref: Ref }> =

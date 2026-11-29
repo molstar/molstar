@@ -12,6 +12,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { createStructureColorThemeParams } from '@molstar/plugin/state/helpers/structure-representation-params';
 import type { Cmd } from '../../commands/table.js';
+import { nodeLabel, StepWords, targetWords } from '../../commands/step-words.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { PaletteValue } from '../../models/look-config.js';
 import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
@@ -99,7 +100,9 @@ export function themeCommands(
     if (changed) await b.commit();
     const note = skipped ? ` (skipped ${skipped} structure${skipped === 1 ? '' : 's'} it does not apply to)` : '';
     if (!changed) return Unchanged(`Already colored by ${provider.label}${note}`);
-    return Changed(`Colored by ${provider.label}${note}`);
+    // the step says what was done to what (plugin › History, Step labels); its row's target is in the label
+    const label = StepWords.colorBy(targetWords(target, nodeLabel(ctx.models.scene)), provider.label);
+    return { ...Changed(`Colored by ${provider.label}${note}`), label, target: '' };
   };
 
   const colorByCommand: StructCommand<{ target: TargetInput; theme: string; params?: object }> = {

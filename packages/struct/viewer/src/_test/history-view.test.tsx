@@ -111,10 +111,16 @@ describe('History (viewer › History and Log)', () => {
     expect(states()).toEqual(['done', 'current', 'run', 'run']);
     expect(rows()[1].textContent).toContain('The page');
     await threeColorSteps();
-    expect(labels()).toEqual(['Start', 'Color by', 'Color by', 'Color by']);
+    // what was done to what (plugin › History, Step labels), then who ran it
+    expect(labels()).toEqual([
+      'Start',
+      'Color all by chain id',
+      'Color all by element symbol',
+      'Color all by secondary structure',
+    ]);
     expect(states()).toEqual(['done', 'done', 'done', 'current']);
-    // what each changed and who ran it
-    expect(rows()[3].textContent).toContain('all · You · ');
+    expect(rows()[3].textContent).toContain('You · ');
+    expect(rows()[3].textContent).not.toContain('all · You');
     expect(button(panel(), 'Undo')?.getAttribute('data-tip')).toContain('Undo ');
   });
 

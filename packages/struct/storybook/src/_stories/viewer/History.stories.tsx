@@ -138,7 +138,7 @@ export const AfterWork: StoryObj = {
   name: 'After work and an undo',
   ...historyStory({ work: true }, [
     'check: Start at the top, the load (its runs under it), then the colorings oldest first; the position on the second coloring (the accent), the third muted after it with Redo to on hover.',
-    'check: each step its origin’s icon and name (the page loaded 1CBS; You colored) and what it changed ("all", "polymer") before its time.',
+    'check: each step says what was done to what: "Color all by chain id", "Color polymer by secondary structure", "Color all by element symbol" (never "Color by" with "all" beside it); then its origin’s icon and name (the page loaded 1CBS; You colored) and its time.',
     'gesture: Undo to the load (on its row): the colorings go, one history.go; Redo puts the next back; the status line says each.',
     'check: the Log under the steps, a hairline divider between them: the load’s and the colorings’ messages, newest last.',
     ...common,
