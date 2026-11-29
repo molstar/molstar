@@ -306,6 +306,24 @@ describe('LogView', () => {
     ]);
   });
 
+  it('a kept filter on a source that writes nothing now shows in the popover, pressed, so it can be cleared', () => {
+    const log = new LogModel();
+    log.setFilter({ kinds: ['error'], source: 'gone' });
+    const { el } = mount(log);
+    log.write({ text: 'x', kind: 'error' });
+    log.flush();
+    flush();
+    expect(button(el, 'More filters').getAttribute('aria-pressed')).toBe('true');
+    const popover = more(el);
+    expect(button(popover, 'gone').getAttribute('aria-pressed')).toBe('true');
+    button(popover, 'gone').click();
+    flush();
+    expect(log.filter.value).toEqual({ kinds: ['error'] });
+    expect(texts(el)).toEqual(['x']);
+    // cleared, it is gone from the popover (nothing writes it)
+    expect(button(more(el), 'gone')).toBeUndefined();
+  });
+
   it('says when nothing is logged yet', () => {
     const { el } = mount(new LogModel());
     flush();

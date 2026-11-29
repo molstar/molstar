@@ -133,16 +133,22 @@ export interface LogViewProps {
 export function LogView(props: LogViewProps) {
   const { log } = props;
   const l = { ...DefaultLogViewLabels, ...props.labels };
-  // The sources' filters only once something wrote with a source (the messages alone need none).
-  const sources = derive(log.sources, (list): readonly SourceChoice[] =>
-    list.length
-      ? [
-          { source: null, label: l.messages, tip: l.messagesTip, icon: 'message-square' },
-          ...list.map(
-            (s): SourceChoice => ({ source: s, label: s, tip: l.sourceTip(s), icon: props.sourceIcons?.[s] ?? 'tag' }),
-          ),
-        ]
-      : [],
+  // The sources' filters once something wrote with a source (the messages alone need none), and the filter's own source
+  // even when nothing wrote it now (a kept filter from an earlier session): pressed, so it can be cleared.
+  const sources = derive(
+    [log.sources, log.filter],
+    (list, filter): readonly SourceChoice[] => {
+      const kept = filter.source;
+      const all = typeof kept === 'string' && !list.includes(kept) ? [...list, kept] : list;
+      if (!all.length && kept !== null) return [];
+      return [
+        { source: null, label: l.messages, tip: l.messagesTip, icon: 'message-square' },
+        ...all.map(
+          (s): SourceChoice => ({ source: s, label: s, tip: l.sourceTip(s), icon: props.sourceIcons?.[s] ?? 'tag' }),
+        ),
+      ];
+    },
+    (a, b) => a.length === b.length && a.every((c, i) => c.source === b[i].source),
   );
   const empty = derive([log.filtered, log.entries], (shown, all) =>
     shown.length ? undefined : all.length ? l.noMatch : l.empty,
