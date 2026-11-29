@@ -10,9 +10,10 @@ listed, the three questions as recommended (`plan.md` › Gate 0). Starts after 
 
 ## In progress
 
-- Stage 1 merged: TRIM (`aaad11a08`), HOVER-PERF (`d0c24ad54`); checks green (3,908 tests, layout 825 pages 0).
-- HOVER-PERF-2 (the author, 2026-11-29: "Yes, in slice 4": the engine's labelling while focused): HOVER-PERF's agent,
-  `.claude/worktrees/hover-perf`, `struct/hover-perf-2`, `798d613ea`; its review (strong) running.
+- Stage 1 merged: TRIM, HOVER-PERF, HOVER-PERF-2 (`3497e0b24`); checks green (7,864 tests; layout 1 intermittent finding,
+  to UI-FIX).
+- Stage 2: UI-FIX (strong, fresh, `.claude/worktrees/ui-fix`, `struct/ui-fix` at `048e23462`) running; SCENE-FIX
+  starting.
 
 ## Owners
 
@@ -22,9 +23,8 @@ warmest; MODEL-ARCHIVE, VIDEO, SYMMETRY, CMDLANG, SCENE-OTHER, EXT-ICONS cold.
 
 ## Next
 
-1. HOVER-PERF-2: review, merge (plugin-ui's `./_test/*` export for the classic label test), `.v6` design line and
-   changelog entry, `packages/struct/TODO.md`'s hover item removed.
-2. Stage 2: UI-FIX and SCENE-FIX briefs.
+1. UI-FIX and SCENE-FIX: reviews, looks, merges.
+2. Stage 3: CLIPPING-3 and HIST-LOG-2 briefs.
 
 ## Blockers and open questions
 
