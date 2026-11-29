@@ -70,7 +70,7 @@ import {
   targetOfLoci,
   type TrackLayers,
 } from './describe.js';
-import { bandTracks, DefaultBand } from './band.js';
+import { bandTracks, defaultBand } from './band.js';
 import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequenceState } from './index.js';
 
 const decoder = new TextDecoder();
@@ -323,9 +323,19 @@ export class SequenceRuntime {
     return {
       layer: (track) => {
         const p = providers.get(track);
+        // a lazy extension's track before its part is in (a session's band, a default track): the part loads, then the
+        // band is described again; not a failure
+        const owner = p?.owner;
+        if (owner && p?.loaded && !p.loaded()) {
+          this.#loadTrackOwner(owner, ref);
+          return undefined;
+        }
         try {
           if (!p) throw new Error('no part provides it');
-          return { ...p.layer({ structure: ref, data: this.#ctx.models.scene.structureData(ref) }) };
+          const layer = { ...p.layer({ structure: ref, data: this.#ctx.models.scene.structureData(ref) }) };
+          // drawn: a later failure is said again
+          this.#trackFailed.delete(track);
+          return layer;
         } catch (e) {
           if (!this.#trackFailed.has(track)) {
             this.#trackFailed.add(track);
@@ -344,6 +354,33 @@ export class SequenceRuntime {
   }
 
   readonly #trackFailed = new Set<string>();
+  /** The lazy parts loading for a track, by owner: one load each; the band shown again when it is in. */
+  readonly #trackOwners = new Map<string, Promise<void>>();
+
+  #loadTrackOwner(owner: string, ref: Ref) {
+    if (this.#trackOwners.has(owner)) return;
+    this.#loading++;
+    const done = this.#ctx.extensions
+      .load(owner)
+      .then((r) => {
+        if (!r.ok) {
+          const code = 'struct.sequence.track-failed';
+          this.#ctx.report({
+            code,
+            severity: 'warning',
+            message: codeMessage(code, { track: owner, message: r.message }),
+            source: owner,
+          });
+          return;
+        }
+        if (!this.#disposed && this.#state.structure.value === ref) return this.show(ref);
+      })
+      .finally(() => {
+        this.#loading--;
+        this.#trackOwners.delete(owner);
+      });
+    this.#trackOwners.set(owner, done);
+  }
 
   /** `sequence.show`: a structure described to Seq* and linked, or nothing. */
   async show(ref: Ref | undefined) {
@@ -355,7 +392,12 @@ export class SequenceRuntime {
     this.#setDocument(NoDocument);
     await this.#quietly(() =>
       this.viewer.load(
-        describeStructure(structure, name, this.#state.bands.value.get(ref), this.#trackLayers(ref)),
+        describeStructure(
+          structure,
+          name,
+          this.#state.bands.value.get(ref) ?? defaultBand(this.#ctx, structure),
+          this.#trackLayers(ref),
+        ),
         this.#viewOptions(),
       ),
     );
@@ -372,7 +414,7 @@ export class SequenceRuntime {
    * then the band described again with it, if it still shows that structure. A settle waits for it.
    */
   #secondaryLater(ref: Ref, structure: Structure): void {
-    const band = this.#state.bands.value.get(ref) ?? DefaultBand;
+    const band = this.#state.bands.value.get(ref) ?? defaultBand(this.#ctx, structure);
     const root = structure.root;
     if (!band.tracks.includes('secondary') || ComputedSecondaryStructure.get(root).value) return;
     this.#loading++;

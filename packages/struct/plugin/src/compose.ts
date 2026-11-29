@@ -54,6 +54,15 @@ export function compose(spec: StructPluginSpec): Composition {
     seen.add(p.id);
   }
   if (spec.features[0]?.id !== 'core' || overrides.core === null) fail('struct.compose.core-missing', {});
+  // An extension's command areas: its id and those its stub declares (plugin › Commands › Ids); no two declare one.
+  const areas = new Map<string, string>();
+  for (const p of spec.extensions ?? [])
+    for (const area of [p.id, ...(isLazy(p) ? (p.stub.areas ?? []) : [])]) {
+      const other = areas.get(area);
+      if (other !== undefined && other !== p.id)
+        fail('struct.compose.duplicate-area', { area, a: other, b: p.id }, { area, parts: [other, p.id] });
+      areas.set(area, p.id);
+    }
 
   const commandOverrides = new Map<string, { part: string; patch: null | object }>();
   for (const [id, patch] of Object.entries(overrides)) {

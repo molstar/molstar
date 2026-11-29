@@ -9,6 +9,7 @@
 // structure the band shows), and the view's style and legend (never saved). Eager and small: Seq* loads only when the
 // band shows something.
 
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
@@ -84,6 +85,26 @@ export function bandTracks(
     ...(Object.keys(BandTracks) as BandTrack[]).map((id) => ({ id, label: BuiltInTrackLabels[id] })),
     ...(ctx.sequenceTracks ?? []).map((t) => ({ id: t.id, label: t.label, provider: t })),
   ];
+}
+
+/**
+ * A structure's band while none is set (plugin › Sequence › Tracks): the default, with the tracks whose `auto` holds
+ * for its data after the built-ins (a model with a confidence score: the confidence track). A provider whose `auto`
+ * throws is left out.
+ */
+export function defaultBand(
+  ctx: Pick<StructFeatureContext, 'sequenceTracks'>,
+  data: Structure | undefined,
+): SequenceBand {
+  if (!data) return DefaultBand;
+  const auto = (ctx.sequenceTracks ?? []).filter((t) => {
+    try {
+      return !!t.auto?.(data);
+    } catch {
+      return false;
+    }
+  });
+  return auto.length ? { ...DefaultBand, tracks: [...DefaultBand.tracks, ...auto.map((t) => t.id)] } : DefaultBand;
 }
 
 /** A polymer chain the band can show (`sequence.set-chains`' ids), with what a checklist names it by. */

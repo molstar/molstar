@@ -44,6 +44,7 @@ import type { StructTool } from './features/tools/tool.js';
 import type { ExtensionsPort, StructEngineContext } from './extensions/types.js';
 import type { StubSession } from './extensions/session.js';
 import type { StructPreset } from './features/look/presets.js';
+import type { TargetKeyword } from './selection/types.js';
 import type {
   BehaviorId,
   BehaviorOverride,
@@ -265,6 +266,10 @@ export interface SequenceTrackProvider {
   layer(ctx: { readonly structure: Ref; readonly data?: Structure }): Readonly<Record<string, unknown>>;
   /** A lazy extension's track (declared by its stub): the extension, loaded before a band command shows the track. */
   readonly owner?: string;
+  /** A lazy extension's track: whether its part is in (the plugin's; none for an eager part's). */
+  loaded?(): boolean;
+  /** Shown by default in a structure's band where this holds (a model with a confidence score): no band set yet. */
+  auto?(data: Structure): boolean;
 }
 
 /**
@@ -311,7 +316,22 @@ export interface LazyStructExtension {
      * Its sequence tracks by id and label (plugin › Sequence › Tracks): listed before it loads, a band command showing
      * one loads it, the layer the loaded part's own.
      */
-    readonly sequenceTracks?: readonly Pick<SequenceTrackProvider, 'id' | 'label'>[];
+    readonly sequenceTracks?: readonly Pick<SequenceTrackProvider, 'id' | 'label' | 'auto'>[];
+    /**
+     * Its command areas besides its id (plugin › Commands › Ids: `pae` for `pae.fetch`): no two extensions declare one.
+     */
+    readonly areas?: readonly string[];
+    /**
+     * The color themes its engine hook registers, by name, label and category (plugin › Themes › On demand): listed in
+     * the catalog before it loads; a theme of these named (a preset, a pick, a document) loads it first.
+     */
+    readonly themes?: readonly { readonly name: string; readonly label: string; readonly category: string }[];
+    /** Its presets (pure choices over the facts: no engine code), in the catalog from creation (plugin › Presets). */
+    readonly presets?: readonly StructPreset[];
+    /** Its hover label lines by id (plugin › Interaction › Labels): each the loaded part's own `line`, none before. */
+    readonly labels?: readonly Pick<LabelProvider, 'id' | 'priority' | 'group'>[];
+    /** Its target keywords (plugin › Targets): read with the composed ones from creation. */
+    readonly keywords?: readonly TargetKeyword[];
   };
   load(): Promise<StructExtension>;
 }

@@ -99,7 +99,11 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
     engine: { registry: [LookThemes] },
     models(ctx: StructFeatureContext) {
       const scene = ctx.models.scene;
-      const fromFeatures = ctx.composed.flatMap((f) => f.presets ?? []);
+      // the features' presets, then the lazy extensions' (their stubs': pure choices, plugin › Extensions › Lazy)
+      const fromFeatures = [
+        ...ctx.composed.flatMap((f) => f.presets ?? []),
+        ...ctx.lazy.flatMap((e) => e.stub.presets ?? []),
+      ];
       const auto = autoPreset(() => ({
         gapRatio: ctx.config.presets.auto.gapRatio,
         qualityTheme: ctx.config.presets.auto.qualityTheme ? ctx.config.presets.auto.qualityThemeName : undefined,
@@ -112,7 +116,15 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
       );
       const palette = new PaletteLevel(ctx.config.themes.palette.default);
       const look = new LookLevel(ctx.engine);
-      const registry = new LookRegistry(ctx.engine);
+      // a lazy extension's themes: listed by its stub, its load registers them (plugin › Themes › On demand)
+      const registry = new LookRegistry(
+        ctx.engine,
+        ctx.lazy.flatMap((e) => (e.stub.themes ?? []).map((t) => ({ ...t, owner: e.id }))),
+        async (owner) => {
+          const r = await ctx.extensions.load(owner);
+          if (!r.ok) throw new Error(r.message);
+        },
+      );
       const themes = new StructThemesModel(ctx.engine, scene, ctx.config, palette.palette, registry);
       const layers = new StructLayersModel(
         ctx.engine,

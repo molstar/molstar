@@ -51,11 +51,11 @@ const Tracks: StructFeature = {
  * A lazy extension's track (plugin › Sequence › Tracks): its stub lists it; the loaded part draws it from the
  * structure's data (`strict`: a loaded part declaring a track its stub does not, which fails the load).
  */
-function lazyTracks(strict = true): LazyStructExtension {
+function lazyTracks(strict = true, auto = false): LazyStructExtension {
   return {
     id: 'lazy-tracks',
     title: 'Lazy tracks',
-    stub: { sequenceTracks: [{ id: 'lazy_tracks.units', label: 'Units' }] },
+    stub: { sequenceTracks: [{ id: 'lazy_tracks.units', label: 'Units', ...(auto ? { auto: () => true } : {}) }] },
     load: async () => ({
       id: 'lazy-tracks',
       title: 'Lazy tracks',
@@ -211,6 +211,15 @@ describe('the band: chains, tracks, colors (the document)', () => {
     const layer = nodes(q, 'layer').find((n) => n.id === 'lazy_tracks.units');
     expect(layer?.params).toMatchObject({ type: 'ruler' });
     expect((layer?.params as { units?: number }).units).toBeGreaterThan(0);
+    expect(q.log.issues.value.filter((i) => i.code === 'struct.sequence.track-failed')).toEqual([]);
+  });
+
+  it('a lazy track shown by default (its `auto`) or by a restored band: the band loads its part and draws it, no warning', async () => {
+    const { q, ref } = await make([], [lazyTracks(true, true)]);
+    expect(q.models.sequence.band(ref).tracks).toEqual(['ruler', 'letters', 'secondary', 'lazy_tracks.units']);
+    await q.settle();
+    expect(q.extensions.list.value.find((e) => e.id === 'lazy-tracks')?.state).toBe('loaded');
+    expect(nodes(q, 'layer').find((n) => n.id === 'lazy_tracks.units')?.params).toMatchObject({ type: 'ruler' });
     expect(q.log.issues.value.filter((i) => i.code === 'struct.sequence.track-failed')).toEqual([]);
   });
 

@@ -9,8 +9,17 @@
 // quality property, the confidence and QMEAN themes, the automatic preset, the PAE model and its reads) is a chunk
 // loaded at the first use.
 
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { LazyStructExtension } from '@molstar/struct-plugin';
-import { ConfidenceTrackId, ModelArchiveId, PaeCommandIds as Ids } from './struct/types.js';
+import { autoPreset, CommonPresetParams } from '@molstar/struct-plugin/features/look/presets';
+import { hasConfidenceScore } from '@molstar/struct-plugin/models/look-facts';
+import {
+  ConfidenceTrackId,
+  ConfidentPlddt,
+  ModelArchiveId,
+  PaeCommandIds as Ids,
+  QualityLabelId,
+} from './struct/types.js';
 
 export {
   ConfidenceTrackId,
@@ -30,8 +39,18 @@ export {
 } from './struct/types.js';
 
 const category = 'Model quality';
+const quality = 'Validation';
+const QualityPresets = [
+  ['plddt', 'pLDDT', 'plddt-confidence'],
+  ['qmean', 'QMEAN', 'qmean-score'],
+] as const;
+let auto: ReturnType<typeof autoPreset> | undefined;
 
-/** Model Archive (quality and the PAE), lazy: compose it in `extensions` (its viewer part is `ModelArchiveViews`). */
+/**
+ * Model Archive (quality and the PAE), lazy: compose it in `extensions` (its viewer part is `ModelArchiveViews`). The
+ * stub lists what the start must know (the package's `_spec`, Two entries): commands, the `pae` area, the quality
+ * themes, v5's two presets, the hover line, the "Confident pLDDT" keyword and the confidence track.
+ */
 export const ModelArchive: LazyStructExtension = {
   id: ModelArchiveId,
   title: 'Model quality',
@@ -41,7 +60,27 @@ export const ModelArchive: LazyStructExtension = {
       { id: Ids.show, title: 'Open the PAE plot', category, effect: 'view' },
       { id: Ids.setStrips, title: 'PAE confidence strips', category, effect: 'view' },
     ],
-    sequenceTracks: [{ id: ConfidenceTrackId, label: 'Confidence' }],
+    areas: ['pae'],
+    themes: [
+      { name: 'plddt-confidence', label: 'pLDDT Confidence', category: quality },
+      { name: 'qmean-score', label: 'QMEAN Score', category: quality },
+    ],
+    // v5's "Quality Assessment (pLDDT)" and "(QMEAN)": the automatic choice colored by the score
+    presets: QualityPresets.map(([id, name, theme]) => ({
+      id: `model-archive.preset.${id}`,
+      kind: 'representation' as const,
+      title: `Quality Assessment (${name})`,
+      group: 'Annotation',
+      params: () => CommonPresetParams,
+      applies: (f) => f.hasConfidence,
+      choose: (f, v: PD.Values<typeof CommonPresetParams>) => {
+        auto ??= autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
+        return auto.choose!(f, { ...v, theme: { ...v.theme, global: theme } });
+      },
+    })),
+    labels: [{ id: QualityLabelId, priority: 5 }],
+    keywords: [ConfidentPlddt],
+    sequenceTracks: [{ id: ConfidenceTrackId, label: 'Confidence', auto: hasConfidenceScore }],
   },
   load: () => import('./struct/plugin.js').then((m) => m.ModelArchiveLoaded),
 };

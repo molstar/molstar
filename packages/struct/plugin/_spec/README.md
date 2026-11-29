@@ -500,9 +500,10 @@ unless a production build): a change of the engine's data tree or of a checkpoin
 
 ### Ids
 
-`<area>.<verb>` or `<area>.<verb>-<noun>`, kebab-case; an extension's area is its id, never a built-in area (a duplicate
-fails creation, `struct.compose.duplicate-command`). A generated command is `<base>.<kind>.<key>` (Generated, below).
-Ids are stable: keys, bindings, overrides and links name them.
+`<area>.<verb>` or `<area>.<verb>-<noun>`, kebab-case; an extension's areas are its id and those its stub declares
+(`stub.areas`: `pae` for Model Archive's `pae.fetch`), never a built-in area; two extensions declaring one area fail
+creation (`struct.compose.duplicate-area`), a duplicate command too (`struct.compose.duplicate-command`). A generated
+command is `<base>.<kind>.<key>` (Generated, below). Ids are stable: keys, bindings, overrides and links name them.
 
 ### Runner
 
@@ -862,6 +863,7 @@ creation, `attachCanvas` or `settle` reject with.
 | `struct.compose.invalid-options`         | error     | "{id}" options: {problem}                                               | `Feature.with(options)`: options its params refuse; a behavior's override with params its params refuse                           |
 | `struct.compose.duplicate-settings-area` | error     | Two features give the settings area "{area}"                            | creation: two features with one `settingsArea` (or id)                                                                            |
 | `struct.compose.duplicate-model`         | error     | Two features give the model "{name}"                                    | creation: a model name twice                                                                                                      |
+| `struct.compose.duplicate-area`          | error     | The command area "{area}" is declared by "{a}" and "{b}"                | creation: two extensions' command areas (an id, a stub's `areas`) are one                                                         |
 | `struct.compose.duplicate-command`       | error     | The command "{id}" is registered by "{a}" and "{b}"                     | creation: a command id twice, naming both owners (EC-12)                                                                          |
 | `struct.compose.feature-failed`          | error     | "{id}" could not be created: {message}                                  | creation: a feature’s models, commands or init threw; what was made is disposed (EC-241)                                          |
 | `struct.compose.engine-conflict`         | error     | Parts '{a}' and '{b}' set the engine's {what} differently               | creation: two parts list one behavior or config item with other values                                                            |
@@ -2547,9 +2549,12 @@ and SeqViewSpec loading work with no UI (a host, a test).
   is the Seq\* layer it draws, asked once a description (`data`: the structure's, none while it is not loaded). A lazy
   extension's tracks are its stub's (`stub.sequenceTracks`: id and label), listed from creation; `sequence.add-track`
   and `set-tracks` naming one load the part first (a failed load fails the command, the band unchanged), and its layer
-  is the loaded part's. Why: a band shows a track without the extension in the start bundle. One that throws, or a track
-  in a band no part provides (a session from another composition), is left out and said once a track
-  (`struct.sequence.track-failed`, a warning; EC-123); the band and its other tracks are kept.
+  is the loaded part's. A provider's `auto(data)` adds its track to a structure's band while none is set (the confidence
+  track for a model with a confidence score). A lazy part's track a band draws before the part is in (a default track, a
+  session's band) loads the part, then the band is described again: not a failure; a failure is said again after a track
+  drew. Why: a band shows a track without the extension in the start bundle. One that throws, or a track in a band no
+  part provides (a session from another composition), is left out and said once a track (`struct.sequence.track-failed`,
+  a warning; EC-123); the band and its other tracks are kept.
 - **Not built**: track order and visibility apart from removal, ensembles (`config.sequence.ensemble`),
   `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
   the description, the `sequences` session level's save and open (the `sequence-bands` level is saved and opened, with
@@ -3009,9 +3014,10 @@ loads them).
 the names a document uses, registered through the look's registry before a loader builds what names them
 (`LookRegistry.names`, resolved in `names.ts`, a chunk of its own): a lazy representation or theme, else one of the
 engine's other color themes over a structure, size themes or color themes over a volume (`engine-themes.ts`; not listed
-in the catalog), each once, taken out at disposal. Each name on its own: an unknown one, or one whose chunk failed, is
-returned missing and left to the engine's default, the others still register. Why: one path for every loader
-(MolViewSpec's names, a session's), never a loader's own registrations.
+in the catalog), or a lazy extension's theme (its stub's `themes`: listed in the catalog, the extension loaded), each
+once, taken out at disposal. Each name on its own: an unknown one, or one whose chunk failed, is returned missing and
+left to the engine's default, the others still register. Why: one path for every loader (MolViewSpec's names, a
+session's), never a loader's own registrations.
 
 ### Look
 
@@ -3361,11 +3367,16 @@ first `mount`. Why: a composition without extensions carries only the stub check
 
 - **A stub composes** (F-COMPOSE-5): `LazyStructExtension.stub` declares its commands (id, title, category, group,
   shortcut, scope, and optionally `params`, their shape, and `effect`), behaviors (id, label), formats, generated
-  prefixes, menu prefixes, sequence tracks (id, label) and `session` (`kinds`, the `v5` transformer ids it translates).
-  Its commands are registered as proxies (an override's `null` leaves one out, a patch's title and key apply): listed,
-  keyed, run. Declared `params` are checked before it loads (wrong args: `invalid`, nothing loaded) and open the menu's
-  form as a loaded command's do. Its formats are listed `lazy`; its kinds and v5 ids are known to the session; its
-  behaviors' overrides are checked at creation and applied when it loads.
+  prefixes, menu prefixes, sequence tracks (id, label, `auto`), its command `areas`, its color `themes` (name, label,
+  category), its `presets` (pure choices), its label lines (`labels`: id, priority, group), its target `keywords` and
+  `session` (`kinds`, the `v5` transformer ids it translates). The themes are in the catalog from creation and a theme
+  of these named (a preset's, a pick, a document's) loads the part first (Themes › On demand); the presets, keywords and
+  labels are composed at creation (a label's line is the loaded part's, none before). Why: what the start must offer (a
+  model colored by its confidence on load, v5's presets and queries) without the part's code. Its commands are
+  registered as proxies (an override's `null` leaves one out, a patch's title and key apply): listed, keyed, run.
+  Declared `params` are checked before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a
+  loaded command's do. Its formats are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors'
+  overrides are checked at creation and applied when it loads.
 - **Its menu prefixes** (`stub.prefixes`: `char`, `title`, `placeholder`; a palette prefix is a place, its label
   declared) are the menu's from creation: typing one loads the part (a row says it is loading; a failed load says why,
   its row retries); its `changed` is `plugin.extensions.list`, so as the part lands its rows are the loaded part's

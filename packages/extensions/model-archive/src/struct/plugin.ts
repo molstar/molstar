@@ -17,6 +17,7 @@ import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { unzip } from '@molstar/core/util/zip/zip';
 import { CIF } from '@molstar/io/reader/cif';
+import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import type { Model } from '@molstar/model/model/structure';
 import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
@@ -38,6 +39,7 @@ import { QmeanScoreColorThemeProvider } from '../quality-assessment/color/qmean.
 import { QualityAssessmentProvider } from '../quality-assessment/prop.js';
 import { AfdbError, type AfdbEntry, afdbApiUrl, afdbEntryOf, readAfdbPae } from './afdb.js';
 import { carriesPae, cifMatrix, jsonMatrix, ownMatrix } from './matrix.js';
+import { QualityLabel, QualityQuerySymbols } from './quality.js';
 import { confidenceLayer } from './track.js';
 import {
   ConfidenceTrackId,
@@ -468,6 +470,11 @@ export const ModelArchiveLoaded: StructExtension = {
       },
     });
     engine.customModelProperties.register(QualityAssessmentProvider, false);
+    // the "Confident pLDDT" keyword's symbols (`QualitySymbols`), counted by the table: undone with the extension
+    for (const symbol of QualityQuerySymbols) {
+      DefaultQueryRuntimeTable.addSymbol(symbol);
+      registrar.add(() => DefaultQueryRuntimeTable.removeSymbol(symbol));
+    }
     registrar.add(() => engine.customModelProperties.unregister(QualityAssessmentProvider.descriptor.name));
     Engines.set(models, engine);
     const sub = engine.state.data.events.changed.subscribe(() => {
@@ -489,6 +496,7 @@ export const ModelArchiveLoaded: StructExtension = {
     return { pae };
   },
   commands: (ctx) => commands(ctx as StructExtensionContext),
+  labels: [QualityLabel],
   sequenceTracks: [
     {
       id: ConfidenceTrackId,

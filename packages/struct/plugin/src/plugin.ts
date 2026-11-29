@@ -9,6 +9,7 @@
 // backwards. A creation that
 // fails half way disposes what it made before it rejects (EC-241). Nothing public returns or accepts the engine.
 
+import type { LabelProvider } from './models/hover-labels.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
@@ -307,9 +308,13 @@ export async function createStructPlugin(
     });
     const models: Record<string, unknown> = { history: runner.history, log: log.model, ext, tasks: tasks.model };
     // The target reader (plugin › Targets): the core's, with the composed features' keywords and languages.
+    // a lazy part's keywords are its stub's (plugin › Extensions › Lazy)
+    const stubKeywords = composition.parts
+      .filter(isLazy)
+      .map((p) => ({ id: p.id, title: p.title, targets: { keywords: p.stub.keywords ?? [] } }) as StructFeature);
     const targets = new StructTargetReader({
       config,
-      parts: eager,
+      parts: [...eager, ...stubKeywords],
       engine: host.engine,
       scene: () => models.scene as StructSceneModel | undefined,
     });
@@ -456,11 +461,23 @@ export async function createStructPlugin(
         id: t.id,
         label: t.label,
         owner: stub.id,
+        loaded: () => loadedTracks.has(t.id),
+        ...(t.auto ? { auto: t.auto } : {}),
         layer: (c: Parameters<SequenceTrackProvider['layer']>[0]) => {
           const loaded = loadedTracks.get(t.id);
           if (!loaded) throw new Error(`${stub.title} is not loaded yet`);
           return loaded.layer(c);
         },
+      })),
+    );
+    // The lazy parts' label lines (plugin › Interaction › Labels): declared by their stubs, each the loaded part's own
+    // `line` (none before it loads)
+    const loadedLabels = new Map<string, LabelProvider>();
+    const lazyLabels: LabelProvider[] = composition.parts.filter(isLazy).flatMap((stub) =>
+      (stub.stub.labels ?? []).map((l) => ({
+        ...l,
+        line: (target: Parameters<LabelProvider['line']>[0], c: Parameters<LabelProvider['line']>[1]) =>
+          loadedLabels.get(l.id)?.line(target, c),
       })),
     );
     // The features' own settle sources (plugin › Settle): the runner's first.
@@ -490,7 +507,7 @@ export async function createStructPlugin(
         registerHover: (sink, owner) => input.registerHover(sink, owner),
         keyInput: (key, modifiers, scope) => input.keyInput(key, modifiers, scope),
       },
-      labels: eager.flatMap((p) => p.labels ?? []),
+      labels: [...eager.flatMap((p) => p.labels ?? []), ...lazyLabels],
       sequenceTracks: [...eager.flatMap((p) => p.sequenceTracks ?? []), ...lazyTracks],
       tools: eager.flatMap((p) => p.tools ?? []),
       engineData: host.bridge.data,
@@ -575,6 +592,7 @@ export async function createStructPlugin(
         task: (label, work) => runTask(label, () => work()),
         composed: new Set(composition.parts.map((p) => p.id)),
         tracks: loadedTracks,
+        labels: loadedLabels,
       };
       const made = new ExtensionHost(ports);
       // disposal began while its chunk loaded: nothing of it stays

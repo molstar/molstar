@@ -12,7 +12,17 @@ import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testin
 import { afterEach, describe, expect, it } from 'vitest';
 import { QualityAutoPreset } from '../quality-assessment/auto-preset.js';
 import { ConfidenceTrackId, ModelArchive, type PaeModel, paeModelOf } from '../struct-plugin.js';
-import { AfdbApi, AfdbPae, afdbAnswers, afdbCif, gatedAssets, paeAt, plddtAt, residuesOf } from './struct-fixtures.js';
+import {
+  AfdbApi,
+  AfdbPae,
+  afdbAnswers,
+  afdbCif,
+  gatedAssets,
+  paeAt,
+  plddtAt,
+  residuesOf,
+  withoutScore,
+} from './struct-fixtures.js';
 
 // Model Archive's Struct* plugin part (the package's `_spec`, Plugin part), lazy, on the default spec: AlphaFold DB is
 // a recording port answering in the service's shape (never the network), the app's read policy judging each read.
@@ -68,12 +78,13 @@ const experimentalCif = () => afdbCif('P69905').replace(/AF-P69905-F1/g, '1TQN')
 
 describe('model archive (Struct* plugin part)', () => {
   it('is lazy: its commands and the confidence track listed from the stub, loaded by the first run', async () => {
-    const { p, structure } = await setup(afdbCif());
+    // no confidence score: nothing of the extension needed at load
+    const { p, structure } = await setup(experimentalCifNoScore());
     expect(state(p)).toBe('stub');
     expect(p.commands.get('pae.fetch' as never)).toBeDefined();
     expect(p.models.sequence.tracks.map((t) => t.id)).toContain(ConfidenceTrackId);
     expect(paeModelOf(p.models)).toBeUndefined();
-    expect((await run(p, 'pae.fetch', { structure })).ok).toBe(true);
+    expect((await run(p, 'pae.fetch', { structure })).ok).toBe(false);
     expect(state(p)).toBe('loaded');
   });
 
@@ -199,7 +210,6 @@ describe('model archive (Struct* plugin part)', () => {
 
   it('the confidence track: a band command showing it loads the extension, its layer the residues by band', async () => {
     const { p, structure } = await setup(afdbCif());
-    expect(state(p)).toBe('stub');
     expect((await run(p, 'sequence.add-track', { structure, track: ConfidenceTrackId })).ok).toBe(true);
     expect(state(p)).toBe('loaded');
     const provider = (await import('../struct/plugin.js')).ModelArchiveLoaded.sequenceTracks![0];
@@ -213,7 +223,6 @@ describe('model archive (Struct* plugin part)', () => {
   it('the quality themes, the property and the automatic preset: registered with the engine hook, gone on disposal', async () => {
     const { p } = await setup(afdbCif(), undefined, { host: 'app' }, [Probe]);
     const themes = engine.representation.structure.themes.colorThemeRegistry;
-    expect(themes.has('plddt-confidence')).toBe(false);
     await p.extensions.load('model-archive');
     expect(themes.has('plddt-confidence')).toBe(true);
     expect(themes.has('qmean-score')).toBe(true);
@@ -231,3 +240,72 @@ describe('model archive (Struct* plugin part)', () => {
     expect(themes.has('plddt-confidence')).toBe(false);
   });
 });
+
+describe('model archive: the stub lists what the start knows (v5 fidelity, L1, L2)', () => {
+  /** The structure's representations' color themes (the engine's cells). */
+  const colorThemes = () =>
+    [...engine.state.data.cells.values()]
+      .filter((c: { transform: { transformer: { id: string } } }) =>
+        c.transform.transformer.id.endsWith('structure-representation-3d'),
+      )
+      .map((c: { transform: { params: { colorTheme: { name: string } } } }) => c.transform.params.colorTheme.name);
+
+  it('an AlphaFold model loads colored by pLDDT: the automatic preset loads the extension for its theme', async () => {
+    const { p } = await setup(afdbCif(), undefined, { host: 'app' }, [Probe]);
+    await p.settle();
+    expect(state(p)).toBe('loaded');
+    expect(colorThemes().length).toBeGreaterThan(0);
+    expect(new Set(colorThemes())).toEqual(new Set(['plddt-confidence']));
+  });
+
+  it('the themes in the catalog and v5 presets in the preset list before it loads', async () => {
+    plugin = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [ModelArchive],
+      config: { security: { host: 'app' } },
+    });
+    expect(state(plugin)).toBe('stub');
+    const themes = plugin.models.themes.catalog.value.map((t) => t.name);
+    expect(themes).toEqual(expect.arrayContaining(['plddt-confidence', 'qmean-score']));
+    const presets = plugin.models.presets.catalog.value.map((x) => x.id);
+    expect(presets).toEqual(expect.arrayContaining(['model-archive.preset.plddt', 'model-archive.preset.qmean']));
+    expect(state(plugin)).toBe('stub');
+  });
+
+  it("the band shows the confidence track by default for a model with a confidence score, 1TQN's shape none", async () => {
+    const { p, structure } = await setup(afdbCif());
+    expect(p.models.sequence.band(structure).tracks).toContain(ConfidenceTrackId);
+    await plugin!.dispose();
+    const r = await setup(experimentalCifNoScore());
+    expect(r.p.models.sequence.band(r.structure).tracks).not.toContain(ConfidenceTrackId);
+  });
+
+  it('"Confident pLDDT" (v5\'s query) selects the residues above 70; the hover line says the pLDDT', async () => {
+    const { p, structure } = await setup(afdbCif());
+    await p.extensions.load('model-archive');
+    const r = p.targets.resolve({ structures: [structure], select: { keyword: 'confident-plddt' } });
+    // the fixture's bands: 95, 80, 60, 40 again: residues 1, 2, 5, 6
+    expect(r.byStructure.get(structure)?.count.residues).toBe(4);
+    // the hover line (v5's showTooltip, on): the loaded part's provider under the stub's id
+    const { QualityLabel } = await import('../struct/quality.js');
+    expect(ModelArchive.stub.labels?.map((l) => l.id)).toEqual([QualityLabel.id]);
+    const target = { structures: [structure], select: { address: 'A:1' } };
+    const loci = p.targets.resolveLoci(target).loci.get(structure);
+    const line = QualityLabel.line(p.targets.resolve(target), {
+      numbering: 'auth',
+      surface: 'canvas',
+      loci: () => loci,
+    });
+    expect(line?.text).toBe('pLDDT: 95.00 <small>(Very high)</small>');
+    // through the registry: the stub's label reads the loaded part's line
+    await run(p, 'hover.set', { target, surface: 'sequence' });
+    const lines = (p.models.hover.current.value?.lines ?? []).map((l) => l.text);
+    expect(lines.join(' | ')).toContain('pLDDT: 95.00');
+  });
+});
+
+/** An experimental entry with no confidence score. */
+function experimentalCifNoScore() {
+  return withoutScore(afdbCif().replace(/AF-P69905-F1/g, '1TQN'));
+}

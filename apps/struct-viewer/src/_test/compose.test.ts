@@ -444,6 +444,13 @@ describe("the app's Model Archive (lazy)", () => {
       };
       const info = () => plugin.extensions.list.value.find((e) => e.id === 'model-archive');
       expect(info()).toMatchObject({ lazy: true, state: 'stub' });
+      // before anything loads: the quality themes in Color by, v5's two presets in the catalog (the stub's)
+      expect(plugin.models.themes.catalog.value.map((t) => t.name)).toEqual(
+        expect.arrayContaining(['plddt-confidence', 'qmean-score']),
+      );
+      expect(plugin.models.presets.catalog.value.map((p) => p.id)).toEqual(
+        expect.arrayContaining(['model-archive.preset.plddt', 'model-archive.preset.qmean']),
+      );
       const tool = () =>
         [...el.querySelectorAll<HTMLButtonElement>('button')].find(
           (b) => b.getAttribute('aria-label') === 'Predicted aligned error' && !b.hidden,
@@ -457,8 +464,12 @@ describe("the app's Model Archive (lazy)", () => {
       expect(r.ok).toBe(true);
       await settle();
       expect(tool()).toBeTruthy();
-      expect(info()?.state).toBe('stub');
-      expect((await viewer.run('pae.show', {})).ok).toBe(true);
+      // its confidence: the automatic preset's theme loaded the part, the band shows the confidence track
+      await plugin.settle();
+      expect(info()?.state).toBe('loaded');
+      const af = plugin.models.scene.roots.value.filter((n) => n.kind === 'structure').at(-1)!.id;
+      expect(plugin.models.sequence.band(af).tracks).toContain('model-archive.confidence');
+      expect((await viewer.run('pae.show', { structure: af })).ok).toBe(true);
       await settle();
       expect(info()?.state).toBe('loaded');
       expect(assets.reads).toEqual([api, file]);

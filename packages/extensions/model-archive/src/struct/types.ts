@@ -10,6 +10,9 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Ref, TargetInput } from '@molstar/struct-plugin';
+import type { TargetKeyword } from '@molstar/struct-plugin/selection/types';
+import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { Expression } from '@molstar/query-language/language/expression';
 import type { PaeMatrix } from '../pae/data.js';
 
 export type { PaeMatrix, PaeResidue } from '../pae/data.js';
@@ -30,6 +33,23 @@ export const PaePlaceIds = {
   toolbar: 'model-archive.toolbar.pae',
   atomMenu: 'model-archive.atom-menu.pae',
 } as const;
+
+/** The hover's quality line (v5's `showTooltip`: "pLDDT: 92.3 (Very high)"). */
+export const QualityLabelId = 'model-archive.quality';
+
+/** The query symbols the loaded part registers (the residue's pLDDT, its QMEAN), by id. */
+export const QualitySymbols = { plddt: 'model-archive.plddt', qmean: 'model-archive.qmean' } as const;
+
+/** v5's selection query "Confident pLDDT (> 70)": whole residues above 70 (the loaded part's symbol). */
+export const ConfidentPlddt: TargetKeyword = {
+  name: 'confident-plddt',
+  description: 'Residues with a pLDDT above 70 (confident)',
+  expression: MS.struct.modifier.wholeResidues([
+    MS.struct.generator.atomGroups({
+      'residue-test': MS.core.rel.gr([Expression.Apply(Expression.Symbol(QualitySymbols.plddt)), 70]),
+    }),
+  ]) as unknown as TargetKeyword['expression'],
+};
 
 /** The confidence track of the sequence band (plugin › Sequence › Tracks). */
 export const ConfidenceTrackId = 'model-archive.confidence';

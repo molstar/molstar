@@ -29,6 +29,7 @@ import {
   type StructExtension,
   type StructExtensionContext,
 } from '../spec.js';
+import type { LabelProvider } from '../models/hover-labels.js';
 import { engineRegistration, registerEngine } from './registrar.js';
 import { SessionContributions } from './session.js';
 import { commandProblem, loadFailed, replayDefinition, type StubCommand, stubCommand, stubProblem } from './stub.js';
@@ -67,6 +68,8 @@ export interface ExtensionHostPorts {
   readonly composed: ReadonlySet<string>;
   /** The loaded lazy parts' sequence tracks by id: what their stubs' tracks draw (plugin › Sequence › Tracks). */
   readonly tracks?: Map<string, SequenceTrackProvider>;
+  /** The loaded lazy parts' label lines by id: what their stubs' labels read (plugin › Interaction › Labels). */
+  readonly labels?: Map<string, LabelProvider>;
 }
 
 interface Entry {
@@ -458,6 +461,14 @@ export class ExtensionHost implements StructExtensions {
             if (p.tracks!.get(t.id) === t) p.tracks!.delete(t.id);
           });
         }
+      // a lazy part's label lines: its stub's labels read them from here (declared, checked by `stubProblem`)
+      if (lazy && p.labels)
+        for (const l of ext.labels ?? []) {
+          p.labels.set(l.id, l);
+          undo.push(() => {
+            if (p.labels!.get(l.id) === l) p.labels!.delete(l.id);
+          });
+        }
       // its own behaviors, and those its `init` registers, go with it: undone after `init`'s disposal, even when `init`
       // throws half way
       undo.push(() => {
@@ -473,7 +484,8 @@ export class ExtensionHost implements StructExtensions {
       if (formats && lazy) undo.push(formats.markLoaded(id));
       else if (formats && ext.formats?.length) undo.push(formats.add(id, ext.formats, false));
       undo.push(this.session.add(id, ext.session));
-      const skipped = NotApplied.filter((k) => ext[k] !== undefined);
+      // a lazy part's labels are its stub's (applied above)
+      const skipped = NotApplied.filter((k) => ext[k] !== undefined && !(lazy && k === 'labels'));
       if (skipped.length) {
         const code = 'struct.extension.not-applied';
         p.report({

@@ -19,7 +19,7 @@ import { flush } from '@molstar/ui/dom';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ModelArchive, type PaeModel, paeModelOf } from '../struct-plugin.js';
 import { ModelArchiveViews, PaePlaceIds } from '../struct-viewer.js';
-import { type Chains, afdbAnswers, afdbCif, gatedAssets, residuesOf } from './struct-fixtures.js';
+import { type Chains, afdbAnswers, afdbCif, gatedAssets, residuesOf, withoutScore } from './struct-fixtures.js';
 
 // Model Archive's viewer part (the package's `_spec`, Viewer part) in jsdom: a real plugin and the real shell, both
 // parts lazy as the app composes them (the default plugin and viewer specs); AlphaFold DB a recording port answering in
@@ -119,7 +119,8 @@ const twoChains: Chains = [
 
 describe("model archive's places: before it loads", () => {
   it('an AlphaFold model: the toolbar button and the atom menu row from the stub; nothing of the part loaded', async () => {
-    await open([afdbCif()], recordingAssets(afdbAnswers(residuesOf())));
+    // without a confidence score (with one, its theme loads the part at load)
+    await open([withoutScore(afdbCif())], recordingAssets(afdbAnswers(residuesOf())));
     expect(state()).toBe('stub');
     expect(toolbarButton()).toBeTruthy();
     expect(toolbarButton()!.getAttribute('aria-pressed')).not.toBe('true');
@@ -402,7 +403,7 @@ describe('Scene\'s other row "PAE"', () => {
   }
 
   it('the stub row, then "Not loaded · AlphaFold DB", Fetch PAE (AlphaFold DB) fetches and opens; then "Open the PAE plot"', async () => {
-    await sceneOf(afdbCif(), recordingAssets(afdbAnswers(residuesOf())));
+    await sceneOf(withoutScore(afdbCif()), recordingAssets(afdbAnswers(residuesOf())));
     expect(paeRow()!.textContent).toContain('PAE');
     expect(paeRow()!.textContent).toContain('Loads when opened');
     expect(state()).toBe('stub');

@@ -205,7 +205,7 @@ export class StructThemesModel {
 
   /** The provider of `name`, a lazy theme loaded and registered first. */
   async ensure(name: string): Promise<Provider | undefined> {
-    if (!this.registry.has(name) && LazyThemes[name]) {
+    if (!this.registry.has(name) && (LazyThemes[name] || this.lazy.extensionThemes.some((t) => t.name === name))) {
       await this.lazy.theme(name);
       this.refresh();
     }
@@ -227,7 +227,7 @@ export class StructThemesModel {
 
   private list(): ThemeInfo[] {
     const registered = this.registry.list.map(({ name, provider }) => this.info(name, provider as Provider));
-    const stubs = Object.entries(LazyThemes)
+    const stubs = [...Object.entries(LazyThemes), ...this.lazy.extensionThemes.map((t) => [t.name, t] as const)]
       .filter(([name]) => !this.registry.has(name))
       .map(([name, t]) => this.stub(name, t.label, t.category));
     return [...registered, ...stubs];

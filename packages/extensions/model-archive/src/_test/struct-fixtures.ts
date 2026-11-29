@@ -117,3 +117,13 @@ export function gatedAssets(answer: (url: string) => string | undefined) {
   }
   return Object.assign(() => ({ manager: new GatedAssetManager() }), { reads, release: () => open() });
 }
+
+/**
+ * A model's CIF without its confidence score (no `ma_qa_metric` loops, no `AF-` entry id: its header still names the
+ * entry): nothing of the extension needed at load.
+ */
+export const withoutScore = (cif: string) =>
+  cif
+    .replace(/^_entry\.id AF-/m, '_entry.id model-')
+    .replace(/loop_\n_ma_qa_metric\.id[\s\S]*?2 pLDDT pLDDT local \.\n/, '')
+    .replace(/loop_\n_ma_qa_metric_local[\s\S]*$/, '\n');
