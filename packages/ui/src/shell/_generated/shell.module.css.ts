@@ -611,8 +611,8 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 
   &[data-indeterminate] > span {
-    background: linear-gradient(to right, transparent 35%, var(--msui-accent) 35% 65%, transparent 65%) 100% 0 / 300%
-      100% no-repeat;
+    background: linear-gradient(to right, transparent 35%, var(--msui-accent) 35% 65%, transparent 65%) 100% 0 / 300% 100%
+      no-repeat;
     animation: msui-shell-indeterminate 1.2s var(--msui-ease-in-out) infinite;
     transition: none;
     inline-size: 100% !important;
