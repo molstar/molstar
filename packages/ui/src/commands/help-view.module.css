@@ -172,8 +172,20 @@
     font-size: var(--msui-text-xs);
   }
 
+  /* A cell holds its input (L6, never past it into the next column): the modifiers stay whole beside the gesture, whose
+     words wrap in its cap ("⌘" then "Click on / nothing", never the key on a line apart from its words). */
   & .keys {
-    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  & .key {
+    flex: none;
+  }
+
+  & .key:last-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
   }
 }
 

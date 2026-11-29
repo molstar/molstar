@@ -338,6 +338,20 @@ export function analyzeLayout(options) {
       }
     }
 
+    // L6: a table's cell holds what is in it: nothing painted past its edge into the next column (a key cap that does
+    // not wrap in a fixed column); a cell that clips cuts it, L4's
+    if (el.matches('td, th') && !clips(s)) {
+      for (const d of el.querySelectorAll('*')) {
+        if (d.closest(Skip) || !visible(d)) continue;
+        const dr = d.getBoundingClientRect();
+        const past = Math.max(end(dr) - end(r), start(r) - start(dr));
+        if (past > tol) {
+          report('cell-overlap', d, `${Math.round(past)} px past its cell ${stableSelector(el)}`);
+          break;
+        }
+      }
+    }
+
     // L3: a strip that wraps is an even grid: segments of one width, on the first row's columns
     if (el.getAttribute('role') === 'radiogroup') {
       const segs = [...el.querySelectorAll(':scope > [role="radio"]')].filter(visible);

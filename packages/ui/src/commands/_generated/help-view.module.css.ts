@@ -187,7 +187,17 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
   }
 
   & .msui-commands-help-view-keys {
-    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  & .msui-commands-help-view-key {
+    flex: none;
+  }
+
+  & .msui-commands-help-view-key:last-child {
+    white-space: normal;
+    flex: 0 auto;
+    min-width: 0;
   }
 }
 
