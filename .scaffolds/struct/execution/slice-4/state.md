@@ -10,9 +10,9 @@ listed, the three questions as recommended (`plan.md` › Gate 0). Starts after 
 
 ## In progress
 
-- Stages 1–3 merged: TRIM, HOVER-PERF, HOVER-PERF-2, UI-FIX, SCENE-FIX (-2), CLIPPING-3, HIST-LOG-2 (`544b8980a`); checks green
-  (4,159 tests, layout 835 pages 0 with the real RTL pass).
-- Stage 4: DATA-FIX and ORDER-FIX (Sonnet, fresh, `.claude/worktrees/{data-fix,order-fix}` at `278aa1c92`) running.
+- Every lane merged (ORDER-FIX `0369d6845` last); checks green (8,121 tests, medium 103, layout 835 pages 0, the hover bench,
+  seed 1129 shuffled); the measurements ticked.
+- Waiting on the gate: the author looks at the fixed items in the app.
 
 ## Owners
 
@@ -22,8 +22,8 @@ warmest; MODEL-ARCHIVE, VIDEO, SYMMETRY, CMDLANG, SCENE-OTHER, EXT-ICONS cold.
 
 ## Next
 
-1. DATA-FIX and ORDER-FIX: reviews, merges.
-2. Last: the measurements; the author's short gate on the fixed items; Finalize with slice-5's plan.
+1. GATE: the author's look at the fixed items.
+2. FINALIZE: fold-back, record, slice-5's plan (the author's walk).
 
 ## Blockers and open questions
 
