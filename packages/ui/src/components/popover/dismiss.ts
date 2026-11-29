@@ -95,12 +95,7 @@ const Surface = '[data-window], [role="dialog"], [role="alertdialog"], dialog, [
 
 /** The first element on the event's composed path (from its target out, across shadow roots) that `test` accepts. */
 function pathFind(e: Event, test: (el: Element) => boolean): Element | undefined {
-  const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
-  if (!path.length) {
-    for (let n = e.target instanceof Element ? e.target : null; n; n = n.parentElement) if (test(n)) return n;
-    return undefined;
-  }
-  for (const n of path) if (n instanceof Element && test(n)) return n;
+  for (const n of e.composedPath()) if (n instanceof Element && test(n)) return n;
   return undefined;
 }
 

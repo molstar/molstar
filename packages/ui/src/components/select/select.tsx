@@ -217,10 +217,8 @@ export function OptionList(props: {
         role="option"
         tabIndex={-1}
         class={classes.option}
-        // a press on an unavailable option leaves the focus where it was (the arrows go on from there)
-        onPointerDown={(e: PointerEvent) => {
-          if (button.getAttribute('aria-disabled') === 'true') e.preventDefault();
-        }}
+        // a press on an unavailable option leaves the focus where it was (the arrows go on from there): a mouse
+        // down's default is the focus
         onMouseDown={(e: MouseEvent) => {
           if (button.getAttribute('aria-disabled') === 'true') e.preventDefault();
         }}

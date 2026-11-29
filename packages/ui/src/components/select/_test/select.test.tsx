@@ -139,9 +139,7 @@ describe('Select', () => {
     expect(document.activeElement).toBe(alpha);
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     beta.dispatchEvent(down);
-    const pdown = new PointerEvent('pointerdown', { bubbles: true, cancelable: true });
-    beta.dispatchEvent(pdown);
-    expect([down.defaultPrevented, pdown.defaultPrevented]).toEqual([true, true]);
+    expect(down.defaultPrevented).toBe(true);
     beta.click();
     expect(document.activeElement).toBe(alpha);
     key(alpha, 'ArrowDown');
