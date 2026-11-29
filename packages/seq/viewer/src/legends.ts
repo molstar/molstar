@@ -381,15 +381,17 @@ export function legendRows(viewer: { readonly legends: LegendModel }, options: L
 }
 
 /**
- * A highlight channel's color: `highlight.colors[name]`, else `highlight.color`, resolved through the tokens (the viewer
- * draws it, the Legend part shows it).
+ * A highlight channel's color: its own (`own`, the channel's `Emphasized.color`), else `highlight.colors[name]`, else
+ * `highlight.color`, resolved through the tokens (the viewer draws it, the Legend part shows it).
  */
 export function highlightColorOf(
   viewer: { readonly config: ViewerConfig; readonly tokens: SeqTokens },
   name: string,
+  own?: string,
 ): number {
   const { color, colors } = viewer.config.highlight;
   return (
+    (own === undefined ? undefined : resolveColor(own, viewer.tokens)) ??
     resolveColor(Object.hasOwn(colors, name) ? colors[name] : color, viewer.tokens) ??
     resolveColor(color, viewer.tokens) ??
     viewer.tokens.colors['seq-cat-5']

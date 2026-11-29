@@ -191,7 +191,10 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
   /** What the highlight rows show: the channels, their styles and colors (a channel's place changes none of it). */
   const highlightKey = () =>
     viewer.highlight.names.value
-      .map((n) => `${n}|${viewer.highlight.get(n)?.style ?? 'tint'}|${highlightColorOf(viewer, n)}`)
+      .map((n) => {
+        const h = viewer.highlight.get(n);
+        return `${n}|${h?.style ?? 'tint'}|${highlightColorOf(viewer, n, h?.color)}`;
+      })
       .join('\n');
   let shownKey = '';
 
@@ -319,7 +322,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         row.setAttribute('aria-hidden', 'true');
         row.style.visibility = 'hidden';
       } else row.dataset.highlight = h;
-      const color = colorHex(highlightColorOf(viewer, h));
+      const color = colorHex(highlightColorOf(viewer, h, viewer.highlight.get(h)?.color));
       const swatch = doc.createElement('span');
       swatch.setAttribute('aria-hidden', 'true');
       swatch.dataset.style = style;

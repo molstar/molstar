@@ -242,6 +242,11 @@ describe('the Struct* PAE plot: the box under a real pointer', () => {
       Number(seg('scored').getAttribute('stroke-width')),
     );
     expect(seg('aligned').compareDocumentPosition(seg('scored')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // under the keyboard's cursor and the box
+    const after = (x: Element, y: Element) => !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const rects = [...p.plot.querySelectorAll('svg rect')];
+    expect(rects.length).toBeGreaterThan(1);
+    for (const r of rects) expect(after(seg('scored'), r)).toBe(true);
     p.close().click();
     for (const r of ['aligned', 'scored']) expect(seg(r).getAttribute('visibility')).toBe('hidden');
     p.dispose();

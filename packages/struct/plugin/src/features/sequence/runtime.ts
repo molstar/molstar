@@ -741,9 +741,10 @@ export class SequenceRuntime {
               const marks = (ctx.models.highlight as StructHighlightModel).marks;
               // the look's tones (the canvas's, plugin › Canvas › Look and device), else the engine's defaults
               const tones = (ctx.models as { canvas?: CanvasModel }).canvas?.markTones();
+              const defaults = tones ? undefined : markTonesOf(engineLook());
               const send = () => {
                 const map = marks.value;
-                const colors = tones?.value ?? markTonesOf(engineLook());
+                const colors = tones?.value ?? defaults!;
                 const by: { primary?: StructureElement.Loci; secondary?: StructureElement.Loci } = {};
                 for (const list of map.values())
                   for (const m of list) {

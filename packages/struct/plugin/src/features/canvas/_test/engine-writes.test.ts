@@ -89,4 +89,32 @@ describe('the engine writes the view', () => {
     expect(other.props.renderer.markPrimaryColor).toBe(0x112233);
     expect(other.props.renderer.markSecondaryColor).toBe(0x8d6e63);
   });
+
+  it("a snapshot step saved before the mark tones shows the defaults (a host's), in 3D as in the look", async () => {
+    const standIn = await attached({
+      config: { canvas: { lookDefaults: { marking: { markPrimaryColor: 0x112233 } } } } as never,
+    });
+    const engine = q!.host.engine;
+    await q!.commands.run('canvas.set', {
+      look: { marking: { markPrimaryColor: 0x22aa44, markSecondaryColor: 0x3366ff } },
+    });
+    await q!.settle();
+    // a step as one saved before the params: its look has no tones
+    const snapshot = JSON.parse(JSON.stringify(engine.state.getSnapshot()));
+    // a step that keeps no engine props (`snapshotParams.canvas3d` off): the look alone shows it (with them, the
+    // engine's props of then, normalized to the engine's defaults, are the look's after it, as for any item)
+    delete snapshot.canvas3d;
+    const looks = (snapshot.custom as Record<string, Record<string, { marking: Record<string, unknown> }>>)[
+      'struct:canvas-look'
+    ];
+    for (const look of Object.values(looks)) {
+      delete look.marking.markPrimaryColor;
+      delete look.marking.markSecondaryColor;
+    }
+    await engine.state.setSnapshot(snapshot);
+    await q!.settle();
+    expect(q!.models.canvas.markTones().value).toEqual({ primary: 0x112233, secondary: 0x8d6e63 });
+    expect(standIn.props.renderer.markPrimaryColor).toBe(0x112233);
+    expect(standIn.props.renderer.markSecondaryColor).toBe(0x8d6e63);
+  });
 });

@@ -15,7 +15,6 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
-import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Row } from '@molstar/ui/components/params/extra-controls';
@@ -23,6 +22,7 @@ import { Select } from '@molstar/ui/components/select/select';
 import { bind, domView, Match, Show, Switch } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructPlugin, Target } from '@molstar/struct-plugin';
+import { engineLook, markTonesOf } from '@molstar/struct-plugin/features/canvas/look';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { type PaeMatrix, paePairTarget, paeRangeTarget } from '../pae/data.js';
 import { type PaeBox, type PaeCell, PaePlot, type PaeTones } from './plot.js';
@@ -45,8 +45,8 @@ export function paeTones(plugin: StructPlugin): ReadonlyState<PaeTones> {
     scored: Color.toHexStyle(Color(secondary)),
   });
   if (!('canvas' in plugin.models)) {
-    const r = Canvas3DParams.renderer.params;
-    return new State(hex(r.markPrimaryColor.defaultValue, r.markSecondaryColor.defaultValue)).asReadonly;
+    const d = markTonesOf(engineLook());
+    return new State(hex(d.primary, d.secondary)).asReadonly;
   }
   return derive(plugin.models.canvas.markTones(), (t) => hex(t.primary, t.secondary));
 }

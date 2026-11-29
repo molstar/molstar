@@ -302,7 +302,13 @@ export const CanvasFeature: StructFeature = {
       engine.state.registerCustomState(LookStateKey, {
         get: () => model.all(),
         set: (saved) => {
-          if (saved && typeof saved === 'object') model.restore(saved as Readonly<Record<string, CanvasLook>>);
+          if (!saved || typeof saved !== 'object') return;
+          // over the defaults, as `session.open` does: a step saved before an item (the mark tones) shows the
+          // defaults' (a host's `config.canvas.lookDefaults`), never the item the view had before
+          const looks: Record<string, CanvasLook> = {};
+          for (const [id, look] of Object.entries(saved as Readonly<Record<string, CanvasLookPatch>>))
+            looks[id] = patchLook(lookDefaults(ctx), look);
+          model.restore(looks);
         },
       }),
     );

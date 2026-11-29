@@ -158,8 +158,9 @@ The commands (their shapes for commands.md):
 ```
 
 Selection is not a channel: it is its own mark (selection.md). Colors (2D surfaces) and priorities are configuration
-(`config.interaction.channels.<name>.color`, `.priority`); a mark's two tones are the theme's
-(`config.interaction.marks.tones`). A channel is written only when its target changes.
+(`config.interaction.channels.<name>.color`, `.priority`); a mark's two tones are the look's
+(`marking.markPrimaryColor`, `markSecondaryColor`, beside the highlight and select colors: saved and undone with it).
+A channel is written only when its target changes.
 
 ### Touch and pen
 
@@ -258,7 +259,7 @@ the hover and highlight channels, and on touch the label after a press and hold.
 | `config.interaction.labels.priority` | each provider's own | the core's first | per id |
 | `config.interaction.channels.<name>.color` | the theme's highlight colors | one look per channel | a host's |
 | `config.interaction.channels.<name>.priority` | hover over preview over search over marks | the pointer wins | a host's |
-| `config.interaction.marks.tones` | the theme's two mark tones | one owner shows two ranges (aligned, scored) | a host's pair |
+| the look's `marking.markPrimaryColor`, `markSecondaryColor` | `#c026d3`, `#8d6e63` | one owner shows two ranges (aligned, scored), apart from pLDDT | a person's (settings), a host's (`config.canvas.lookDefaults`) |
 | `config.interaction.touch.holdMs` | 400 | longer than a tap, shorter than impatience | a host's |
 | `config.interaction.touch.hover` | `hold` (a press and hold shows the label) | touch has no hover; a hold is the one free gesture | `off` (a tap only) |
 | `viewerSpec.interaction.clickSlopPx` | 4 px (10 px on touch) | a rotate is not a click (A5) | any |

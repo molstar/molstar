@@ -190,6 +190,18 @@ export function PaePlot(props: PaePlotProps) {
     line({ x1: c.from, y1: 0, x2: c.from, y2: n, ...edge });
     line({ x1: 0, y1: c.from, x2: n, y2: c.from, ...edge });
   }
+  // the box's two ranges on the diagonal, each a segment in its tone ((i0, i0)–(i1, i1), (j0, j0)–(j1, j1)): the aligned
+  // wide under the scored narrow, so both read where they overlap; over the heat map, under the crosshair, the
+  // keyboard's cursor, the box and its handles
+  const seg = (range: string, width: number) =>
+    line({
+      'stroke-width': width,
+      'stroke-linecap': 'butt',
+      visibility: 'hidden',
+      'data-pae-diagonal-range': range,
+    });
+  const alignedSeg = seg('aligned', 6);
+  const scoredSeg = seg('scored', 2.5);
   const hair = { stroke: 'rgba(255, 255, 255, 0.75)', 'stroke-width': 1, visibility: 'hidden' };
   const across = line({ ...hair });
   const down = line({ ...hair });
@@ -203,17 +215,6 @@ export function PaePlot(props: PaePlotProps) {
       visibility: 'hidden',
     }),
   );
-  // the box's two ranges on the diagonal, each a segment in its tone ((i0, i0)–(i1, i1), (j0, j0)–(j1, j1)): the aligned
-  // wide under the scored narrow, so both read where they overlap; over the heat map, under the box and its handles
-  const seg = (range: string, width: number) =>
-    line({
-      'stroke-width': width,
-      'stroke-linecap': 'butt',
-      visibility: 'hidden',
-      'data-pae-diagonal-range': range,
-    });
-  const alignedSeg = seg('aligned', 6);
-  const scoredSeg = seg('scored', 2.5);
   // the box: its outline in the aligned tone; its ranges on the axes (`ranges`)
   const boxRect = overlay.appendChild(
     svg('rect', {
@@ -225,8 +226,7 @@ export function PaePlot(props: PaePlotProps) {
       'data-pae-box': '',
     }),
   );
-  // the aligned range on the left axis yellow, the scored on the top axis orange (no stroke on the diagonal: the scored
-  // range drawn there ran past the box, read as part of it)
+  // the aligned range on the left axis, the scored on the top axis, in their tones (the diagonal's segments beside)
   const range = (vertical: boolean) =>
     (
       <span

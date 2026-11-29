@@ -33,5 +33,6 @@ export function withoutGone(value: Emphasized, gone: readonly string[]): Emphasi
     location: loc,
     shown,
     ...(value.style !== undefined ? { style: value.style } : {}),
+    ...(value.color !== undefined ? { color: value.color } : {}),
   };
 }
