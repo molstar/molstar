@@ -10,6 +10,7 @@ import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testin
 import { afterEach, describe, expect, it } from 'vitest';
 import { AssemblySymmetry, type AssemblySymmetryModel, type SymmetryRow } from '../struct-plugin.js';
 import {
+  assemblyCif,
   AsymmetricSymmetry,
   HemoglobinSymmetry,
   heterodimerCif,
@@ -229,6 +230,55 @@ describe("assembly symmetry's preset", () => {
     await b.plugin.settle();
     expect(row(b.plugin, b.structure)).toMatchObject({ shown: false, colorByCluster: false });
     expect(b.plugin.models.presets.applied(b.structure).value?.id).toBe(Id);
+  });
+
+  // structures the service does not cover (v5's `isApplicable` false): the look applied, no axes, nothing fetched
+  const oneChain = () => assemblyCif('1CBS', [['A', 1]], ['Cellular retinoic acid binding protein II']);
+  const alphaFold = () =>
+    assemblyCif(
+      'AF-P69905-F1',
+      [
+        ['A', 1],
+        ['B', 2],
+      ],
+      ['Hemoglobin subunit alpha', 'Hemoglobin subunit beta'],
+    );
+  const structures = (p: StructPlugin) =>
+    p.models.scene.roots.value.filter((n) => n.kind === 'structure').map((n) => n.id);
+
+  it("one chain (1CBS-like) and an AlphaFold model: greyed in the menu with v5's reason; a load naming it keeps the look", async () => {
+    const { plugin: p, assets } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    for (const cif of [oneChain(), alphaFold()]) {
+      const r = await run(p, 'data.load-data', { data: cif, format: 'mmcif', preset: Id });
+      expect(r.ok, r.message).toBe(true);
+      await p.settle();
+      const s = structures(p).at(-1)!;
+      expect(p.models.presets.appliesNow(s, Id)).toBe(true);
+      expect(p.models.presets.offeredNow(s, Id)).toBe('For a PDB entry of two chains or more');
+      expect(components(p, s).length).toBeGreaterThan(0);
+      expect(p.models.presets.applied(s).value?.id).toBe(Id);
+      expect(model(p)!.row(s).value).toMatchObject({ shown: false, colorByCluster: false });
+    }
+    expect(assets.reads).not.toContain(RcsbGraphQl);
+    expect(p.models.presets.offeredNow(structures(p)[0], Id)).toBe(true);
+  });
+
+  it('applied over two structures, one not covered: the axes on the covered one, the look on both, one step', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    expect((await run(p, 'data.load-data', { data: oneChain(), format: 'mmcif' })).ok).toBe(true);
+    await p.settle();
+    const [, other] = structures(p);
+    const before = steps(p);
+    const r = await run(p, 'structure.apply-preset', {
+      target: { structures: [structure, other], select: { all: true } },
+      preset: Id,
+    });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: true, colorByCluster: true });
+    expect(row(p, other)).toMatchObject({ shown: false, colorByCluster: false });
+    for (const s of [structure, other]) expect(p.models.presets.applied(s).value?.id).toBe(Id);
+    expect(steps(p)).toBe(before + 1);
   });
 
   it('a fetch that fails fails the apply, nothing changed', async () => {

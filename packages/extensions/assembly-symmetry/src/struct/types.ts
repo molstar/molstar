@@ -31,6 +31,8 @@ export const AxesKind = 'ext:assembly-symmetry-axes';
 /** `assembly-symmetry.fetch`: the symmetries the service has for a structure's assembly (a read, no step). */
 export interface FetchArgs {
   readonly structure: Ref;
+  /** A structure the service does not cover (not a PDB assembly of two chains or more) answers none, not a failure. */
+  readonly ifCovered?: boolean;
 }
 
 /** `assembly-symmetry.show`: the axes of a symmetry (by number; none: the chosen one, else the first not C1). */

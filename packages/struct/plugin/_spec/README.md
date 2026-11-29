@@ -2934,13 +2934,14 @@ animation of a one-entry file).
 The `look` feature (`src/features/look/`): `plugin.models.presets`, the registry. A preset is data out: a pure
 `build(facts, values)` returns `repr` nodes (components written as queries, with their representations), so it previews,
 diffs and tests in Node with no engine. `StructureFacts` (`src/models/look-facts.ts`): counts, polymer gaps, entity
-kinds, carbohydrates, a confidence score (ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-`
-entry), the space group, the size class by the configured thresholds; computed once per version of the structure's node.
-The catalog: `auto`, then the ported presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`), then
-the engine's wrapped ones, then a `Look.with({ presets })` host's and the composed features' `presets`;
-`config.presets.omit` leaves ids out. The minimal spec composes `Look.with({ wrapped: false })` (the pure catalog only).
-The hierarchy presets (`default`, `all-models`, `unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a
-load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
+kinds, carbohydrates, polymer units, whether it is one model of a PDB entry (its id a PDB id), a confidence score
+(ModelCIF's local metric values, a metric declared local, an AlphaFold DB `AF-` entry), the space group, the size class
+by the configured thresholds; computed once per version of the structure's node. The catalog: `auto`, then the ported
+presets (`empty`, `atomic-detail`, `polymer-cartoon`, `polymer-and-ligand`), then the engine's wrapped ones, then a
+`Look.with({ presets })` host's and the composed features' `presets`; `config.presets.omit` leaves ids out. The minimal
+spec composes `Look.with({ wrapped: false })` (the pure catalog only). The hierarchy presets (`default`, `all-models`,
+`unit-cell`, `supercell`, `crystal-contacts`, `crystal-symmetry`) are a load's: a hierarchy id on a loaded structure is
+`struct.preset.not-applicable`.
 
 ### Apply
 
@@ -2961,6 +2962,10 @@ load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
   without its extension). A preset whose `applies` refuses is `struct.preset.not-applicable` with its reason; a failure
   at any point (after the removal, partway through the write) leaves nothing changed (`struct.preset.failed`, or the
   failing code).
+- **Offered** (`offered(facts)`, optional; `presets.offeredNow`): where the menu offers it, greyed elsewhere with its
+  reason, while it still applies when asked (a load, a host's run): for a preset whose `after` judges each structure
+  itself (an annotation's service keeping the look where it has nothing). Why apart from `applies`, which refuses: a
+  load of several structures, one not covered, must not fail.
 - **After its nodes** (`after(structure, values, run)`, optional): what a preset does past its nodes, in the same group,
   through `run` (commands by id, their results read to decide the next; a lazy extension's first run loads its part). A
   run that fails fails the apply, nothing changed (a group is all or nothing). Not in a dry run or a preview. Why: v5's

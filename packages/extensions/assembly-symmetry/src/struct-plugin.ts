@@ -90,6 +90,9 @@ export const AssemblySymmetry: LazyStructExtension = {
         description:
           'Shows Assembly Symmetry axes and cage; colors structure according to assembly symmetry cluster membership. Data provided by RCSB PDB (calculated with BioJava) or by PDBe.',
         params: () => PresetParams,
+        // the menu offers it where v5's `isApplicable` would, by the facts: one model of a PDB entry, two polymer
+        // units or more; asked elsewhere (a load of several) it keeps the look there (`after` skips it)
+        offered: (f) => (f.pdbEntry && f.polymerUnits >= 2) || 'For a PDB entry of two chains or more',
         choose: (f, v: PD.Values<typeof PresetParams>) => {
           auto ??= autoPreset(() => ({ gapRatio: 3, qualityTheme: undefined }));
           const { colorByCluster: _, ...common } = v;
@@ -97,7 +100,7 @@ export const AssemblySymmetry: LazyStructExtension = {
         },
         // the symmetries fetched first (a read): C1 only keeps the look, as v5's
         after: async (structure, v: PD.Values<typeof PresetParams>, run) => {
-          const r = await run(Ids.fetch, { structure });
+          const r = await run(Ids.fetch, { structure, ifCovered: true });
           const list = r.ok ? (r.value as readonly SymmetryInfo[] | undefined) : undefined;
           if (!list?.some((x) => x.symbol !== 'C1')) return;
           await run(Ids.show, { structure });

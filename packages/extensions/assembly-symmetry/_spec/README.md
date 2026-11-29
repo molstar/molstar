@@ -32,11 +32,14 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 - **The preset** (`ext:assembly-symmetry`, "Assembly Symmetry" in Annotation): declared by the stub, so in Struct\*'s
   catalog from creation (plugin › Extensions › Lazy); v5's params (the common ones, Color by cluster for its
   `ApplyColors`, on by default; the service is the engine's config). It chooses the automatic look, then (`after`,
-  through the loaded part) fetches, shows the first symmetry not C1 and, with Color by cluster, colors by its clusters:
-  one step. C1 only keeps the look (v5's); a failed fetch fails the apply. Why in the stub: a lazy part's presets are
-  read at creation only (plugin › Extensions).
+  through the loaded part) fetches with `ifCovered` (a structure the service does not cover answers none), shows the
+  first symmetry not C1 and, with Color by cluster, colors by its clusters: one step. Not covered or C1 only: the look
+  kept, as v5's; a failed fetch fails the apply. The menu offers it where v5's `isApplicable` would, by the facts
+  (`offered`: one model of a PDB entry, two polymer units or more), greyed elsewhere; a load naming it still applies.
+  Why in the stub: a lazy part's presets are read at creation only (plugin › Extensions).
 - **Commands** (each `assembly-symmetry.<verb>`, declared by the stub with its params and effect):
-  - `fetch { structure }`: a read (no step). The symmetries the service has, attached once per structure.
+  - `fetch { structure, ifCovered? }`: a read (no step); `ifCovered`: a structure not covered answers none. The
+    symmetries the service has, attached once per structure.
   - `show { structure, symmetry?, visible? }`: a step. Fetches if needed, chooses the symmetry (its number from 1; none:
     the chosen one, else the first not C1) and adds its axes. `visible: false` hides (the row's eye passes it).
   - `hide { structure }`: a step; the axes removed, the choice kept.

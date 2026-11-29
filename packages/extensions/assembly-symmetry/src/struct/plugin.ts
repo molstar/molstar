@@ -276,6 +276,15 @@ function commands(models: StructModels): StructCommand[] {
     effect: 'read',
     params: Params.fetch,
     async run(args, ctx, signal) {
+      // a structure the service does not cover answers none when asked so (a preset's `after`: the look kept, v5's)
+      if (args.ifCovered) {
+        const m = model();
+        const s = structureAt(m.part.engine, args.structure);
+        if (s && !appliesTo(s)) {
+          const name = models.scene.node(args.structure).value?.label ?? args.structure;
+          return { data: [], changed: false, message: `${serviceName(m.part.engine)} does not cover "${name}"` };
+        }
+      }
       const { list, name, m } = await fetched(args.structure, ctx.assets, signal);
       const n = list.filter((x) => x.symbol !== 'C1').length;
       return {

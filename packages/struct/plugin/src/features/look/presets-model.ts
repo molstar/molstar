@@ -158,6 +158,15 @@ export class StructPresetsModel {
     return r === true ? true : r === false ? `'${preset.title}' does not apply` : r;
   }
 
+  /** True, or why the menu greys it: `appliesNow`, then its `offered` (plugin › Presets). */
+  offeredNow(structure: Ref, id: string): true | string {
+    const applies = this.appliesNow(structure, id);
+    if (applies !== true) return applies;
+    const preset = this.get(id)!;
+    const r = preset.offered?.(this.facts(structure)) ?? true;
+    return r === true ? true : r === false ? `'${preset.title}' is not for this structure` : r;
+  }
+
   applies(structure: Ref, id: string): ReadonlyState<true | string> {
     return derive(this.scene.node(structure), () => this.appliesNow(structure, id));
   }
