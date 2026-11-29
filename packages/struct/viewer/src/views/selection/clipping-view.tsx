@@ -7,16 +7,17 @@
  */
 
 // The Clipping section's body (viewer › Selection › Clipping): the kinds (Front away, Slab, Around it: the core tasks,
-// a press each, Measure's rows), New cuts (Through, Keep whole), the cuts (a row each: its shape and name
-// opening its editor, what it cuts, drawn in the scene, remove), the active cut's editor (the shape strip, the flip,
-// its one size, Cuts through, Kept whole, Position and size, In the scene) and the Settings fold. Its model is
-// `ClippingSectionModel`; every press runs a `clipping.*` command.
+// a press each, Measure's rows), New cuts (Representations: what they go through; Keep whole), the cuts (a row each:
+// its shape and name opening its editor, what it cuts, drawn in the scene, remove), the active cut's editor (the shape
+// strip, the flip, its one size, Representations: what it cuts through, Kept whole, Position and size, In the scene)
+// and the Settings fold. Its model is `ClippingSectionModel`; every press runs a `clipping.*` command. A list of
+// representations is the one field (`@molstar/ui`'s multi-select checklist, params §3).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { type Child, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
@@ -31,8 +32,12 @@ import {
   settingsMeta,
 } from './clipping-model.js';
 
-/** A form whose press is a gesture until its release (a slider's drag: one undo step), as the canvas card's. */
-function Form(props: { model: ClippingSectionModel; form: Parameters<typeof ParamsForm>[0]['form'] }) {
+/** A form (or forms) whose press is a gesture until its release (a slider's drag: one undo step), as the canvas card's. */
+function Form(props: {
+  model: ClippingSectionModel;
+  form?: Parameters<typeof ParamsForm>[0]['form'];
+  children?: Child;
+}) {
   const { model } = props;
   const begin = () => {
     model.beginGesture();
@@ -46,7 +51,7 @@ function Form(props: { model: ClippingSectionModel; form: Parameters<typeof Para
   };
   return (
     <div onPointerDown={begin} data-clip-form="">
-      <ParamsForm form={props.form} />
+      {props.form ? <ParamsForm form={props.form} /> : props.children}
     </div>
   );
 }
@@ -90,7 +95,7 @@ function KindRow(props: { model: ClippingSectionModel; index: number }) {
   );
 }
 
-/** New cuts: Through (the types the selection is drawn as, each in or out of what a kind cuts); Keep whole. */
+/** New cuts: the representation types they go through (the selection's, by their names); Keep whole. */
 function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyState<boolean> }) {
   const { model } = props;
   return (
@@ -105,65 +110,14 @@ function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyStat
           )}
         >
           {() => (
-            <>
-              <Show when={derive(model.types, (t) => t.length > 1)}>
-                {() => (
-                  <ViewToolbar label="New cuts through these representation types">
-                    <span class="msui-muted">Through</span>
-                    <For each={model.types}>
-                      {(t) => {
-                        const on = derive(model.chosen, (c) => c.includes(t));
-                        return (
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            pressed={on}
-                            title={derive(on, (v) => (v ? `Leave the ${t} whole` : `Cut through the ${t} too`))}
-                            onClick={() => model.toggleType(t)}
-                          >
-                            {t}
-                          </Button>
-                        );
-                      }}
-                    </For>
-                  </ViewToolbar>
-                )}
-              </Show>
+            <FormGroup>
+              <Show when={model.through}>{(f) => <ParamsForm form={f} />}</Show>
               <ParamsForm form={model.newCutsForm} />
-            </>
+            </FormGroup>
           )}
         </Fold>
       )}
     </Show>
-  );
-}
-
-/** Cuts through: the representations it is on first, each on or off (never the last off). */
-function CutTargets(props: { model: ClippingSectionModel; cut: CutInfo }) {
-  const { model, cut } = props;
-  const rows = derive(model.representations, (rs) =>
-    [...rs].sort((a, b) => Number(cut.representations.includes(b.ref)) - Number(cut.representations.includes(a.ref))),
-  );
-  return (
-    <div class="msui-list" role="group" aria-label="The representations it cuts" data-cut-targets="">
-      <For each={rows} by={(r) => r.ref}>
-        {(r) => {
-          const on = cut.representations.includes(r.ref);
-          return (
-            <Button
-              size="xs"
-              variant="ghost"
-              block
-              pressed={on}
-              title={on ? `Leave ${r.label} whole` : `Cut ${r.label} too`}
-              onClick={() => void model.apply(cut.ref, [r.ref], !on)}
-            >
-              {r.label}
-            </Button>
-          );
-        }}
-      </For>
-    </div>
   );
 }
 
@@ -189,13 +143,13 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
       >
         {cut.shape === 'plane' ? 'Cut away the other side' : 'Cut away the outside instead'}
       </Button>
-      <Show when={derive(model.editor, (e) => e?.size)}>{(size) => <Form model={model} form={size} />}</Show>
-      <Fold
-        title="Cuts through"
-        meta={derive(model.representations, (rs) => `${cut.representations.length}/${rs.length}`)}
-      >
-        {() => <CutTargets model={model} cut={cut} />}
-      </Fold>
+      {/* its one size and what it cuts through, on one label column */}
+      <Form model={model}>
+        <FormGroup>
+          <Show when={derive(model.editor, (e) => e?.size)}>{(size) => <ParamsForm form={size} />}</Show>
+          <Show when={model.cutsThrough}>{(f) => <ParamsForm form={f} />}</Show>
+        </FormGroup>
+      </Form>
       <Fold title="Kept whole" meta={derive(model.cuts, () => (cut.kept ? `${cut.kept} atoms` : 'nothing'))}>
         {() => (
           <ViewToolbar label="Kept whole">
@@ -243,7 +197,9 @@ function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
       <ViewRow
         icon={CutShapeIcons[cut.shape]}
         label={`${CutShapeLabels[cut.shape]} ${cut.index}`}
-        description={derive(model.names, (n) => cutsWhat(cut, n))}
+        description={derive([model.names, model.cuts], (n, cs) =>
+          cutsWhat(cs.find((c) => c.ref === cut.ref) ?? cut, n),
+        )}
         // the row opens and closes its editor; its buttons are their own
         onClick={(e: MouseEvent) => {
           if (!(e.target as Element).closest('button')) void model.open(cut.ref, !open.value);
@@ -291,8 +247,9 @@ export function ClippingBody(props: { model: ClippingSectionModel; selected: Rea
       <AddOptions model={model} selected={props.selected} />
       <Show when={derive(model.cuts, (c) => c.length > 0)}>{() => <ViewHeading>Cuts</ViewHeading>}</Show>
       <div class="msui-list" data-cuts="">
-        {/* a row per cut, made again when the cut changes (its editor's forms are the model's, kept) */}
-        <For each={model.cuts} by={(c) => JSON.stringify(c)}>
+        {/* a row per cut, made again when the cut changes but for what it cuts through (its editor's forms are the
+            model's, kept; its Representations checklist stays open while picked) */}
+        <For each={model.cuts} by={(c) => JSON.stringify({ ...c, representations: 0 })}>
           {(c) => <CutRow model={model} cut={c} />}
         </For>
       </div>

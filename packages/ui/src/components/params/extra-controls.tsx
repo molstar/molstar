@@ -30,8 +30,11 @@ import { Icon } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { Popover } from '../popover/popover.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
+import { Segmented } from '../segmented/segmented.js';
 import { classes as select } from '../select/_generated/select.module.css.js';
 import { Floating } from '../select/select.js';
+import { TextInput } from '../text-input/text-input.js';
+import { checklistMatches, ChecklistSearchPast, checklistSummary } from './checklist.js';
 import { classes } from './_generated/extra-controls.module.css.js';
 import { classes as form } from './_generated/params-form.module.css.js';
 import type { FieldBinding } from './field-binding.js';
@@ -123,60 +126,76 @@ export function PanelRow(props: {
 
 /**
  * Options over their field, as a select's (the current one on the field's text; the select's own look, so the two read
- * as one): arrows move, Escape closes, a press outside (not on the field) closes. `multiple`: picks toggle, the list
- * stays.
+ * as one): arrows move, Escape closes, a press outside (not on the field) closes. With a `head` (a checklist's All,
+ * None and search: params §3) they open under the field, its summary seen as it changes, and Tab moves through them.
  */
 function FieldOptions(props: {
   anchor: HTMLElement;
   label: string;
-  multiple?: boolean;
+  /** A multi-select's head (its picks toggle, the list stays). */
+  head?: Child;
   onClose(): void;
   children: Child;
 }) {
   let list!: HTMLElement;
-  const options = () => [...list.querySelectorAll<HTMLElement>('[role="option"]')];
+  let layer!: HTMLElement;
+  const options = () => [...list.querySelectorAll<HTMLElement>('[role="option"]:not([hidden])')];
   const focus = (i: number) => {
     const all = options();
     all[Math.max(0, Math.min(all.length - 1, i))]?.focus();
   };
-  // Closes as every overlay does (popover/dismiss.ts): a press outside, Escape, Tab; the focus back on the field.
+  // Closes as every overlay does (popover/dismiss.ts): a press outside, Escape, Tab (not past a head); the focus back
+  // on the field.
   dismissable({
-    layer: () => list,
+    layer: () => layer,
     anchor: props.anchor,
     close: () => props.onClose(),
     refocus: () => props.anchor,
-    tab: true,
+    tab: !props.head,
   });
+  const scroll = (
+    <ScrollArea
+      class={props.head ? undefined : select.list}
+      contentClass={select.listContent}
+      role="listbox"
+      aria-label={props.label}
+      aria-multiselectable={props.head ? 'true' : undefined}
+      ref={(el: HTMLElement) => (list = el)}
+      onKeyDown={(e) => {
+        const all = options();
+        const i = all.indexOf(activeElement(list) as HTMLElement);
+        if (e.key === 'ArrowDown') focus(i + 1);
+        else if (e.key === 'ArrowUp') focus(i - 1);
+        else if (e.key === 'Home') focus(0);
+        else if (e.key === 'End') focus(all.length - 1);
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      {props.children}
+    </ScrollArea>
+  ) as HTMLElement;
   return (
-    <Floating anchor={props.anchor} placement="over">
-      <ScrollArea
-        class={select.list}
-        contentClass={select.listContent}
-        role="listbox"
-        aria-label={props.label}
-        aria-multiselectable={props.multiple ? 'true' : undefined}
-        ref={(el: HTMLElement) => (list = el)}
-        onKeyDown={(e) => {
-          const all = options();
-          const i = all.indexOf(activeElement(list) as HTMLElement);
-          if (e.key === 'ArrowDown') focus(i + 1);
-          else if (e.key === 'ArrowUp') focus(i - 1);
-          else if (e.key === 'Home') focus(0);
-          else if (e.key === 'End') focus(all.length - 1);
-          else return;
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-      >
-        {props.children}
-      </ScrollArea>
+    <Floating anchor={props.anchor} placement={props.head ? 'below' : 'over'}>
+      {props.head ? (
+        // the list's surface, its options scrolling under the head (a panel's pad: params §3)
+        <div class={select.list} style="display: flex; flex-direction: column" ref={(el: HTMLElement) => (layer = el)}>
+          <div class={classes.panel}>{props.head}</div>
+          {scroll}
+        </div>
+      ) : (
+        (layer = scroll)
+      )}
     </Floating>
   );
 }
 
 /**
- * Multi-select: the chosen options' names in a select-like field ("None" when empty, the names fading when long: they
- * are data); opened, the options over the field, each toggling (checked when chosen), the list staying open.
+ * Multi-select (params §3): the field says what is chosen (`checklistSummary`: the names of one or two, "3 of 7", "All
+ * representations", or the param's `emptyValue`; the text fading when long: data); opened, a checklist under it: All
+ * and None first (the chain picker's strip), a search past `ChecklistSearchPast` options, then the options, each
+ * toggling (checked when chosen), the list staying open.
  */
 export function MultiSelectRow(props: {
   head: Child;
@@ -187,14 +206,24 @@ export function MultiSelectRow(props: {
   binding: FieldBinding;
   labels: ParamsFormLabels;
 }) {
-  const { param, binding } = props;
+  const { param, binding, labels } = props;
   const open = state(false);
   const names = document.createTextNode('');
+  const chosen = () => {
+    const v = binding.value.value as readonly unknown[] | undefined;
+    return param.options.filter(([o]) => v?.includes(o));
+  };
   let anchor!: HTMLElement;
   watch([binding.value], () => {
-    const v = binding.value.value as readonly unknown[] | undefined;
-    const chosen = param.options.filter(([o]) => v?.includes(o)).map(([, l]) => l);
-    setText(names, chosen.length ? chosen.join(', ') : (param.emptyValue ?? props.labels.none));
+    const words = { none: param.emptyValue ?? labels.none, all: labels.allOf(props.label), some: labels.someOf };
+    setText(
+      names,
+      checklistSummary(
+        chosen().map(([, l]) => l),
+        param.options.length,
+        words,
+      ),
+    );
   });
   return (
     <>
@@ -214,8 +243,40 @@ export function MultiSelectRow(props: {
       <Show when={open}>
         {() => {
           const buttons: HTMLElement[] = [];
+          const query = state('');
+          const count = param.options.length;
+          const search = labels.searchOf(props.label);
+          // All or None while that is what is chosen; neither between
+          const mode = derive(binding.value, () => {
+            const n = chosen().length;
+            return n === 0 ? 'none' : n === count ? 'all' : undefined;
+          });
+          const head = (
+            <>
+              <Segmented
+                size="sm"
+                aria-label={props.label}
+                options={[
+                  { value: 'all', label: labels.all },
+                  { value: 'none', label: labels.none },
+                ]}
+                value={mode}
+                onChange={(m) => binding.set(m === 'all' ? param.options.map(([o]) => o) : [])}
+              />
+              {count > ChecklistSearchPast ? (
+                <TextInput
+                  size="sm"
+                  search
+                  value={query}
+                  onInput={(t) => query.set(t)}
+                  placeholder={search}
+                  aria-label={search}
+                />
+              ) : null}
+            </>
+          );
           const list = (
-            <FieldOptions anchor={anchor} label={props.label} multiple onClose={() => open.set(false)}>
+            <FieldOptions anchor={anchor} label={props.label} head={head} onClose={() => open.set(false)}>
               {param.options.map(([value, label]) => (
                 <button
                   type="button"
@@ -233,11 +294,13 @@ export function MultiSelectRow(props: {
               ))}
             </FieldOptions>
           );
-          // The marks: one watch over the value (a set, so no single key to select by).
-          watch([binding.value], () => {
+          // The marks: one watch over the value (a set, so no single key to select by); the search hides what it leaves.
+          watch([binding.value, query], () => {
             const v = binding.value.value as readonly unknown[] | undefined;
-            for (let i = 0; i < buttons.length; i++)
+            for (let i = 0; i < buttons.length; i++) {
               setAttr(buttons[i], 'aria-selected', String(!!v?.includes(param.options[i][0])));
+              buttons[i].hidden = !checklistMatches(param.options[i][1], query.value);
+            }
           });
           return list;
         }}

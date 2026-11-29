@@ -685,7 +685,12 @@ export function clippingCommands(
       if (args.target !== undefined) {
         cells = (await selected()).representationsFrom(ctx, args.target, under);
       }
-      const data = cells.map((c) => ({ ref: c.transform.ref, type: typeOf(c), label: nameOf(c) }));
+      const data = cells.map((c) => ({
+        ref: c.transform.ref,
+        type: typeOf(c),
+        label: nameOf(c),
+        typeLabel: c.obj?.label ?? typeOf(c),
+      }));
       return { data, message: `${data.length} representation${data.length === 1 ? '' : 's'} can be cut` };
     },
   };

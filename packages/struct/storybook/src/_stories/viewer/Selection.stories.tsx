@@ -142,6 +142,30 @@ export const Clipping = selectionStory(
   ],
 );
 
+/**
+ * Seven representations of the ligand (its three and four more): the representations field (params §3's checklist)
+ * where a list of them is picked: New cuts' Representations, the cut's own, Color's.
+ */
+export const ClippingSevenRepresentations = selectionStory(
+  {
+    select: 'ligand',
+    then: async (v) => {
+      for (const type of ['spacefill', 'gaussian-surface', 'line', 'point'])
+        await v.run('representation.set', { target: 'selection', type });
+      await v.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+      const r = await v.run('clipping.add', { target: 'selection', keepWhole: true });
+      const ref = r.ok ? (r.value as { ref?: string } | undefined)?.ref : undefined;
+      if (ref) await v.run('tool.set', { tool: 'clip', args: { ref } });
+    },
+  },
+  [
+    'check: New cuts › Representations says "All representations"; opened, under the field: All and None, a search ("Search representations"), the seven types by their names (Cartoon, Ball & Stick, Spacefill, …), each checked; None says "None" and greys the kinds "needs a type to cut"; one checked says its name, two "Cartoon, Ball & Stick", three "3 of 7"; "surf" in the search leaves the surface; Escape or a press outside closes it.',
+    'check: the cut’s editor: Representations under its size, the same field over every representation ("Spacefill of …"); one off cuts it no more (one undo step), the list staying open; None is refused (a cut keeps one) and the field puts them back.',
+    'check: Color, transparency, glow › Representations: "All representations"; opened, every registered type with a search; one picked, Apply colors only that type.',
+    ...gestures,
+  ],
+);
+
 /** Move: two copies of 1CBS, the second moved by hand (its handles on). */
 export const Move = selectionStory(
   {

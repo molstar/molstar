@@ -280,6 +280,16 @@ export const DrawingFormParams = {
   ),
 };
 
+/**
+ * A list of representations picked (params §3's checklist: All, None, a search, the summary), by their names: New
+ * cuts' types by the registry's names, a cut's representations by theirs (viewer › Selection › Clipping).
+ */
+export const representationsParams = (options: readonly (readonly [string, string])[]) => ({
+  representations: PD.MultiSelect<string>([], options),
+});
+export type RepresentationsParams = ReturnType<typeof representationsParams>;
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 export const NewCutsParams = {
   keepWhole: PD.Boolean(true, {
     label: 'Keep whole',
@@ -349,6 +359,10 @@ export class ClippingSectionModel {
   /** The types the selection is drawn as, and those Add cuts. */
   readonly types: ReadonlyState<readonly string[]>;
   readonly chosen: ReadonlyState<readonly string[]>;
+  /** New cuts' Representations (Through): the types the selection is drawn as, by their names; none past one type. */
+  readonly through: ReadonlyState<ParamsFormModel<RepresentationsParams> | undefined>;
+  /** The active cut's Representations (Cuts through): every one a cut can be on, by its name; a change is applied. */
+  readonly cutsThrough: ReadonlyState<ParamsFormModel<RepresentationsParams> | undefined>;
   readonly names: ReadonlyState<ReadonlyMap<Ref, string>>;
   readonly settingsForm: ParamsFormModel<typeof SettingsFormParams>;
   /** The active cut's Position and size and In the scene forms (made again for another cut or shape). */
@@ -389,8 +403,34 @@ export class ClippingSectionModel {
     this.#host = host;
     const tool = host.plugin.models.tool;
     this.active = derive(tool, (t) => (t?.id === 'clip' ? (t.args.ref as Ref | undefined) : undefined));
-    this.types = derive(this.selectedRepresentations, (rs) => [...new Set(rs.map((r) => r.type))]);
+    // the types by the registry's names, made again only when they change (an open checklist stays open)
+    const typeOptions = derive(
+      this.selectedRepresentations,
+      (rs) => [...new Map(rs.map((r) => [r.type, r.typeLabel]))],
+      sameJson,
+    );
+    this.types = derive(typeOptions, (o) => o.map(([t]) => t));
     this.chosen = derive([this.types, this.excluded], (ts, ex) => ts.filter((t) => !ex.includes(t)));
+    // only New cuts' checklist sets `excluded`: the form never needs to follow it
+    this.through = derive(typeOptions, (o) =>
+      o.length > 1
+        ? new ParamsFormModel(
+            representationsParams(o),
+            { representations: [...this.chosen.value] },
+            { onChange: (v) => this.excluded.set(this.types.value.filter((t) => !v.representations.includes(t))) },
+          )
+        : undefined,
+    );
+    const options = derive(this.representations, (rs) => rs.map((r) => [r.ref, r.label] as const), sameJson);
+    this.cutsThrough = derive([this.active, options], (ref, o) =>
+      ref === undefined
+        ? undefined
+        : new ParamsFormModel(
+            representationsParams(o),
+            { representations: [...(this.cuts.value.find((c) => c.ref === ref)?.representations ?? [])] },
+            { onChange: (v) => void this.#cutThrough(ref, v.representations) },
+          ),
+    );
     this.names = derive(this.representations, (rs) => new Map(rs.map((r) => [r.ref, r.label])));
     const selection = host.plugin.models.selection.summary;
     const canAdd = host.plugin.commands.get('clipping.add') !== undefined;
@@ -428,11 +468,18 @@ export class ClippingSectionModel {
     const keep = this.keepNew.subscribe((k) => {
       if (this.newCutsForm.values.value.keepWhole !== k) this.newCutsForm.load({ keepWhole: k });
     });
+    // the cut's checklist follows what it cuts (an undo, a refused None)
+    const cuts = this.cuts.subscribe((cs) => {
+      const form = this.cutsThrough.value;
+      const now = cs.find((c) => c.ref === this.active.value)?.representations;
+      if (form && now && !sameJson(form.values.value.representations, now)) form.load({ representations: [...now] });
+    });
     const follow = this.active.subscribe(() => this.#follow());
     const track = this.active.subscribe((ref) => this.#track(ref));
     this.#off = () => {
       small.unsubscribe();
       keep.unsubscribe();
+      cuts.unsubscribe();
       follow.unsubscribe();
       track.unsubscribe();
     };
@@ -653,10 +700,14 @@ export class ClippingSectionModel {
     return r;
   }
 
-  /** Through: a type in or out of what new cuts cut. */
-  toggleType(type: string) {
-    const ex = this.excluded.value;
-    this.excluded.set(ex.includes(type) ? ex.filter((t) => t !== type) : [...ex, type]);
+  /** Cuts through picked: the representations added put on, those left out off (never the last: refused, EC-97). */
+  async #cutThrough(ref: Ref, picked: readonly Ref[]) {
+    const now = this.cuts.value.find((c) => c.ref === ref)?.representations ?? [];
+    const on = picked.filter((r) => !now.includes(r));
+    const off = now.filter((r) => !picked.includes(r));
+    if (on.length) await this.#run('clipping.apply', { ref, representations: on, on: true });
+    if (off.length) await this.#run('clipping.apply', { ref, representations: off, on: false });
+    await this.refresh();
   }
 
   /** A cut's editor opened (it becomes the active cut: the clip tool on it, its handles shown) or closed. */
@@ -682,11 +733,6 @@ export class ClippingSectionModel {
   };
   flip = async (cut: CutInfo) => {
     await this.#run('clipping.update', { ref: cut.ref, params: { invert: !cut.invert } });
-    await this.refresh();
-  };
-  /** Cuts through: a representation on or off (one step; never the last off). */
-  apply = async (ref: Ref, representations: readonly Ref[], on: boolean) => {
-    await this.#run('clipping.apply', { ref, representations, on });
     await this.refresh();
   };
   /** Kept whole: the selection kept whole against the cut, or every atom it keeps cut again. */

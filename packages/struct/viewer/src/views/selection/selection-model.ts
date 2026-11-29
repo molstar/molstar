@@ -108,15 +108,12 @@ const ShowOptionsParams = {
   }),
 };
 const AmountParams = { value: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }) };
-/** Which representations a layer is on (v5's "representations"): none picked is every one; every registered type. */
+/**
+ * Which representations a layer is on (v5's "representations"): none picked is every one; every registered type, by its
+ * name (params §3's checklist, the one representations field).
+ */
 const layerOnParams = (types: readonly (readonly [string, string])[]) => ({
-  representations: PD.MultiSelect<string>(
-    [],
-    types.map(([v, l]) => [v, l] as [string, string]),
-    {
-      emptyValue: 'All',
-    } as never,
-  ),
+  representations: PD.MultiSelect<string>([], types, { emptyValue: 'All representations' }),
 });
 const Empty = 'Select something first';
 
@@ -553,8 +550,11 @@ export class SelectionPanelModel {
   }
 
   #types(): { types?: readonly string[] } {
-    const types = this.layerOn.value.values.value.representations;
-    return types.length ? { types } : {};
+    const form = this.layerOn.value;
+    const types = form.values.value.representations;
+    // every one picked (All) is none: a type registered later is on too
+    const all = (form.params.representations as PD.MultiSelect<string>).options.length;
+    return types.length && types.length < all ? { types } : {};
   }
 
   removeLayer = (ref: Ref) => this.#run('representation.remove-layer', { ref });

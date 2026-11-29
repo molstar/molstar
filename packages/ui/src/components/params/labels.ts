@@ -30,8 +30,13 @@ export interface ParamsFormLabels {
   readonly addTo: (label: string) => string;
   readonly edit: string;
   readonly remove: string;
-  /** A multi-select with nothing chosen (unless the param says its own). */
+  /** A multi-select with nothing chosen (unless the param says its own); its checklist's None. */
   readonly none: string;
+  /** A multi-select's checklist: its All, the field with every option chosen, a count, its search (params §3). */
+  readonly all: string;
+  readonly allOf: (label: string) => string;
+  readonly someOf: (count: number, total: number) => string;
+  readonly searchOf: (label: string) => string;
   /** A 4 × 4 matrix: the identity, any other, a cell's accessible name (row and column from 1). */
   readonly identity: string;
   readonly matrix: string;
@@ -72,6 +77,10 @@ export const DefaultParamsFormLabels: ParamsFormLabels = {
   edit: 'Edit',
   remove: 'Remove',
   none: 'None',
+  all: 'All',
+  allOf: (label) => `All ${label.toLowerCase()}`,
+  someOf: (n, total) => `${n} of ${total}`,
+  searchOf: (label) => `Search ${label.toLowerCase()}`,
   identity: 'Identity',
   matrix: '4 × 4 matrix',
   matrixCell: (label, row, column) => `${label}, row ${row}, column ${column}`,

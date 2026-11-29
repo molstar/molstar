@@ -471,10 +471,11 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.selection.set({ target: 'ligand' });
     await c.refresh();
     expect(c.types.value.length).toBeGreaterThan(0);
-    // Through: every type out is nothing to cut
-    for (const t of c.types.value) c.toggleType(t);
+    // Through (New cuts' Representations): every type out (None) is nothing to cut; All back
+    const through = c.through.value!;
+    through.set('representations', []);
     expect(reason('clipping')).toBe('Pick a type to cut');
-    for (const t of c.types.value) c.toggleType(t);
+    through.set('representations', [...c.types.value]);
     expect(reason('clipping')).toBeUndefined();
     // keep the selection whole is on by default
     expect(c.keepNew.value).toBe(true);
@@ -736,6 +737,65 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     many.toggle('color', false);
     expect(many.open.value).toEqual(['measure']);
     many.dispose();
+  });
+
+  it('Clipping’s representations field: New cuts’ types by the registry’s names, one form while they stay; Cuts through applies', async () => {
+    const c = model.clipping;
+    await plugin.api.selection.set({ target: 'ligand' });
+    await c.refresh();
+    // the selection's types, by their names (never the ids), every one picked
+    const through = c.through.value!;
+    const options = (through.params.representations as unknown as { options: [string, string][] }).options;
+    expect(options).toContainEqual(['ball-and-stick', 'Ball & Stick']);
+    expect(options).toContainEqual(['cartoon', 'Cartoon']);
+    expect(through.values.value.representations).toEqual(c.types.value);
+    // one type out: new cuts go through the others; the form is kept by a read (an open checklist stays open)
+    through.set('representations', ['ball-and-stick']);
+    expect(c.chosen.value).toEqual(['ball-and-stick']);
+    await c.refresh();
+    expect(c.through.value).toBe(through);
+    runs.length = 0;
+    const added = (await c.add())!;
+    expect(added.ok, added.message).toBe(true);
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).toMatchObject({ types: ['ball-and-stick'] });
+    // the cut's own field: what it cuts through, by the representations' names; one off and on again, each applied
+    const cut = c.cuts.value[0];
+    const cutsThrough = c.cutsThrough.value!;
+    expect(cutsThrough.values.value.representations).toEqual(cut.representations);
+    const names = (cutsThrough.params.representations as unknown as { options: [string, string][] }).options;
+    expect(names.find(([r]) => r === cut.representations[0])?.[1]).toMatch(/^Ball & Stick/);
+    const all = names.map(([r]) => r);
+    runs.length = 0;
+    cutsThrough.set('representations', all);
+    await plugin.settle();
+    await c.refresh();
+    expect(runs.filter((x) => x.id === 'clipping.apply').map((x) => x.args)).toEqual([
+      { ref: cut.ref, representations: all.filter((r) => !cut.representations.includes(r)), on: true },
+    ]);
+    expect(c.cuts.value[0].representations.length).toBe(all.length);
+    expect(c.cutsThrough.value!.values.value.representations).toHaveLength(all.length);
+    // None is refused (a cut keeps one, EC-97): the field reloads what it cuts
+    c.cutsThrough.value!.set('representations', []);
+    await plugin.settle();
+    await c.refresh();
+    expect(c.cuts.value[0].representations.length).toBe(all.length);
+    expect(c.cutsThrough.value!.values.value.representations).toHaveLength(all.length);
+    await c.remove(cut.ref);
+    through.set('representations', [...c.types.value]);
+    await c.refresh();
+  });
+
+  it('Color’s representations: none picked reads All representations; every one picked sends none (a type added later too)', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    const form = model.layerOn.value;
+    expect((form.params.representations as unknown as { emptyValue: string }).emptyValue).toBe('All representations');
+    const every = (form.params.representations as unknown as { options: [string, string][] }).options.map(([t]) => t);
+    form.set('representations', every);
+    runs.length = 0;
+    await model.applyLayer();
+    expect(runs.at(-1)?.args).not.toHaveProperty('types');
+    form.set('representations', []);
+    await plugin.api.representation.clearLayers({});
   });
 
   it('every registered representation type for a layer’s On (v5’s list), read once', async () => {
