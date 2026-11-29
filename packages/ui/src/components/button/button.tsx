@@ -111,3 +111,37 @@ export function Button(props: ButtonProps) {
     </button>
   );
 }
+
+export interface OverlayButtonProps {
+  /** The accessible name and the tooltip (required: the chip shows an icon only). */
+  label: string;
+  /** A registered icon's name (`x` by default). */
+  icon?: IconName;
+  /** Where it sits on the drawing (`left`, `top`, `display`): the caller places it, the pattern draws it. */
+  style?: MaybeReactive<string>;
+  class?: string;
+  onClick?: (e: MouseEvent) => void;
+}
+
+/**
+ * A control on a drawing (styles §8.5): a small round chip over a plot or a canvas (a box's ✕ at its corner), drawn to
+ * read over any pixels (a dark fill, a light ring); focusable, named, its press never reaching the drawing under it (a
+ * drag there does not start). Positioned absolutely by the caller.
+ */
+export function OverlayButton(props: OverlayButtonProps) {
+  const el = (
+    <button
+      type="button"
+      class={[classes.overlay, props.class ?? ''].filter(Boolean).join(' ')}
+      style={props.style}
+      data-tip={props.label}
+      aria-label={props.label}
+      onClick={props.onClick}
+    >
+      <Icon name={props.icon ?? 'x'} />
+    </button>
+  ) as HTMLButtonElement;
+  // on the element itself (not delegated): a drawing's own listener under it never sees the press
+  el.addEventListener('pointerdown', (e) => e.stopPropagation());
+  return el;
+}

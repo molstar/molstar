@@ -106,3 +106,34 @@
   --msui-icon-size: var(--msui-button-icon);
   display: inline-flex;
 }
+
+/* A control on a drawing (`OverlayButton`: a box's ✕ on a plot, styles §8.5): a small round chip that reads over any
+   pixels under it (a dark fill, a light ring, a white icon) whatever the theme; placed by its caller. */
+.overlay {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  --msui-icon-size: var(--msui-icon-sm);
+  background: rgba(20, 20, 24, 0.82);
+  color: #fff;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: background var(--msui-motion-fast) var(--msui-ease);
+
+  &:hover {
+    background: rgba(20, 20, 24, 0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: 1px;
+  }
+}

@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { Icon } from '../../icon/icon.js';
-import { Button } from '../button.js';
+import { Button, OverlayButton } from '../button.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -36,5 +36,31 @@ describe("Button's icon", () => {
     const b = mount(() => <Button icon={<Icon name="rotate-ccw" />}>Reset</Button>);
     expect(b.querySelector('svg')).not.toBeNull();
     expect(b.textContent).toBe('Reset');
+  });
+});
+
+describe('OverlayButton (a control on a drawing, styles §8.5)', () => {
+  it('a named, focusable icon chip placed by its caller; its press never reaches the drawing, its click acts', () => {
+    let clicks = 0;
+    let pressed = 0;
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.addEventListener('pointerdown', () => pressed++);
+    render(
+      () => <OverlayButton label="Clear the box" style="left: 10px; top: 4px" onClick={() => clicks++} />,
+      container,
+    );
+    const b = container.querySelector('button')!;
+    expect(b.getAttribute('aria-label')).toBe('Clear the box');
+    expect(b.getAttribute('data-tip')).toBe('Clear the box');
+    expect(b.getAttribute('type')).toBe('button');
+    expect(b.querySelector('svg')).not.toBeNull();
+    expect(b.style.left).toBe('10px');
+    b.focus();
+    expect(document.activeElement).toBe(b);
+    b.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(pressed).toBe(0);
+    b.click();
+    expect(clicks).toBe(1);
   });
 });

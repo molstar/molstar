@@ -80,19 +80,27 @@ comments cite its sections.
   or the plot with a Metric picker when the model's file has several. Opened alone (a kept layout), it loads the model
   first.
 - **The plot** (`plot.tsx`, ported from `pae/plot.tsx`): the heat map (AlphaFold DB's greens, a pixel a cell) with its
-  diagonal, chain boundaries, the axes by chain letter (residue numbers every 20, a longer tick at a chain's start),
-  chain bands for a complex, the pLDDT strips with their legend and toggle, the ticked scale (5 Å, 10 Å past 40). Under
-  the scale, so nothing above the plot moves: the pair line ("A 12 · B 40 · 3.2 Å") and the box's summary ("Aligned A
-  47–89", "Scored …", the mean error, Select, ✕).
-- **Gestures are commands**: the crosshair `hover.set` (surface `pae`), written only when the cell changes; a click on a
-  cell `selection.set` of the pair (an act, with Restore; never while a box shows: EC-226); a dragged box (new, moved,
-  resized by its edges and corners, its handles with resize cursors) marks its aligned range `primary` (yellow: its
-  outline, a bar on the left axis) and its scored range `secondary` (orange: a bar on the top axis, the diagonal) by
-  `highlight.mark` owned by the pane's id, so the viewer clears them when the pane closes (EC-226), and the plot unmarks
-  them when it goes (another structure, its PAE gone); ✕ unmarks; Select selects both ranges. In 3D the marks are one
-  highlight (plugin › Interaction › Channels: the engine has one mark), so the two tones are the 2D surfaces' (TODO).
-  Keys in the focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Enter selects the pair, Escape
-  clears the box. `pae.show`'s residue puts the cursor there. Pointer input once a frame (EC-225).
+  diagonal, chain boundaries, the axes by chain letter (residue numbers every 20, none within a twelfth of the axis of a
+  chain's start, its own or the next one's: "800" was drawn over "B"; a longer tick at a chain's start), chain bands for
+  a complex, the pLDDT strips with their legend and toggle, the ticked scale (5 Å, 10 Å past 40). Under the scale, so
+  nothing above the plot moves: the pair line ("A 12 · B 40 · 3.2 Å") and the box's summary ("Aligned A 47–89", "Scored
+  …", the mean error, Select, ✕).
+- **Gestures are commands**: the crosshair `hover.set` (surface `pae`), written only when the cell changes, gone when
+  the pointer leaves (the keyboard's cursor stays only while the plot has the focus); a click on a cell `selection.set`
+  of the pair (an act, with Restore; never while a box shows: EC-226); a dragged box (new, moved, resized by its edges
+  and corners, its handles with resize cursors) marks its aligned range `primary` (yellow: its outline, a bar on the
+  left axis) and its scored range `secondary` (orange: a bar on the top axis; no stroke on the diagonal, which ran past
+  the box) by `highlight.mark` owned by the pane's id, so the viewer clears them when the pane closes (EC-226), and the
+  plot unmarks them when it goes (another structure, its PAE gone). Select selects both ranges. **The box's hit test**:
+  an edge is grabbed 6 px outside it and at most a third of the box's side inside, the nearer of two opposite edges, so
+  a small box keeps a middle that moves it (all four edges at once collapsed it to a cell); a press off the box draws a
+  new one, released without a drag it clears the box (a box filling the plot leaves no room to draw: its ✕, Escape);
+  Escape during a drag ends it, the box as it was. **Its ✕** is `@molstar/ui`'s `OverlayButton` (a control on a drawing)
+  at the box's top-right corner, outside it and kept inside the plot where the box meets its edge, beside the plot (an
+  image's content is presentational), named "Clear the box"; it unmarks, as the summary's ✕ does. In 3D the marks are
+  one highlight (plugin › Interaction › Channels: the engine has one mark), so the two tones are the 2D surfaces'
+  (TODO). Keys in the focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Enter selects the pair,
+  Escape clears the box. `pae.show`'s residue puts the cursor there. Pointer input once a frame (EC-225).
 - **The toolbar button** (`model-archive.toolbar.pae`, `panel-right`, "Predicted aligned error"): shown while a model
   may have a PAE (before a fetch), pressed while the pane is open (`viewer.panes`); a press opens it (`pae.show`) or
   closes it.
