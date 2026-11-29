@@ -43,14 +43,6 @@ export interface InteractionConfig {
     };
     /** Per channel: its color on 2D surfaces (unset: the theme's), its priority for the one 3D highlight (marks aside). */
     readonly channels: Readonly<Record<string, { readonly color?: string; readonly priority: number }>>;
-    readonly marks: {
-      /**
-       * A mark's two tones, in 3D (the renderer's `markPrimaryColor`, `markSecondaryColor`: the engine's marker bits 8
-       * and 4, under the highlight), on the PAE plot and in the sequence band: one source, apart from pLDDT's bands,
-       * the highlight and the select (plugin › Interaction › Channels).
-       */
-      readonly tones: { readonly primary: string; readonly secondary: string };
-    };
     readonly touch: {
       /** A press held this long shows the hover label (ms). */
       readonly holdMs: number;
@@ -88,7 +80,6 @@ export function InteractionConfigDefaults(): InteractionConfig {
         measurement: { priority: 35 },
         search: { priority: 30 },
       },
-      marks: { tones: { primary: '#c026d3', secondary: '#8d6e63' } },
       touch: { holdMs: 400, hover: 'hold' },
       plot: { click: 'select' },
     },

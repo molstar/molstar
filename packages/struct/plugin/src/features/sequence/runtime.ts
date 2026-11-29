@@ -15,6 +15,7 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { parseJson } from '@molstar/core/repr/codecs/json';
+import { Color } from '@molstar/core/util/color';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import {
@@ -25,7 +26,6 @@ import {
   checkSeqSpec,
   createSeqSpec,
   createSeqViewer,
-  DefaultViewerConfig,
   EditingProvider,
   type EditContext,
   type EditRunOptions,
@@ -43,7 +43,6 @@ import {
   type StructureFacts,
   type StructureSide,
   structureFacts,
-  viewerItem,
 } from '@molstar/seqx-viewer/headless';
 import type { RunScope, StructOrigin, StructRunOptions } from '../../commands/types.js';
 import type { EngineDataChange } from '../../engine/bridge.js';
@@ -59,7 +58,9 @@ import { policyReader } from '../../security/assets.js';
 import { bundleTarget } from '../../selection/pick.js';
 import type { StructFeatureContext } from '../../spec.js';
 import type { HoverModel } from '../../models/hover.js';
-import type { HighlightMark, StructHighlightModel } from '../../models/highlight.js';
+import type { StructHighlightModel } from '../../models/highlight.js';
+import type { CanvasModel } from '../canvas/model.js';
+import { engineLook, markTonesOf } from '../canvas/look.js';
 import { formatsOf } from '../data-loads/index.js';
 import { readScopeOf, securityPartOf } from '../security/index.js';
 import {
@@ -184,19 +185,8 @@ export class SequenceRuntime {
       ],
       ports: { assets: () => ({ reader }) },
       history: () => history,
-      // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector); the
-      // marks' channels in their tones (`config.interaction.marks.tones`, fixed with the plugin: plugin › Sequence, Link)
-      config: [
-        [SeqCoreConfig.render, { labelWidth: 0, labelGap: 0 }],
-        [
-          viewerItem('highlight.colors'),
-          {
-            ...DefaultViewerConfig.highlight.colors,
-            [MarkChannels.primary]: ctx.config.interaction.marks.tones.primary,
-            [MarkChannels.secondary]: ctx.config.interaction.marks.tones.secondary,
-          },
-        ],
-      ],
+      // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector)
+      config: [[SeqCoreConfig.render, { labelWidth: 0, labelGap: 0 }]],
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
     for (const ref of this.#structures()) this.#known.add(ref);
@@ -745,9 +735,20 @@ export class SequenceRuntime {
       // the marks (a PAE box's ranges) lit in their tones, on Seq*'s channels `MarkChannels`; the primary where both
       ...('highlight' in ctx.models
         ? {
-            onChannel: (fn: (channel: string, target: ReturnType<typeof targetOfLoci> | null) => void) => {
+            onChannel: (
+              fn: (
+                channel: string,
+                target: ReturnType<typeof targetOfLoci> | null,
+                look?: { color?: string; label?: string },
+              ) => void,
+            ) => {
               const marks = (ctx.models.highlight as StructHighlightModel).marks;
-              const send = (map: ReadonlyMap<string, readonly HighlightMark[]>) => {
+              // the look's tones (the canvas's, plugin › Canvas › Look and device), else the engine's defaults
+              const tones = (ctx.models as { canvas?: CanvasModel }).canvas?.markTones();
+              const defaults = tones ? undefined : markTonesOf(engineLook());
+              const send = () => {
+                const map = marks.value;
+                const colors = tones?.value ?? defaults!;
                 const by: { primary?: StructureElement.Loci; secondary?: StructureElement.Loci } = {};
                 for (const list of map.values())
                   for (const m of list) {
@@ -764,11 +765,15 @@ export class SequenceRuntime {
                 if (by.primary && by.secondary) by.secondary = StructureElement.Loci.subtract(by.secondary, by.primary);
                 for (const tone of ['primary', 'secondary'] as const) {
                   const l = by[tone];
-                  fn(MarkChannels[tone], l && !StructureElement.Loci.isEmpty(l) ? targetOfLoci(table, l) : null);
+                  const t = l && !StructureElement.Loci.isEmpty(l) ? targetOfLoci(table, l) : null;
+                  fn(MarkChannels[tone], t, { color: Color.toHexStyle(Color(colors[tone])), label: MarkLabels[tone] });
                 }
               };
-              send(marks.value);
-              return marks.listen(send);
+              send();
+              const offs = [marks.listen(send), tones?.listen(send)];
+              return () => {
+                for (const off of offs) off?.();
+              };
             },
           }
         : {}),
@@ -801,7 +806,10 @@ export class SequenceRuntime {
   }
 }
 
-/** Seq*'s highlight channels the marks are lit on, by tone (their colors the config's tones). */
+/** The marks' channels' names in the band's legend, by tone (any owner's: a mark carries no name of its own). */
+const MarkLabels = { primary: 'Marked (primary)', secondary: 'Marked (secondary)' } as const;
+
+/** Seq*'s highlight channels the marks are lit on, by tone (in the look's tones, `CanvasModel.markTones`). */
 export const MarkChannels = { primary: 'struct-mark-primary', secondary: 'struct-mark-secondary' } as const;
 
 const invalid = (message: string) => codedError('struct.svs.invalid', codeMessage('struct.svs.invalid', { message }));

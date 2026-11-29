@@ -43,6 +43,13 @@ export interface Emphasized {
   readonly address?: string;
   /** A highlight channel's look (`tint` by default); a channel keeps it onto the sections it is carried to. */
   readonly style?: HighlightStyle;
+  /**
+   * A highlight channel's own color over `config.highlight.colors` (a host's that changes as it runs), spelled as the
+   * config's colors are: a hex literal, `token:<name>`, `light-dark(…)`.
+   */
+  readonly color?: string;
+  /** A highlight channel's display name (the Legend part's row; its channel name when unset). */
+  readonly label?: string;
 }
 
 export const Nothing: Emphasized = Object.freeze({
@@ -55,6 +62,8 @@ const same = (a: Emphasized, b: Emphasized) =>
   a === b ||
   (a.address === b.address &&
     (a.style ?? 'tint') === (b.style ?? 'tint') &&
+    a.color === b.color &&
+    a.label === b.label &&
     keysEqual(a.elements, b.elements) &&
     locationsEqual(a.location, b.location) &&
     locationsEqual(a.shown, b.shown));

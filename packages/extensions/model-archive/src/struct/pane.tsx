@@ -14,6 +14,7 @@
 // `selection.set` of both, the strips `pae.set-strips`. The model loads first when the pane opens alone (a kept layout).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { Color } from '@molstar/core/util/color';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Row } from '@molstar/ui/components/params/extra-controls';
@@ -21,6 +22,7 @@ import { Select } from '@molstar/ui/components/select/select';
 import { bind, domView, Match, Show, Switch } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructPlugin, Target } from '@molstar/struct-plugin';
+import { engineLook, markTonesOf } from '@molstar/struct-plugin/features/canvas/look';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { type PaeMatrix, paePairTarget, paeRangeTarget } from '../pae/data.js';
 import { type PaeBox, type PaeCell, PaePlot, type PaeTones } from './plot.js';
@@ -34,12 +36,19 @@ const Owner = PaePlaceIds.pane;
 
 /**
  * The box's tones as the 3D view draws its marks (plugin › Interaction › Channels): aligned (`primary`) and scored
- * (`secondary`), `config.interaction.marks.tones`, the canvas's one source. A constant: the config is fixed with the
- * plugin, so the tones never change while it runs.
+ * (`secondary`), the look's `marking.markPrimaryColor` and `markSecondaryColor` (`CanvasModel.markTones`, the one
+ * source), following a look change; with no canvas feature, the engine's defaults.
  */
 export function paeTones(plugin: StructPlugin): ReadonlyState<PaeTones> {
-  const { primary, secondary } = plugin.config.interaction.marks.tones;
-  return new State<PaeTones>({ aligned: primary, scored: secondary }).asReadonly;
+  const hex = (primary: number, secondary: number): PaeTones => ({
+    aligned: Color.toHexStyle(Color(primary)),
+    scored: Color.toHexStyle(Color(secondary)),
+  });
+  if (!('canvas' in plugin.models)) {
+    const d = markTonesOf(engineLook());
+    return new State(hex(d.primary, d.secondary)).asReadonly;
+  }
+  return derive(plugin.models.canvas.markTones(), (t) => hex(t.primary, t.secondary));
 }
 
 /** The plot of one structure's matrix, its gestures as commands over that structure. */

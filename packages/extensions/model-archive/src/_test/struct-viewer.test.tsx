@@ -376,7 +376,7 @@ describe("the plot's gestures", () => {
     expect(pairLine()).toBe('A 4 · A 4 · 1.0 Å');
   });
 
-  it("the box's ranges: aligned on the left axis, scored on the top axis and the diagonal; no aligned diagonal stroke", async () => {
+  it("the box's ranges: aligned on the left axis, scored on the top axis, both on the diagonal", async () => {
     await ready();
     await key('ArrowRight');
     await key('ArrowDown', true);
@@ -386,10 +386,12 @@ describe("the plot's gestures", () => {
     expect(aligned.style.display).toBe('block');
     expect(aligned.style.top).toBe('0%');
     expect(scored.style.display).toBe('block');
-    // the overlay's lines: the diagonal, the crosshair's two: no stroke in a tone (the scored range is the bars')
-    const strokes = [...el!.querySelectorAll('[data-pae-plot] line')].map((l) => l.getAttribute('stroke'));
-    expect(strokes).not.toContain('#c026d3');
-    expect(strokes).not.toContain('#8d6e63');
+    // the diagonal's two segments in the tones
+    const seg = (r: string) => el!.querySelector(`[data-pae-plot] [data-pae-diagonal-range="${r}"]`)!;
+    expect(seg('aligned').getAttribute('visibility')).toBe('visible');
+    expect(seg('scored').getAttribute('visibility')).toBe('visible');
+    expect(seg('aligned').getAttribute('stroke')).toBe('#c026d3');
+    expect(seg('scored').getAttribute('stroke')).toBe('#8d6e63');
   });
 
   it('marks outlive no plot: another structure picked clears the box and its marks', async () => {

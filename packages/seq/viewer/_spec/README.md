@@ -453,8 +453,11 @@ ends; a width past the new block's length, the new block whole. One rule for a c
 - `HighlightModel`: named channels (`set`, `clear`, `channel(name)` a keyed state, `names` in the order first set, a
   channel cleared and set again keeping its place (a channel set on each hover never moves above the others: the draw
   order and the legend stay put), `version` moving on every change). Drawn as stripes where channels overlap (Emphasis).
-  A channel's value has an optional `style` (`tint`, `band`, `outline`; `address.highlight`'s `style`), kept when the
-  spec changes and carried with the channel onto every linked section; a changed style is a changed channel.
+  A channel's value has an optional `style` (`tint`, `band`, `outline`; `address.highlight`'s `style`) and an optional
+  `color` (its own, spelled as `highlight.colors`' values: a host's that changes as it runs, over the config's) and
+  `label` (its display name, the Legend part's; its channel name when unset), all kept when the spec changes, when a
+  part of it goes (`withoutGone`) and carried with the channel onto every linked section; a changed style, color or
+  label is a changed channel.
 - **The search's channels** (Search): `search` (every hit, a tint, `highlight.colors.search`, `token:cat-3`) and
   `search-current` (the current hit, an `outline` of the same color), set by the search model alone; they draw, project
   onto linked sections and export as any channel does. The legend's channels row removing `search` (`highlight.clear`)
@@ -702,11 +705,10 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   runtime, the built-in render registry, `createSeqSpec`, `checkSeqSpec`, `readArchive`, `archiveReader`,
   `structureFacts`, `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`), and the core's config items
   (`SeqCoreConfig`, with `RenderConfigOverrides`: a host sets the layout's numbers, such as `labelWidth: 0` and
-  `labelGap: 0` for no label column, core's "Render", Configuration) and the viewer's (`viewerItem`,
-  `DefaultViewerConfig`: a host names its highlight channels' colors, `highlight.colors`). Never a view, a mount, an
-  overlay or the default spec (it lists the UI's parts). Why: a structure plugin imports Seq* headless through one
-  subpath its lint allows, until these modules move into the core. What it bundles is `viewer.ts`'s graph (its canvas
-  mount included, never run without a target).
+  `labelGap: 0` for no label column, core's "Render", Configuration). Never a view, a mount, an overlay or the default
+  spec (it lists the UI's parts). Why: a structure plugin imports Seq* headless through one subpath its lint allows,
+  until these modules move into the core. What it bundles is `viewer.ts`'s graph (its canvas mount included, never run
+  without a target).
 - **Injected, opt in**: what the spec does not list is not in the viewer's bundle. `createSeqViewer` imports no layer
   type, layout, navigator, story, history or rows piece: the context is `composeSeqContext` of the spec's registry (the
   canvas, the navigation's layouts and `renderSvg` draw its layer types and layouts alone; a layer of another type or a
@@ -1919,11 +1921,12 @@ frame.
   other. The section's menu gains Collapse all groups and Expand all groups (`seq:collapse-groups`, `seq:expand-groups`)
   when it has groups (`HeaderFacts.groups`).
 - **The Legend part lists the active highlight channels** after the legends: a row a channel (`data-highlight`) with a
-  swatch in the channel's color (`highlightColorOf`, beside the legend rows) shaped by its style, and a Clear, which
-  runs `highlight.clear` with the channel's name. The rows are redrawn only when the channel names, a channel's style or
-  its color change (a channel moved to other positions redraws nothing), and on a token change (the colors); a focused
-  Clear keeps its focus across the redraw. A style that is not `tint`, `band` or `outline` is a tint, reported once
-  (`seq.viewer.highlight.style`); an unset style is a tint, so setting `tint` is no change.
+  swatch in the channel's color (`highlightColorOf`: its own `color` when set, else the config's; beside the legend
+  rows) shaped by its style, its `label` (else "Highlight: " and its channel name), and a Clear (named by the same),
+  which runs `highlight.clear` with the channel's name. The rows are redrawn only when the channel names, a channel's
+  style, color or label change (a channel moved to other positions redraws nothing), and on a token change (the colors);
+  a focused Clear keeps its focus across the redraw. A style that is not `tint`, `band` or `outline` is a tint, reported
+  once (`seq.viewer.highlight.style`); an unset style is a tint, so setting `tint` is no change.
 
 ## Bridges
 
@@ -1979,11 +1982,13 @@ over the same translation.
 - **The side** (`StructureSide`, plain data, the host's): `highlight(target | null)`, `select(target | null)`,
   `focus(target, { durationMs })`, and optionally `onHover`, `onSelect`, `onFocus`, `onChannel` (each returning its
   unsubscribe) and a `signal`. A target is a Location on units (structured-cloneable).
-- **The side's channels** (`onChannel(fn(channel, target | null))`): ranges the structure viewer lights of its own (a
-  PAE box's two tones), each through `fromUnits` as the selection is onto Seq\*'s highlight channel of that name, in
-  `config.highlight.colors[channel]` (the host names the colors at creation); `null` clears it, the link's end clears
-  every one it set. In only: Seq\*'s highlight channels go nowhere. Why: a host's marks light every surface showing its
-  residues, the band among them.
+- **The side's channels** (`onChannel(fn(channel, target | null, look?))`, `look` a `ChannelLook`: `color`, `label`):
+  ranges the structure viewer lights of its own (a PAE box's two tones), each through `fromUnits` as the selection is
+  onto Seq\*'s highlight channel of that name, named by its `label` (`Emphasized.label`), in the side's `color` when it
+  gives one (`Emphasized.color`, spelled as the config's colors: a host's color that changes as it runs, a change of it
+  alone a redraw), else `config.highlight.colors[channel]`; `null` clears it, the link's end clears every one it set. In
+  only: Seq\*'s highlight channels go nowhere. Why: a host's marks light every surface showing its residues, the band
+  among them.
 - **Pending** (EC-169): a hover or a selection whose `toUnits` says `pending` and reaches nothing yet is held, never
   sent as nothing (the last sent stays); the store's nodes arriving (`nodeVersion`) sends it again, then as it resolves.
   Why: a host's per-chain maps arrive after the view, and a cleared highlight there would be a lie.

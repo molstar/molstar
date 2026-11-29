@@ -230,13 +230,6 @@ export const CanvasFeature: StructFeature = {
         const p = propsOfLook(model.look(DefaultView).value, c.props);
         const shown = model.shownBackground(DefaultView).value;
         const mark = model.shownMark.value;
-        // a mark's tones (plugin › Interaction › Channels): the config's, not the look's (never saved)
-        const { primary, secondary } = ctx.config.interaction.marks.tones;
-        p.renderer = {
-          ...p.renderer,
-          markPrimaryColor: Color.fromHexStyle(primary),
-          markSecondaryColor: Color.fromHexStyle(secondary),
-        };
         if (shown !== undefined) p.renderer = { ...p.renderer, backgroundColor: Color(shown) };
         if (mark) {
           const { selectEdgeColor, ...r } = mark;
@@ -309,7 +302,13 @@ export const CanvasFeature: StructFeature = {
       engine.state.registerCustomState(LookStateKey, {
         get: () => model.all(),
         set: (saved) => {
-          if (saved && typeof saved === 'object') model.restore(saved as Readonly<Record<string, CanvasLook>>);
+          if (!saved || typeof saved !== 'object') return;
+          // over the defaults, as `session.open` does: a step saved before an item (the mark tones) shows the
+          // defaults' (a host's `config.canvas.lookDefaults`), never the item the view had before
+          const looks: Record<string, CanvasLook> = {};
+          for (const [id, look] of Object.entries(saved as Readonly<Record<string, CanvasLookPatch>>))
+            looks[id] = patchLook(lookDefaults(ctx), look);
+          model.restore(looks);
         },
       }),
     );

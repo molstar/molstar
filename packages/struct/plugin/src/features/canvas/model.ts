@@ -9,7 +9,7 @@
 // saved, no undo step). A second view starts with a copy of the first's look.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { CanvasLook } from './look.js';
+import { type CanvasLook, type MarkTones, markTonesOf } from './look.js';
 
 /** The selection's mark drawn over the look's (plugin › Selection › Marks): never saved, no undo step. */
 export interface ShownMark {
@@ -20,6 +20,8 @@ export interface ShownMark {
 
 interface ViewLook {
   readonly look: State<CanvasLook>;
+  /** The look's mark tones, moved only when they change. */
+  readonly tones: State<MarkTones>;
   readonly shown: State<number | undefined>;
   /** A person set the look's background (any color: white chosen on purpose too). */
   readonly backgroundSet: State<boolean>;
@@ -40,8 +42,10 @@ export class CanvasModel {
     let v = this.views.get(id);
     if (!v) {
       const first = this.views.values().next().value as ViewLook | undefined;
+      const look = first ? first.look.value : this.initial();
       v = {
-        look: new State(first ? first.look.value : this.initial()),
+        look: new State(look),
+        tones: new State(markTonesOf(look)),
         shown: new State<number | undefined>(undefined),
         backgroundSet: new State(first ? first.backgroundSet.value : false),
       };
@@ -58,6 +62,14 @@ export class CanvasModel {
   /** The look of view `id` (default the main one): `StructView.canvas`. */
   look(id?: string): ReadonlyState<CanvasLook> {
     return this.of(id).look.asReadonly;
+  }
+
+  /**
+   * View `id`'s mark tones (the look's `marking.markPrimaryColor`, `markSecondaryColor`; plugin › Interaction ›
+   * Channels): what the PAE plot and the band read, told only when a tone changes.
+   */
+  markTones(id?: string): ReadonlyState<MarkTones> {
+    return this.of(id).tones.asReadonly;
   }
 
   /** The background drawn over the look's own (`canvas.set-shown-background`), none when the look's shows. */
@@ -88,6 +100,8 @@ export class CanvasModel {
     if (v.look.value === look) return;
     this._revision += 1;
     v.look.set(look);
+    const t = markTonesOf(look);
+    if (t.primary !== v.tones.value.primary || t.secondary !== v.tones.value.secondary) v.tones.set(t);
   }
 
   setShown(id: string | undefined, color: number | undefined) {

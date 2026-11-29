@@ -8,7 +8,8 @@
 // The PAE plot on Struct* (the package's `_spec`, Viewer part, The plot), ported from the package's `pae/plot.tsx`: the
 // heat map (aligned residue down, scored across, a pixel a cell scaled crisply) with its diagonal; over it an SVG in
 // the matrix's coordinates for the chains' boundaries, the crosshair, and a dragged box in two tones (its outline and
-// its aligned range on the left axis, its scored range on the top axis, in the marks' tones) with handles at its corners
+// its aligned range on the left axis and the diagonal, its scored range on the top axis and the diagonal, in the marks'
+// tones) with handles at its corners
 // and edges' middles and its ✕ by a corner, never over a handle (`OverlayButton`). The axes by chain letter (numbers every 20, a
 // longer tick where a chain starts, none crowding a chain's start), chain bands for a complex, the pLDDT strips
 // (`strips`), the ticked scale in Å; under the scale the pair line and the box's summary (✕, Select), so nothing above
@@ -44,7 +45,7 @@ export type PaeCell = { readonly i: number; readonly j: number };
 
 /**
  * The box's tones (the marks' two: aligned primary, scored secondary), as the 3D view and the band draw them: the
- * pane's, read from the plugin's `config.interaction.marks.tones`, never fixed here.
+ * pane's, read from the look's mark tones (`paeTones`), never fixed here.
  */
 export interface PaeTones {
   readonly aligned: string;
@@ -189,6 +190,18 @@ export function PaePlot(props: PaePlotProps) {
     line({ x1: c.from, y1: 0, x2: c.from, y2: n, ...edge });
     line({ x1: 0, y1: c.from, x2: n, y2: c.from, ...edge });
   }
+  // the box's two ranges on the diagonal, each a segment in its tone ((i0, i0)–(i1, i1), (j0, j0)–(j1, j1)): the aligned
+  // wide under the scored narrow, so both read where they overlap; over the heat map, under the crosshair, the
+  // keyboard's cursor, the box and its handles
+  const seg = (range: string, width: number) =>
+    line({
+      'stroke-width': width,
+      'stroke-linecap': 'butt',
+      visibility: 'hidden',
+      'data-pae-diagonal-range': range,
+    });
+  const alignedSeg = seg('aligned', 6);
+  const scoredSeg = seg('scored', 2.5);
   const hair = { stroke: 'rgba(255, 255, 255, 0.75)', 'stroke-width': 1, visibility: 'hidden' };
   const across = line({ ...hair });
   const down = line({ ...hair });
@@ -202,7 +215,7 @@ export function PaePlot(props: PaePlotProps) {
       visibility: 'hidden',
     }),
   );
-  // the box: its outline yellow (aligned); its ranges on the axes (`ranges`)
+  // the box: its outline in the aligned tone; its ranges on the axes (`ranges`)
   const boxRect = overlay.appendChild(
     svg('rect', {
       fill: 'rgba(255, 255, 255, 0.14)',
@@ -213,8 +226,7 @@ export function PaePlot(props: PaePlotProps) {
       'data-pae-box': '',
     }),
   );
-  // the aligned range on the left axis yellow, the scored on the top axis orange (no stroke on the diagonal: the scored
-  // range drawn there ran past the box, read as part of it)
+  // the aligned range on the left axis, the scored on the top axis, in their tones (the diagonal's segments beside)
   const range = (vertical: boolean) =>
     (
       <span
@@ -251,6 +263,8 @@ export function PaePlot(props: PaePlotProps) {
   // the tones, as the 3D view draws them (the pane's: the plugin's mark tones)
   bind(props.tones, (t) => {
     boxRect.setAttribute('stroke', t.aligned);
+    alignedSeg.setAttribute('stroke', t.aligned);
+    scoredSeg.setAttribute('stroke', t.scored);
     ranges[0].style.background = t.aligned;
     ranges[1].style.background = t.scored;
     for (const h of handles) h.style.borderColor = t.aligned;
@@ -278,11 +292,13 @@ export function PaePlot(props: PaePlotProps) {
     close.style.top = `calc(${pct(k[spot[1]])} + ${spot[3]}px)`;
   };
   const drawBox = (b: PaeBox | undefined) => {
-    shown(boxRect, !!b);
+    for (const el of [boxRect, alignedSeg, scoredSeg]) shown(el, !!b);
     for (const h of [...handles, ...ranges]) h.style.display = b ? 'block' : 'none';
     close.style.display = b ? '' : 'none';
     if (!b) return;
     setAttrs(boxRect, { x: b.j0, y: b.i0, width: b.j1 - b.j0 + 1, height: b.i1 - b.i0 + 1 });
+    setAttrs(alignedSeg, { x1: b.i0, y1: b.i0, x2: b.i1 + 1, y2: b.i1 + 1 });
+    setAttrs(scoredSeg, { x1: b.j0, y1: b.j0, x2: b.j1 + 1, y2: b.j1 + 1 });
     placeClose(b);
     Object.assign(ranges[0].style, { top: pct(b.i0), height: pct(b.i1 + 1 - b.i0) });
     Object.assign(ranges[1].style, { left: pct(b.j0), width: pct(b.j1 + 1 - b.j0) });

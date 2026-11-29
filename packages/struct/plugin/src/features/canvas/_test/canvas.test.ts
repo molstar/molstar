@@ -11,7 +11,8 @@ import type { Node } from '@molstar/core/repr/tree';
 import { clearScene, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 import type { SavedFile } from '../../../session/index.js';
-import { CanvasPropSides, engineLook, IlluminationLook, lookOf, patchLook } from '../look.js';
+import { CanvasPropSides, engineLook, IlluminationLook, lookOf, markTonesOf, patchLook } from '../look.js';
+import { canvasLookParams, canvasLookPatch, canvasLookValues } from '../look-params.js';
 import { applyProps, propsOfLook } from '../view-props.js';
 import { testStructPlugin } from '../../../testing.js';
 import { DeviceParams } from '../device.js';
@@ -66,6 +67,39 @@ describe('the look and the device: every Canvas3D prop is one or the other', () 
     expect(dark.fog.on).toBe(false);
     // a device prop is never in the look
     expect(JSON.stringify(dark)).not.toMatch(/pixelScale|trackball|multiSample|maxIterations/);
+  });
+});
+
+describe("a mark's two tones: look params beside the highlight and select colors", () => {
+  it('in the settings form (Marking), round-tripped through its values and patch', () => {
+    const marking = canvasLookParams().marking;
+    expect(Object.keys(marking)).toEqual(expect.arrayContaining(['markPrimaryColor', 'markSecondaryColor']));
+    const look = patchLook(engineLook(), { marking: { markPrimaryColor: 0x22aa44, markSecondaryColor: 0x3366ff } });
+    const values = canvasLookValues(look, 'marking');
+    expect(values).toMatchObject({ markPrimaryColor: 0x22aa44, markSecondaryColor: 0x3366ff });
+    const back = patchLook(engineLook(), canvasLookPatch('marking', values));
+    expect(markTonesOf(back)).toEqual({ primary: 0x22aa44, secondary: 0x3366ff });
+    expect(back.marking.params).not.toHaveProperty('markPrimaryColor');
+    // a look saved before them reads the engine's defaults
+    const { markPrimaryColor: _p, markSecondaryColor: _s, ...older } = engineLook().marking;
+    expect(markTonesOf({ ...engineLook(), marking: older })).toEqual({ primary: 0xc026d3, secondary: 0x8d6e63 });
+  });
+
+  it('saved with the look and restored: a session round-trip, an undo', async () => {
+    await p.run('canvas.set', { look: { marking: { markPrimaryColor: 0x22aa44, markSecondaryColor: 0x3366ff } } });
+    expect(p.models.canvas.markTones().value).toEqual({ primary: 0x22aa44, secondary: 0x3366ff });
+    const saved = (await p.run<SavedFile>('session.save', { form: 'tree' })).data!;
+    await p.run('canvas.set', { look: engineLook() });
+    expect(p.models.canvas.markTones().value).toEqual({ primary: 0xc026d3, secondary: 0x8d6e63 });
+    await p.run('session.open', { file: { name: saved.name, bytes: saved.bytes } });
+    expect(p.models.canvas.look().value.marking).toMatchObject({
+      markPrimaryColor: 0x22aa44,
+      markSecondaryColor: 0x3366ff,
+    });
+    expect(p.models.canvas.markTones().value).toEqual({ primary: 0x22aa44, secondary: 0x3366ff });
+    await p.run('canvas.set', { look: { marking: { markSecondaryColor: 0x000000 } } });
+    await p.run('history.undo');
+    expect(p.models.canvas.markTones().value.secondary).toBe(0x3366ff);
   });
 });
 

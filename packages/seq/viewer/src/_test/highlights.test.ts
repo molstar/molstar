@@ -11,11 +11,13 @@
 
 import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { EmptyKeys, location } from '@molstar/seqx-core/query';
 import { DarkTokens, recordDrawLists } from '@molstar/seqx-core/render';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { highlightColorOf } from '../legends.js';
+import { withoutGone } from '../models/dropped.js';
 import { loadLegendEyes, mountLegend } from '../mount-legend.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { stubCanvasContext } from './canvas-stub.js';
@@ -190,6 +192,34 @@ describe('the Legend part redraws only when its rows change', () => {
     dispose();
   });
 
+  it("a channel's own color (`Emphasized.color`, a host's that changes as it runs): its swatch, redrawn on a change", async () => {
+    const { v, el, dispose } = await mount();
+    const color = () => el.querySelector<HTMLElement>('[data-highlight="a"] [data-style]')!.dataset.color;
+    v.highlight.set('a', { ...v.highlight.get('a')!, color: '#22aa44' });
+    expect(color()).toBe('#22aa44ff');
+    const node = el.querySelector('[data-highlight="a"]');
+    v.highlight.set('a', { ...v.highlight.get('a')!, color: '#3366ff' });
+    expect(el.querySelector('[data-highlight="a"]')).not.toBe(node);
+    expect(color()).toBe('#3366ffff');
+    // the other channel keeps the config's
+    expect(el.querySelector<HTMLElement>('[data-highlight="b"] [data-style]')!.dataset.color).toBe(
+      `#${(highlightColorOf(v, 'b') >>> 0).toString(16).padStart(8, '0')}`,
+    );
+    dispose();
+  });
+
+  it("a channel's display name (`Emphasized.label`) in its row and its Clear's name; unset, its channel name", async () => {
+    const { v, el, dispose } = await mount();
+    const row = (n: string) => el.querySelector<HTMLElement>(`[data-highlight="${n}"]`)!;
+    expect(row('a').textContent).toContain('Highlight: a');
+    v.highlight.set('a', { ...v.highlight.get('a')!, label: 'Marked (primary)' });
+    expect(row('a').textContent).toContain('Marked (primary)');
+    expect(row('a').textContent).not.toContain('Highlight: a');
+    expect(clearOf(el, 'a').getAttribute('aria-label')).toBe('Clear the Marked (primary) highlight');
+    expect(row('b').textContent).toContain('Highlight: b');
+    dispose();
+  });
+
   it('a theme change redraws the swatches in the new colors', async () => {
     const { v, el, dispose } = await mount();
     const color = () => el.querySelector<HTMLElement>('[data-highlight="a"] [data-style]')!.dataset.color;
@@ -214,5 +244,23 @@ describe('a channel’s style at the API', () => {
     v.addresses.highlightAddress(Range(3, 5), 'a', 'glow' as never);
     expect(v.highlight.get('a')?.style).toBe('tint');
     expect(v.addresses.issues.value.filter((i) => i.code === 'seq.viewer.highlight.style').length).toBe(1);
+  });
+});
+
+describe("a channel's own color is carried", () => {
+  it('a part dropped from a channel (`withoutGone`) keeps its color and style', () => {
+    const loc = location({
+      parts: [
+        { system: '/data/x', ranges: [0, 4] },
+        { system: '/data/y', ranges: [2, 6] },
+      ],
+    });
+    const next = withoutGone({ elements: EmptyKeys, location: loc, shown: loc, style: 'band', color: '#22aa44' }, [
+      '/data/y',
+    ]);
+    expect(next.location.parts.map((p) => p.system)).toEqual(['/data/x']);
+    expect(next.color).toBe('#22aa44');
+    expect(next.style).toBe('band');
+    expect(withoutGone({ elements: EmptyKeys, location: loc, shown: loc, label: 'L' }, ['/data/y']).label).toBe('L');
   });
 });

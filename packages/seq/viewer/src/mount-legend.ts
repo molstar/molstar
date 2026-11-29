@@ -191,7 +191,10 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
   /** What the highlight rows show: the channels, their styles and colors (a channel's place changes none of it). */
   const highlightKey = () =>
     viewer.highlight.names.value
-      .map((n) => `${n}|${viewer.highlight.get(n)?.style ?? 'tint'}|${highlightColorOf(viewer, n)}`)
+      .map((n) => {
+        const h = viewer.highlight.get(n);
+        return `${n}|${h?.style ?? 'tint'}|${highlightColorOf(viewer, n, h?.color)}|${h?.label ?? ''}`;
+      })
       .join('\n');
   let shownKey = '';
 
@@ -319,7 +322,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         row.setAttribute('aria-hidden', 'true');
         row.style.visibility = 'hidden';
       } else row.dataset.highlight = h;
-      const color = colorHex(highlightColorOf(viewer, h));
+      const color = colorHex(highlightColorOf(viewer, h, viewer.highlight.get(h)?.color));
       const swatch = doc.createElement('span');
       swatch.setAttribute('aria-hidden', 'true');
       swatch.dataset.style = style;
@@ -331,13 +334,15 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
             ? `border-bottom: 3px solid ${color};`
             : `background: ${color}; opacity: 0.5;`
       }`;
-      row.append(swatch, doc.createTextNode(`Highlight: ${h} `));
+      // its display name when it has one, else its channel name
+      const label = viewer.highlight.get(h)?.label;
+      row.append(swatch, doc.createTextNode(`${label ?? `Highlight: ${h}`} `));
       const clear = doc.createElement('button');
       clear.type = 'button';
       clear.textContent = 'Clear';
       if (hidden) clear.tabIndex = -1;
       else {
-        clear.setAttribute('aria-label', `Clear the ${h} highlight`);
+        clear.setAttribute('aria-label', `Clear the ${label ?? h} highlight`);
         clear.dataset.clear = h;
         clear.addEventListener('click', () => void viewer.execute('highlight.clear', { channel: h }));
       }
@@ -351,7 +356,10 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
           const more = doc.createElement('span');
           more.dataset.more = String(names.length - MaxChannelsShown);
           more.textContent = `+${names.length - MaxChannelsShown}`;
-          more.title = names.slice(MaxChannelsShown).join(', ');
+          more.title = names
+            .slice(MaxChannelsShown)
+            .map((n) => viewer.highlight.get(n)?.label ?? n)
+            .join(', ');
           channelsEl.append(more);
         }
       } else channelsEl.append(channelItem('legend', true));

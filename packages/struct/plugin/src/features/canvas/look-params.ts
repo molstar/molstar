@@ -11,7 +11,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
-import { type CanvasLook, type CanvasLookPatch, IlluminationLook, type LookEffect, PP } from './look.js';
+import { type CanvasLook, type CanvasLookPatch, IlluminationLook, type LookEffect, markTonesOf, PP } from './look.js';
 
 type Group = PD.Group<any>;
 const C = Canvas3DParams as Record<string, PD.Any>;
@@ -52,6 +52,8 @@ const MarkingKeys = [
   'highlightStrength',
   'selectColor',
   'selectStrength',
+  'markPrimaryColor',
+  'markSecondaryColor',
   'dimColor',
   'dimStrength',
   'markerPriority',
@@ -122,7 +124,16 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
       return { ...look.illumination.params, enabled: look.illumination.on };
     case 'marking': {
       const { highlightColor, selectColor, highlightStrength, selectStrength } = look.marking;
-      return { highlightColor, highlightStrength, selectColor, selectStrength, ...look.marking.params };
+      const tones = markTonesOf(look);
+      return {
+        highlightColor,
+        highlightStrength,
+        selectColor,
+        selectStrength,
+        markPrimaryColor: tones.primary,
+        markSecondaryColor: tones.secondary,
+        ...look.marking.params,
+      };
     }
     case 'camera':
       return { projection: look.camera.projection, fov: look.camera.fov };
@@ -152,8 +163,26 @@ export function canvasLookPatch(section: CanvasLookSection, v: Record<string, an
       return { illumination: { on: enabled, params } };
     }
     case 'marking': {
-      const { highlightColor, selectColor, highlightStrength, selectStrength, ...params } = v;
-      return { marking: { highlightColor, selectColor, highlightStrength, selectStrength, params } };
+      const {
+        highlightColor,
+        selectColor,
+        highlightStrength,
+        selectStrength,
+        markPrimaryColor,
+        markSecondaryColor,
+        ...params
+      } = v;
+      return {
+        marking: {
+          highlightColor,
+          selectColor,
+          highlightStrength,
+          selectStrength,
+          markPrimaryColor,
+          markSecondaryColor,
+          params,
+        },
+      };
     }
     case 'camera':
       return { camera: { projection: v.projection, fov: v.fov } };
