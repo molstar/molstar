@@ -20,6 +20,7 @@ import { ViewSplit } from '@molstar/ui/shell/view-split';
 import { TaskList } from '@molstar/ui/status/task-list';
 import type { StructViewContext } from '../../spec.js';
 import type { StructViewer } from '../../viewer.js';
+import { type KeptHistory, keptHistory } from './history-tab.js';
 
 /** Who ran a step, by the plugin's origins (plugin › Commands › Origin): the icon and the name. */
 export const HistoryOriginIcons: Readonly<Record<string, IconName>> = {
@@ -46,10 +47,14 @@ export function historyActions(viewer: StructViewer) {
 export const HistoryTab = 'core.tab.history';
 
 /** The Log's kept height (px) in the `layout` store (`history.log`, a person's resize). */
-export function keptLogHeight(plugin: StructViewContext['plugin']): number | undefined {
-  const h = (plugin.models.settings.group('layout').value.history as { log?: unknown } | undefined)?.log;
+function keptLogHeight(plugin: StructViewContext['plugin']): number | undefined {
+  const h = keptHistory(plugin).log;
   return typeof h === 'number' && h > 0 ? h : undefined;
 }
+
+/** Keeps a part of History's (the Log's height, its filter) in the `layout` store, beside the rest. */
+const keep = (viewer: StructViewContext['viewer'], plugin: StructViewContext['plugin'], part: KeptHistory) =>
+  void viewer.run('settings.set', { area: 'layout', values: { history: { ...keptHistory(plugin), ...part } } });
 
 /**
  * History's panel (viewer › History and Log): the steps above (the running tasks while any, each with its parts and
@@ -83,11 +88,7 @@ export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin 
         bottom: (<LogPanel viewer={viewer} plugin={plugin} />) as HTMLElement,
         size,
         label: 'Resize the log',
-        onResize: (px) =>
-          void viewer.run('settings.set', {
-            area: 'layout',
-            values: { history: { ...(layout.value.history as object | undefined), log: px } },
-          }),
+        onResize: (px) => keep(viewer, plugin, { log: px }),
       })}
     </div>
   );
@@ -102,7 +103,12 @@ function LogPanel(props: Pick<StructViewContext, 'viewer' | 'plugin'>) {
       aria-label="Log"
       style={{ display: 'flex', flexDirection: 'column', flex: '1', minHeight: '0' }}
     >
-      <LogView log={plugin.models.log} onAction={(a) => void viewer.run(a.command, a.params ?? {})} />
+      <LogView
+        log={plugin.models.log}
+        onAction={(a) => void viewer.run(a.command, a.params ?? {})}
+        // the person's filter kept (`history.filter`), read back when the viewer is made
+        onFilter={(filter) => keep(viewer, plugin, { filter })}
+      />
     </section>
   );
 }

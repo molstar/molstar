@@ -251,6 +251,41 @@ describe('History (viewer › History and Log)', () => {
   });
 });
 
+describe('the Log’s filter kept (viewer › History and Log)', () => {
+  it('a person’s choice is kept in the layout store and read back when the viewer is made; a Show’s is not', async () => {
+    const p = await defaultPlugin();
+    const first = await mountViewer(p);
+    try {
+      expect((await p.commands.run('view.open', { view: 'core.tab.history' })).ok).toBe(true);
+      await loadHistoryPanels();
+      await microtasks();
+      flush();
+      const log = first.el.querySelector<HTMLElement>('[data-log-panel]')!;
+      button(log, 'Errors')!.click();
+      await p.settle();
+      expect((p.models.settings.group('layout').value.history as { filter: unknown }).filter).toEqual({
+        kinds: ['error'],
+      });
+      // a status line's Show sets the problems, not kept
+      p.models.log.setFilter({ kinds: ['warning', 'error'] });
+      await p.settle();
+      expect((p.models.settings.group('layout').value.history as { filter: unknown }).filter).toEqual({
+        kinds: ['error'],
+      });
+    } finally {
+      await first.close();
+    }
+    p.models.log.setFilter({});
+    const second = await mountViewer(p);
+    try {
+      expect(p.models.log.filter.value).toEqual({ kinds: ['error'] });
+    } finally {
+      await second.close();
+      await p.dispose();
+    }
+  });
+});
+
 describe('a kept layout naming the retired Log card', () => {
   it('still opens: the viewer mounts, the Log is History’s', async () => {
     const p = await defaultPlugin();

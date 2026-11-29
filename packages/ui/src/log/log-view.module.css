@@ -68,3 +68,32 @@
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
 }
+
+/* A kind's count beside its icon (log §3): quiet, tabular; empty at none. */
+.tally {
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  font-variant-numeric: tabular-nums;
+
+  &:empty {
+    display: none;
+  }
+}
+
+/* The More filters popover: the other kinds, then the sources, each group a column of labelled toggles. */
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--msui-space-2);
+}
+
+.moreGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+
+  & + & {
+    padding-top: var(--msui-space-2);
+    border-top: 1px solid var(--msui-line);
+  }
+}

@@ -71,6 +71,7 @@ import { framesChrome } from './views/trajectory/frames-bar.js';
 import { openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
 import { hostsPromptChrome } from './hosts-prompt.js';
 import { scenePickedCell } from './views/scene/scene-picked.js';
+import { keptLogFilter } from './views/history/history-tab.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -178,6 +179,9 @@ export async function createStructViewer(
       ...(spec.busy?.showAfterMs !== undefined ? { busyAfterMs: spec.busy.showAfterMs } : {}),
     });
     undo.push(() => bridge.dispose());
+    // the Log's filter as the person left it (viewer › History and Log)
+    const keptFilter = keptLogFilter(plugin);
+    if (keptFilter) plugin.models.log.setFilter(keptFilter);
     const theme = themeState(plugin, spec.theme ?? 'auto');
     const root = document.createElement('div');
     root.setAttribute(ViewerRoot, '');

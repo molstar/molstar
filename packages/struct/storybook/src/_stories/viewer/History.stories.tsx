@@ -151,7 +151,9 @@ export const LogProblemsStory: StoryObj = {
   ...historyStory({ problems: true }, [
     'check: History open, the Log under its steps at the problems: the failed load (its hint and code: "struct.data.load-failed", source data) and the ligand without bonds, one row with ×3.',
     'check: the error stays in the status line with Retry and Show; Show opens History, the Log at the problems.',
-    'gesture: All, then Messages (the status line’s results: "Loaded …"), then a source; the text filter finds a code ("no-bonds").',
+    'check: the Log’s toolbar: All, Errors, Warnings, Info, each with its count, then More filters (pressed while a choice in it is on).',
+    'gesture: More filters: Success, Debug, then Messages (the status line’s results: "Loaded …") and a source each; Escape or a press outside closes it; the text filter finds a code ("no-bonds").',
+    'check: the filter chosen is kept: reload, and the Log opens at it (the layout store’s history.filter).',
     ...common,
   ]),
 };
