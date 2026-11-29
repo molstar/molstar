@@ -6,6 +6,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearScene, load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { SecondaryStructureColorThemeProvider } from '@molstar/graphics/theme/color/secondary-structure';
 import { setPath } from '../index.js';
 
 let p: SceneTestPlugin;
@@ -101,6 +102,41 @@ describe('representation.update, set-visibility, remove (F-REPR-2)', () => {
         code: 'struct.representation.bad-value',
       });
     expect(JSON.stringify(params(one.cartoon))).toBe(before);
+  });
+
+  it('checks against the definition the update applies with: a theme registered after the cell was made is a choice', async () => {
+    // a theme loaded on demand (a script's `color ss`): the cell's kept definition dates from before it
+    const registry = p.engine.representation.structure.themes.colorThemeRegistry;
+    registry.add(SecondaryStructureColorThemeProvider);
+    try {
+      expect(
+        (
+          await p.run('representation.update', {
+            ref: one.cartoon,
+            path: 'colorTheme.name',
+            value: 'secondary-structure',
+          })
+        ).changed,
+      ).toBe(true);
+      expect(params(one.cartoon).colorTheme.name).toBe('secondary-structure');
+      // a whole value too, as a script sets it
+      expect(
+        (
+          await p.run('representation.update', {
+            ref: one.cartoon,
+            path: 'colorTheme',
+            value: { name: 'element-symbol', params: {} },
+          })
+        ).changed,
+      ).toBe(true);
+      // still no name the engine does not know
+      await expect(
+        p.run('representation.update', { ref: one.cartoon, path: 'colorTheme.name', value: 'no-such-theme' }),
+      ).rejects.toMatchObject({ code: 'struct.representation.bad-value' });
+    } finally {
+      await p.run('representation.update', { ref: one.cartoon, path: 'colorTheme.name', value: 'chain-id' });
+      registry.remove(SecondaryStructureColorThemeProvider);
+    }
   });
 
   it("a mapped param's name starts its params from the new choice's defaults", async () => {

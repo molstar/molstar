@@ -29,7 +29,7 @@ import {
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyCommands } from '../../commands/lazy.js';
-import { childDefinition, optional, setParamPath } from '../../models/scene-edit.js';
+import { childDefinition, currentDefinition, optional, setParamPath } from '../../models/scene-edit.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import type { Ref } from '../../models/scene-types.js';
 import { ensureComponents, type TargetInput } from '../component/index.js';
@@ -156,7 +156,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     async run(args) {
       const node = nodeOf(scene(), args.ref, ['representation'], 'representation');
       const cell = cellOf(engine, args.ref);
-      const definition = cell.params?.definition;
+      const definition = currentDefinition(engine, args.ref);
       const next = setPath(cell.transform.params as object, definition, args.path, args.value);
       const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, args.path, next);
       if (!(await updateCellParams(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
