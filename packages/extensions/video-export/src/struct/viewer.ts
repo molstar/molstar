@@ -1,4 +1,3 @@
-/** @jsxImportSource @molstar/ui/dom */
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
@@ -7,7 +6,8 @@
 
 // Export › Animation's view (the package's `_spec`, Viewer part; viewer › Export, Outputs): below the shared frame the
 // Image section draws, the animation's form and the footer (the output line, Render greyed with its reason, Saved with
-// Save again and ✕). A chunk loaded with the plugin part the first time the Animation side is shown.
+// Save again and ✕). A chunk loaded with the plugin part the first time the Animation side is shown. Written with the
+// JSX runtime's `jsx` (a `.ts` module: the package's `./*` export maps `.ts` files only).
 
 import { derive, State } from '@molstar/core/reactive';
 import type { StructViewContext } from '@molstar/struct-viewer';
@@ -16,6 +16,7 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
+import { jsx } from '@molstar/ui/dom/jsx-runtime';
 import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
 import { AnimationModel, type AnimationPorts } from './animation-model.js';
 import { VideoExportId } from './types.js';
@@ -37,53 +38,51 @@ export function animationView(ports?: AnimationPorts) {
       gone = true;
       model.value?.dispose();
     });
-    return (
-      <ViewStack>
-        <Show when={failed}>{(m) => <ViewEmpty>{`Video export could not load: ${m}`}</ViewEmpty>}</Show>
-        <Show when={model}>{(m) => <AnimationBody model={m} say={say} />}</Show>
-      </ViewStack>
-    );
+    return jsx(ViewStack, {
+      children: [
+        jsx(Show, {
+          when: failed,
+          children: (m: string) => jsx(ViewEmpty, { children: `Video export could not load: ${m}` }),
+        }),
+        jsx(Show, { when: model, children: (m: AnimationModel) => body(m, say) }),
+      ],
+    });
   });
 }
 
-function AnimationBody(props: { model: AnimationModel; say: (t: string) => void }) {
-  const { model, say } = props;
+function body(model: AnimationModel, say: (t: string) => void) {
   const run = (f: () => Promise<string>) => () => void f().then(say, (e: unknown) => say(String(e)));
   const saved = derive(model.footer, (f) => (f.kind === 'saved' ? f.result : undefined));
-  return (
-    <ViewStack>
-      <FormGroup>
-        <ParamsForm form={model.form} />
-      </FormGroup>
-      <Show when={model.otherForm}>
-        {(form) => (
-          <FormGroup>
-            <ParamsForm form={form} />
-          </FormGroup>
-        )}
-      </Show>
-      <Show when={saved}>
-        {() => (
-          <div data-video-saved="" class="msui-block">
-            <Button size="sm" onClick={run(() => model.saveAgain())}>
-              Save again
-            </Button>
-            <Button size="sm" aria-label="Clear the file" onClick={() => model.clear()}>
-              ✕
-            </Button>
-          </div>
-        )}
-      </Show>
-      <ActionFooter
-        label="Render"
-        info={model.info}
-        busy={derive(model.footer, (f) => f.kind === 'rendering')}
-        disabled={derive(model.reason, (r) => r !== undefined)}
-        reason={model.reason}
-        onApply={run(() => model.render())}
-      />
-    </ViewStack>
-  );
+  return jsx(ViewStack, {
+    children: [
+      jsx(FormGroup, { children: jsx(ParamsForm, { form: model.form }) }),
+      jsx(Show, {
+        when: model.otherForm,
+        children: (form: NonNullable<AnimationModel['otherForm']['value']>) =>
+          jsx(FormGroup, { children: jsx(ParamsForm, { form }) }),
+      }),
+      jsx(Show, {
+        when: saved,
+        children: () =>
+          jsx('div', {
+            'data-video-saved': '',
+            class: 'msui-block',
+            children: [
+              jsx(Button, { size: 'sm', onClick: run(() => model.saveAgain()), children: 'Save again' }),
+              jsx(Button, { size: 'sm', 'aria-label': 'Clear the file', onClick: () => model.clear(), children: '✕' }),
+            ],
+          }),
+      }),
+      jsx(ActionFooter, {
+        label: 'Render',
+        info: model.info,
+        busy: derive(model.footer, (f) => f.kind === 'rendering'),
+        disabled: derive(model.reason, (r) => r !== undefined),
+        reason: model.reason,
+        onApply: run(() => model.render()),
+      }),
+    ],
+  });
 }
 
 /** The Animation side with the page's download. */
