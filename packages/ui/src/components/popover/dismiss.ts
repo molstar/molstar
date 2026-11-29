@@ -34,9 +34,14 @@ export interface DismissOptions {
   /** A press outside closes it (default true). */
   outside?: boolean;
   /**
-   * Whether Escape pressed outside it and its anchor is its own. Default: wherever the focus is (the canvas, a panel,
-   * the page), but not in a text field or on another surface that keeps its own (a window or a dialog it was not opened
-   * from: `onOtherSurface`).
+   * The UI it belongs to (a viewer's root: its `.msui-root` or shadow host is found from it). Default: its anchor, else
+   * its layer.
+   */
+  root?: Element;
+  /**
+   * Whether Escape pressed outside it and its anchor is its own. Default `ownsEscape`: wherever the focus is in its own
+   * UI (the canvas, a panel; on nothing, with the pointer over that UI), not in a text field or on another surface that
+   * keeps its own (a window or a dialog it was not opened from).
    */
   ownsKey?(e: KeyboardEvent): boolean;
 }
@@ -54,8 +59,7 @@ interface Layer {
 export const EscapeClaim = 'data-msui-escape';
 
 function claimedEscape(e: KeyboardEvent): boolean {
-  const t = eventTarget(e);
-  return t instanceof Element && !!t.closest(`[${EscapeClaim}="own"]`);
+  return pathFind(e, (n) => n.getAttribute(EscapeClaim) === 'own') !== undefined;
 }
 
 /** The open layers, in the order they opened: the last is the innermost. */
@@ -84,21 +88,74 @@ function inOwn(e: Event, el: Element | undefined): boolean {
 }
 
 /**
- * The surfaces that keep their own Escape: a window, a dialog (a popover is one, the command menu another), a floating
- * layer (`[popover]`: another overlay's, or a list a control floats on its own).
+ * The surfaces that keep their own Escape: a window, a dialog (a popover is one, the command menu another, a native
+ * `<dialog>`), a floating layer (`[popover]`: another overlay's, or a list a control floats on its own).
  */
-const Surface = '[data-window], [role="dialog"], [role="alertdialog"], [popover]';
+const Surface = '[data-window], [role="dialog"], [role="alertdialog"], dialog, [popover]';
+
+/** The first element on the event's composed path (from its target out, across shadow roots) that `test` accepts. */
+function pathFind(e: Event, test: (el: Element) => boolean): Element | undefined {
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+  if (!path.length) {
+    for (let n = e.target instanceof Element ? e.target : null; n; n = n.parentElement) if (test(n)) return n;
+    return undefined;
+  }
+  for (const n of path) if (n instanceof Element && test(n)) return n;
+  return undefined;
+}
+
+/** Whether `inner` is `outer` or inside it, across shadow roots (a host contains what its shadow holds). */
+function containsComposed(outer: Element, inner: Element | undefined): boolean {
+  for (let n: Node | null | undefined = inner; n; ) {
+    if (n === outer) return true;
+    const up: Node | null = n.parentNode;
+    n = typeof ShadowRoot !== 'undefined' && up instanceof ShadowRoot ? up.host : up;
+  }
+  return false;
+}
 
 /**
  * Whether the key comes from what keeps its own Escape: a text field (it may clear itself; viewer › Escape: what has the
- * focus first), or a surface the layer was not opened from (a window, another dialog or floating layer). A layer opened
- * from a dialog (a select in a popover) still takes the Escape from it.
+ * focus first), or a surface the layer was not opened from (a window, another dialog or floating layer), found along the
+ * composed path (a shadow root's too). A layer opened from a dialog (a select in a popover) still takes the Escape from
+ * it.
  */
 export function onOtherSurface(e: Event, opener: Element | undefined): boolean {
+  if (isEditable(eventTarget(e))) return true;
+  const surface = pathFind(e, (n) => n.matches(Surface));
+  return !!surface && !(opener && containsComposed(surface, opener));
+}
+
+/** The UI root `el` is in: its shadow root's host, else its `.msui-root`; none outside any. */
+function uiRootOf(el: Element | undefined): Element | undefined {
+  if (!el) return undefined;
+  const node = el.getRootNode();
+  if (typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot) return node.host;
+  return el.closest('.msui-root') ?? undefined;
+}
+
+/**
+ * Whether a key is the UI's that `el` is in (EC-240: only the focused viewer reacts): the focus is in that UI (its shadow
+ * host, or the UI root it is in); or nothing on the page has the focus (a press on a canvas leaves it on the body) and
+ * the pointer is over it, or over no UI at all. Outside any UI root, every key is.
+ */
+export function inOwnUi(el: Element | undefined, e: Event): boolean {
+  const host = uiRootOf(el);
+  if (!host) return true;
+  if (isInside(e, host)) return true;
+  // the key's own target (where the focus was when it was pressed): the page's body, or nothing, is no UI's
+  const doc = host.ownerDocument;
   const t = eventTarget(e);
-  if (isEditable(t)) return true;
-  const surface = t instanceof Element ? t.closest(Surface) : null;
-  return !!surface && !(opener && surface.contains(opener));
+  if (t && t !== doc && t !== doc.body && t !== doc.documentElement && t !== doc.defaultView) return false;
+  return host.matches(':hover') || !doc.querySelector('.msui-root:hover');
+}
+
+/**
+ * The default Escape rule (shell §4): the key is the layer's from anywhere in its own UI, not from a text field nor
+ * from another surface it was not opened from. `opener`: what opened it (its anchor, else the layer); `root`: the UI.
+ */
+export function ownsEscape(e: KeyboardEvent, opener: Element | undefined, root: Element | undefined = opener): boolean {
+  return inOwnUi(root, e) && !onOtherSurface(e, opener);
 }
 
 /** Whether the key is the layer's: in it, on its anchor (Escape), or (Escape) one it owns from outside. */
@@ -107,7 +164,9 @@ function claims(layer: Layer, e: KeyboardEvent): boolean {
   if (e.key === 'Tab') return false;
   const anchor = anchorOf(layer);
   if (isInside(e, anchor)) return true;
-  return layer.options.ownsKey ? layer.options.ownsKey(e) : !onOtherSurface(e, anchor ?? layer.options.layer());
+  if (layer.options.ownsKey) return layer.options.ownsKey(e);
+  const opener = anchor ?? layer.options.layer();
+  return ownsEscape(e, opener, layer.options.root ?? opener);
 }
 
 /** Whether the layer's element was set and is no longer in a document. */
@@ -170,7 +229,8 @@ export function dismissable(options: DismissOptions): void {
   });
 
   const onKey = (e: KeyboardEvent) => {
-    if ((e.key !== 'Escape' && e.key !== 'Tab') || e.defaultPrevented || taken.has(e)) return;
+    // a key that ends an IME composition is the composition's
+    if ((e.key !== 'Escape' && e.key !== 'Tab') || e.isComposing || e.defaultPrevented || taken.has(e)) return;
     if (e.key === 'Escape' && claimedEscape(e)) return;
     if (ownerOf(e) !== self) return;
     taken.add(e);

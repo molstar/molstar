@@ -455,9 +455,12 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
   shells on a page, or refs `a#b` and `a_b`, never share one.
 - **Escape** goes through `dismissable` (`components/popover/dismiss.ts`): one layer per press, the innermost (last
   opened) first: a menu or list, then a window's keyboard adjust, the window (only from inside it), the card, the page,
-  the modal. **The dismissal rule**, every overlay's (a popover, a menu, a select's list, a toolbar's menu, a card):
-  Escape closes the topmost wherever the focus is (the canvas, a panel, the page), but not in a text field or on a
-  surface it was not opened from (a window, another dialog or floating layer: theirs); a press outside it and its anchor
+  the modal. **The dismissal rule**, every overlay's (a popover, a menu, a select's list, a toolbar's menu, a context
+  menu, a card): Escape closes the topmost wherever the focus is in its own UI (its `.msui-root` or shadow host; with
+  the focus on nothing, the UI under the pointer: EC-240, only the focused viewer reacts; a host page's key is not its),
+  but not in a text field, mid-composition, or on a surface it was not opened from (a window, another dialog, a native
+  `<dialog>`, another floating layer: found along the composed path); a search field with text has the Escape first (it
+  claims it, `data-msui-escape`: emptied, then the next Escape closes the overlay); a press outside it and its anchor
   closes it; closed from the keyboard with the focus in it, the focus goes back to its anchor (`refocus`, default the
   anchor). Why: a menu opened on hover or a popover tabbed out of must close as one opened by a click does, and its
   caller should not have to place the focus. A focused view that uses Escape itself (a box being drawn, a field

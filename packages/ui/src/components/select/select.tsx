@@ -23,7 +23,7 @@ import {
 } from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
-import { dismissable, refocusFrom } from '../popover/dismiss.js';
+import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/select.module.css.js';
 
@@ -306,14 +306,13 @@ export function OptionList(props: {
     close: () => props.onClose(),
     refocus: () => back(),
     // With a field to give the focus back to, an Escape from that field is the list's first (a select as a typed
-    // field's second control: the list closes, the field's own surface stays open, commands §5.3)
+    // field's second control: the list closes, the field's own surface stays open, commands §5.3); elsewhere the
+    // shared rule (dismiss.ts, `ownsEscape`)
     ...(props.refocus
       ? {
           ownsKey: (e: KeyboardEvent) => {
-            const t = e.target;
             const field = props.refocus?.();
-            const doc = list.ownerDocument;
-            return t === doc.body || t === doc.documentElement || (!!field && t instanceof Node && field.contains(t));
+            return (!!field && isInside(e, field)) || ownsEscape(e, anchor());
           },
         }
       : {}),

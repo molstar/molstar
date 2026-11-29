@@ -378,14 +378,14 @@ function openMenu(
   createRoot((d) => {
     dispose = d;
     menu = level(items, 0);
-    // In the menu's own scope (dom §6): removed when it closes. Escape in another UI root on the page is not its; Tab
-    // closes it, the focus back where it was (and on from there). Its flyouts are layers opened after it: a press in
-    // one is not outside.
+    // In the menu's own scope (dom §6): removed when it closes. The shared Escape rule in the UI it was opened in
+    // (`root`: Escape in another UI root on the page is not its); Tab closes it, the focus back where it was (and on
+    // from there). Its flyouts are layers opened after it: a press in one is not outside.
     dismissable({
       layer: () => menu,
+      root,
       tab: true,
       close,
-      ownsKey: (e) => isInside(e, menu) || ownsKey(root, e),
     });
     on(window, 'resize', close);
     on(window, 'scroll', close, { capture: true });
@@ -455,24 +455,6 @@ function mountFor(root: HTMLElement): { mount: HTMLElement; unmount: () => void 
   const node = root.getRootNode();
   (typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot ? node : doc.body).append(wrap);
   return { mount: wrap, unmount: () => wrap.remove() };
-}
-
-/**
- * Whether a key pressed outside the menu is its root's: the focus is in the root's UI (its shadow host, or the UI root
- * it is in), or nothing on the page has the focus and the pointer is over it. Outside any UI root, every key is.
- */
-function ownsKey(root: HTMLElement, e: KeyboardEvent): boolean {
-  const node = root.getRootNode();
-  const host =
-    typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot
-      ? node.host
-      : (root.closest('.msui-root') ?? undefined);
-  if (!host) return true;
-  if (isInside(e, host)) return true;
-  const doc = host.ownerDocument;
-  const focused = doc.activeElement;
-  if (focused && focused !== doc.body && focused !== doc.documentElement) return false;
-  return host.matches(':hover');
 }
 
 /** A row's slot: its picture (a swatch, its own view), else its icon. */

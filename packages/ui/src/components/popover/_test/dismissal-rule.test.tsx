@@ -13,6 +13,7 @@ import { state } from '../../../state.js';
 import { stubPointerCapture } from '../../../testing/gestures.js';
 import { showPopovers } from '../../../testing/popovers.js';
 import { MenuPopover, Select } from '../../select/select.js';
+import { TextInput } from '../../text-input/text-input.js';
 import { Toolbar } from '../../toolbar/toolbar.js';
 import { Popover } from '../popover.js';
 
@@ -193,7 +194,7 @@ describe('the dismissal rule, each overlay kind', () => {
     b.focus();
     escape(b);
     await settle();
-    expect(t.layer()).not.toBeNull();
+    expect(t.onClose).not.toHaveBeenCalled();
   });
 });
 
@@ -262,6 +263,124 @@ describe('two overlay kinds live: a select opened in a popover', () => {
     press(p.canvas);
     await settle();
     expect(document.querySelector('[role=listbox]')).toBeNull();
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+  });
+});
+
+describe('the dismissal rule is its own UI’s (EC-240: only the focused viewer reacts)', () => {
+  /** Two viewers on a host page: an overlay open in A; a button in B and one of the host's. */
+  function twoViewers() {
+    const a = document.createElement('div');
+    a.className = 'msui-root';
+    const b = document.createElement('div');
+    b.className = 'msui-root';
+    const inB = document.createElement('button');
+    b.append(inB);
+    const hostButton = document.createElement('button');
+    const native = document.createElement('dialog');
+    const inNative = document.createElement('button');
+    native.append(inNative);
+    a.append(native);
+    document.body.append(hostButton, a, b);
+    native.setAttribute('open', '');
+    const open = state(true);
+    const onClose = vi.fn(() => open.set(false));
+    const anchor = document.createElement('button');
+    a.append(anchor);
+    const host = document.createElement('div');
+    a.append(host);
+    render(
+      () => (
+        <Show when={open}>
+          {() => (
+            <Popover anchor={anchor} onClose={onClose} title="Options" column={null}>
+              <button type="button">Inside</button>
+            </Popover>
+          )}
+        </Show>
+      ),
+      host,
+    );
+    return { inB, hostButton, inNative, onClose, a };
+  }
+
+  it('Escape in another viewer, on the host page or in a native dialog is not taken', async () => {
+    const t = twoViewers();
+    await settle();
+    for (const at of [t.inB, t.hostButton, t.inNative]) {
+      at.focus();
+      escape(at);
+    }
+    expect(t.onClose).not.toHaveBeenCalled();
+    // in its own viewer it is
+    const own = document.createElement('button');
+    t.a.append(own);
+    own.focus();
+    escape(own);
+    expect(t.onClose).toHaveBeenCalled();
+  });
+
+  it('a surface found along the composed path: a dialog around a shadow host keeps the Escape from inside it', async () => {
+    const t = fromButton('popover');
+    // the key's target is inside the shadow root: the dialog around its host is found only along the composed path
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const shadowHost = document.createElement('div');
+    dialog.append(shadowHost);
+    const inner = document.createElement('button');
+    shadowHost.attachShadow({ mode: 'open' }).append(inner);
+    document.body.append(dialog);
+    t.anchor().click();
+    await settle();
+    inner.focus();
+    escape(inner);
+    await settle();
+    expect(t.onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('a text field in an overlay has the Escape first', () => {
+  it('a search with text: Escape empties it, the popover stays; empty: Escape closes it; never mid-composition', async () => {
+    const p = page();
+    const open = state(true);
+    const query = state('');
+    let anchor!: HTMLButtonElement;
+    render(
+      () => (
+        <div>
+          <button type="button" ref={(e: HTMLButtonElement) => (anchor = e)}>
+            Options
+          </button>
+          <Show when={open}>
+            {() => (
+              <Popover anchor={anchor} onClose={() => open.set(false)} title="Options">
+                <TextInput search aria-label="Search" value={query} onInput={(v) => query.set(v)} />
+              </Popover>
+            )}
+          </Show>
+        </div>
+      ),
+      p.host,
+    );
+    await settle();
+    const field = document.querySelector<HTMLInputElement>('[role=dialog] input')!;
+    field.focus();
+    field.value = 'occ';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(query.value).toBe('occ');
+    // composing: neither the field nor the popover takes it
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, isComposing: true }),
+    );
+    await settle();
+    expect(query.value).toBe('occ');
+    expect(document.querySelector('[role=dialog]')).not.toBeNull();
+    escape(field);
+    await settle();
+    expect(query.value).toBe('');
+    expect(document.querySelector('[role=dialog]')).not.toBeNull();
+    escape(field);
+    await settle();
     expect(document.querySelector('[role=dialog]')).toBeNull();
   });
 });
