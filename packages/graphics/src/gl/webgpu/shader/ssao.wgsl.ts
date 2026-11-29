@@ -23,7 +23,7 @@ ${DepthTextures.map(texture_read_wgsl).join('\n')}
 ${d('dIncludeTransparent') ? TransparentDepthTextures.map(texture_read_wgsl).join('\n') : ''}
 
 override oNSamples: i32 = 32;
-override oLevels: i32 = 3;
+override oLevels: i32 = 4;
 
 const PI = 3.14159265;
 // multi-scale samples this far from the pixel (SSAO texels) read the half and the quarter depth copies: their texels

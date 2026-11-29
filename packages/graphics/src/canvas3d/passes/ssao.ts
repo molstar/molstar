@@ -32,28 +32,31 @@ import type { PassTargets } from './pass-targets.js';
 const MaxSamples = 256;
 const MaxBlurKernelSize = 25;
 
+/** multi-scale SSAO's params, see `SsaoParams.multiScale` */
+export const SsaoMultiScaleParams = {
+  baseRadius: PD.Numeric(
+    2,
+    { min: -4, max: 20, step: 0.1 },
+    { description: 'A radius of the levels is 2^x, the others 2^(x + k * spacing) for any whole k' },
+  ),
+  spacing: PD.Numeric(3, { min: 1, max: 8, step: 0.5 }, { description: 'Octaves between the levels' }),
+  reach: PD.Numeric(
+    3,
+    { min: 0.25, max: 3, step: 0.25 },
+    {
+      description:
+        'The largest level on screen, in viewport heights: levels run at full weight up to half of it and fade ' +
+        "out by it (beyond 3 most of a level's samples would fall off screen)",
+    },
+  ),
+};
+
 export const SsaoParams = {
   samples: PD.Numeric(32, { min: 1, max: MaxSamples, step: 1 }),
   multiScale: PD.MappedStatic(
     'off',
     {
-      on: PD.Group({
-        baseRadius: PD.Numeric(
-          2,
-          { min: -4, max: 20, step: 0.1 },
-          { description: 'A radius of the levels is 2^x, the others 2^(x + k * spacing) for any whole k' },
-        ),
-        spacing: PD.Numeric(3, { min: 1, max: 8, step: 0.5 }, { description: 'Octaves between the levels' }),
-        reach: PD.Numeric(
-          3,
-          { min: 0.25, max: 3, step: 0.25 },
-          {
-            description:
-              'The largest level on screen, in viewport heights: levels run at full weight up to half of it and fade ' +
-              "out by it (beyond 3 most of a level's samples would fall off screen)",
-          },
-        ),
-      }),
+      on: PD.Group(SsaoMultiScaleParams),
       off: PD.Group({}),
     },
     { cycle: true },
@@ -128,6 +131,25 @@ const NearTexels = 8;
 
 /** the tallest viewport (CSS pixels) the multi-scale level count allows for, so that a resize doesn't recompile */
 const MaxViewportCssPixels = 4000;
+
+const MultiScaleOnParams = SsaoMultiScaleParams;
+type MultiScaleOnProps = PD.Values<typeof SsaoMultiScaleParams>;
+
+/**
+ * The multi-scale props as the pass uses them: each missing or not finite one its default, each within its param's
+ * bounds. Not every path normalizes the props (a viewport file, `setProps`, a snapshot's precompile), and a state from
+ * before the lattice has a `levels` list and pixel thresholds instead: without this the level count would be NaN, a
+ * shader that does not compile
+ */
+export function getMultiScaleProps(props: Partial<MultiScaleOnProps> | undefined): MultiScaleOnProps {
+  const value = (name: keyof MultiScaleOnProps) => {
+    const param = MultiScaleOnParams[name];
+    const v = props?.[name];
+    if (typeof v !== 'number' || !Number.isFinite(v)) return param.defaultValue;
+    return Math.min(param.max ?? v, Math.max(param.min ?? v, v));
+  };
+  return { baseRadius: value('baseRadius'), spacing: value('spacing'), reach: value('reach') };
+}
 
 /**
  * The window of the multi-scale levels' sizes on screen (CSS pixels): from `NearCssPixels` (or `NearTexels`) to
@@ -466,8 +488,8 @@ export class SsaoPass {
     }
 
     if (props.multiScale.name === 'on') {
-      const mp = props.multiScale.params;
-      const spacing = Math.max(0.5, mp.spacing);
+      const mp = getMultiScaleProps(props.multiScale.params);
+      const spacing = mp.spacing;
       const levelCount = getLevelCount(mp.reach, spacing);
       if (this.renderable.values.dLevels.ref.value !== levelCount) {
         needsUpdateSsao = true;
@@ -570,7 +592,11 @@ export class SsaoPass {
 
     if (props.multiScale.name === 'on') {
       const viewportCssHeight = (v.height > 0 ? v.height : h) / this.graphics.pixelRatio;
-      const levelWindow = getLevelWindow(props.multiScale.params.reach, texelsPerCssPixel, viewportCssHeight);
+      const levelWindow = getLevelWindow(
+        getMultiScaleProps(props.multiScale.params).reach,
+        texelsPerCssPixel,
+        viewportCssHeight,
+      );
       ValueCell.updateIfChanged(this.renderable.values.uNearThreshold, levelWindow.near);
       ValueCell.updateIfChanged(this.renderable.values.uFarThreshold, levelWindow.far);
     }
