@@ -91,9 +91,6 @@
   LOOKS' successors.
 - **Focus: dim the rest** (FOCUS, slice-2): an engine "dim the rest" mode (dimming follows only selection marks);
   `dimRest` was dropped from the focus behavior until then (v5's focus never dimmed).
-- **Hover allocation up about 4.2 kB a move** (INTERACT, slice-2): the hover perf cases "with the engine highlight" and
-  "through the engine" read about +4,250 B per move already at d0b8b5481 (before INTERACT); find the merge that added it
-  (`test:perf` hover case, bisect from HOVER's merge) and bring it back.
 - **Every overlay follows the dismissal rule** (INTERACT, slice-2): Esc and a press outside close the topmost overlay;
   only the command menu is wired so far (cards, popovers next).
 - **Snapshots' gaps against v5** (SNAPSHOTS, slice-2): a thumbnail captured on Add (`snapshots.image` reads one, nothing
