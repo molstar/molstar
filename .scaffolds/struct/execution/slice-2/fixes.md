@@ -13,7 +13,7 @@ slice-4's Open, carried, frozen but for bugs that block slice-3.
 
 ### Slice-4, carried
 
-- **The hover allocates ~4.25 kB a step more** (PAE-BOX's bench, 2026-11-29; the author: "slice-4 for the hover perf"): struct-plugin's `hover.quick` fails "through the engine" and "with the engine highlight" by about +4.25 kB a step, the same at the merge base `5fff0fd66`, so an earlier slice-3 merge. Bisect, trim to the baseline. Owner: HOVER.
+- **The hover allocates ~4.25 kB a step more** (PAE-BOX's bench, 2026-11-29; the author: "slice-4 for the hover perf"): struct-plugin's `hover.quick` fails "through the engine" and "with the engine highlight" by about +4.25 kB a step, the same at the merge base `5fff0fd66` and already at slice-2 (`d0b8b5481`, `packages/struct/TODO.md`). Bisect, trim to the baseline. Owner: HOVER.
 
 - **A Select's unavailable options** (the orchestrator's look at VIDEO, 2026-11-29): video export's animations that cannot play are selectable, their reason in the label; the shared Select needs disabled options with a reason. Owner: a `@molstar/ui` pattern lane.
 

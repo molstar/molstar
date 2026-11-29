@@ -24,7 +24,8 @@ Branch: `<integration branch>`   Head: `<commit>`
 
 <!-- Who built each area and when its agent last ran, so related work resumes it while its cache is warm. -->
 
-- <area>: <agent id> (<lane>), last active <date time>.
+- <area>: <agent id> (<lane>), worktree <path>, last commit <hash>, last active <date time>; rewritten at each
+  agent's start and stop, so a cold pickup resumes from it.
 
 ## Next
 

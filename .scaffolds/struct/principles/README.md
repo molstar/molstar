@@ -108,6 +108,12 @@ applies them.
 - **A look bug is a shared pattern's** (with §single-design-system): a layout or chrome bug is fixed once in
   `@molstar/ui`'s pattern and every view takes it; a brief names the pattern, not the view. Why: the author, twice in
   a day: "a common pattern in the packages/ui and applied consistently" (slice-2's fold-back, B5).
+- **A known regression blocks its path** (with the author's "perf and allocations gate merges"): an open allocation or
+  time regression is fixed before a lane on its path merges, and the path's bench runs at that merge. Why: a hover
+  regression open since slice-2 outlived slice-3's merges on its path (slice-3's fold-back, B3).
+- **A colour is checked against the screen** (with §parametrized): a new colour keeps clear of the palettes shown
+  beside it (the data's themes, legends, highlight, select) and is a setting. Why: the PAE box's tones were pLDDT's own
+  yellow and orange (slice-3's fold-back, B5).
 - **A rebuilt view keeps the old one's details**: a view replacing a v5 control keeps every parameter, option, default
   and example reachable, and a more capable sibling (Prism's) is the bar where one exists. Why: "we should not lose
   'fidelity' of the details that already worked well in V5" (B6).

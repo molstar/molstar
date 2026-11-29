@@ -22,7 +22,8 @@ the rule sections by id>.
      checked by `_checks/features-planned.ts --brief`); an item with no proof is not landed. Name the edge cases each
      covers, so the lane's tests name them. Every new or changed test is shown failing on the parent (or with its fix
      reverted), recorded in the Items cell; one that passes there is rewritten before the review. A look item names
-     the shared pattern it fixes, never one view. -->
+     the shared pattern it fixes, never one view. An item that removes something cites the design line it
+     contradicts, or asks: a designed part read as a bug is the brief's error. -->
 
 1. **<item>**: <what, where>. Proof: <the test, the output, the section>.
 2. ...
@@ -52,6 +53,8 @@ gate). A lane that touches module-level state runs its package's quick lane thre
 folders, never unfiltered, and skip the instance's excluded suites; the filter adds the change's consumers (the app's
 tests for what the app composes, the stories of every view that renders a changed part). An unhandled error fails a
 run whatever its count. `file-size`, the workspace check and lint run before the review.
+
+**Commit as you go**: each item committed before the next, so a lane cut off mid-run leaves its work in git.
 
 **Stop when** the checks are green, or the same check failed twice after a fix, or a step is refused by the permission
 system (report the action and why; don't work around it).
