@@ -17,7 +17,26 @@ import { PassTargets } from '@molstar/graphics/canvas3d/passes/pass-targets';
 import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Canvas3D } from '@molstar/graphics/canvas3d/canvas3d';
 import { WebGPU } from './webgpu-module.js';
+
+/**
+ * Ticks and draws `canvas` until it wants no more frames and its pending work is done (the representations made again
+ * on a new context, their pipelines compiled, reads such as the Hi-Z levels' arrived): by time, not frames, as a
+ * software adapter (CI's lavapipe) answers late
+ */
+async function settle(canvas: Canvas3D) {
+  let time = now();
+  const start = performance.now();
+  while (performance.now() - start < 10_000) {
+    canvas.tick((time += 16) as now.Timestamp, { isSynchronous: true, manualDraw: true });
+    canvas.renderView({ isSynchronous: true });
+    await canvas.graphics.resources.pending.whenReady();
+    if (!canvas.wantsFrames) return;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw new Error('the canvas kept wanting frames for 10 s');
+}
 
 const Pdb = `ATOM      1  N   ALA A   1      -1.458   0.000   0.000  1.00  0.00           N
 ATOM      2  CA  ALA A   1       0.000   0.000   0.000  1.00  0.00           C
@@ -93,6 +112,7 @@ describe.skipIf(!WebGPU.module)('HeadlessPluginContext on WebGPU', () => {
       expect(next).not.toBe(graphics);
       expect(next.device).not.toBe(lostDevice);
       expect(next.isContextLost).toBe(false);
+      await settle(plugin.canvas3d!);
       const restoredImage = await plugin.getImageRaw({ width: 64, height: 64 });
       expect(restoredImage.data).toEqual(image.data);
 
@@ -123,6 +143,7 @@ describe.skipIf(!WebGPU.module)('HeadlessPluginContext on WebGPU', () => {
       const reacquired = plugin.canvas3d!.graphics as WebGPUContext;
       expect(reacquired).not.toBe(next);
       expect(reacquired.isContextLost).toBe(false);
+      await settle(plugin.canvas3d!);
       const reacquiredImage = await plugin.getImageRaw({ width: 64, height: 64 });
       expect(reacquiredImage.data).toEqual(image.data);
     } finally {
