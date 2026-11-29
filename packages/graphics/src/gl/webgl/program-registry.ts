@@ -42,6 +42,14 @@ function normalizeSource(text: string) {
 }
 
 /**
+ * `source` without its comments, every character of them a space but their line breaks: the lines and columns kept
+ * (a runtime program's errors are in its lines), a `#` in a comment not read as a directive by the preprocessor
+ */
+function blankComments(source: string) {
+  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
+}
+
+/**
  * GLSL sources by program name (`ShaderCode.name`), as registered; normalized on first use (`getGlslProgram`): the
  * regexes over every program's sources at module load were most of its import, for programs a session may never draw
  */
@@ -60,7 +68,9 @@ export function getGlslProgram(name: string): GlslProgram {
   const program = Programs.get(name);
   if (!program) {
     const frag = getRuntimeProgramSources(name)?.glsl;
-    if (frag !== undefined) return { vert: normalizeSource(quad_vert), frag, outTypes: {}, keepLines: true };
+    if (frag !== undefined) {
+      return { vert: normalizeSource(quad_vert), frag: blankComments(frag), outTypes: {}, keepLines: true };
+    }
     throw new Error(`no GLSL sources for program '${name}'`);
   }
   if (!program.normalized) {

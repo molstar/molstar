@@ -463,6 +463,8 @@ export function createWebGPUProgramCache(
   const programs = new Map<string, WebGPUProgram>();
   /** the keys of the programs by name (`ShaderCode.name`): their status, their removal (`deleteName`) */
   const keysByName = new Map<string, Set<string>>();
+  /** what a program of a name could not be made of (its source not preprocessed, its schema not declared) */
+  const failures = new Map<string, string>();
   return {
     get: (
       name: string,
@@ -475,7 +477,13 @@ export function createWebGPUProgramCache(
       const key = `${name}|${defines.join(',')}|${getSchemaKey(schema)}`;
       let program = programs.get(key);
       if (!program) {
-        program = createWebGPUProgram(device, name, source, defineValues, schema, onError, fragmentLines);
+        try {
+          program = createWebGPUProgram(device, name, source, defineValues, schema, onError, fragmentLines);
+        } catch (e) {
+          // its status (`failureOf`): a runtime program's otherwise stays unused, never made
+          failures.set(name, e instanceof Error ? e.message : String(e));
+          throw e;
+        }
         programs.set(key, program);
         let keys = keysByName.get(name);
         if (!keys) keysByName.set(name, (keys = new Set()));
@@ -490,8 +498,13 @@ export function createWebGPUProgramCache(
       if (!keys) return;
       for (const key of keys) yield programs.get(key)!;
     },
+    /** Why a program of the name `name` could not be made, where one could not */
+    failureOf(name: string): string | undefined {
+      return failures.get(name);
+    },
     /** Drops the programs of the name `name` (a runtime program removed); returns how many */
     deleteName(name: string) {
+      failures.delete(name);
       const keys = keysByName.get(name);
       if (!keys) return 0;
       for (const key of keys) programs.delete(key);
@@ -504,6 +517,7 @@ export function createWebGPUProgramCache(
     clear: () => {
       programs.clear();
       keysByName.clear();
+      failures.clear();
     },
   };
 }

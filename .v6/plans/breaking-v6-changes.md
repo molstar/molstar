@@ -1701,3 +1701,11 @@ instead of the first only, so a concatenated file now yields all its bytes. A me
 throws, among several as well as alone; trailing zero padding after the last member is skipped. A caller that relied
 on getting the first member's bytes alone, or partial bytes from a damaged file, gets the whole content or an error
 (Mol\*'s plugin fetch, core's assets and data source).
+
+## `GraphicsContext.getProgramStatus`
+
+`GraphicsContext` has `getProgramStatus(shaderCode)` (`@molstar/graphics/gl/context`): where the programs of a
+`ShaderCode` are on the context, `unused`, `compiling`, `ready`, or `error` with the compile errors (a runtime
+program's, `acquireRuntimeProgram`, in the lines of its fragment source; also where its source could not be
+preprocessed). An implementation of `GraphicsContext` outside Mol\* adds it. A WebGL program that fails to link no
+longer draws: its render items skip their draws instead of drawing with an invalid program.

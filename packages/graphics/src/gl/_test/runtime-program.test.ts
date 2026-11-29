@@ -39,6 +39,27 @@ describe('runtime programs', () => {
     unsubscribe();
   });
 
+  it('acquired again after its removal, has the same shader code (a backend caching programs by it reuses them)', () => {
+    const a = acquireRuntimeProgram('test', { glsl, wgsl });
+    const { shaderCode } = a;
+    a.release();
+    expect(getRuntimeProgramSources(shaderCode.name)).toBeUndefined();
+    const b = acquireRuntimeProgram('test', { glsl, wgsl });
+    expect(b.shaderCode).toBe(shaderCode);
+    expect(getRuntimeProgramSources(shaderCode.name)).toBeDefined();
+    b.release();
+  });
+
+  it('has its comments blanked for the GLSL preprocessor, its lines and columns kept', () => {
+    const commented = 'void main() {\n    /* #pragma\n    #extension x : enable */ gl_FragColor = vec4(1.0); // #if\n}';
+    const p = acquireRuntimeProgram('test', { glsl: commented });
+    const { frag } = getGlslProgram(p.shaderCode.name);
+    expect(frag).not.toContain('#');
+    expect(frag.split('\n').map((l) => l.length)).toEqual(commented.split('\n').map((l) => l.length));
+    expect(frag.split('\n')[2].indexOf('gl_FragColor')).toBe(commented.split('\n')[2].indexOf('gl_FragColor'));
+    p.release();
+  });
+
   it('is read by each backend in its language, after its quad vertex stage, its lines kept', () => {
     const both = acquireRuntimeProgram('test', { glsl, wgsl });
     const glslOnly = acquireRuntimeProgram('test', { glsl });
@@ -76,6 +97,10 @@ describe('GLSL compile errors', () => {
     ]);
     const mesa = "0:14(7): error: `foo' undeclared";
     expect(parseGlslErrors(mesa, 10, 5)).toEqual([{ message: "`foo' undeclared", line: 4, column: 7 }]);
+    // warnings are not errors (Mesa's, ANGLE's)
+    const warnings =
+      "0:12(3): warning: `x' unused\nWARNING: 0:13: 'y' : extension directive\n0:14(7): error: `foo' undeclared";
+    expect(parseGlslErrors(warnings, 10, 5)).toEqual([{ message: "`foo' undeclared", line: 4, column: 7 }]);
     // a line of no known form kept as it is where it tells of an error
     expect(parseGlslErrors('Something: error here\nwarning only', 0, 1)).toEqual([
       { message: 'Something: error here' },

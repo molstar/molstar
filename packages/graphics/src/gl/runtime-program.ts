@@ -27,7 +27,10 @@ export interface RuntimeProgram {
   /** of the program, for the render items drawing it; the same for the same sources */
   readonly shaderCode: ShaderCode;
   readonly sources: RuntimeProgramSources;
-  /** ends this use: the program is removed with its last use, the backends dropping what they made of it */
+  /**
+   * ends this use: the program is removed with its last use, WebGPU dropping what it made of it (WebGL keeps its linked
+   * programs, as every program, reused where the same sources come back: `ShaderCodes`)
+   */
   release(): void;
 }
 
@@ -61,6 +64,11 @@ interface Entry {
 }
 
 const Programs = new Map<string, Entry>();
+/**
+ * The `ShaderCode` of each program name made, kept after its removal: the same sources acquired again get the same one,
+ * so that a backend caching programs by it (WebGL's, by `ShaderCode.id`) finds what it linked, not a new program
+ */
+const ShaderCodes = new Map<string, { readonly shaderCode: ShaderCode; readonly sources: RuntimeProgramSources }>();
 function sameSources(a: RuntimeProgramSources, b: RuntimeProgramSources) {
   return a.glsl === b.glsl && a.wgsl === b.wgsl;
 }
@@ -86,7 +94,12 @@ export function acquireRuntimeProgram(prefix: string, sources: RuntimeProgramSou
   const name = getName(prefix, sources);
   let entry = Programs.get(name);
   if (!entry) {
-    entry = { shaderCode: ShaderCode(name), sources: { glsl: sources.glsl, wgsl: sources.wgsl }, uses: 0 };
+    let made = ShaderCodes.get(name);
+    if (!made || !sameSources(made.sources, sources)) {
+      made = { shaderCode: ShaderCode(name), sources: { glsl: sources.glsl, wgsl: sources.wgsl } };
+      ShaderCodes.set(name, made);
+    }
+    entry = { shaderCode: made.shaderCode, sources: made.sources, uses: 0 };
     Programs.set(name, entry);
     setRuntimeProgramSources(name, entry.sources);
   }
@@ -117,6 +130,8 @@ export function parseGlslErrors(log: string, lineOffset: number, lineCount: numb
   for (const raw of log.split('\n')) {
     const text = raw.trim();
     if (!text) continue;
+    // a warning is not why it failed (Mesa's `0:3(10): warning: ...`)
+    if (/^(?:WARNING:|\d+:\d+(?:\(\d+\))?:\s*warning:)/i.test(text)) continue;
     const m = text.match(/^(?:ERROR:\s*)?\d+:(\d+)(?:\((\d+)\))?:\s*(?:error:\s*)?(.*)$/i);
     if (!m) {
       if (/error/i.test(text)) errors.push({ message: text });

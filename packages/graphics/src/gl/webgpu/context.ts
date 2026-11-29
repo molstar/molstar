@@ -1632,6 +1632,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
   });
 
   function getProgramStatus(shaderCode: ShaderCode): ProgramStatus {
+    const failure = programs.failureOf(shaderCode.name);
+    if (failure !== undefined) return { state: 'error', errors: [{ message: failure }] };
     let any = false;
     let compiling = false;
     for (const program of programs.byName(shaderCode.name)) {

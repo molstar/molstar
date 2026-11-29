@@ -29,6 +29,7 @@ import type { GraphicsStats } from '../stats.js';
 import { hashString, hashFnv32a } from '@molstar/core/data/util';
 import {
   getRuntimeProgramSources,
+  onRuntimeProgramRemoved,
   type ProgramStatus,
   ProgramStatusCompiling,
   ProgramStatusReady,
@@ -270,8 +271,15 @@ export function createResources(
   /** the programs by name (`ShaderCode.name`), for their status (`getProgramStatus`) */
   const programsByName = new Map<string, Set<Program>>();
   const programNames = new Map<Program, string>();
+  /** what a program of a name could not be made of (its source not preprocessed: a directive it does not know) */
+  const programFailures = new Map<string, string>();
+  // a runtime program removed (its last use released): its failure forgotten with it; its linked programs stay in the
+  // cache as every program does, reused where its sources come back (one `ShaderCode` per runtime program)
+  const removeRuntimePrograms = onRuntimeProgramRemoved((name) => programFailures.delete(name));
 
   function getProgramStatus(shaderCode: ShaderCode): ProgramStatus {
+    const failure = programFailures.get(shaderCode.name);
+    if (failure !== undefined) return { state: 'error', errors: [{ message: failure }] };
     const programs = programsByName.get(shaderCode.name);
     if (!programs || programs.size === 0) return ProgramStatusUnused;
     let compiling = false;
@@ -302,7 +310,16 @@ export function createResources(
       return hashFnv32a(array).toString();
     },
     (props: ProgramProps) => {
-      const program = createProgram(gl, state, extensions, parameters, getShader, props, uniformBlocks);
+      let program: Program;
+      try {
+        program = createProgram(gl, state, extensions, parameters, getShader, props, uniformBlocks);
+      } catch (e) {
+        // its status (`getProgramStatus`): a runtime program's code is not the app's to fix at runtime
+        if (getRuntimeProgramSources(props.shaderCode.name)) {
+          programFailures.set(props.shaderCode.name, e instanceof Error ? e.message : String(e));
+        }
+        throw e;
+      }
       if (program.variant !== 'compute') {
         pendingPrograms.add(program);
       } else if (getRuntimeProgramSources(props.shaderCode.name)) {
@@ -586,6 +603,8 @@ export function createResources(
     },
 
     destroy: () => {
+      removeRuntimePrograms();
+      programFailures.clear();
       clearCompiling();
       pending.clear();
       sets.attribute.forEach((r) => r.destroy());
