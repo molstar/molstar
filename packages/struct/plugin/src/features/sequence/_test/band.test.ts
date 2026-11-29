@@ -21,7 +21,7 @@ import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
 import { DescribedComplex } from '../describe.js';
 import { Sequence } from '../index.js';
-import type { StructFeature } from '../../../spec.js';
+import type { LazyStructExtension, StructFeature } from '../../../spec.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 
@@ -47,8 +47,35 @@ const Tracks: StructFeature = {
   ],
 };
 
-async function make(extra: StructFeature[] = []) {
-  p = (await testStructPlugin({ features: [Selection, Focus, Hover, Sequence, ...extra] })) as StructPluginInternals;
+/**
+ * A lazy extension's track (plugin › Sequence › Tracks): its stub lists it; the loaded part draws it from the
+ * structure's data (`strict`: a loaded part declaring a track its stub does not, which fails the load).
+ */
+function lazyTracks(strict = true): LazyStructExtension {
+  return {
+    id: 'lazy-tracks',
+    title: 'Lazy tracks',
+    stub: { sequenceTracks: [{ id: 'lazy_tracks.units', label: 'Units' }] },
+    load: async () => ({
+      id: 'lazy-tracks',
+      title: 'Lazy tracks',
+      sequenceTracks: [
+        {
+          id: 'lazy_tracks.units',
+          label: 'Units',
+          layer: ({ data }) => ({ type: 'ruler', units: data?.units.length }),
+        },
+        ...(strict ? [] : [{ id: 'lazy_tracks.extra', label: 'Extra', layer: () => ({ type: 'ruler' }) }]),
+      ],
+    }),
+  };
+}
+
+async function make(extra: StructFeature[] = [], extensions: LazyStructExtension[] = []) {
+  p = (await testStructPlugin({
+    features: [Selection, Focus, Hover, Sequence, ...extra],
+    ...(extensions.length ? { extensions } : {}),
+  })) as StructPluginInternals;
   const bytes = new Uint8Array(readFileSync(new URL('1tup.bcif', Examples)));
   const r = await p.commands.run('data.load-files', { files: [{ name: '1tup.bcif', bytes }] });
   if (!r.ok) throw new Error(r.message);
@@ -172,6 +199,27 @@ describe('the band: chains, tracks, colors (the document)', () => {
     const warned = q.log.issues.value.filter((i) => i.code === 'struct.sequence.track-failed');
     expect(warned).toHaveLength(1);
     expect(warned[0]).toMatchObject({ severity: 'warning', source: 'tracks_test.broken' });
+  });
+
+  it("a lazy extension's track: listed from its stub, a band command loads it, drawn from the structure's data", async () => {
+    const { q } = await make([], [lazyTracks()]);
+    expect(q.models.sequence.tracks.map((t) => t.id)).toContain('lazy_tracks.units');
+    const state = () => q.extensions.list.value.find((e) => e.id === 'lazy-tracks')?.state;
+    expect(state()).toBe('stub');
+    await ok(q.commands.run('sequence.set-tracks', { tracks: ['letters', 'lazy_tracks.units'] }));
+    expect(state()).toBe('loaded');
+    const layer = nodes(q, 'layer').find((n) => n.id === 'lazy_tracks.units');
+    expect(layer?.params).toMatchObject({ type: 'ruler' });
+    expect((layer?.params as { units?: number }).units).toBeGreaterThan(0);
+    expect(q.log.issues.value.filter((i) => i.code === 'struct.sequence.track-failed')).toEqual([]);
+  });
+
+  it('a loaded part with a track its stub does not declare fails its load; the band is unchanged', async () => {
+    const { q } = await make([], [lazyTracks(false)]);
+    const r = await q.commands.run('sequence.add-track', { track: 'lazy_tracks.units' });
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain('lazy_tracks.extra');
+    expect(nodes(q, 'track').map((n) => n.id)).not.toContain('lazy_tracks.units');
   });
 
   it("set-colors: the letters' scheme; default takes it back", async () => {

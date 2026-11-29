@@ -134,6 +134,14 @@ function polymerChains(ctx: StructFeatureContext, ref: Ref): Set<string> {
 
 export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): StructCommand[] {
   const trackNames = bandTracks(ctx).map((t) => t.id);
+  /** A lazy extension's tracks are loaded with it before a band shows them (plugin › Sequence › Tracks). */
+  const owners = new Map((ctx.sequenceTracks ?? []).flatMap((t) => (t.owner ? [[t.id, t.owner] as const] : [])));
+  const ensure = async (tracks: readonly string[]) => {
+    for (const owner of new Set(tracks.flatMap((t) => owners.get(t) ?? []))) {
+      const r = await ctx.extensions.load(owner);
+      if (!r.ok) throw codedError(r.code, r.message);
+    }
+  };
   /** The structure a band command acts on: the one named, else the one the band shows. */
   const structureOf = (structure: Ref | undefined): Ref => {
     const ref = structure ?? host().structure.value;
@@ -198,6 +206,7 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
       const ref = structureOf(args.structure);
       const band = host().band(ref);
       if (band.tracks.includes(args.track)) return Unchanged(`The ${args.track} track is shown already`);
+      await ensure([args.track]);
       return write(ref, { ...band, tracks: [...band.tracks, args.track] }, `Added the ${args.track} track`);
     },
   };
@@ -231,6 +240,7 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     async run(args) {
       const ref = structureOf(args.structure);
       const tracks = [...new Set(args.tracks)];
+      await ensure(tracks);
       const n = `${tracks.length} track${tracks.length === 1 ? '' : 's'}`;
       return write(ref, { ...host().band(ref), tracks }, `The band shows ${n}`);
     },

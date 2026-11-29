@@ -2544,9 +2544,12 @@ and SeqViewSpec loading work with no UI (a host, a test).
   the band can show the built-ins (`ruler`, `letters`, `secondary`), then each composed part's tracks in the composed
   order (`plugin.models.sequence.tracks`: id and label; `sequence.add-track` and `set-tracks` accept them). A track's id
   is a Seq\* id (`<owner>_<name>` or `<owner>.<name>`: letters, digits, `_`, `.`, `+`, `-`); its `layer({ structure })`
-  is the Seq\* layer it draws, asked once a description. One that throws, or a track in a band no part provides (a
-  session from another composition), is left out and said once a track (`struct.sequence.track-failed`, a warning;
-  EC-123); the band and its other tracks are kept.
+  is the Seq\* layer it draws, asked once a description (`data`: the structure's, none while it is not loaded). A lazy
+  extension's tracks are its stub's (`stub.sequenceTracks`: id and label), listed from creation; `sequence.add-track`
+  and `set-tracks` naming one load the part first (a failed load fails the command, the band unchanged), and its layer
+  is the loaded part's. Why: a band shows a track without the extension in the start bundle. One that throws, or a track
+  in a band no part provides (a session from another composition), is left out and said once a track
+  (`struct.sequence.track-failed`, a warning; EC-123); the band and its other tracks are kept.
 - **Not built**: track order and visibility apart from removal, ensembles (`config.sequence.ensemble`),
   `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
   the description, the `sequences` session level's save and open (the `sequence-bands` level is saved and opened, with
@@ -3158,7 +3161,8 @@ key with no row is `unknown`. Refs are scene node ids (resolvers for `mvs-ref:` 
   `resolve` of a URL is judged before the inner manager is asked, and the inner manager is told the grant's credentials,
   redirect rule and `maxBytes` (the stricter of the caller's and the grant's); a read past `timeoutMs` rejects (core's
   `bounded`). Files the person picked pass. `check(location, origin)` answers without reading, so a view disables an
-  action before a press.
+  action before a press (`plugin.models.readPolicy`, the security feature's: an extension's row disables its fetch with
+  the reason).
 - **A held asset** is judged by the origin of each read, and served with the net options it was first read with (the
   inner manager refuses held bytes to a read with other credentials or redirect rule): a cell the person loaded re-runs
   with no scope.
@@ -3357,11 +3361,11 @@ first `mount`. Why: a composition without extensions carries only the stub check
 
 - **A stub composes** (F-COMPOSE-5): `LazyStructExtension.stub` declares its commands (id, title, category, group,
   shortcut, scope, and optionally `params`, their shape, and `effect`), behaviors (id, label), formats, generated
-  prefixes, menu prefixes and `session` (`kinds`, the `v5` transformer ids it translates). Its commands are registered
-  as proxies (an override's `null` leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params`
-  are checked before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do.
-  Its formats are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors' overrides are checked at
-  creation and applied when it loads.
+  prefixes, menu prefixes, sequence tracks (id, label) and `session` (`kinds`, the `v5` transformer ids it translates).
+  Its commands are registered as proxies (an override's `null` leaves one out, a patch's title and key apply): listed,
+  keyed, run. Declared `params` are checked before it loads (wrong args: `invalid`, nothing loaded) and open the menu's
+  form as a loaded command's do. Its formats are listed `lazy`; its kinds and v5 ids are known to the session; its
+  behaviors' overrides are checked at creation and applied when it loads.
 - **Its menu prefixes** (`stub.prefixes`: `char`, `title`, `placeholder`; a palette prefix is a place, its label
   declared) are the menu's from creation: typing one loads the part (a row says it is loading; a failed load says why,
   its row retries); its `changed` is `plugin.extensions.list`, so as the part lands its rows are the loaded part's
@@ -3375,8 +3379,8 @@ first `mount`. Why: a composition without extensions carries only the stub check
   `plugin.extensions.load`, a place's Retry. Calls while it loads share one load. The load is a task (`models.tasks`,
   `Loading <title>`).
 - **Checked against the stub** before anything changes (its id, behaviors, formats, prefixes, session kinds with its
-  transformers' kinds, v5 translators: one it does not declare), and its commands once made (one undeclared, or one
-  declared and missing): `struct.extension.stub-mismatch` naming them.
+  transformers' kinds, v5 translators, sequence tracks: one it does not declare), and its commands once made (one
+  undeclared, or one declared and missing): `struct.extension.stub-mismatch` naming them.
 - **A failure keeps the stub** (EC-220): the state `failed` with its error, an error issue in the log naming the
   extension, the call `failed` with `detail.code` the failure's; the next use retries (no background retry). A chunk
   gone after a deploy (the bundlers' "dynamically imported module" errors) is `struct.extension.stale`: "A newer version

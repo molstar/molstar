@@ -325,7 +325,7 @@ export class SequenceRuntime {
         const p = providers.get(track);
         try {
           if (!p) throw new Error('no part provides it');
-          return { ...p.layer({ structure: ref }) };
+          return { ...p.layer({ structure: ref, data: this.#ctx.models.scene.structureData(ref) }) };
         } catch (e) {
           if (!this.#trackFailed.has(track)) {
             this.#trackFailed.add(track);

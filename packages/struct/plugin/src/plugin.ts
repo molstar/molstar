@@ -59,6 +59,7 @@ import {
   type FeatureDisposal,
   isLazy,
   type LazyStructExtension,
+  type SequenceTrackProvider,
   type StructAssetsContext,
   type StructExtension,
   type StructExtensionContext,
@@ -447,6 +448,21 @@ export async function createStructPlugin(
       },
       checkpoint: { add: (level) => runner.levels.add(level) },
     };
+    // The lazy parts' sequence tracks (plugin › Sequence › Tracks): listed from their stubs, each drawing the loaded
+    // part's own layer (a track not loaded yet draws nothing, said once as a track that failed)
+    const loadedTracks = new Map<string, SequenceTrackProvider>();
+    const lazyTracks: SequenceTrackProvider[] = composition.parts.filter(isLazy).flatMap((stub) =>
+      (stub.stub.sequenceTracks ?? []).map((t) => ({
+        id: t.id,
+        label: t.label,
+        owner: stub.id,
+        layer: (c: Parameters<SequenceTrackProvider['layer']>[0]) => {
+          const loaded = loadedTracks.get(t.id);
+          if (!loaded) throw new Error(`${stub.title} is not loaded yet`);
+          return loaded.layer(c);
+        },
+      })),
+    );
     // The features' own settle sources (plugin › Settle): the runner's first.
     const settleSources: SettleSource[] = [runner.settleSource, input.settleSource];
     const featureContext: StructFeatureContext = {
@@ -475,7 +491,7 @@ export async function createStructPlugin(
         keyInput: (key, modifiers, scope) => input.keyInput(key, modifiers, scope),
       },
       labels: eager.flatMap((p) => p.labels ?? []),
-      sequenceTracks: eager.flatMap((p) => p.sequenceTracks ?? []),
+      sequenceTracks: [...eager.flatMap((p) => p.sequenceTracks ?? []), ...lazyTracks],
       tools: eager.flatMap((p) => p.tools ?? []),
       engineData: host.bridge.data,
       views: host.views.views,
@@ -558,6 +574,7 @@ export async function createStructPlugin(
         report: (issue) => log.report(issue),
         task: (label, work) => runTask(label, () => work()),
         composed: new Set(composition.parts.map((p) => p.id)),
+        tracks: loadedTracks,
       };
       const made = new ExtensionHost(ports);
       // disposal began while its chunk loaded: nothing of it stays

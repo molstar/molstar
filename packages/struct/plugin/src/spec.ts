@@ -58,6 +58,7 @@ import { codeMessage } from './reporting/codes.js';
 import { codedError } from './reporting/errors.js';
 import type { LogContext, StructIssue } from './reporting/log.js';
 import type { Ref } from './models/scene-types.js';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
 
 /**
  * What an extension's `models`, `commands` and `init` see (plugin › Composition): the models, the composed features'
@@ -260,7 +261,10 @@ export interface StructFeature {
 export interface SequenceTrackProvider {
   readonly id: string;
   readonly label: string;
-  layer(ctx: { readonly structure: Ref }): Readonly<Record<string, unknown>>;
+  /** The structure's ref and its data (none while it is not loaded). */
+  layer(ctx: { readonly structure: Ref; readonly data?: Structure }): Readonly<Record<string, unknown>>;
+  /** A lazy extension's track (declared by its stub): the extension, loaded before a band command shows the track. */
+  readonly owner?: string;
 }
 
 /**
@@ -303,6 +307,11 @@ export interface LazyStructExtension {
     readonly prefixes?: readonly Pick<CommandMenuPrefix, 'char' | 'title' | 'placeholder'>[];
     /** Its session kinds and the v5 transformer ids it translates: a session naming one loads it first (EC-140). */
     readonly session?: StubSession;
+    /**
+     * Its sequence tracks by id and label (plugin › Sequence › Tracks): listed before it loads, a band command showing
+     * one loads it, the layer the loaded part's own.
+     */
+    readonly sequenceTracks?: readonly Pick<SequenceTrackProvider, 'id' | 'label'>[];
   };
   load(): Promise<StructExtension>;
 }
