@@ -5,7 +5,7 @@
  */
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { drag, effect, on, setAttr } from '../dom/index.js';
+import { drag, effect, observeResize, on, setAttr } from '../dom/index.js';
 import { classes } from './_generated/view-split.module.css.js';
 
 // A module of its own (not `view-frame`): only a view that splits loads it, so an app's start does not carry it.
@@ -33,9 +33,11 @@ export interface ViewSplitProps {
 /**
  * Two parts of a view stacked, a divider the person moves between them (styles §8.4, `ViewPart`s with a
  * `ViewDivider` that resizes): the part above takes the rest, the part below is `size` high (half the view until
- * moved), at least `min` each. The divider is a focusable `separator` (`aria-valuenow`: the part below's height): a
- * drag moves it, ArrowUp and ArrowDown by 16 px (64 with Shift); each release or key tells `onResize`, so the app keeps
- * the height (written once a drag, not per move). Fills its parent (a flex column).
+ * moved), at least `min` each: a kept height from a taller panel is shown clamped, again as the panel resizes, and
+ * comes back as it grows. The divider is a focusable `separator` (`aria-valuenow`, `-min`, `-max`: the part below's
+ * height and its bounds, from the start): a drag moves it, ArrowUp and ArrowDown by 16 px (64 with Shift), Home and End
+ * to its least and most; each release or key tells `onResize`, so the app keeps the height (written once a drag, not per
+ * move). Fills its parent (a flex column).
  */
 export function ViewSplit(props: ViewSplitProps): HTMLElement {
   const min = props.min ?? 64;
@@ -58,19 +60,33 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
   bottom.append(props.bottom);
   root.append(top, divider, bottom);
 
-  /** Within the view: at least `min`, at most what leaves the part above `min` (unmeasured: as asked). */
-  const clamp = (px: number) => {
+  /** The most the part below takes: what leaves the part above `min` (unmeasured: none). */
+  const max = () => {
     const room = root.getBoundingClientRect().height - divider.getBoundingClientRect().height;
-    const max = room > 0 ? Math.max(min, room - min) : Number.POSITIVE_INFINITY;
-    return Math.round(Math.min(max, Math.max(min, px)));
+    return room > 0 ? Math.max(min, room - min) : undefined;
   };
+  /** Within the view: at least `min`, at most `max` (unmeasured: as asked). */
+  const clamp = (px: number) => {
+    const most = max();
+    return Math.round(Math.min(most ?? Number.POSITIVE_INFINITY, Math.max(min, px)));
+  };
+  /**
+   * Shown at `px` clamped to the view, so both parts keep `min` (a kept height from a taller panel); undefined: half.
+   * The separator's value and bounds always said (`aria-valuenow`: the part below's height as shown).
+   */
   const show = (px: number | undefined) => {
-    setAttr(bottom, 'data-sized', px !== undefined);
-    bottom.style.height = px === undefined ? '' : `${px}px`;
-    setAttr(divider, 'aria-valuenow', px === undefined ? false : String(px));
+    const at = px === undefined ? undefined : clamp(px);
+    setAttr(bottom, 'data-sized', at !== undefined);
+    bottom.style.height = at === undefined ? '' : `${at}px`;
+    const most = max();
+    setAttr(divider, 'aria-valuemax', most === undefined ? false : String(most));
+    const now = at ?? Math.round(bottom.getBoundingClientRect().height);
+    setAttr(divider, 'aria-valuenow', String(now));
   };
   effect(props.size, show);
-  const current = () => props.size.value ?? bottom.getBoundingClientRect().height;
+  // the panel resized: the kept height clamped again (it comes back as the panel grows)
+  observeResize(root, () => show(props.size.value));
+  const current = () => clamp(props.size.value ?? bottom.getBoundingClientRect().height);
   const commit = (px: number) => {
     const next = clamp(px);
     show(next);
@@ -78,10 +94,15 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
   };
 
   on<KeyboardEvent>(divider, 'keydown', (e) => {
-    const sign = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
-    if (!sign) return;
+    let next: number | undefined;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown')
+      next = current() + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? BigStep : Step);
+    // Home: the part below at its least; End: at its most (the separator's own keys)
+    else if (e.key === 'Home') next = min;
+    else if (e.key === 'End') next = max() ?? current();
+    if (next === undefined) return;
     e.preventDefault();
-    commit(current() + sign * (e.shiftKey ? BigStep : Step));
+    commit(next);
   });
   drag<{ from: number; size: number; last: number }>(divider, {
     start: (e) => {

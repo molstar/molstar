@@ -377,8 +377,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   the scene tree and inspect? and adjust padding accordingly?"; one pattern for every view that stacks parts. A
   resizable split is the shell's (its layout's splitters), but for two parts that each want the view's height (History's
   steps over its Log): `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's start), the divider's
-  hairline with a hit area, a focusable `separator` moved by drag or ArrowUp/ArrowDown (16 px, Shift 64), each part at
-  least `min`, the lower part's height told once a gesture (`onResize`) for the app to keep. Why: the author, "the log
+  hairline with a hit area, a focusable `separator` (its value, least and most said from the start) moved by drag,
+  ArrowUp/ArrowDown (16 px, Shift 64), Home/End, each part at least `min` (a kept height clamped to the panel, again as
+  it resizes), the lower part's height told once a gesture (`onResize`) for the app to keep. Why: the author, "the log
   we should show together with history"; neither list fits its content. **A part is as tall as its content**
   (`ViewPart`: a list's rows, shrinking to scroll when the parts under it leave less), the room left under the last
   part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a virtual tree over its inspector, kept at

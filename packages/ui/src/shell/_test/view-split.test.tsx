@@ -10,12 +10,37 @@
 // to the app once a gesture and shown from what the app keeps.
 
 import { State } from '@molstar/core/reactive';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../dom/index.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { ViewSplit } from '../view-split.js';
 
 beforeAll(() => stubPointerCapture());
+
+/** jsdom has no ResizeObserver: one that a test fires (`resized`), and counts its disconnects. */
+const observers = new Set<() => void>();
+let disconnected = 0;
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly #fn: () => void;
+      constructor(fn: () => void) {
+        this.#fn = fn;
+        observers.add(fn);
+      }
+      observe() {}
+      disconnect() {
+        observers.delete(this.#fn);
+        disconnected++;
+      }
+    },
+  );
+});
+const resized = () => {
+  for (const fn of observers) fn();
+  flush();
+};
 
 const rect = (height: number) => () => ({ height, width: 300, top: 0, left: 0, right: 300, bottom: height }) as DOMRect;
 
@@ -26,7 +51,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(kept?: number) {
+function mount(kept?: number, panel = 600) {
   const size = new State<number | undefined>(kept);
   const told: number[] = [];
   const host = document.createElement('div');
@@ -51,12 +76,15 @@ function mount(kept?: number) {
   );
   flush();
   const root = host.firstElementChild as HTMLElement;
-  root.getBoundingClientRect = rect(600);
+  const box = { panel };
+  root.getBoundingClientRect = () => rect(box.panel)();
   const divider = root.querySelector<HTMLElement>('[role="separator"]')!;
   divider.getBoundingClientRect = rect(1);
   const lower = divider.nextElementSibling as HTMLElement;
-  lower.getBoundingClientRect = () => rect(size.value ?? 300)();
-  return { size, told, root, divider, lower, top, bottom };
+  lower.getBoundingClientRect = () => rect(Number.parseFloat(lower.style.height) || Math.floor((box.panel - 1) / 2))();
+  // laid out: the observer's first call
+  resized();
+  return { size, told, root, divider, lower, top, bottom, box };
 }
 
 describe('ViewSplit', () => {
@@ -72,7 +100,10 @@ describe('ViewSplit', () => {
     expect(divider.tabIndex).toBe(0);
     expect(divider.getAttribute('aria-orientation')).toBe('horizontal');
     expect(divider.getAttribute('aria-label')).toBe('Resize the log');
-    expect(divider.hasAttribute('aria-valuenow')).toBe(false);
+    // the separator's value and bounds from the start: the part below's height, its least and most
+    expect(divider.getAttribute('aria-valuenow')).toBe('299');
+    expect(divider.getAttribute('aria-valuemin')).toBe('64');
+    expect(divider.getAttribute('aria-valuemax')).toBe('535');
     expect(lower.hasAttribute('data-sized')).toBe(false);
   });
 
@@ -127,5 +158,38 @@ describe('ViewSplit', () => {
     });
     expect(r.grown).toBe(0);
     expect(r.worked).toBe(true);
+  });
+
+  it('a kept height taller than the panel is shown clamped (both parts at least 64), again as the panel resizes', () => {
+    const { divider, lower, told, box } = mount(700, 400);
+    expect(lower.style.height).toBe('335px');
+    expect(divider.getAttribute('aria-valuenow')).toBe('335');
+    expect(divider.getAttribute('aria-valuemax')).toBe('335');
+    // the panel grows: the kept height back; shrinks: clamped again; nothing written
+    box.panel = 1000;
+    resized();
+    expect(lower.style.height).toBe('700px');
+    box.panel = 300;
+    resized();
+    expect(lower.style.height).toBe('235px');
+    expect(told).toEqual([]);
+  });
+
+  it('Home and End: the part below at its least and its most', () => {
+    const { divider, told } = mount(200);
+    const key = (k: string) =>
+      divider.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('Home');
+    key('End');
+    expect(told).toEqual([64, 535]);
+    expect(divider.getAttribute('aria-valuenow')).toBe('535');
+  });
+
+  it('its resize observer goes with it', () => {
+    const before = disconnected;
+    mount(200);
+    dispose?.();
+    dispose = undefined;
+    expect(disconnected).toBe(before + 1);
   });
 });
