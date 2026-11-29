@@ -5,7 +5,7 @@ recommended"; video export's defaults configurable).
 
 ## In progress
 
-- Stage 2 merged: CMDLANG (`2826144a5`), SYMMETRY (`c068d3e94`). MODEL-ARCHIVE (strong, aaff401336ee6e864) and VIDEO (strong, a34cf52eafe9b4e52) running in
+- Stage 2 merged: CMDLANG (`2826144a5`), SYMMETRY (`c068d3e94`). MODEL-ARCHIVE (strong, a5570d1e03ca8ea49) and VIDEO (strong, a073e0113e4b10675) running (resumed 2026-11-29) in
   `.claude/worktrees/model-archive` and `video`; both packages wired (`69e32c735`).
 - Agreed (the author, 2026-11-29: "we can accept these as recommended for now"): the extension API's amendments
   (`commands`, `checkpoint.add`, `stub.prefixes`, scripts in the files dispatcher, `CommandMenuPrefix.changed`),
