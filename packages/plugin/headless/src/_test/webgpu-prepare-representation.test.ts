@@ -221,7 +221,11 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
         await pending.whenReady();
         const before = pending.trackedCount;
         frame();
-        const compiled = pending.trackedSince(before).filter((label) => label.startsWith('pipeline '));
+        // the pipelines and kernels compiled for it: without preparing, the culler's kernels (merged units culled on the
+        // GPU) held it, or its objects' pipelines
+        const compiled = pending
+          .trackedSince(before)
+          .filter((label) => label.startsWith('pipeline ') || label.startsWith('kernel pipeline '));
         if (prepare) expect(compiled).toEqual([]);
         else expect(compiled.length).toBeGreaterThan(0);
         await pending.whenReady();

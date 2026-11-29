@@ -9,11 +9,16 @@ import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { now } from '@molstar/core/util/now';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { MarkerAction } from '@molstar/core/util/marker-action';
-import { isMergedRenderObject } from '@molstar/graphics/gl/render-object';
+import { createRenderObject, getNextMaterialId, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import { SegmentedArray } from '@molstar/graphics/gl/segmented-array';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
+import { Color } from '@molstar/core/util/color';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
+import { SpheresBuilder } from '@molstar/graphics/geo/geometry/spheres/spheres-builder';
+import { Representation } from '@molstar/graphics/repr/representation';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -247,7 +252,8 @@ describe.skipIf(!WebGPU.module)('draw lists on WebGPU', () => {
 
   // the items of a material share its block: the first drawn after a change writes its slot, the next ones (writing
   // the same) the ring for the rest of the submission; a recording binding the ring, replayed in later submissions,
-  // reads what they write there (emissive spheres vanishing or turning transparent)
+  // reads what they write there (emissive spheres vanishing or turning transparent). Two objects of one material id
+  // made here: a representation's units merge into one object, of a material of its own
   it(
     'replay a shared material changed with the values of its items, not its ring snapshot',
     { tags: ['medium'] },
@@ -255,16 +261,20 @@ describe.skipIf(!WebGPU.module)('draw lists on WebGPU', () => {
       const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
       try {
         await plugin.init();
-        const data = await plugin.builders.data.rawData({ data: TwoChainsPdb, label: 'test' });
-        const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
-        const model = await plugin.builders.structure.createModel(trajectory);
-        const structure = await plugin.builders.structure.createStructure(model);
-        // the spheres of the two chains (units): two items of one material
-        const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
-          type: 'ball-and-stick',
-          typeParams: { emissive: 0.8 },
-        });
         const canvas = plugin.canvas3d!;
+        const materialId = getNextMaterialId();
+        const props = { ...PD.getDefaultValues(Spheres.Params), emissive: 0.8 };
+        /** a grid of spheres beside the other's: an object of the shared material */
+        const createObject = (offset: number) => {
+          const builder = SpheresBuilder.create(24, 24);
+          for (let i = 0; i < 24; ++i) builder.add((i % 4) * 2.5 + offset, Math.floor(i / 4) * 2.5, 0, i);
+          const values = Spheres.Utils.createValuesSimple(builder.getSpheres(), props, Color(0xff8800), 1);
+          return createRenderObject('spheres', values, Spheres.Utils.createRenderableState(props), materialId);
+        };
+        const objects = [createObject(0), createObject(12)];
+        for (const [i, object] of objects.entries())
+          canvas.add(Representation.fromRenderObject(`spheres ${i}`, object));
+        canvas.requestCameraReset({ durationMs: 0 });
         canvas.setProps({
           multiSample: { ...canvas.props.multiSample, mode: 'off' },
           renderer: { ...canvas.props.renderer, drawLists: true },
@@ -280,14 +290,8 @@ describe.skipIf(!WebGPU.module)('draw lists on WebGPU', () => {
           await graphics.resources.pending.whenReady();
           return Array.from(await graphics.readRenderTarget(passes.draw.drawTarget, 0, 0, Size, Size));
         };
-        const setEmissive = async (emissive: number) => {
-          const update = plugin.state.data
-            .build()
-            .to(repr)
-            .update((old) => {
-              old.type.params.emissive = emissive;
-            });
-          await plugin.runTask(plugin.state.data.updateTree(update));
+        const setEmissive = (emissive: number) => {
+          for (const object of objects) ValueCell.update(object.values.uEmissive, emissive);
         };
         /** frames until replayed, then the last of them */
         const settle = async () => {
@@ -309,7 +313,7 @@ describe.skipIf(!WebGPU.module)('draw lists on WebGPU', () => {
          * again instead of replaying it (with the ring of its own)
          */
         const change = async (emissive: number) => {
-          await setEmissive(emissive);
+          setEmissive(emissive);
           const { replayed } = stats.drawLists;
           const image = await frame();
           expect(stats.drawLists.replayed).toBe(replayed);
