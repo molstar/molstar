@@ -11,7 +11,7 @@
 - [x] **HOVER-PERF-2** (strong, `3497e0b24`, the author: "Yes, in slice 4") the engine labels highlights only for a consumer: a hover with a focus at the baseline
 
 <!-- Stage 2: shared patterns and Scene -->
-- [ ] **UI-FIX** (`briefs/ui-fix.md`, strong) a Select's disabled options with a reason, the overlays' dismissal rule, the busy card on the canvas, Help's clicks table, Snapshots' list gap, Superpose's empty band
+- [x] **UI-FIX** (`briefs/ui-fix.md`, strong, `82370a761`) a Select's disabled options with a reason, the overlays' dismissal rule, the busy card on the canvas, Help's clicks table, Snapshots' list gap, Superpose's empty band
 - [ ] **SCENE-FIX** (`briefs/scene-fix.md`, strong) a Scene row's click closing the panel, Select mode squeezing Scene's panel, an extension row's compact body, Assembly symmetry's preset and axes
 
 <!-- Stage 3: Clipping and History -->

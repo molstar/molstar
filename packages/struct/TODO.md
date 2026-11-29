@@ -91,8 +91,6 @@
   LOOKS' successors.
 - **Focus: dim the rest** (FOCUS, slice-2): an engine "dim the rest" mode (dimming follows only selection marks);
   `dimRest` was dropped from the focus behavior until then (v5's focus never dimmed).
-- **Every overlay follows the dismissal rule** (INTERACT, slice-2): Esc and a press outside close the topmost overlay;
-  only the command menu is wired so far (cards, popovers next).
 - **Snapshots' gaps against v5** (SNAPSHOTS, slice-2): a thumbnail captured on Add (`snapshots.image` reads one, nothing
   takes it); v5's play on load and the state server's list, fetch and remove (no plugin commands); a transition editor
   in the UI (`snapshot.set-transition` is in the command menu only); a ref that resolves to nothing not yet marked inert
