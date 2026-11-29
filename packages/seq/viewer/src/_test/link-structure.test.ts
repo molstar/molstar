@@ -18,7 +18,7 @@ import { atomsSystemOf, nodeAddress } from '@molstar/seqx-core/resolve';
 import type { RangesLay } from '@molstar/seqx-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
-import { type LinkStructureOptions, linkStructure, type StructureTarget } from '../link-structure.js';
+import { type ChannelLook, type LinkStructureOptions, linkStructure, type StructureTarget } from '../link-structure.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 import {
@@ -195,7 +195,7 @@ describe('linkStructure', () => {
   });
 
   it("the side's channels in: each on Seq*'s highlight channel of its name, null clears it, the link's end every one", async () => {
-    let emit: ((channel: string, target: StructureTarget | null, color?: string) => void) | undefined;
+    let emit: ((channel: string, target: StructureTarget | null, look?: ChannelLook) => void) | undefined;
     const side: RecordingSide = Object.assign(recordingSide(), {
       onChannel: (fn: typeof emit & {}) => {
         emit = fn;
@@ -213,8 +213,9 @@ describe('linkStructure', () => {
     // a color of the side's own over the config's, and a change of it alone redraws
     expect(v.highlight.get('mark-primary')?.color).toBeUndefined();
     const version = v.highlight.version.value;
-    emit!('mark-primary', onChains(150, 160, ['A']), '#22aa44');
+    emit!('mark-primary', onChains(150, 160, ['A']), { color: '#22aa44', label: 'Marked (primary)' });
     expect(v.highlight.get('mark-primary')?.color).toBe('#22aa44');
+    expect(v.highlight.get('mark-primary')?.label).toBe('Marked (primary)');
     expect(v.highlight.version.value).toBe(version + 1);
     frames.flush();
     // drawn in it (Seq*'s packed RGBA)

@@ -208,6 +208,18 @@ describe('the Legend part redraws only when its rows change', () => {
     dispose();
   });
 
+  it("a channel's display name (`Emphasized.label`) in its row and its Clear's name; unset, its channel name", async () => {
+    const { v, el, dispose } = await mount();
+    const row = (n: string) => el.querySelector<HTMLElement>(`[data-highlight="${n}"]`)!;
+    expect(row('a').textContent).toContain('Highlight: a');
+    v.highlight.set('a', { ...v.highlight.get('a')!, label: 'Marked (primary)' });
+    expect(row('a').textContent).toContain('Marked (primary)');
+    expect(row('a').textContent).not.toContain('Highlight: a');
+    expect(clearOf(el, 'a').getAttribute('aria-label')).toBe('Clear the Marked (primary) highlight');
+    expect(row('b').textContent).toContain('Highlight: b');
+    dispose();
+  });
+
   it('a theme change redraws the swatches in the new colors', async () => {
     const { v, el, dispose } = await mount();
     const color = () => el.querySelector<HTMLElement>('[data-highlight="a"] [data-style]')!.dataset.color;
@@ -249,5 +261,6 @@ describe("a channel's own color is carried", () => {
     expect(next.location.parts.map((p) => p.system)).toEqual(['/data/x']);
     expect(next.color).toBe('#22aa44');
     expect(next.style).toBe('band');
+    expect(withoutGone({ elements: EmptyKeys, location: loc, shown: loc, label: 'L' }, ['/data/y']).label).toBe('L');
   });
 });

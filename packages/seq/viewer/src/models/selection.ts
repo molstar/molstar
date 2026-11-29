@@ -48,6 +48,8 @@ export interface Emphasized {
    * config's colors are: a hex literal, `token:<name>`, `light-dark(…)`.
    */
   readonly color?: string;
+  /** A highlight channel's display name (the Legend part's row; its channel name when unset). */
+  readonly label?: string;
 }
 
 export const Nothing: Emphasized = Object.freeze({
@@ -61,6 +63,7 @@ const same = (a: Emphasized, b: Emphasized) =>
   (a.address === b.address &&
     (a.style ?? 'tint') === (b.style ?? 'tint') &&
     a.color === b.color &&
+    a.label === b.label &&
     keysEqual(a.elements, b.elements) &&
     locationsEqual(a.location, b.location) &&
     locationsEqual(a.shown, b.shown));

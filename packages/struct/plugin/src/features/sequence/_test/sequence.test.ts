@@ -168,6 +168,9 @@ describe('the sequence feature', () => {
     // in the look's tones (the engine's defaults), following a change of the look
     expect(v.highlight.get(MarkChannels.primary)?.color).toBe('#c026d3');
     expect(v.highlight.get(MarkChannels.secondary)?.color).toBe('#8d6e63');
+    // named in the band's legend
+    expect(v.highlight.get(MarkChannels.primary)?.label).toBe('Marked (primary)');
+    expect(v.highlight.get(MarkChannels.secondary)?.label).toBe('Marked (secondary)');
     await q.commands.run('canvas.set', {
       look: { marking: { markPrimaryColor: 0x22aa44, markSecondaryColor: 0x3366ff } },
     });

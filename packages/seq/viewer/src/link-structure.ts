@@ -32,6 +32,12 @@ import type { SeqViewer } from './viewer.js';
 
 export type { StructureBinding, StructureTarget, SyncLimits };
 
+/** A side's channel's own color and display name (`Emphasized.color`, `label`). */
+export interface ChannelLook {
+  readonly color?: string;
+  readonly label?: string;
+}
+
 /** A structure viewer as its host translates it: what Seq\* tells it, and its own events. */
 export interface StructureSide {
   /** Seq\*'s hover, selection and jumps, as targets on units (`null`: cleared). */
@@ -48,10 +54,11 @@ export interface StructureSide {
   onFocus?(fn: (target: StructureTarget) => void): () => void;
   /**
    * The structure viewer's own lit ranges (a box's two tones), each on a highlight channel of Seq\*'s by name: drawn in
-   * `color` when given (spelled as `config.highlight.colors`' values: `#rrggbb`, `token:<name>`), else
-   * `config.highlight.colors[channel]`; `null` clears that channel. Cleared with the link.
+   * `look.color` when given (spelled as `config.highlight.colors`' values: `#rrggbb`, `token:<name>`), else
+   * `config.highlight.colors[channel]`, named `look.label` in the legend (else the channel's name); `null` clears that
+   * channel. Cleared with the link.
    */
-  onChannel?(fn: (channel: string, target: StructureTarget | null, color?: string) => void): () => void;
+  onChannel?(fn: (channel: string, target: StructureTarget | null, look?: ChannelLook) => void): () => void;
   /** Aborted when the structure viewer goes: the link clears and disposes itself. */
   readonly signal?: AbortSignal;
 }
@@ -271,7 +278,7 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
   const channels = new Set<string>();
   if (side.onChannel)
     offs.push(
-      side.onChannel((channel, target, color) => {
+      side.onChannel((channel, target, look) => {
         if (disposed) return;
         const loc = target ? onSequences(target) : undefined;
         if (!loc || isEmptyLocation(loc)) {
@@ -284,7 +291,8 @@ export function linkStructure(viewer: SeqViewer, side: StructureSide, options: L
           elements: EmptyKeys,
           location: loc,
           shown: loc,
-          ...(color === undefined ? {} : { color }),
+          ...(look?.color === undefined ? {} : { color: look.color }),
+          ...(look?.label === undefined ? {} : { label: look.label }),
         });
       }),
     );

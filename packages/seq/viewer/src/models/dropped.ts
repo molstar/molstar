@@ -34,5 +34,6 @@ export function withoutGone(value: Emphasized, gone: readonly string[]): Emphasi
     shown,
     ...(value.style !== undefined ? { style: value.style } : {}),
     ...(value.color !== undefined ? { color: value.color } : {}),
+    ...(value.label !== undefined ? { label: value.label } : {}),
   };
 }

@@ -2532,10 +2532,11 @@ and SeqViewSpec loading work with no UI (a host, a test).
   so a selection cleared and made again in 3D lights the band. The marks (Interaction › Channels) light the band too:
   the side's `onChannel` gives the union of every owner's marks of a tone in the structure, as Seq\*'s highlight
   channels `struct-mark-primary` and `struct-mark-secondary` (`MarkChannels`), the secondary less the primary (one tone
-  a residue, as in 3D), each in its tone (`CanvasModel.markTones`, the engine's defaults without the canvas feature),
-  sent again when a tone changes. A frame rebinds; only a scene change (a structure added or removed) walks the
-  structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described in 5.5 ms, the table
-  in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
+  a residue, as in 3D), named "Marked (primary)" and "Marked (secondary)" in its legend (any owner's: a mark carries no
+  name), each in its tone (`CanvasModel.markTones`, the engine's defaults without the canvas feature), sent again when a
+  tone changes. A frame rebinds; only a scene change (a structure added or removed) walks the structures again for an
+  unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a hover's
+  lookup 1.3 µs (3D to the band) and 0.7 µs (back).
 - **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`); a structure of more
   than `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
   (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).

@@ -736,7 +736,11 @@ export class SequenceRuntime {
       ...('highlight' in ctx.models
         ? {
             onChannel: (
-              fn: (channel: string, target: ReturnType<typeof targetOfLoci> | null, color?: string) => void,
+              fn: (
+                channel: string,
+                target: ReturnType<typeof targetOfLoci> | null,
+                look?: { color?: string; label?: string },
+              ) => void,
             ) => {
               const marks = (ctx.models.highlight as StructHighlightModel).marks;
               // the look's tones (the canvas's, plugin › Canvas › Look and device), else the engine's defaults
@@ -762,7 +766,7 @@ export class SequenceRuntime {
                 for (const tone of ['primary', 'secondary'] as const) {
                   const l = by[tone];
                   const t = l && !StructureElement.Loci.isEmpty(l) ? targetOfLoci(table, l) : null;
-                  fn(MarkChannels[tone], t, Color.toHexStyle(Color(colors[tone])));
+                  fn(MarkChannels[tone], t, { color: Color.toHexStyle(Color(colors[tone])), label: MarkLabels[tone] });
                 }
               };
               send();
@@ -801,6 +805,9 @@ export class SequenceRuntime {
     this.viewer.retire();
   }
 }
+
+/** The marks' channels' names in the band's legend, by tone (any owner's: a mark carries no name of its own). */
+const MarkLabels = { primary: 'Marked (primary)', secondary: 'Marked (secondary)' } as const;
 
 /** Seq*'s highlight channels the marks are lit on, by tone (in the look's tones, `CanvasModel.markTones`). */
 export const MarkChannels = { primary: 'struct-mark-primary', secondary: 'struct-mark-secondary' } as const;
