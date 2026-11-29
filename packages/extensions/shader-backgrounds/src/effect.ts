@@ -78,7 +78,16 @@ export type ShaderBackgroundState =
     };
 
 const Off: ShaderBackgroundState = { state: 'off' };
-const States = new WeakMap<GraphicsContext, ShaderBackgroundState>();
+/**
+ * The states per context, by the props they are of (`stateKey`): a plan for other props (`Canvas3D.prepare`, a
+ * snapshot's precompile) writes its own, not the live one's
+ */
+const States = new WeakMap<GraphicsContext, Map<string, ShaderBackgroundState>>();
+
+/** what a state is of: the preset, and whether drawn at a fraction of the view (another program) */
+function stateKey(props: ShaderBackgroundProps) {
+  return props.name === 'on' ? `${props.params.preset}|${props.params.resolution >= 1 ? 1 : 0}` : 'off';
+}
 
 const Languages: Readonly<Record<BackgroundLanguage, string>> = { glsl: 'GLSL', wgsl: 'WGSL' };
 
@@ -100,26 +109,64 @@ export function statusOf(state: ShaderBackgroundState): EffectStatus | undefined
   }
 }
 
-/** Where the shader background of the canvas of `graphics` is (its last frame's): for the settings */
-export function getShaderBackgroundState(graphics: GraphicsContext): ShaderBackgroundState {
-  return States.get(graphics) ?? Off;
+/** Where the shader background of `props` is on the canvas of `graphics` (its last plan's): for the settings */
+export function getShaderBackgroundState(
+  graphics: GraphicsContext,
+  props: ShaderBackgroundProps,
+): ShaderBackgroundState {
+  if (props.name !== 'on') return Off;
+  return States.get(graphics)?.get(stateKey(props)) ?? Off;
+}
+
+function setShaderBackgroundState(
+  graphics: GraphicsContext,
+  props: ShaderBackgroundProps,
+  state: ShaderBackgroundState,
+) {
+  let states = States.get(graphics);
+  if (!states) States.set(graphics, (states = new Map()));
+  states.set(stateKey(props), state);
 }
 
 /**
  * The background's time per context, in s since it first drew there (the canvas's clock is absolute: its ms since the
- * page or process started, past single precision's steps in a shader after a while): its origin, and the time of the
- * last frame of a view, which an image pass (no view) draws at
+ * page or process started, past single precision's steps in a shader after a while): its origin, the clock and the
+ * background's time of the last frame of a view, which an image pass (no view) draws at; and where the speed last
+ * changed, so that the time goes on from there, not jumps (`offsetClock`, `offsetTime`)
  */
-const Clocks = new WeakMap<GraphicsContext, { origin: number; last: number }>();
-
-/** The background's time of a frame of `graphics` (`viewTime`: the view's, in ms; undefined: an image pass's) */
-function getClockTime(graphics: GraphicsContext, viewTime: number | undefined) {
-  let clock = Clocks.get(graphics);
-  if (viewTime === undefined) return clock?.last ?? 0;
-  if (!clock) Clocks.set(graphics, (clock = { origin: viewTime, last: 0 }));
-  clock.last = (viewTime - clock.origin) / 1000;
-  return clock.last;
+interface Clock {
+  origin: number;
+  last: number;
+  time: number;
+  speed: number;
+  offsetClock: number;
+  offsetTime: number;
 }
+const Clocks = new WeakMap<GraphicsContext, Clock>();
+
+/**
+ * The background's time of a frame of `graphics` at `speed` (`viewTime`: the view's, in ms; undefined: an image
+ * pass's, the last view frame's)
+ */
+function getClockTime(graphics: GraphicsContext, viewTime: number | undefined, speed: number) {
+  let clock = Clocks.get(graphics);
+  if (viewTime === undefined) return clock?.time ?? 0;
+  if (!clock) {
+    clock = { origin: viewTime, last: 0, time: 0, speed, offsetClock: 0, offsetTime: 0 };
+    Clocks.set(graphics, clock);
+  }
+  if (clock.speed !== speed) {
+    clock.offsetTime += (clock.last - clock.offsetClock) * clock.speed;
+    clock.offsetClock = clock.last;
+    clock.speed = speed;
+  }
+  clock.last = (viewTime - clock.origin) / 1000;
+  clock.time = clock.offsetTime + (clock.last - clock.offsetClock) * speed;
+  return clock.time;
+}
+
+/** The pointer of the last view frame per context (uv of its view, bottom-left), which an image pass draws with */
+const LastPointers = new WeakMap<GraphicsContext, Vec2>();
 
 const Schema = {
   ...QuadSchema,
@@ -198,14 +245,31 @@ function updateCamera(values: SchemaValues, camera: ICamera, aspect: number) {
   ValueCell.updateIfChanged(values.uBgOrthographic, mode === 'orthographic');
 }
 
-/** The pointer in uv of the view (bottom-left), and whether a button is held over it */
-function updatePointer(values: SchemaValues, view: EffectView | undefined, viewport: EffectIO['viewport']) {
-  if (!view) return;
+/**
+ * The pointer in uv of the view (bottom-left), and whether a button is held over it; an image pass (no view) the last
+ * view frame's, no button held
+ */
+function updatePointer(
+  graphics: GraphicsContext,
+  values: SchemaValues,
+  view: EffectView | undefined,
+  viewport: EffectIO['viewport'],
+) {
+  const uv = values.uBgPointer.ref.value;
+  if (!view) {
+    const last = LastPointers.get(graphics);
+    if (last) ValueCell.update(values.uBgPointer, Vec2.copy(uv, last));
+    ValueCell.updateIfChanged(values.uBgPointerDown, false);
+    return;
+  }
   const { pointer } = view;
   const u = (pointer.x - viewport.x) / viewport.width;
   const v = 1 - (pointer.y - viewport.y) / viewport.height;
-  ValueCell.update(values.uBgPointer, Vec2.set(values.uBgPointer.ref.value, u, v));
+  ValueCell.update(values.uBgPointer, Vec2.set(uv, u, v));
   ValueCell.updateIfChanged(values.uBgPointerDown, pointer.inside && pointer.buttons !== 0);
+  let last = LastPointers.get(graphics);
+  if (!last) LastPointers.set(graphics, (last = Vec2()));
+  Vec2.set(last, u, v);
 }
 
 /** The composite of a background drawn at a fraction of the view (`resolution` below 1): the scene over it */
@@ -237,6 +301,24 @@ interface Drawn {
   readonly values: SchemaValues;
 }
 
+/** a code whose render item could not be made (its source not preprocessed): its errors, not made again */
+interface Failed {
+  readonly code: string;
+  readonly composite: boolean;
+  readonly failed: readonly { readonly message: string }[];
+}
+
+/** the programs kept of codes not drawn by a view (a snapshot's precompile, the last preset) beyond those drawn */
+const KeptPrograms = 4;
+
+/** a view's frames of the background: their count since its code changed, the last one's time, its next one's timer */
+interface ViewFrames {
+  code: string | undefined;
+  frame: number;
+  lastTime: number | undefined;
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
+
 /**
  * A background drawn by a fragment shader, one of `presets` (the default's, or an app's own: code that ships with it,
  * never a user's): an underlay (`ScreenEffect.underlay`), the scene composited over it; live where its code reads the
@@ -261,8 +343,10 @@ export function createShaderBackgroundEffect(
   );
 
   const byId = new Map(presets.map((p) => [p.id, p]));
-  /** what each preset's code reads, made once (the pointer's asked per move) */
-  const readsOf = new Map(presets.map((p) => [p, getSourceReads(p.wgsl)]));
+  /** what each preset's code reads per language, made once (the pointer's asked per move) */
+  const readsOf = new Map(
+    presets.map((p) => [p, { glsl: getSourceReads(p.glsl), wgsl: getSourceReads(p.wgsl) }] as const),
+  );
   const presetOf = (props: ShaderBackgroundProps) => (props.name === 'on' ? byId.get(props.params.preset) : undefined);
 
   return {
@@ -277,91 +361,131 @@ export function createShaderBackgroundEffect(
     programs: [],
     isEnabled: (props) => props.name === 'on',
     readsPointer: (props) => {
+      // the backend not known here: either language's code reading it
       const preset = presetOf(props);
-      return !!preset && readsOf.get(preset)!.pointer;
+      if (!preset) return false;
+      const reads = readsOf.get(preset)!;
+      return reads.glsl.pointer || reads.wgsl.pointer;
     },
-    status: (graphics, props) => (props.name === 'on' ? statusOf(getShaderBackgroundState(graphics)) : undefined),
+    status: (graphics, props) =>
+      props.name === 'on' ? statusOf(getShaderBackgroundState(graphics, props)) : undefined,
     // the preset's, where it tells it
     luminance: (props) => presetOf(props)?.luminance,
     create(ctx) {
       const { graphics } = ctx;
       const language: BackgroundLanguage = graphics.capabilities.backend === 'webgpu' ? 'wgsl' : 'glsl';
-      let drawn: Drawn | undefined;
+      /**
+       * the programs by code and composite (`entryKey`), least recently used first: those the views drew last
+       * (`drawnBy`) kept, the others up to `KeptPrograms` (a plan for other props makes its own, never in place of the
+       * live one's)
+       */
+      const entries = new Map<string, Drawn | Failed>();
+      /** the entry each view drew last (an image pass: `undefined`) */
+      const drawnBy = new Map<EffectView | undefined, string>();
+      const views = new WeakMap<EffectView, ViewFrames>();
+      const imageFrames: ViewFrames = { code: undefined, frame: 0, lastTime: undefined, timer: undefined };
+      const timers = new Set<ReturnType<typeof setTimeout>>();
       /** the background's target at a fraction of the view, and the composite reading it (made on first use) */
       let low: RenderTarget | undefined;
       let compositor: { renderable: ComputeRenderable<CompositeValues>; values: CompositeValues } | undefined;
       let width = ctx.width;
       let height = ctx.height;
-      let lastTime: number | undefined;
-      let frame = 0;
-      let timer: ReturnType<typeof setTimeout> | undefined;
 
-      const setState = (state: ShaderBackgroundState) => States.set(graphics, state);
+      const entryKey = (code: string, composite: boolean) => `${composite ? 1 : 0}|${code}`;
 
-      const release = () => {
-        if (!drawn) return;
-        drawn.renderable.dispose();
-        drawn.program.release();
-        drawn = undefined;
+      const dispose = (entry: Drawn | Failed) => {
+        if ('failed' in entry) return;
+        entry.renderable.dispose();
+        entry.program.release();
       };
 
-      const make = (code: string, reads: SourceReads, composite: boolean): Drawn => {
+      /** the entries beyond `KeptPrograms` released, least recently used first, never one a view drew last */
+      const trim = () => {
+        if (entries.size <= KeptPrograms + drawnBy.size) return;
+        const drawn = new Set(drawnBy.values());
+        for (const [key, entry] of entries) {
+          if (entries.size <= KeptPrograms + drawnBy.size) return;
+          if (drawn.has(key)) continue;
+          dispose(entry);
+          entries.delete(key);
+        }
+      };
+
+      const make = (code: string, reads: SourceReads, composite: boolean): Drawn | Failed => {
         const source = wrapSource(language, code, composite);
         const program = acquireRuntimeProgram('shader-background', { [language]: source });
         const values = createValues(ctx.input, width, height);
-        const item = graphics.createComputeRenderItem('triangles', program.shaderCode, { ...Schema }, values);
-        return {
-          code,
-          composite,
-          language,
-          lineCount: code.split('\n').length,
-          reads,
-          program,
-          renderable: createComputeRenderable(item, values),
-          values,
-        };
+        try {
+          const item = graphics.createComputeRenderItem('triangles', program.shaderCode, { ...Schema }, values);
+          return {
+            code,
+            composite,
+            language,
+            lineCount: code.split('\n').length,
+            reads,
+            program,
+            renderable: createComputeRenderable(item, values),
+            values,
+          };
+        } catch (e) {
+          // WebGL makes its program with the item: a source it cannot preprocess (a directive it does not know) throws
+          program.release();
+          return { code, composite, failed: [{ message: e instanceof Error ? e.message : String(e) }] };
+        }
       };
 
-      /** the drawn program of `props` where it is ready to draw; else why not, as the state */
-      const prepare = (props: ShaderBackgroundProps): Drawn | undefined => {
-        if (props.name !== 'on') {
-          setState(Off);
-          return undefined;
+      /** the entry of `code` and `composite`, made where there is none; now the most recently used */
+      const getEntry = (code: string, reads: SourceReads, composite: boolean) => {
+        const key = entryKey(code, composite);
+        let entry = entries.get(key);
+        if (entry) {
+          entries.delete(key);
+        } else {
+          entry = make(code, reads, composite);
         }
+        entries.set(key, entry);
+        trim();
+        return entry;
+      };
+
+      /** the drawn program of `props` where it is ready to draw; else why not, as the state of `props` */
+      const prepare = (props: ShaderBackgroundProps): Drawn | undefined => {
+        const setState = (state: ShaderBackgroundState) => setShaderBackgroundState(graphics, props, state);
+        if (props.name !== 'on') return undefined;
         const preset = byId.get(props.params.preset);
         if (!preset) {
           // a session's preset of an app or extension not here
-          release();
           setState({ state: 'error', errors: [{ message: `no preset '${props.params.preset}'` }] });
           return undefined;
         }
         const code = preset[language];
         // at a fraction of the view where its composite is there (both backends have it): else at full size
         const composite = props.params.resolution >= 1 || !getCompositor();
-        if (drawn?.code !== code || drawn.composite !== composite) {
-          if (drawn?.code !== code) frame = 0;
-          release();
-          drawn = make(code, readsOf.get(preset)!, composite);
+        const entry = getEntry(code, readsOf.get(preset)![language], composite);
+        if ('failed' in entry) {
+          setState({ state: 'error', language, errors: entry.failed });
+          return undefined;
         }
-        const { shaderCode } = drawn.program;
+        const { shaderCode } = entry.program;
         const compositeStatus = () => (composite ? 'ready' : graphics.getProgramStatus(CompositeShaderCode).state);
         let status = graphics.getProgramStatus(shaderCode);
-        // WebGPU makes its programs on the first draw or ahead of it: ahead, so that no draw is skipped half-done
+        // WebGPU makes its modules on the first draw or ahead of it: ahead (its pipelines: the prepare of new props,
+        // `Canvas3D.setProps`, plans with them once the module compiled, and frames wait for them)
         if (status.state === 'unused' || compositeStatus() === 'unused') {
           graphics.resources.linkPrograms(['compute']);
           status = graphics.getProgramStatus(shaderCode);
         }
-        // the composite's program too, where it draws
-        if (status.state === 'ready' && compositeStatus() !== 'ready') {
-          setState({ state: 'compiling' });
-          return undefined;
-        }
         switch (status.state) {
           case 'ready':
-            setState({ state: 'ready', language, reads: drawn.reads });
-            return drawn;
+            // the composite's program too, where it draws
+            if (compositeStatus() !== 'ready') {
+              setState({ state: 'compiling' });
+              return undefined;
+            }
+            setState({ state: 'ready', language, reads: entry.reads });
+            return entry;
           case 'error': {
-            const { lineCount } = drawn;
+            const { lineCount } = entry;
             const errors = status.errors.map((e) => {
               const line = toUserLine(language, e.line, lineCount);
               return line === undefined ? { message: e.message } : { message: e.message, line, column: e.column };
@@ -403,30 +527,43 @@ export function createShaderBackgroundEffect(
       };
       const lowViewport = { x: 0, y: 0, width: 1, height: 1 };
 
-      /** the background's target at `scale` of the chain's size, of a type keeping its light where `hdr` */
-      const getLow = (scale: number, hdr: boolean) => {
+      /**
+       * the background's target at `scale` of the chain's size, of a type keeping its light where `hdr`; resized and
+       * retyped where `drawing` only (a plan for other props leaves the live one as it is)
+       */
+      const getLow = (scale: number, hdr: boolean, drawing: boolean) => {
         const w = Math.max(1, Math.round(width * scale));
         const h = Math.max(1, Math.round(height * scale));
         const type = hdr ? getHdrColorType(graphics) : 'uint8';
         if (!low) {
           low = ctx.targets.createRenderTarget(w, h, 'none', type, 'linear');
-        } else {
+        } else if (drawing) {
           if (low.getWidth() !== w || low.getHeight() !== h) low.setSize(w, h);
           if (low.getType() !== type) low.setType(type);
         }
         return low;
       };
 
+      const framesOf = (view: EffectView | undefined) => {
+        if (!view) return imageFrames;
+        let frames = views.get(view);
+        if (!frames) views.set(view, (frames = { code: undefined, frame: 0, lastTime: undefined, timer: undefined }));
+        return frames;
+      };
+
       /**
        * another frame of the view's output after `1 / frameRate` s, once (the image moves with the time): over the kept
-       * image, the scene not drawn again where the view keeps one (`EffectView.requestOutputFrame`)
+       * image, the scene not drawn again where the view keeps one (`EffectView.requestOutputFrame`); per view
        */
-      const scheduleFrame = (view: EffectView, frameRate: number) => {
-        if (timer !== undefined) return;
-        timer = setTimeout(() => {
-          timer = undefined;
+      const scheduleFrame = (view: EffectView, frames: ViewFrames, frameRate: number) => {
+        if (frames.timer !== undefined) return;
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          frames.timer = undefined;
           view.requestOutputFrame();
         }, 1000 / Math.max(1, frameRate));
+        frames.timer = timer;
+        timers.add(timer);
       };
 
       return {
@@ -442,24 +579,33 @@ export function createShaderBackgroundEffect(
           const p = props.params;
           const { viewport } = io;
           // the background's own rectangle: the view's, or at a fraction of it in a target of its own
-          const target = d.composite ? undefined : getLow(p.resolution, !!io.linear || p.output === 'linear');
+          const hdr = !!io.linear || p.output === 'linear';
+          const target = d.composite ? undefined : getLow(p.resolution, hdr, b.drawing);
           const rect = target ? scaled(lowViewport, viewport, p.resolution) : viewport;
           if (b.drawing) {
+            const { view } = io;
+            drawnBy.set(view, entryKey(d.code, d.composite));
+            const frames = framesOf(view);
+            if (frames.code !== d.code) {
+              frames.code = d.code;
+              frames.frame = 0;
+            }
             ValueCell.update(
               values.uViewport,
               Vec4.set(values.uViewport.ref.value, rect.x, rect.y, rect.width, rect.height),
             );
             // the canvas's time since the background first drew, or of the last of its frames (an image pass's)
-            const time = p.animate ? getClockTime(graphics, io.view?.time) * p.speed : p.time;
+            const time = p.animate ? getClockTime(graphics, view?.time, p.speed) : p.time;
+            const { lastTime } = frames;
             ValueCell.updateIfChanged(values.uBgDelta, lastTime === undefined ? 0 : Math.max(0, time - lastTime));
             ValueCell.updateIfChanged(values.uBgTime, time);
-            lastTime = time;
-            ValueCell.updateIfChanged(values.uBgFrame, frame++);
-            updatePointer(values, io.view, viewport);
+            frames.lastTime = time;
+            ValueCell.updateIfChanged(values.uBgFrame, frames.frame++);
+            updatePointer(graphics, values, view, viewport);
             updateCamera(values, io.camera, viewport.width / Math.max(1, viewport.height));
             ValueCell.updateIfChanged(values.uBgLinear, !!io.linear);
             ValueCell.updateIfChanged(values.uBgOutputLinear, p.output === 'linear');
-            if (p.animate && d.reads.time && io.view) scheduleFrame(io.view, p.frameRate);
+            if (p.animate && d.reads.time && view) scheduleFrame(view, frames, p.frameRate);
           }
           if (!target) {
             b.fullscreen(d.renderable, io.output, io.viewport, { label: 'shader background' });
@@ -489,16 +635,19 @@ export function createShaderBackgroundEffect(
         setSize(w, h) {
           width = w;
           height = h;
-          if (drawn) {
-            const v = drawn.values.uTexSizeInv;
+          for (const entry of entries.values()) {
+            if ('failed' in entry) continue;
+            const v = entry.values.uTexSizeInv;
             ValueCell.update(v, Vec2.set(v.ref.value, 1 / w, 1 / h));
           }
         },
         getByteCount: () => low?.getByteCount() ?? 0,
         dispose() {
-          if (timer !== undefined) clearTimeout(timer);
-          timer = undefined;
-          release();
+          for (const timer of timers) clearTimeout(timer);
+          timers.clear();
+          for (const entry of entries.values()) dispose(entry);
+          entries.clear();
+          drawnBy.clear();
           compositor?.renderable.dispose();
           compositor = undefined;
           low?.destroy();

@@ -24,9 +24,9 @@ export interface SourceReads {
   readonly pointer: boolean;
 }
 
-/** `code` without its comments, their line breaks kept */
+/** `code` without its comments, their line breaks kept: in one pass, so that a comment's opener inside another is its */
 export function stripComments(code: string) {
-  return code.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/\/\/[^\n]*/g, '');
+  return code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
 }
 
 /**
@@ -76,6 +76,14 @@ vec3 bgSrgbToLinear(vec3 c) {
     return mix(hi, lo, vec3(lessThanEqual(x, vec3(0.04045))));
 }
 
+// past 1 as below it (the light above 1 kept where the image keeps it, as tone mapping's encode)
+vec3 bgLinearToSrgb(vec3 c) {
+    vec3 x = max(c, vec3(0.0));
+    vec3 lo = x * 12.92;
+    vec3 hi = 1.055 * pow(x, vec3(1.0 / 2.4)) - vec3(0.055);
+    return mix(hi, lo, vec3(lessThanEqual(x, vec3(0.0031308))));
+}
+
 void main() {
     vec2 pixel = gl_FragCoord.xy - uViewport.xy;
     BackgroundInput i;
@@ -99,7 +107,9 @@ void main() {
     i.fov = uBgFov;
     i.orthographic = uBgOrthographic;
     vec4 color = background(i);
+    // into the chain's space: display values decoded where it is linear, light encoded where it is not
     if (uBgLinear && !uBgOutputLinear) color.rgb = bgSrgbToLinear(color.rgb);
+    else if (!uBgLinear && uBgOutputLinear) color.rgb = bgLinearToSrgb(color.rgb);
     color.rgb *= color.a;
     vec4 scene = texture2D(tColor, gl_FragCoord.xy * uTexSizeInv);
     gl_FragColor = scene + color * (1.0 - scene.a);
@@ -136,6 +146,12 @@ fn bgSrgbToLinear(c: vec3<f32>) -> vec3<f32> {
     return select(pow(x * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), x * 0.0773993808, x <= vec3<f32>(0.04045));
 }
 
+// past 1 as below it (the light above 1 kept where the image keeps it, as tone mapping's encode)
+fn bgLinearToSrgb(c: vec3<f32>) -> vec3<f32> {
+    let x = max(c, vec3<f32>(0.0));
+    return select(1.055 * pow(x, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055), x * 12.92, x <= vec3<f32>(0.0031308));
+}
+
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let vp = uObject.uViewport;
@@ -162,8 +178,11 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     i.fov = uObject.uBgFov;
     i.orthographic = uObject.uBgOrthographic != 0u;
     var color = background(i);
+    // into the chain's space: display values decoded where it is linear, light encoded where it is not
     if (uObject.uBgLinear != 0u && uObject.uBgOutputLinear == 0u) {
         color = vec4<f32>(bgSrgbToLinear(color.rgb), color.a);
+    } else if (uObject.uBgLinear == 0u && uObject.uBgOutputLinear != 0u) {
+        color = vec4<f32>(bgLinearToSrgb(color.rgb), color.a);
     }
     let premultiplied = vec4<f32>(color.rgb * color.a, color.a);
     let scene = textureLoad(tColor, vec2<i32>(in.position.xy), 0);

@@ -14,6 +14,9 @@ describe('what a background reads', () => {
     expect(getSourceReads(WavesPreset.wgsl)).toEqual({ time: true, pointer: false });
     expect(getSourceReads('x = i.frame; y = i . pointerDown;')).toEqual({ time: true, pointer: true });
     expect(getSourceReads('// i.time\n/* i.pointer\n */ x = 1;')).toEqual({ time: false, pointer: false });
+    // a comment's opener inside another comment is the other's: `//` in a block, `/*` after `//`
+    expect(getSourceReads('/* see // */ x = i.time;')).toEqual({ time: true, pointer: false });
+    expect(getSourceReads('// a /* b\nx = i.pointer; // */')).toEqual({ time: false, pointer: true });
     // a name of its own is not an input
     expect(getSourceReads('float timeScale = 1.0; vec2 pointerish;')).toEqual({ time: false, pointer: false });
   });

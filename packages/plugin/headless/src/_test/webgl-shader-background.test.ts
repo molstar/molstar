@@ -69,7 +69,7 @@ describe('the shader background on WebGL', () => {
             canvas.tick(now(), { isSynchronous: true });
             await graphics.resources.pending.whenReady();
           }
-          return getShaderBackgroundState(graphics);
+          return getShaderBackgroundState(graphics, value);
         };
         for (const preset of DefaultShaderBackgroundPresets) {
           const state = await draw(on({ preset: preset.id }));
