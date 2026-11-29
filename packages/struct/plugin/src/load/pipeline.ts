@@ -149,7 +149,8 @@ export function readRefusal(config: StructPluginConfig, options: StructRunOption
 function checked<S extends StateObjectSelector>(ctx: LoadContext, s: S | undefined, url?: string): S {
   const cell = s?.cell;
   if (s && cell && cell.status !== 'error' && cell.obj) return s;
-  const stopped = url !== undefined && !cell?.errorText ? securityPartOf(ctx.config)?.assets?.refusalOf(url) : undefined;
+  const stopped =
+    url !== undefined && !cell?.errorText ? securityPartOf(ctx.config)?.assets?.refusalOf(url) : undefined;
   if (stopped) throw codedError(stopped.code, redactText(stopped.message));
   const code = 'struct.data.load-failed';
   throw codedError(code, codeMessage(code, { message: redactText(cell?.errorText ?? 'nothing was read') }));

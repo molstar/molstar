@@ -40,8 +40,8 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `alias?`, `shortcut?`, `scope?`, `when?(ctx): true | string | CommandRefusal` (a reason greys it and says
 why), `params?(ctx, values)`, `fields?`, `action?`, `reshapes?`, `presets?`, `defaults?`, `preview?`, `count?`,
-`check?(args, ctx): string | undefined | CommandRefusal | Promise<…>`, `effect?` (§2.4), `dryRun?(args, ctx, signal, options?)`
-(§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
+`check?(args, ctx): string | undefined | CommandRefusal | Promise<…>`, `effect?` (§2.4),
+`dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
   `check`'s `field` names the param: the outcome's `field`, the form's) instead of a string. The menu, a button and the

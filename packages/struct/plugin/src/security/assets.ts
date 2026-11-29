@@ -100,7 +100,11 @@ async function within<T>(
   f: (s: AbortSignal) => Promise<T>,
 ): Promise<T> {
   try {
-    return await bounded(uri, signal, f, { timeoutMs: grant.timeoutMs, redirect: grant.redirect, refuse: coded(uri, grant) });
+    return await bounded(uri, signal, f, {
+      timeoutMs: grant.timeoutMs,
+      redirect: grant.redirect,
+      refuse: coded(uri, grant),
+    });
   } catch (e) {
     if (isSecurityRefusal(e) || Task.isAbort(e) || signal?.aborted) throw e;
     // the inner manager's messages name the location whole (a query's token): what the log shows is redacted

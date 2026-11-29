@@ -256,7 +256,13 @@ describe('run(id, args, options)', () => {
         check: async (args) => (args.n === 3 ? { message: 'Not 3.', code: 'a.three', field: 'n' } : undefined),
         run: () => write('ran') as never,
       },
-      { id: 't.broken', title: 'Broken', category: 'T', check: () => Promise.reject(new Error('later')), run: () => ({}) },
+      {
+        id: 't.broken',
+        title: 'Broken',
+        category: 'T',
+        check: () => Promise.reject(new Error('later')),
+        run: () => ({}),
+      },
     ]);
     expect(await manager.run('t.late', { n: 3 })).toEqual({
       ok: false,
