@@ -32,7 +32,7 @@ import { componentKey, readTarget, type Target, type TargetInput, targetTag } fr
 import type { LookRegistry } from './lazy.js';
 import type { WrappedPreset } from './wrapped.js';
 import type { StructPresetsModel } from './presets-model.js';
-import type { PresetResult, StructPreset } from './presets.js';
+import { type PresetResult, presetValues, type StructPreset } from './presets.js';
 import { structuresOf, targetOf } from './targets.js';
 import { withPalette } from './themes.js';
 import type { PaletteValue } from '../../models/look-config.js';
@@ -308,6 +308,16 @@ export function presetCommands(ctx: StructFeatureContext, deps: ApplyDeps): Stru
       // a wrapped preset is in the registry only with what loads it
       const wrapped = deps.wrapped.get(preset.id)!;
       made = await applyWrapped(ctx, deps, structure, wrapped, preset.id === id ? params : undefined, tags);
+    }
+    // what the asked preset does after its nodes (a lazy extension's, applied through its part), in this one step
+    const asked = deps.presets.get(id)!;
+    if (asked.after) {
+      const values = presetValues(asked, deps.presets.facts(structure), params);
+      await asked.after(structure, values as never, async (command, args) => {
+        const done = await scope.run(command, args as never);
+        if (!done.ok) throw codedError(done.detail?.code ?? 'struct.preset.failed', done.message);
+        return done;
+      });
     }
     // the structure records what was applied: "Apply again" and "Reset to preset" after a reload
     const cell = engine.state.data.cells.get(structure)!;

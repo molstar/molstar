@@ -2956,6 +2956,11 @@ load's: a hierarchy id on a loaded structure is `struct.preset.not-applicable`.
   without its extension). A preset whose `applies` refuses is `struct.preset.not-applicable` with its reason; a failure
   at any point (after the removal, partway through the write) leaves nothing changed (`struct.preset.failed`, or the
   failing code).
+- **After its nodes** (`after(structure, values, run)`, optional): what a preset does past its nodes, in the same group,
+  through `run` (commands by id, their results read to decide the next; a lazy extension's first run loads its part). A
+  run that fails fails the apply, nothing changed (a group is all or nothing). Not in a dry run or a preview. Why: v5's
+  annotation presets (Assembly Symmetry: the axes and the cluster coloring) do more than nodes, and a lazy extension's
+  stub declares them as pure choices plus commands, with no engine code at the start.
 - A dry run (pure presets) answers a `SceneDiff` in one form of id: `<structure>/<component label>` for what goes and
   what comes, and the structures changed.
 - The step is labelled "Preset: <title>": a run may name its step (`StructCommandReturn.label`; plugin › Commands ›
@@ -3438,12 +3443,13 @@ first `mount`. Why: a composition without extensions carries only the stub check
   category), its `presets` (pure choices), its label lines (`labels`: id, priority, group), its target `keywords` and
   `session` (`kinds`, the `v5` transformer ids it translates). The themes are in the catalog from creation and a theme
   of these named (a preset's, a pick, a document's) loads the part first (Themes › On demand); the presets, keywords and
-  labels are composed at creation (a label's line is the loaded part's, none before). Why: what the start must offer (a
-  model colored by its confidence on load, v5's presets and queries) without the part's code. Its commands are
-  registered as proxies (an override's `null` leaves one out, a patch's title and key apply): listed, keyed, run.
-  Declared `params` are checked before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a
-  loaded command's do. Its formats are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors'
-  overrides are checked at creation and applied when it loads.
+  labels are composed at creation (a label's line is the loaded part's, none before; a preset's `after` runs the part's
+  commands, so applying it loads the part: Presets › Apply). Why: what the start must offer (a model colored by its
+  confidence on load, v5's presets and queries) without the part's code. Its commands are registered as proxies (an
+  override's `null` leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params` are checked
+  before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do. Its formats
+  are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors' overrides are checked at creation and
+  applied when it loads.
 - **Its menu prefixes** (`stub.prefixes`: `char`, `title`, `placeholder`; a palette prefix is a place, its label
   declared) are the menu's from creation: typing one loads the part (a row says it is loading; a failed load says why,
   its row retries); its `changed` is `plugin.extensions.list`, so as the part lands its rows are the loaded part's

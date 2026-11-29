@@ -179,3 +179,63 @@ describe('assembly symmetry (Struct* plugin part)', () => {
     expect(one).toMatchObject({ ok: false, detail: { code: 'struct.scene.not-found' } });
   });
 });
+
+// v5's "Assembly Symmetry" representation preset, declared by the stub (the package's `_spec`, Plugin part): in the
+// catalog before the part loads, applied through it (its first run loads it) as one step.
+describe("assembly symmetry's preset", () => {
+  const Id = 'assembly-symmetry.preset.symmetry';
+  const components = (p: StructPlugin, s: string) => p.models.scene.children(s, 'components').value.map((c) => c.label);
+
+  it('is in the catalog from creation, nothing loaded: "Assembly Symmetry" in Annotation, its params v5\'s', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    const info = p.models.presets.catalog.value.find((i) => i.id === Id);
+    expect(info).toMatchObject({ title: 'Assembly Symmetry', group: 'Annotation', kind: 'representation' });
+    expect(p.models.presets.appliesNow(structure, Id)).toBe(true);
+    const params = p.models.presets.get(Id)!.params(p.models.presets.facts(structure));
+    expect(Object.keys(params)).toEqual(['ignoreHydrogens', 'quality', 'theme', 'colorByCluster']);
+    expect(state(p)).toBe('stub');
+  });
+
+  it('applies the automatic look, then the axes and the cluster coloring through the loaded part, as one step', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    const before = steps(p);
+    const r = await run(p, 'structure.apply-preset', { preset: Id });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(state(p)).toBe('loaded');
+    expect(row(p, structure)).toMatchObject({ shown: true, chosen: 1, colorByCluster: true });
+    expect(components(p, structure).length).toBeGreaterThan(0);
+    expect(p.models.presets.applied(structure).value?.id).toBe(Id);
+    expect(steps(p)).toBe(before + 1);
+    // undone whole: no axes, no coloring
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure)).toMatchObject({ shown: false, colorByCluster: false });
+  });
+
+  it('Color by cluster off: the axes only; C1 only: the look kept, nothing shown (v5)', async () => {
+    const a = await setup(hemoglobinCif(), HemoglobinSymmetry);
+    expect((await run(a.plugin, 'structure.apply-preset', { preset: Id, params: { colorByCluster: false } })).ok).toBe(
+      true,
+    );
+    await a.plugin.settle();
+    expect(row(a.plugin, a.structure)).toMatchObject({ shown: true, colorByCluster: false });
+    await a.plugin.dispose();
+    const b = await setup(heterodimerCif(), AsymmetricSymmetry);
+    const r = await run(b.plugin, 'structure.apply-preset', { preset: Id });
+    expect(r.ok, r.message).toBe(true);
+    await b.plugin.settle();
+    expect(row(b.plugin, b.structure)).toMatchObject({ shown: false, colorByCluster: false });
+    expect(b.plugin.models.presets.applied(b.structure).value?.id).toBe(Id);
+  });
+
+  it('a fetch that fails fails the apply, nothing changed', async () => {
+    const { plugin: p, structure } = await setup(hemoglobinCif());
+    const looks = components(p, structure);
+    const r = await run(p, 'structure.apply-preset', { preset: Id });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.properties.failed' } });
+    await p.settle();
+    expect(components(p, structure)).toEqual(looks);
+    expect(p.models.presets.applied(structure).value?.id).not.toBe(Id);
+  });
+});

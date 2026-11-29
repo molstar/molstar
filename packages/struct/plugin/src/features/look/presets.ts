@@ -11,6 +11,7 @@
 
 import type { Node, Params, Value } from '@molstar/core/repr/tree';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { StructResult } from '../../commands/types.js';
 import type { StructIssue } from '../../reporting/log.js';
 import type { Target } from '../component/target.js';
 
@@ -66,7 +67,17 @@ export interface StructPreset<P extends PD.Params = PD.Params> {
   choose?(facts: StructureFacts, values: PD.Values<P>): { readonly id: string; readonly params?: object };
   /** An engine preset applied for real: no preview, no dry run (`wrapped.ts`). */
   readonly wrapped?: boolean;
+  /**
+   * What it does after its nodes are written, in the apply's one step (plugin › Presets › Apply): commands run by id
+   * through `run` (a lazy extension's: the first run loads it), their results read to decide the next, for each
+   * structure it is applied to. A run that fails fails the apply (a group is all or nothing): nothing is changed. Not in
+   * a dry run or a preview (they show the nodes).
+   */
+  after?(structure: string, values: PD.Values<P>, run: PresetRun): Promise<void>;
 }
+
+/** How a preset's `after` runs a command (in the apply's group): its result, a failure already failing the apply. */
+export type PresetRun = (command: string, args: object) => Promise<StructResult>;
 
 /** The common params: hydrogens, quality, the theme (global, carbon and symmetry colors, focus). */
 export const CommonPresetParams = {
