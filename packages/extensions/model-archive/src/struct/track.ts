@@ -6,8 +6,9 @@
 
 // The confidence track (the package's `_spec`, Plugin part; plugin › Sequence › Tracks): each residue's pLDDT under
 // the letters, a Seq* `values` layer over a list a polymer entity (the band's description makes the values nodes on the
-// entities' sequences), colored by the confidence theme's four bands (Seq*'s `binned` palette over the value; a score
-// on a band's edge by the theme's rule, `confidenceValue`). A structure with no pLDDT draws nothing.
+// entities' sequences), colored by the confidence theme's four bands (Seq*'s `binned` palette over the value; the bins'
+// edges just above 50, 70 and 90, so a score on an edge is in the lower band as the theme's "above" rule has it, the
+// value itself true). A structure with no pLDDT draws nothing.
 
 import type { Structure } from '@molstar/model/model/structure';
 import { type ResidueIndex, Unit } from '@molstar/model/model/structure';
@@ -16,6 +17,13 @@ import { PlddtBands } from '../quality-assessment/plddt-bands.js';
 import { QualityAssessment } from '../quality-assessment/prop.js';
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+/**
+ * How far above a band's edge its bin starts: the palette's bins are closed and the higher one takes a shared edge, so
+ * an edge moved up by this puts a score of exactly 90 in "Confident" (the theme: above 90 is Very high). Far under the
+ * scores' resolution.
+ */
+export const BandEdgeShift = 1e-9;
 
 /** The bands as Seq*'s binned palette over the value, from the lowest (edges 0, 50, 70, 90, 100). */
 export const ConfidenceColor = {
@@ -30,7 +38,7 @@ export const ConfidenceColor = {
           ...[...PlddtBands]
             .reverse()
             .slice(1)
-            .map((b) => b.above),
+            .map((b) => b.above + BandEdgeShift),
           100,
         ],
         colors: [...PlddtBands].reverse().map((b) => hex(b.color)),
@@ -38,17 +46,6 @@ export const ConfidenceColor = {
     },
   },
 } as const;
-
-const BandEdges: ReadonlySet<number> = new Set(PlddtBands.map((b) => b.above).filter(Number.isFinite));
-
-/**
- * A score as the binned palette reads it: the theme's rule is a band's `above` (a score of exactly 90 is Confident, 70
- * Low, 50 Very low) and the palette's bins are closed with the highest taking a shared edge, so a score on an edge is put
- * one step below it.
- */
-export function confidenceValue(score: number): number {
-  return BandEdges.has(score) ? score - score * Number.EPSILON : score;
-}
 
 /**
  * The track's layer for a structure: a value a position of each polymer entity's sequence (its first chain's; a copy's
@@ -79,7 +76,7 @@ export function confidenceLayer(structure: Structure | undefined): SequenceTrack
       const p = seqIds.value(r) - 1;
       if (typeof v !== 'number' || p < 0) continue;
       while (list.length < p) list.push(Number.NaN);
-      list[p] = confidenceValue(v * scale);
+      list[p] = v * scale;
     }
   }
   return { type: 'values', color: ConfidenceColor, values };
