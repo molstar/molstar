@@ -547,10 +547,10 @@ export class SsaoPass {
       this.ssaoDepthTransparentTexture.define(sw, sh);
       this.depthBlurProxyTexture.define(sw, sh);
 
-      const hw = Math.floor(sw * 0.5);
-      const hh = Math.floor(sh * 0.5);
-      const qw = Math.floor(sw * 0.25);
-      const qh = Math.floor(sh * 0.25);
+      const hw = Math.max(1, Math.floor(sw * 0.5));
+      const hh = Math.max(1, Math.floor(sh * 0.5));
+      const qw = Math.max(1, Math.floor(sw * 0.25));
+      const qh = Math.max(1, Math.floor(sh * 0.25));
 
       this.depthHalfTargetOpaque.setSize(hw, hh);
       this.depthQuarterTargetOpaque.setSize(qw, qh);
