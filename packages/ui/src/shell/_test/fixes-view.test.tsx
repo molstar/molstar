@@ -52,6 +52,47 @@ describe('the shell view’s review regressions', () => {
     m.dispose();
   });
 
+  it('the busy card is centred on the main area (the canvas), not the shell: the panels beside it stay in sight', async () => {
+    const busy = new State<ShellBusy | undefined>(undefined);
+    const m = mountShell([probeView('home')], {}, { busy });
+    const rect = (x: number, y: number, width: number, height: number) =>
+      ({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, toJSON: () => ({}) }) as DOMRect;
+    // the overlay (over the shell) 1000 × 600 at (10, 20); the main area its left 640 px past a 48 px rail
+    vi.spyOn(m.main(), 'getBoundingClientRect').mockReturnValue(rect(58, 20, 640, 600));
+    busy.set({ label: 'Rendering frame 2 of 12' });
+    flush();
+    vi.spyOn(m.q<HTMLElement>('[role="alertdialog"]')!, 'getBoundingClientRect').mockReturnValue(
+      rect(10, 20, 1000, 600),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    flush();
+    const place = m.q<HTMLElement>('[role="alertdialog"] [data-busy-place]')!;
+    expect(place).not.toBeNull();
+    // its four edges from the overlay's: left 48, right 1000 − 48 − 640, top and bottom 0
+    expect(place.style.inset).toBe('0px 312px 0px 48px');
+    expect(place.querySelector('[role="progressbar"]')).not.toBeNull();
+    // the fill a share of its track, never past it (the layout check measures the box in both directions)
+    const fill = () => place.querySelector<HTMLElement>('[role="progressbar"] > span')!.style.width;
+    const widths = [-0.5, 0, 0.5, 1, 1.5].map((progress) => {
+      busy.set({ label: 'Rendering', progress });
+      flush();
+      return fill();
+    });
+    expect(widths).toEqual(['0%', '0%', '50%', '100%', '100%']);
+    expect(place.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('100');
+    // the main area with no size (hidden): back on the whole overlay
+    vi.spyOn(m.main(), 'getBoundingClientRect').mockReturnValue(rect(0, 0, 0, 0));
+    busy.set(undefined);
+    flush();
+    busy.set({ label: 'Again' });
+    flush();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(m.q<HTMLElement>('[role="alertdialog"] [data-busy-place]')!.style.inset).toBe('');
+    busy.set(undefined);
+    flush();
+    m.dispose();
+  });
+
   it('a view registered anew under its id is a new rail button (its new title and icon)', () => {
     const m = mountShell([probeView('home')]);
     m.shell.show('home');

@@ -24,3 +24,9 @@ row's help is here; layout is the styles spec's (styles §5), the rest the code'
   exactly `on` and `off` a switch with its settings behind a sliders button (`OnOffControl`). Never a strip: a form's
   field is set, not flipped, and a strip of long names wraps where a select stays one line. A host wanting a strip for a
   mode draws it itself, outside the form, by the rule (`segmentedFits`), or as an editor (`ParamsEditors`).
+- **A choice that cannot be picked now is listed greyed with why** (`ParamsFormModel.disableChoices`, by value; the
+  `Select`'s `disabled`): the reason under its label, never in it, its description and tooltip; a press picks nothing,
+  the arrows skip it, and a press leaves the focus where it was; with none to pick the list itself takes the focus; it
+  follows a change while open. One that cannot apply here at all is left out (`choiceWhen`). The form's only: `set`,
+  `load`, a command or a session still take such a value (the command checks it). Why: a label with a reason in it reads
+  as another choice, and a reason seen is a step the person can take (video export's Story: add a step).

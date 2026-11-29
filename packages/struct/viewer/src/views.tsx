@@ -164,7 +164,7 @@ export function DefaultParts(): PlaceContribution[] {
       id: 'core.tab.snapshots',
       label: 'Snapshots',
       icon: 'camera',
-      // the list fills, the editor keeps its height (viewer › Snapshots)
+      // the list its rows' height, the editor under it at its own (viewer › Snapshots)
       fill: true,
       view: SnapshotsView,
     },

@@ -6,6 +6,7 @@
 
 import { type MaybeReactive, setAttr, watch } from '../../dom/index.js';
 import { held } from '../../state.js';
+import { EscapeClaim } from '../popover/dismiss.js';
 import { classes } from './_generated/text-input.module.css.js';
 
 export interface TextInputProps {
@@ -16,7 +17,10 @@ export interface TextInputProps {
   placeholder?: MaybeReactive<string>;
   /** A secret (an API key): its characters hidden. */
   type?: 'text' | 'password';
-  /** A search or filter field: Escape empties it (then, empty, lets Escape through to close what it is in). */
+  /**
+   * A search or filter field: Escape empties it (then, empty, lets Escape through to close what it is in). While it holds
+   * text it claims Escape (`data-msui-escape="own"`), so an overlay it is in waits for the next one (shell §4).
+   */
   search?: boolean;
   /**
    * As `Button`'s sizes: `md` (default) a row's height (24px), for a field on its own (a toolbar's filter); `sm` a
@@ -47,7 +51,10 @@ export function TextInput(props: TextInputProps) {
       data-tip={props.title}
       aria-label={props['aria-label']}
       spellcheck={false}
-      onInput={(e) => props.onInput?.((e.currentTarget as HTMLInputElement).value)}
+      onInput={(e) => {
+        claim();
+        props.onInput?.((e.currentTarget as HTMLInputElement).value);
+      }}
       onKeyDown={(e) => {
         const el = e.currentTarget as HTMLInputElement;
         // A key that ends an IME composition (Enter, Escape) is the composition's, not the field's.
@@ -55,6 +62,7 @@ export function TextInput(props: TextInputProps) {
         if (e.key === 'Enter') props.onSubmit?.(el.value);
         else if (e.key === 'Escape' && props.search && el.value) {
           el.value = '';
+          claim();
           props.onInput?.('');
           e.preventDefault();
           e.stopPropagation();
@@ -62,11 +70,16 @@ export function TextInput(props: TextInputProps) {
       }}
     />
   ) as HTMLInputElement;
+  // A search with text has an Escape of its own to run first: the overlays' rule leaves it to the field (dismiss.ts).
+  function claim() {
+    if (props.search) setAttr(input, EscapeClaim, input.value ? 'own' : false);
+  }
   // The value by itself: written only when it changes, so a change of the placeholder or `disabled` leaves what was
   // typed in a field the host does not echo; and only when it differs, so an echo leaves the caret where it is.
   watch([value], () => {
     const v = value.value ?? '';
     if (input.value !== v) input.value = v;
+    claim();
   });
   watch([placeholder, disabled], () => {
     setAttr(input, 'placeholder', placeholder.value || undefined);

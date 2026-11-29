@@ -333,19 +333,20 @@ a press on a button that takes no focus (Safari) left it in the field that had i
 - **Closed however the focus moved** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't
   have focus"): its scrim lets the pointer through (ui's `passThrough`), so the canvas behind stays usable. **Escape's
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
-  what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it), then the
-  tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the topmost overlay (the
-  command menu), then the keymap, whose Escape is the last rung: the focus cleared, else the selection (`focus.escape`,
-  plugin › Focus › Escape); on the page's body too, one press one rung (taken there, the engine's window listener, the
-  canvas's keys, never sees it; with the menu closed and the pointer over the canvas, its keys run the same keymap).
-  Never in a text field (the key input's rule). Why the focus and the selection on two presses: one press is one rung
-  everywhere in the order, and the focus (what a click made) goes before the selection (what the person built, which
-  Escape should not lose with it); the cleared selection's Restore stays in the bar's place. **A press outside it**
-  closes it and does nothing else: on the page's chrome (a panel, the toolbar, the rail, its own corner item) the press
-  and its click are held; on the canvas a click is taken by the plugin's `canvasClicks` port (the viewer extension's),
-  no binding run; a drag is no click: it turns the camera and leaves the menu. **Not modal** (no `aria-modal`, no Tab
-  trap): with the focus on the page's body, Tab or the menu's key goes back into its input; closing gives the focus back
-  to what opened it.
+  what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it; ui's overlays,
+  a popover, a menu, a select's list, a toolbar's menu, a card, take it wherever the focus is: ui shell §4, the
+  dismissal rule), then the tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the
+  topmost overlay (the command menu), then the keymap, whose Escape is the last rung: the focus cleared, else the
+  selection (`focus.escape`, plugin › Focus › Escape); on the page's body too, one press one rung (taken there, the
+  engine's window listener, the canvas's keys, never sees it; with the menu closed and the pointer over the canvas, its
+  keys run the same keymap). Never in a text field (the key input's rule). Why the focus and the selection on two
+  presses: one press is one rung everywhere in the order, and the focus (what a click made) goes before the selection
+  (what the person built, which Escape should not lose with it); the cleared selection's Restore stays in the bar's
+  place. **A press outside it** closes it and does nothing else: on the page's chrome (a panel, the toolbar, the rail,
+  its own corner item) the press and its click are held; on the canvas a click is taken by the plugin's `canvasClicks`
+  port (the viewer extension's), no binding run; a drag is no click: it turns the camera and leaves the menu. **Not
+  modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's key goes back into its
+  input; closing gives the focus back to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.
@@ -1114,12 +1115,13 @@ edits are saved, never undone (plugin › Session › Snapshots).
   `when`: no state server, not https, nothing loaded), then the page with `?snapshot-url=` (the app opens it first),
   copied where the page has a clipboard and shown under the toolbar (Copy, Close). While one runs, More is greyed with
   what runs.
-- **Editor** (the current step's, under the list at a fixed height, its header the step and "n of N"): Name
-  (`snapshot.rename`), Key (`snapshot.set-key`: the `#key` and `apply-snapshot=` links to it renamed in every
-  description in the same edit), Show for in seconds (`snapshot.set-duration`; the list's delay is `null`), Description
-  in Markdown (`snapshot.set-description`) and its Preview, whose links are drawn and run nothing (no click, no
-  highlight). The key is checked as it is typed (EC-181: empty, not a key, another step's), said at the field, never
-  set; the form follows the step unless a refused key is being typed.
+- **Editor** (the current step's, right under the list at a fixed height, the list as tall as its rows: ui styles §8.4,
+  `ViewPart`, its header the step and "n of N"): Name (`snapshot.rename`), Key (`snapshot.set-key`: the `#key` and
+  `apply-snapshot=` links to it renamed in every description in the same edit), Show for in seconds
+  (`snapshot.set-duration`; the list's delay is `null`), Description in Markdown (`snapshot.set-description`) and its
+  Preview, whose links are drawn and run nothing (no click, no highlight). The key is checked as it is typed (EC-181:
+  empty, not a key, another step's), said at the field, never set; the form follows the step unless a refused key is
+  being typed.
 
 ## Story
 
@@ -1484,7 +1486,9 @@ first. The rules:
 - **L5 nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest surface or
   clipping box; no panel, card, menu or overlay scrolls sideways (a table or code in text, a sequence (`data-scroll-x`)
   may).
-- **L6 no overlap** of siblings in a row (`overlap`).
+- **L6 no overlap** of siblings in a row (`overlap`); nothing in a table cell painted past it into the next column
+  (`cell-overlap`: a key cap that does not wrap); no empty band under a stacked part's content above its divider
+  (`part-gap`, but a `ViewPart fill`: ui styles §8.4).
 - **L7 targets** (`small-target`): a press target at least a line of text (16 px) either way.
 - **L8 labelled fields** (`field-unlabelled`): a select or text input in a row has its label in the row's label column
   (text of the row beside the control), never only an `aria-label` that shows the value alone.

@@ -338,6 +338,45 @@ export function analyzeLayout(options) {
       }
     }
 
+    // L6: a table's cell holds what is in it: nothing painted past its edge into the next column (a key cap that does
+    // not wrap in a fixed column); a cell that clips cuts it, L4's
+    if (el.matches('td, th') && !clips(s)) {
+      // what an inner box cuts or scrolls (its own rules') and what floats (a `[popover]` in the top layer, placed by
+      // itself) is not the cell's
+      const held = (d) => {
+        if (d.closest('[popover]') && el.contains(d.closest('[popover]'))) return true;
+        for (let a = d.parentElement; a && a !== el; a = a.parentElement) if (clips(getComputedStyle(a))) return true;
+        return false;
+      };
+      for (const d of el.querySelectorAll('*')) {
+        if (d.closest(Skip) || !visible(d) || held(d)) continue;
+        const dr = d.getBoundingClientRect();
+        const past = Math.max(end(dr) - end(r), start(r) - start(dr));
+        if (past > tol) {
+          report('cell-overlap', d, `${Math.round(past)} px past its cell ${stableSelector(el)}`);
+          break;
+        }
+      }
+    }
+
+    // L6: a part stacked over another (before a view's divider, styles §8.4) is as tall as what it shows: no empty band
+    // under its content above the divider (a list of a few rows over its editor), unless it fills on purpose
+    // (`ViewPart fill`, `data-view-part="fill"`: a virtual list over its inspector). Read from the part: the divider, a
+    // hairline, is no box `visible` counts.
+    const divider = el.nextElementSibling;
+    if (
+      divider?.getAttribute('role') === 'separator' &&
+      divider.getAttribute('aria-orientation') === 'horizontal' &&
+      el.getAttribute('data-view-part') !== 'fill'
+    ) {
+      let bottom = r.top;
+      for (const d of el.querySelectorAll('*')) {
+        if (!d.closest(Skip) && visible(d)) bottom = Math.max(bottom, d.getBoundingClientRect().bottom);
+      }
+      const band = r.bottom - bottom;
+      if (band > 16) report('part-gap', el, `${Math.round(band)} px empty under its content, above its divider`);
+    }
+
     // L3: a strip that wraps is an even grid: segments of one width, on the first row's columns
     if (el.getAttribute('role') === 'radiogroup') {
       const segs = [...el.querySelectorAll(':scope > [role="radio"]')].filter(visible);

@@ -29,6 +29,7 @@ export const classes = {
   'heading': 'msui-shell-view-heading',
   'host': 'msui-shell-view-host',
   'kind': 'msui-shell-view-kind',
+  'part': 'msui-shell-view-part',
   'pinned': 'msui-shell-view-pinned',
   'pinnedBody': 'msui-shell-view-pinnedBody',
   'pinnedHeader': 'msui-shell-view-pinnedHeader',
@@ -157,6 +158,17 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 
   &:empty {
     display: none;
+  }
+}
+
+.msui-shell-view-part {
+  flex-direction: column;
+  flex: 0 auto;
+  min-height: 0;
+  display: flex;
+
+  &[data-view-part="fill"] {
+    flex: 1 1 0;
   }
 }
 

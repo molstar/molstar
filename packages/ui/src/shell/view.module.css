@@ -148,6 +148,18 @@
 
 /* Two parts of a view stacked in it (`ViewDivider`, a tree over its inspector): the footer's hairline, across the
    view's width (through a fill view's side padding), the part under it a step below it. */
+/* A stacked part (`ViewPart`, styles §8.4): its content's height, shrinking to scroll; `fill` all the room. */
+.part {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+
+  &[data-view-part="fill"] {
+    flex: 1 1 0;
+  }
+}
+
 .divider {
   flex: none;
   height: 0;

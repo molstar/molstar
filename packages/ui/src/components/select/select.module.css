@@ -116,7 +116,8 @@
     color: var(--msui-accent-strong);
   }
 
-  /* Cannot be picked now (its reason is the tooltip): greyed, no hover. */
+  /* Cannot be picked now (its reason under the label, and the tooltip): greyed, no hover, the row as tall as its two
+     lines. */
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
     cursor: default;
@@ -130,6 +131,22 @@
 
 .optionLabel {
   min-width: 0;
+}
+
+/* An option's label over its reason while it is unavailable (styles §2: the reason 11/16, subtle), a unit's padding in
+   its row then. */
+.optionText {
+  display: grid;
+  min-width: 0;
+
+  [aria-disabled="true"] > & {
+    padding-block: var(--msui-space-1);
+  }
+}
+
+.optionReason {
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
 }
 
 .group {

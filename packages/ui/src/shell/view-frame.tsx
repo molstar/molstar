@@ -305,6 +305,21 @@ export function ViewEmpty(props: { children: Child; action?: Child }) {
 }
 
 /**
+ * A part of a view stacked over another, a `ViewDivider` apart (styles §8.4): as tall as its content (a list's rows),
+ * at most what the parts under it leave (it scrolls then), the room left over under the last part; `fill` takes all the
+ * room instead (a virtual list over its inspector, kept at the foot). Marked `data-view-part` (the layout check's
+ * part-gap rule reads it).
+ */
+export function ViewPart(props: { children: Child; fill?: boolean }) {
+  return <div {...viewPart(props.fill)}>{props.children}</div>;
+}
+
+/** A `ViewPart`'s props, for an element of a view's own that is the part (its handlers, its ref): spread on it. */
+export function viewPart(fill?: boolean): { class: string; 'data-view-part': 'fill' | 'fit' } {
+  return { class: classes.part, 'data-view-part': fill ? 'fill' : 'fit' };
+}
+
+/**
  * A hairline between two parts of a view stacked in it (a tree over its inspector, styles §8.4): the footer's line,
  * across the view's width; the part under it starts its content a step below (its header on the view's inset).
  */

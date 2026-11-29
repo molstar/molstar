@@ -11,6 +11,7 @@ import { defineStyles } from '../../styles/registry.js';
 export const classes = {
   'busy': 'msui-shell-busy',
   'busyCard': 'msui-shell-busyCard',
+  'busyPlace': 'msui-shell-busyPlace',
   'busyRow': 'msui-shell-busyRow',
   'card': 'msui-shell-card',
   'cardSlot': 'msui-shell-cardSlot',
@@ -571,6 +572,13 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   inset: 0;
 }
 
+.msui-shell-busyPlace {
+  place-items: center;
+  display: grid;
+  position: absolute;
+  inset: 0;
+}
+
 .msui-shell-busyCard {
   gap: var(--msui-space-2);
   width: min(320px, calc(100% - 2 * var(--msui-space-4)));
@@ -595,24 +603,33 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
   & > span {
     background: var(--msui-accent);
-    height: 100%;
+    block-size: 100%;
+    max-inline-size: 100%;
     transition: width var(--msui-motion-fast) var(--msui-ease);
+    margin-inline-end: auto;
     display: block;
   }
 
   &[data-indeterminate] > span {
+    background: linear-gradient(to right, transparent 35%, var(--msui-accent) 35% 65%, transparent 65%) 100% 0 / 300% 100%
+      no-repeat;
     animation: msui-shell-indeterminate 1.2s var(--msui-ease-in-out) infinite;
-    width: 30% !important;
+    transition: none;
+    inline-size: 100% !important;
+  }
+
+  &[data-indeterminate]:dir(rtl) > span {
+    animation-direction: reverse;
   }
 }
 
 @keyframes msui-shell-indeterminate {
   from {
-    translate: -100%;
+    background-position-x: 100%;
   }
 
   to {
-    translate: 340%;
+    background-position-x: 0%;
   }
 }
 

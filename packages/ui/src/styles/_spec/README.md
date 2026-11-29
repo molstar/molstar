@@ -375,7 +375,11 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **Parts stacked in a view** (a tree over its inspector) are a `ViewDivider` apart: the footer's hairline across the
   view's width, the part under it a step below it (its header on the inset). Why: the author, "maybe add border between
   the scene tree and inspect? and adjust padding accordingly?"; one pattern for every view that stacks parts. A
-  resizable split stays the shell's (its layout's splitters), not a view's.
+  resizable split stays the shell's (its layout's splitters), not a view's. **A part is as tall as its content**
+  (`ViewPart`: a list's rows, shrinking to scroll when the parts under it leave less), the room left under the last
+  part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a virtual tree over its inspector, kept at
+  the foot). Why: a list of a few rows filling its part left an empty band over its editor (Snapshots); the layout
+  check's `part-gap` reads it.
 - **SNFG symbols** (`SnfgGlyph`, `components/icon/snfg.ts`): a saccharide's symbol as an inline SVG from a shape and
   colors (a divided shape in two, SNFG's halves), outlined in `currentColor`, sized as an icon (§4.1); the mapping from
   a residue to its symbol is the host's (no model in ui), so a tree row, a sequence band and a hover label share it.

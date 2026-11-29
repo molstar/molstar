@@ -38,7 +38,8 @@ one) are the package's own; the v5 (`index.ts`, `ui.tsx`, `controls.ts`, `encode
 
 ## The tasks
 
-The four (Animation's first four), then Other; each greyed with its reason when it cannot play (EC-392).
+The four (Animation's first four), then Other; each greyed with its reason when it cannot play (EC-392): the select's
+unavailable option (`disableChoices`), the reason under the label, not picked.
 
 - **Spin** and **Rock**: the camera turned about an axis in camera space through its target (`turnedCamera`, v5's Camera
   Spin and Camera Rock math): Spin `2π × turns × i / n`, Rock `sin(2π × swings × i / n) × angle`; frame `i` of `n` from

@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- The layout check's fixture (cell-overlap, pass): the key cap wraps its words in its cell, the modifier beside it (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 300px; margin: 16px; background: #eee; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+th, td { padding: 4px 8px; text-align: start; vertical-align: top; overflow-wrap: anywhere; font-weight: normal; }
+kbd { display: inline-flex; gap: 4px; max-width: 100%; font: inherit; }
+kbd kbd { flex: none; min-width: 16px; padding: 0 4px; background: #ccc; white-space: nowrap; }
+kbd kbd:last-child { flex: 0 1 auto; min-width: 0; white-space: normal; }
+
+</style></head><body>
+<div class="panel"><table><tbody><tr><th scope="row"><kbd><kbd>⌘</kbd><kbd>Double click on nothing</kbd></kbd></th><td>Reset</td><td>Reset</td></tr></tbody></table></div>
+</body></html>

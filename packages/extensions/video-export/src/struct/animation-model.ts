@@ -5,9 +5,10 @@
  */
 
 // Export › Animation's model (the package's `_spec`, Viewer part), DOM-free: under the shared frame (the export model's
-// request: size, crop, overlays), the animation select (the four, then Other), the animation's own params in one form,
-// frame rate, format, quality, Encoding folded, name; the footer's states (checking, greyed with its reason, the output
-// line, Render, Saved with Save again and ✕, Cancelled) from `video.export`'s dry run and run. Saving is a port.
+// request: size, crop, overlays), the animation select (the four, then Other; one that cannot play greyed with its
+// reason), the animation's own params in one form, frame rate, format, quality, Encoding folded, name; the footer's
+// states (checking, greyed with its reason, the output line, Render, Saved with Save again and ✕, Cancelled) from
+// `video.export`'s dry run and run. Saving is a port.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -34,6 +35,13 @@ export interface AnimationPorts {
   save(file: StructFile): Promise<void> | void;
 }
 
+/** The animations that cannot play now, each with why: the select lists them greyed with it (`disableChoices`). */
+export function animationReasons(options: readonly AnimationOption[]): ReadonlyMap<string, string> {
+  const reasons = new Map<string, string>();
+  for (const o of options) if (o.reason) reasons.set(o.id, o.reason);
+  return reasons;
+}
+
 /** v5's presets (Encoding › Preset): a frame rate and a quality. */
 export const VideoPresets = {
   balanced: { label: 'Balanced (default)', fps: 30, quality: 'high' },
@@ -48,7 +56,7 @@ const isTask = (t: string) => (v: Record<string, any>) => v.animation !== t;
 
 /** The form's params: the animation, its own rows (by `hideIf`), frame rate, format, quality, Encoding, name. */
 export function animationParams(options: readonly AnimationOption[]) {
-  const animations = options.map((o) => [o.id, o.reason ? `${o.label} (${o.reason})` : o.label] as [string, string]);
+  const animations = options.map((o) => [o.id, o.label] as [string, string]);
   const axes: [string, string][] = [
     ['up', 'Up'],
     ['right', 'Right'],
@@ -286,6 +294,7 @@ export class AnimationModel {
         onChange: (_v, changed) => this.#changed(changed),
       },
     );
+    this.form.disableChoices('animation', animationReasons(video.animations.value));
     this.reason = derive(this.footer, (f) =>
       f.kind === 'checking'
         ? 'Checking the encoder…'
@@ -314,6 +323,7 @@ export class AnimationModel {
         const p = animationParams(o).animation;
         // the select's options in place (a story added while the tab is open), the form drawn again
         (this.form.params as { animation: PD.Select<string> }).animation.options = p.options;
+        this.form.disableChoices('animation', animationReasons(o));
         this.form.load({ ...this.form.values.value });
       }),
       plugin.models.export.request.subscribe(() => void this.check()),
