@@ -678,17 +678,19 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 ### Step labels
 
 A step says what was done to what: a command naming a target and a theme or a style returns its run's `label` from the
-one words module (`commands/step-words.ts`: `StepWords`, `targetWords`, `nodeWords`, `inSentence`), and `target: ''`
-(the target is in the label, not repeated beside it): `representation.color-by` "Color all by secondary structure",
-`representation.set` "Show polymer as ball & stick", `representation.color` "Color ligand red",
-`representation.add-layer` "Add transparency layer to water" (no article before a kind: it reads for every kind), a
-cleared value (`'clear'`) "Clear transparency on water", "Clear color on ligand", a targeted `structure.apply-preset`
-"Apply polymer cartoon to 1CBS" (untargeted: "Preset: <title>"). A target reads as typed; a node it names (`@ref`,
-`@ref: chain A`, `{ node }`) by its label, else its kind ("a component"), never its ref ("chain A of 1CBS"); a compiled
-query "the query", a combination "the combined selection", exact atoms "the picked atoms". A title inside a sentence
-takes the forms' casing (ui's `nameToLabel`: "chain ID"), lower case but for initialisms and words written their own way
-(`pLDDT`). Why: "Color by" with "all" beside it read as "Color by all", and a ref is no word (reporting › Language: one
-module per area).
+one words module (`commands/step-words.ts`: `StepWords`, `targetWords`, `nodeWords`, `colorWords`, `inSentence`; loaded
+with the first step that needs it, off the app's start), and `target: ''` (the target is in the label, not repeated
+beside it): `representation.color-by` "Color all by secondary structure", `representation.set` "Show polymer as ball &
+stick", `representation.color` "Color ligand red", `representation.add-layer` "Add transparency layer to water" (no
+article before a kind: it reads for every kind), a cleared value (`'clear'`) "Clear transparency on water", "Clear color
+on ligand", a targeted `structure.apply-preset` "Apply polymer cartoon to 1CBS" (untargeted or over `all`: "Preset:
+<title>"). A target reads by its `label` when it has one (what the person called it: a script's selection as written,
+"resn REA"), else as typed; a node it names (`@ref`, `@ref: chain A`, `{ node }`) by its label, else its kind ("a
+component"), never its ref ("chain A of 1CBS"); a compiled query "the query", a combination "the combined selection",
+exact atoms "the picked atoms". A color by its name when it has one ("red", from `#ff0000` too), else as hex. A title
+inside a sentence takes the forms' casing (ui's `nameToLabel`: "chain ID"), lower case but for initialisms and words
+written their own way (`pLDDT`). Why: "Color by" with "all" beside it read as "Color by all", and a ref is no word
+(reporting › Language: one module per area).
 
 ### Groups
 
@@ -752,10 +754,12 @@ viewer reacts (EC-240).
 
 ## Targets
 
-`Target` (`src/selection/types.ts`): plain JSON, what a command takes, a component holds, a session stores. Its `select`
-is an address form: `all`, `selection` (the live selection, read at run time), `keyword`, `address`, `query` (with its
-`language`), `expression` (compiled MolScript), `bundle` (exact atoms, with a `structureHash`), `node`, `combine`
-(union, intersect, subtract), `around` (a radius, whole residues by default), `live` (`selection`, `focus`).
+`Target` (`src/selection/types.ts`): plain JSON, what a command takes, a component holds, a session stores; an optional
+`label`, what the person called it (a script's selection as written), is the words a step says and never resolves
+anything (plugin › History › Step labels). Its `select` is an address form: `all`, `selection` (the live selection, read
+at run time), `keyword`, `address`, `query` (with its `language`), `expression` (compiled MolScript), `bundle` (exact
+atoms, with a `structureHash`), `node`, `combine` (union, intersect, subtract), `around` (a radius, whole residues by
+default), `live` (`selection`, `focus`).
 
 - **The target reader** (`plugin.targets`, `src/selection/reader.ts`) is the core's: every composition has it. Text is
   read in order: `selection`, `focus`, `all`; `@<node>`; a keyword (any case and number, `Ligands`) or an address; a

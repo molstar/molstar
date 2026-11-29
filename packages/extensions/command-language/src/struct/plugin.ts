@@ -318,7 +318,13 @@ export const CommandLanguageLoaded: StructExtension = {
   models(ctx) {
     const names = new NamesModel();
     const session = createScriptSession();
-    const console = new ConsoleModel({ commands: ctx.commands, scene: sceneOf(ctx), names, session });
+    const console = new ConsoleModel({
+      commands: ctx.commands,
+      scene: sceneOf(ctx),
+      names,
+      session,
+      log: ctx.models.log,
+    });
     return { names, console, session } satisfies CommandLanguageModels;
   },
   // what the commands named goes back with a step's Undo and a failed run (_spec §11.1)

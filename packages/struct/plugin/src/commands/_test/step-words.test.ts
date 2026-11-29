@@ -42,13 +42,22 @@ describe('the words', () => {
     expect(targetWords({ select: { node: 'c2' } }, node)).toBe('a component');
     expect(targetWords({ select: { expression: 'x' } }, node)).toBe('the query');
     expect(targetWords({ select: { combine: 'union', of: [{ all: true }] } }, node)).toBe('the combined selection');
+    // a script's compiled selection reads as the person wrote it
+    expect(targetWords({ select: { expression: 'x' }, label: 'resn REA' }, node)).toBe('resn REA');
+    expect(targetWords({ select: { node: 'c2' }, label: 'chain A' }, node)).toBe('chain A');
+    // a color by its name when it has one, else as hex
     expect(colorWords('red')).toBe('red');
-    expect(colorWords(0xff0000)).toBe('#ff0000');
+    expect(colorWords('#ff0000')).toBe('red');
+    expect(colorWords(0xff0000)).toBe('red');
+    expect(colorWords('#123457')).toBe('#123457');
+    expect(colorWords(0x123457)).toBe('#123457');
   });
 
   it('the sentences: no article before a kind, a clear reads as clearing', () => {
     expect(StepWords.colorBy('all', 'Secondary Structure')).toBe('Color all by secondary structure');
     expect(StepWords.preset('Atomic Detail')).toBe('Preset: Atomic Detail');
+    // a load's preset over everything is the preset's own step
+    expect(StepWords.preset('Automatic', 'all')).toBe('Preset: Automatic');
     for (const kind of ['transparency', 'emissive', 'substance', 'clipping', 'wiggle'])
       expect(StepWords.layer(kind, 'water')).toBe(`Add ${kind} layer to water`);
     expect(StepWords.clear('color', 'the selection')).toBe('Clear color on the selection');

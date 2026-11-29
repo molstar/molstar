@@ -181,6 +181,40 @@ describe('the command language on Struct*: a submission', () => {
     expect(sceneOf(p)).toEqual(before);
   });
 
+  it('a step’s runs say what was done to what in the person’s words (plugin › History › Step labels)', async () => {
+    const p = await with1cbs();
+    expect((await run(p, 'pymol', 'color red, resn REA')).ok).toBe(true);
+    expect(p.models.history.steps.value[0].runs).toContain('Color resn REA red');
+    expect((await run(p, 'pymol', 'show sticks, chain A')).ok).toBe(true);
+    expect(p.models.history.steps.value[0].runs).toContain('Show chain A as ball & stick');
+    for (const s of p.models.history.steps.value.flatMap((x) => x.runs))
+      expect(s).not.toMatch(/the query|#ff0000|Show sticks as/);
+  });
+
+  it('a typed line that does not read stays at the field (reporting › Language: a check before a run), unlogged', async () => {
+    const p = await with1cbs();
+    const console = commandLanguageModels((await loaded(p)).models)!.console;
+    expect(console.inspect('load nonexistent_xyz.pdb').kind).toBe('error');
+    expect(await console.submit('load nonexistent_xyz.pdb')).toEqual([]);
+    p.models.log.flush();
+    expect(p.models.log.entries.value.filter((e) => e.source === 'script')).toEqual([]);
+  });
+
+  it('a submitted script refused before it runs is in the plugin’s log, as a failed run is (reporting › One log)', async () => {
+    const p = await with1cbs();
+    const console = commandLanguageModels((await loaded(p)).models)!.console;
+    console.addFiles([{ name: 'bad.pml', bytes: new TextEncoder().encode('load nonexistent_xyz.pdb\n') }]);
+    await console.submit('');
+    expect(console.entries.value.map((e) => [e.input, e.state])).toContainEqual(['bad.pml', 'failed']);
+    p.models.log.flush();
+    const logged = p.models.log.entries.value.filter((e) => e.source === 'script' && e.kind === 'error');
+    expect(logged.map((e) => e.text).join('\n')).toMatch(/nonexistent_xyz\.pdb/);
+    // a runtime failure: the runner's entry, once
+    await console.submit('color blue, resn ZZZ');
+    p.models.log.flush();
+    expect(p.models.log.entries.value.filter((e) => e.text.includes('resn ZZZ'))).toHaveLength(1);
+  });
+
   it('VMD: reps added to the top molecule, in its own step', async () => {
     const p = await with1cbs();
     const r = await run(p, 'vmd', 'mol representation Licorice\nmol selection {resname REA}\nmol addrep top');

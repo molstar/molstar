@@ -321,7 +321,14 @@ Struct\* packages (Biome). The Prism entries stay until Prism goes.
   in bold and its summary, then the completions (a color's swatch); ↑ ↓ move in it, Tab or Enter take one, Esc closes it
   until the next keystroke, Mod+I lists every command on the empty field; with no card, ↑ ↓ walk the history (the plugin
   session's, 200 lines). A drop on the tab adds chips.
-- A run here is quiet: no toast (the transcript says it); the menu's runs are not in the transcript.
+- A run here is quiet: no toast (the transcript says it); the menu's runs are not in the transcript. It is still in the
+  plugin's one log (reporting › One log): a failed run is the runner's entry; a submission refused before it runs (a
+  script's lines that do not read, a file not given, `script.run`'s `check`) the console writes
+  (`ConsoleModelOptions.log`, an error, source `script`), since a quiet run reaches no status line. A typed line that
+  does not read is no submission: Enter keeps it at the field and runs nothing, so nothing is logged (a check at the
+  field, as a form's).
+- Its steps say what was done in the person's words: a target the console compiles carries the selection as written
+  (`Target.label`: "Color resn REA red", "Show chain A as ball & stick"; plugin › History › Step labels).
 
 ### 11.3 The menu's prefixes
 

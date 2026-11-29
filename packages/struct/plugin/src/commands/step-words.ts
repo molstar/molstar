@@ -7,6 +7,7 @@
 // A step's words (plugin › History, Step labels): what was done to what, "Color all by secondary structure", made by the
 // command that knows both (its run's `label`); the one module for them (reporting › Language).
 
+import { ColorNames } from '@molstar/core/util/color/names';
 import { nameToLabel } from '@molstar/ui/forms/labels';
 import type { Address, TargetInput } from '../selection/types.js';
 
@@ -49,6 +50,7 @@ export function targetWords(target: TargetInput | undefined, node: NodeWords): s
     if (at) return at[2] ? `${at[2]} of ${node(at[1])}` : node(at[1]);
     return t || 'all';
   }
+  if (target?.label) return target.label;
   return target ? addressWords(target.select, node) : 'all';
 }
 
@@ -66,11 +68,18 @@ function addressWords(a: Address, node: NodeWords): string {
   return 'the selection';
 }
 
-/** A color as a step says it: as given ("red", "#ff0000"), a number as hex. */
+/** A color's name by its value (the first name a value has: Mol*'s CSS names), made at the first step that asks. */
+let NameOf: Map<number, string> | undefined;
+
+/** A color as a step says it: its name when it has one ("red", from `#ff0000` or `0xff0000` too), else as hex. */
 export function colorWords(color: unknown): string {
-  if (typeof color === 'string') return color;
-  if (typeof color === 'number') return `#${color.toString(16).padStart(6, '0')}`;
-  return 'a color';
+  const hex = typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? Number.parseInt(color.slice(1), 16) : color;
+  if (typeof hex !== 'number') return typeof color === 'string' ? color : 'a color';
+  if (!NameOf) {
+    NameOf = new Map();
+    for (const [name, value] of Object.entries(ColorNames)) if (!NameOf.has(value)) NameOf.set(value, name);
+  }
+  return NameOf.get(hex) ?? `#${hex.toString(16).padStart(6, '0')}`;
 }
 
 /** The steps' sentences: each names what was done and to what. No article before a kind: it reads for every kind. */
@@ -87,5 +96,5 @@ export const StepWords = {
   clear: (kind: string, target: string) => `Clear ${kind} on ${target}`,
   /** `structure.apply-preset` with a target: "Apply atomic detail to 1cbs"; without, the preset's own step. */
   preset: (preset: string, target?: string) =>
-    target ? `Apply ${inSentence(preset)} to ${target}` : `Preset: ${preset}`,
+    target && target !== 'all' ? `Apply ${inSentence(preset)} to ${target}` : `Preset: ${preset}`,
 } as const;

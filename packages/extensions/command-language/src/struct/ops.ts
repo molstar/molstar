@@ -70,7 +70,8 @@ const RepresentationTransformer = 'ms-plugin.structure-representation-3d';
 
 /** A target of a selection's part on one structure: its own MolQL there (no second parse). */
 export function targetOf(sel: Sel, w: Pick<Where, 'object' | 'ref'>): Target {
-  return { structures: [w.ref], select: { expression: selectionOn(sel, w.object) as never } };
+  // the selection as written: what the step says (plugin › History › Step labels), not the compiled query
+  return { structures: [w.ref], select: { expression: selectionOn(sel, w.object) as never }, label: sel.text };
 }
 
 /** A target of exact atoms on one structure: short MolQL by their place in the file, so it outlives the run. */
