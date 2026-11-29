@@ -37,6 +37,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
   readonly #disabled = new State<Readonly<Record<string, string>>>({});
   readonly #disabledBy = new Map<string, ReadonlyState<DisabledBy | undefined>>();
+  readonly #choicesDisabled = new Map<string, ReadonlyMap<unknown, string>>();
   readonly #pages = new State<readonly string[]>([]);
   #changes?: ReadonlyState<Changes>;
   readonly #changed = new Map<string, ReadonlyState<boolean>>();
@@ -214,6 +215,21 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
       this.#disabledBy.set(path, by);
     }
     return by;
+  }
+
+  /**
+   * Marks the choices of the select (or choice) at `path` that cannot be picked now, each with why, by value; none or an
+   * empty map: every one can. Its list, read as it opens, shows them greyed with their reason and the keyboard skips
+   * them (a choice that cannot apply here at all is the host's `choiceWhen`, left out).
+   */
+  disableChoices(path: string, reasons: ReadonlyMap<unknown, string> | undefined): void {
+    if (reasons?.size) this.#choicesDisabled.set(path, reasons);
+    else this.#choicesDisabled.delete(path);
+  }
+
+  /** Why the choice `value` of the select at `path` cannot be picked now (`disableChoices`), if it cannot. */
+  choiceDisabled(path: string, value: unknown): string | undefined {
+    return this.#choicesDisabled.get(path)?.get(value);
   }
 
   /**

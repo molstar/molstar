@@ -23,6 +23,8 @@ export const classes = {
   'menuPopover': 'msui-select-menuPopover',
   'option': 'msui-select-option',
   'optionLabel': 'msui-select-optionLabel',
+  'optionReason': 'msui-select-optionReason',
+  'optionText': 'msui-select-optionText',
   'select': 'msui-select-select',
 } as const;
 
@@ -135,6 +137,17 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 
 .msui-select-optionLabel {
   min-width: 0;
+}
+
+.msui-select-optionText {
+  min-width: 0;
+  padding-block: var(--msui-space-1);
+  display: grid;
+}
+
+.msui-select-optionReason {
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
 }
 
 .msui-select-group {

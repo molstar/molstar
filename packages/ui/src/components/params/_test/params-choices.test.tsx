@@ -69,3 +69,32 @@ describe("a select's choices with their own `when`", () => {
     expect(container.textContent).not.toContain('Theme');
   });
 });
+
+describe("a select's unavailable choices (`ParamsFormModel.disableChoices`)", () => {
+  it('lists them greyed with their reason, for a select and a choice; a press picks nothing', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const form = new ParamsFormModel(params);
+    form.disableChoices('theme', new Map([['pae', 'Needs a model from AlphaFold']]));
+    form.disableChoices('shape', new Map([['sheet', 'Needs a polymer']]));
+    render(() => <ParamsForm form={form} />, container);
+    const option = (label: string) =>
+      [...container.querySelectorAll<HTMLElement>('[role=listbox] [role=option]')].find((o) =>
+        o.textContent?.startsWith(label),
+      )!;
+    fieldNamed(container, 'Theme')!.click();
+    expect(option('PAE').getAttribute('aria-disabled')).toBe('true');
+    expect(option('PAE').getAttribute('data-tip')).toBe('Needs a model from AlphaFold');
+    expect(option('pLDDT').hasAttribute('aria-disabled')).toBe(false);
+    option('PAE').click();
+    expect(form.values.value.theme).toBe('chain-id');
+    option('pLDDT').click();
+    expect(form.values.value.theme).toBe('plddt');
+    fieldNamed(container, 'Shape')!.click();
+    expect(option('Sheet').getAttribute('data-tip')).toBe('Needs a polymer');
+    // Cleared: every choice can be picked again.
+    form.disableChoices('shape', undefined);
+    expect(form.choiceDisabled('shape', 'sheet')).toBeUndefined();
+    expect(form.choiceDisabled('theme', 'pae')).toBe('Needs a model from AlphaFold');
+  });
+});

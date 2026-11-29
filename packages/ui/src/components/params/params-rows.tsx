@@ -23,6 +23,7 @@ import { Collapsible, ExpandButton, PageLink, PresetsRow, ScriptControl, SelectR
 import {
   at,
   availableAt,
+  disabledAt,
   type FormOptions,
   hasRows,
   inGroup,
@@ -288,6 +289,7 @@ function ParamRow(props: {
           head={head}
           options={param.options}
           available={availableAt(place)}
+          disabled={disabledAt(place)}
           binding={binding}
         />,
       );
@@ -597,6 +599,7 @@ function MappedControl(props: {
         head={props.head}
         options={param.select.options}
         available={availableAt(place)}
+        disabled={disabledAt(place)}
         binding={nameBinding}
         after={toggle}
       />
@@ -702,6 +705,7 @@ function ConditionedControl(props: {
         head={props.head}
         options={param.select.options}
         available={availableAt(place)}
+        disabled={disabledAt(place)}
         binding={conditionBinding}
       />
       <Show when={condition}>

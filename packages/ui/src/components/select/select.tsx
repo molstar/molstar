@@ -18,6 +18,7 @@ import {
   Show,
   setAttr,
   toStream,
+  uniqueId,
   watch,
 } from '../../dom/index.js';
 import { held, state } from '../../state.js';
@@ -40,8 +41,8 @@ export interface SelectProps {
   title?: string;
   'aria-label'?: string;
   /**
-   * Options that cannot be picked now, each with why (its tooltip): listed greyed, not picked by a press or Enter, still
-   * reached by the arrows (a reason is read where it is).
+   * Options that cannot be picked now, each with why: listed greyed with the reason under the label (its description
+   * and tooltip), not picked by a press, skipped by the arrows (never focused: the reason is read with the list).
    */
   disabled?: Readonly<Record<string, string>>;
   /**
@@ -190,27 +191,43 @@ export function OptionList(props: {
     props.onPick(value);
     refocusFrom(list, at);
   };
-  // What the arrows move over: the options and the group heads that show (not inside a closed group).
-  const navigable = () =>
-    [...list.querySelectorAll<HTMLElement>('[role="option"], [data-group-head]')].filter((b) => !b.closest('[hidden]'));
+  // What the arrows move over: the options that can be picked and the group heads that show (not inside a closed
+  // group). An unavailable option is skipped: its reason shows in its row, read with the list.
+  const navigable = () => [...list.querySelectorAll<HTMLElement>(Navigable)].filter((b) => !b.closest('[hidden]'));
   const focus = (i: number) => {
     const all = navigable();
     all[Math.max(0, Math.min(all.length - 1, i))]?.focus();
   };
   const option = ([value, label]: SelectOption) => {
+    const reason = props.disabled?.[value];
+    // Unavailable: named by its label, described by its reason (shown under it, and its tooltip).
+    const id = reason === undefined ? undefined : uniqueId('msui-option');
     const button = (
       <button
         type="button"
         role="option"
         tabIndex={-1}
         class={classes.option}
-        aria-disabled={props.disabled?.[value] !== undefined ? 'true' : undefined}
-        data-tip={props.disabled?.[value]}
+        aria-disabled={reason !== undefined ? 'true' : undefined}
+        aria-labelledby={id && `${id}-label`}
+        aria-describedby={id && `${id}-reason`}
+        data-tip={reason}
         onClick={() => {
-          if (props.disabled?.[value] === undefined) pick(value);
+          if (reason === undefined) pick(value);
         }}
       >
-        <span class={classes.optionLabel}>{label}</span>
+        {id ? (
+          <span class={classes.optionText}>
+            <span class={classes.optionLabel} id={`${id}-label`}>
+              {label}
+            </span>
+            <span class={classes.optionReason} id={`${id}-reason`}>
+              {reason}
+            </span>
+          </span>
+        ) : (
+          <span class={classes.optionLabel}>{label}</span>
+        )}
         <Icon name="check" class={classes.check} />
       </button>
     ) as HTMLButtonElement;
@@ -279,7 +296,7 @@ export function OptionList(props: {
   // too) and its button, on Escape and Tab.
   queueMicrotask(() => {
     const at = current === undefined ? undefined : buttons.get(current);
-    if (at && !at.closest('[hidden]')) at.focus();
+    if (at && !at.closest('[hidden]') && !at.matches('[aria-disabled="true"]')) at.focus();
     else focus(0);
   });
   dismissable({
@@ -303,6 +320,9 @@ export function OptionList(props: {
   });
   return list;
 }
+
+/** What a list's arrows move over: the options that can be picked, the group heads. */
+const Navigable = '[role="option"]:not([aria-disabled="true"]), [data-group-head]';
 
 /**
  * A menu in a popover from its button (a row's ⋯): raised, as a select's floating options; Escape or Tab in it (the
@@ -451,9 +471,10 @@ export function Floating(props: {
     el.showPopover?.();
     place();
     // The list focused its current option while still hidden (that does nothing): now that it shows, again.
-    (el.querySelector<HTMLElement>('[aria-selected="true"]') ?? el.querySelector<HTMLElement>('[role=option]'))?.focus({
-      preventScroll: true,
-    });
+    (
+      el.querySelector<HTMLElement>('[aria-selected="true"]:not([aria-disabled="true"])') ??
+      el.querySelector<HTMLElement>(Navigable)
+    )?.focus({ preventScroll: true });
   });
   on(window, 'scroll', onScroll, { capture: true });
   on(window, 'resize', place);
