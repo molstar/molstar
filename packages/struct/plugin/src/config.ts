@@ -100,8 +100,15 @@ export interface CoreConfig {
   };
 }
 
-/** Every `config.<area>.<item>`: the areas' parts (`CoreConfig & SecurityConfig & …`). */
+/**
+ * The extensions' areas (plugin › Configuration, Extensions' areas): an extension adds its own by `declare module` on
+ * this interface, every item optional, its defaults its own (read where used); a host patches it as any area.
+ */
+export interface ExtensionConfigs {}
+
+/** Every `config.<area>.<item>`: the areas' parts (`CoreConfig & SecurityConfig & …`), and the extensions' (optional). */
 export type StructPluginConfig = CoreConfig &
+  Partial<ExtensionConfigs> &
   SecurityConfig &
   PersistenceConfig &
   SceneConfig &

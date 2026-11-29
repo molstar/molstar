@@ -1,0 +1,242 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// `video.export`'s run (the package's `_spec`, The run), in order: resolve the frame once (the image path's plan, the
+// sides rounded to the encoder's, EC-394), check the encoder, hold the clock, set the animation at its start, then for
+// each frame step the clock by 1000 / fps (the step settles without the screen's frames, EC-309, EC-399), read the
+// frame as RGBA through the frame renderer and add it to the encoder; finish; restore the scene, the camera, the story's
+// step and the frames as they were (EC-397), on every outcome. The loop is ours: the engine's is not (its loop and its
+// screenshot helper's pass).
+
+import type { Camera } from '@molstar/graphics/canvas3d/camera';
+import type { StateTree } from '@molstar/core/state';
+import { codedError, isCodedError } from '@molstar/struct-plugin';
+import type { FrameRenderer } from '@molstar/struct-plugin/features/export/render';
+import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
+import { alignmentOf, backendValues } from './encoders.js';
+import { defaultAnimation, playingTask, type TaskHost } from './tasks.js';
+import { type VideoExportArgs, VideoDefaults, videoFileName, type VideoPlan, type VideoResult } from './types.js';
+
+type Progress = (current: number, max: number, label: string) => void;
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The run's numbers resolved: the task, the frame rate, the frames and the frame's request. */
+function resolveArgs(host: TaskHost, args: VideoExportArgs) {
+  const { ctx } = host;
+  const animation = args.animation || defaultAnimation(host);
+  const fps = args.fps ?? VideoDefaults.fps;
+  if (!Number.isFinite(fps) || fps < 1 || fps > 120)
+    throw codedError('struct.video.bad-rate', `A frame rate is 1 to 120 fps, not ${fps}`);
+  const task = playingTask(host, animation, args.params ?? {}, args.length);
+  const frames = task.frames
+    ? task.frames(fps)
+    : task.lengthMs !== undefined
+      ? Math.ceil((task.lengthMs / 1000) * fps)
+      : 0;
+  if (!task.frames && task.lengthMs === undefined)
+    throw codedError(
+      'struct.video.no-length',
+      'This animation has no length of its own: give one',
+      undefined,
+      undefined,
+      { field: 'length' },
+    );
+  if (frames < 1) throw codedError('struct.video.no-length', 'The animation is shorter than a frame: give a length');
+  const maxFrames = ctx.config.video?.maxFrames ?? VideoDefaults.maxFrames;
+  if (frames > maxFrames)
+    throw codedError(
+      'struct.video.too-many-frames',
+      `${frames} frames is past the bound of ${maxFrames} (config.video.maxFrames)`,
+      undefined,
+      undefined,
+      { frames, maxFrames },
+    );
+  // the shared frame: the export model's request unless the args give one; an Auto-crop is the whole frame (EC-396)
+  const shared = ctx.models.export.request.value;
+  const frame = { size: shared.size, crop: shared.crop, overlays: shared.overlays, ...args.frame };
+  const drawn = typeof frame.crop === 'object';
+  return { animation, fps, task, frames, frame, drawn };
+}
+
+/** The file's name: the args' name, else `<entries>_<animation>` (`1tqn_spin`). */
+function baseName(host: TaskHost, args: VideoExportArgs, animation: string): string {
+  if (args.name?.trim()) return args.name;
+  const entries = host.ctx.models.scene.roots.value
+    .filter((n) => n.kind === 'structure')
+    .map((n) => n.label.split(/\s+/)[0].toLowerCase())
+    .filter((l, i, all) => l && all.indexOf(l) === i)
+    .slice(0, 3);
+  return [...entries, animation.replace(/^animation:(built-in\.)?(animate-)?/, '')].join('_');
+}
+
+/** Whether a story's steps have narration (audio links), not recorded (EC-401). */
+function narrated(host: TaskHost): boolean {
+  const steps = (host.ctx.models as { snapshots?: { steps: { value: readonly { description?: string }[] } } }).snapshots
+    ?.steps.value;
+  return !!steps?.some((s) => /\]\([^)]*\.(mp3|ogg|wav|m4a)(\)|[?#])/i.test(s.description ?? ''));
+}
+
+/** The plan Render would make, or a coded refusal: what the footer greys with. */
+export async function videoPlan(
+  host: TaskHost,
+  backend: VideoRendererBackend,
+  args: VideoExportArgs,
+): Promise<VideoPlan> {
+  const r = resolveArgs(host, args);
+  const exp = host.ctx.models.export;
+  const plan = exp.resolve({ ...r.frame, format: 'rgba' });
+  if ('refused' in plan) throw codedError(plan.code, plan.refused);
+  const crop = typeof r.frame.crop === 'object' ? r.frame.crop : undefined;
+  const w0 = crop ? Math.round(plan.width * crop.width) : plan.width;
+  const h0 = crop ? Math.round(plan.height * crop.height) : plan.height;
+  const format = args.format ?? VideoDefaults.format;
+  const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
+  const align = alignmentOf(backend, probe.codec);
+  const width = Math.max(align, Math.floor(w0 / align) * align);
+  const height = Math.max(align, Math.floor(h0 / align) * align);
+  if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
+  return {
+    width,
+    height,
+    frames: r.frames,
+    seconds: r.frames / r.fps,
+    fps: r.fps,
+    format: probe.format,
+    codec: probe.codec,
+    animation: r.animation,
+    ...(width !== w0 || height !== h0 ? { rounded: { width: w0, height: h0 } } : {}),
+    crop: r.drawn ? 'drawn' : 'whole',
+    ...(r.animation === 'story' && narrated(host) ? { silent: true } : {}),
+    name: videoFileName(baseName(host, args, r.animation), probe.format),
+  };
+}
+
+async function encoderFor(
+  backend: VideoRendererBackend,
+  config: { width: number; height: number; fps: number },
+  args: VideoExportArgs,
+  format: VideoPlan['format'],
+) {
+  try {
+    return await backendValues(backend, config, {
+      format,
+      ...(args.encoding?.codec ? { codec: args.encoding.codec } : {}),
+      quality: args.quality ?? VideoDefaults.quality,
+      ...(args.encoding ? { encoding: args.encoding } : {}),
+    });
+  } catch (e) {
+    const text = message(e);
+    throw codedError(
+      'struct.video.no-encoder',
+      /no video encoder/i.test(text)
+        ? 'This browser cannot encode video'
+        : `${text}: try a smaller size or another codec`,
+      undefined,
+      e,
+    );
+  }
+}
+
+/** What the run puts back on every outcome (EC-397): the data tree, the camera, the story's step and time. */
+function saveScene(host: TaskHost) {
+  const { engine } = host;
+  const data = engine.state.data;
+  const tree = (data.tree as StateTree & { asImmutable?(): StateTree }).asImmutable?.() ?? data.tree;
+  const camera: Camera.Snapshot | undefined = engine.canvas3d?.camera.getSnapshot();
+  const snapshots = engine.managers.snapshot;
+  const current = snapshots.state.current;
+  const time = snapshots.state.currentAnimationTimeMs;
+  return async () => {
+    const now = (data.tree as StateTree & { asImmutable?(): StateTree }).asImmutable?.() ?? data.tree;
+    if (now !== tree) await engine.runTask(data.updateTree(tree, { doNotLogTiming: true }));
+    if (current) {
+      snapshots.setCurrent(current);
+      if (time) snapshots.setSnapshotAnimationFrame(time, false);
+    } else snapshots.clearCurrent();
+    if (camera) engine.canvas3d?.requestCameraReset({ snapshot: camera, durationMs: 0 });
+  };
+}
+
+/** Renders and encodes the animation; the result's file is the encoder's whole output (held in memory, EC-400). */
+export async function runVideo(
+  host: TaskHost,
+  backend: VideoRendererBackend,
+  args: VideoExportArgs,
+  signal: AbortSignal,
+  progress: Progress,
+): Promise<VideoResult> {
+  const { ctx, engine } = host;
+  const plan = await videoPlan(host, backend, args);
+  const r = resolveArgs(host, args);
+  const transparent = plan.codec === 'vp9' && args.encoding?.alpha === 'keep';
+  const config = { width: plan.width, height: plan.height, fps: plan.fps };
+  const { values } = await encoderFor(backend, config, args, plan.format);
+  const restore = saveScene(host);
+  let renderer: FrameRenderer;
+  try {
+    renderer = await ctx.models.export.frames({
+      ...r.frame,
+      crop: r.drawn ? r.frame.crop : 'none',
+      format: 'rgba',
+      ...(transparent ? { transparent: true } : {}),
+      align: alignmentOf(backend, plan.codec),
+    });
+  } catch (e) {
+    throw isCodedError(e) ? e : codedError('struct.video.failed', message(e), undefined, e);
+  }
+  let encoder: VideoRendererSession | undefined;
+  const stepper = ctx.clock.hold();
+  try {
+    encoder = await backend.create(config, values);
+    progress(0, r.frames, `Rendering frame 1 of ${r.frames}`);
+    await r.task.start();
+    const dt = 1000 / r.fps;
+    const t0 = stepper.time;
+    for (let i = 0; i < r.frames; i++) {
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      // the frame's time from the start, never a sum of steps: no drift over a long run
+      const time = t0 + i * dt;
+      await r.task.frame?.(i, r.frames, time);
+      await stepper.step(time - stepper.time, signal);
+      if (!engine.canvas3d) throw codedError('struct.video.context-lost', 'The view was lost while rendering');
+      const px = await renderer.frame(signal);
+      await encoder.addFrame(px, i / r.fps, Math.min(dt, (r.frames - i) * dt) / 1000);
+      progress(i + 1, r.frames, `Rendering frame ${Math.min(i + 2, r.frames)} of ${r.frames}`);
+    }
+    progress(r.frames, r.frames, 'Finishing the file');
+    const out = await encoder.finalize();
+    const name = plan.name.replace(/\.[^.]+$/, `.${out.extension}`);
+    return {
+      file: { name, bytes: out.data, type: out.mimeType },
+      width: plan.width,
+      height: plan.height,
+      frames: r.frames,
+      seconds: r.frames / r.fps,
+      bytes: out.data.byteLength,
+    };
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw isCodedError(e)
+      ? e
+      : codedError('struct.video.failed', `The video could not be made: ${message(e)}`, undefined, e);
+  } finally {
+    // every outcome: what plays stopped, the encoder disposed (nothing saved), the clock released, the scene restored
+    const steps: (() => unknown)[] = [() => r.task.stop(), () => encoder?.dispose(), () => stepper.release(), restore];
+    for (const s of steps) {
+      try {
+        await s();
+      } catch (e) {
+        // said, never over the run's own outcome
+        ctx.report({
+          code: 'struct.video.restore-failed',
+          severity: 'warning',
+          message: `Not put back: ${message(e)}`,
+        });
+      }
+    }
+  }
+}

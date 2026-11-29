@@ -5,7 +5,8 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { groupLabels, testFeature } from '../../_test/fixture.js';
+import { addGroups, groupLabels, testFeature } from '../../_test/fixture.js';
+import type { StructFeature } from '../../spec.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
 
@@ -253,6 +254,35 @@ describe('the runner', () => {
     plugin.log.model.flush();
     const effects = plugin.log.entries.value.filter((e) => e.code === 'struct.command.effect');
     expect(effects.map((e) => e.context?.command)).toEqual(['test.sneaky']);
+  });
+
+  it('`restores`: a run beside the lane that puts the document back is not checked (a video playing a story)', async () => {
+    const restoring: StructFeature = {
+      id: 'restoring',
+      title: 'Restoring',
+      commands: (ctx) =>
+        (['test.restores', 'test.unsaid'] as const).map((id) => ({
+          id,
+          title: id,
+          category: 'Test',
+          effect: 'output' as const,
+          ...(id === 'test.restores' ? { restores: true } : {}),
+          async run() {
+            await addGroups(ctx.engine, [id]);
+            return {};
+          },
+        })),
+    };
+    const p = (await testStructPlugin({ features: [restoring] })) as StructPluginInternals;
+    try {
+      await p.commands.run('test.restores' as never);
+      await p.commands.run('test.unsaid' as never);
+      p.log.model.flush();
+      const effects = p.log.entries.value.filter((e) => e.code === 'struct.command.effect');
+      expect(effects.map((e) => e.context?.command)).toEqual(['test.unsaid']);
+    } finally {
+      await p.dispose();
+    }
   });
 
   it('a need missing is `blocked` with `struct.command.needs-missing` and the needs', async () => {

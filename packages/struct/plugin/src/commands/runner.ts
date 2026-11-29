@@ -579,7 +579,7 @@ export class CommandRunner {
       this.dropRedo();
       return result;
     }
-    const check = this.#options.config.commands.checkEffects && !this.#lane;
+    const check = this.#options.config.commands.checkEffects && !this.#lane && !def.restores;
     const epoch = this.#laneEpoch;
     const before = check ? this.revision() : undefined;
     const result = await def.run(args, ctx, signal, options);

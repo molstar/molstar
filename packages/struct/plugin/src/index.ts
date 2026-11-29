@@ -44,6 +44,7 @@ export {
   type ConfigPatch,
   type CoreConfig,
   DefaultStructPluginConfig,
+  type ExtensionConfigs,
   type StructPluginConfig,
   type StructPluginConfigPatch,
 } from './config.js';
