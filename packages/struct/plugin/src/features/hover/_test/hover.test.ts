@@ -161,6 +161,29 @@ describe('label lines', () => {
     }
   });
 
+  it('the pointer fixture’s own clock is frame time: a provider slow in real time (a loaded machine) keeps its line', async () => {
+    // what canvas-marks' bond label read once in a full run: its line skipped past the 2 ms budget on real time
+    const Busy: LabelProvider = {
+      id: 'ext:test.busy',
+      priority: -30,
+      line: () => {
+        const t = performance.now();
+        while (performance.now() - t < 5) {}
+        return { text: 'busy' };
+      },
+    };
+    const q = await pointerTestPlugin({ features: [{ id: 'busy-test', title: 'Busy', labels: [Busy] }] });
+    try {
+      for (const address of ['A:10', 'A:11', 'A:12']) {
+        await q.run('hover.set', { target: address });
+        expect(q.models.hover.current.value!.lines.map((l) => l.text)).toContain('busy');
+      }
+      expect(q.plugin.issues.value.some((i) => i.code === 'struct.label.slow')).toBe(false);
+    } finally {
+      await q.dispose();
+    }
+  });
+
   it('`html` lines use only the inline parser’s tags, and the data in them is escaped', async () => {
     // the safe inline parser's allowlist (@molstar/ui's `InlineHtmlTags`; a view, not imported here)
     const allowed = new Set(['b', 'strong', 'i', 'em', 'sub', 'sup', 'small', 'br']);
