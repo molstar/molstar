@@ -15,7 +15,7 @@
 - [x] **SCENE-FIX** (`briefs/scene-fix.md`, strong, `863c143d9`, `f1c299b2a`; items 1–2 not reproduced or not found: slice-5) a Scene row's click closing the panel, Select mode squeezing Scene's panel, an extension row's compact body, Assembly symmetry's preset and axes
 
 <!-- Stage 3: Clipping and History -->
-- [ ] **CLIPPING-3** (`briefs/clipping-3.md`, strong) one representations field (a summary, a checklist with All and None, labels, search), `clipping/index.ts` split, CLIPPING-2's section into the designs
+- [x] **CLIPPING-3** (`98008c449`) (`briefs/clipping-3.md`, strong) one representations field (a summary, a checklist with All and None, labels, search), `clipping/index.ts` split, CLIPPING-2's section into the designs
 - [ ] **HIST-LOG-2** (`briefs/hist-log-2.md`, strong) the Log with History, its filters a few icons and a popover; History's and the legends' words
 
 <!-- Stage 4: data and order -->
