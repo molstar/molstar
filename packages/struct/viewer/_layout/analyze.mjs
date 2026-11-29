@@ -341,8 +341,15 @@ export function analyzeLayout(options) {
     // L6: a table's cell holds what is in it: nothing painted past its edge into the next column (a key cap that does
     // not wrap in a fixed column); a cell that clips cuts it, L4's
     if (el.matches('td, th') && !clips(s)) {
+      // what an inner box cuts or scrolls (its own rules') and what floats (a `[popover]` in the top layer, placed by
+      // itself) is not the cell's
+      const held = (d) => {
+        if (d.closest('[popover]') && el.contains(d.closest('[popover]'))) return true;
+        for (let a = d.parentElement; a && a !== el; a = a.parentElement) if (clips(getComputedStyle(a))) return true;
+        return false;
+      };
       for (const d of el.querySelectorAll('*')) {
-        if (d.closest(Skip) || !visible(d)) continue;
+        if (d.closest(Skip) || !visible(d) || held(d)) continue;
         const dr = d.getBoundingClientRect();
         const past = Math.max(end(dr) - end(r), start(r) - start(dr));
         if (past > tol) {

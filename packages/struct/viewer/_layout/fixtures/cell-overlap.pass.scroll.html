@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- The layout check's fixture (cell-overlap, pass): a cell's wide code in a box of its own that scrolls sideways (its own rule's, not the cell's) (viewer › Visual language › Layout). -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; font: 13px/20px sans-serif; }
+.panel { width: 300px; margin: 16px; background: #eee; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+th, td { padding: 4px 8px; text-align: start; vertical-align: top; font-weight: normal; }
+.scroll { overflow-x: auto; }
+code { display: block; width: 400px; background: #ccc; white-space: nowrap; }
+
+</style></head><body>
+<div class="panel"><table><tbody><tr><th scope="row">Query</th><td><div class="scroll" data-scroll-x><code>resn REA and within 5 of chain A and not water</code></div></td></tr></tbody></table></div>
+</body></html>
