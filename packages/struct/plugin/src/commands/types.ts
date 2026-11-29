@@ -119,6 +119,12 @@ export interface StructCommand<P extends object = object, R = unknown>
    * one engine transaction, and the redo list dropped (what it replaced is no longer what a redo would restore).
    */
   replacesData?: boolean;
+  /**
+   * An `output` that changes the document while it runs (a video playing a story): the runner checkpoints the document
+   * (the tree, every level) before it and restores it after it, on every outcome, outside History; not checked against
+   * its effect (plugin › Commands › Effects).
+   */
+  restores?: boolean;
   /** Runs with the same key in one gesture are one undo step (a drag). */
   coalesce?: string;
   /** Features or extensions the command needs: absent, the run is `blocked` (`struct.command.needs-missing`). */

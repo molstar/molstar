@@ -563,6 +563,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
 .msui-shell-busy {
   z-index: var(--msui-z-dialog);
+  will-change: transform;
   background: var(--msui-scrim);
   place-items: center;
   display: grid;

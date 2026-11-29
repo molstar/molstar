@@ -35,7 +35,7 @@ import type {
 } from './commands/types.js';
 import type { StructCommandManager } from './commands/table.js';
 import type { StructPluginConfig, StructPluginConfigPatch } from './config.js';
-import type { AssetReadSeam, StructClock, StructMediaPort, StructStorage } from './engine/ports.js';
+import type { AssetReadSeam, HoldableClock, StructMediaPort, StructStorage } from './engine/ports.js';
 import type { FeatureSession } from './session/types.js';
 import type { EnginePartEngine } from './engine/spec.js';
 import type { PointerHooks } from './events/input.js';
@@ -95,6 +95,11 @@ export interface StructExtensionContext extends StructCommandContext {
    * what an extension's commands keep (a step's Undo and a failed run put it back). Returns its removal.
    */
   readonly checkpoint: { add(level: CheckpointLevel): () => void };
+  /**
+   * The clock port (plugin › Ports): what playback and transitions step on, never the host's timers; a run that renders
+   * frame by frame holds it (`hold()`, The held clock).
+   */
+  readonly clock: HoldableClock;
 }
 
 /** A run by id with its args, untyped (an extension's view of the manager; a group's scope runs the same way). */
@@ -151,8 +156,6 @@ export interface StructFeatureContext extends Omit<StructExtensionContext, 'comm
   readonly composed: readonly StructFeature[];
   /** The composition's lazy parts, by their stubs: what the format registry lists before they load. */
   readonly lazy: readonly LazyStructExtension[];
-  /** The clock port (plugin › Ports): what playback and transitions step on, never the host's timers. */
-  readonly clock: StructClock;
   /** The media port (plugin › Ports): what plays a description's audio; none headless. */
   readonly media?: StructMediaPort;
   /** The attached views, the engine's side (plugin › Lifetime, Views): what the canvas and camera follow. */

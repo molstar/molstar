@@ -5,7 +5,8 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { groupLabels, testFeature } from '../../_test/fixture.js';
+import { addGroups, groupLabels, testFeature } from '../../_test/fixture.js';
+import type { StructFeature } from '../../spec.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
 
@@ -253,6 +254,81 @@ describe('the runner', () => {
     plugin.log.model.flush();
     const effects = plugin.log.entries.value.filter((e) => e.code === 'struct.command.effect');
     expect(effects.map((e) => e.context?.command)).toEqual(['test.sneaky']);
+  });
+
+  it('`restores`: an output the runner puts back (the tree, every level), never checked (a video playing a story)', async () => {
+    const restoring: StructFeature = {
+      id: 'restoring',
+      title: 'Restoring',
+      commands: (ctx) =>
+        (['test.restores', 'test.unsaid'] as const).map((id) => ({
+          id,
+          title: id,
+          category: 'Test',
+          effect: 'output' as const,
+          ...(id === 'test.restores' ? { restores: true } : {}),
+          async run() {
+            await addGroups(ctx.engine, [id]);
+            return {};
+          },
+        })),
+    };
+    const p = (await testStructPlugin({ features: [restoring] })) as StructPluginInternals;
+    try {
+      const steps = p.models.history.steps.value.length;
+      await p.commands.run('test.restores' as never);
+      // the runner put the document back (History's checkpoint, no step)
+      expect(groupLabels(p.host.engine)).toEqual([]);
+      expect(p.models.history.steps.value.length).toBe(steps);
+      await p.commands.run('test.unsaid' as never);
+      expect(groupLabels(p.host.engine)).toEqual(['test.unsaid']);
+      p.log.model.flush();
+      const effects = p.log.entries.value.filter((e) => e.code === 'struct.command.effect');
+      expect(effects.map((e) => e.context?.command)).toEqual(['test.unsaid']);
+    } finally {
+      await p.dispose();
+    }
+  });
+
+  it('`restores`: a restore that fails is a warning (struct.command.restore-failed), never the run’s outcome', async () => {
+    let n = 0;
+    const failing: StructFeature = {
+      id: 'failing',
+      title: 'Failing',
+      init(ctx) {
+        ctx.checkpoint.add({
+          id: 'failing-level',
+          revision: () => n,
+          checkpoint: () => n,
+          restore: () => {
+            throw new Error('cannot put it back');
+          },
+        });
+        return undefined;
+      },
+      commands: () => [
+        {
+          id: 'test.restores-bump',
+          title: 'Bump and restore',
+          category: 'Test',
+          effect: 'output' as const,
+          restores: true,
+          async run() {
+            n++;
+            return {};
+          },
+        },
+      ],
+    };
+    const p = (await testStructPlugin({ features: [failing] })) as StructPluginInternals;
+    try {
+      expect((await p.commands.run('test.restores-bump' as never)).ok).toBe(true);
+      p.log.model.flush();
+      const entry = p.log.entries.value.find((e) => e.code === 'struct.command.restore-failed');
+      expect(entry?.text).toBe('"test.restores-bump" could not put the document back: cannot put it back');
+    } finally {
+      await p.dispose();
+    }
   });
 
   it('a need missing is `blocked` with `struct.command.needs-missing` and the needs', async () => {

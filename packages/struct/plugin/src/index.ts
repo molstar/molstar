@@ -44,6 +44,7 @@ export {
   type ConfigPatch,
   type CoreConfig,
   DefaultStructPluginConfig,
+  type ExtensionConfigs,
   type StructPluginConfig,
   type StructPluginConfigPatch,
 } from './config.js';
@@ -206,6 +207,8 @@ export {
   type AssetManagerProvider,
   type AssetReadSeam,
   bytesFileSink,
+  type ClockStepper,
+  type HoldableClock,
   memoryStorage,
   type StructClock,
   type StructFile,

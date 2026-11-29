@@ -164,6 +164,11 @@ export const CommandCodes = {
     message: '"{id}" is a {effect} command but changed the document',
     when: 'development builds: a `view`, `transient`, `read` or `output` run changed what a commit changes',
   },
+  'struct.command.restore-failed': {
+    class: 'issue',
+    message: '"{id}" could not put the document back: {reason}',
+    when: 'a `restores` run whose checkpoint failed to restore',
+  },
   'struct.command.scope-widened': {
     class: 'failed',
     message: 'A run reading as "{from}" cannot read as "{to}"',

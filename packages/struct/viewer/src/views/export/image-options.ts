@@ -175,6 +175,29 @@ export function imageParams(formats: readonly ImageFormat[] = ['png', 'jpeg', 'w
     ),
   };
 }
+/**
+ * The shared frame's options (viewer › Export, Outputs): Resolution with its rows, Axes, Scale, Legend; drawn for every
+ * output and kept when the switch flips. The rest (Format, its quality, Transparent, Name, the path tracer's) are the
+ * image's own.
+ */
+export const FrameKeys = [
+  'resolution',
+  'width',
+  'height',
+  'printWidth',
+  'printHeight',
+  'unit',
+  'dpi',
+  'axes',
+  'scale',
+  'legend',
+] as const;
+
+/** The params of `params` named in `keys` (or all but them, `except`), in their order. */
+export function pickParams<P extends PD.Params>(params: P, keys: readonly string[], except = false): PD.Params {
+  return Object.fromEntries(Object.entries(params).filter(([k]) => keys.includes(k) !== except));
+}
+
 /** The image's options with every format (the platform's are `imageParams(formats)`). */
 export const ImageParams = imageParams();
 export type ImageValues = PD.Values<typeof ImageParams>;
