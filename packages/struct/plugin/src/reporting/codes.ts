@@ -6,9 +6,10 @@
 
 // The code catalog (plugin › Codes): every specific code the plugin raises, by area, with the result class it comes
 // with (`issue` for a log entry that is no run's result), its message and when. The rows are in `./catalog/` and load
-// lazily: a code is a string at its raise site, so only a message needs the rows. A message asked before they are loaded
-// is the code with its values (`struct.x.y {"id":"a"}`) and starts the load; the log holds such a report and writes it
-// with its text once they are (`resolveCodeText`). A test reads the sources: every code they raise is in the catalog,
+// lazily: a code is a string at its raise site, so only a message needs the rows. `createStructPlugin` awaits
+// `loadCodeCatalog` before it resolves, so every message a plugin makes has its text. Code that runs with no plugin (a
+// bare `StructLog`, a helper in a test) asking before the rows are loaded gets the code with its values
+// (`struct.x.y {"id":"a"}`) and starts the load. A test reads the sources: every code they raise is in the catalog,
 // and every row is raised by a test (plugin › Reporting › Codes). Each area's lane adds its rows to a part of
 // `./catalog/` at its merge.
 
@@ -30,7 +31,10 @@ export const StructCodeCatalog: Record<StructCode, CodeEntry> = {};
 let loaded = false;
 let loading: Promise<void> | undefined;
 
-/** Loads the catalog's rows (once): the first report that needs a text starts it, the log awaits it. */
+/**
+ * Loads the catalog's rows, once: a failure sticks (one attempt, the same error for every caller), so a failing chunk
+ * is one clear error from `createStructPlugin`, never a retry per message.
+ */
 export function loadCodeCatalog(): Promise<void> {
   loading ??= import('./catalog/index.js').then(
     (m) => {
@@ -38,8 +42,12 @@ export function loadCodeCatalog(): Promise<void> {
       loaded = true;
     },
     (e) => {
-      loading = undefined; // a failed load is tried again by the next report
-      throw e;
+      throw new Error(
+        `The message texts (the plugin's catalog chunk) did not load: ${e instanceof Error ? e.message : e}`,
+        {
+          cause: e,
+        },
+      );
     },
   );
   return loading;
@@ -71,26 +79,6 @@ function pendingText(code: string, values: Readonly<Record<string, unknown>>): s
     return `${code} ${JSON.stringify(values)}`;
   } catch {
     return code;
-  }
-}
-
-const Pending = /^(struct\.[a-z0-9.-]+)(?: (\{.*\}))?$/s;
-
-/** Whether a text is a message asked before the rows were loaded (`codeMessage`'s fallback). */
-export function isPendingText(text: string): boolean {
-  return !loaded && Pending.test(text);
-}
-
-/** A pending text with its message (once the rows are loaded); any other text as it is. */
-export function resolveCodeText(text: string): string {
-  if (!loaded) return text;
-  const m = Pending.exec(text);
-  const entry = m ? StructCodeCatalog[m[1] as StructCode] : undefined;
-  if (!m || !entry) return text;
-  try {
-    return fill(entry.message, m[2] ? (JSON.parse(m[2]) as Record<string, unknown>) : {});
-  } catch {
-    return text;
   }
 }
 

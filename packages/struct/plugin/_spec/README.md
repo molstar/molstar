@@ -865,11 +865,13 @@ flow, and a specific code `struct.<area>.<what>` for what exactly happened, cata
 
 Every specific code the plugin raises (`StructCodeCatalog`, its rows in `src/reporting/catalog/`, loaded lazily by
 `loadCodeCatalog`: a code is a string where it is raised, only a message needs its row, and the rows are about 10 kB of
-the minimal bundle). A message asked before they load is the code with its values and starts the load; the log holds
-such a report, and the ones after it, until they load and writes it with its text (as the code if they never load); a
-thrown error keeps the code as its message, and a host reads `code`. A test checks that the sources raise only these,
-that a test raises each, and that this table lists each. Class `issue` is a log entry, `error` what creation,
-`attachCanvas` or `settle` reject with.
+the minimal bundle). `createStructPlugin` awaits `loadCodeCatalog` first, so every message a plugin makes (a thrown
+error, a run's outcome, a refusal, a log entry, an issue) has its text. Code that runs with no plugin (a bare
+`StructLog`, a helper in a test) and asks before the rows are loaded gets the code with its values
+(`struct.x.y {"id":"a"}`) and starts the load; a test that asserts a text and makes no plugin awaits `loadCodeCatalog`.
+The load is one attempt: a failure sticks, and creation rejects with an error naming the catalog chunk. A test checks
+that the sources raise only these, that a test raises each, and that this table lists each. Class `issue` is a log
+entry, `error` what creation, `attachCanvas` or `settle` reject with.
 
 | Code                                     | Class     | Message                                                                 | When                                                                                                                              |
 | ---------------------------------------- | --------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |

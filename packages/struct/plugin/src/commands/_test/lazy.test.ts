@@ -6,7 +6,8 @@
 
 // Lazy commands (plugin › Commands › Lazy): ui's lazy runs (commands §4.2.1) with the plugin's codes.
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { loadCodeCatalog } from '../../reporting/codes.js';
 import type { StructCommandContext } from '../types.js';
 import { type CommandRuns, lazyCommands } from '../lazy.js';
 
@@ -15,6 +16,7 @@ const run = (c: ReturnType<typeof lazyCommands>[number]) =>
   c.run({}, {} as StructCommandContext, new AbortController().signal, {});
 
 describe('lazyCommands', () => {
+  beforeAll(loadCodeCatalog); // the messages asserted below are the catalog's
   it('runs the chunk run of its id; the chunk is loaded and made once', async () => {
     const load = vi.fn(async () => ({}));
     const make = vi.fn((): CommandRuns => ({ 'x.a': async () => ({ data: 1 }), 'x.b': async () => ({ data: 2 }) }));

@@ -32,7 +32,7 @@ import { StructInput } from './events/input.js';
 import { StructEventStreams } from './events/streams.js';
 import { type AssetReadSeam, memoryStorage } from './engine/ports.js';
 import type { SettleSource } from './engine/settle.js';
-import { codeMessage } from './reporting/codes.js';
+import { codeMessage, loadCodeCatalog } from './reporting/codes.js';
 import type { StructSceneModel } from './models/scene.js';
 import type { SettingsModel } from './features/settings/settings-model.js';
 import { runTaskOf, StructTasks } from './models/tasks.js';
@@ -141,6 +141,8 @@ export async function createStructPlugin(
   spec: StructPluginSpec,
   options: StructPluginOptions = {},
 ): Promise<StructPlugin> {
+  // The message texts first (plugin › Codes): every message below is made after they exist.
+  await loadCodeCatalog();
   const config = applyConfigPatch(DefaultStructPluginConfig(), spec.config);
   const composition = compose(spec);
   const eager = composition.parts.filter((p): p is StructFeature => !isLazy(p));
