@@ -69,8 +69,8 @@ describe('the app', () => {
     });
     try {
       await plugin.settle();
-      expect(standIn.props.renderer.markPrimaryColor).toBe(0xf2b400);
-      expect(standIn.props.renderer.markSecondaryColor).toBe(0xe8730c);
+      expect(standIn.props.renderer.markPrimaryColor).toBe(0xc026d3);
+      expect(standIn.props.renderer.markSecondaryColor).toBe(0x8d6e63);
     } finally {
       await viewer.dispose();
       await plugin.dispose();
@@ -512,9 +512,9 @@ describe("the app's Model Archive (lazy)", () => {
       await settle();
       const rgb = (c: number) => `rgb(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255})`;
       const bar = (k: string) => el.querySelector<HTMLElement>(`[data-pae-range="${k}"]`)!.style.background;
-      expect(plugin.config.interaction.marks.tones).toEqual({ primary: '#f2b400', secondary: '#e8730c' });
-      expect(bar('scored')).toBe(rgb(0xe8730c));
-      expect(bar('aligned')).toBe(rgb(0xf2b400));
+      expect(plugin.config.interaction.marks.tones).toEqual({ primary: '#c026d3', secondary: '#8d6e63' });
+      expect(bar('scored')).toBe(rgb(0x8d6e63));
+      expect(bar('aligned')).toBe(rgb(0xc026d3));
       expect(plugin.models.highlight.marks.value.get('model-archive.pane.pae')?.map((m) => m.tone)).toEqual([
         'primary',
         'secondary',

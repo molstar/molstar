@@ -56,6 +56,24 @@ const Size = 240;
 /** The tones the pane passes (`config.interaction.marks.tones`). */
 const tones = new State({ aligned: '#ff6699', scored: '#e8730c' });
 
+/** A `calc(a% + bpx)` position on the plot, in pixels. */
+const px = (v: string) => {
+  const m = /calc\(([-\d.]+)% \+ (-?[\d.]+)px\)/.exec(v.replace('- ', '+ -'))!;
+  return (Number(m[1]) * Size) / 100 + Number(m[2]);
+};
+/** The ✕'s rectangle (18 px) clear of every shown handle's (9 px, from 4 px before its point). */
+const clear = (p: ReturnType<typeof mount>) => {
+  const [x, y] = [px(p.close().style.left), px(p.close().style.top)];
+  return [...p.host.querySelectorAll<HTMLElement>('[data-pae-handle]')].every((h) => {
+    const [hx, hy] = [(parseFloat(h.style.left) * Size) / 100 - 4, (parseFloat(h.style.top) * Size) / 100 - 4];
+    return hx + 9 <= x || x + 18 <= hx || hy + 9 <= y || y + 18 <= hy;
+  });
+};
+const within = (p: ReturnType<typeof mount>) => {
+  const [x, y] = [px(p.close().style.left), px(p.close().style.top)];
+  return x >= 0 && y >= 0 && x + 18 <= Size && y + 18 <= Size;
+};
+
 function mount() {
   const boxes: (PaeBox | undefined)[] = [];
   const hovers: unknown[] = [];
@@ -95,7 +113,7 @@ function mount() {
   const close = () => host.querySelector<HTMLButtonElement>('[data-pae-close]')!;
   const hair = () =>
     [...plot.querySelectorAll('line')].filter((l) => l.getAttribute('visibility') === 'visible').length;
-  return { plot, fire, dragFrom, box, boxes, hovers, close, hair, dispose };
+  return { host, plot, fire, dragFrom, box, boxes, hovers, close, hair, dispose };
 }
 
 describe('the Struct* PAE plot: the box under a real pointer', () => {
@@ -144,7 +162,7 @@ describe('the Struct* PAE plot: the box under a real pointer', () => {
     p.dispose();
   });
 
-  it("the box's ✕ at its top-right corner (named, kept inside the plot at its edge) clears it", () => {
+  it("the box's ✕ just outside its top-right corner (named, beside the plot) clears it", () => {
     const p = mount();
     expect(p.close().style.display).toBe('none');
     p.dragFrom(40, 40, 119, 119);
@@ -152,15 +170,26 @@ describe('the Struct* PAE plot: the box under a real pointer', () => {
     expect(x.getAttribute('aria-label')).toBe('Clear the box');
     expect(x.tagName).toBe('BUTTON');
     expect(x.style.display).not.toBe('none');
-    // beside the plot (an image's content is presentational), at the box's top-right corner, clamped to the plot
+    // beside the plot (an image's content is presentational), just outside the box's top-right corner
     expect(p.plot.contains(x)).toBe(false);
     expect(x.style.left).toContain('50%');
-    expect(x.style.left).toContain('clamp(');
     expect(x.style.top).toContain('16.6');
+    expect(clear(p)).toBe(true);
     x.click();
     expect(p.box()).toBeUndefined();
     expect(x.style.display).toBe('none');
     expect(document.activeElement).toBe(p.plot);
+    p.dispose();
+  });
+
+  it("the ✕ never covers a handle: at the plot's top-right it goes to another corner, over the whole plot inside", () => {
+    const p = mount();
+    p.dragFrom(120, 0, 239, 100);
+    expect(clear(p)).toBe(true);
+    expect(within(p)).toBe(true);
+    p.dragFrom(0, 0, 239, 239);
+    expect(clear(p)).toBe(true);
+    expect(within(p)).toBe(true);
     p.dispose();
   });
 
@@ -218,5 +247,27 @@ describe("the Struct* PAE plot's axes", () => {
     expect(labelled.map((t) => t.label)).not.toContain('800');
     for (const t of labelled) expect(Math.abs(t.at - 810)).toBeGreaterThanOrEqual(1110 / 12);
     expect(labelled.length).toBeGreaterThan(3);
+  });
+
+  it('a short chain in a big complex keeps a number where it fits (the room hid every one of its numbers)', () => {
+    const m = matrixOf([
+      ['A', 1400],
+      ['B', 300],
+      ['C', 1400],
+    ]);
+    const ticks = axisTicks(m);
+    const inB = ticks.filter((t) => t.label && t.at >= 1400 && t.at < 1700);
+    // B's first multiple of 20 at half the room (a twelfth of the axis) from its letter and C's
+    expect(inB.map((t) => t.label)).toEqual(['140']);
+    for (const t of inB) for (const s of [1400, 1700]) expect(Math.abs(t.at - s)).toBeGreaterThanOrEqual(3100 / 24);
+    // a chain too short for any: none
+    const tiny = axisTicks(
+      matrixOf([
+        ['A', 1500],
+        ['B', 100],
+        ['C', 1500],
+      ]),
+    ).filter((t) => t.label && t.at >= 1500 && t.at < 1600);
+    expect(tiny).toEqual([]);
   });
 });

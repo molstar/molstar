@@ -340,6 +340,30 @@ describe('highlight channels and marks', () => {
     }
   });
 
+  it('marks that resolve to nothing still clear the old tones and render (no stale tone)', async () => {
+    const h = lociHighlights();
+    const actions: { action: MarkerAction; noRender: boolean }[] = [];
+    const provider = (_: unknown, action: MarkerAction, noRender = false) => actions.push({ action, noRender });
+    h.addProvider(provider as never);
+    try {
+      await p.run('highlight.mark', {
+        owner: 'pae',
+        target: { structures: [p.structureRef], select: { address: 'A:1-3' } },
+      });
+      await p.settle();
+      actions.length = 0;
+      // the box moved where nothing resolves (still a mark of its owner's): the old tone goes, and the frame is drawn
+      await p.run('highlight.mark', {
+        owner: 'pae',
+        target: { structures: [p.structureRef], select: { address: 'Z:1-3' } },
+      });
+      await p.settle();
+      expect(actions).toEqual([{ action: MarkerAction.UnmarkPrimary, noRender: false }]);
+    } finally {
+      h.removeProvider(provider as never);
+    }
+  });
+
   it('the 3D highlight is the top channel’s, written once a frame however many changes came', async () => {
     const h = lociHighlights();
     const write = vi.spyOn(h, 'highlight');

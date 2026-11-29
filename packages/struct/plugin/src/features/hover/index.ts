@@ -14,7 +14,7 @@ import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { EveryLoci, type Loci } from '@molstar/model/model/loci';
 import type { PluginContext } from '@molstar/plugin/context';
-import type { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { PendingWork, SettleSource } from '../../engine/settle.js';
@@ -255,9 +255,15 @@ export class MarksWriter implements SettleSource {
   #writeMarks(marks: ReadonlyMap<string, readonly HighlightMark[]>) {
     const h = this.engine.managers.interactivity?.lociHighlights;
     if (!h) return;
-    h.clearMarkTones(marks.size > 0);
-    // every owner's marks in their tones (`config.interaction.marks.tones`; plugin › Interaction › Channels)
-    for (const list of marks.values()) for (const m of list) this.#target(h, m.target, m.tone);
+    // every owner's marks in their tones (`config.interaction.marks.tones`; plugin › Interaction › Channels), resolved
+    // first: the clear renders unless a mark follows (each renders), so a stale tone never stays when none resolves
+    const drawn: [StructureElement.Loci, 'primary' | 'secondary'][] = [];
+    for (const list of marks.values())
+      for (const m of list)
+        for (const loci of this.#resolve(m.target))
+          if (!StructureElement.Loci.isEmpty(loci)) drawn.push([loci, m.tone]);
+    h.clearMarkTones(drawn.length > 0);
+    for (const [loci, tone] of drawn) this.#draw(h, loci, tone);
   }
 
   #write(kind: number, name: string) {
@@ -294,14 +300,18 @@ export class MarksWriter implements SettleSource {
     if (t) this.#target(h, t);
   }
 
-  #target(h: Highlights, t: Target, tone?: 'primary' | 'secondary') {
+  #target(h: Highlights, t: Target) {
+    for (const loci of this.#resolve(t)) this.#draw(h, loci);
+  }
+
+  #resolve(t: Target): Iterable<StructureElement.Loci> {
     let r: LociResolution;
     try {
       r = this.targets.resolveLoci(t);
     } catch {
-      return;
+      return [];
     }
-    for (const loci of r.loci.values()) this.#draw(h, loci, tone);
+    return r.loci.values();
   }
 
   #draw(h: Highlights, loci: StructureElement.Loci, tone?: 'primary' | 'secondary') {

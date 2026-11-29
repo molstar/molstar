@@ -46,7 +46,8 @@ export interface InteractionConfig {
     readonly marks: {
       /**
        * A mark's two tones, in 3D (the renderer's `markPrimaryColor`, `markSecondaryColor`: the engine's marker bits 8
-       * and 4, under the highlight) and on every 2D surface: one source (plugin › Interaction › Channels).
+       * and 4, under the highlight), on the PAE plot and in the sequence band: one source, apart from pLDDT's bands,
+       * the highlight and the select (plugin › Interaction › Channels).
        */
       readonly tones: { readonly primary: string; readonly secondary: string };
     };
@@ -87,7 +88,7 @@ export function InteractionConfigDefaults(): InteractionConfig {
         measurement: { priority: 35 },
         search: { priority: 30 },
       },
-      marks: { tones: { primary: '#f2b400', secondary: '#e8730c' } },
+      marks: { tones: { primary: '#c026d3', secondary: '#8d6e63' } },
       touch: { holdMs: 400, hover: 'hold' },
       plot: { click: 'select' },
     },

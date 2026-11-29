@@ -386,9 +386,10 @@ describe("the plot's gestures", () => {
     expect(aligned.style.display).toBe('block');
     expect(aligned.style.top).toBe('0%');
     expect(scored.style.display).toBe('block');
-    // the overlay's lines: the diagonal, the crosshair's two, the scored range: no thick yellow stroke
+    // the overlay's lines: the diagonal, the crosshair's two: no stroke in a tone (the scored range is the bars')
     const strokes = [...el!.querySelectorAll('[data-pae-plot] line')].map((l) => l.getAttribute('stroke'));
-    expect(strokes).not.toContain('#f2b400');
+    expect(strokes).not.toContain('#c026d3');
+    expect(strokes).not.toContain('#8d6e63');
   });
 
   it('marks outlive no plot: another structure picked clears the box and its marks', async () => {

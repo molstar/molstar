@@ -62,8 +62,8 @@ describe('the engine writes the view', () => {
   it("a mark's two tones are the config's (`interaction.marks.tones`), written to the renderer", async () => {
     const standIn = await attached();
     // the defaults: the PAE plot's aligned yellow and scored orange
-    expect(standIn.props.renderer.markPrimaryColor).toBe(0xf2b400);
-    expect(standIn.props.renderer.markSecondaryColor).toBe(0xe8730c);
+    expect(standIn.props.renderer.markPrimaryColor).toBe(0xc026d3);
+    expect(standIn.props.renderer.markSecondaryColor).toBe(0x8d6e63);
     await q!.dispose();
     const tones = { primary: '#22aa44', secondary: '#3366ff' };
     const other = await attached({ config: { interaction: { marks: { tones } } } as never });

@@ -8,6 +8,11 @@
 
 import { common } from '../chunks/common.glsl.js';
 
+// The mark's kind in the mask's blue (0 select, 1/3 secondary, 2/3 primary, 1 highlight) is antialiased, so a texel
+// across a highlight|select seam averages the two and reads as a tone: `resolveKind` takes a tone read next to a
+// highlight or select texel (`n`, the neighbours' kinds by `kindAt`, -1 where barely covered) as that one, hover > select
+// > the tones (the fill's from the texels around it, the edge's from its own samples). No comments in the shader
+// strings: they ship in the start.
 export const overlay_frag = `
 precision highp float;
 
@@ -53,6 +58,16 @@ float getTracedShading(const in float baseLuminance, const in float shadedLumina
     return clamp(l / max(shadedLuminance, 0.001), 0.0, 1.0);
 }
 
+float kindAt(const in vec4 m) {
+    float c = 1.0 - m.r;
+    return c < 0.25 ? -1.0 : (m.b - m.r) / c;
+}
+float resolveKind(const in float k, const in vec4 n) {
+    if (abs(k - 0.5) > 0.33) return k;
+    if (max(max(n.x, n.y), max(n.z, n.w)) > 0.83) return 1.0;
+    return any(lessThan(abs(n - 0.08), vec4(0.09))) ? 0.0 : k;
+}
+
 // edge of the marked regions at \`coords\` (alpha 0 if none): the mask is antialiased, so the coverage can be taken from
 // single texels, \`uEdgeScale\` texels apart; rgb: hidden, outer (the mask), kind
 vec4 getEdge(const in vec2 coords) {
@@ -78,7 +93,7 @@ vec4 getEdge(const in vec2 coords) {
     float visibility = marked.x > 0.5 ? 1.0 : 0.0;
     float mask = texture2D(tMaskTexture, coords).r;
     float fogAlpha = marked.z;
-    return vec4(visibility, mask, marked.y, edge * fogAlpha);
+    return vec4(visibility, mask, resolveKind(marked.y, vec4(kindAt(m1), kindAt(m2), kindAt(m3), kindAt(m4))), edge * fogAlpha);
 }
 
 void main() {
@@ -103,6 +118,10 @@ void main() {
         float coverage = 1.0 - m.r;
         if (coverage > 0.0) {
             vec3 marked = clamp((m.gba - m.r) / max(coverage, 0.001), 0.0, 1.0);
+            if (abs(marked.y - 0.5) < 0.33) {
+                vec3 o = vec3(uTexSizeInv, 0.0);
+                marked.y = resolveKind(marked.y, vec4(kindAt(texture2D(tMaskTexture, coords + o.xz)), kindAt(texture2D(tMaskTexture, coords - o.xz)), kindAt(texture2D(tMaskTexture, coords + o.zy)), kindAt(texture2D(tMaskTexture, coords - o.zy))));
+            }
             fillRgb = marked.y > 0.83 ? uHighlightFillColor : marked.y > 0.5 ? uMarkPrimaryFillColor : marked.y > 0.17 ? uMarkSecondaryFillColor : uSelectFillColor;
             float fillStrength = marked.y > 0.17 ? uHighlightFillStrength : uSelectFillStrength;
             fillFogAlpha = marked.z;

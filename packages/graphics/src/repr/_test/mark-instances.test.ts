@@ -190,4 +190,28 @@ describe("a mark's secondary tone through Visual.mark", () => {
     expect(markedInstanceCount.ref.value).toBe(0);
     expectCounted(ro, GroupCount);
   });
+
+  it("the marker bytes through a box's marks, a hover over and off them, a select, and the unmarks", () => {
+    const ro = renderObject('groupInstance');
+    const { tMarker } = valuesOf(ro);
+    const bytes = (start: number, end: number) => Array.from(tMarker.ref.value.array.subarray(start, end));
+    // primary 10-19 (bit 8), secondary 15-24 (bit 4): 12 where both
+    Visual.mark(ro, range(10, 20), MarkerAction.MarkPrimary, lociApply);
+    Visual.mark(ro, range(15, 25), MarkerAction.MarkSecondary, lociApply);
+    const marked = [8, 8, 8, 8, 8, 12, 12, 12, 12, 12, 4, 4, 4, 4, 4];
+    expect(bytes(10, 25)).toEqual(marked);
+    // a hover over 12-17 (bit 1) and off: the marks' bits untouched
+    Visual.mark(ro, range(12, 18), MarkerAction.Highlight, lociApply);
+    expect(bytes(10, 25)).toEqual([8, 8, 9, 9, 9, 13, 13, 13, 12, 12, 4, 4, 4, 4, 4]);
+    Visual.mark(ro, range(12, 18), MarkerAction.RemoveHighlight, lociApply);
+    expect(bytes(10, 25)).toEqual(marked);
+    // a select over 18-21 (bit 2), then the primary unmarked: the secondary and the select stay
+    Visual.mark(ro, range(18, 22), MarkerAction.Select, lociApply);
+    Visual.mark(ro, range(10, 20), MarkerAction.UnmarkPrimary, lociApply);
+    expect(bytes(10, 25)).toEqual([0, 0, 0, 0, 0, 4, 4, 4, 6, 6, 6, 6, 4, 4, 4]);
+    Visual.mark(ro, range(15, 25), MarkerAction.UnmarkSecondary, lociApply);
+    expect(bytes(10, 25)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 0, 0, 0]);
+    expect(bytes(0, 10).every((x) => x === 0)).toBe(true);
+    expectCounted(ro, GroupCount);
+  });
 });

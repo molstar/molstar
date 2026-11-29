@@ -34,7 +34,8 @@ const Owner = PaePlaceIds.pane;
 
 /**
  * The box's tones as the 3D view draws its marks (plugin › Interaction › Channels): aligned (`primary`) and scored
- * (`secondary`), `config.interaction.marks.tones`, the canvas's one source.
+ * (`secondary`), `config.interaction.marks.tones`, the canvas's one source. A constant: the config is fixed with the
+ * plugin, so the tones never change while it runs.
  */
 export function paeTones(plugin: StructPlugin): ReadonlyState<PaeTones> {
   const { primary, secondary } = plugin.config.interaction.marks.tones;

@@ -8,8 +8,8 @@
 // The PAE plot on Struct* (the package's `_spec`, Viewer part, The plot), ported from the package's `pae/plot.tsx`: the
 // heat map (aligned residue down, scored across, a pixel a cell scaled crisply) with its diagonal; over it an SVG in
 // the matrix's coordinates for the chains' boundaries, the crosshair, and a dragged box in two tones (its outline and
-// its aligned range on the left axis yellow, its scored range on the top axis orange) with handles at its corners and
-// edges' middles and its ✕ at its top-right corner (`OverlayButton`). The axes by chain letter (numbers every 20, a
+// its aligned range on the left axis, its scored range on the top axis, in the marks' tones) with handles at its corners
+// and edges' middles and its ✕ by a corner, never over a handle (`OverlayButton`). The axes by chain letter (numbers every 20, a
 // longer tick where a chain starts, none crowding a chain's start), chain bands for a complex, the pLDDT strips
 // (`strips`), the ticked scale in Å; under the scale the pair line and the box's summary (✕, Select), so nothing above
 // the plot moves. Keys in the focused plot: arrows move a cell cursor, Shift+arrows grow a box from it, Enter selects the
@@ -43,8 +43,8 @@ export interface PaeBox {
 export type PaeCell = { readonly i: number; readonly j: number };
 
 /**
- * The box's tones (the marks' two: aligned primary, scored secondary), as the 3D view draws them: the pane's, read from
- * the plugin (the highlight color and `config.interaction.marks.tones`), never fixed here.
+ * The box's tones (the marks' two: aligned primary, scored secondary), as the 3D view and the band draw them: the
+ * pane's, read from the plugin's `config.interaction.marks.tones`, never fixed here.
  */
 export interface PaeTones {
   readonly aligned: string;
@@ -103,13 +103,27 @@ export function axisTicks(m: PaeMatrix): { at: number; label?: string; start?: b
   // a number keeps a label's width (a twelfth of the axis) from every chain's start, its own and the next one's: a
   // chain's letter and the last number of the chain before it drew over each other ("800" over "B": "80B0")
   const room = Math.max(3, m.size / 12);
+  // a chain with no number so (a short chain in a big complex, or none on a multiple of `labelEvery`) keeps its first
+  // multiple of 20 where half that room fits (a label centred between two letters needs its half and theirs)
+  const half = Math.max(3, room / 2);
+  const roomy = (k: number, c: { from: number; to: number }, r: number) =>
+    k - c.from >= r && (c.to >= m.size || c.to - k >= r);
   for (const c of paeChains(m)) {
     out.push({ at: c.from, start: true });
+    const first = out.length;
+    let labelled = false;
     for (let k = c.from + 1; k < c.to; k++) {
       const seq = m.residues[k].seq;
       if (seq % 20 !== 0) continue;
-      const roomy = k - c.from >= room && (c.to >= m.size || c.to - k >= room);
-      out.push({ at: k, ...(seq % labelEvery === 0 && roomy ? { label: String(seq) } : {}) });
+      const label = seq % labelEvery === 0 && roomy(k, c, room);
+      labelled ||= label;
+      out.push({ at: k, ...(label ? { label: String(seq) } : {}) });
+    }
+    if (labelled) continue;
+    for (let t = first; t < out.length; t++) {
+      if (!roomy(out[t].at, c, half)) continue;
+      out[t].label = String(m.residues[out[t].at].seq);
+      break;
     }
   }
   return out;
@@ -127,6 +141,20 @@ const ordered = (a: PaeCell, b: PaeCell): PaeBox => ({
   j0: Math.min(a.j, b.j),
   j1: Math.max(a.j, b.j),
 });
+
+type Spot = readonly [h: 'l' | 'r', v: 't' | 'd', dx: number, dy: number];
+/**
+ * Where the box's ✕ (18 px) goes, by a corner and a pixel offset from it: just outside the top-right, bottom-right,
+ * top-left, bottom-left corner, clear of the handles (a handle spans 4 px before its point to 5 after); where none fits
+ * in the plot (a box over most of it), `CloseInside`, below and left of the top-right handle. Never over a handle.
+ */
+const CloseSpots: readonly Spot[] = [
+  ['r', 't', 6, -24],
+  ['r', 'd', 6, 6],
+  ['l', 't', -24, -24],
+  ['l', 'd', -24, 6],
+];
+const CloseInside: Spot = ['r', 't', -24, 7];
 
 export function PaePlot(props: PaePlotProps) {
   const m = props.matrix;
@@ -220,7 +248,7 @@ export function PaePlot(props: PaePlotProps) {
       ) as HTMLElement,
   );
 
-  // the tones, as the 3D view draws them (the pane's: the plugin's highlight color and mark tones)
+  // the tones, as the 3D view draws them (the pane's: the plugin's mark tones)
   bind(props.tones, (t) => {
     boxRect.setAttribute('stroke', t.aligned);
     ranges[0].style.background = t.aligned;
@@ -236,15 +264,26 @@ export function PaePlot(props: PaePlotProps) {
   let anchor: PaeCell | undefined;
 
   const pct = (k: number) => `${(100 * k) / n}%`;
+  // the ✕ by `CloseSpots`, the first that fits in the plot (any before the plot is laid out)
+  const placeClose = (b: PaeBox) => {
+    const size = plot.getBoundingClientRect().width;
+    const k = { l: b.j0, r: b.j1 + 1, t: b.i0, d: b.i1 + 1 };
+    const fits = ([h, v, dx, dy]: Spot) => {
+      const x = (k[h] * size) / n + dx;
+      const y = (k[v] * size) / n + dy;
+      return !size || (x >= 0 && y >= 0 && x + 18 <= size && y + 18 <= size);
+    };
+    const spot = CloseSpots.find(fits) ?? CloseInside;
+    close.style.left = `calc(${pct(k[spot[0]])} + ${spot[2]}px)`;
+    close.style.top = `calc(${pct(k[spot[1]])} + ${spot[3]}px)`;
+  };
   const drawBox = (b: PaeBox | undefined) => {
     shown(boxRect, !!b);
     for (const h of [...handles, ...ranges]) h.style.display = b ? 'block' : 'none';
     close.style.display = b ? '' : 'none';
     if (!b) return;
     setAttrs(boxRect, { x: b.j0, y: b.i0, width: b.j1 - b.j0 + 1, height: b.i1 - b.i0 + 1 });
-    // the ✕ just outside the top-right corner (clear of its handle), kept inside the plot where the box meets its edge
-    close.style.left = `clamp(0px, calc(${pct(b.j1 + 1)} + 4px), calc(100% - 18px))`;
-    close.style.top = `clamp(0px, calc(${pct(b.i0)} - 22px), calc(100% - 18px))`;
+    placeClose(b);
     Object.assign(ranges[0].style, { top: pct(b.i0), height: pct(b.i1 + 1 - b.i0) });
     Object.assign(ranges[1].style, { left: pct(b.j0), width: pct(b.j1 + 1 - b.j0) });
     HandleSpots.forEach(([x, y], k) => {

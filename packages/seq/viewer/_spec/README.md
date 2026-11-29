@@ -702,10 +702,11 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   runtime, the built-in render registry, `createSeqSpec`, `checkSeqSpec`, `readArchive`, `archiveReader`,
   `structureFacts`, `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`), and the core's config items
   (`SeqCoreConfig`, with `RenderConfigOverrides`: a host sets the layout's numbers, such as `labelWidth: 0` and
-  `labelGap: 0` for no label column, core's "Render", Configuration). Never a view, a mount, an overlay or the default
-  spec (it lists the UI's parts). Why: a structure plugin imports Seq* headless through one subpath its lint allows,
-  until these modules move into the core. What it bundles is `viewer.ts`'s graph (its canvas mount included, never run
-  without a target).
+  `labelGap: 0` for no label column, core's "Render", Configuration) and the viewer's (`viewerItem`,
+  `DefaultViewerConfig`: a host names its highlight channels' colors, `highlight.colors`). Never a view, a mount, an
+  overlay or the default spec (it lists the UI's parts). Why: a structure plugin imports Seq* headless through one
+  subpath its lint allows, until these modules move into the core. What it bundles is `viewer.ts`'s graph (its canvas
+  mount included, never run without a target).
 - **Injected, opt in**: what the spec does not list is not in the viewer's bundle. `createSeqViewer` imports no layer
   type, layout, navigator, story, history or rows piece: the context is `composeSeqContext` of the spec's registry (the
   canvas, the navigation's layouts and `renderSvg` draw its layer types and layouts alone; a layer of another type or a
@@ -1976,8 +1977,13 @@ composition, so a host that never calls it carries none of it. Why a helper: wha
 over the same translation.
 
 - **The side** (`StructureSide`, plain data, the host's): `highlight(target | null)`, `select(target | null)`,
-  `focus(target, { durationMs })`, and optionally `onHover`, `onSelect`, `onFocus` (each returning its unsubscribe) and
-  a `signal`. A target is a Location on units (structured-cloneable).
+  `focus(target, { durationMs })`, and optionally `onHover`, `onSelect`, `onFocus`, `onChannel` (each returning its
+  unsubscribe) and a `signal`. A target is a Location on units (structured-cloneable).
+- **The side's channels** (`onChannel(fn(channel, target | null))`): ranges the structure viewer lights of its own (a
+  PAE box's two tones), each through `fromUnits` as the selection is onto Seq\*'s highlight channel of that name, in
+  `config.highlight.colors[channel]` (the host names the colors at creation); `null` clears it, the link's end clears
+  every one it set. In only: Seq\*'s highlight channels go nowhere. Why: a host's marks light every surface showing its
+  residues, the band among them.
 - **Pending** (EC-169): a hover or a selection whose `toUnits` says `pending` and reaches nothing yet is held, never
   sent as nothing (the last sent stays); the store's nodes arriving (`nodeVersion`) sends it again, then as it resolves.
   Why: a host's per-chain maps arrive after the view, and a cleared highlight there would be a lie.
@@ -2005,7 +2011,7 @@ over the same translation.
   (`StoreModel.currentOverlay`; an empty one before the first frame reads as the model alone, core's Structures).
 - **Clearing**: the disposer, the side's `signal` or the viewer retiring (`retiredSignal`) ends the link once: its
   subscriptions and a waiting selection message dropped, `highlight(null)` and `select(null)` sent for the directions
-  sent out, the link's hover cleared. A signal aborted before the call ends the link at once.
+  sent out, the link's hover and the side's channels cleared. A signal aborted before the call ends the link at once.
 
 | Option           | Default                                 | Why the default; the alternatives                                    |
 | ---------------- | --------------------------------------- | -------------------------------------------------------------------- |

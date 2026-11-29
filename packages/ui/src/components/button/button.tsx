@@ -125,11 +125,11 @@ export interface OverlayButtonProps {
 
 /**
  * A control on a drawing (styles §8.5): a small round chip over a plot or a canvas (a box's ✕ at its corner), drawn to
- * read over any pixels (a dark fill, a light ring); focusable, named, its press never reaching the drawing under it (a
- * drag there does not start). Positioned absolutely by the caller.
+ * read over any pixels (a dark fill, a light ring); focusable, named. Positioned absolutely by the caller, beside the
+ * drawing (not in it), so the drawing's own listeners never see its press; the press still bubbles (a tooltip hides).
  */
 export function OverlayButton(props: OverlayButtonProps) {
-  const el = (
+  return (
     <button
       type="button"
       class={[classes.overlay, props.class ?? ''].filter(Boolean).join(' ')}
@@ -141,7 +141,4 @@ export function OverlayButton(props: OverlayButtonProps) {
       <Icon name={props.icon ?? 'x'} />
     </button>
   ) as HTMLButtonElement;
-  // on the element itself (not delegated): a drawing's own listener under it never sees the press
-  el.addEventListener('pointerdown', (e) => e.stopPropagation());
-  return el;
 }

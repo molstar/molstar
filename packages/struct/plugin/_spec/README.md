@@ -1239,7 +1239,7 @@ doubt), and the core's defaults never name an extension.
 | `config.interaction.labels.maxLines`, `formats`, `budgetMs`              | 6; `text`, `html`, `markdown`; 2 ms                                                                                                                                          |
 | `config.interaction.labels.delayMs`, `priority`                          | the core's 0, the extensions' 120 ms; each provider's own                                                                                                                    |
 | `config.interaction.channels.<name>.priority`, `.color`                  | hover 50, link 45, preview 40, measurement 35, search 30; the theme's                                                                                                        |
-| `config.interaction.marks.tones`                                         | `#f2b400`, `#e8730c` (3D and 2D)                                                                                                                                             |
+| `config.interaction.marks.tones`                                         | `#c026d3`, `#8d6e63` (3D and 2D)                                                                                                                                             |
 | `config.interaction.touch.holdMs`, `hover`, `plot.click`                 | 400; `'hold'`; `'select'` (the viewer's)                                                                                                                                     |
 | `config.events.doubleClick`, `doubleClickMs`                             | `'immediate'`; 300                                                                                                                                                           |
 | `config.focus.history.limit`, `radius`, `frame`                          | 10; 5 Å; on                                                                                                                                                                  |
@@ -2012,9 +2012,13 @@ marker bit of its own (the engine's bits 8 primary and 4 secondary, `MarkerActio
 and a selection (bit 2) is drawn as today; precedence hover > select > primary > secondary, and where both tones share a
 residue the primary wins (one color a residue, as the plot's outline is the primary's). Why: the author kept the box's
 ranges visible while pointing at the plot or a residue ("Yes, keep them"). The tones are one source,
-`config.interaction.marks.tones` (`primary` `#f2b400`, `secondary` `#e8730c`, the PAE plot's yellow and orange): the
-canvas feature writes them to the renderer (`markPrimaryColor`, `markSecondaryColor`) with the look (config values:
-never saved in the look, classified `device` in `CanvasPropSides`), and every 2D surface reads them there. **In 3D one
+`config.interaction.marks.tones` (`primary` `#c026d3` fuchsia, `secondary` `#8d6e63` brown: apart from what they are
+drawn over and beside, pLDDT's four bands, the highlight's pink, the select's green and the PAE heat map's greens, by at
+least 47 ΔE76, each 3.5:1 or more against both themes' backgrounds; why: a yellow and an orange read as pLDDT's low and
+very low bands on an AlphaFold model): the canvas feature writes them to the renderer (`markPrimaryColor`,
+`markSecondaryColor`) with the look (config values: never saved in the look, classified `device` in `CanvasPropSides`);
+the PAE plot reads them for its outline, bars and swatches, the band for its marks' channels (Sequence › Link). The
+config is fixed with the plugin, so the tones never change while it runs (the pane reads them once). **In 3D one
 highlight**: the channel of the highest priority (`config.interaction.channels.<name>.priority`: hover 50, link 45,
 preview 40, measurement 35, search 30) draws it, written to the engine's highlight manager (drawn on the attached canvas
 through the bridge's mark provider, plugin › Engine bridge; on a view attached again every highlight on the canvas is
@@ -2522,9 +2526,13 @@ and SeqViewSpec loading work with no UI (a host, a test).
   selection as `selection.set` (`selection.clear` when it clears), its jumps to a Location as `focus.set`, each run as
   `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the selection's atoms of the
   structure, the focus in it. Echoes are the link's to drop (by value, Seq\*'s `linkStructure`); the side filters none,
-  so a selection cleared and made again in 3D lights the band. A frame rebinds; only a scene change (a structure added
-  or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described
-  in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
+  so a selection cleared and made again in 3D lights the band. The marks (Interaction › Channels) light the band too:
+  the side's `onChannel` gives the union of every owner's marks of a tone in the structure, as Seq\*'s highlight
+  channels `struct-mark-primary` and `struct-mark-secondary` (`MarkChannels`), the secondary less the primary (one tone
+  a residue, as in 3D), colored by the viewer's `highlight.colors` set from the tones at its creation. A frame rebinds;
+  only a scene change (a structure added or removed) walks the structures again for an unlinked SeqViewSpec. Measured at
+  50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and
+  0.7 µs (back).
 - **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`); a structure of more
   than `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
   (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).

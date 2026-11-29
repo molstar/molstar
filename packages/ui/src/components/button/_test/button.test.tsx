@@ -40,7 +40,7 @@ describe("Button's icon", () => {
 });
 
 describe('OverlayButton (a control on a drawing, styles §8.5)', () => {
-  it('a named, focusable icon chip placed by its caller; its press never reaches the drawing, its click acts', () => {
+  it("a named, focusable icon chip placed by its caller; its press bubbles (a tooltip layer's hide), its click acts", () => {
     let clicks = 0;
     let pressed = 0;
     const container = document.createElement('div');
@@ -58,8 +58,10 @@ describe('OverlayButton (a control on a drawing, styles §8.5)', () => {
     expect(b.style.left).toBe('10px');
     b.focus();
     expect(document.activeElement).toBe(b);
+    // not swallowed: the tooltip layer hides on the root's pointerdown (tooltip.ts); the drawing's own listeners are
+    // kept off by placing it beside the drawing, not by stopping the press
     b.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-    expect(pressed).toBe(0);
+    expect(pressed).toBe(1);
     b.click();
     expect(clicks).toBe(1);
   });

@@ -251,9 +251,10 @@ export const RendererParams = {
       'Tint marked and dim unmarked objects, by the marking pass when enabled, otherwise in the material color.',
   }),
   highlightColor: PD.Color(Color.fromNormalizedRgb(1.0, 0.4, 0.6)),
-  // a mark's two tones (a marker's bits 8 and 4, marker-action.ts): under the highlight and the select
-  markPrimaryColor: PD.Color(Color(0xf2b400)),
-  markSecondaryColor: PD.Color(Color(0xe8730c)),
+  // a mark's two tones (a marker's bits 8 and 4, marker-action.ts): under the highlight and the select; fuchsia and
+  // brown, apart from the highlight's pink, the select's green and pLDDT's blues, yellow and orange
+  markPrimaryColor: PD.Color(Color(0xc026d3)),
+  markSecondaryColor: PD.Color(Color(0x8d6e63)),
   selectColor: PD.Color(Color.fromNormalizedRgb(0.2, 1.0, 0.1)),
   dimColor: PD.Color(Color.fromNormalizedRgb(1.0, 1.0, 1.0)),
   highlightStrength: PD.Numeric(0.3, { min: 0.0, max: 1.0, step: 0.1 }),
