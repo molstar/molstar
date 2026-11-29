@@ -141,6 +141,10 @@ Compiled in the storybook package's `packages/struct/storybook/src/_stories/desi
   extension whose reads today bypass the manager (a validation report, a service fetched directly) is listed in its
   section below with "reads moved onto the manager in its lane"; until then its fetches are refused for `url` and `file`
   origins with the reason (EC-344).
+- **The extension context** (the author, 2026-11-29, as recommended): `commands` (run, group, registered: not the
+  whole command manager) and `checkpoint.add` (an undo level for state outside the tree); a stub's `prefixes` (a
+  command menu prefix is a declared place); the files dispatcher sends a script to its format's command; `@molstar/ui`'s
+  `CommandMenuPrefix.changed`.
 - **Wrapped presets** (the extensions' presets that build through the engine: membrane, quality, NtC, chemical
   components) apply for real as one undo step and have no hover preview (presets.md, A3).
 
