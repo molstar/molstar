@@ -13,7 +13,7 @@
 
 <!-- Stage 3: Model Archive, video export -->
 - [ ] **MODEL-ARCHIVE** (`briefs/model-archive.md`, strong) the confidence and QMEAN themes, the quality preset, the band's confidence track, the PAE pane, its toolbar button, other row and atom menu row
-- [ ] **VIDEO** (`briefs/video.md`, strong) Export's Image | Animation, the four animations and Other, the held clock and the frame renderer, the defaults as settings, every v5 option reachable; a 1TQN turntable measured
+- [x] **VIDEO** (`briefs/video.md`, strong, merged 2026-11-29) Export's Image | Animation, the four animations and Other, the held clock and the frame renderer, the defaults as settings, every v5 option reachable; a 1TQN turntable measured
 
 <!-- Last: the author tries them; finalize -->
 - [ ] **the measurements**: the plugin's minimal bound not grown, the app's start budget kept, each extension's chunk reported
