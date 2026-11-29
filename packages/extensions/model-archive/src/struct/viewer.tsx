@@ -16,6 +16,7 @@ import { domView, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewError } from '@molstar/ui/shell/view-frame';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
+import { PaeGlyph } from './glyph.js';
 import { ModelArchiveId, PaeCommandIds as Ids, type PaeModel, type PaeRow, PaePlaceIds, paeModelOf } from './types.js';
 
 /** The plugin part's model (the viewer part loads after it). */
@@ -93,7 +94,7 @@ export const PaeOtherRow: SceneOtherRowPart = {
   place: 'scene-other-row',
   id: PaePlaceIds.row,
   label: 'PAE',
-  icon: 'layout-grid',
+  icon: PaeGlyph,
   when: (on) => modelOf(on.plugin).applies(on.structure),
   line: (on) => once(on, 'line', () => derive(rowOf(on), rowLine)),
   opens: {

@@ -22,7 +22,7 @@ import {
 import { ViewRow } from '../../shell/view-frame.js';
 import { held, state } from '../../state.js';
 import { milliseconds } from '../../styles/transitions.js';
-import { Icon, type IconName } from '../icon/icon.js';
+import { Icon, type IconRef } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/tree.module.css.js';
@@ -33,7 +33,7 @@ export { type Fold, foldOf } from './fold.js';
 /** What a row shows (tree §2): a `ViewRow`'s parts (styles §8.5), so a tree row and a list row match. */
 export interface TreeRowView {
   /** The kind icon: a leaf's. A row that opens shows its chevron in the slot instead (one slot). */
-  readonly icon?: IconName | Child;
+  readonly icon?: IconRef | Child;
   readonly label: MaybeReactive<string>;
   readonly description?: MaybeReactive<string>;
   /** What trails (the eye, "…", a status): its buttons stop their clicks, or they pick the row too. */

@@ -8,7 +8,10 @@
 // stroke style as Lucide (2px round strokes, no fill; `Icon` sets the stroke attributes on the root), so they sit
 // next to Lucide icons. Drawn to Lucide's optical size (styles §4.1): a compact shape about 18 of the 24 units, a round
 // or wide one up to 20-22, and about the ink of a Lucide icon, so a row of them reads even at 12-20 px. Nothing
-// finer than reads at 12 px: no hollow circle under r 1.75, a unit clear between parallel strokes.
+// finer than reads at 12 px: no hollow circle under r 1.75, a unit clear between parallel strokes. A glyph of an
+// extension (an `IconGlyph`: this markup, as a string starting with `<`) follows the same rules and lives in the
+// extension's stub (a few hundred bytes), not here: this file is for what the library itself shows. A tiny square of
+// stroke 2 (3 units) reads as a solid block.
 
 export const MolecularIcons = {
   /** Three balls of one size joined by two bonds. */

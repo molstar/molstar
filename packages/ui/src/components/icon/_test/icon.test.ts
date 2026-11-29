@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LucideIcons } from '../_generated/lucide.js';
 import { Icon, type IconName } from '../icon.js';
 import { MolecularIcons } from '../molecular.js';
@@ -77,6 +77,40 @@ describe('Icon', () => {
     expect(svg.getAttribute('role')).toBe('img');
     expect(svg.getAttribute('aria-label')).toBe('Visible');
     expect(svg.hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  describe('a glyph', () => {
+    const glyph = '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/>' as const;
+
+    it('renders its markup in the SVG namespace, with the same attributes as a name', () => {
+      const svg = Icon({ name: glyph, size: 20, label: 'Matrix' });
+      expect(svg.namespaceURI).toBe(SVG_NS);
+      expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+      expect(svg.getAttribute('stroke')).toBe('currentColor');
+      expect(svg.getAttribute('stroke-width')).toBe('2');
+      expect(Array.from(svg.children).map((c) => c.localName)).toEqual(['rect', 'path']);
+      for (const child of Array.from(svg.children)) expect(child.namespaceURI).toBe(SVG_NS);
+      expect(svg.style.width).toBe('20px');
+      expect(svg.getAttribute('aria-label')).toBe('Matrix');
+    });
+
+    it('is parsed once: a second icon of the same glyph clones the template', () => {
+      const other = '<circle cx="12" cy="12" r="5"/>' as const;
+      const make = vi.spyOn(document, 'createElementNS');
+      const a = Icon({ name: other });
+      const b = Icon({ name: other });
+      expect(make).toHaveBeenCalledTimes(1);
+      make.mockRestore();
+      expect(a).not.toBe(b);
+      expect(a.innerHTML).toBe(b.innerHTML);
+      expect(a.firstElementChild).not.toBe(b.firstElementChild);
+    });
+
+    it('leaves the names working beside it', () => {
+      Icon({ name: glyph });
+      expect(Icon({ name: 'eye' }).children.length).toBeGreaterThan(0);
+      expect(Icon({ name: 'cartoon' }).querySelector('path')).not.toBeNull();
+    });
   });
 
   it('throws for unknown names', () => {

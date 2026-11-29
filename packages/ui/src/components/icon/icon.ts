@@ -10,8 +10,17 @@ import { MolecularIcons } from './molecular.js';
 
 export type IconName = keyof typeof LucideIcons | keyof typeof MolecularIcons;
 
+/**
+ * A glyph an icon set does not have: the inner markup of an SVG on the 24x24 grid (strokes only, drawn to the rules in
+ * `molecular.ts`), which starts with `<`. An extension carries its own for what it shows on the toolbar.
+ */
+export type IconGlyph = `<${string}`;
+
+/** What draws an icon: a name of the set, or a glyph. */
+export type IconRef = IconName | IconGlyph;
+
 export interface IconProps {
-  name: IconName;
+  name: IconRef;
   /**
    * Width and height in pixels, overriding the context's size. Without it the icon takes `--msui-icon-size` from where
    * it sits (a button, a slot, a header), else `--msui-icon` (16px).
@@ -25,13 +34,13 @@ export interface IconProps {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const markups: Readonly<Record<string, string>> = { ...LucideIcons, ...MolecularIcons };
-const templates = new Map<IconName, SVGSVGElement>();
+const templates = new Map<string, SVGSVGElement>();
 
-/** The icon's parsed `<svg>`, created once per name; `Icon` clones it. */
-function template(name: IconName): SVGSVGElement {
+/** The icon's parsed `<svg>`, created once per name or glyph; `Icon` clones it. */
+function template(name: IconRef): SVGSVGElement {
   let svg = templates.get(name);
   if (svg) return svg;
-  const markup = markups[name];
+  const markup = name.startsWith('<') ? name : markups[name];
   if (markup === undefined) throw new Error(`Unknown icon "${name}"`);
   svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -46,7 +55,7 @@ function template(name: IconName): SVGSVGElement {
   return svg;
 }
 
-/** A stroke icon (Lucide or a molecular glyph) in `currentColor`, sized by its context (styles §4.1) or `size`. */
+/** A stroke icon (Lucide, a molecular glyph or a glyph of the caller's) in `currentColor`, sized by its context (styles §4.1) or `size`. */
 export function Icon(props: IconProps): SVGSVGElement {
   const svg = template(props.name).cloneNode(true) as SVGSVGElement;
   // Sized by where it sits (styles §4.1: `--msui-icon-size`, set by a button, a slot, a header); `size` overrides it.

@@ -9,7 +9,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, story, ThemePair } from '../../../_stories/support.js';
 import { LucideIcons } from '../_generated/lucide.js';
-import { Icon, type IconName } from '../icon.js';
+import { Icon, type IconGlyph, type IconName } from '../icon.js';
 import { MolecularIcons } from '../molecular.js';
 
 const meta: Meta = { title: 'Components/Icon' };
@@ -141,6 +141,36 @@ export const ContactSheet: StoryObj = {
               <div style="display: grid; gap: var(--msui-space-1);">
                 <Heading>{title}</Heading>
                 <Sheet names={names} />
+              </div>
+            ))}
+          </div>
+        )}
+      </ThemePair>
+    )),
+};
+
+/**
+ * A glyph of the caller's (an extension's own: a toolbar button carries its identity): inner SVG markup on the 24-unit
+ * grid, drawn as `molecular.ts` says, at the role sizes beside Lucide neighbours.
+ */
+const Sample: IconGlyph =
+  '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 12h18"/><rect x="6" y="6" width="3" height="3"/><rect x="15" y="15" width="3" height="3"/>';
+
+export const CallersGlyph: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => (
+          <div style="display: grid; gap: var(--msui-space-2); align-content: start;">
+            <Note>An icon is a name of the set or a glyph: markup that starts with &lt;.</Note>
+            {[12, 16, 20, 36].map((size) => (
+              <div style={`${sizes} color: var(--msui-text);`}>
+                <span style={sheetSize} class="msui-num">
+                  {size}
+                </span>
+                <Icon name={Sample} size={size} />
+                <Icon name="layout-grid" size={size} />
+                <Icon name="panel-right" size={size} />
               </div>
             ))}
           </div>

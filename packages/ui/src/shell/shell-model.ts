@@ -8,7 +8,7 @@ import type { ContextMenuItem } from '../components/context-menu/context-menu.js
 import { batch, derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Child } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { IconName } from '../components/icon/icon.js';
+import type { IconRef } from '../components/icon/icon.js';
 import {
   allGroups,
   arrangeGrid,
@@ -159,7 +159,7 @@ export interface ShellViewDef {
   readonly title: string;
   /** Its header when it differs from its name: shorter text, or a view (a wordmark). */
   readonly heading?: string | (() => Child);
-  readonly icon: IconName;
+  readonly icon: IconRef;
   readonly render: ViewRenderer<ShellViewContext>;
   /**
    * What kind of thing the view shows now, when its title names the thing ("Representation" under a title "Polymer"):
@@ -230,7 +230,7 @@ export interface ShellSection {
 /** A button on the rail that is no view: an app-wide tool (the theme, the command menu). */
 export interface RailItem {
   readonly id: string;
-  readonly icon: IconName;
+  readonly icon: IconRef;
   readonly title: string;
   /** Items of one group sit together, a hairline between groups; items without one go at the foot. */
   readonly group?: string;
