@@ -6,8 +6,8 @@
 
 // The confidence track (the package's `_spec`, Plugin part; plugin › Sequence › Tracks): each residue's pLDDT under
 // the letters, a Seq* `values` layer over a list a polymer entity (the band's description makes the values nodes on the
-// entities' sequences), colored by the confidence theme's four bands (Seq*'s `binned` palette over the value). A
-// structure with no pLDDT draws nothing.
+// entities' sequences), colored by the confidence theme's four bands (Seq*'s `binned` palette over the value; a score
+// on a band's edge by the theme's rule, `confidenceValue`). A structure with no pLDDT draws nothing.
 
 import type { Structure } from '@molstar/model/model/structure';
 import { type ResidueIndex, Unit } from '@molstar/model/model/structure';
@@ -39,6 +39,17 @@ export const ConfidenceColor = {
   },
 } as const;
 
+const BandEdges: ReadonlySet<number> = new Set(PlddtBands.map((b) => b.above).filter(Number.isFinite));
+
+/**
+ * A score as the binned palette reads it: the theme's rule is a band's `above` (a score of exactly 90 is Confident, 70
+ * Low, 50 Very low) and the palette's bins are closed with the highest taking a shared edge, so a score on an edge is put
+ * one step below it.
+ */
+export function confidenceValue(score: number): number {
+  return BandEdges.has(score) ? score - score * Number.EPSILON : score;
+}
+
 /**
  * The track's layer for a structure: a value a position of each polymer entity's sequence (its first chain's; a copy's
  * are the same model's), the position its `label_seq_id - 1`, NaN where a residue has none; none when it has no pLDDT.
@@ -68,7 +79,7 @@ export function confidenceLayer(structure: Structure | undefined): SequenceTrack
       const p = seqIds.value(r) - 1;
       if (typeof v !== 'number' || p < 0) continue;
       while (list.length < p) list.push(Number.NaN);
-      list[p] = v * scale;
+      list[p] = confidenceValue(v * scale);
     }
   }
   return { type: 'values', color: ConfidenceColor, values };
