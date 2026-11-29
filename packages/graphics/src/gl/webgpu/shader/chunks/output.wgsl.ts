@@ -285,15 +285,11 @@ export const marking_output_wgsl = /* wgsl */ `
             let hidden = markingDepth > 0.0 && markingViewZ < occluderViewZ - 0.0001 * abs(markingViewZ);
             depthTest = select(0.0, 1.0, hidden);
         }
-        let priority = uGlobal.uMarkerPriority;
-        let markerBase = marker - 4.0 * floor(marker / 4.0);
-        let isHighlight = (priority == 1 && markerBase != 2.0) || (priority != 1 && markerBase == 1.0);
-        let tone = select(select(0.0, 1.0, isHighlight), 0.5, markerBase == 0.0);
         let markingFogFactor = smoothstep(uGlobal.uFogNear, uGlobal.uFogFar, abs(markingViewZ));
         if (markingFogFactor == 1.0) {
             discard;
         }
-        out.color = packMarkingMask(depthTest, tone, 1.0 - markingFogFactor, markingOpacity);
+        out.color = packMarkingMask(depthTest, markKind(marker, uGlobal.uMarkerPriority), 1.0 - markingFogFactor, markingOpacity);
     }
 `;
 

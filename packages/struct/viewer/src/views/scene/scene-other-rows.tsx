@@ -16,7 +16,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
-import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
+import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
 import type { TreeRowView } from '@molstar/ui/components/tree/tree';
 import { type Child, getScope, onCleanup, Show } from '@molstar/ui/dom';
 import { PinnedHeader, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
@@ -262,7 +262,7 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
   );
 }
 
-const iconOf = (row: SceneRow): IconName => ((row.place?.entry as { icon?: IconName }).icon ?? 'shapes') as IconName;
+const iconOf = (row: SceneRow): IconRef => (row.place?.entry as { icon?: IconRef }).icon ?? 'shapes';
 
 /** The tree's row of an other row (Scene's `rowView` for `place` rows). */
 function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {

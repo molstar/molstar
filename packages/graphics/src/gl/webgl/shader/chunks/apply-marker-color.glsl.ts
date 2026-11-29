@@ -6,19 +6,14 @@
  */
 
 // The marker's bits (marker-action.ts): 1 highlight, 2 select (by `uMarkerPriority` where both), 4 the highlight's
-// second tone, drawn where neither of the others is (a hover over a secondary mark reads as the hover).
+// second tone, drawn where neither of the others is (a hover over a secondary mark reads as the hover): `markKind`
+// (common.glsl) is 1.0 the highlight, 0.0 the select, 0.5 the second tone, -1.0 none.
 export const apply_marker_color = `
 
 #if defined(dColorMarker)
-    float markerBase = mod(marker, 4.0);
-    if (markerBase > 0.0) {
-        if ((uMarkerPriority == 1 && markerBase != 2.0) || (uMarkerPriority != 1 && markerBase == 1.0)) {
-            gl_FragColor.rgb = mix(gl_FragColor.rgb, uHighlightColor, uHighlightStrength);
-        } else {
-            gl_FragColor.rgb = mix(gl_FragColor.rgb, uSelectColor, uSelectStrength);
-        }
-    } else if (marker > 0.0) {
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uHighlightSecondaryColor, uHighlightStrength);
+    float markK = markKind(marker, uMarkerPriority);
+    if (markK >= 0.0) {
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, markK == 1.0 ? uHighlightColor : markK > 0.0 ? uHighlightSecondaryColor : uSelectColor, markK > 0.0 ? uHighlightStrength : uSelectStrength);
     } else if (uMarkerAverage > 0.0) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, uDimColor, uDimStrength);
     }

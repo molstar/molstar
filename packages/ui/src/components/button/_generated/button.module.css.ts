@@ -117,17 +117,15 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   --msui-icon-size: var(--msui-icon-sm);
   color: #fff;
   cursor: pointer;
+  background: #141418d1;
+  border-radius: 50%;
+  place-items: center;
   width: 18px;
   height: 18px;
-  transition: background var(--msui-motion-fast) var(--msui-ease);
-  background: #141418d1;
-  border-radius: 999px;
-  justify-content: center;
-  align-items: center;
   padding: 0;
-  display: inline-flex;
+  display: inline-grid;
   position: absolute;
-  box-shadow: 0 0 0 1px #ffffffb3, 0 1px 3px #00000073;
+  box-shadow: 0 0 0 1px #ffffffb3;
 
   &:hover {
     background: #141418f5;

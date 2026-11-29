@@ -239,7 +239,7 @@ export function PaePlot(props: PaePlotProps) {
   const drawBox = (b: PaeBox | undefined) => {
     shown(boxRect, !!b);
     for (const h of [...handles, ...ranges]) h.style.display = b ? 'block' : 'none';
-    close.style.display = b ? 'inline-flex' : 'none';
+    close.style.display = b ? '' : 'none';
     if (!b) return;
     setAttrs(boxRect, { x: b.j0, y: b.i0, width: b.j1 - b.j0 + 1, height: b.i1 - b.i0 + 1 });
     // the ✕ just outside the top-right corner (clear of its handle), kept inside the plot where the box meets its edge

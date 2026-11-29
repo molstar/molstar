@@ -103,9 +103,10 @@ comments cite its sections.
   plot's crosshair too) wins the one highlight, it is drawn instead. Keys in the focused plot: arrows move a cell
   cursor, Shift+arrows grow a box from it, Enter selects the pair, Escape clears the box. `pae.show`'s residue puts the
   cursor there. Pointer input once a frame (EC-225).
-- **The toolbar button** (`model-archive.toolbar.pae`, `panel-right`, "Predicted aligned error"): shown while a model
-  may have a PAE (before a fetch), pressed while the pane is open (`viewer.panes`); a press opens it (`pae.show`) or
-  closes it.
+- **The toolbar button** (`model-archive.toolbar.pae`, "Predicted aligned error", the PAE glyph of `struct/glyph.ts`: a
+  square split in four with a block on its diagonal; the pane, the row and the atom menu row carry it too): shown while
+  a model may have a PAE (before a fetch), pressed while the pane is open (`viewer.panes`); a press opens it
+  (`pae.show`) or closes it.
 - **The Scene other row** "PAE" (`model-archive.row.pae`): its line ("149 residues · 2 chains", "Not loaded · AlphaFold
   DB", "Fetching from AlphaFold DB…", "AlphaFold DB failed"), Open (`pae.show`), the primary action "Fetch PAE
   (AlphaFold DB)" before a fetch, then "Open the PAE plot" (`opens.label`), both disabled with the policy's reason

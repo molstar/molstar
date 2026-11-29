@@ -10,7 +10,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import type { IconName } from '@molstar/ui/components/icon/icon';
+import type { IconRef } from '@molstar/ui/components/icon/icon';
 import type { ParamEditor, ParamEditorKey } from '@molstar/ui/components/params/params-editors';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
@@ -48,7 +48,7 @@ interface PartBase {
   /** `<owner>.<kind>.<name>` (`core.tab.scene`): an override and the order lists reach it. */
   readonly id: string;
   readonly label: string;
-  readonly icon: IconName;
+  readonly icon: IconRef;
 }
 
 /** A panel on the rail (F-SHELL-4): `dock` its part of the rail (default `strip`). */
@@ -130,7 +130,7 @@ export interface ToolbarPart extends PartBase {
   pressed?(viewer: StructViewer): ReadonlyState<boolean>;
   /** Shown while this holds (default: while its command is composed, `command`). */
   visible?(viewer: StructViewer): boolean | ReadonlyState<boolean>;
-  badge?(viewer: StructViewer): ReadonlyState<IconName | undefined>;
+  badge?(viewer: StructViewer): ReadonlyState<IconRef | undefined>;
   /** The command it runs: absent from the plugin, the button is not shown. */
   readonly command?: string;
 }
@@ -183,7 +183,7 @@ export interface MenuRowPart {
   readonly place: 'atom-menu' | 'summary-menu' | 'node-menu';
   readonly id: string;
   readonly label: string;
-  readonly icon?: IconName;
+  readonly icon?: IconRef;
   readonly command: string;
   args?(on: MenuRowContext): object;
   when?(on: MenuRowContext): boolean;
@@ -226,7 +226,7 @@ export interface SceneOtherRowPart {
   readonly place: 'scene-other-row';
   readonly id: string;
   readonly label: string;
-  readonly icon?: IconName;
+  readonly icon?: IconRef;
   when?(on: SceneOtherRowOn): boolean | ReadonlyState<boolean>;
   /** The line after the label (its state now: "4 operators", "fetched"). */
   line?(on: SceneOtherRowOn): ReadonlyState<string>;

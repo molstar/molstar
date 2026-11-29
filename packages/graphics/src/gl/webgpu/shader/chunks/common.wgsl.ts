@@ -78,6 +78,15 @@ ${pack_int_wgsl}
 
 ${size_wgsl}
 
+fn markKind(m: f32, p: i32) -> f32 {
+    let b = m - 4.0 * floor(m / 4.0);
+    if (b == 0.0) { return select(-1.0, 0.5, m > 0.0); }
+    return select(0.0, 1.0, (p == 1 && b != 2.0) || (p != 1 && b == 1.0));
+}
+fn markColor(k: f32) -> vec4<f32> {
+    let c = select(select(uGlobal.uSelectColor, uGlobal.uHighlightSecondaryColor, k > 0.0), uGlobal.uHighlightColor, k == 1.0);
+    return vec4<f32>(c, select(uGlobal.uSelectStrength, uGlobal.uHighlightStrength, k > 0.0));
+}
 fn packMarkingMask(hidden: f32, tone: f32, fogAlpha: f32, opacity: f32) -> vec4<f32> {
     let g = hidden + (1.0 - 2.0 * hidden) * (1.0 - opacity) * 0.25;
     return vec4<f32>(0.0, g, tone, fogAlpha);

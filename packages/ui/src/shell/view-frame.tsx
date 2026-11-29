@@ -9,7 +9,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
-import { Icon, type IconName } from '../components/icon/icon.js';
+import { Icon, type IconRef } from '../components/icon/icon.js';
 import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import {
   type Child,
@@ -347,7 +347,7 @@ export function ViewFooter(props: { children: Child }) {
  */
 export function ViewRow(
   props: {
-    icon?: IconName | Child;
+    icon?: IconRef | Child;
     label: MaybeReactive<string>;
     description?: MaybeReactive<string>;
     trailing?: Child;
@@ -380,7 +380,7 @@ export function ViewRow(
       style={level ? `--msui-level: ${level}` : undefined}
     >
       {plain ? null : (
-        <span class="msui-slot">{typeof icon === 'string' ? <Icon name={icon as IconName} /> : (icon ?? null)}</span>
+        <span class="msui-slot">{typeof icon === 'string' ? <Icon name={icon as IconRef} /> : (icon ?? null)}</span>
       )}
       {content !== undefined ? (
         <span class={classes.rowContent} aria-label={label}>

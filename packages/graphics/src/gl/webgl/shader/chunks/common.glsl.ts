@@ -237,6 +237,11 @@ vec2 unpackRGBAToDepthWithAlpha(const in vec4 v) {
 
 // Green stays below 0.5 for visible fragments and above it for hidden ones.
 // Opaque fragments retain the original 0/1 values; opacity uses the outer quarters.
+float markKind(const in float m, const in int p) {
+    float b = mod(m, 4.0);
+    if (b == 0.0) return m > 0.0 ? 0.5 : -1.0;
+    return (p == 1 && b != 2.0) || (p != 1 && b == 1.0) ? 1.0 : 0.0;
+}
 vec4 packMarkingMask(const in float hidden, const in float tone, const in float fogAlpha, const in float opacity) {
     float g = hidden + (1.0 - 2.0 * hidden) * (1.0 - opacity) * 0.25;
     return vec4(0.0, g, tone, fogAlpha);

@@ -24,12 +24,9 @@ if (uMarkingType == 1) {
         float markingViewZ = depthToViewZ(uIsOrtho, max(markingDepth - 4.0 / 16777216.0, 0.0), uNear, uFar);
         depthTest = markingDepth > 0.0 && viewZ < markingViewZ - 0.0001 * abs(viewZ) ? 1.0 : 0.0;
     }
-    float markerBase = mod(marker, 4.0);
-    bool isHighlight = (uMarkerPriority == 1 && markerBase != 2.0) || (uMarkerPriority != 1 && markerBase == 1.0);
-    float tone = markerBase == 0.0 ? 0.5 : (isHighlight ? 1.0 : 0.0);
     float fogFactor = smoothstep(uFogNear, uFogFar, abs(viewZ));
     if (fogFactor == 1.0)
         discard;
-    material = packMarkingMask(depthTest, tone, 1.0 - fogFactor, markingOpacity);
+    material = packMarkingMask(depthTest, markKind(marker, uMarkerPriority), 1.0 - fogFactor, markingOpacity);
 }
 `;

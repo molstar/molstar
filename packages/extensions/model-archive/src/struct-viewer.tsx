@@ -13,9 +13,10 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { LazyStructViewerExtension, StructViewer } from '@molstar/struct-viewer';
 import { chunkView } from '@molstar/struct-viewer/places';
+import { PaeGlyph } from './struct/glyph.js';
 import { ModelArchiveId, PaeCommandIds, PaePlaceIds } from './struct/types.js';
 
-export { PaePlaceIds };
+export { PaeGlyph, PaePlaceIds };
 
 /**
  * Whether a structure may have a PAE, coarse (no extension code): an AlphaFold DB id in its entry id, label or file
@@ -48,7 +49,7 @@ export const anyPae = (p: StructPlugin) =>
   kept(p, '', () => derive(p.models.scene.roots, (r) => r.some((n) => n.kind === 'structure' && mayHavePae(p, n.id))));
 const pressed = (v: StructViewer) => kept(v, '', () => derive(v.panes, (l) => l.includes(PaePlaceIds.pane)));
 const label = 'Predicted aligned error';
-const icon = 'layout-grid';
+const icon = PaeGlyph;
 
 /** Model Archive's viewer part, lazy: compose it in the viewer spec's `extensions` (its plugin part is `ModelArchive`). */
 export const ModelArchiveViews: LazyStructViewerExtension = {
@@ -77,7 +78,7 @@ export const ModelArchiveViews: LazyStructViewerExtension = {
         place: 'canvas-toolbar',
         id: PaePlaceIds.toolbar,
         label,
-        icon: 'panel-right',
+        icon,
         group: ModelArchiveId,
         command: PaeCommandIds.show,
         // opens the pane, pressed while it is open, and closes it

@@ -536,16 +536,10 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
                 marker = read_tMarker(dataIndex).r;
                 marker = floor(marker * 255.0 + 0.5);
             }
-            let markerBase = marker - 4.0 * floor(marker / 4.0);
-            if (markerBase > 0.0) {
-                let priority = uGlobal.uMarkerPriority;
-                if ((priority == 1 && markerBase != 2.0) || (priority != 1 && markerBase == 1.0)) {
-                    color = vec4<f32>(mix(color.rgb, uGlobal.uHighlightColor, uGlobal.uHighlightStrength), color.a);
-                } else {
-                    color = vec4<f32>(mix(color.rgb, uGlobal.uSelectColor, uGlobal.uSelectStrength), color.a);
-                }
-            } else if (marker > 0.0) {
-                color = vec4<f32>(mix(color.rgb, uGlobal.uHighlightSecondaryColor, uGlobal.uHighlightStrength), color.a);
+            let markK = markKind(marker, uGlobal.uMarkerPriority);
+            if (markK >= 0.0) {
+                let mc = markColor(markK);
+                color = vec4<f32>(mix(color.rgb, mc.rgb, mc.a), color.a);
             } else if (uGlobal.uMarkerAverage > 0.0) {
                 color = vec4<f32>(mix(color.rgb, uGlobal.uDimColor, uGlobal.uDimStrength), color.a);
             }
