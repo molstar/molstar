@@ -84,15 +84,16 @@ export const ChromaticAberrationEffect: ScreenEffect<ChromaticAberrationProps> =
   blocks) and sets it. While helpers show, every effect up to it then runs per sample, so they stay antialiased.
 - **`underlay`**: the effect draws beneath the scene, as a background. While it draws, the scene is composed with a
   transparent background (premultiplied), which the effect composites over what it draws:
-  `scene + color * (1 - scene.a)`. Underlays run first in the chain, whatever their group, so every other effect (depth
-  of field, motion blur, grading) sees the scene over them. The canvas's own background (the gradients, image or skybox
-  of the settings) belongs to the scene and covers an underlay where it is opaque. The helpers (gizmos, axes) are drawn
-  with the scene, over the underlay, and an underlay keeps its `phase` where they show (the other effects of the image's
-  groups then run per sample): an `output` underlay is drawn once on the accumulated image, so with depth of field per
-  sample it stays sharp.
+  `scene + color * (1 - scene.a)`. Underlays run first in the chain, whatever their group (in the first group's chains,
+  before the output step), so every other effect (depth of field, motion blur, grading) sees the scene over them. The
+  canvas's own background (the gradients, image or skybox of the settings) belongs to the scene and covers an underlay
+  where it is opaque. The helpers (gizmos, axes) are drawn with the scene, over the underlay, and an underlay keeps its
+  `phase` where they show (the other effects of the image's groups then run per sample): an `output` underlay is drawn
+  once on the accumulated image, so with depth of field per sample it stays sharp.
 - **`readsPointer(props)`**: the effect reads the pointer (`io.view.pointer`: the position in device pixels of the
-  drawing buffer from the top-left, the buttons held, where the last press began); while it draws, a move of the pointer
-  draws the view again: only the `output` effects where all those reading it are `output` (as `requestOutputFrame`).
+  drawing buffer from the top-left, the buttons held, where the last press began; outside the canvas, where it left, a
+  release without a move clearing the buttons); while it draws, a move of the pointer over the canvas draws the view
+  again: only the `output` effects where all those reading it are `output` (as `requestOutputFrame`).
 - **`param`** is a `ParamDefinition`, usually a `PD.MappedStatic` with `on` and `off` cases. A canvas turns an effect it
   does not list off and keeps its value until it is listed. The SSAO, shadow, outline, bloom and glow light effects fold
   into the compose program; that stage is internal and closed to outside effects.
@@ -138,13 +139,15 @@ backend. It is a full-screen program: the source is the fragment stage alone, th
 (`glsl`: a `main` writing `gl_FragColor`, `gl_FragCoord` from the bottom-left; `wgsl`:
 `@fragment fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32>`, `in.position` from the top-left). A backend
 without its language's source does not support it. The program is named by a hash of its sources, so the same sources
-share one program; `release()` ends a use, and the last one removes it (WebGPU drops its modules and pipelines).
+share one program; `release()` ends a use, and the last one removes it (WebGPU drops its modules and pipelines; WebGL
+keeps what it linked, reused where the same sources come back).
 
 It never blocks a frame and never throws. Ask `graphics.getProgramStatus(program.shaderCode)` before drawing: `unused`
 (no render item has made it; WebGPU makes it on the first draw or `resources.linkPrograms`), `compiling`, `ready`, or
 `error` with its errors, their `line` and `column` in the source you gave (the declarations and the vertex stage before
-it are counted out, the lines of comments and conditionals kept). A failed program draws nothing. The compile is pending
-work, so the canvas draws again when it settles and an image export waits for it.
+it are counted out, the lines of comments and conditionals kept), or why it could not be made (a directive the
+preprocessor does not know). A failed program draws nothing. The compile is pending work, so the canvas draws again when
+it settles and an image export waits for it.
 
 ## Its instance
 

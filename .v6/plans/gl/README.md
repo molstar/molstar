@@ -249,10 +249,10 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 - [video-export-speed.md](video-export-speed.md): planned: the video export's settings by what they cost and show (the
   sample level, the encoder's latency, hardware and codec), a WebGL2 slowdown checked, rendering overlapped with
   encoding measured again.
-- [shader-backgrounds.md](shader-backgrounds.md): proposed: a background drawn by a user's fragment shader, as an
-  extension on the screen-effect API (time, pointer and camera inputs; GLSL on WebGL, WGSL on WebGPU), with generic
-  additions in graphics: underlay effects, the pointer in `EffectView`, runtime programs with a compile status, and
-  chain-only frames that keep the scene's image and accumulation.
+- [shader-backgrounds.md](shader-backgrounds.md): steps 1 to 6 done: a background drawn by a fragment shader of a
+  preset (an app adds its own), as an extension on the screen-effect API (time, pointer and camera inputs; GLSL on
+  WebGL, WGSL on WebGPU), with generic additions in graphics: underlay effects, the pointer in `EffectView`, runtime
+  programs with a compile status, and output-only frames that keep the scene's image and accumulation.
 - [material-layers.md](material-layers.md): planned (from modular-passes): material layers as registered kinds (a
   `LayerKind` descriptor, the schema cells, accessors and `Visual.setLayer` generated from it) replacing the per-layer
   API across graphics, repr, the plugin, MVS and Prism; then transmission per group as a kind.

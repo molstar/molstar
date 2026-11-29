@@ -56,15 +56,19 @@ it be an extension on what exists? And what does a live background cost a frame,
    - `EffectView.pointer`: the pointer over the canvas in device pixels of the drawing buffer from the top-left (the
      neutral convention, as `ICamera.viewport`; the wrapper turns it into the view's uv), the buttons held and where
      the last press began; a move draws the view again only where an effect reading it draws
-     (`ScreenEffect.readsPointer(props)`).
+     (`ScreenEffect.readsPointer(props)`). Moves outside the canvas after the one that left are ignored (the input
+     observer reports the window's); a release (`interactionEnd`) clears the buttons without a move. Open: a press
+     without a move (the observer has no press event: the buttons change on the next move).
    - Runtime programs (`gl/runtime-program`, neutral: the sources are strings in `runtime-program-sources.ts`, which
      the backends' registries read, so an extension imports neither backend): `acquireRuntimeProgram(prefix, { glsl,
      wgsl })` gives a full-screen program (the fragment stage; the backend adds its quad vertex stage) named by the
-     sources' hash, shared, removed with its last `release()` (WebGPU drops its modules and pipelines; WebGL's
-     reference cache frees with the render items). `GraphicsContext.getProgramStatus(shaderCode)`: `unused`,
-     `compiling`, `ready`, `error` with the errors in the source's lines (the preprocessor's `keepLines`, the GLSL
-     source not normalized, the lines before it counted out). A failed program never draws, on WebGL also a built-in
-     one (the link status checked at finalize). The compile is pending work: drawn when it settles, an export waits.
+     sources' hash, shared, removed with its last `release()` (WebGPU drops its modules and pipelines; WebGL keeps its
+     linked programs as every program, and the same sources acquired again get the same `ShaderCode`, so they are
+     reused, not linked again). `GraphicsContext.getProgramStatus(shaderCode)`: `unused`, `compiling`, `ready`,
+     `error` with the errors in the source's lines (the preprocessor's `keepLines`, the GLSL source not normalized but
+     its comments blanked, the lines before it counted out; warnings left out), or why it could not be made (a
+     directive the preprocessor does not know). A failed program never draws, on WebGL also a built-in one (the link
+     status checked at finalize). The compile is pending work: drawn when it settles, an export waits.
    - Chain-only frames (decision 4).
 3. **Our own contract, not Shadertoy's.** A preset is one function per language:
    `vec4 background(BackgroundInput i)` in GLSL, `fn background(i: BackgroundInput) -> vec4f` in WGSL, with
@@ -122,8 +126,12 @@ it be an extension on what exists? And what does a live background cost a frame,
    `frameRate` (a timer asks for the next frame), `output`; the wrappers (`wrapper.ts`: `BackgroundInput`, the scene
    composited over the colour, the colour decoded where linear); the read-time and pointer detection; presets `sky`
    (still, turning with `ray`) and `waves` (animated). It draws once its program is `ready`: until then `isSupported`
-   is false, so the chain skips it and the scene is not made transparent; `getShaderBackgroundState(graphics)` gives
-   compiling, ready or the errors (an unknown preset, the compile's in the preset's lines). Graphics: a runtime
+   is false, so the chain skips it and the scene is not made transparent; `getShaderBackgroundState(graphics, props)`
+   gives compiling, ready or the errors (an unknown preset, the compile's in the preset's lines), per props: a plan
+   for other props (`Canvas3D.prepare`, a snapshot's precompile) writes its own state and makes its own program, never
+   in place of the live one's (the programs kept per code and composite, those the views drew last pinned, a few
+   more kept). Per view: its timer, frame count and last time (two canvases on one context each animate); an image
+   pass draws at the time and pointer of the last view frame. A speed change goes on from the time reached. Graphics: a runtime
    program's WebGPU module compile is pending work (the frame after it draws). Tests: unit (reads, the wrapper's
    lines); Dawn (headless, `webgpu-shader-background.test.ts`): the sky around the block, the block as it was, a frozen
    time, an app's preset failing on its line and drawing nothing, an unknown preset said so. Not as the plan said:
