@@ -17,6 +17,11 @@ describe('checklist (params §3)', () => {
     expect(checklistSummary(['a', 'b'], 2, words)).toBe('All representations');
     // the one option of one is named
     expect(checklistSummary(['Cartoon'], 1, words)).toBe('Cartoon');
+    // values outside the options: counted after, and every option is then not all
+    const others = (n: number) => `+ ${n} other`;
+    expect(checklistSummary(['Cartoon'], 7, words, 1, others)).toBe('Cartoon + 1 other');
+    expect(checklistSummary(['a', 'b'], 2, words, 1, others)).toBe('a, b + 1 other');
+    expect(checklistSummary([], 7, words, 2, others)).toBe('+ 2 other');
   });
   it('a search matches the label (never the id), case aside', () => {
     expect(checklistMatches('Ball & Stick', ' ball ')).toBe(true);

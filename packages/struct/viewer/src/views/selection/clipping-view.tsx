@@ -29,6 +29,7 @@ import {
   CutShapeLabels,
   CutShapeList,
   cutsWhat,
+  RepresentationsWords,
   settingsMeta,
 } from './clipping-model.js';
 
@@ -111,7 +112,7 @@ function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyStat
         >
           {() => (
             <FormGroup>
-              <Show when={model.through}>{(f) => <ParamsForm form={f} />}</Show>
+              <Show when={model.through}>{(f) => <ParamsForm form={f} labels={RepresentationsWords} />}</Show>
               <ParamsForm form={model.newCutsForm} />
             </FormGroup>
           )}
@@ -147,7 +148,7 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
       <Form model={model}>
         <FormGroup>
           <Show when={derive(model.editor, (e) => e?.size)}>{(size) => <ParamsForm form={size} />}</Show>
-          <Show when={model.cutsThrough}>{(f) => <ParamsForm form={f} />}</Show>
+          <Show when={model.cutsThrough}>{(f) => <ParamsForm form={f} labels={RepresentationsWords} />}</Show>
         </FormGroup>
       </Form>
       <Fold title="Kept whole" meta={derive(model.cuts, () => (cut.kept ? `${cut.kept} atoms` : 'nothing'))}>

@@ -288,7 +288,12 @@ export const representationsParams = (options: readonly (readonly [string, strin
   representations: PD.MultiSelect<string>([], options),
 });
 export type RepresentationsParams = ReturnType<typeof representationsParams>;
+/** The representations field's words: every one chosen is "All representations" (params §3: a host says what). */
+export const RepresentationsWords = { everyChosen: 'All representations' };
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The same set of refs, in any order. */
+const sameSet = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
 
 export const NewCutsParams = {
   keepWhole: PD.Boolean(true, {
@@ -428,7 +433,7 @@ export class ClippingSectionModel {
         : new ParamsFormModel(
             representationsParams(o),
             { representations: [...(this.cuts.value.find((c) => c.ref === ref)?.representations ?? [])] },
-            { onChange: (v) => void this.#cutThrough(ref, v.representations) },
+            { onChange: (v) => this.#cutThrough(ref, v.representations) },
           ),
     );
     this.names = derive(this.representations, (rs) => new Map(rs.map((r) => [r.ref, r.label])));
@@ -469,11 +474,7 @@ export class ClippingSectionModel {
       if (this.newCutsForm.values.value.keepWhole !== k) this.newCutsForm.load({ keepWhole: k });
     });
     // the cut's checklist follows what it cuts (an undo, a refused None)
-    const cuts = this.cuts.subscribe((cs) => {
-      const form = this.cutsThrough.value;
-      const now = cs.find((c) => c.ref === this.active.value)?.representations;
-      if (form && now && !sameJson(form.values.value.representations, now)) form.load({ representations: [...now] });
-    });
+    const cuts = this.cuts.subscribe(() => this.#reloadThrough());
     const follow = this.active.subscribe(() => this.#follow());
     const track = this.active.subscribe((ref) => this.#track(ref));
     this.#off = () => {
@@ -701,13 +702,52 @@ export class ClippingSectionModel {
   }
 
   /** Cuts through picked: the representations added put on, those left out off (never the last: refused, EC-97). */
-  async #cutThrough(ref: Ref, picked: readonly Ref[]) {
-    const now = this.cuts.value.find((c) => c.ref === ref)?.representations ?? [];
-    const on = picked.filter((r) => !now.includes(r));
-    const off = now.filter((r) => !picked.includes(r));
-    if (on.length) await this.#run('clipping.apply', { ref, representations: on, on: true });
-    if (off.length) await this.#run('clipping.apply', { ref, representations: off, on: false });
-    await this.refresh();
+  /** The last pick of a cut's Representations, and what the changes so far applied (none between sequences). */
+  #want: { readonly ref: Ref; readonly picked: readonly Ref[] } | undefined;
+  #applied: { readonly ref: Ref; readonly reps: readonly Ref[] } | undefined;
+  /** Picks being applied: the field is not reloaded from a read meanwhile (it holds what is being picked). */
+  #picking = 0;
+  /**
+   * The picks applied one at a time, each against what the one before applied (never a read that may be stale), the
+   * latest pick winning: a quick double toggle ends as picked, each change its own step.
+   */
+  readonly #through = latestWins(async () => {
+    const want = this.#want;
+    if (!want) return;
+    const { ref, picked } = want;
+    let reps =
+      this.#applied?.ref === ref
+        ? this.#applied.reps
+        : (this.cuts.value.find((c) => c.ref === ref)?.representations ?? []);
+    const on = picked.filter((r) => !reps.includes(r));
+    const off = reps.filter((r) => !picked.includes(r));
+    if (on.length && (await this.#run('clipping.apply', { ref, representations: on, on: true })).ok)
+      reps = [...reps, ...on];
+    if (off.length && (await this.#run('clipping.apply', { ref, representations: off, on: false })).ok)
+      reps = reps.filter((r) => !off.includes(r));
+    this.#applied = { ref, reps };
+  });
+
+  /** Cuts through picked: the representations added put on, those left out off (never the last: refused, EC-97). */
+  #cutThrough(ref: Ref, picked: readonly Ref[]) {
+    this.#want = { ref, picked };
+    this.#picking++;
+    void this.#through
+      .run()
+      .then(() => this.refresh())
+      .finally(() => {
+        if (--this.#picking) return;
+        this.#applied = undefined;
+        this.#reloadThrough();
+      });
+  }
+
+  /** The cut's field follows what it cuts (an undo, a refused None), unless picks are being applied. */
+  #reloadThrough() {
+    const form = this.cutsThrough.value;
+    const now = this.cuts.value.find((c) => c.ref === this.active.value)?.representations;
+    if (this.#picking || !form || !now || sameSet(form.values.value.representations, now)) return;
+    form.load({ representations: [...now] });
   }
 
   /** A cut's editor opened (it becomes the active cut: the clip tool on it, its handles shown) or closed. */

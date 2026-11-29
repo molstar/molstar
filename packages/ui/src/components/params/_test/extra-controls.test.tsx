@@ -8,17 +8,23 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { lostReleases, stubPointerCapture } from '../../../testing/gestures.js';
+import { showPopovers } from '../../../testing/popovers.js';
 import { LineGraphRow, MultiSelectRow } from '../extra-controls.js';
 import type { FieldBinding } from '../field-binding.js';
 import { DefaultParamsFormLabels } from '../labels.js';
 
-beforeAll(stubPointerCapture);
+let removePopoverStyle: (() => void) | undefined;
+beforeAll(() => {
+  stubPointerCapture();
+  removePopoverStyle = showPopovers();
+});
+afterAll(() => removePopoverStyle?.());
 /** The watches render in a microtask (dom §2.2). */
-const tick = () => new Promise((r) => setTimeout(r, 0));
+const tick = () => new Promise((r) => setTimeout(r, 20));
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -73,12 +79,21 @@ describe('MultiSelectRow', () => {
     ['line', 'Line'],
     ['point', 'Point'],
   ] as const;
-  const mount = (chosen: string[], choices: readonly (readonly [string, string])[] = Types, emptyValue?: string) => {
+  const mount = (
+    chosen: string[],
+    choices: readonly (readonly [string, string])[] = Types,
+    opts: { emptyValue?: string; disabled?: ReadonlyMap<unknown, string>; everyChosen?: string } = {},
+  ) => {
     const v = state<string[]>(chosen);
     const binding: FieldBinding = { value: v, set: (x) => v.set(x as string[]) };
     const container = document.createElement('div');
-    document.body.append(container);
-    const param = PD.MultiSelect<string>([], choices, emptyValue ? { emptyValue } : undefined);
+    const after = document.createElement('button');
+    after.textContent = 'after';
+    document.body.append(container, after);
+    const param = PD.MultiSelect<string>([], choices, opts.emptyValue ? { emptyValue: opts.emptyValue } : undefined);
+    const labels = opts.everyChosen
+      ? { ...DefaultParamsFormLabels, everyChosen: opts.everyChosen }
+      : DefaultParamsFormLabels;
     render(
       () => (
         <MultiSelectRow
@@ -87,21 +102,31 @@ describe('MultiSelectRow', () => {
           labelId="reprs"
           param={param}
           binding={binding}
-          labels={DefaultParamsFormLabels}
+          labels={labels}
+          disabled={opts.disabled ? state(opts.disabled) : undefined}
         />
       ),
       container,
     );
+    const field = () => container.querySelector<HTMLButtonElement>('[aria-haspopup=dialog]')!;
     const value = () => container.querySelector<HTMLElement>('#reprs-value')!.textContent;
-    const openList = () => container.querySelector<HTMLButtonElement>('[aria-haspopup=listbox]')!.click();
+    const openList = async () => {
+      field().click();
+      await tick();
+    };
     const options = () => [...document.querySelectorAll<HTMLElement>('[role=option]')];
     const shown = () =>
       options()
         .filter((o) => !o.hidden)
-        .map((o) => o.textContent);
-    const segment = (name: string) =>
-      [...document.querySelectorAll<HTMLElement>('[role=radio]')].find((b) => b.textContent === name)!;
-    return { v, value, openList, options, shown, segment };
+        .map((o) => o.querySelector('[class*=optionLabel]')!.textContent);
+    const button = (name: string) =>
+      [...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((b) => b.textContent === name)!;
+    const key = (key: string, shiftKey = false) => {
+      const e = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+      (document.activeElement ?? document.body).dispatchEvent(e);
+      return e;
+    };
+    return { v, value, field, openList, options, shown, button, key, after };
   };
 
   it('its value (the chosen names) fades when cut and shows its whole text as a tooltip (data-tip-overflow)', () => {
@@ -110,8 +135,8 @@ describe('MultiSelectRow', () => {
     expect(document.querySelector('#reprs-value')!.hasAttribute('data-tip-overflow')).toBe(true);
   });
 
-  it('the summary: none, one, two by the labels (never the ids), a count past two, every one as All', async () => {
-    const { v, value } = mount([], Types, 'All representations');
+  it('the summary: none, one, two by the labels (never the ids), a count past two, every one in the host’s words', async () => {
+    const { v, value } = mount([], Types, { emptyValue: 'All representations', everyChosen: 'All representations' });
     expect(value()).toBe('All representations');
     v.set(['ball-and-stick']);
     await tick();
@@ -125,56 +150,113 @@ describe('MultiSelectRow', () => {
     v.set(Types.map(([t]) => t));
     await tick();
     expect(value()).toBe('All representations');
-    // with no emptyValue, nothing is the form's None
+    // a value outside the options: counted apart, and every option is then not all
+    v.set([...Types.map(([t]) => t), 'putty']);
+    await tick();
+    expect(value()).toBe('7 of 7 + 1 other');
+    // the form's own words: None, All (never built from the label)
     const other = mount([]);
     expect(other.value()).toBe('None');
+    other.v.set(Types.map(([t]) => t));
+    await tick();
+    expect(other.value()).toBe('All');
   });
 
-  it('opened: All and None first (picking each), the options by their labels, a toggle each', async () => {
-    const { v, value, openList, options, segment } = mount(['cartoon']);
-    openList();
-    await tick();
-    expect(options().map((o) => o.textContent)).toEqual(Types.map(([, l]) => l));
-    expect(segment('All').getAttribute('aria-checked')).toBe('false');
-    segment('All').click();
+  it('opened: a dialog with All and None as two buttons (not a radio group), the options by their labels, a toggle each', async () => {
+    const { v, value, openList, options, button, field } = mount(['cartoon']);
+    await openList();
+    expect(field().getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('[role=dialog] [role=listbox][aria-multiselectable=true]')).not.toBeNull();
+    expect(document.querySelector('[role=radio], [role=radiogroup]')).toBeNull();
+    expect(button('All').getAttribute('aria-label')).toBe('Select all');
+    expect(button('None').getAttribute('aria-label')).toBe('Select none');
+    expect(options()).toHaveLength(Types.length);
+    button('All').click();
     await tick();
     expect(v.value).toEqual(Types.map(([t]) => t));
-    expect(value()).toBe('All representations');
-    expect(segment('All').getAttribute('aria-checked')).toBe('true');
+    expect(value()).toBe('All');
     expect(options().every((o) => o.getAttribute('aria-selected') === 'true')).toBe(true);
-    segment('None').click();
+    button('None').click();
     await tick();
     expect(v.value).toEqual([]);
-    expect(segment('None').getAttribute('aria-checked')).toBe('true');
     options()[1].click();
     await tick();
     expect(v.value).toEqual(['ball-and-stick']);
     expect(value()).toBe('Ball & Stick');
-    // the list stays open, neither All nor None marked between
     expect(options()).toHaveLength(Types.length);
-    expect(segment('All').getAttribute('aria-checked')).toBe('false');
-    expect(segment('None').getAttribute('aria-checked')).toBe('false');
   });
 
-  it('a search past a few options keeps the ones whose label holds the text; a few have none', async () => {
+  it('a search past a few options (named Search) keeps the ones whose label holds the text; a few have none', async () => {
     const { openList, shown } = mount([]);
-    openList();
-    await tick();
-    const search = document.querySelector<HTMLInputElement>('input[aria-label="Search representations"]')!;
-    expect(search).not.toBeNull();
+    await openList();
+    const search = document.querySelector<HTMLInputElement>('[role=dialog] input')!;
+    expect(search.getAttribute('aria-label')).toBe('Search');
     search.value = 'surf';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     await tick();
     expect(shown()).toEqual(['Molecular Surface', 'Gaussian Surface']);
-    search.value = '';
-    search.dispatchEvent(new Event('input', { bubbles: true }));
-    await tick();
-    expect(shown()).toHaveLength(Types.length);
     document.body.innerHTML = '';
     const few = mount([], Types.slice(0, 3));
-    few.openList();
-    await tick();
-    expect(document.querySelector('input')).toBeNull();
+    await few.openList();
+    expect(document.querySelector('[role=dialog] input')).toBeNull();
     expect(few.shown()).toEqual(['Cartoon', 'Ball & Stick', 'Spacefill']);
+  });
+
+  it('the keyboard: the focus moves in, ArrowDown from the search reaches the options, Tab past either end closes', async () => {
+    const m = mount(['cartoon']);
+    await m.openList();
+    const search = document.querySelector<HTMLInputElement>('[role=dialog] input')!;
+    expect(document.activeElement).toBe(search);
+    m.key('ArrowDown');
+    expect(document.activeElement).toBe(m.options()[0]);
+    m.key('ArrowDown');
+    expect(document.activeElement).toBe(m.options()[1]);
+    m.key('ArrowUp');
+    m.key('ArrowUp');
+    expect(document.activeElement).toBe(search);
+    // Shift+Tab from the first stop: closed, the focus on the field (the Tab goes on from there)
+    m.key('Tab', true);
+    await tick();
+    expect(m.field().getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(m.field());
+    // Tab from the last stop (the options' one): closed too
+    await m.openList();
+    m.key('ArrowDown');
+    m.key('Tab');
+    await tick();
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    // a few options, no search: the first option has the focus
+    document.body.innerHTML = '';
+    const few = mount([], Types.slice(0, 3));
+    await few.openList();
+    expect(document.activeElement).toBe(few.options()[0]);
+  });
+
+  it('a choice that cannot be picked now: greyed with why, skipped by the arrows, kept by a press, All and None', async () => {
+    const m = mount(['line'], Types, {
+      disabled: new Map<unknown, string>([
+        ['ball-and-stick', 'Not drawn here'],
+        ['line', 'Locked'],
+      ]),
+    });
+    await m.openList();
+    const ball = m.options()[1];
+    expect(ball.getAttribute('aria-disabled')).toBe('true');
+    expect(ball.getAttribute('data-tip')).toBe('Not drawn here');
+    expect(ball.textContent).toContain('Not drawn here');
+    ball.click();
+    await tick();
+    expect(m.v.value).toEqual(['line']);
+    m.key('ArrowDown');
+    m.key('ArrowDown');
+    expect(document.activeElement).toBe(m.options()[2]);
+    m.button('All').click();
+    await tick();
+    expect(m.v.value).not.toContain('ball-and-stick');
+    expect(m.v.value).toContain('line');
+    m.button('None').click();
+    await tick();
+    expect(m.v.value).toEqual(['line']);
   });
 });

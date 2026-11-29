@@ -35,12 +35,23 @@ code's comments.
 ## 3. A multi-select: the checklist
 
 - **Closed, its field says what is chosen** (`checklistSummary`, `checklist.ts`): none, the param's `emptyValue` (a host
-  for which none means every one says so: "All representations"), else the form's None; every one of two or more,
-  `allOf(label)` ("All representations"); one or two, their names ("Cartoon, Ball & Stick"); more, `someOf` ("3 of 7").
-  Names, never ids: an option is shown by its label. Why a count past two: a field a column wide cuts a third name off.
-- **Opened, a checklist under the field** (not over it: its summary stays seen as the picks change): All and None first
-  (a `Segmented` strip, the sequence's chain picker's; the one in effect marked, neither between), a search past
-  `ChecklistSearchPast` (5) options (by label, case aside; what it leaves is hidden, the picks kept), then the options,
-  each a toggle (`aria-selected`), the list staying open. It closes by the shared rule (popover/dismiss.ts: a press
-  outside, Escape); Tab moves through its head and options (`tab: false`: it is a small dialog, not a menu). Why one
-  field: every list of representations (a layer's types, what a cut goes through) is picked the same way, at any count.
+  for which none means every one says so: "All representations"), else the form's None; every one of two or more, the
+  form's `everyChosen` (All; a host gives its own through `ParamsForm`'s `labels`: "All representations"); one or two,
+  their names ("Cartoon, Ball & Stick"); more, `someOf` ("3 of 7"). Values outside the options are counted after
+  (`others`: "3 of 7 + 1 other"), and every option is then not all. Names, never ids. No word is built from the row's
+  label (it is beside the field, and a label is no plural: "All include"). Why a count past two: a field a column wide
+  cuts a third name off.
+- **Opened, a small dialog under the field** (`aria-haspopup="dialog"`, `role="dialog"` named by the label; not over it:
+  the summary stays seen as the picks change): a search past `ChecklistSearchPast` (5) options (Search; by label, case
+  aside; what it leaves is hidden, the picks kept), All and None (two buttons, named Select all and Select none: each
+  sets every choice that can be picked, never on an arrow key), then the options as a listbox (`aria-multiselectable`),
+  each a toggle (`aria-selected`), the list staying open.
+- **The keyboard**: the focus moves in as it shows (the search, else the first option that can be picked); ArrowDown
+  from the search or the buttons reaches the options, the arrows move between them (Home, End), ArrowUp from the first
+  back to the search; the options are one Tab stop (the one focused). Tab and Shift+Tab move through the search, the
+  buttons and the list; past either end the dialog closes and the Tab goes on from the field. Escape (after the search's
+  own, which clears its text) and a press outside close it (popover/dismiss.ts), the focus back on the field.
+- **A choice that cannot be picked now** (`disableChoices`, as a select's, §2): listed greyed with why under its label
+  and as its tooltip; a press, All and None leave it as it is, the arrows skip it.
+- Why one field: every list of representations (a layer's types, what a cut goes through) is picked the same way, at any
+  count.

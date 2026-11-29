@@ -9,7 +9,7 @@
 
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ClippingSectionModel } from '../views/selection/clipping-model.js';
@@ -765,21 +765,35 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const names = (cutsThrough.params.representations as unknown as { options: [string, string][] }).options;
     expect(names.find(([r]) => r === cut.representations[0])?.[1]).toMatch(/^Ball & Stick/);
     const all = names.map(([r]) => r);
+    const steps = () => plugin.models.history.steps.value.length;
+    const cutReps = () => [...c.cuts.value[0].representations].sort();
+    // every one picked: one apply of those added; the field and the cut agree by themselves (no refresh asked)
     runs.length = 0;
     cutsThrough.set('representations', all);
-    await plugin.settle();
-    await c.refresh();
+    await vi.waitFor(() => expect(cutReps()).toEqual([...all].sort()));
     expect(runs.filter((x) => x.id === 'clipping.apply').map((x) => x.args)).toEqual([
       { ref: cut.ref, representations: all.filter((r) => !cut.representations.includes(r)), on: true },
     ]);
-    expect(c.cuts.value[0].representations.length).toBe(all.length);
-    expect(c.cutsThrough.value!.values.value.representations).toHaveLength(all.length);
-    // None is refused (a cut keeps one, EC-97): the field reloads what it cuts
-    c.cutsThrough.value!.set('representations', []);
+    // rapid toggles (a double click on one, then another off): the end is the last pick, a step each, never undone
+    const [a, b] = all;
+    const field = () => c.cutsThrough.value!;
+    const before = steps();
+    runs.length = 0;
+    field().set('representations', all.filter((r) => r !== a));
+    field().set('representations', all);
+    field().set('representations', all.filter((r) => r !== b));
+    await vi.waitFor(() => expect(cutReps()).toEqual(all.filter((r) => r !== b).sort()));
     await plugin.settle();
-    await c.refresh();
-    expect(c.cuts.value[0].representations.length).toBe(all.length);
-    expect(c.cutsThrough.value!.values.value.representations).toHaveLength(all.length);
+    expect([...field().values.value.representations].sort()).toEqual(all.filter((r) => r !== b).sort());
+    const applies = runs.filter((x) => x.id === 'clipping.apply').map((x) => x.args);
+    expect(applies.length).toBe(steps() - before);
+    expect(applies.at(-1)).toMatchObject({ representations: [b], on: false });
+    field().set('representations', all);
+    await vi.waitFor(() => expect(cutReps()).toEqual([...all].sort()));
+    // None is refused (a cut keeps one, EC-97): the field puts back what it cuts by itself
+    field().set('representations', []);
+    await vi.waitFor(() => expect([...field().values.value.representations].sort()).toEqual([...all].sort()));
+    expect(cutReps()).toEqual([...all].sort());
     await c.remove(cut.ref);
     through.set('representations', [...c.types.value]);
     await c.refresh();

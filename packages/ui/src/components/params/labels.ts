@@ -32,11 +32,18 @@ export interface ParamsFormLabels {
   readonly remove: string;
   /** A multi-select with nothing chosen (unless the param says its own); its checklist's None. */
   readonly none: string;
-  /** A multi-select's checklist: its All, the field with every option chosen, a count, its search (params §3). */
+  /**
+   * A multi-select's words (params §3), none built from the row's label: its All and None buttons and their names, its
+   * search, the field with every option chosen (a host says what: "All representations"), a count, values outside the
+   * options.
+   */
   readonly all: string;
-  readonly allOf: (label: string) => string;
+  readonly selectAll: string;
+  readonly selectNone: string;
+  readonly search: string;
+  readonly everyChosen: string;
   readonly someOf: (count: number, total: number) => string;
-  readonly searchOf: (label: string) => string;
+  readonly others: (count: number) => string;
   /** A 4 × 4 matrix: the identity, any other, a cell's accessible name (row and column from 1). */
   readonly identity: string;
   readonly matrix: string;
@@ -78,9 +85,12 @@ export const DefaultParamsFormLabels: ParamsFormLabels = {
   remove: 'Remove',
   none: 'None',
   all: 'All',
-  allOf: (label) => `All ${label.toLowerCase()}`,
+  selectAll: 'Select all',
+  selectNone: 'Select none',
+  search: 'Search',
+  everyChosen: 'All',
   someOf: (n, total) => `${n} of ${total}`,
-  searchOf: (label) => `Search ${label.toLowerCase()}`,
+  others: (n) => `+ ${n} other${n === 1 ? '' : 's'}`,
   identity: 'Identity',
   matrix: '4 × 4 matrix',
   matrixCell: (label, row, column) => `${label}, row ${row}, column ${column}`,

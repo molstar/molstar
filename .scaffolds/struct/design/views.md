@@ -489,7 +489,8 @@ F-CLIP-2, F-MOVE-1, F-SEL-17).
       leaves the cut nothing to cut, and Around keeps its inside already; the kinds' hints say when it is on.
     - **One representations field** wherever a list of representations is picked (New cuts, a cut's own, Color's):
       closed, a summary ("Cartoon, Ball & Stick", "3 of 7", "All representations"); open, a checklist with All and None
-      first, the types by the registry's names (never ids), a search past five (the sequence chain picker's pattern).
+      (two buttons), a search past five, the options by their names, never ids: New cuts' and Color's types by the
+      registry's names, a cut's own representations by theirs ("Ball & Stick of Ligand").
       Why: the author (2026-11-27, of Through's chips): they "might not work very well if there are many
       representations; and also missing select none/all options".
     - **The handles live with the section**: shown only while it is (open, its panel showing, its tab on) with an active

@@ -856,18 +856,18 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     (metalness, roughness, bumpiness). Apply: Color `representation.color { target: 'selection', color }`, the others
     `representation.add-layer { kind, value }`, on the representation types picked (`types`, v5's "representations":
     every registered type by its name, read once from a representation's form by `scene.read-node`; the representations
-    field, ui's params §3: none or every one is "All representations" and sends none, so a type registered later is on
-    too); Reset (v5's Reset color, Reset material) the kind's `clear`. An Apply shows at once: the status line says what
-    was colored ("Colored 8 residues") with Undo, and the selection's mark turns to an outline (plugin › Selection ›
-    Marks) so the color reads while the selection stays. Below, the layers of the selection's structures (every current
-    one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec; `SelectionPanelModel.layerList`): each
-    row's value is its picture or control and edits in place: a pick in the swatch's picker or a change of an amount
-    runs `representation.update-layer { ref, value }` (a drag one gesture, one step: `viewer.run`'s `gesture`, a text
-    unique to the press that ends when another command runs, no `endGesture`; the command coalesces), the grip's drag or
-    arrows `representation.move-layer { ref, to }` (the place among the structure's layers), Remove always shown
-    (`representation.remove-layer`), Clear all (`representation.clear-layers` per structure, one group: one step). A
-    layer keeps each structure's own part of the selection and says where it is (plugin › Themes › Layers). The wiggle
-    layer (v5's) is the looks lane's.
+    field, ui's params §3, its `everyChosen` "All representations": none or every one is that and sends none, so a type
+    registered later is on too); Reset (v5's Reset color, Reset material) the kind's `clear`. An Apply shows at once:
+    the status line says what was colored ("Colored 8 residues") with Undo, and the selection's mark turns to an outline
+    (plugin › Selection › Marks) so the color reads while the selection stays. Below, the layers of the selection's
+    structures (every current one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec;
+    `SelectionPanelModel.layerList`): each row's value is its picture or control and edits in place: a pick in the
+    swatch's picker or a change of an amount runs `representation.update-layer { ref, value }` (a drag one gesture, one
+    step: `viewer.run`'s `gesture`, a text unique to the press that ends when another command runs, no `endGesture`; the
+    command coalesces), the grip's drag or arrows `representation.move-layer { ref, to }` (the place among the
+    structure's layers), Remove always shown (`representation.remove-layer`), Clear all (`representation.clear-layers`
+    per structure, one group: one step). A layer keeps each structure's own part of the selection and says where it is
+    (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
   - **Show as**: Type (a select of the common types) and Replace (a switch, `showOptions`: on, `replace: true`, the
     others go; off, beside them); `representation.set { target: 'selection', type }`.
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
@@ -927,16 +927,18 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     sphere's and a cylinder's diameter, the others in proportion; a box's depth; a cone's half-angle; a plane none: a
     slider, one step a drag), its Representations on the same label column (what it cuts through: every representation
     by its name, the representations field; a change applies what was added and what was left out, `clipping.apply` on
-    then off; None refused, a cut keeps one, EC-97, and the field reloads what it cuts; it follows the cut after an
-    undo; the row is not made again for it, so the checklist stays open while picked), then folds closed at first: Kept
-    whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's up, twist and three sizes,
-    a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle; only the fields changed sent, one
-    update in flight, the form following the cut after), In the scene (while drawn: the drawing's options). A Settings
-    fold under the cuts: Cut by (pixel or instance; its meta "whole copies"), Solid surface, Fade arrow, Ghost and its
-    look while on (`clipping.settings`; the ghost is the canvas look's: it stays with the section closed, a figure keeps
-    it). A press on a form is a gesture until its release (a slider's drag: one step); a form holds what is being edited
-    (an update in flight, a press held) and reloads from the run's result after. The panel's reads run one at a time,
-    the latest winning; its dispose awaits the one in flight. Its reads are `clipping.list`, `clipping.get-settings`,
+    then off; the picks applied one at a time, each against what the one before applied, the latest winning, so a quick
+    double toggle ends as picked, a step each; None refused, a cut keeps one, EC-97, and the field puts back what it
+    cuts by itself; it follows the cut after an undo, never while picks are being applied; the row is not made again for
+    it, so the checklist stays open while picked), then folds closed at first: Kept whole (keep the selection, cut them
+    again), Position and size (a box's and an ellipsoid's up, twist and three sizes, a cylinder's axis, twist, two
+    diameters and height, a cone's axis and half-angle; only the fields changed sent, one update in flight, the form
+    following the cut after), In the scene (while drawn: the drawing's options). A Settings fold under the cuts: Cut by
+    (pixel or instance; its meta "whole copies"), Solid surface, Fade arrow, Ghost and its look while on
+    (`clipping.settings`; the ghost is the canvas look's: it stays with the section closed, a figure keeps it). A press
+    on a form is a gesture until its release (a slider's drag: one step); a form holds what is being edited (an update
+    in flight, a press held) and reloads from the run's result after. The panel's reads run one at a time, the latest
+    winning; its dispose awaits the one in flight. Its reads are `clipping.list`, `clipping.get-settings`,
     `clipping.representations` (reads: a refresh never closes a gesture). v5's clipping stays reachable: its clip
     objects' type, invert, position, rotation (as up and twist; `rotation` by command) and scale here, the variant in
     Settings, the camera's near, far and radius in the canvas card's Clipping, an object's `transform` in the
