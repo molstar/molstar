@@ -319,7 +319,7 @@ export class ExtensionHost implements StructExtensions {
             if (signal.aborted) throw new Error('cancelled');
             const loaded = entry.commands.get(c.id);
             if (!loaded) throw loadFailed({ code: 'struct.extension.stub-mismatch', message: `No ${c.id}` });
-            const refused = loaded.check?.(args as never, ctx);
+            const refused = await loaded.check?.(args as never, ctx);
             if (refused) throw new Error(typeof refused === 'string' ? refused : refused.message);
             return loaded.run(args as never, ctx, signal, options);
           },
