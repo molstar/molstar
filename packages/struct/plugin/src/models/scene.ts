@@ -13,7 +13,8 @@ import type { State as EngineState, StateObjectCell, StateTransform } from '@mol
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { EngineDataChange } from '../engine/bridge.js';
-import { parsePath, withValueAt } from '@molstar/ui/forms/params-paths';
+import { parsePath, valueAt } from '@molstar/ui/forms/params-paths';
+import { cellKey, partedAt } from './overlay.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
@@ -84,29 +85,7 @@ interface Survey {
   readonly survey: StructureSurvey;
 }
 
-/**
- * A scene node's key for a transaction (ui commands §4.8): its ref and a form path (`type:cartoon/alpha`, ui params §4:
- * the paths a `ParamsFormModel` edits, so a form's key is the cell's) or `visible`.
- */
-export const cellKey = (ref: Ref, path: string) => `cell:${ref}/${path}`;
-
-/**
- * A node's params with each open transaction on `cell:<ref>/<path>` laid over (plugin › Models › Overlay): what
- * `scene.read-node` returns and a form loads. `params` itself while none is open; only the records on a key's path
- * copied.
- */
-export function composeCell(transactions: Transactions | undefined, ref: Ref, params: object): object {
-  if (!transactions || transactions.optimistic.size === 0) return params;
-  const prefix = cellKey(ref, '');
-  let out = params;
-  for (const [key, v] of transactions.optimistic) {
-    if (!key.startsWith(prefix)) continue;
-    const path = key.slice(prefix.length);
-    if (path === 'visible') continue;
-    out = withValueAt(out, parsePath(path), v);
-  }
-  return out;
-}
+export { cellKey, composeCell } from './overlay.js';
 
 export class StructSceneModel implements SceneModel {
   private readonly nodes = new KeyedState<Ref, SceneNode>(sameNode);
@@ -213,6 +192,45 @@ export class StructSceneModel implements SceneModel {
       label: 'Show or hide',
       send: (visible, { gesture }) => commands().run('scene.set-visibility', { node: id, visible }, { gesture }),
     });
+  }
+
+  /**
+   * A node's param at a form path (`type`, `type:cartoon/alpha`, ui params §4) as a transaction (ui commands §4.8): its
+   * key the cell's (`cell:<ref>/<path>`, what `scene.read-node` composes, so the inspector's full form and its quick
+   * section are one value), sent through the kind's update command (`{ ref, path, value }`, the path dotted) with the
+   * transaction's gesture: a drag live, one step. Each send names only what changed since the last one (the deepest
+   * key where they part; a mapped value whose case changed, whole), as a row of a mapped param sets the param whole.
+   */
+  editParam(
+    id: Ref,
+    path: string,
+    update: string,
+    commands: () => { run(id: string, args: object, o: object): Promise<TxSent> },
+  ) {
+    const transactions = this.#transactions;
+    if (!transactions) throw new Error('The scene model has no transactions');
+    const steps = parsePath(path);
+    const dotted = steps.flatMap((s) => (s.case === undefined ? [s.name] : [s.name, 'params'])).join('.');
+    const read = derive(this.source.data, () => valueAt(this.source.state.cells.get(id)?.transform.params, steps));
+    let last = read.value;
+    return transactions.begin<unknown>({
+      key: cellKey(id, path),
+      // the cell's param after each engine write
+      read,
+      equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+      label: 'Change a representation',
+      send: (value, { gesture }) => {
+        const part = partedAt(last, value);
+        last = value;
+        const at = part ? [dotted, ...part.keys].filter(Boolean).join('.') : dotted;
+        return commands().run(update, { ref: id, path: at, value: part ? part.value : value }, { gesture });
+      },
+    });
+  }
+
+  /** A node's param at a form path as an open transaction has it now (undefined: none open); `revision` tells changes. */
+  pendingParam(id: Ref, path: string): unknown {
+    return this.#transactions?.optimistic.get(cellKey(id, path));
   }
 
   /** The keys of open `visible` transactions changed: those nodes (and those no longer open) derived again. */

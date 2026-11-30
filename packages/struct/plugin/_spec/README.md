@@ -462,15 +462,16 @@ extension's under `ext[id]`). Each area adds its names to `StructModels` where i
 - **Keys from the model's identity**, one key function per area beside its model: `cell:<ref>/<form path>` (a
   `ParamsFormModel`'s path, `type:cartoon/alpha`: a form's key is the cell's) and `cell:<ref>/visible` (`cellKey`: the
   scene's nodes, `composeCell` for a node's params), `density:<structure>/<channel>/ <field>` (`densityKey`). A view
-  begins an edit through the model (`models.density.edit`, `models.scene.edit`), which makes the key, the send and
-  whether it is live (from its command: one that re-makes is not).
+  begins an edit through the model (`models.density.edit`, `models.scene.edit`, `models.scene.editParam`), which makes
+  the key, the send and whether it is live (from its command: one that re-makes is not).
 - **Composed**: `models.scene` (a node's `visible`), `scene.read-node` (a node's params), `models.density` (Volumes ›
   Streaming), `models.canvas.look` (`look:<view>/<section>.<item>`, `edit`, `committedLook`: what the engine draws, the
   checkpoint, the export and the marks read), `models.looks.layers` (`layer:<ref>`, `editLayer`, `committedLayers`),
   `models.clipping.cuts` (`cut:<ref>/<field>`, `edit`, `committed`; `clipping.list` returns it; what a cut is on, a
-  choice: `live: false`, an empty set refused at its end, EC-97) and `models.move.poses` (`pose:<ref>`, `edit`,
-  `committed`; `move.list` returns it). A model read by its own command reads the engine again after each engine write
-  and each run of that command (`EngineRead`): an equal read keeps the value.
+  choice: `live: false`, an empty set refused at its end, EC-97; how it is drawn, `drawing`, sent as
+  `clipping.show-cut`'s options) and `models.move.poses` (`pose:<ref>`, `edit`, `committed`; `move.list` returns it). A
+  model read by its own command reads the engine again after each engine write and each run of that command
+  (`EngineRead`): an equal read keeps the value.
 - **The committed value, by name**: `models.<area>.committed(…)`, `scene.read-node { committed: true }`. History and
   checkpoints read the engine's tree; so does what decides on the engine (a hide's layers, the clipping settings' ghost)
   (committed by construction); a save waits for the open edits first (Persistence).
@@ -881,11 +882,12 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
   either way (beside `quiet`), a host task takes it as `runTask`'s option; default none. A viewer shows a holding root
   over everything past its wait, any other task as its pill. A load never holds (the author, 2026-11-27: a load's
   progress is the pill). Why the task's: whether a person must wait is known where the work is asked for.
-- **A quiet run is no task** (`StructRunOptions.quiet`): not listed, and its `command` occurrence carries `quiet`
-  (`export.image` neither sets nor ends the queue's `running` for it: no busy overlay, a person's export beside it keeps
-  its own; under `config.export.queue: 'refuse'` it never makes a person's export busy, which waits its turn). Why: a
-  view's own work after an option changes (the Export view's preview) is nobody's task, so a status line says nothing of
-  it; marked at the source, not filtered by its message. Its failure is still logged.
+- **A quiet run is no task** (`StructRunOptions.quiet`): not listed, and its `command` occurrence carries `quiet` (a run
+  in a gesture carries its `gesture`, so a drag's sends read as one) (`export.image` neither sets nor ends the queue's
+  `running` for it: no busy overlay, a person's export beside it keeps its own; under `config.export.queue: 'refuse'` it
+  never makes a person's export busy, which waits its turn). Why: a view's own work after an option changes (the Export
+  view's preview) is nobody's task, so a status line says nothing of it; marked at the source, not filtered by its
+  message. Its failure is still logged.
 - **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
   `started` (the plugin's clock); the status column shows a root with its children as its parts (`@molstar/ui`'s status
   tasks with `parent`).
@@ -1385,7 +1387,10 @@ transaction's value at its param path laid over, Models › Overlay), the engine
 node without params; a ref that is no node is `struct.scene.not-found`. A read: safe, not recorded, no step. Why: a view
 never reaches the engine, and an inspector's full form is the cell's own params. What is picked is the view's, never the
 plugin's: two panes pick apart, and a host's or an agent's run never replaces a person's pick (`scene.pick` is the
-canvas's: what is under a point).
+canvas's: what is under a point). A param's edit is `models.scene.editParam(ref, path, update)`: a transaction on
+`cell:<ref>/<form path>` sent through the kind's update command (`{ ref, path, value }`, the path dotted), each send
+naming only where it parts from the one before (the deepest key; a mapped value whose case changed, whole). Why: a row
+of a mapped param sets the param whole (its form path is the param's), and the command records one changed path.
 
 ### Kinds
 
@@ -1480,7 +1485,10 @@ the selection's structures (`connectCurrent`).
   without a trajectory, is `struct.structure.no-hierarchy`. Why: v5's detail as it was; loads keep their own hierarchy
   (`data.load-*`'s `hierarchy`).
 - A transform is the structure's conformation decorator, inserted the first time, its matrix written after; reset writes
-  the identity. A removal takes the structure's plumbing up to the first ancestor holding anything else.
+  the identity. Inserted, it takes the structure's children under it, so what hangs from a structure is made and found
+  under its last decorator (`decoratedParent`: components, streamed density). Why: a moved structure's density was under
+  the decorator where the streaming reads looked under the structure, and read as off. A removal takes the structure's
+  plumbing up to the first ancestor holding anything else.
 
 ### Commands
 
@@ -1526,11 +1534,14 @@ every path edit refuses the same malformed calls, a host's or an agent's as a fo
   parts read now, held compiled as a one-part union `expression`: a place of its own, so it never replaces a person's
   transparency layer); only layers at 1 (and a show's `clear`) count as hides. Show removes the hides at the target's
   place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
-  step. One step each (a group of the layer commands: a lane run never runs another directly); a target that selects
-  nothing is `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is
-  `struct.selection.empty` with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume
-  or a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why
-  layers: hide then show restores the same look, a hide never splits a component.
+  step. One step each (a group of the layer commands: a lane run never runs another directly), said in words: the step
+  "Hide 1 residue", the message "Hidden: 1 residue, transparency 100 %" ("Shown: …"; the selection's part as its summary
+  words, else the target's), so the status toast says what was done with Undo (its layer runs quiet: one line, not
+  "Added transparency…" too); a target that selects nothing is `struct.target.not-found`; the live selection holding
+  other kinds only (a volume's cells) is `struct.selection.empty` with why ("Select atoms first (the selection is 4
+  volume cells)"): hide reads atoms, a volume or a shape hides from its node (its eye), since a layer has no volume
+  cells (the bar's Hide greyed the same). Why layers: hide then show restores the same look, a hide never splits a
+  component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.
@@ -2370,10 +2381,14 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   request (`struct.export.untileable`). The grid is known when the frame resolves.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
-  transparency and overlays (axes, scale drawn into the pixels), illumination at `config.illumination.exportIterations`,
-  or, a person's choice on the request, v5's `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's
-  iterations doubled that many times, an iteration's target time as the tracer's `targetFps`). The canvas, its props,
-  the scene and the camera are untouched; the export is never a step (`output`).
+  transparency and overlays (axes, scale drawn into the pixels; the Legend, the themes in use as the canvas corner has
+  them, `lookMenu.legends`, drawn over the top-right corner after a crop and into every frame of a video, the top-left
+  mirrored when the document reads right to left: `legend-overlay.ts`, its swatches and a gradient's ramp (its first and
+  last labels at its ends) into the RGBA, its words through a 2D canvas where the platform has one), illumination at
+  `config.illumination.exportIterations`, or, a person's choice on the request, v5's
+  `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's iterations doubled that many times, an
+  iteration's target time as the tracer's `targetFps`). The canvas, its props, the scene and the camera are untouched;
+  the export is never a step (`output`).
 - **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
   rendered); `auto` is the render's content box (pixels not the background's, or not transparent) with a margin of
   `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame (`withMargin`), at least `minPx`

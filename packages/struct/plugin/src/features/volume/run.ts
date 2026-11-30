@@ -72,6 +72,7 @@ import {
 import { setPath } from '../representation/index.js';
 import { ChannelLabels, StreamingTransformers } from './kinds.js';
 import { Color } from '@molstar/core/util/color';
+import { decoratedParent } from '../../engine/decorators.js';
 
 type Return<R = unknown> = Promise<StructCommandReturn<R>>;
 type ReprParams = {
@@ -527,7 +528,7 @@ async function setStreamingNow(
   const scope = readScopeOf(options.scope ?? { origin: options.origin ?? 'person' })!;
   const structure = nodeOf(ctx.models.scene, args.structure, ['structure'], 'structure');
   const server = config.volume.streaming.server;
-  let info = childOf(engine, structure.id, InfoTransformer);
+  let info = childOf(engine, decoratedParent(engine, structure.id), InfoTransformer);
   if (args.on === false) {
     if (!info) return Unchanged(`'${structure.label}' streams no density`);
     // its reads no longer bound (a query in flight ends as the engine's: dropping it is the engine's, plugin › Volumes)
@@ -576,12 +577,14 @@ async function setStreamingNow(
     };
     let failure: string | undefined;
     try {
-      await engine.runTask(engine.state.data.applyAction(InitVolumeStreaming, params, structure.id));
+      // under a moved structure's conformation transform: it moves with it, and is found there
+      const at = decoratedParent(engine, structure.id);
+      await engine.runTask(engine.state.data.applyAction(InitVolumeStreaming, params, at));
     } catch (e) {
       failure = e instanceof Error ? e.message : String(e);
     }
     signal.throwIfAborted();
-    info = childOf(engine, structure.id, InfoTransformer);
+    info = childOf(engine, decoratedParent(engine, structure.id), InfoTransformer);
     if (failure !== undefined && info) {
       // nothing half-built: the info that failed goes with the run
       await removeCell(engine, info.transform.ref);
@@ -723,7 +726,7 @@ function readStreaming(ctx: StructFeatureContext, ref: Ref): StreamingState {
     const defaults = PD.getDefaultValues(InitVolumeStreaming.definition.params!(cell.obj as never, engine));
     offered = applies !== false && !!defaults.entries[0]?.id;
   }
-  const info = childOf(engine, structure.id, InfoTransformer);
+  const info = childOf(engine, decoratedParent(engine, structure.id), InfoTransformer);
   const off = (state: StreamingState['state'], message?: string): StreamingState => ({
     structure: structure.id,
     offered,

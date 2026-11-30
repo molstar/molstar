@@ -47,6 +47,61 @@ function setup() {
 }
 
 describe('a form under edit (params §4)', () => {
+  it('a settle shows the committed value: a write from elsewhere after the send is the row’s once released', async () => {
+    const { form, committed, tx } = setup();
+    form.begin('alpha');
+    form.set('alpha', 0.5);
+    await flush();
+    // another source writes later, while the row is held: the owner loads it, the held row keeps 0.5
+    committed.set({ ...committed.value, alpha: 0.9 });
+    form.load({ ...committed.value });
+    expect(form.values.value.alpha).toBe(0.5);
+    form.commit('alpha');
+    await tx.idle();
+    await flush();
+    expect(form.values.value.alpha).toBe(0.9);
+  });
+
+  it('a settle keeps the sent value while the owner’s read lands late (an async read, loaded after the step)', async () => {
+    const tx = new Transactions({ endGesture: () => {} });
+    // the owner's read: what it loaded last, behind the sends until its read lands
+    const read = new State<V>({ alpha: 1, color: 'red', sizes: { a: 1, b: 2 } });
+    let landed = (): void => {};
+    const form: ParamsFormModel<typeof Params> = new ParamsFormModel(Params, read.value, {
+      transactions: {
+        begin: (path) =>
+          tx.begin<unknown>({
+            key: `late:${path}`,
+            read: derive(read, (v) => (v as Record<string, unknown>)[path]),
+            send: async (value) => {
+              landed = () => read.set({ ...read.value, [path]: value });
+              return { ok: true };
+            },
+          }),
+      },
+    });
+    form.begin('alpha');
+    form.set('alpha', 0.5);
+    // the owner loads its (old) read while the row is held: its base, nothing from elsewhere
+    form.load({ ...read.value });
+    form.commit('alpha');
+    await tx.idle();
+    await flush();
+    expect(form.values.value.alpha).toBe(0.5);
+    landed();
+    form.load({ ...read.value });
+    expect(form.values.value.alpha).toBe(0.5);
+  });
+
+  it('a settle leaves a newer edit of the row alone (a second set sent meanwhile)', async () => {
+    const { form, tx } = setup();
+    form.set('alpha', 0.4);
+    form.set('alpha', 0.3);
+    await tx.idle();
+    await flush();
+    expect(form.values.value.alpha).toBe(0.3);
+  });
+
   it('load during an open transaction leaves that path and loads the others; the untouched fields keep their identity', async () => {
     const { form, committed } = setup();
     const sizes = form.field('sizes');

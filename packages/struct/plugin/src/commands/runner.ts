@@ -391,7 +391,7 @@ export class CommandRunner {
             : def.effect === 'history'
               ? await this.#move(def, args, ctx, signal, options, frame)
               : await this.#beside(def, args, ctx, signal, options);
-        this.#ran(def, args, frame, started, () => ({
+        this.#ran(def, args, frame, options.gesture, started, () => ({
           ok: true,
           value: result?.data,
           ...(result?.message ? { message: result.message } : {}),
@@ -399,7 +399,7 @@ export class CommandRunner {
         }));
         return result;
       } catch (e) {
-        this.#ran(def, args, frame, started, () => ({
+        this.#ran(def, args, frame, options.gesture, started, () => ({
           ok: false,
           code: signal.aborted ? 'aborted' : 'failed',
           message: e instanceof Error ? e.message : String(e),
@@ -450,7 +450,14 @@ export class CommandRunner {
   }
 
   /** A run's end as an occurrence (plugin › Behaviors › Events), made only when someone hears it. */
-  #ran(def: StructCommand, args: object, frame: RunFrame, started: number, result: () => StructResult) {
+  #ran(
+    def: StructCommand,
+    args: object,
+    frame: RunFrame,
+    gesture: string | undefined,
+    started: number,
+    result: () => StructResult,
+  ) {
     const o = this.observer;
     if (!o?.wants('command')) return;
     const event = {
@@ -459,6 +466,7 @@ export class CommandRunner {
       args,
       origin: frame.scope.origin,
       ...(frame.quiet ? { quiet: true as const } : {}),
+      ...(gesture !== undefined ? { gesture } : {}),
       result: result(),
       durationMs: performance.now() - started,
     };

@@ -17,7 +17,8 @@ export function streamedFor(engine: PluginContext, ref: Ref): Ref | undefined {
     const cell = state.cells.get(at);
     if (!cell) return undefined;
     const type = cell.obj?.type.name;
-    if (type === 'Structure' || type === 'Model') return at;
+    // a decorator (the conformation transform a move inserts) stands for the structure above it
+    if ((type === 'Structure' || type === 'Model') && !cell.transform.transformer.definition?.isDecorator) return at;
     const parent = cell.transform.parent;
     if (parent === at) return undefined;
     at = parent;

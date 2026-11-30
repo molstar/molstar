@@ -205,5 +205,24 @@ describe('volumes', () => {
     const engine = { state: { data: { cells, tree: { root: { ref: 'root' } } } } } as never;
     expect(streamedFor(engine, 'v')).toBe('s');
     expect(streamedFor(engine, 'own')).toBeUndefined();
+    // moved: its conformation transform (a decorator, a Structure too) under it, the stream under that: still 's'
+    const decorated = new Map([
+      ...cells,
+      [
+        't',
+        {
+          transform: {
+            ref: 't',
+            parent: 's',
+            transformer: { id: 'ms-plugin.transform-structure-conformation', definition: { isDecorator: true } },
+          },
+          obj: { type: { name: 'Structure' } },
+        },
+      ],
+      ['info', cell('info', 't', 'ms-plugin.create-volume-streaming-info')],
+    ] as never);
+    expect(streamedFor({ state: { data: { cells: decorated, tree: { root: { ref: 'root' } } } } } as never, 'v')).toBe(
+      's',
+    );
   });
 });

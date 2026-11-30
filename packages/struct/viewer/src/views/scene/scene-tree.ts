@@ -29,18 +29,20 @@ import {
   placeBodyKey,
   placeKey,
   placeOf,
-  placeOfBody,
   SceneOther,
   type SceneOtherHost,
   sameItem,
 } from './scene-other.js';
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
-import { FramedStructures, isPickedGroup, pickedGroup } from '../trajectory/frame-rows.js';
+import { FramedStructures, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
 import { densityKey, densityOf } from '../volume/volume-words.js';
 import { SceneVolumes } from './scene-density.js';
 import { SceneParticles } from '../particles/scene-particles.js';
 import { nodeMenu } from './scene-menus.js';
+import { delayed, type WaitTimers } from '../delayed.js';
+import { BusyAfterMs } from '../../status.js';
+import { pickedOf } from './scene-pick.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 export { shareScenePicked } from './scene-picked.js';
@@ -88,6 +90,10 @@ export interface SceneTreeHost extends SceneOtherHost {
   rows?(node: SceneNode): ContextMenuItem[];
   /** Extensions' parts of a node's row, before its eye (viewer › Places, Scene row part). */
   parts?(node: SceneNode): Child;
+  /** How long a node is pending before its row says "loading" (the status bridge's `busyAfterMs`, 1,000 ms). */
+  readonly pendingAfterMs?: number;
+  /** The timers that wait runs on (a test's fake ones). */
+  readonly timers?: WaitTimers;
 }
 
 /**
@@ -234,6 +240,8 @@ export class SceneTreeModel {
   /** The rows again, now (the view and the tests call it after a change they made). */
   #flatten() {
     this.#touched = new Set();
+    // a node gone takes its pending wait with it (its subscription and timer), not kept until dispose
+    for (const [id, p] of this.#pendings) if (!this.#scene.node(id).value && this.#pendings.delete(id)) p.stop();
     const out: SceneRow[] = [];
     const open = new Set<string>();
     const labels = new Map<Ref, string>();
@@ -422,18 +430,17 @@ export class SceneTreeModel {
     this.search('');
   }
 
-  /** A click on a row: its node is picked (the inspector shows it); Show all shows the rest; `add`: Shift held. */
-  pick(row: SceneRow, add = false) {
-    if (row.type === 'show-all') this.showAll(row.list!);
-    else if (row.type === 'node') this.pickNode(row.id!);
-    else if (row.type === 'density') this.pickNode(row.key);
-    else if (row.type === 'place') {
-      this.pickNode(row.key);
-      this.other.rows?.picked(row);
-    } else if (row.type === 'place-body') this.pickNode(placeOfBody(row.key));
-    else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
-    // a list's frame row: its list (the playback is in the list's inspector)
-    else if (row.type === 'group' && row.group === 'frames') this.pickNode(row.structure);
+  /**
+   * A click on a row: its node is picked (the inspector shows it), and a second click on the picked row unpicks it
+   * (`toggle`; the view waits out a double-click, which activates: `unpicks`); Show all shows the rest; `add`: Shift.
+   */
+  pick(row: SceneRow, add = false, toggle = true) {
+    const id = pickedOf(row);
+    if (id !== undefined) {
+      if (toggle && id === this.#picked.value) return this.unpick();
+      this.pickNode(id);
+      if (row.type === 'place') this.other.rows?.picked(row);
+    } else if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {
@@ -441,6 +448,12 @@ export class SceneTreeModel {
       this.pickNode(FocusKey);
       void this.focus?.frame();
     }
+  }
+
+  /** Whether a click on the row unpicks it (its node is the picked one): the view waits out a double-click first. */
+  unpicks(row: SceneRow): boolean {
+    const id = pickedOf(row);
+    return id !== undefined && id === this.#picked.value;
   }
 
   /** Picks a node by id (`undefined`: none); it is unpicked when it goes (EC-37). */
@@ -618,15 +631,30 @@ export class SceneTreeModel {
             : [plural(f.atoms, 'atom'), plural(f.chains.length, 'chain')].join(' · '),
       );
     }
-    return derive(node, (n) =>
+    // pending says "loading" only past the wait (a hide, a show, a quick update never flash it)
+    const loading = this.#pending(row.id!);
+    return derive([node, loading], (n, l) =>
       n?.fetch
         ? `${n.fetch.label} · ${n.fetch.state}`
         : n?.state === 'error'
           ? 'failed'
-          : n?.state === 'pending'
+          : n?.state === 'pending' && l
             ? 'loading'
             : '',
     );
+  }
+
+  readonly #pendings = new Map<Ref, { readonly state: ReadonlyState<boolean>; stop(): void }>();
+
+  /** Whether a node has been pending past the wait (`pendingAfterMs`): one per node, kept while the node is. */
+  #pending(id: Ref): ReadonlyState<boolean> {
+    let p = this.#pendings.get(id);
+    if (!p) {
+      const pending = derive(this.#scene.node(id), (n) => n?.state === 'pending');
+      p = delayed(pending, this.host.pendingAfterMs ?? BusyAfterMs, this.host.timers);
+      this.#pendings.set(id, p);
+    }
+    return p.state;
   }
 
   /** Whether what the row stands for is shown; undefined for a row with no eye. */
@@ -764,5 +792,7 @@ export class SceneTreeModel {
     this.#stopPicked?.();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();
+    for (const p of this.#pendings.values()) p.stop();
+    this.#pendings.clear();
   }
 }

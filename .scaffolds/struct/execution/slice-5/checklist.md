@@ -14,10 +14,10 @@
 
 <!-- Stage 2: the walk's entries (scheduled at Gate 1) -->
 - [ ] **PATTERNS** the approved mocks into ui's patterns and every view; menus, key hints, segmented controls, docking, precision, the dialog lazy
-- [ ] **STATE** the views on transactions (Clipping, Move, Scene, the volume representation, the forms, Export's flicker); History's steps; Scene's second click; Hide's toast
+- [x] **STATE** (`briefs/state.md`, strong, `60e3a53ba`) the views on transactions (Clipping, Move, Scene, the volume representation, the forms, Export's flicker); History's steps; Scene's second click; Hide's toast
 - [ ] **SELECTION** Color, Show as, Clipping, Measure, Move, Focus, the Shift gesture everywhere
 - [ ] **SHELL** Settings and the theme, the state tree and Animation, Snapshots and Story, the view menu and layouts, Fullscreen, Show controls, Extras and Unit cell, the quick Types, Export's session form, the command menu, Select mode's squeeze
-- [ ] **SEQUENCE** the band's entries
+- [ ] **SEQUENCE** (`briefs/sequence.md`, started beside PATTERNS and STATE: the author, 2026-11-30: "Yes, start SEQUENCE") the band's entries
 
 <!-- Last: measure, finalize -->
 - [ ] **the measurements**: the transaction step, the hover, sizes

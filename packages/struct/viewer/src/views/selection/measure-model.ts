@@ -17,6 +17,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { noAtomsReason, type Ref, type StructPlugin, type StructResult, type Target } from '@molstar/struct-plugin';
 import type { MeasureKind, MeasurementInfo } from '@molstar/struct-plugin/default';
 import { latestWins } from '@molstar/ui/commands/transactions';
+import { topName } from '../edit-through.js';
 
 export interface MeasureHost {
   readonly plugin: StructPlugin;
@@ -59,14 +60,12 @@ const OptionParams = {
   textColor: PD.Color(0x000000 as never, { label: 'Text color' }),
 };
 
-let gestures = 0;
-
 export class MeasureSectionModel {
   readonly #host: MeasureHost;
   readonly #off: (() => void)[] = [];
   #disposed = false;
-  /** A press in progress on a form (a slider's drag): its runs are one gesture, one step. */
-  #gesture: string | undefined;
+  /** Every measurement's options as last set (what their transactions start from: there is no read of them). */
+  readonly #options = new State<Record<string, unknown>>({});
 
   /** The points, in the order picked: the last ones are what a kind measures (F-SEL-12, F-MEAS-1). */
   readonly picks: ReadonlyState<readonly MeasurePick[]>;
@@ -76,7 +75,7 @@ export class MeasureSectionModel {
   readonly added = new State<readonly MeasurementInfo[]>([]);
   /** The measure tool is on (`models.tool`): the Points header's toggle pressed. */
   readonly toolOn: ReadonlyState<boolean>;
-  /** Every measurement's options (a fold): each change one `measurement.set-options`. */
+  /** Every measurement's options (a fold): each row's edit a transaction, `measurement.set-options` (a drag one step). */
   readonly options: ParamsFormModel<typeof OptionParams>;
   /** The measurement whose options are open (its "…" › Options), and their form. */
   readonly editing = new State<{ readonly ref: Ref; readonly form: ParamsFormModel } | undefined>(undefined);
@@ -85,8 +84,22 @@ export class MeasureSectionModel {
     this.#host = host;
     const { plugin } = host;
     const selection = plugin.models.selection;
+    this.#options.set({ ...PD.getDefaultValues(OptionParams) });
     this.options = new ParamsFormModel(OptionParams, undefined, {
-      onChange: (next, changed) => void this.#run('measurement.set-options', { values: { [changed]: next[changed] } }),
+      transactions: {
+        begin: (path) => {
+          const key = topName(path);
+          return this.#edit(
+            `measure-options:${key}`,
+            derive(this.#options, (o) => o[key]),
+            async (value, gesture) => {
+              const r = await this.#host.run('measurement.set-options', { values: { [key]: value } }, { gesture });
+              if (r.ok) this.#options.set({ ...this.#options.value, [key]: value });
+              return r;
+            },
+          );
+        },
+      },
     });
     this.picks = derive(selection.additions, () =>
       selection.additionLoci().map((a, index) => ({
@@ -140,16 +153,28 @@ export class MeasureSectionModel {
     if (!r.ok || this.#disposed) return;
     const list = r.value as readonly MeasurementInfo[];
     this.added.set(list);
-    // an open options form follows its measurement (an undo), unless a press holds it; gone, it closes
+    // an open options form follows its measurement in place (an undo; a row held by its press keeps what is being
+    // edited); gone, it closes
     const e = this.editing.value;
     if (!e) return;
     const now = list.find((m) => m.ref === e.ref);
     if (!now) this.editing.set(undefined);
-    else if (!this.#gesture) e.form.load(now.style.values as never);
+    else e.form.load(now.style.values as never);
   }
 
   #run(id: string, args: object = {}) {
-    return this.#host.run(id, args, this.#gesture ? { gesture: this.#gesture } : undefined);
+    return this.#host.run(id, args);
+  }
+
+  /** An option's edit as a transaction (ui commands §4.8): a slider's drag live, one step. */
+  #edit(key: string, read: ReadonlyState<unknown>, send: (value: unknown, gesture: string) => Promise<StructResult>) {
+    return this.#host.plugin.commands.transactions.begin<unknown>({
+      key,
+      read,
+      equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+      label: 'Measurement options',
+      send: (value, { gesture }) => send(value, gesture),
+    });
   }
 
   /** A kind's row pressed: `measurement.add` of the last points (or the selection): one step. */
@@ -203,16 +228,28 @@ export class MeasureSectionModel {
     ];
   }
 
-  /** Opens a measurement's options (its own form: each change one `measurement.set-options { ref }`), or closes. */
+  /**
+   * Opens a measurement's options (its own form: each row's edit a transaction on `measurement:<ref>/<key>`,
+   * `measurement.set-options { ref }`), or closes.
+   */
   edit(m: MeasurementInfo | undefined): void {
     if (!m) return this.editing.set(undefined);
     const ref = m.ref;
     const form = new ParamsFormModel(m.style.params, m.style.values as never, {
-      onChange: (next, changed) =>
-        void this.#run('measurement.set-options', {
-          ref,
-          values: { [changed]: (next as Record<string, unknown>)[changed] },
-        }),
+      transactions: {
+        begin: (path) => {
+          const key = topName(path);
+          return this.#edit(
+            `measurement:${ref}/${key}`,
+            derive(this.added, (l) => (l.find((x) => x.ref === ref)?.style.values as Record<string, unknown>)?.[key]),
+            async (value, gesture) => {
+              const r = await this.#host.run('measurement.set-options', { ref, values: { [key]: value } }, { gesture });
+              await this.refresh();
+              return r;
+            },
+          );
+        },
+      },
     });
     this.editing.set({ ref, form });
   }
@@ -233,14 +270,6 @@ export class MeasureSectionModel {
     const r = await this.#run('measurement.remove', { ref });
     await this.refresh();
     return r;
-  }
-
-  /** A press began on a form (a slider's drag): its edits are one gesture until `endGesture`. */
-  beginGesture(): void {
-    this.#gesture = `measure-${++gestures}`;
-  }
-  endGesture(): void {
-    this.#gesture = undefined;
   }
 
   async dispose(): Promise<void> {

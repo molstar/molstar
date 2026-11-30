@@ -575,9 +575,15 @@ describe('the selection bar (F-SEL-10)', () => {
     await plugin.api.selection.set({ target: 'ligand' });
     await settle();
     expect(bar()).not.toBeNull();
+    const what = plugin.models.selection.summary.value.atoms!;
     button(bar()!, 'Hide').click();
     await settle();
     expect(ran.some((r) => r.id === 'representation.hide')).toBe(true);
+    // the status toast says what was done, with Undo (as Move's "Placed")
+    const toast = m!.viewer.status.current.value;
+    expect(toast?.text).toBe(`Hidden: ${what}, transparency 100 %`);
+    expect(toast?.actions?.map((a) => a.label)).toEqual(['Undo']);
+    expect(plugin.models.history.steps.value[0].label).toBe(`Hide ${what}`);
     button(bar()!, 'Color').click();
     await settle();
     expect(ran.at(-1)).toMatchObject({ id: 'view.show-section', args: { section: 'color' } });

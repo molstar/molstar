@@ -106,9 +106,10 @@ describe('History (viewer › History and Log)', () => {
   it('three steps oldest first under Start, the latest current, each with who ran it and its target', async () => {
     await openTab();
     await load1cbs(plugin);
-    // the load is a step of its own, with its runs (the preset) under it
+    // the load is a step of its own, with its runs (the preset) under it: the one saying the step's own title left out
     await quiet();
-    expect(states()).toEqual(['done', 'current', 'run', 'run']);
+    expect(states()).toEqual(['done', 'current', 'run']);
+    expect(labels()[1]).not.toBe(labels()[2]);
     expect(rows()[1].textContent).toContain('The page');
     await threeColorSteps();
     // what was done to what (plugin › History, Step labels), then who ran it

@@ -242,8 +242,8 @@ describe('the other read models, committed ⊕ pending', () => {
   });
 
   it('models.move.poses: a pose dragged shows at once, move.list returns it, one step at its commit', async () => {
-    // a plugin of its own: a move drops the structure's streamed density (move.set's engine behavior, older than the
-    // overlay), which the density tests share
+    // a plugin of its own: a moved structure's region is fetched again for where it is now, which the density tests
+    // (their channels' values) share
     const own = (await testStructPlugin({
       features: DefaultStructPluginSpec().features,
       replace: true,
@@ -271,6 +271,48 @@ describe('the other read models, committed ⊕ pending', () => {
       expect(move.committed().find((m) => m.ref === s)?.pose.position[0]).toBeCloseTo(x, 4);
       expect(own.models.history.steps.value.length).toBe(steps + 1);
       stop();
+    } finally {
+      await own.dispose();
+    }
+  });
+});
+
+describe('a moved structure keeps its streamed density (plugin › Tools › Move, Streaming)', () => {
+  it('moved (its conformation transform inserted), moved back, streamed again: the channels read every time', async () => {
+    const own = (await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      config: { volume: { streaming: { server: 'fixture:ds' } } },
+      assets: recorded,
+    })) as StructPluginInternals;
+    try {
+      const run = own.commands as unknown as Run;
+      const r = await own.api.data.loadData(
+        { data: readFileSync(new URL('1cbs_updated.cif', Examples), 'utf8'), format: 'mmcif' },
+        { origin: 'host' },
+      );
+      const s = r.value!.structures[0];
+      await run.run('volume.set-streaming', { structure: s }, { origin: 'person' });
+      await own.settle();
+      const channels = async () =>
+        ((await run.run('volume.get-streaming', { structure: s })).value?.channels ?? []).map(
+          (c: { name: string }) => c.name,
+        );
+      const names = await channels();
+      expect(names.length).toBeGreaterThan(0);
+      const pose = (await run.run('move.list', {})).value.find((m: { ref: string }) => m.ref === s).pose;
+      const moved = await run.run('move.set', { ref: s, position: [pose.position[0] + 5, ...pose.position.slice(1)] });
+      expect(moved.ok, moved.message).toBe(true);
+      await own.settle();
+      expect(await channels()).toEqual(names);
+      expect(own.models.density.state.value.get(s)?.channels.map((c) => c.name)).toEqual(names);
+      await run.run('move.set', { ref: s, position: pose.position });
+      await own.settle();
+      expect(await channels()).toEqual(names);
+      // on again: the same stream (not a second one beside it)
+      expect((await run.run('volume.set-streaming', { structure: s }, { origin: 'person' })).ok).toBe(true);
+      await own.settle();
+      expect(await channels()).toEqual(names);
     } finally {
       await own.dispose();
     }

@@ -67,6 +67,8 @@ export interface HistoryStep {
   readonly droppedRuns: number;
   /** The latest `count` runs listed, oldest first, without copying the rest (a view's capped rows). */
   lastRuns(count: number): readonly string[];
+  /** The earliest `count` runs listed, in order, without copying the rest (a folded step's first rows). */
+  firstRuns?(count: number): readonly string[];
   /** Why Undo cannot restore it (a change outside the history after it, too large); undefined: it can. */
   readonly unsafe?: string;
   readonly unsafeCode?: HistoryUnsafeCode;
@@ -273,7 +275,7 @@ export function historyGroupKey(origin: HistoryOrigin): string | undefined {
 const labelOf = <T>(label: string | ((value: T) => string), value: T) =>
   typeof label === 'function' ? label(value) : label;
 
-type StepFields = Omit<HistoryStep, 'runs' | 'runCount' | 'droppedRuns' | 'lastRuns'>;
+type StepFields = Omit<HistoryStep, 'runs' | 'runCount' | 'droppedRuns' | 'lastRuns' | 'firstRuns'>;
 
 /** A step's fields but its runs (read without copying them). */
 function fieldsOf({ id, label, target, origin, time, unsafe, unsafeCode }: HistoryStep): StepFields {
@@ -304,6 +306,7 @@ function stepWith(
       return all();
     },
     lastRuns: (count) => (count >= length - from ? all() : log.slice(Math.max(from, length - count), length)),
+    firstRuns: (count) => (count >= length - from ? all() : log.slice(from, from + count)),
   };
 }
 

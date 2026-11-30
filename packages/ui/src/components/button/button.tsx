@@ -174,8 +174,11 @@ export function passFocus(from: Element | null | undefined, to: () => HTMLElemen
 
 export interface ToolbarAction {
   readonly id: string;
-  /** The verb: the accessible name and the tooltip; the label where the toolbar is wide enough (or always, a menu's). */
-  readonly label: string;
+  /**
+   * The verb: the accessible name and the tooltip; the label where the toolbar is wide enough (or always, a menu's). A
+   * state where it follows what it acts on (a cut's flip: the other side, or the outside).
+   */
+  readonly label: MaybeReactive<string>;
   readonly icon: IconRef;
   /** A menu's shorter label ("Expand" for "Expand to"); the full one stays its name and tooltip. */
   readonly short?: string;

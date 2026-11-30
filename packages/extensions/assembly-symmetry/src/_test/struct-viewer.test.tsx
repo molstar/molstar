@@ -95,11 +95,11 @@ const click = async (b: HTMLElement | undefined) => {
   await settle();
 };
 /** Picks the row: the stub's pick loads both parts (its first use), then the loaded row is picked. */
+/** Picks the row: the stub's pick loads both parts (its first use); the stub stays picked, the loaded row over it. */
 async function pick() {
   await click(symmetryRow());
   expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
   await settle();
-  await click(symmetryRow());
 }
 
 describe("assembly symmetry's Scene other row", () => {

@@ -34,6 +34,7 @@ import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
 import { FocusKey, type SceneFocusHost } from './scene-focus.js';
+import { DoubleClickMs } from './scene-pick.js';
 import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
@@ -209,6 +210,8 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   const { model, ctx } = props;
   let host!: HTMLElement;
   const anchor = derive(model.renaming, (id) => (id ? (MenuRows.get(model) ?? host) : undefined));
+  let unpicking: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(unpicking));
   const tree = () => (
     <Tree
       rows={model.rows}
@@ -218,7 +221,21 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       expanded={model.expanded}
       onToggle={(r, open) => model.setOpen(r, open)}
       selected={model.picked}
-      onPick={(r, e) => model.pick(r, e.shiftKey)}
+      // a second click on the picked row unpicks it once no double-click follows (a pointer's click, detail 1); the
+      // second click of a double-click is the activation's, a no-op here; Space toggles at once
+      onPick={(r, e) => {
+        clearTimeout(unpicking);
+        unpicking = undefined;
+        if (e instanceof MouseEvent && e.detail > 1) return;
+        if (e instanceof MouseEvent && e.detail === 1 && model.unpicks(r)) {
+          unpicking = setTimeout(() => {
+            unpicking = undefined;
+            model.pick(r, e.shiftKey);
+          }, DoubleClickMs);
+          return;
+        }
+        model.pick(r, e.shiftKey);
+      }}
       onActivate={(r) => model.activate(r)}
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"
@@ -521,29 +538,19 @@ function NodeView(props: {
       help={(path) => (path === 'colorTheme' ? colorHelp : undefined)}
     />
   ) : null;
-  // a press in the quick section or the full form is a gesture until its release (a slider's drag: one undo step)
-  // the full form holds what comes from elsewhere while the focus is in it (EC-42); the quick section's own edits are
-  // whole runs (a tile, a type), so the full form shows their result at once: one state (L1)
-  const fullHeld = full ? (
-    <div
-      style="display: grid;"
-      onFocusIn={() => i.setEditing(true)}
-      onFocusOut={(e: FocusEvent) => {
-        if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) i.setEditing(false);
-      }}
-    >
-      {full}
-    </div>
-  ) : null;
-  // the gesture begins before the press reaches its control (capture: a histogram's drag runs at the press itself); its
+  // the forms' rows edit by transactions of their own (params §2–4: a slider's drag one step, a held row never
+  // overwritten); what comes from elsewhere loads in place at once (no whole-form hold)
+  // a press on what is no form row (the swatches' picker, a volume's histogram) is a gesture until its release: it
+  // begins before the press reaches its control (capture: a histogram's drag runs at the press itself); its
   // end is heard on capture too (a control that stops the release still ends it) and taken after the release's own
   // handlers, a task later (the drag's last run, where it was let go, is the gesture's)
   const begin = () => {
     i.beginGesture();
-    const end = () => {
+    const end = (e: Event) => {
       window.removeEventListener('pointerup', end, true);
       window.removeEventListener('pointercancel', end, true);
-      setTimeout(() => i.endGesture(), 0);
+      // a pointercancel puts the press's edits back (params §4)
+      setTimeout(() => i.endGesture(e.type === 'pointercancel'), 0);
     };
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
@@ -553,7 +560,7 @@ function NodeView(props: {
       {quick}
       <VolumeSection i={i} tree={props.tree} run={props.run} />
       <ParticleSection i={i} plugin={ctx.plugin} run={props.run} />
-      {fullHeld}
+      {full}
     </div>
   );
   // the header stays while the inspector's body scrolls (ui's `PinnedHeader`, shell §3.1)
@@ -681,6 +688,8 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     run,
     rows: (node) => menuRows(ctx.viewer, 'node-menu', { node }),
     parts: (node) => rowParts(ctx, node),
+    // a row's "loading" waits as the busy overlay does (`viewerSpec.busy.showAfterMs`)
+    ...(ctx.viewer.spec.busy?.showAfterMs !== undefined ? { pendingAfterMs: ctx.viewer.spec.busy.showAfterMs } : {}),
   });
   const inspector = new SceneInspectorModel({ plugin: ctx.plugin, run }, tree.picked, (id) => tree.node(id));
   shareScenePicked(ctx.viewer, tree.picked); // the state tree opens at its cell (viewer › State tree)

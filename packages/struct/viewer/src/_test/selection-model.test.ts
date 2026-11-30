@@ -28,6 +28,8 @@ const run = (id: string, args: object = {}, options?: { gesture?: string }): Pro
   );
 };
 let model: SelectionPanelModel;
+/** Every run the plugin made (a transaction's sends are the plugin's runs, not the host's). */
+const sent: { id: string; args: object }[] = [];
 
 let realFont: () => void;
 beforeAll(async () => {
@@ -35,6 +37,7 @@ beforeAll(async () => {
   plugin = await defaultPlugin();
   await load1cbs(plugin);
   model = new SelectionPanelModel({ plugin, run });
+  plugin.events.command.subscribe((e) => sent.push({ id: e.id, args: e.args as object }));
 });
 afterAll(async () => {
   await model.dispose();
@@ -43,6 +46,7 @@ afterAll(async () => {
 });
 afterEach(async () => {
   runs.length = 0;
+  sent.length = 0;
   await plugin.api.selection.clear();
   await plugin.api.selection.setMode({ mode: 'interact' });
 });
@@ -370,22 +374,27 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     for (const [key, value] of edits) {
       const steps = plugin.models.history.steps.value.length;
       form.set(key as never, value as never);
+      await plugin.commands.transactions.idle();
       await plugin.settle();
       await m.refresh();
-      expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { ref: d.ref, values: { [key]: value } } });
+      expect(runs.filter((x) => x.id === 'measurement.set-options').at(-1)).toEqual({
+        id: 'measurement.set-options',
+        args: { ref: d.ref, values: { [key]: value } },
+      });
       expect(plugin.models.history.steps.value.length).toBe(steps + 1);
       expect((m.added.value[0].style.values as Record<string, unknown>)[key]).toBe(value);
     }
     expect(m.added.value[0].value).toMatch(/ pm$/);
-    // a slider's drag: one gesture, one step; the form follows an undo
+    // a slider's drag: one transaction, one step; the form follows an undo
     const steps = plugin.models.history.steps.value.length;
-    m.beginGesture();
+    form.begin('textSize');
     form.set('textSize' as never, 2 as never);
     await plugin.settle();
     form.set('textSize' as never, 2.5 as never);
     await plugin.settle();
-    m.endGesture();
-    await run('measurement.list');
+    form.commit('textSize');
+    await plugin.commands.transactions.idle();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     await plugin.api.history.undo();
     await m.refresh();
     expect(m.added.value[0].style.values.textSize).toBe(1.5);
@@ -494,11 +503,13 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.shape(cut.ref, 'cube');
     expect(c.cuts.value[0].shape).toBe('cube');
     expect(c.editor.value?.shape).toBe('cube');
-    runs.length = 0;
+    sent.length = 0;
     c.editor.value!.form.setAt('twist', 30);
+    // shown at once, in every reader of the cuts (committed ⊕ pending)
+    expect(c.cuts.value[0].twist).toBe(30);
     await plugin.settle();
     await new Promise((r) => setTimeout(r, 0));
-    expect(runs.find((x) => x.id === 'clipping.update')?.args).toEqual({ ref: cut.ref, params: { twist: 30 } });
+    expect(sent.find((x) => x.id === 'clipping.update')?.args).toEqual({ ref: cut.ref, params: { twist: 30 } });
     await c.refresh();
     expect(c.cuts.value[0].twist).toBeCloseTo(30, 4);
     // the row's flip, drawn in the scene, Settings
@@ -506,6 +517,16 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(c.cuts.value[0].invert).toBe(true);
     await c.draw(c.cuts.value[0]);
     expect(c.cuts.value[0].drawn).toBe(true);
+    // how it is drawn: a row's edit shown at once in the cut, one `clipping.show-cut`
+    sent.length = 0;
+    c.editor.value!.drawing.setAt('wallOpacity', 0.4);
+    expect(c.cuts.value[0].drawing?.wallOpacity).toBe(0.4);
+    await plugin.commands.transactions.idle();
+    await plugin.settle();
+    expect(sent.filter((x) => x.id === 'clipping.show-cut').map((x) => x.args)).toMatchObject([
+      { ref: cut.ref, on: true, options: { wallOpacity: 0.4 } },
+    ]);
+    expect((await plugin.api.clipping.list()).value![0].drawing?.wallOpacity).toBeCloseTo(0.4, 5);
     c.settingsForm.setAt('variant', 'instance');
     await new Promise((r) => setTimeout(r, 0));
     await plugin.settle();
@@ -550,12 +571,12 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(c.active.value).toBe(box.ref);
     const size = c.editor.value!.size!;
     expect(size.values.value.value).toBeCloseTo(box.scale[1], 1);
-    runs.length = 0;
+    sent.length = 0;
     size.setAt('value', 30);
     await new Promise((r) => setTimeout(r, 0));
     await plugin.settle();
     await new Promise((r) => setTimeout(r, 0));
-    expect(runs.find((x) => x.id === 'clipping.update')?.args).toMatchObject({
+    expect(sent.find((x) => x.id === 'clipping.update')?.args).toMatchObject({
       ref: box.ref,
       params: { scale: [box.scale[0], 30, box.scale[2]] },
     });
@@ -679,22 +700,24 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
       await new Promise((r) => setTimeout(r, 0));
       await plugin.settle();
     };
-    // a press on the form: its edits one gesture
-    c.beginGesture();
+    // a press on the slider: its edits one transaction, one step
+    c.settingsForm.begin('ghostOpacity');
     for (const v of [0.2, 0.3, 0.4]) {
       c.settingsForm.setAt('ghostOpacity', v);
       await tick();
     }
-    // the same setting changed elsewhere while the press is held: the form keeps what is being edited
+    // another setting changed elsewhere while the press is held: the held row keeps what is being edited, the other follows
     await plugin.api.clipping.settings({ ghostEdgeOpacity: 0.9 });
     await c.refresh();
-    expect(c.settingsForm.values.value.ghostEdgeOpacity).toBe(0.5);
+    expect(c.settingsForm.values.value.ghostEdgeOpacity).toBe(0.9);
     expect(c.settingsForm.values.value.ghostOpacity).toBe(0.4);
-    c.endGesture();
+    c.settingsForm.commit('ghostOpacity');
+    await plugin.commands.transactions.idle();
+    await tick();
     expect(plugin.models.history.steps.value.length).toBe(steps + 2);
     // released: it follows
     await c.refresh();
-    expect(c.settingsForm.values.value.ghostEdgeOpacity).toBe(0.9);
+    expect(c.settingsForm.values.value.ghostOpacity).toBeCloseTo(0.4, 5);
     await plugin.api.history.undo();
     await plugin.api.history.undo();
     await c.refresh();
@@ -740,7 +763,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     many.dispose();
   });
 
-  it('Clipping’s representations field: New cuts’ types by the registry’s names, one form while they stay; Cuts through applies', async () => {
+  it('Clipping’s representations field: New cuts’ types by the registry’s names, one form while they stay; Cuts through one transaction, judged at close', async () => {
     const c = model.clipping;
     await plugin.api.selection.set({ target: 'ligand' });
     await c.refresh();
@@ -768,39 +791,37 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const all = names.map(([r]) => r);
     const steps = () => plugin.models.history.steps.value.length;
     const cutReps = () => [...c.cuts.value[0].representations].sort();
-    // every one picked: one apply of those added; the field and the cut agree by themselves (no refresh asked)
-    runs.length = 0;
-    cutsThrough.set('representations', all);
-    await vi.waitFor(() => expect(cutReps()).toEqual([...all].sort()));
-    expect(runs.filter((x) => x.id === 'clipping.apply').map((x) => x.args)).toEqual([
-      { ref: cut.ref, representations: all.filter((r) => !cut.representations.includes(r)), on: true },
-    ]);
-    // rapid toggles (a double click on one, then another off): the end is the last pick, a step each, never undone
-    const [a, b] = all;
+    // the checklist is one transaction from open to close: every one picked, toggles mid-choice, one step at close
     const field = () => c.cutsThrough.value!;
     const before = steps();
-    runs.length = 0;
-    field().set(
-      'representations',
-      all.filter((r) => r !== a),
-    );
+    sent.length = 0;
+    field().begin('representations');
     field().set('representations', all);
     field().set(
       'representations',
-      all.filter((r) => r !== b),
+      all.filter((r) => r !== all[0]),
     );
-    await vi.waitFor(() => expect(cutReps()).toEqual(all.filter((r) => r !== b).sort()));
+    field().set('representations', all);
+    expect(sent.filter((x) => x.id === 'clipping.update')).toEqual([]);
+    field().commit('representations');
+    await plugin.commands.transactions.idle();
     await plugin.settle();
-    expect([...field().values.value.representations].sort()).toEqual(all.filter((r) => r !== b).sort());
-    const applies = runs.filter((x) => x.id === 'clipping.apply').map((x) => x.args);
-    expect(applies.length).toBe(steps() - before);
-    expect(applies.at(-1)).toMatchObject({ representations: [b], on: false });
-    field().set('representations', all);
-    await vi.waitFor(() => expect(cutReps()).toEqual([...all].sort()));
-    // None is refused (a cut keeps one, EC-97): the field puts back what it cuts by itself
-    field().set('representations', []);
-    await vi.waitFor(() => expect([...field().values.value.representations].sort()).toEqual([...all].sort()));
     expect(cutReps()).toEqual([...all].sort());
+    expect(sent.filter((x) => x.id === 'clipping.update').map((x) => x.args)).toEqual([
+      { ref: cut.ref, params: { representations: all } },
+    ]);
+    expect(steps()).toBe(before + 1);
+    // None mid-choice is shown, and refused at close with its reason (a cut keeps one, EC-97): no step, put back
+    field().begin('representations');
+    field().set('representations', []);
+    expect(field().values.value.representations).toEqual([]);
+    field().commit('representations');
+    await plugin.commands.transactions.idle();
+    await plugin.settle();
+    expect(field().error('representations').value).toBe('That is all the cut is on: remove the cut instead');
+    expect([...field().values.value.representations].sort()).toEqual([...all].sort());
+    expect(cutReps()).toEqual([...all].sort());
+    expect(steps()).toBe(before + 1);
     await c.remove(cut.ref);
     through.set('representations', [...c.types.value]);
     await c.refresh();

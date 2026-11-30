@@ -10,6 +10,8 @@
 // core tasks), a cut's row and editor (F-CLIP-2), and the handles living with the section (F-CLIP-3); each entry
 // through its command.
 
+import { derive } from '@molstar/core/reactive';
+import { flushFrame } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
@@ -153,6 +155,71 @@ describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection �
     await settle();
     await settle();
     expect((await plugin.api.clipping.list()).value![0].invert).toBe(false);
+  });
+
+  it('Depth scrubbed: the same slider through every move, every reader of the cut sees each value, one step', async () => {
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+    await settle();
+    kind('slab').click();
+    await settle();
+    await settle();
+    const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
+    const depth = () => section('clipping').querySelector<HTMLInputElement>('input[type=range]')!;
+    const range = depth();
+    const ref = row.dataset.cut!;
+    // a second reader of the cut's depth (the handles, an agent read `models.clipping.cuts`)
+    const seen: number[] = [];
+    const stop = derive(plugin.models.clipping.cuts, (cs) => cs.find((c) => c.ref === ref)?.scale[1]).listen(
+      (v) => v !== undefined && seen.push(+v.toFixed(1)),
+    );
+    const steps = plugin.models.history.steps.value.length;
+    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    for (const v of ['20', '30', '40']) {
+      range.value = v;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      // the slider sets on its frame: in that flush every reader has it, before any run ended
+      flushFrame();
+      expect(seen.at(-1)).toBe(+v);
+      await settle();
+      // the row and its slider kept
+      expect(depth()).toBe(range);
+      expect(section('clipping').querySelector('[data-cut]')).toBe(row);
+    }
+    range.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+    await plugin.commands.transactions.idle();
+    await settle();
+    expect(depth()).toBe(range);
+    expect(range.value).toBe('40');
+    expect((await plugin.api.clipping.list()).value![0].scale[1]).toBeCloseTo(40, 4);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    stop();
+  });
+
+  it('Representations: None mid-choice shown, refused at close with its reason beside the field; no step', async () => {
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
+    await settle();
+    kind('slab').click();
+    await settle();
+    await settle();
+    const before = (await plugin.api.clipping.list()).value![0].representations;
+    const steps = plugin.models.history.steps.value.length;
+    const field = section('clipping').querySelector<HTMLButtonElement>('[aria-haspopup=dialog]')!;
+    field.click();
+    // the checklist's dialog is a dynamic import at its first open (ui's multi-select-dialog)
+    for (let i = 0; i < 20 && !document.querySelector('[role=dialog] [role=option]'); i++) await settle();
+    const checked = () => [...document.querySelectorAll<HTMLElement>('[role=option][aria-selected=true]')];
+    for (const o of checked()) o.click();
+    await settle();
+    expect(checked()).toEqual([]);
+    field.click();
+    await plugin.commands.transactions.idle();
+    await settle();
+    expect(section('clipping').textContent).toContain('That is all the cut is on: remove the cut instead');
+    expect((await plugin.api.clipping.list()).value![0].representations).toEqual(before);
+    expect(plugin.models.history.steps.value.length).toBe(steps);
   });
 
   it('around the selection: a sphere keeping the ligand’s pocket', async () => {

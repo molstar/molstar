@@ -18,6 +18,7 @@ export type {
   ClipSettings,
   ClipSettingsPatch,
   CutDrawing,
+  CutField,
   CutInfo,
   CutParams,
 } from './features/clipping/index.js';

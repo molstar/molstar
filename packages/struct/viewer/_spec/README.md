@@ -240,10 +240,11 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
   cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show; a
-  quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing. Its
-  messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
-  cancel is not logged (`post(…, { log: false })`). A click on the message opens History, its Log under the steps.
-  Running root tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
+  quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing; a
+  gesture's runs (`e.gesture`, a drag's sends) say the same words once. Its messages go into `plugin.models.log` as
+  Messages (no source), once: a run that threw is the runner's entry already, a cancel is not logged
+  (`post(…, { log: false })`). A click on the message opens History, its Log under the steps. Running root tasks past
+  `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
   (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
   (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never takes the bar
   over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest
@@ -446,21 +447,24 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   and makes the rows again once per burst of changes (a microtask), keeping a row whose shape is the same, so its
   element stays; what a pass did not read is let go.
 - **Labels** are `sceneDisplayLabels` per list (EC-32: "1CBS", "1CBS (2)"), never stored.
-- **A row**: its kind icon, label, facts on the label's line (B6), a Loading mark while pending, the own-look dot (a
-  representation with its own values of the look's defaults, `looks.overrides`), the eye (`scene.set-visibility`; the
-  Components group's `<structure>/components`; an Entities row's `contents.set-visibility`), "…" (a node with a menu). A
-  saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`@molstar/ui`'s `SnfgGlyph` from the
-  node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
-  (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden node's row dims.
-  The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's),
-  leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no
-  listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making
-  the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s
-  row, styles §8.5).
-- **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, Escape unpicks, a node that
-  goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never replaces a
-  person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation: its
-  component; an Entities row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the
+- **A row**: its kind icon, label, facts on the label's line (B6), a Loading mark once pending past the wait (the busy
+  overlay's, `viewerSpec.busy.showAfterMs`, 1,000 ms; `delayed`: a hide, a show or a quick update never flash it), the
+  own-look dot (a representation with its own values of the look's defaults, `looks.overrides`), the eye
+  (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's
+  `contents.set-visibility`), "…" (a node with a menu). A saccharide's row (a branched entity's leaf) draws its SNFG
+  symbol for its icon (`@molstar/ui`'s `SnfgGlyph` from the node's `saccharide`: the plugin maps the residue to its
+  symbol), its name in the icon's tooltip (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would
+  appreciate that". A hidden node's row dims. The pointer over a row runs
+  `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it `hover.clear`: one
+  pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
+  follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
+  hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
+- **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
+  row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
+  inspector kept; Space toggles at once; Enter activates; arrow keys move focus, never unpick), Escape unpicks, a node
+  that goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never
+  replaces a person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation:
+  its component; an Entities row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the
   picked component.
 - **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33; what the earlier viewer offered for these
   nodes stays reachable): a structure: Preset › (the representation presets, by group: `structure.apply-preset`), Focus,
@@ -611,18 +615,24 @@ one look, and a row's buttons are where every row has them.
   it belongs where a theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
-  `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
-  (`changedPath`: the deepest key the values part at, a mapped value's `name`); Color theme's help is the viewer's
-  (`help`, ui's param help over the engine's: `representationThemeHelp`). Representations have one, and a node whose
-  kind names its update command (`SceneNode.update`, plugin › Scene › Kinds: Assembly symmetry's axes).
-- **A press is a gesture**: from a press in the quick section or the full form to its release, the runs carry one
-  `gesture`, so a slider's drag is one undo step (`coalesce`).
-- **Following** (EC-42): a change from elsewhere loads into the forms, sharing what is equal (`keepSame`), so only the
-  changed rows render (the representative: a representation's full form, over 100 controls open at three levels, renders
-  in one frame; an edit typed into a field renders that one row, with at most two writes); while the focus is in the
-  full form, or a press is held, the load waits until it ends. The quick section's edits are whole runs (a tile, a
-  type), so the focus on one holds nothing: the full form shows their result at once, one state (L1, the author's look).
-  A refused edit loads the node's values back.
+  `color-theme:<name>`, `size-theme:<name>`); Color theme's help is the viewer's (`help`, ui's param help over the
+  engine's: `representationThemeHelp`). Representations have one, and a node whose kind names its update command
+  (`SceneNode.update`, plugin › Scene › Kinds: Assembly symmetry's axes).
+- **Every edit is a transaction** (ui commands §4.8, params §2–4): a row's edit is one on the node's param at its form
+  path (`models.scene.editParam`, `cell:<ref>/<path>`, sent through the kind's update command naming only what changed:
+  plugin › Scene › Read a node), a slider's drag live from press to release, one step. The quick section's Opacity
+  (÷ 100) and Size are the full form's `type` (one key), so both show one value at once; a type from the strip, the
+  Uniform tile's picker the same (the picker's drag, a press on what is no form row, one transaction kept until its
+  release: a press begun on another theme keeps editing the whole theme, though Uniform shows after its first move; a
+  `pointercancel` cancels it, and its rollback reads the node again, as `scene.read-node` composed the pending value).
+  The header's eye is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is pressed
+  (the inspector takes the node at once and reads its params after).
+- **Following**: a change from elsewhere loads into the forms at once, committed ⊕ pending, sharing what is equal
+  (`keepSame`), so only the changed rows render (the representative: a representation's full form, over 100 controls
+  open at three levels, renders in one frame; an edit typed into a field renders that one row, with at most two writes);
+  a row held by its press keeps what is being edited (params §4), every other row follows. A refused edit rolls back
+  with its reason. Why no whole-form hold (EC-42's): each row's transaction keeps its own value, so the rest of the form
+  needs no wait.
 - **The form's rows** are `@molstar/ui`'s: past two levels a group opens as a page with a way back (EC-251); a param no
   editor claims shows its value with "Open where it lives" (EC-248), which opens the state tree at the node and path
   (`view.open { view: 'state-tree', context: { node, path } }`), offered only with the state tree's commands.
@@ -671,15 +681,15 @@ person's.
   moves with the marker; the same row a streamed channel's, Density); or a direct volume's **transfer function** (ui's
   `TransferFunction`: its control points over the map, the engine's presets, `ColorLists` as palettes). A level in σ is
   written relative, in map units absolute (v5's two kinds); the field shows σ to three decimals and map units to six
-  digits, and a typed value is kept as typed, so it reads back as typed. A drag is one step: a level's runs carry the
-  press's gesture (coalesced), the dragged value shown until its run ends (a run that changed nothing or failed shows
-  the node's at once). The gesture begins as the press goes down to its control (capture) and its end is heard on
-  capture too (a control that stops the release still ends it), taken a task later, after the release reached the
-  control: the histogram runs at the press itself and where it is let go, and a run outside the gesture would be a step
-  of its own. The map read again after each run hands the control a copy of the same statistics, which never redraws it
-  (ui's `statsState`): a redrawn control drops the drag under the pointer. A curve runs once at its release (the edited
-  curve shown until the run ends, whatever its outcome), its points inline and its colors the Volume Value theme over
-  the map's range (custom domain), so they color the volume.
+  digits, and a typed value is kept as typed, so it reads back as typed. **Every edit is a transaction** (ui commands
+  §4.8): a marker's drag is one on the node's level (`NodeInspector.begin('type:<type>/isoValue')`, the node's param
+  key: Scene's full form and `scene.read-node` read the dragged value in its flush), begun at the first move, committed
+  at the release (`onCommit`, one step), cancelled by a `pointercancel` (no step); the Position slider's press to
+  release one on the node's `dimension`; a typed level, an axis one-shot. The map read again after each run hands the
+  control a copy of the same statistics, which never redraws it (ui's `statsState`): a redrawn control drops the drag
+  under the pointer. A curve is one transaction on its own key (`volume-curve:<ref>`), shown at once, not live (a direct
+  volume is made again for a curve): sent once at its release, refused it rolls back with its reason; its points inline
+  and its colors the Volume Value theme over the map's range (custom domain), so they color the volume.
 - **A map's inspector**: its facts on one line (grid, voxel size, σ). A channel's: where it streams from, and "Edit
   streaming in Density".
 
@@ -765,8 +775,9 @@ code: `@molstar/struct-plugin/testing-picks`).
   engine does not list for it greyed with why: EC-375), the swatches the common particle themes its definition lists
   (`particle-index`, `-entity`, `-compartment`, `-hierarchy`, Uniform), Opacity and Size; then the full form.
 - **A cell's inspector**: its kind "Unit cell", Color and Opacity (`particles.set-unit-cell` on its list, a step).
-- **A drag is one step**: a press in a list's forms or a cell's carries one gesture until its release (`FormGesture`),
-  which the commands coalesce (`set-source`, `set-tiles`, `set-unit-cell`).
+- **Every edit is a transaction**: a row of a list's forms or a cell's is one (`particles:<ref>/<form>/<key>`, sent as
+  `set-source`, `set-tiles`, `set-options`, `set-unit-cell` with its gesture: a drag one step); the source form is made
+  again only for another shape of params (a definition read anew is a new object), else loaded in place.
 
 ## Sequence
 
@@ -905,10 +916,10 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     while hidden); its "…" (named for what it holds, "More: options, hide, focus, select, remove"): Options (the
     measurement's own, v5's per-measurement params, under the row: Label (text), Unit, Text color, Text size, Line color
     or Color, Line width, an orientation's and a plane's Size; each change one
-    `measurement.set-options { ref, values }`, a press on the form a gesture until its release: a slider's drag one
-    step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its points (v5's:
-    `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance
-    unit, text color: each change one `measurement.set-options`).
+    `measurement.set-options { ref, values }`, each row's edit a transaction (`measurement:<ref>/<key>`): a slider's
+    drag one step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its
+    points (v5's: `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's
+    two (distance unit, text color: each change one `measurement.set-options`).
   - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`; no Apply: its kinds are its actions,
     Measure's shape). Built from the core tasks (a ligand's pocket, a slab through an assembly, a volume's inside, the
     front half off for a figure), each in the fewest presses. **Cut**: the kinds, a row each (a press, Enter or Space
@@ -934,28 +945,31 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     run one at a time, each to the latest shown state (a show arriving during a hide's clear is not lost). Esc, Done or
     another tool while shown is the person's end: nothing comes back. The clip tool turned on while the section is
     hidden (a command) opens it (`view.show-section`). Why: handles left over a canvas whose editor is closed claim its
-    clicks with nothing saying why. **Cuts**: a row each, the shape's icon and name ("Plane 1"), what it cuts (a count
-    past three), drawn in the scene (`clipping.show-cut`), remove (the active one's tool ends first). The editor: the
-    shape strip (`clipping.update { shape }`), cut away the other side (or the outside), its one size unfolded (a
-    sphere's and a cylinder's diameter, the others in proportion; a box's depth; a cone's half-angle; a plane none: a
-    slider, one step a drag), its Representations on the same label column (what it cuts through: every representation
-    by its name, the representations field; a change applies what was added and what was left out, `clipping.apply` on
-    then off; the picks applied one at a time, each against what the one before applied, the latest winning, so a quick
-    double toggle ends as picked, a step each; None refused, a cut keeps one, EC-97, and the field puts back what it
-    cuts by itself; it follows the cut after an undo, never while picks are being applied; the row is not made again for
-    it, so the checklist stays open while picked), then folds closed at first: Kept whole (keep the selection, cut them
-    again), Position and size (a box's and an ellipsoid's up, twist and three sizes, a cylinder's axis, twist, two
-    diameters and height, a cone's axis and half-angle; only the fields changed sent, one update in flight, the form
-    following the cut after), In the scene (while drawn: the drawing's options). A Settings fold under the cuts: Cut by
+    clicks with nothing saying why. **Cuts**: a row each, keyed by its ref (the list is the refs: a row's own edits
+    never make it again, so its editor and its slider stay under the pointer), reading `models.clipping.cuts` (committed
+    ⊕ pending: a value being dragged shows in the row, the handles and every reader at once), the shape's icon and name
+    ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`), remove (the active one's
+    tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the other side (or the
+    outside), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion; a box's depth; a
+    cone's half-angle; a plane none: a slider), its Representations on the same label column (what it cuts through:
+    every representation by its name, the representations field: one transaction from open to close,
+    `clipping.update { representations }` at close, one step; None mid-choice shown, refused at close with its reason
+    beside the field, a cut keeps one, EC-97, nothing sent and the field put back), then folds closed at first: Kept
+    whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's up, twist and three sizes,
+    a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle), In the scene (while drawn: the
+    drawing's options). **Every edit is a transaction** (ui commands §4.8, params §2–4): the editor's forms are made
+    once per cut and shape, kept while the cut is, and loaded in place from `models.clipping.cuts`; each row's edit is
+    `models.clipping.edit(ref, field)` (`cut:<ref>/<field>`: a form path is a cut field or a part of one, a cylinder's
+    diameter, height and across the scale's three, the one size the scale with the others kept in proportion to the
+    press's, a drawing's option `drawing` through `clipping.show-cut`): a slider's drag live, one step at its release,
+    the same element throughout; a send refused rolls back with its reason. A Settings fold under the cuts: Cut by
     (pixel or instance; its meta "whole copies"), Solid surface, Fade arrow, Ghost and its look while on
-    (`clipping.settings`; the ghost is the canvas look's: it stays with the section closed, a figure keeps it). A press
-    on a form is a gesture until its release (a slider's drag: one step); a form holds what is being edited (an update
-    in flight, a press held) and reloads from the run's result after. The panel's reads run one at a time, the latest
-    winning; its dispose awaits the one in flight. Its reads are `clipping.list`, `clipping.get-settings`,
-    `clipping.representations` (reads: a refresh never closes a gesture). v5's clipping stays reachable: its clip
-    objects' type, invert, position, rotation (as up and twist; `rotation` by command) and scale here, the variant in
-    Settings, the camera's near, far and radius in the canvas card's Clipping, an object's `transform` in the
-    representation's own params (the state tree).
+    (`clipping.settings`, each field a transaction the same way; the ghost is the canvas look's: it stays with the
+    section closed, a figure keeps it). The panel's reads run one at a time, the latest winning; its dispose awaits the
+    one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
+    never closes a gesture). v5's clipping stays reachable: its clip objects' type, invert, position, rotation (as up
+    and twist; `rotation` by command) and scale here, the variant in Settings, the camera's near, far and radius in the
+    canvas card's Clipping, an object's `transform` in the representation's own params (the state tree).
   - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
     its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
     moved (`move.list`: the structures, the shapes and volumes loaded on their own, the particle lists; a row each when
@@ -963,11 +977,13 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     row: its name and Move it by hand (the move tool on it: `tool.set { tool: 'move', args: { ref } }`, its handles on
     the canvas, pressed while on; its tooltip how it stops, "· Esc stops"). Its pose as numbers (`move.pose` as
     `move.list` reads it): Position (Å, where its center is), Turn axis and Turn (°, from as loaded; v5's axis and
-    angle); each change one `move.set`, a press on the form a gesture until its release (a number dragged: one step);
-    the form follows the model after each step (an undo). Reset (`move.reset`: back to as loaded, one step), Done while
-    the handles are on (`tool.clear`). A picked model with the handles on moves them to it. v5's matrix is
-    `move.set { matrix }`'s (the command menu). Why numbers and handles together: the handles place it by eye, the
-    numbers exactly (v5's transform).
+    angle); the models are `models.move.poses` (committed ⊕ pending: a turn dragged shows in the handles and every
+    reader at once) and each row's edit is a transaction on `models.move.edit(ref)` (`pose:<ref>`, `move.set`; Turn's
+    slider live from press to release, one step, the same element: the body is keyed by the model's ref); the form is
+    made once and loaded in place from the pose shown (an undo; a row held by a press keeps what is being edited). Reset
+    (`move.reset`: back to as loaded, one step), Done while the handles are on (`tool.clear`). A picked model with the
+    handles on moves them to it. v5's matrix is `move.set { matrix }`'s (the command menu). Why numbers and handles
+    together: the handles place it by eye, the numbers exactly (v5's transform).
   - **Superpose** (its own model and view: `superpose-model.ts`, `superpose-view.tsx`): on one `FormGroup` (one label
     column), the method (chains by sequence or TM-align, atoms, ligands, database) a select labelled "Method" (five
     names, three of them over two words: a strip wrapped to a tall column, `strip-wrap`); a method that cannot be used
@@ -1114,9 +1130,11 @@ one row draws no heading), in the design's order: Background, Lighting and effec
 outline, fog, illumination, depth of field, bloom), Marking, Camera, Clipping, then This device (folded, marked: a
 preference, neither undone nor saved; its groups as the canvas's design: Performance, Graphics backend, XR, then Camera
 and controls), then extensions' `canvas-section` parts. Each look section is the one form over the engine's params
-(`canvasLookParams`, plugin › Canvas › Look and device): an edit runs `canvas.set` with its section's patch (a press a
-gesture: a drag one step); the device's is `settings.set { area: 'device' }` per key. The forms follow the look and the
-device when they change elsewhere (an undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's
+(`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a transaction on its section of the look
+(`models.canvas.edit(view, section)`, `canvas.set` with the section as the row makes it: every reader of the look has it
+at once, a drag one step); a device row's on its setting (`setting:device/<key>`, `settings.set`, no step; Settings'
+rows of the same setting are the same key). The forms load in place when the look and the device change (an undo,
+another view); a row held by its press keeps what is being edited. Every v5 canvas setting is a row (a test reads v5's
 `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near beside Far, the
 engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
 Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
@@ -1218,35 +1236,38 @@ tested in Node.
 - **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
   `edit` on each change, with the whole request: `edit` merges, so what the view leaves out is cleared; its `plan`
   re-resolved with the look and the view's size, its `preview`); the preview (the same `export.image` path run quiet: no
-  status message, no task, no busy overlay; raw RGBA at 320 px on its long side, again 300 ms after the request, the
-  look, the camera or the plan changed, only while Export › Image is shown: `watch`, its subscriptions to the look, the
-  camera and the plan made then and dropped when the tab is hidden (the view's scope inactive, `onActive`) or the
-  section folds; shown again, one render, at once (not after the 300 ms: the section opening resizes the stage, and each
-  step of it restarted the wait, so the first picture came seconds late; what changes meanwhile renders once after it);
-  paused too while a task holds the app (a video on the shared pass: `stale`, again when it ends); hidden, no render,
-  run or message: why, a hidden preview would render on every scene change): a change marks a settled preview `stale`, a
-  render that saw one ends `stale` and renders once more after it (a pending flag: a change mid-render is shown)
-  (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a drag outside it draws
-  one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the opposite edges kept; a drag
-  of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it a frame pixel (Shift: 10),
-  Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its default prevented, the preview
-  `user-select: none`): the page's selection over the picture was a "selected" tint; v5's Crop fits the settled
+  status message, no task, no busy overlay; raw RGBA at 320 px on its long side, with the request's overlays as the
+  download draws them (Axes, Scale, Legend: a toggle shows in it; without them each toggle rendered the same picture
+  again, the flicker measured: one render and one canvas commit a toggle, nothing drawn new), again 300 ms after the
+  request, the look, the camera or the plan changed, only while Export › Image is shown: `watch`, its subscriptions to
+  the look, the camera and the plan made then and dropped when the tab is hidden (the view's scope inactive, `onActive`)
+  or the section folds; shown again, one render, at once (not after the 300 ms: the section opening resizes the stage,
+  and each step of it restarted the wait, so the first picture came seconds late; what changes meanwhile renders once
+  after it); paused too while a task holds the app (a video on the shared pass: `stale`, again when it ends); hidden, no
+  render, run or message: why, a hidden preview would render on every scene change): a change marks a settled preview
+  `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change mid-render is
+  shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a drag outside it
+  draws one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the opposite edges kept; a
+  drag of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it a frame pixel (Shift:
+  10), Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its default prevented, the
+  preview `user-select: none`): the page's selection over the picture was a "selected" tint; v5's Crop fits the settled
   preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'`
   (the content box with `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the
-  render's), on for a new export (why: an image without the empty frame around it); Auto-crop and Crop say which crop is
-  on, pressed and marked (the primary variant: over a picture a pressed shade alone read as off): Auto-crop while on,
-  Crop while a drawn box is; and Reset crop (shown while the crop is not Auto) returns to it, not to the whole frame
-  (Auto-crop off): a reset goes back to where an export starts; its box shown only once the preview settled (the content
-  box of its picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs`
-  (2,000), then the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom
-  (v5's minimum, 128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and
-  rounded only where shown (back and forth keeps the pixels); Format (WebP only where the page encodes it:
-  `imageFormats`) and quality, v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's;
-  v5's path tracer rows, Extra iterations and Iteration time, sent as `illumination` with the look's illumination on);
-  the footer (ui's `ActionFooter`: the output line as its info, Copy as its second action, Download greyed with
-  `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at once, in the gesture, its PNG a promise
-  (Safari takes a write only there); without a clipboard for images, or the write refused, the PNG is shown to copy by
-  hand (v5's, EC-192) until Done. What an action did goes to the status line.
+  render's), on for a new export (why: an image without the empty frame around it); Auto-crop and Crop (at the preview's
+  top start: the drawn Legend is at its top end, the axes at the bottom) say which crop is on, pressed and marked (the
+  primary variant: over a picture a pressed shade alone read as off): Auto-crop while on, Crop while a drawn box is; and
+  Reset crop (shown while the crop is not Auto) returns to it, not to the whole frame (Auto-crop off): a reset goes back
+  to where an export starts; its box shown only once the preview settled (the content box of its picture, EC-195), and
+  Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself;
+  the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by
+  `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where shown (back and forth
+  keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not
+  for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration
+  time, sent as `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its
+  info, Copy as its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the
+  clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for
+  images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to
+  the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).

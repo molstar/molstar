@@ -7,9 +7,10 @@
 // The volume inspectors as data (viewer › Volume › Inspector), headless, in the chunk loaded on the first open: a
 // representation's slice plane, level and transfer function over the Scene inspector's `NodeInspector` (its quick
 // section and full form are Scene's), a map's and a channel's facts, and the structure's Density streaming form. Every
-// edit runs a `volume.*` command as the person's; a drag is one step (a gesture, or one run at its release).
+// edit is a transaction (ui commands §4.8): a level's marker and a slice's plane on the node's param (live, one step at
+// the release), a curve on its own key (sent once, at the release), a channel's on `models.density`.
 
-import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { IsoLevel } from '@molstar/ui/components/iso-level/iso-level';
 import {
@@ -23,6 +24,7 @@ import {
 import type { TransferPoint, TransferPreset } from '@molstar/ui/components/transfer-function/transfer-function';
 import type { Transaction } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { through } from '../edit-through.js';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
 import type { DensityField, StreamingChannel, StreamingState, VolumeInfo } from '@molstar/struct-plugin/default';
 import type { NodeInspector } from '../scene/scene-inspector.js';
@@ -97,14 +99,11 @@ export class VolumeReprModel {
   readonly info: ReadonlyState<VolumeInfo | undefined>;
   readonly unit: State<ValueUnit>;
   readonly #params: ReadonlyState<Values | undefined>;
-  /** A level dragged: shown at once, until the node is read again after the release. */
-  readonly #drag = new State<number | undefined>(undefined);
-  /** The level the drag's last run was for, and the runs in flight: the release at that level runs nothing. */
-  #sent: string | undefined;
-  #inflight = 0;
-  /** A curve edited: shown at once, until it is committed and read again. */
-  readonly #points = new State<readonly TransferPoint[] | undefined>(undefined);
-  readonly #stop: () => void;
+  /** A marker's drag: one transaction on the node's level from its first move to its release (one step). */
+  #level: Transaction<unknown> | undefined;
+  /** A curve's edit: one transaction from its first change to its release, sent once then (it makes the volume again). */
+  #curve: Transaction<readonly TransferPoint[] | undefined> | undefined;
+  readonly #curveKey: string;
 
   constructor(
     readonly i: NodeInspector,
@@ -114,14 +113,24 @@ export class VolumeReprModel {
     this.ref = i.node.value.id;
     this.info = rows.info(this.ref);
     this.unit = rows.unit;
-    this.#params = derive(i.values, (v) => (v?.type as { params?: Values } | undefined)?.params);
-    // the node read again: what was dragged is what it holds now
-    this.#stop = listen(i.values, () => {
-      this.#drag.set(undefined);
-      // the node changed beyond the drag's runs (an undo): the same level dragged again is a change
-      if (!this.#inflight && JSON.stringify((this.#params.value as Values | undefined)?.isoValue) !== this.#sent)
-        this.#sent = undefined;
+    this.#curveKey = `volume-curve:${this.ref}`;
+    // the node's params, committed ⊕ pending: an open transaction's value at a path of them laid over (its level)
+    this.#params = derive([i.values, i.type, i.revision], (v, type) => {
+      const own = (v?.type as { params?: Values } | undefined)?.params;
+      const iso = type ? i.pending(`type:${type}/isoValue`) : undefined;
+      const dimension = type ? i.pending(`type:${type}/dimension`) : undefined;
+      if (iso === undefined && dimension === undefined) return own;
+      return {
+        ...own,
+        ...(iso !== undefined ? { isoValue: iso } : {}),
+        ...(dimension !== undefined ? { dimension } : {}),
+      };
     });
+  }
+
+  /** A form path of the node's type params (`type:<type>/<name>`). */
+  #path(name: string): string {
+    return `type:${this.i.type.value}/${name}`;
   }
 
   // --- a slice's plane (grid mode: frame and plane slices are placed by their form) ---
@@ -144,23 +153,35 @@ export class VolumeReprModel {
     if (!s || !v || axis === s.axis) return;
     const count = v.grid[Axes.indexOf(axis)];
     const index = Math.round((s.index / Math.max(1, s.count - 1)) * (count - 1));
-    this.i.edit('type.params.dimension', { name: axis, params: index });
+    this.i.set(this.#path('dimension'), { name: axis, params: index });
   }
 
   setPosition(index: number) {
     const s = this.slice.value;
     if (!s) return;
     const at = clamp(Math.round(index), 0, s.count - 1);
-    if (at !== s.index) this.i.edit('type.params.dimension', { name: s.axis, params: at });
+    if (at !== s.index) this.i.set(this.#path('dimension'), { name: s.axis, params: at });
+  }
+
+  /**
+   * The plane's Position as a transaction (its slider's press to release, one step): the place along the axis shown,
+   * as the node's `dimension`.
+   */
+  positionEdit(): Transaction<unknown> {
+    const s = this.slice.value!;
+    return through<unknown, unknown>(
+      this.i.begin(this.#path('dimension')),
+      (index) => ({ name: s.axis, params: clamp(Math.round(index as number), 0, s.count - 1) }),
+      (d) => (d as { params?: number } | undefined)?.params,
+    );
   }
 
   // --- the level ---
 
-  /** The level in the map's units (dragged, else the node's); none for a type without one (a direct volume). */
+  /** The level in the map's units (committed ⊕ pending: a drag's at once); none for a type without one. */
   get level(): ReadonlyState<number | undefined> {
-    return derive(
-      [this.#params, this.info, this.#drag],
-      (p, v, drag) => drag ?? (v ? absoluteOf(p?.isoValue as Iso | undefined, v.stats) : undefined),
+    return derive([this.#params, this.info], (p, v) =>
+      v ? absoluteOf(p?.isoValue as Iso | undefined, v.stats) : undefined,
     );
   }
 
@@ -193,31 +214,30 @@ export class VolumeReprModel {
   }
 
   /**
-   * A marker moved (pointer rate): shown at once and run within the press's gesture (one step). Once its run settles
-   * the node's value is shown again: the read that follows a change, at once for one that changed nothing (a drag back
-   * to where it was) or failed. The release, where the last move left the marker, runs nothing: the drag's last result
-   * is the one the status line keeps, not "so already".
+   * A marker moved (pointer rate): its level transaction (begun at the first move) takes it, shown in every reader in
+   * the flush, sent as the latest with one in flight (ui commands §4.8).
    */
   moveLevel(id: string, value: number) {
     const v = this.info.value;
     if (id !== this.ref || !v) return;
-    this.#drag.set(value);
-    const iso = isoIn(this.unit.value, value, v.stats);
-    const key = JSON.stringify(iso);
-    if (key === this.#sent) return;
-    const running = this.i.edit('type.params.isoValue', iso);
-    if (!running) return;
-    this.#sent = key;
-    this.#inflight++;
-    void running
-      .then((r) => {
-        const changed = r.ok && (r as { result?: { changed?: boolean } }).result?.changed !== false;
-        if (!changed) {
-          if (this.#sent === key) this.#sent = undefined;
-          if (this.#drag.value === value) this.#drag.set(undefined);
-        }
-      })
-      .finally(() => this.#inflight--);
+    this.#level ??= this.i.begin(this.#path('isoValue'));
+    // a press whose transaction ended before its release (a send refused, Undo) ignores its later frames (params §4)
+    if (this.#level.phase !== 'open') return;
+    this.#level.update(isoIn(this.unit.value, value, v.stats));
+  }
+
+  /** The release: the level's transaction committed (one step; refused, it rolls back with its reason). */
+  commitLevel(): Promise<unknown> {
+    const tx = this.#level;
+    this.#level = undefined;
+    return tx ? tx.commit() : Promise.resolve();
+  }
+
+  /** A drag that ended without a release (a pointercancel): what it sent put back, no step. */
+  cancelLevel(): Promise<unknown> {
+    const tx = this.#level;
+    this.#level = undefined;
+    return tx ? tx.cancel() : Promise.resolve();
   }
 
   /** The level's field in the unit shown: its text, and the value in the other unit. */
@@ -242,7 +262,7 @@ export class VolumeReprModel {
     // within the map's range, the number kept as typed
     const typed = Number.parseFloat(raw.replace('−', '-').replace(',', '.'));
     const exact = (this.unit.value === 'sigma' ? fromSigma(typed, v.stats) : typed) === value ? typed : undefined;
-    void this.i.edit('type.params.isoValue', isoIn(this.unit.value, value, v.stats, exact));
+    this.i.set(this.#path('isoValue'), isoIn(this.unit.value, value, v.stats, exact));
     return true;
   }
 
@@ -265,8 +285,9 @@ export class VolumeReprModel {
 
   /** The curve's points in the map's units: its control points, colored by its Volume Value theme. */
   get points(): ReadonlyState<readonly TransferPoint[]> {
-    return derive([this.#params, this.i.values, this.info, this.#points], (p, values, v, edited) => {
-      if (edited) return edited;
+    const edited = this.i.transactionValue(this.#curveKey);
+    return derive([this.#params, this.i.values, this.info, edited], (p, values, v, e) => {
+      if (e) return e as readonly TransferPoint[];
       if (!p || !v) return [];
       const cps = (p.controlPoints ?? []) as readonly (readonly number[])[];
       const theme = values?.colorTheme as { name: string; params?: Values } | undefined;
@@ -298,54 +319,68 @@ export class VolumeReprModel {
     }));
   }
 
-  /** The curve changed (pointer rate): shown at once. */
+  /** The curve changed (pointer rate): its transaction (begun at the first change) shows it at once. */
   changePoints(points: readonly TransferPoint[]) {
-    this.#points.set(points);
+    this.#curve ??= this.#curveEdit();
+    // spent (ended before its release: Undo, a refusal): the rest of the press ignored (params §4)
+    if (this.#curve.phase !== 'open') return;
+    this.#curve.update(points);
   }
 
   /**
-   * The end of a curve's gesture: one step, its points and colors (the Volume Value theme over the map's range, so the
-   * colors are the curve's), kept inline in the node's params and so in a session.
+   * The end of a curve's gesture: its transaction committed, one step, its points and colors (the Volume Value theme
+   * over the map's range, so the colors are the curve's), kept inline in the node's params and so in a session.
    */
   async commitPoints(): Promise<void> {
-    const points = this.#points.value;
-    const v = this.info.value;
-    if (!points || !v) return;
-    const span = v.stats.max - v.stats.min || 1;
-    const at = (x: number) => Number(clamp((x - v.stats.min) / span, 0, 1).toFixed(4));
-    const def = this.i.inspection.definition?.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
-    const choice = def?.type === 'mapped' ? def.map('volume-value') : undefined;
-    const theme = this.i.values.value?.colorTheme as { name: string; params?: Values } | undefined;
-    const base =
-      theme?.name === 'volume-value'
-        ? theme.params
-        : choice?.type === 'group'
-          ? (PD.getDefaultValues(choice.params) as Values)
-          : {};
-    const sorted = [...points].sort((a, b) => a.x - b.x);
-    // the edited curve shown until the run ends, then the node's (what it holds, the run done or failed)
-    try {
-      await this.run('volume.set-representation', {
-        ref: this.ref,
-        params: {
-          controlPoints: sorted.map((p) => [at(p.x), Number(p.alpha.toFixed(4))]),
-          colorTheme: {
-            name: 'volume-value',
-            params: {
-              ...base,
-              colorList: { kind: 'interpolate', colors: sorted.map((p) => [p.color, at(p.x)]) },
-              domain: { name: 'custom', params: [v.stats.min, v.stats.max] },
+    const tx = this.#curve;
+    this.#curve = undefined;
+    await tx?.commit();
+  }
+
+  /** The curve's transaction: not live (a direct volume is made again for a curve), sent once at the release. */
+  #curveEdit(): Transaction<readonly TransferPoint[] | undefined> {
+    const read = new State<readonly TransferPoint[] | undefined>(undefined);
+    return this.i.transactions.begin<readonly TransferPoint[] | undefined>({
+      key: this.#curveKey,
+      read,
+      live: false,
+      label: 'Change the transfer function',
+      send: async (points) => {
+        const v = this.info.value;
+        if (!points || !v) return { ok: true };
+        const span = v.stats.max - v.stats.min || 1;
+        const at = (x: number) => Number(clamp((x - v.stats.min) / span, 0, 1).toFixed(4));
+        const def = this.i.inspection.definition?.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
+        const choice = def?.type === 'mapped' ? def.map('volume-value') : undefined;
+        const theme = this.i.values.value?.colorTheme as { name: string; params?: Values } | undefined;
+        const base =
+          theme?.name === 'volume-value'
+            ? theme.params
+            : choice?.type === 'group'
+              ? (PD.getDefaultValues(choice.params) as Values)
+              : {};
+        const sorted = [...points].sort((a, b) => a.x - b.x);
+        return this.run('volume.set-representation', {
+          ref: this.ref,
+          params: {
+            controlPoints: sorted.map((p) => [at(p.x), Number(p.alpha.toFixed(4))]),
+            colorTheme: {
+              name: 'volume-value',
+              params: {
+                ...base,
+                colorList: { kind: 'interpolate', colors: sorted.map((p) => [p.color, at(p.x)]) },
+                domain: { name: 'custom', params: [v.stats.min, v.stats.max] },
+              },
             },
           },
-        },
-      });
-    } finally {
-      this.#points.set(undefined);
-    }
+        });
+      },
+    });
   }
 
   dispose() {
-    this.#stop();
+    void this.#level?.cancel();
+    void this.#curve?.cancel();
   }
 }
 
@@ -566,10 +601,12 @@ export class DensityModel {
     const c = this.state.value?.channels.find((x) => x.name === name);
     if (!c?.stats) return;
     let tx = this.#levels.get(name);
-    if (!tx || tx.phase !== 'open') {
+    if (!tx) {
       tx = this.rows.density.edit(this.structure, name, 'level');
       this.#levels.set(name, tx);
     }
+    // spent (ended before the release: a refusal, Undo): the press's later frames ignored (params §4)
+    if (tx.phase !== 'open') return;
     tx.update(Number(sigmaOf(value, c.stats).toFixed(2)));
   }
 

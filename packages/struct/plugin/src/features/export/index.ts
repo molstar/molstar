@@ -17,6 +17,8 @@ import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { type ExportPlan, type ImageRequest, type ImageResult, isRefusal, type PlanEnv, resolvePlan } from './plan.js';
 import type { FrameRenderer, FrameRequest } from './render.js';
+import type { ImageLegend } from './legend-overlay.js';
+import type { Legend } from '../look/themes.js';
 
 export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './plan.js';
 export type { FrameRenderer, FrameRequest } from './render.js';
@@ -119,6 +121,13 @@ export interface ExportRefusal {
 const DefaultView = 'main';
 const Models = new WeakMap<object, ExportModel>();
 
+/** The legends of the themes in use (the look menu's: the canvas corner's), for an image's Legend. */
+function legendsOf(ctx: StructFeatureContext): readonly ImageLegend[] {
+  const menu = (ctx.models as { lookMenu?: { legends: { value: readonly { label: string; legend: Legend }[] } } })
+    .lookMenu;
+  return (menu?.legends.value ?? []).map((l) => ({ label: l.label, legend: l.legend }));
+}
+
 /** What resolving reads: the view's size and the device's render target when a view is attached. */
 function planEnv(ctx: StructFeatureContext): PlanEnv {
   const view = ctx.views.value[0];
@@ -208,6 +217,7 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
           {
             ...planEnv(ctx),
             canvas3d,
+            legends: legendsOf(ctx),
             onTile: (done, of) => {
               // a quiet run (the view's preview) holds nothing: not the queue's running export (the busy overlay's)
               if (!options.quiet) model.setQueue({ ...model.queue.value, running: { label, done, of, unit: 'tiles' } });
@@ -258,7 +268,12 @@ export const ExportFeature: StructFeature = {
             severity: 'warning',
             message: `Turned off: ${off.join(', ')}`,
           });
-        return (await import('./render.js')).frameRenderer(request, plan, { ...env, canvas3d, warn });
+        return (await import('./render.js')).frameRenderer(request, plan, {
+          ...env,
+          canvas3d,
+          warn,
+          legends: legendsOf(ctx),
+        });
       },
     );
     Models.set(ctx.config, model);
