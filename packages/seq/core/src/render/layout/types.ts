@@ -145,6 +145,10 @@ export interface PlaceContext {
   report(issue: Issue): void;
   /** Lays out all of the section's content (an export: a text's every line), not only what is in view. */
   readonly figure?: boolean;
+  /** The page height a text of `height: fill` fills, px (`FrameInput.fillHeight`); absent: `section.maxPx` caps it. */
+  readonly fillHeight?: number;
+  /** A text's density (`FrameInput.textDensity`). */
+  readonly textDensity?: 'regular' | 'compact';
   /** Draws the windows an export leaves out by default (`export.window`: a ring's). */
   readonly windows?: boolean;
   /**
@@ -241,6 +245,8 @@ export interface SectionLayoutType<Kept = unknown> {
       readonly text: TextMetrics;
       readonly heights: readonly number[];
       readonly pads?: readonly number[];
+      readonly fillHeight?: number;
+      readonly textDensity?: 'regular' | 'compact';
     },
   ): Viewport;
   /**

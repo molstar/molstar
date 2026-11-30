@@ -3610,7 +3610,12 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
   inside, a section past `canvas.maxHeight` scrolling the canvas as now), else its content's up to `section.maxPx` (600
   px; a host sizing its canvas to the content reads the box). Past it the placement is `clip`: its content scrolls
   inside, `top` px scrolled, clipped to the box. Why one cap: a reader's page should not grow by a section's data; a
-  host decides the room, per view or per section.
+  host decides the room, per view or per section. **A host's room** (`FrameInput.fillHeight`, the viewer's
+  `setFillHeight`): a text with no `height` is its content up to that page height below its top instead, its lines
+  scrolling inside past it (a band filling its pane as it is resized). **A host's density**
+  (`FrameInput.textDensity: compact`, the viewer's `setTextDensity`): a text's bands at 70 % of their height (never
+  under a letter's cell), 1 px between them, 4 px between lines; its breaking unchanged. Both are the host's, never the
+  spec's, and part of the frame's key.
 - **Tracks**: its leading ruler tracks (`headOf`: tracks of ruler layers alone) are a fixed head; the tracks below
   scroll under it by the viewport's `top` (`TracksNav` clamps it to `[0, content − box]`), clipped to the scrolled area
   (`scrollY` to `scrollEnd`, else the box's foot): wells, data, labels, tints, the rails of its bands. A band, a header
