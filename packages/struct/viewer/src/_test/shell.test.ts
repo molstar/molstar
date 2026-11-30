@@ -117,27 +117,27 @@ describe('the shell', () => {
     const m = await mountViewer(plugin);
     close = m.close;
     const shell = m.viewer.shell;
-    await run('view.open', { view: 'scene' });
-    await run('view.open', { view: 'canvas' });
+    await run('view.open', { view: 'snapshots' });
+    await run('view.open', { view: 'story' });
     await microtasks();
     flush();
     // docked in the panel (no card layer), on the rail while open
     expect(shell.card.value).toBeUndefined();
-    expect(viewOpen(shell.layout.value, 'core.card.canvas')).toBe(true);
-    expect(railLabels(m.el)).toContain('Canvas settings');
+    expect(viewOpen(shell.layout.value, 'core.card.story')).toBe(true);
+    expect(railLabels(m.el)).toContain('Story');
     // another panel over it leaves it open on the rail; its button shows it again
     await run('view.open', { view: 'settings' });
     flush();
-    expect(shell.shows('core.card.canvas')).toBe(true);
-    await run('view.open', { view: 'canvas' });
+    expect(shell.shows('core.card.story')).toBe(true);
+    await run('view.open', { view: 'story' });
     // ✕ hides it: the panel it was opened over shows again, the rail without it
     m.el
-      .querySelector<HTMLButtonElement>('[data-msui-view="core.card.canvas"] header button[aria-label^="Close"]')!
+      .querySelector<HTMLButtonElement>('[data-msui-view="core.card.story"] header button[aria-label^="Close"]')!
       .click();
     flush();
-    expect(shell.shows('core.card.canvas')).toBe(false);
+    expect(shell.shows('core.card.story')).toBe(false);
     expect(viewOpen(shell.layout.value, 'core.tab.settings')).toBe(true);
-    expect(railLabels(m.el)).not.toContain('Canvas settings');
+    expect(railLabels(m.el)).not.toContain('Story');
   });
 
   it("Export is a tab in the panel's place, the panels' width: the rail, the toolbar's button, mod+E, the canvas menu", async () => {

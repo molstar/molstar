@@ -450,7 +450,7 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
       'core.tab.settings',
       'core.tab.help',
     ],
-    cards: ['core.card.canvas', '...'],
+    cards: ['...'],
     toolbar: ['...'],
     playback: { place: 'auto' },
     menu: { groupMin: 3, placement: 'centred', forms: DefaultMenuForms() },

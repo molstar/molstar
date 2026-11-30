@@ -11,15 +11,16 @@ import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { flush, render } from '@molstar/ui/dom';
+import { viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type StructViewer, ViewerCss } from '../index.js';
+import { type StructViewer, type ToolbarPart, ViewerCss } from '../index.js';
 import { DefaultMenuForms } from '../views/menu/forms.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import { CanvasCardLayout, CanvasCardModel, DeviceGroups } from '../views/looks/canvas-card-model.js';
-import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
+import { loadSettingsPanel } from '../views/settings/settings-tab.js';
 import {
   carbonParams,
   legendView,
@@ -245,16 +246,26 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
     await plugin.settle();
   });
 
-  it('opens from the toolbar as the card (its chunk loaded at the first open), its sections drawn', async () => {
-    await viewer.run('view.open', { view: 'core.card.canvas' });
-    await loadCanvasCard();
+  it("opens from the toolbar as Settings at the canvas's part: its sections drawn, the device's rows Settings' own", async () => {
+    await loadSettingsPanel();
+    const canvas = viewer.places.toolbar.find((p) => p.id === 'core.toolbar.canvas') as ToolbarPart;
+    canvas.run!(viewer, document.body);
+    await plugin.settle();
+    await loadSettingsPanel();
     await microtasks();
     flush();
-    const text = el.textContent ?? '';
-    for (const t of ['Background', 'Lighting and effects', 'Marking', 'Camera', 'Clipping', 'This device'])
-      expect(text).toContain(t);
-    viewer.shell.close('core.card.canvas');
-    flush();
+    expect(viewOpen(viewer.shell.layout.value, 'core.tab.settings')).toBe(true);
+    const settings = el.querySelector('[data-msui-view="core.tab.settings"]')!;
+    const parts = [...settings.querySelectorAll('[data-settings-part], [data-canvas-section], [data-settings-group]')];
+    const ids = parts.map((p) => p.getAttribute('data-settings-part') ?? p.getAttribute('data-canvas-section'));
+    // the canvas first (marked part of the scene), then the preferences
+    expect(ids.slice(0, 6)).toEqual(['canvas', 'background', 'lighting', 'marking', 'camera', 'clipping']);
+    expect(ids).toContain('preferences');
+    expect(ids.indexOf('preferences')).toBeGreaterThan(ids.indexOf('clipping'));
+    expect(settings.querySelector('[data-settings-part="canvas"]')?.textContent).toContain('saved in snapshots');
+    // no second This device: the device's settings are the preferences' groups
+    expect(settings.querySelector('[data-canvas-section="device"]')).toBeNull();
+    expect(settings.querySelector('[data-settings-group="performance"]')).toBeTruthy();
   });
 });
 

@@ -73,6 +73,7 @@ export { createStructViewer, type StructViewer, type StructViewerOptions } from 
 export { CornerOverlays, cornerOverlays } from './overlays.js';
 export { conditionalTabs } from './layout.js';
 export { DefaultParts } from './views.js';
+export { UnitCellRow, UnitCellRowId } from './views/scene/scene-unit-cell.js';
 export { loadSequenceBand, mountSequenceBand, sequenceBandShown } from './views/sequence/sequence-band.js';
 export { loadSnapshotsPanel } from './views/snapshots/snapshots-tab.js';
 export { loadSelectionPanel } from './views/selection/selection-tab.js';
@@ -96,5 +97,4 @@ export { CommandMenuLayer, loadCommandMenu } from './views/menu/menu-view.js';
 export { DefaultMenuForms, FormColumns, ShowAsForm } from './views/menu/forms.js';
 export { ColorByForm, PaletteForm } from './views/looks/forms.js';
 export { CanvasCardModel, type CanvasCardSection } from './views/looks/canvas-card-model.js';
-export { CanvasCardView, loadCanvasCard } from './views/looks/canvas-card-view.js';
 export { type StructViewerLegendsSpec, StageLooks } from './views/looks/stage-looks.js';

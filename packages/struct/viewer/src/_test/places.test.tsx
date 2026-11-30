@@ -34,7 +34,6 @@ import { railGroup, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel } from '@molstar/ui/shell/shell-model';
 import { toolbarGroups } from '../stage.js';
 import { loadExportPanel } from '../views/export/export-view.js';
-import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { SceneTreeModel } from '../views/scene/scene-tree.js';
 import { sequenceMenu } from '../views/sequence/sequence-menu.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
@@ -52,7 +51,7 @@ beforeAll(async () => {
     extensions: [standInExtension(log)],
   });
   await load1cbs(plugin);
-  await Promise.all([loadPaneChrome(), loadSelectionPanel(), loadSettingsPanel(), loadExportPanel(), loadCanvasCard()]);
+  await Promise.all([loadPaneChrome(), loadSelectionPanel(), loadSettingsPanel(), loadExportPanel()]);
 });
 afterAll(async () => {
   await plugin?.dispose();
@@ -118,7 +117,7 @@ describe('the stand-in in every place', () => {
     expect(m.viewer.menu.prefixes.some((p) => p.char === '!' && p.title === 'Stand-in')).toBe(true);
   });
 
-  it('each view its section: Home, Selection, Settings, Export, the Canvas card, the inspector', async () => {
+  it('each view its section: Home, Selection, Settings (its canvas part too), Export, the inspector', async () => {
     const m = await mount();
     const has = (view: string, label: string) => text(m.el.querySelector(`[data-msui-view="${view}"]`)).includes(label);
     await m.open('core.tab.home');
@@ -127,10 +126,10 @@ describe('the stand-in in every place', () => {
     expect(has('core.tab.selection', 'Stand-in selection-section')).toBe(true);
     await m.open('core.tab.settings');
     expect(has('core.tab.settings', 'Stand-in settings-section')).toBe(true);
+    // the canvas's sections are Settings' first part (viewer › Settings)
+    expect(has('core.tab.settings', 'Stand-in canvas-section')).toBe(true);
     await m.open('core.tab.export');
     expect(has('core.tab.export', 'Stand-in export-section')).toBe(true);
-    await m.open('core.card.canvas');
-    expect(has('core.card.canvas', 'Stand-in canvas-section')).toBe(true);
     await m.open('core.tab.scene');
     const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!;
     const row = m.el

@@ -87,29 +87,29 @@ like any other; what it needs that the root lacks is the plugin's to add.
 when it passes none; spread it to change a part); an item its spec leaves out takes the default below. The plugin's own
 are `config.<area>.<item>` (plugin › Configuration).
 
-| Item                                                                 | Default                                                                                                                                 | Where                      |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `layout.mode`                                                        | `auto` (desktop, or compact below `compactBelowPx`); `desktop`, `compact`, `embedded`                                                   | Layout                     |
-| `layout.compactBelowPx`, `cornerRowBelowPx`                          | 720; 560                                                                                                                                | Layout, Stage              |
-| `layout.start`                                                       | none: Home when nothing is loaded                                                                                                       | Layout                     |
-| `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                                                | Themes                     |
-| `backgroundFollowsTheme`                                             | on                                                                                                                                      | Themes                     |
-| `splash`                                                             | on: the glass empty mark                                                                                                                | Stage                      |
-| `places`, `tabs`, `cards`, `toolbar`, `overrides`                    | the built-ins' parts; Home, Scene, Selection, Snapshots, Export, `'...'`, History, Settings, Help; the canvas card first; `'...'`; none | Composition, Places        |
-| `playback.place`, `keepClip`, `expanded`, `autoplayReducedMotion`    | `auto`; off; off; off                                                                                                                   | Stage › Playback, Story    |
-| `menu.groupMin`, `placement`, `places`, `forms`                      | 3; `centred`; none; the built-in forms                                                                                                  | Command menu               |
-| `selection.summary.namedStructures`, `oneOpen`, `superposeReference` | 3; on; `first`                                                                                                                          | Selection                  |
-| `restoreMs`                                                          | 8,000                                                                                                                                   | Selection › Bar, Snapshots |
-| `markdown.maxImageHeight`                                            | 320 px                                                                                                                                  | Markdown, Story            |
-| `legends.show`, `max`                                                | off; 3                                                                                                                                  | Looks                      |
-| `hoverLabel`                                                         | `bottom-right`; `top-right`, `cursor`, `auto`                                                                                           | Stage                      |
-| `settings.behaviorsFirst`                                            | the focus's surroundings                                                                                                                | Settings                   |
-| `export.frame.maxWaitMs`                                             | 2,000                                                                                                                                   | Export                     |
-| `busy.showAfterMs`                                                   | 1,000                                                                                                                                   | Stage                      |
-| `bottomRow.reservePx`                                                | 160                                                                                                                                     | Stage                      |
-| `overlay.maxPerCorner`                                               | 2 (1 on a narrow stage)                                                                                                                 | Places                     |
-| `stateTree.splitBelowPx`                                             | 560                                                                                                                                     | State tree                 |
-| `stagePane.open`, `floating`                                         | `panel`; 420 × 480 px, 12 px in                                                                                                         | Layout                     |
+| Item                                                                 | Default                                                                                                          | Where                      |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `layout.mode`                                                        | `auto` (desktop, or compact below `compactBelowPx`); `desktop`, `compact`, `embedded`                            | Layout                     |
+| `layout.compactBelowPx`, `cornerRowBelowPx`                          | 720; 560                                                                                                         | Layout, Stage              |
+| `layout.start`                                                       | none: Home when nothing is loaded                                                                                | Layout                     |
+| `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                         | Themes                     |
+| `backgroundFollowsTheme`                                             | on                                                                                                               | Themes                     |
+| `splash`                                                             | on: the glass empty mark                                                                                         | Stage                      |
+| `places`, `tabs`, `cards`, `toolbar`, `overrides`                    | the built-ins' parts; Home, Scene, Selection, Snapshots, Export, `'...'`, History, Settings, Help; `'...'`; none | Composition, Places        |
+| `playback.place`, `keepClip`, `expanded`, `autoplayReducedMotion`    | `auto`; off; off; off                                                                                            | Stage › Playback, Story    |
+| `menu.groupMin`, `placement`, `places`, `forms`                      | 3; `centred`; none; the built-in forms                                                                           | Command menu               |
+| `selection.summary.namedStructures`, `oneOpen`, `superposeReference` | 3; on; `first`                                                                                                   | Selection                  |
+| `restoreMs`                                                          | 8,000                                                                                                            | Selection › Bar, Snapshots |
+| `markdown.maxImageHeight`                                            | 320 px                                                                                                           | Markdown, Story            |
+| `legends.show`, `max`                                                | off; 3                                                                                                           | Looks                      |
+| `hoverLabel`                                                         | `bottom-right`; `top-right`, `cursor`, `auto`                                                                    | Stage                      |
+| `settings.behaviorsFirst`                                            | the focus's surroundings                                                                                         | Settings                   |
+| `export.frame.maxWaitMs`                                             | 2,000                                                                                                            | Export                     |
+| `busy.showAfterMs`                                                   | 1,000                                                                                                            | Stage                      |
+| `bottomRow.reservePx`                                                | 160                                                                                                              | Stage                      |
+| `overlay.maxPerCorner`                                               | 2 (1 on a narrow stage)                                                                                          | Places                     |
+| `stateTree.splitBelowPx`                                             | 560                                                                                                              | State tree                 |
+| `stagePane.open`, `floating`                                         | `panel`; 420 × 480 px, 12 px in                                                                                  | Layout                     |
 
 ## Layout
 
@@ -443,10 +443,11 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   read only when opened, a Loading row until its group is ready, EC-36; entity rows with their leaves: a polymer's or
   water's chains, a ligand's or a glycan's residues, one per instance, label and author ids both where they differ,
   `HEM 508 | B [auth A]`, plugin › Scene › Entities), Sequence (with the sequence feature, while the structure has a
-  polymer: Sequence), Components (each component and its representations), Other (when not empty); then the sections
+  polymer: Sequence), Components (each component and its representations), Extras (when not empty); then the sections
   Volumes, Particles (each list with its frame row, representations and cell: Particles), Shapes, Measurements, each
-  when not empty. Open until closed by the person: a structure, Components, each component, a section, a volume, a
-  particle list; the rest closed.
+  when not empty. Open until closed by the person: a structure, Components, Extras, each component, a section, a volume,
+  a particle list; the rest closed. The tree is as tall as its rows (a `fit` view part that shrinks to scroll), the
+  inspector right under it, never an empty band between them (as Snapshots' list).
 - **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
   search too). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
@@ -539,11 +540,17 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
 
 ### Other rows
 
-A structure's Other group holds its other nodes, its Density, then the extensions' rows (`scene-other-row`,
-`SceneOtherRowPart`; `scene-other.ts`, drawn by the chunk `scene-other-rows.tsx`, loaded at the first such row: an app
-with none never loads it). The extension owns the row's content; the viewer draws its chrome. Why: the extensions get
-one look, and a row's buttons are where every row has them.
+A structure's Extras group (its `other` group in the tree; v5's "Other" renamed: "features" are the sequence's) holds
+its other nodes, its Density, then the extensions' rows (`scene-other-row`, `SceneOtherRowPart`; `scene-other.ts`, drawn
+by the chunk `scene-other-rows.tsx`, loaded at the first such row: an app with none never loads it). The extension owns
+the row's content; the viewer draws its chrome. Why: the extensions get one look, and a row's buttons are where every
+row has them.
 
+- **The Unit cell row** (`UnitCellRow`, `scene-unit-cell.ts`: a part like an extension's, in the app's places): a
+  structure with a crystal cell (`SceneFacts.spaceGroup`) gets it, its line the space group, its eye off until pressed
+  (`structure.show-unit-cell`, which tags the cell it makes `unit-cell:<structure>`: the eye's state is the tagged shape
+  node's). Why per structure: the row finds its own cell by the tag. A host composing `DefaultStructViewerSpec` adds
+  `UnitCellRow` to its places for it.
 - **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
@@ -604,21 +611,22 @@ one look, and a row's buttons are where every row has them.
   the engine's presets with Apply (`structure.apply-hierarchy`, one step): the structure is made again, so the inspector
   closes on the old one (EC-37).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
-  ball & stick, spacefill, molecular and gaussian surface) under "Type <current>"; the swatches (the common themes that
-  apply to the structure, `themes.appliesNow`, each painted with what it applies to what the node draws, Looks ›
-  Swatches; Uniform a dot on its own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default;
-  picked, a press opens its picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one
-  gesture) under "Color <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made
-  again for a new type. A theme runs `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷
-  100), size at `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's
-  defaults and what carries over: the params both types have with one default (opacity, quality, …; EC-249); a param
-  whose default differs is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new
-  type's default, so a switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed
-  on purpose carries as a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own,
-  a spacefill's 2). Its message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands
-  › Results). No theme help here: a theme's description, its legend and its canvas toggle are under the full form's
-  Color theme (Looks › Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits;
-  it belongs where a theme's params are.
+  ball & stick, spacefill, molecular and gaussian surface; the surfaces are offered before they are registered, and
+  `representation.update` / `.set` register them on first use: the plugin's `LazyRepresentations`) under "Type
+  <current>"; the swatches (the common themes that apply to the structure, `themes.appliesNow`, each painted with what
+  it applies to what the node draws, Looks › Swatches; Uniform a dot on its own color, `NodeInspector.uniform`: the
+  node's while uniform, else the theme's default; picked, a press opens its picker, ui's `Swatches` `color`, the color
+  run at `colorTheme.params.value`, a drag one gesture) under "Color <current>"; opacity (%) and size (×, where the type
+  has a size factor) as a small form, made again for a new type. A theme runs `representation.update` at
+  `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at `type.params.sizeFactor`. A type (the strip's or
+  the form's) runs it at `type` with the new type's defaults and what carries over: the params both types have with one
+  default (opacity, quality, …; EC-249); a param whose default differs is the type's own scale (`sizeFactor`: a
+  cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a switched type draws as Show as draws it (a
+  spacefill from a cartoon drew dots); a scale changed on purpose carries as a ratio to the old type's default, within
+  the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its message is a sentence in the person's
+  terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme help here: a theme's description, its
+  legend and its canvas toggle are under the full form's Color theme (Looks › Theme help). Why (the author, 2026-11-27):
+  the legend under the swatches crowded the quick edits; it belongs where a theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); Color theme's help is the viewer's (`help`, ui's param help over the
@@ -1000,7 +1008,7 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
     never closes a gesture). v5's clipping stays reachable: its clip objects' type, invert, position, rotation (as up
     and twist; `rotation` by command) and scale here, the variant in Settings, the camera's near, far and radius in the
-    canvas card's Clipping, an object's `transform` in the representation's own params (the state tree).
+    canvas's Clipping (Settings), an object's `transform` in the representation's own params (the state tree).
   - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
     its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
     moved (`move.list`: the structures, the shapes and volumes loaded on their own, the particle lists; a row each when
@@ -1154,21 +1162,21 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 
 ### Canvas settings
 
-The card (`core.card.canvas`, the toolbar's Canvas settings; a chunk of its own loaded at its first open,
-`loadCanvasCard`: the app's start carries none of it): a search over its forms (ui's `formSearch`, styles §8.4: a
-section with no match hides, one that matches opens), then `CanvasCardModel`'s sections as expandable wells (a form of
-one row draws no heading), in the design's order: Background, Lighting and effects (lighting, occlusion, shadow,
-outline, fog, illumination, depth of field, bloom), Marking, Camera, Clipping, then This device (folded, marked: a
-preference, neither undone nor saved; its groups as the canvas's design: Performance, Graphics backend, XR, then Camera
-and controls), then extensions' `canvas-section` parts. Each look section is the one form over the engine's params
-(`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a transaction on its section of the look
+Settings' first part (`CanvasSections`, viewer › Settings; the toolbar's Canvas settings opens Settings at it): one
+search with the rest of Settings (ui's `formSearch`, styles §8.4: a section with no match hides, one that matches
+opens), `CanvasCardModel`'s look sections as expandable wells (a form of one row draws no heading), in the design's
+order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field,
+bloom), Marking, Camera, Clipping, then extensions' `canvas-section` parts. The model's This device section (the
+canvas's design: Performance, Graphics backend, XR, Camera and controls) is not drawn: the device's rows are the
+preferences' groups (the same settings). Each look section is the one form over the engine's params (`canvasLookParams`,
+plugin › Canvas › Look and device): each row's edit is a transaction on its section of the look
 (`models.canvas.edit(view, section)`, `canvas.set` with the section as the row makes it: every reader of the look has it
 at once, a drag one step); a device row's on its setting (`setting:device/<key>`, `settings.set`, no step; Settings'
 rows of the same setting are the same key). The forms load in place when the look and the device change (an undo,
 another view); a row held by its press keeps what is being edited. Every v5 canvas setting is a row (a test reads v5's
 `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near beside Far, the
 engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
-Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
+Spin), the layout the shell's.
 
 ## Snapshots
 
@@ -1359,16 +1367,21 @@ run as the person's.
 ## Settings
 
 `views/settings/`: the Settings foot tab (`core.tab.settings`), a chunk (`settings-tab.ts`); its model is DOM-free
-(`settings-model.ts`, tested in Node).
+(`settings-model.ts`, tested in Node). One tab for the canvas and the preferences (the author, 2026-11-30): two parts,
+each headed with what it is (hidden, heading too, while the search finds nothing in it). **The canvas** first (Looks ›
+Canvas settings), "Part of the scene: undone step by step, saved in snapshots and sessions"; then **the preferences**,
+"Yours: kept between visits, never in a snapshot or a session". Opened at `canvas` or a canvas section
+(`view.open { section }`, the toolbar's Canvas settings; `lookFocus`'s `<section>|<words>` sets the search too), it
+scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names for it (`RetiredParts`).
 
 - **Search**: one field over everything (ui's `searchParams` per form, a group's title taking its words first; a
   behavior by its category, label, description and id; Storage by its stores): only what matches shows, its sections
   open; cleared, the person's own open state returns.
-- **Groups** (preferences, `settings.set`, no undo step): Appearance (`layout`: Theme, Legends, Messages: a status
-  message's seconds, 2–15, 5 by default, `followMessageSeconds`), Camera, Performance, Advanced (the device's
-  `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither undone nor saved in a session). A form
-  follows a change made elsewhere (a host, another tab, Forget). A group of one row shown (derived from its values: a
-  `hideIf` moves it) draws no heading (styles §8): the row stands alone.
+- **Groups** (preferences, `settings.set`, no undo step), folded: Appearance (`layout`: Theme, Legends, Messages: a
+  status message's seconds, 2–15, 5 by default, `followMessageSeconds`), Camera controls (not the canvas's Camera),
+  Performance, Advanced (the device's `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither
+  undone nor saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one
+  row shown (derived from its values: a `hideIf` moves it) draws no heading (styles §8): the row stands alone.
 - **Behaviors**: every behavior of `models.behaviors`, as it comes and goes (a category's rows a state, keyed by id),
   grouped by category (case-insensitive, capitalized; a category of one behavior, or of none the search shows, draws no
   heading; no behavior shown, no section), `viewerSpec.settings.behaviorsFirst` first (default the focus's
@@ -1378,11 +1391,6 @@ run as the person's.
   (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
   `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
   generic commands.
-- **The look** (`lookMatches`): a search lists the canvas card's look rows it finds (fog, outline; the device's are
-  Settings' own groups) under their own heading, Canvas settings: each row's label, where it is ("Lighting and effects ›
-  Fog") and Open, the card opened at its section with its search set to the row (`view.open { section }`, `lookFocus`:
-  `<section>|<words>`). The card's own search (`formSearch`, its scopes) finds them, so the card shows the same rows. No
-  match, no heading.
 - Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
   Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
   search, a reload of the list; a press while it clears does nothing); without a store that keeps
@@ -1490,9 +1498,9 @@ the listener, disposes `Canvas3D` and the context and removes the canvas. Why in
 
 ## Visual language
 
-- **Long forms and one row** (ui's styles §8.4): Settings and the canvas card each take one search over their forms
-  (ui's `formSearch`): the matching rows show, their sections open, the rest hide; a section or form of one row draws no
-  heading (Occlusion, Fog: the row's label names it).
+- **Long forms and one row** (ui's styles §8.4): Settings takes one search over its forms, the canvas's and the
+  preferences' (ui's `formSearch`): the matching rows show, their sections open, the rest hide; a section or form of one
+  row draws no heading (Occlusion, Fog: the row's label names it).
 
 A view composes `@molstar/ui`'s components and tokens; its own styling is layout only (a display, a gap from a token, a
 fixed region's width), never a control's or a row's look, the accent or a color outside data. Why: one look for every

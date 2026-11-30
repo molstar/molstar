@@ -7,8 +7,8 @@
  */
 
 // The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons, each
-// panel its `views/` folder's (Home, Scene, Selection, Snapshots, Export, History, Settings, Help), the canvas settings
-// card `views/looks/`'s; the toolbar's buttons are the shell's and the stage's own, each a command.
+// panel its `views/` folder's (Home, Scene, Selection, Snapshots, Export, History, Settings with the canvas's settings,
+// Help); the toolbar's buttons are the shell's and the stage's own, each a command.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
@@ -23,7 +23,6 @@ import { HomeView } from './views/home/home-view.js';
 import { ExportView } from './views/export/export-view.js';
 import { HelpView } from './views/help/help-tab.js';
 import { SettingsView } from './views/settings/settings-tab.js';
-import { CanvasCardView } from './views/looks/canvas-card-view.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionTabView } from './views/selection/selection-tab.js';
 import { bandContentHeight, SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
@@ -212,14 +211,6 @@ export function DefaultParts(): PlaceContribution[] {
       command: 'state.get',
       view: StateTreeView,
     },
-    // cards, in the panel's place
-    {
-      place: 'card',
-      id: 'core.card.canvas',
-      label: 'Canvas settings',
-      icon: 'sliders-horizontal',
-      view: CanvasCardView,
-    },
     // the Story card (viewer › Story): the current step, its links, the playback bar as its step row; stays on a press
     // outside
     {
@@ -354,7 +345,8 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'look',
       where: 'more',
       command: 'view.open',
-      run: (v) => void v.run('view.open', { view: 'core.card.canvas' }),
+      // Settings at the canvas's part (viewer › Settings: one tab, the canvas first)
+      run: (v) => void v.run('view.open', { view: 'core.tab.settings', section: 'canvas' }),
     },
     {
       place: 'canvas-toolbar',

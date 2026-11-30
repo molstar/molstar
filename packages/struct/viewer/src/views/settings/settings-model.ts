@@ -5,23 +5,20 @@
  */
 
 // The Settings view's model (viewer › Settings), with no DOM: the preferences as grouped forms by intent (Appearance
-// over the `layout` area; Camera, Performance, Advanced over the device's), the behaviors from `behavior.list` grouped by
+// over the `layout` area; Camera controls, Performance, Advanced over the device's), the behaviors from `behavior.list` grouped by
 // category through the generic `behavior.*` commands, the Storage view over `storage.*`, and one search over all of
 // them. Every edit is a command run as the person's.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { searchParams } from '@molstar/ui/components/params/params-form';
-import { formSearch, type ParamsSearch, searchRest } from '@molstar/ui/components/params/params-search';
-import { nameToLabel } from '@molstar/ui/forms/labels';
+import { searchRest } from '@molstar/ui/components/params/params-search';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { BehaviorInfo, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
-import { canvasLookParams, canvasLookValues } from '@molstar/struct-plugin/features/canvas/look-params';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import { UiThemes } from '../../spec.js';
 import { MessageSeconds, messageSeconds } from '../../status.js';
-import { CanvasCardLayout } from '../looks/canvas-card-model.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
@@ -35,7 +32,7 @@ export interface SettingsFormGroup {
 
 /** The device's settings by intent (viewer › Settings): which keys each group holds. */
 export const DeviceSettingsGroups: readonly (readonly [id: string, title: string, keys: readonly string[]])[] = [
-  ['camera', 'Camera', ['animate', 'rotateSpeed', 'zoomSpeed', 'cameraHelper', 'reducedMotion']],
+  ['camera', 'Camera controls', ['animate', 'rotateSpeed', 'zoomSpeed', 'cameraHelper', 'reducedMotion']],
   [
     'performance',
     'Performance',
@@ -116,16 +113,6 @@ function behaviorTakes(t: string, group: BehaviorGroup, i: BehaviorInfo) {
   return !q || takes(`${group.title} behaviors ${i.label} ${i.description ?? ''} ${i.id}`, q);
 }
 
-/** A canvas card row the search found (viewer › Settings › The look): where it is, and the words that find it there. */
-export interface LookMatch {
-  /** The card's section (`CanvasCardLayout`) and the look section's form in it. */
-  readonly section: string;
-  readonly form: string;
-  /** Where it is, for the person: "Lighting and effects › Fog". */
-  readonly where: string;
-  readonly label: string;
-}
-
 export class SettingsViewModel {
   /** The search text: every group, behavior and stored row filtered by it. */
   readonly query = new State('');
@@ -151,8 +138,7 @@ export class SettingsViewModel {
       legends: typeof layout.value.legends === 'boolean' ? layout.value.legends : true,
       messageSeconds: messageSeconds(layout.value),
     });
-    // each row's edit a transaction on its setting (`setting:<area>/<key>`): the canvas card's This device and these
-    // rows are one value
+    // each row's edit a transaction on its setting (`setting:<area>/<key>`)
     const appearance = new ParamsFormModel(AppearanceParams, appearanceValues() as never, {
       transactions: {
         begin: (path) => {
@@ -219,39 +205,6 @@ export class SettingsViewModel {
     };
     // a subscription, not a derive: the groups' rows are states set as the list changes
     this.#subs.push(plugin.models.behaviors.subscribe((list) => this.#behaviors.set(groupsOf(list))));
-    const lookParams = canvasLookParams();
-    const look = plugin.models.canvas.look();
-    const searches: {
-      section: string;
-      form: string;
-      where: string;
-      params: PD.Params;
-      search: ReadonlyState<ParamsSearch | undefined>;
-    }[] = [];
-    for (const section of CanvasCardLayout) {
-      for (const [id, title] of section.parts) {
-        const params = lookParams[id];
-        const values = derive(look, (l) => canvasLookValues(l, id));
-        searches.push({
-          section: section.id,
-          form: id,
-          where: section.title === title ? title : `${section.title} › ${title}`,
-          params,
-          search: formSearch({ params, values }, this.query, `${section.title} ${title}`),
-        });
-      }
-    }
-    this.lookMatches = derive(
-      searches.map((x) => x.search),
-      (...all) =>
-        all.flatMap((q, i) => {
-          if (!q?.any) return [];
-          const { section, form, where, params } = searches[i];
-          return Object.entries(params)
-            .filter(([k, p]) => !p.isHidden && (q.query === '' || q.rows.get(k)))
-            .map(([k, p]) => ({ section, form, where, label: p.label || nameToLabel(k) }));
-        }),
-    );
     this.behaviorsShown = derive([this.query, this.behaviors, plugin.models.behaviors], (t, groups) =>
       groups.some((g) => g.rows.value.some((r) => behaviorTakes(t, g, r.info.value))),
     );
@@ -374,12 +327,6 @@ export class SettingsViewModel {
 
   /** Whether any behavior shows under the search: none, the Behaviors section goes. */
   readonly behaviorsShown: ReadonlyState<boolean>;
-  /**
-   * The canvas card's rows the search finds (fog, outline: the look, not the device's, which is Settings' own): the
-   * card's own search (`formSearch`, its scopes), so they are the rows the card shows for the same words.
-   */
-  readonly lookMatches: ReadonlyState<readonly LookMatch[]>;
-
   /** Whether the Storage view shows under the search (its title, a store's name). */
   readonly storageShown = derive([this.query, this.storage], (t, rows) => {
     const q = t.trim().toLowerCase().replace(/\s+/g, ' ');
