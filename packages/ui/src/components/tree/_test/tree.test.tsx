@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { derive } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
@@ -268,5 +270,14 @@ describe('Tree', () => {
       t.item('a')!.closest('[data-tree-key]')!.parentElement,
     );
     t.dispose();
+  });
+});
+
+// a tree in a part that fits its content (shell §3.1): its rows' height, not a zero basis (Scene's tree was clipped away)
+describe('a tree in a fit part', () => {
+  it('takes its rows’ height (an auto basis), shrinking to scroll', () => {
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/tree.module.css.ts'), 'utf8');
+    const rule = css.slice(css.indexOf('[data-view-part="fit"] > .msui-tree-tree'));
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/flex: 0 (1 )?auto/);
   });
 });

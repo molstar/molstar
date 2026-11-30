@@ -24,6 +24,10 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
   flex: 1 1 0;
 }
 
+[data-view-part="fit"] > .msui-tree-tree {
+  flex: 0 auto;
+}
+
 .msui-tree-content {
   contain: strict;
   width: 100%;
