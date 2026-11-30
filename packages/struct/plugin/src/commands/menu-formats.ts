@@ -7,16 +7,16 @@
 // The command menu's formats port (plugin › Commands › Menu): what a field with a `format` reads as, the same port for
 // the sentence's completions and `run`'s check (`@molstar/ui` commands §2.2). Built in: `target`, read by the target
 // reader (plugin › Targets): live words, the composed keywords, named selections, examples to fill; a broken query is
-// explained with its position; and `structure`, a loaded structure by its name. A part adds its own through `StructFeature.menu.formats`. The menu model's chunk: the
-// manager's port reads these once a menu model exists.
+// explained with its position; and `structure` (`structure-format.ts`), a loaded structure by its name. A part adds
+// its own through `StructFeature.menu.formats`. The menu model's chunk: the manager's port reads these once a menu model
+// exists (`structure` before one too).
 
 import type { CommandFormat, CommandFormats, FormatCompletion } from '@molstar/ui/commands/types';
 import { fuzzyScore } from '@molstar/ui/commands/match';
 import { isCodedError } from '../reporting/errors.js';
-import { sceneDisplayLabels } from '../models/scene-labels.js';
-import type { SceneNode } from '../models/scene-types.js';
 import type { Counts, QueryLanguage, ResolvedTarget, Target } from '../selection/types.js';
 import type { StructMenuContribution } from './menu-contribution.js';
+import { StructureFormat } from './structure-format.js';
 import type { StructCommandContext } from './types.js';
 
 export type { StructMenuContext, StructMenuContribution } from './menu-contribution.js';
@@ -150,55 +150,6 @@ export const TargetFormat: CommandFormat<Ctx> = {
     scored.sort((a, b) => b[1] - a[1]);
     return once([...readRows(q, ctx, language), ...scored.slice(0, MaxCompletions).map(([c]) => c)]);
   },
-};
-
-/** The loaded structures, each with its name as the scene's rows show it ("1CBS", "1CBS (2)"; EC-32). */
-function structuresOf(ctx: Ctx): { ref: string; name: string; label: string }[] {
-  const roots = (ctx.models as { scene?: { roots: { value: readonly SceneNode[] } } }).scene?.roots.value ?? [];
-  const structures = roots.filter((n) => n.kind === 'structure');
-  const names = sceneDisplayLabels(structures);
-  return structures.map((n) => ({ ref: n.id, name: names.get(n.id) ?? n.label, label: n.label }));
-}
-
-/**
- * `structure`: a loaded structure by its name or its ref, its value the ref (plugin › Commands, The adapter); the
- * loaded ones its choices, each by its name, and its value reads as the name in the sentence.
- */
-export const StructureFormat: CommandFormat<Ctx> = {
-  hint: (ctx) => (structuresOf(ctx).length ? 'A loaded structure, by its name' : 'Nothing is loaded'),
-  check(text, ctx) {
-    const t = text.trim();
-    // none named: the command's own default (the first, the current ones)
-    if (!t) return { ok: true, value: '' };
-    const all = structuresOf(ctx);
-    const lower = t.toLowerCase();
-    const byRef = all.find((s) => s.ref === t);
-    if (byRef) return { ok: true, value: byRef.ref };
-    // its name as shown, else its plain label when one structure has it
-    const byName = all.find((s) => s.name.toLowerCase() === lower);
-    if (byName) return { ok: true, value: byName.ref };
-    const byLabel = all.filter((s) => s.label.toLowerCase() === lower);
-    if (byLabel.length === 1) return { ok: true, value: byLabel[0]!.ref };
-    return {
-      ok: false,
-      notFound: true,
-      message: `No structure “${t}”`,
-      hint: all.length ? `Loaded: ${all.map((s) => s.name).join(', ')}.` : 'Nothing is loaded.',
-    };
-  },
-  complete(text, ctx) {
-    const q = text.trim();
-    const rows = structuresOf(ctx).map((s) => ({ value: s.ref, label: s.name, detail: 'structure' }));
-    if (!q) return rows.slice(0, MaxCompletions);
-    const scored: [FormatCompletion, number][] = [];
-    for (const r of rows) {
-      const sc = fuzzyScore(r.label, q);
-      if (sc !== undefined) scored.push([r, sc]);
-    }
-    scored.sort((a, b) => b[1] - a[1]);
-    return scored.slice(0, MaxCompletions).map(([r]) => r);
-  },
-  label: (value, ctx) => structuresOf(ctx).find((s) => s.ref === value)?.name,
 };
 
 /**

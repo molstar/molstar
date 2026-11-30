@@ -250,6 +250,8 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
         message.set(undefined);
       }}
       onKeyDown={(e) => {
+        // an IME's keys compose the text: none is the list's
+        if (e.isComposing || e.key === 'Process') return;
         settle();
         const n = picks().length;
         const empty = !e.currentTarget.value;

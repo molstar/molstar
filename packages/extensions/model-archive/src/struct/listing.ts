@@ -17,15 +17,41 @@ type Scene = {
   structureData(ref: string): Parameters<typeof hasConfidenceScore>[0] | undefined;
 };
 
-/** A predicted model (a confidence score: AlphaFold DB's, Model Archive's) is loaded: its PAE is what a person opens. */
+type Structure = Parameters<typeof hasConfidenceScore>[0];
+
+/** By structure: whether it has a confidence score (read once: it walks the models). */
+const Confident = new WeakMap<Structure, boolean>();
+/** By the scene's roots (a new list as they change): the answer, once every structure's data was there. */
+const ByRoots = new WeakMap<readonly object[], boolean>();
+
+/**
+ * A predicted model (a confidence score: AlphaFold DB's, Model Archive's) is loaded: its PAE is what a person opens.
+ * Read at each query: answered once per roots list, each structure's score once.
+ */
 function predictedLoaded(ctx: StructCommandContext): boolean {
   const scene = (ctx.models as { scene?: Scene }).scene;
   if (!scene) return false;
-  return scene.roots.value.some((n) => {
-    if (n.kind !== 'structure') return false;
+  const roots = scene.roots.value;
+  const known = ByRoots.get(roots);
+  if (known !== undefined) return known;
+  let complete = true;
+  let found = false;
+  for (const n of roots) {
+    if (n.kind !== 'structure') continue;
     const s = scene.structureData(n.id);
-    return !!s && hasConfidenceScore(s);
-  });
+    if (!s) {
+      complete = false;
+      continue;
+    }
+    let c = Confident.get(s);
+    if (c === undefined) Confident.set(s, (c = hasConfidenceScore(s)));
+    if (c) {
+      found = true;
+      break;
+    }
+  }
+  if (found || complete) ByRoots.set(roots, found);
+  return found;
 }
 
 export const PaeListing = {

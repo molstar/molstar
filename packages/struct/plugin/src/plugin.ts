@@ -34,6 +34,7 @@ import { type AssetReadSeam, memoryStorage } from './engine/ports.js';
 import type { SettleSource } from './engine/settle.js';
 import { codeMessage, loadCodeCatalog } from './reporting/codes.js';
 import type { StructSceneModel } from './models/scene.js';
+import { StructureFormat } from './commands/structure-format.js';
 import type { SettingsModel } from './features/settings/settings-model.js';
 import { runTaskOf, StructTasks } from './models/tasks.js';
 import type { ImageResult } from './features/export/plan.js';
@@ -233,7 +234,8 @@ export async function createStructPlugin(
     const manager = new CommandManager<StructCommandContext>({
       context,
       // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
-      formats: { get: (name) => menuHost.formats.get(name) },
+      // `structure` before any menu: a host's run resolves a name to its ref (plugin › Commands, The adapter)
+      formats: { get: (name) => menuHost.formats.get(name) ?? (name === 'structure' ? StructureFormat : undefined) },
       groupHooks: runner.groupHooks,
       // a gesture's step ends at its end (a transaction's commit), not at the next other run (plugin › History)
       endGesture: (gesture, options) => runner.endGesture(gesture, options),
@@ -551,6 +553,18 @@ export async function createStructPlugin(
         }
         models[name] = model;
       }
+    }
+    // The commands' context changes as the scene's roots do (plugin › Commands, Priority and aliases): what reads it (a
+    // `when`'s reason, a priority, the menu's rows and Suggested) follows a load while the menu is open.
+    const sceneModel = models.scene as StructSceneModel | undefined;
+    if (sceneModel) {
+      let roots = sceneModel.roots.value;
+      const rootsSub = sceneModel.roots.subscribe((r) => {
+        if (r === roots) return;
+        roots = r;
+        context.set({ ...context.value });
+      });
+      undo.push(() => rootsSub.unsubscribe());
     }
 
     const composed = new Set(eager.map((p) => p.id));

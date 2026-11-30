@@ -10,6 +10,7 @@
 
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { codeMessage } from '../reporting/codes.js';
+import { soleStructure } from './structure-format.js';
 import type { CommandRunner } from './runner.js';
 import type { StructCommand, StructCommandContext, StructRunOptions } from './types.js';
 
@@ -127,7 +128,17 @@ export function toDefinition(
       ? { dryRun: (args, ctx, signal, options) => dryRun(args, ctx, signal, options as StructRunOptions) }
       : {}),
   };
-  if (base.params) Object.defineProperty(out, 'fields', { get: fieldsOf, enumerable: true });
+  if (base.params) {
+    Object.defineProperty(out, 'fields', { get: fieldsOf, enumerable: true });
+    // a `structure` field starts at the one loaded structure, when one is (the menu's start; a host names its own)
+    const own = base.defaults;
+    out.defaults = (ctx) => {
+      const values = own?.(ctx) ?? {};
+      if (values.structure !== undefined || fieldsOf()?.structure?.format !== 'structure') return values;
+      const sole = soleStructure(ctx);
+      return sole === undefined ? values : { ...values, structure: sole };
+    };
+  }
   // a picture read when drawn (a lazily painted thumbnail) stays a getter
   const thumbnail = Object.getOwnPropertyDescriptor(def, 'thumbnail');
   if (thumbnail?.get) Object.defineProperty(out, 'thumbnail', { get: thumbnail.get, enumerable: true });

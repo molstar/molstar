@@ -153,6 +153,38 @@ describe('nothing loaded (EC-6)', () => {
     expect(rows()[0]!.textContent).toContain('Download structure');
   });
 
+  it('Suggested follows a load while the menu is open (the context tracks the scene)', async () => {
+    viewer.menu.open();
+    flush();
+    expect(dialog()!.querySelector('[role=presentation]')?.textContent).toBe('Suggested');
+    await load1cbs(plugin);
+    flushFrame();
+    flush();
+    expect([...dialog()!.querySelectorAll('[role=presentation]')].map((c) => c.textContent)).not.toContain('Suggested');
+    viewer.menu.close();
+    await plugin.commands.run('session.clear', { confirm: true });
+    await plugin.settle();
+  });
+
+  it('the menu key on the page works after a run removed what opened the menu', async () => {
+    const opener = document.createElement('button');
+    viewer.root.append(opener);
+    opener.focus();
+    viewer.menu.open();
+    flush();
+    await microtasks();
+    opener.remove();
+    viewer.menu.close();
+    flush();
+    await microtasks();
+    // the focus is the viewer's (its root), so its keys reach it
+    expect(viewer.root.contains(document.activeElement)).toBe(true);
+    const e = key(document.activeElement as HTMLElement, 'k', { ctrlKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    await microtasks();
+    expect(dialog()).toBeTruthy();
+  });
+
   it('Download structure: its source and ID inline, each chip named; the rest under Options', () => {
     viewer.menu.open({ command: 'data.load-entry' });
     flush();
@@ -386,7 +418,13 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     viewer.menu.open({ command: 'volume.set-streaming' });
     flush();
     const inv = viewer.menu.commands.active.value!;
-    expect(inv.state.value.field).toBe('structure');
+    // the one loaded structure is its start, read by its name
+    const ref = plugin.models.scene.roots.value[0]!.id;
+    expect(inv.state.value.values.structure).toBe(ref);
+    expect(dialog()!.querySelector<HTMLElement>('[data-field="structure"]')!.textContent).toBe('Structure1CBS');
+    inv.focus('structure');
+    inv.set('structure', undefined);
+    flush();
     // the loaded ones are its choices, by name
     expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('1CBS')]);
     // a name that is not loaded: not found, naming what is (Enter reads it and runs nothing)
@@ -398,9 +436,32 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     type('1cbs');
     key(input(), 'Tab');
     flush();
-    const ref = plugin.models.scene.roots.value[0]!.id;
     expect(inv.state.value.values.structure).toBe(ref);
     expect(dialog()!.querySelector<HTMLElement>('[data-field="structure"]')!.textContent).toBe('Structure1CBS');
+  });
+
+  it("a host's run names a structure: resolved to its ref before the run; one not loaded is not-found", async () => {
+    const r = await plugin.commands.run('structure.reset-transform', { structure: '1cbs' });
+    expect(r).toMatchObject({ ok: true });
+    const missing = await plugin.commands.run('structure.reset-transform', { structure: '1tqn' });
+    expect(missing).toMatchObject({ ok: false, code: 'not-found', field: 'structure' });
+  });
+
+  it('a structure removed between the choice and the run is said by its name, not its ref', async () => {
+    viewer.menu.open({ command: 'volume.set-streaming' });
+    flush();
+    const ref = plugin.models.scene.roots.value[0]!.id;
+    expect(viewer.menu.commands.active.value!.state.value.values.structure).toBe(ref);
+    await plugin.commands.run('structure.remove', { structure: ref });
+    await plugin.settle();
+    flush();
+    key(input(), 'Enter');
+    await microtasks(10);
+    flush();
+    expect(dialog()!.textContent).toContain('No structure “1CBS”');
+    expect(dialog()!.textContent).not.toContain(ref);
+    viewer.menu.close();
+    await load1cbs(plugin);
   });
 
   describe('two structures', () => {

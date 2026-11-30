@@ -137,7 +137,9 @@ function Token(props: {
     setAttr(box, 'data-proposed', f.proposed);
     setText(text, t.text);
     // the name says which param; a required empty one reads as its name already
-    const named = t.state !== 'missing';
+    // a boolean named like one of its values ("on": on, off) says it once, by its value
+    const echoes = f.kind === 'boolean' && !!f.options?.some((o) => o.label.toLowerCase() === f.label.toLowerCase());
+    const named = t.state !== 'missing' && !echoes;
     setText(nameText, named ? f.label : '');
     setShown(name, named);
     setAttr(box, 'data-named', named);

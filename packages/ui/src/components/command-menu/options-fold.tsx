@@ -15,7 +15,8 @@ import { Color } from '@molstar/core/util/color';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import type { ChangedOption } from '../../commands/sentence.js';
-import { effect, Show, setAttr, setText, watch } from '../../dom/index.js';
+import { deepActiveElement, effect, focusables, onCleanup, Show, setAttr, setText, watch } from '../../dom/index.js';
+import { state } from '../../state.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
 import { Expandable } from '../expandable/expandable.js';
 import { ParamsForm } from '../params/params-form.js';
@@ -29,9 +30,26 @@ export function OptionsFold(props: { invocation: CommandInvocation<any> }) {
     (s) => ({ params: s.params, formOnly: s.formOnly }),
     (a, b) => a.params === b.params && a.formOnly === b.formOnly,
   );
+  // Kept over a reshape (a provider picked in the form builds the params again, the form with them): the fold stays
+  // open, and the control that had the focus (by its place among the form's) has it again.
+  const open = state(false);
+  let refocus = -1;
   return (
     <Show when={derive(shape, (x) => (x.formOnly.length ? x : undefined))}>
       {(x) => {
+        let root: HTMLElement | undefined;
+        onCleanup(() => {
+          const at = root ? deepActiveElement(root.ownerDocument) : null;
+          refocus = root && at && root.contains(at) ? focusables(root).indexOf(at as HTMLElement) : -1;
+        });
+        if (refocus >= 0) {
+          const i = refocus;
+          refocus = -1;
+          queueMicrotask(() => {
+            const to = root ? focusables(root)[i] : undefined;
+            to?.focus({ preventScroll: true });
+          });
+        }
         const summary = document.createTextNode('');
         const trailing = (<span data-options-summary="">{summary}</span>) as HTMLElement;
         watch([invocation.options], () => {
@@ -41,8 +59,8 @@ export function OptionsFold(props: { invocation: CommandInvocation<any> }) {
           setAttr(trailing, 'title', changed.length ? summarize(changed, x.params, x.formOnly.length) : undefined);
         });
         return (
-          <div class={classes.fold}>
-            <Expandable variant="concise" title="Options" trailing={trailing}>
+          <div class={classes.fold} ref={(el: HTMLElement) => (root = el)}>
+            <Expandable variant="concise" title="Options" trailing={trailing} open={open}>
               {() => {
                 const own: PD.Params = {};
                 for (const name of x.formOnly) own[name] = x.params[name];

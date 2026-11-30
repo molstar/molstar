@@ -603,6 +603,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
           message: r.message,
           ...(r.hint ? { hint: r.hint } : {}),
         };
+      // what the format made of it, as the menu's run gets (a structure's name as its ref; commands §4.6)
+      args[field] = r.value;
     }
     try {
       const problem = refusalOf(command.check?.(args, ctx));

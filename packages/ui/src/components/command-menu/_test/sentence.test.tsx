@@ -346,7 +346,45 @@ describe('a command’s few params (commands §2.2) and Enter (commands §3.5)',
     t.type('1tqn');
     t.key('Enter');
     await tick();
+    flush();
     expect(ran).toEqual([expect.objectContaining({ ids: '1tqn' })]);
+    expect(document.activeElement).toBe(t.input());
+  });
+
+  it('Enter while an IME composes takes the composition, not the run', async () => {
+    const { t, ran } = entry();
+    t.input().focus();
+    t.type('1tqn');
+    const e = t.key('Enter', { isComposing: true });
+    await tick();
+    expect(e.defaultPrevented).toBe(false);
+    expect(ran).toEqual([]);
+  });
+
+  it('a boolean named like its value says it once', () => {
+    const { t, invocation } = entry();
+    flush();
+    // `visuals` is under Options; a param named `on` in the sentence reads "on", not "On on"
+    expect(invocation.state.value.formOnly).toContain('visuals');
+    const m = manager([
+      {
+        id: 'stream',
+        title: 'Density streaming',
+        category: 'Volume',
+        params: () => ({
+          on: PD.Optional(PD.Boolean(true)) as PD.Any,
+          detail: PD.Optional(PD.Boolean(false)) as PD.Any,
+        }),
+        run: () => ({}),
+      },
+    ]);
+    t.dispose();
+    document.body.innerHTML = '';
+    m.open('stream');
+    const s = mount({ manager: m });
+    flush();
+    expect(s.container.querySelector('[data-field="on"]')!.textContent).toBe('on');
+    expect(s.container.querySelector('[data-field="detail"]')!.textContent).toBe('Detailoff');
   });
 
   it('Enter with a required field empty moves the caret there, the input focused', async () => {
@@ -362,5 +400,46 @@ describe('a command’s few params (commands §2.2) and Enter (commands §3.5)',
     expect(invocation.state.value.field).toBe('ids');
     expect(token('ids')!.contains(t.input())).toBe(true);
     expect(document.activeElement).toBe(t.input());
+  });
+});
+
+describe('the Options fold over a reshape', () => {
+  it('stays open, the control that had the focus focused again', async () => {
+    const m = manager([
+      {
+        id: 'load',
+        title: 'Load',
+        category: 'Data',
+        params: (_c, v) => ({
+          id: PD.Text(''),
+          provider: PD.Optional(PD.Select('a', PD.arrayToOptions(['a', 'b']))) as PD.Any,
+          ...(v.provider === 'b'
+            ? { encoding: PD.Optional(PD.Select('cif', PD.arrayToOptions(['cif', 'bcif']))) as PD.Any }
+            : {}),
+          label: PD.Optional(PD.Text('')) as PD.Any,
+        }),
+        primary: ['id'],
+        reshapes: ['provider'],
+        run: () => ({}),
+      },
+    ]);
+    const r = m.open('load');
+    if (r.kind !== 'form') throw new Error(r.kind);
+    const t = mount({ manager: m });
+    flush();
+    const head = optionsHead(t);
+    head.click();
+    flush();
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    const body = () => t.container.querySelector<HTMLElement>(`#${optionsHead(t).getAttribute('aria-controls')}`)!;
+    const first = body().querySelector<HTMLElement>('button, select, input')!;
+    first.focus();
+    r.invocation.set('provider', 'b');
+    flush();
+    await tick();
+    flush();
+    expect(r.invocation.state.value.formOnly).toContain('encoding');
+    expect(optionsHead(t).getAttribute('aria-expanded')).toBe('true');
+    expect(body().contains(document.activeElement)).toBe(true);
   });
 });

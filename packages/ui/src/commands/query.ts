@@ -91,7 +91,8 @@ function collapse(text: string): string {
 /**
  * The command whose alias the text starts with and goes on past: the longest alias that fits, and among commands
  * sharing it one that can run. None while the text is still the start of a title or an alias ("focus on" of "Focus
- * on…", "add scene" of "add scene"): that is a query, not a command with arguments.
+ * on…", "add scene" of "add scene"): that is a query, not a command with arguments. None either when the whole text
+ * names another command (commands §4.3): "fetch pae" is Fetch the PAE, not Download structure's "fetch" with "pae".
  */
 function directAlias<Ctx>(
   all: readonly CommandDefinition<Ctx>[],
@@ -119,7 +120,32 @@ function directAlias<Ctx>(
       }
     }
   }
+  if (best && namesAnother(all, best.command, typed, typed.slice(best.alias.length).trim())) return undefined;
   return best;
+}
+
+/**
+ * Whether the whole text names a command other than `direct`: it fuzzy-matches that one's title or an alias, and the
+ * words after the alias start one of its words ("load mvs": Load MolViewSpec; "download 1cbs" names none).
+ */
+function namesAnother<Ctx>(
+  all: readonly CommandDefinition<Ctx>[],
+  direct: CommandDefinition<Ctx>,
+  typed: string,
+  rest: string,
+): boolean {
+  const first = rest[0];
+  if (!first) return false;
+  const starts = (t: string) =>
+    t
+      .toLowerCase()
+      .split(/[\s._:-]+/)
+      .some((w) => w.startsWith(first));
+  for (const c of all) {
+    if (c === direct) continue;
+    for (const t of [c.title, ...aliases(c)]) if (fuzzyScore(t, typed) !== undefined && starts(t)) return true;
+  }
+  return false;
 }
 
 /**

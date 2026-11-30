@@ -158,7 +158,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       safe: true,
       icon: 'download',
-      alias: ['export', 'screenshot', 'save image', 'download'],
+      alias: ['export', 'screenshot', 'save image'],
       shortcut: { key: 'e', mod: true },
       // `output`: an `export-output` part picked in the Image section (an animation: "Export a video…")
       async run(args) {

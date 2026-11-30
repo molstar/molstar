@@ -493,6 +493,16 @@ describe('the PAE commands as listed (plugin › Commands, Priority and aliases)
     if (!r.ok) throw new Error(r.message);
     await p.settle();
     expect(p.commands.query('').suggested.map((m) => m.command.id)).toContain('pae.show');
+    // a one-word alias and more words never takes over a command the whole text names (ui commands §4.3)
+    for (const [text, top] of [
+      ['fetch pae', 'pae.fetch'],
+      ['pae strips', 'pae.set-strips'],
+      ['confidence strips', 'pae.set-strips'],
+    ] as const) {
+      const q = p.commands.query(text);
+      expect(q.direct, text).toBeUndefined();
+      expect(q.matches[0]?.command.id, text).toBe(top);
+    }
     // loaded: the same listing
     await p.extensions.load('model-archive');
     expect(ids('pae')).toEqual(expect.arrayContaining(['pae.fetch', 'pae.show']));

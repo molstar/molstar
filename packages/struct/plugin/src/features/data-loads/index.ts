@@ -152,7 +152,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         title: 'Download structure',
         description: describe('data.load-entry'),
         icon: 'structure',
-        alias: ['fetch', 'load', 'open'],
+        alias: ['fetch', 'load', 'open', 'download'],
         // loading first while nothing is loaded (plugin › Commands, Priority and aliases)
         priority: whileNothingLoaded(40),
         // the few a person sets inline, the rest under Options (commands §2.2)

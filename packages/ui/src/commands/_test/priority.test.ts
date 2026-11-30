@@ -95,3 +95,43 @@ describe('aliases', () => {
     expect(q.direct?.tail).toBe('1tqn');
   });
 });
+
+describe('an alias with words (commands §4.3)', () => {
+  const titled = (id: string, title: string, alias?: string[], params = true) =>
+    cmd(id, title, { ...(alias ? { alias } : {}), ...(params ? { params: () => ({ x: PD.Text('') }) } : {}) });
+  const { m } = setup([
+    titled('entry', 'Download structure', ['fetch', 'load', 'open', 'download']),
+    titled('density', 'Download density', ['map']),
+    titled('pae.fetch', 'Fetch the PAE', ['pae']),
+    titled('pae.show', 'Open the PAE plot', ['pae', 'confidence']),
+    titled('pae.strips', 'PAE confidence strips'),
+    titled('console', 'Open the command console'),
+    titled('mvs', 'Load MolViewSpec'),
+    titled('export', 'Export', ['export', 'screenshot']),
+    cmd('grab', 'Take a picture', { alias: ['snap'] }),
+  ]);
+  const first = (text: string) => {
+    const q = m.query(text);
+    return { direct: q.direct?.command.id, top: q.matches[0]?.command.id };
+  };
+
+  it('yields to another command the whole text names: the list, that one first', () => {
+    expect(first('fetch pae')).toEqual({ direct: undefined, top: 'pae.fetch' });
+    expect(first('open console')).toEqual({ direct: undefined, top: 'console' });
+    expect(first('load mvs')).toEqual({ direct: undefined, top: 'mvs' });
+    expect(first('load density')).toEqual({ direct: undefined, top: 'density' });
+    expect(first('pae strips')).toEqual({ direct: undefined, top: 'pae.strips' });
+    expect(first('confidence strips')).toEqual({ direct: undefined, top: 'pae.strips' });
+  });
+
+  it('takes the words when they name nothing else', () => {
+    const q = m.query('download 1cbs');
+    expect(q.direct?.command.id).toBe('entry');
+    expect(q.direct?.tail).toBe('1cbs');
+    expect(m.query('fetch 1tqn').direct?.command.id).toBe('entry');
+  });
+
+  it('a search finds a command by an alias in no title', () => {
+    expect(m.query('snap').matches.map((x) => x.command.id)).toEqual(['grab']);
+  });
+});

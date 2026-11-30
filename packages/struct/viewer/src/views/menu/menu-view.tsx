@@ -36,6 +36,8 @@ export function CommandMenuLayer(props: {
   model: CommandMenuModel;
   /** The view's loader (a test's own, to hold the chunk); the shared one by default. */
   load?: () => Promise<typeof CommandMenuView>;
+  /** Where the focus goes as it closes when what opened it is gone (the viewer's root; viewer › Command menu). */
+  returnFocus?: () => HTMLElement | undefined;
 }) {
   const { model } = props;
   const load = props.load ?? loadCommandMenu;
@@ -96,6 +98,8 @@ export function CommandMenuLayer(props: {
                 narrowBelow={model.narrowBelow}
                 // the canvas behind stays usable (a drag turns it); the viewer closes the menu on a press outside it
                 passThrough
+                // the opener gone (a run removed it): the viewer's root, so its keys (the menu's own) still reach it
+                {...(props.returnFocus ? { returnFocus: props.returnFocus } : {})}
                 {...(at.group !== undefined ? { group: at.group } : {})}
                 {...(typed || at.initial ? { initial: typed || at.initial } : {})}
                 {...(at.direct ? { direct: true } : {})}
