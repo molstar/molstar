@@ -545,11 +545,10 @@ by the chunk `scene-other-rows.tsx`, loaded at the first such row: an app with n
 the row's content; the viewer draws its chrome. Why: the extensions get one look, and a row's buttons are where every
 row has them.
 
-- **The Unit cell row** (`UnitCellRow`, `scene-unit-cell.ts`: a part like an extension's, in the app's places): a
+- **The Unit cell row** (`UnitCellRow`, `scene-unit-cell.ts`: a part like an extension's, one of `DefaultParts`): a
   structure with a crystal cell (`SceneFacts.spaceGroup`) gets it, its line the space group, its eye off until pressed
   (`structure.show-unit-cell`, which tags the cell it makes `unit-cell:<structure>`: the eye's state is the tagged shape
-  node's). Why per structure: the row finds its own cell by the tag. A host composing `DefaultStructViewerSpec` adds
-  `UnitCellRow` to its places for it.
+  node's). Why per structure: the row finds its own cell by the tag.
 - **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves

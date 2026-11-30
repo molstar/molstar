@@ -31,6 +31,7 @@ import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
 import { StateTreeView } from './views/state-tree/state-tree-view.js';
 import { StoryCardId, StoryCardView, storyHeading } from './views/story/story-card-view.js';
 import type { StructViewer } from './viewer.js';
+import { UnitCellRow } from './views/scene/scene-unit-cell.js';
 
 /** The picking levels the select button's menu offers (viewer › Stage), each with its icon. */
 const Levels: readonly (readonly [Granularity, string, IconName])[] = [
@@ -405,5 +406,7 @@ export function DefaultParts(): PlaceContribution[] {
       // the command, as mod+K: a key, the rail and a host open it the same way
       run: (v) => void v.run('view.open-commands'),
     },
+    // Scene › Extras: a crystal's unit cell, off at first (viewer › Scene › Extras)
+    UnitCellRow,
   ];
 }

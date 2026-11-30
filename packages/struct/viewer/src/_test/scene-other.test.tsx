@@ -120,7 +120,7 @@ describe("Scene's other rows", () => {
   });
 
   it('the group is Extras; a crystal structure gets a Unit cell row, off until its eye, the cell made by `structure.show-unit-cell` (viewer › Scene › Extras)', async () => {
-    await open(plugin, { places: [...DefaultStructViewerSpec().places, UnitCellRow] });
+    await open(plugin);
     expect(rowOf(`${structure()}/other`).textContent).toContain('Extras');
     expect(rowOf(`${structure()}/other`).textContent).not.toContain('Other');
     for (let i = 0; i < 50 && !placeRow('core.other.unit-cell'); i++) await settle();
