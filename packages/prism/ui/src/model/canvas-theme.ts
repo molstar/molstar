@@ -136,7 +136,19 @@ export function canvasInkOf(
   fallback: CanvasInk = { theme: 'light', color: '#ffffff' },
 ): CanvasInk {
   if (backgroundLuminance(props) === undefined) return fallback;
-  return { theme: canvasThemeOf(props), color: hex(props.renderer.backgroundColor) };
+  // a background drawn beneath the scene (an underlay) is what shows, not the background color: a grey of its
+  // luminance, so that the panels mixed from it agree with the theme
+  const { underlayLuminance } = props;
+  const color = underlayLuminance !== undefined ? greyOf(underlayLuminance) : hex(props.renderer.backgroundColor);
+  return { theme: canvasThemeOf(props), color };
+}
+
+/** The sRGB grey of relative luminance `l` (0–1), as a CSS color */
+function greyOf(l: number): string {
+  const x = Math.min(Math.max(l, 0), 1);
+  const encoded = x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055;
+  const v = Math.round(encoded * 255);
+  return hex((v << 16) | (v << 8) | v);
 }
 
 /**

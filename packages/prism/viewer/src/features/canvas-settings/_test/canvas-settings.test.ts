@@ -159,6 +159,15 @@ describe('canvas settings', () => {
         ok: true,
         unchanged: true,
       });
+      // a mapped value given without its params, or with part of them: completed (the effects read every param)
+      expectOk(await v.api.run('canvas.settings', { section: 'effects', values: { glow: { name: 'off' } } }));
+      expectOk(await v.api.run('canvas.settings', { section: 'effects', values: { glow: { name: 'on' } } }));
+      expect((props.postprocessing as Record<string, unknown>).glow).toEqual({ name: 'on', params: { strength: 1 } });
+      expectOk(await v.api.run('canvas.settings', { section: 'effects', values: { glow: on } }));
+      expectOk(
+        await v.api.run('canvas.settings', { section: 'effects', values: { glow: { name: 'on', params: {} } } }),
+      );
+      expect((props.postprocessing as Record<string, unknown>).glow).toEqual(on);
       // a built-in effect, or one not listed: not of the section
       expect(
         await v.api.run('canvas.settings', { section: 'effects', values: { dof: { name: 'off', params: {} } } }),

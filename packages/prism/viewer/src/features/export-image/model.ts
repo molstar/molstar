@@ -124,14 +124,19 @@ const FallbackAspect = 16 / 9;
 export function createImageExportModel(deps: ImageExportDeps): ImageExport {
   // the format follows the light mode (`lightModeImageFormat`) until the person picks one
   let formatPicked = false;
+  /** the canvas's light mode, last seen: the format followed again when transparency changes */
+  let lastLight: LightMode | undefined;
   const form = new ParamsFormModel(FormParams, undefined, {
     onChange: (_, changed) => {
       if (changed === 'format') formatPicked = true;
+      if (changed === 'transparent') followLight(lastLight);
     },
   });
   const followLight = (light: LightMode | undefined) => {
-    const name = lightModeImageFormat(light ?? 'classic');
+    lastLight = light;
     const v = form.values.value;
+    // a transparent image stays PNG: the light mode's JPEG HDR keeps no alpha
+    const name = lightModeImageFormat(light ?? 'classic', isImage(v) && v.transparent);
     if (formatPicked || v.format.name === name) return;
     const params = PD.getDefaultValues((FormParams.format.map(name) as PD.Group<PD.Params>).params);
     form.load({ ...v, format: { name, params } as FormValues['format'] });

@@ -13,6 +13,7 @@ import { observableState } from '../../reactive/observable-state.js';
 import {
   type CanvasBackgroundProps,
   canvasInk,
+  canvasInkOf,
   canvasTheme,
   canvasThemeOf,
   parseColor,
@@ -67,6 +68,15 @@ describe('canvas theme', () => {
     });
     expect(canvasThemeOf(faint(0.01))).toBe('dark');
     expect(canvasThemeOf({ ...solid(0x000000), underlayLuminance: 0.6, transparentBackground: true })).toBe('light');
+  });
+
+  it("gives an underlay's ink a grey of its luminance, not the background color: panels and theme agree", () => {
+    expect(canvasInkOf({ ...solid(0xffffff), underlayLuminance: 0 })).toEqual({ theme: 'dark', color: '#000000' });
+    expect(canvasInkOf({ ...solid(0x000000), underlayLuminance: 1 })).toEqual({ theme: 'light', color: '#ffffff' });
+    // the grey of luminance 0.2158: sRGB 128
+    expect(canvasInkOf({ ...solid(0xffffff), underlayLuminance: 0.2158 }).color).toBe('#808080');
+    // without an underlay, the background color
+    expect(canvasInkOf(solid(0x123456)).color).toBe('#123456');
   });
 
   it('follows the props, emitting only changes', () => {

@@ -445,6 +445,11 @@ describe('export image', () => {
         canvas.next({ light: 'natural' });
         expect(format().name).toBe('png');
         canvas.next({ light: 'hdr' });
+        // a transparent image stays PNG (JPEG keeps no alpha), and JPEG HDR again once opaque
+        model.form.set('transparent', true as never);
+        expect(format().name).toBe('png');
+        model.form.set('transparent', false as never);
+        expect(format().name).toBe('jpeg-hdr');
         // picked: it stays, whatever the light mode
         model.form.set('format', { name: 'webp', params: { quality: 0.8 } } as never);
         canvas.next({ light: 'classic' });

@@ -459,6 +459,33 @@ const defaultsOf = (m: PD.Any) => (m.type === 'group' ? structuredClone(PD.getDe
 /** Checks a definition against its own params, then lists it with the others. */
 const typed = <P extends PD.Params>(d: OperationDefinition<P, unknown>) => d as OperationDefinition<any, any>;
 
+/**
+ * `given` with each mapped value completed (`{ name: 'on' }`, its params left out or in part): its params over the
+ * current case's where it names the current one, else over the case's defaults; the effects read every param of
+ * their case, so a value set without them would throw in every frame
+ */
+function completeMapped(params: PD.Params, current: Record<string, unknown>, given: Record<string, unknown>) {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(given)) {
+    const param = params[key];
+    if (param?.type !== 'mapped' || !value || typeof value !== 'object' || !('name' in value)) {
+      out[key] = value;
+      continue;
+    }
+    const { name, params: own } = value as { name: string; params?: unknown };
+    const at = current[key] as { name: string; params: unknown } | undefined;
+    const caseParam = param.map(name);
+    const base = at?.name === name ? at.params : caseParam.defaultValue;
+    const merged =
+      own && typeof own === 'object' && base && typeof base === 'object' ? { ...base, ...own } : (own ?? base);
+    out[key] = {
+      name,
+      params: caseParam.type === 'group' ? PD.normalizeParams(caseParam.params, merged, 'all') : merged,
+    };
+  }
+  return out;
+}
+
 export const canvasSettingsOperations = (): {
   area: string;
   name: string;
@@ -486,7 +513,7 @@ export const canvasSettingsOperations = (): {
         const current = sectionValues(section, p, params, range);
         const undrawn = checkDrawn(section, params, current, values, ctx);
         if (undrawn) return undrawn;
-        const next = { ...current, ...values };
+        const next = { ...current, ...completeMapped(params, current, values) };
         if (PD.areEqual(params, current, next)) {
           return ApiResult.already(`The ${section} settings are already so.`);
         }
