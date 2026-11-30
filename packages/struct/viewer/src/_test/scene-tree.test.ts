@@ -7,7 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { State } from '@molstar/core/reactive';
+import type { SceneNode, StructPlugin } from '@molstar/struct-plugin';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { crowdedCif, defaultPlugin, load1cbs } from './fixture.js';
 
@@ -400,5 +401,69 @@ describe('the scene tree', () => {
       id: 'component.add',
       args: { target: 'selection', structures: [m.rows.value[0].id] },
     });
+  });
+});
+
+describe('a row says "loading" only past the wait (viewer › Scene › Tree; the status bridge’s busyAfterMs)', () => {
+  it('pending shorter than the wait never says it (a hide, a quick update); pending past it does, until it ends', async () => {
+    await load1cbs(plugin);
+    await plugin.settle();
+    const scene = plugin.models.scene;
+    const repr = [...scene.roots.value]
+      .flatMap((r) => scene.children(r.id, 'components').value)
+      .flatMap((c) => scene.children(c.id).value)
+      .find((n) => n.kind === 'representation')!;
+    // the node's state as the scene would have it mid-update (pending), driven here
+    const node = new State<SceneNode | undefined>(repr);
+    const models = new Proxy(plugin.models, {
+      get: (t, k) =>
+        k === 'scene'
+          ? new Proxy(scene, {
+              get: (st, sk) =>
+                sk === 'node'
+                  ? (id: string) => (id === repr.id ? node : st.node(id))
+                  : (st as unknown as Record<string | symbol, unknown>)[sk] instanceof Function
+                    ? ((st as unknown as Record<string | symbol, (...a: unknown[]) => unknown>)[sk] as Function).bind(
+                        st,
+                      )
+                    : (st as unknown as Record<string | symbol, unknown>)[sk],
+            })
+          : (t as unknown as Record<string | symbol, unknown>)[k],
+    });
+    const timers: (() => void)[] = [];
+    model = new SceneTreeModel({
+      plugin: new Proxy(plugin, { get: (t, k) => (k === 'models' ? models : (t as never)[k]) }) as StructPlugin,
+      run: () => Promise.resolve({ ok: true } as never),
+      pendingAfterMs: 1000,
+      timers: {
+        setTimeout: (fn) => timers.push(fn) - 1,
+        clearTimeout: (id) => {
+          timers[id as number] = () => {};
+        },
+      },
+    });
+    const facts = model.facts({ type: 'node', key: repr.id, id: repr.id, kind: repr.kind, level: 2 } as SceneRow);
+    const said: string[] = [];
+    const sub = facts.subscribe((f) => said.push(f));
+    // pending, then done before the wait: nothing said
+    node.set({ ...repr, state: 'pending' });
+    node.set({ ...repr });
+    for (const fire of timers.splice(0)) fire();
+    expect(said).not.toContain('loading');
+    // pending past the wait: said, until it ends
+    node.set({ ...repr, state: 'pending' });
+    expect(facts.value).toBe('');
+    for (const fire of timers.splice(0)) fire();
+    expect(facts.value).toBe('loading');
+    node.set({ ...repr });
+    expect(facts.value).toBe('');
+    sub.unsubscribe();
+    // the node goes: its wait goes with it at the next listing (no timer for a node that is no longer there)
+    const waits = timers.length;
+    node.set(undefined);
+    model.search('x');
+    model.search('');
+    node.set({ ...repr, state: 'pending' });
+    expect(timers.length).toBe(waits);
   });
 });

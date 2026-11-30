@@ -222,6 +222,29 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
     expect((outline.values.value as any).outline.name).toBe('off');
   });
 
+  it('a look row scrubbed is one transaction: every reader of the look has each value at once, the engine’s at the commit, one step', async () => {
+    const form = card.form('lighting');
+    const steps = plugin.models.history.steps.value.length;
+    const before = plugin.models.canvas.committedLook().value.lighting.exposure;
+    // a second reader of the look (the export, the marks read `models.canvas.look`)
+    const seen: number[] = [];
+    const stop = plugin.models.canvas.look().subscribe((l) => seen.push(l.lighting.exposure));
+    form.begin('exposure');
+    for (const v of [0.4, 0.5, 0.6]) {
+      form.setAt('exposure', v);
+      expect(seen.at(-1)).toBe(v);
+    }
+    form.commit('exposure');
+    await plugin.commands.transactions.idle();
+    await plugin.settle();
+    expect(plugin.models.canvas.committedLook().value.lighting.exposure).toBe(0.6);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    stop.unsubscribe();
+    form.setAt('exposure', before);
+    await plugin.commands.transactions.idle();
+    await plugin.settle();
+  });
+
   it('opens from the toolbar as the card (its chunk loaded at the first open), its sections drawn', async () => {
     await viewer.run('view.open', { view: 'core.card.canvas' });
     await loadCanvasCard();

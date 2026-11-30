@@ -107,7 +107,8 @@ function SlicePlane(props: { m: VolumeReprModel }) {
                   ),
                 },
                 { position: s.index } as never,
-                { onChange: (next) => m.setPosition((next as { position: number }).position) },
+                // the slider's press to its release one transaction on the node's plane (one step)
+                { transactions: { begin: () => m.positionEdit() } },
               );
               watch([m.slice], () => {
                 const now = m.slice.value;
@@ -191,6 +192,8 @@ function Level(props: { m: VolumeReprModel }) {
             levels={m.levels}
             unit={m.unit}
             onChange={(id, value) => m.moveLevel(id, value)}
+            onCommit={() => void m.commitLevel()}
+            onCancel={() => void m.cancelLevel()}
           />
           <div class="msui-list" data-volume-level="">
             <LevelRow

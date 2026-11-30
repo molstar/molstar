@@ -24,24 +24,9 @@ import { ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
 import type { MeasurementInfo } from '@molstar/struct-plugin/default';
 import { MeasureKinds, type MeasureKindRow, type MeasureSectionModel } from './measure-model.js';
 
-/** A form whose press is a gesture until its release (a slider's drag: one undo step). */
+/** A form of options: each row's edit a transaction of its own (a slider's drag: one step). */
 function GestureForm(props: { model: MeasureSectionModel; children: Child }) {
-  const { model } = props;
-  const begin = () => {
-    model.beginGesture();
-    const end = () => {
-      window.removeEventListener('pointerup', end, true);
-      window.removeEventListener('pointercancel', end, true);
-      model.endGesture();
-    };
-    window.addEventListener('pointerup', end, true);
-    window.addEventListener('pointercancel', end, true);
-  };
-  return (
-    <div onPointerDown={begin} data-measure-form="">
-      {props.children}
-    </div>
-  );
+  return <div data-measure-form="">{props.children}</div>;
 }
 
 /** The points: numbered in the order picked, each its name and structure, its grip and Remove. */

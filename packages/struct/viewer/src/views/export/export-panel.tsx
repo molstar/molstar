@@ -89,12 +89,13 @@ defineStyles(
   ${R} [data-export-handle*='e'] { right: 0; }
   ${R} [data-export-handle='n'], ${R} [data-export-handle='s'] { left: calc(50% - var(--msui-unit)); }
   ${R} [data-export-handle='e'], ${R} [data-export-handle='w'] { top: calc(50% - var(--msui-unit)); }
+  /* the chip at the top's start: the drawn Legend is at the top's end (mirrored right to left), the axes at the bottom */
   ${R} [data-export-autocrop] {
     position: absolute;
     display: flex;
     gap: var(--msui-space-1);
     top: var(--msui-space-1);
-    right: var(--msui-space-1);
+    inset-inline-start: var(--msui-space-1);
   }
   ${R} [data-export-camera] {
     display: grid;

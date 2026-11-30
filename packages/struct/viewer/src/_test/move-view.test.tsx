@@ -9,7 +9,9 @@
 // The Selection panel's Move section over a real plugin and the real shell (viewer › Selection › Panel, Move); each
 // entry through its command.
 
+import { derive } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { flushFrame } from '@molstar/ui/dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -92,5 +94,42 @@ describe('the Move section (viewer › Selection › Panel, Move)', () => {
     await settle();
     expect(section('move').querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
     expect(byHand.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('Move’s Turn scrubbed (viewer › Selection › Panel, Move; ui commands §4.8)', () => {
+  it('the same slider through every move, every reader of the pose sees each value, one step at the release', async () => {
+    await open();
+    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'move' });
+    for (let i = 0; i < 20 && !section('move').querySelector('[data-move-form]'); i++) await settle();
+    const ref = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    const turn = () => section('move').querySelector<HTMLInputElement>('[data-move-form] input[type=range]')!;
+    const range = turn();
+    const form = section('move').querySelector('[data-move-form]');
+    // a second reader of the turn (the handles, an agent read `models.move.poses`)
+    const seen: number[] = [];
+    const stop = derive(plugin.models.move.poses, (ps) => ps.find((p) => p.ref === ref)?.pose.rotation.angle).listen(
+      (v) => v !== undefined && seen.push(Math.round(v)),
+    );
+    const steps = plugin.models.history.steps.value.length;
+    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    for (const v of ['10', '20', '30']) {
+      range.value = v;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+      expect(seen.at(-1)).toBe(+v);
+      await settle();
+      expect(turn()).toBe(range);
+      expect(section('move').querySelector('[data-move-form]')).toBe(form);
+    }
+    range.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+    await plugin.commands.transactions.idle();
+    await settle();
+    expect(turn()).toBe(range);
+    expect(range.value).toBe('30');
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    stop();
+    await plugin.api.move.reset({ ref });
   });
 });

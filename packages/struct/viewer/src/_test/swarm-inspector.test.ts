@@ -193,16 +193,18 @@ describe("a particle representation's inspector", () => {
     await settled();
     expect(steps()).toBe(before + 1);
     expect(i.values.value?.alpha).toBe(0.5);
-    // a drag of the cell's opacity: one step (its runs one gesture)
+    // a drag of the cell's opacity: one transaction, one step
     const form = new ParticleCellInspector({ plugin, run }, ref, { color: 0xffa500, opacity: 0.5 });
     const at = steps();
-    form.gesture.begin();
+    form.form.begin('opacity');
     form.form.setAt('opacity', 40);
     await settled();
     form.form.setAt('opacity', 30);
     await settled();
-    form.gesture.end();
-    expect(ran.filter((r) => r.id === 'particles.set-unit-cell').length).toBeGreaterThanOrEqual(3);
+    form.form.commit('opacity');
+    await plugin.commands.transactions.idle();
+    await settled();
+    expect(ran.filter((r) => r.id === 'particles.set-unit-cell').length).toBeGreaterThanOrEqual(2);
     expect(steps()).toBe(at + 1);
     expect(i.values.value?.alpha).toBe(0.3);
   });
@@ -212,12 +214,14 @@ describe("a particle representation's inspector", () => {
     list = new ParticleListInspector({ plugin, run }, ref);
     await settled();
     const before = steps();
-    list.gesture.begin();
+    list.source.value!.begin('particleRadius');
     list.source.value!.setAt('particleRadius', 30);
     await settled();
     list.source.value!.setAt('particleRadius', 35);
     await settled();
-    list.gesture.end();
+    list.source.value!.commit('particleRadius');
+    await plugin.commands.transactions.idle();
+    await settled();
     expect(steps()).toBe(before + 1);
   });
 });

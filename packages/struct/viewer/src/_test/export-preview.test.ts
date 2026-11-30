@@ -372,3 +372,58 @@ describe('Copy (Safari’s clipboard; EC-192 without one)', () => {
     refused.dispose();
   });
 });
+
+describe('the overlays: in the preview as in the download; the Legend drawn in (viewer › Export, Outputs)', () => {
+  it('Axes toggled: the preview is rendered with the axes (one render a toggle, the live canvas untouched)', async () => {
+    const m = new ExportImageModel(plugin, ports, { debounceMs: 5 });
+    const axes = () => (fake.props.at(-1) as { cameraHelper?: { axes?: { name: string } } })?.cameraHelper?.axes?.name;
+    m.form.set('axes', true);
+    await m.renderPreview();
+    expect(axes()).toBe('on');
+    m.form.set('axes', false);
+    await m.renderPreview();
+    expect(axes()).toBe('off');
+  });
+
+  it('Legend: the legends of the themes in use drawn over the picture’s top-right corner, its swatches their colors', async () => {
+    const legends = plugin.models.lookMenu!.legends.value;
+    expect(legends.length).toBeGreaterThan(0);
+    const size = { width: 320, height: 200 };
+    const run = async (legend: boolean) => {
+      const r = await plugin.commands.run(
+        'export.image',
+        { size, format: 'rgba', ...(legend ? { overlays: { legend: true } } : {}) },
+        { origin: 'person', quiet: true },
+      );
+      expect(r.ok, r.message).toBe(true);
+      return r.value as Uint8Array;
+    };
+    const plain = await run(false);
+    const drawn = await run(true);
+    expect(drawn).not.toEqual(plain);
+    // the first entry's swatch: its color, in the top-right panel
+    const color = legends[0].legend.items[0].color;
+    const rgb = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+    let found = false;
+    for (let y = 0; y < size.height / 2 && !found; y++)
+      for (let x = size.width / 2; x < size.width && !found; x++) {
+        const o = (y * size.width + x) * 4;
+        if (drawn[o] === rgb[0] && drawn[o + 1] === rgb[1] && drawn[o + 2] === rgb[2]) found = true;
+      }
+    expect(found).toBe(true);
+    // the bottom-left of the picture as it was
+    const o = ((size.height - 2) * size.width + 2) * 4;
+    expect([...drawn.subarray(o, o + 4)]).toEqual([...plain.subarray(o, o + 4)]);
+  });
+
+  it('Legend in a video: every frame the frame renderer gives has it', async () => {
+    const plain = await plugin.models.export.frames({ size: { width: 160, height: 100 }, format: 'rgba' });
+    const legend = await plugin.models.export.frames({
+      size: { width: 160, height: 100 },
+      format: 'rgba',
+      overlays: { legend: true },
+    });
+    const a = await plain.frame();
+    for (let i = 0; i < 2; i++) expect(await legend.frame()).not.toEqual(a);
+  });
+});

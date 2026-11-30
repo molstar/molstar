@@ -46,8 +46,11 @@ export interface ClipSettings {
 
 export type ClipSettingsPatch = { -readonly [K in keyof ClipSettings]?: ClipSettings[K] };
 
-/** A cut's fields a transaction edits (`cut:<ref>/<field>`, plugin › Models › Overlay): `clipping.update`'s params. */
-export type CutField = 'invert' | 'position' | 'normal' | 'twist' | 'scale' | 'angle' | 'representations';
+/**
+ * A cut's fields a transaction edits (`cut:<ref>/<field>`, plugin › Models › Overlay): `clipping.update`'s params, and
+ * how it is drawn (`drawing`: `clipping.show-cut`'s options, while drawn).
+ */
+export type CutField = 'invert' | 'position' | 'normal' | 'twist' | 'scale' | 'angle' | 'representations' | 'drawing';
 
 /** A cut field's key (ui commands §4.8): the cut's ref and the field. */
 export const cutKey = (ref: Ref, field: CutField) => `cut:${ref}/${field}`;
@@ -94,7 +97,7 @@ export class ClippingModel {
   /**
    * A cut field's edit (ui commands §4.8): `clipping.update { ref, params: { [field] } }` with the transaction's gesture
    * (it coalesces: a drag is one step). What it cuts is a choice judged at its end (`live: false`, an empty set
-   * refused, EC-97); the rest live.
+   * refused, EC-97); the rest live. `drawing` is `clipping.show-cut`'s options (it coalesces too).
    */
   edit(ref: Ref, field: CutField): Transaction<unknown> {
     const ports = this.#ports;
@@ -116,7 +119,9 @@ export class ClippingModel {
           }
         : {}),
       send: (value, { gesture }) =>
-        ports.commands().run('clipping.update', { ref, params: { [field]: value } }, { gesture }),
+        field === 'drawing'
+          ? ports.commands().run('clipping.show-cut', { ref, on: true, options: value }, { gesture })
+          : ports.commands().run('clipping.update', { ref, params: { [field]: value } }, { gesture }),
     });
   }
 

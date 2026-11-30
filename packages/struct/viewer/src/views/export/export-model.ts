@@ -378,11 +378,18 @@ export class ExportImageModel {
     const k = this.#options.previewPx / Math.max(plan.width, plan.height);
     const width = Math.max(32, Math.round(plan.width * k));
     const height = Math.max(32, Math.round(plan.height * k));
-    const transparent = this.request.value.transparent;
+    const { transparent, overlays } = this.request.value;
     this.#exp.setPreview('rendering');
     const r = await this.plugin.commands.run(
       'export.image',
-      { size: { width, height }, format: 'rgba', ...(transparent ? { transparent } : {}) },
+      // the overlays drawn as the download draws them (Axes, Scale, Legend): a toggle shows in the preview, never a
+      // render of the same picture again
+      {
+        size: { width, height },
+        format: 'rgba',
+        ...(transparent ? { transparent } : {}),
+        ...(overlays ? { overlays } : {}),
+      },
       // not a person's task (viewer › Export › Image): no status message, no task, nothing held
       { origin: 'person', quiet: true },
     );

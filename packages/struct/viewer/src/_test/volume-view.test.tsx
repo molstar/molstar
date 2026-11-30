@@ -156,6 +156,17 @@ describe('scrubbing a level (viewer › Volume › Inspector)', () => {
     const first = field().value;
     at('pointermove', 160);
     flushFrame();
+    // a transaction on the node's level (`cell:<ref>/type:isosurface/isoValue`): every reader of the node's params
+    // (Scene's full form, an agent's `scene.read-node`) has the dragged value in this flush
+    const held = [...plugin.commands.transactions.optimistic.keys()].find((k) =>
+      k.endsWith('/type:isosurface/isoValue'),
+    );
+    expect(held).toBeDefined();
+    const ref = held!.slice('cell:'.length, held!.indexOf('/'));
+    const read = (await plugin.commands.run('scene.read-node', { node: ref })) as unknown as {
+      value: { params: { type: { params: { isoValue: { relativeValue: number } } } } };
+    };
+    expect(read.value.params.type.params.isoValue).toEqual(plugin.commands.transactions.optimistic.get(held!));
     await settle();
     // the same control, still dragging: the field moved with the marker
     expect(plot.isConnected).toBe(true);
@@ -167,8 +178,10 @@ describe('scrubbing a level (viewer › Volume › Inspector)', () => {
     await settle();
     expect(field().value).not.toBe(second);
     at('pointerup', 170);
+    await plugin.commands.transactions.idle();
     await settle();
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect(plugin.commands.transactions.pending.value).toBe(0);
   });
 
   it("a map's level typed in its row: one step, the marker with it; read in the unit chosen", async () => {

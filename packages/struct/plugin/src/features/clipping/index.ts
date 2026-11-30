@@ -71,7 +71,7 @@ import {
 
 export type { ClippingConfig } from './config.js';
 export type { ClippableInfo, CutDrawing, CutInfo, CutParams } from './params.js';
-export type { ClipSettings, ClipSettingsPatch } from './settings.js';
+export type { ClipSettings, ClipSettingsPatch, CutField } from './settings.js';
 export { ClippingModel } from './settings.js';
 export { applyToCut, ClipTool, cutPose, dragParams } from './handles.js';
 export { ClippingConfigDefaults } from './config.js';

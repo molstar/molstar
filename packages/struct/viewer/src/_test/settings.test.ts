@@ -43,6 +43,23 @@ describe('the grouped forms (viewer › Settings)', () => {
     expect(group('performance').form.values.value.pixelScale).toBe(0.75);
   });
 
+  it('a row held by its press: one transaction on its setting (the canvas card’s same row the same key), the later write shown once released', async () => {
+    const perf = group('performance').form;
+    perf.begin('pixelScale');
+    perf.setAt('pixelScale', 0.6);
+    // the setting's transaction: every view of this setting edits one key
+    expect(plugin.commands.transactions.has('setting:device/pixelScale')).toBe(true);
+    await plugin.commands.run('settings.set', { area: 'device', values: { pixelScale: 0.9 } });
+    expect(perf.values.value.pixelScale).toBe(0.6);
+    perf.commit('pixelScale');
+    await plugin.commands.transactions.idle();
+    await settle();
+    // the later write is the setting's (it came after the drag's send): the row shows it once released
+    expect(device().pixelScale).toBe(0.9);
+    expect(perf.values.value.pixelScale).toBe(0.9);
+    expect(plugin.commands.transactions.has('setting:device/pixelScale')).toBe(false);
+  });
+
   it('the search: a group shows when its title or a row takes the words; "perf pixel" finds Performance › Pixel scale', () => {
     const perf = m.groupSearch(group('performance'));
     m.query.set('perf pixel');

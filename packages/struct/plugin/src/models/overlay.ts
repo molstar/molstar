@@ -11,6 +11,8 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Transactions } from '@molstar/ui/commands/transactions';
 import { keepSame } from '@molstar/ui/forms/params-form';
+import { parsePath, withValueAt } from '@molstar/ui/forms/params-paths';
+import type { Ref } from './scene-types.js';
 
 /**
  * `committed` with every optimistic value under `prefix` laid over by `apply` (which copies only the records on the
@@ -79,5 +81,55 @@ export function withDotted(value: unknown, path: readonly string[], v: unknown):
 export function atDotted(value: unknown, path: readonly string[]): unknown {
   let out = value;
   for (const p of path) out = out && typeof out === 'object' ? (out as Record<string, unknown>)[p] : undefined;
+  return out;
+}
+
+/**
+ * Where two values of one param part: the deepest key (dotted keys from the param) and the value there; a mapped value
+ * whose case changed parts at itself; undefined when they part in more than one place (sent whole) or not at all.
+ */
+export function partedAt(a: unknown, b: unknown): { keys: string[]; value: unknown } | undefined {
+  const plain = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+  const keys: string[] = [];
+  let x = a;
+  let y = b;
+  for (;;) {
+    const p = x;
+    const q = y;
+    if (!plain(p) || !plain(q)) break;
+    if ('name' in p && 'params' in p && p.name !== q.name) break;
+    const differ = [...new Set([...Object.keys(p), ...Object.keys(q)])].filter(
+      (k) => JSON.stringify(p[k]) !== JSON.stringify(q[k]),
+    );
+    if (differ.length !== 1) return keys.length ? { keys, value: q } : undefined;
+    keys.push(differ[0]);
+    x = p[differ[0]];
+    y = q[differ[0]];
+  }
+  return keys.length ? { keys, value: y } : undefined;
+}
+
+/**
+ * A scene node's key for a transaction (ui commands §4.8): its ref and a form path (`type:cartoon/alpha`, ui params §4:
+ * the paths a `ParamsFormModel` edits, so a form's key is the cell's) or `visible`.
+ */
+export const cellKey = (ref: Ref, path: string) => `cell:${ref}/${path}`;
+
+/**
+ * A node's params with each open transaction on `cell:<ref>/<path>` laid over (plugin › Models › Overlay): what
+ * `scene.read-node` returns and a form loads. `params` itself while none is open; only the records on a key's path
+ * copied.
+ */
+export function composeCell(transactions: Transactions | undefined, ref: Ref, params: object): object {
+  if (!transactions || transactions.optimistic.size === 0) return params;
+  const prefix = cellKey(ref, '');
+  let out = params;
+  for (const [key, v] of transactions.optimistic) {
+    if (!key.startsWith(prefix)) continue;
+    const path = key.slice(prefix.length);
+    if (path === 'visible') continue;
+    out = withValueAt(out, parsePath(path), v);
+  }
   return out;
 }

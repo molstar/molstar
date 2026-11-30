@@ -17,6 +17,7 @@ import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { ParticleListForms, ParticleListInfo, ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import { ModeOptions } from '../trajectory/frames.js';
 import { particlesOf } from './scene-particles.js';
+import { topName } from '../edit-through.js';
 
 export interface ParticleInspectorHost {
   readonly plugin: StructPlugin;
@@ -25,24 +26,23 @@ export interface ParticleInspectorHost {
   readonly showAllAfter?: number;
 }
 
-let gestures = 0;
-
 /**
- * A press in a form (a slider's drag): its runs carry one gesture, so the command's `coalesce` makes them one step.
- * The view begins it at the press and ends it at the release.
+ * A particle form's row as a transaction (ui commands §4.8): its key the list's and the row's, read from the forms as
+ * last read, sent as the person's with the transaction's gesture (a slider's drag live, one step).
  */
-export class FormGesture {
-  #id: string | undefined;
-  begin() {
-    this.#id = `particle-inspector:${++gestures}`;
-  }
-  end() {
-    this.#id = undefined;
-  }
-  /** The run's options while a press lasts. */
-  get options(): { gesture: string } | undefined {
-    return this.#id ? { gesture: this.#id } : undefined;
-  }
+function rowEdit(
+  host: ParticleInspectorHost,
+  key: string,
+  read: ReadonlyState<unknown>,
+  send: (value: unknown, gesture: string) => Promise<StructResult>,
+) {
+  return host.plugin.commands.transactions.begin<unknown>({
+    key,
+    read,
+    equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+    label: 'Particles',
+    send: (value, { gesture }) => send(value, gesture),
+  });
 }
 
 /** The formats in people's words. */
@@ -133,8 +133,8 @@ export class ParticleListInspector {
   readonly playback = new State<ParamsFormModel<typeof playbackParams> | undefined>(undefined);
   /** The last read (tests and the view await it). */
   reading: Promise<void> = Promise.resolve();
-  /** A press in the forms: one step for a drag. */
-  readonly gesture = new FormGesture();
+  /** The forms as last read (what their rows' transactions start from). */
+  readonly #read = new State<ParticleListForms | undefined>(undefined);
   #definition: PD.Params | undefined;
   #reads = 0;
   readonly #stop: (() => void)[] = [];
@@ -214,17 +214,35 @@ export class ParticleListInspector {
     const r = await commands.run('particles.read-list', { ref: this.ref });
     if (seq !== this.#reads || this.#disposed || !r.ok || !r.value) return;
     const forms = r.value;
+    this.#read.set(forms);
+    const ref = this.ref;
+    const host = this.host;
+    // each row's edit a transaction (`particles:<ref>/<form>/<key>`): a slider's drag one step; the forms load in place
+    const edit = (
+      form: 'source' | 'tiles' | 'playback',
+      path: string,
+      send: (k: string, v: unknown, g: string) => Promise<StructResult>,
+    ) => {
+      const k = topName(path);
+      const read = derive(this.#read, (f) =>
+        form === 'source'
+          ? (f?.source?.params as Record<string, unknown> | undefined)?.[k]
+          : (f?.[form] as Record<string, unknown> | undefined)?.[k],
+      );
+      return rowEdit(host, `particles:${ref}/${form}/${k}`, read, (v, g) => send(k, v, g));
+    };
     const src = forms.source;
-    if (src && src.definition !== this.#definition) {
+    // made again only for another shape of params (a definition read anew is a new object: the form is made once)
+    if (src && shapeOf(src.definition) !== shapeOf(this.#definition)) {
       this.#definition = src.definition;
       this.source.set(
         new ParamsFormModel(src.definition, src.params as never, {
-          onChange: (v, changed) =>
-            void this.host.run(
-              'particles.set-source',
-              { ref: this.ref, params: { [changed]: (v as Record<string, unknown>)[changed] } },
-              this.gesture.options,
-            ),
+          transactions: {
+            begin: (path) =>
+              edit('source', path, (k, v, gesture) =>
+                host.run('particles.set-source', { ref, params: { [k]: v } }, { gesture }),
+              ),
+          },
         }),
       );
     } else if (src) this.source.value?.load(src.params as never);
@@ -232,8 +250,10 @@ export class ParticleListInspector {
       if (!this.tiles.value) {
         this.tiles.set(
           new ParamsFormModel(tilesParams, forms.tiles, {
-            onChange: (v, changed) =>
-              void this.host.run('particles.set-tiles', { ref: this.ref, [changed]: v[changed] }, this.gesture.options),
+            transactions: {
+              begin: (path) =>
+                edit('tiles', path, (k, v, gesture) => host.run('particles.set-tiles', { ref, [k]: v }, { gesture })),
+            },
           }),
         );
       } else this.tiles.value.load(forms.tiles);
@@ -242,8 +262,12 @@ export class ParticleListInspector {
       if (!this.playback.value) {
         this.playback.set(
           new ParamsFormModel(playbackParams, forms.playback, {
-            onChange: (v, changed) =>
-              void this.host.run('particles.set-options', { ref: this.ref, [changed]: v[changed] }),
+            transactions: {
+              begin: (path) =>
+                edit('playback', path, (k, v, gesture) =>
+                  host.run('particles.set-options', { ref, [k]: v }, { gesture }),
+                ),
+            },
           }),
         );
       } else this.playback.value.load(forms.playback);
@@ -263,31 +287,50 @@ const cellParams = (color: number) => ({
 });
 
 export class ParticleCellInspector {
-  /** A press in the form: one step for a drag. */
-  readonly gesture = new FormGesture();
   readonly form: ParamsFormModel<ReturnType<typeof cellParams>>;
+  /** The cell's params as last read (what its rows' transactions start from). */
+  readonly #values: State<{ color: number; opacity: number }>;
 
   constructor(
-    private readonly host: ParticleInspectorHost,
+    host: ParticleInspectorHost,
     readonly list: Ref,
     values: { color: number; opacity: number },
   ) {
+    this.#values = new State(values);
+    // each row's edit a transaction (`particles:<list>/cell/<key>`, opacity in percent): a drag one step
     this.form = new ParamsFormModel(
       cellParams(values.color),
       { color: values.color as never, opacity: Math.round(values.opacity * 100) },
       {
-        onChange: (v, changed) =>
-          void this.host.run(
-            'particles.set-unit-cell',
-            changed === 'color' ? { ref: list, color: v.color as number } : { ref: list, opacity: v.opacity / 100 },
-            this.gesture.options,
-          ),
+        transactions: {
+          begin: (path) => {
+            const opacity = topName(path) === 'opacity';
+            return rowEdit(
+              host,
+              `particles:${list}/cell/${opacity ? 'opacity' : 'color'}`,
+              derive(this.#values, (c) => (opacity ? Math.round(c.opacity * 100) : c.color)),
+              (v, gesture) =>
+                host.run(
+                  'particles.set-unit-cell',
+                  opacity ? { ref: list, opacity: (v as number) / 100 } : { ref: list, color: v as number },
+                  { gesture },
+                ),
+            );
+          },
+        },
       },
     );
   }
 
-  /** The cell's params as read again. */
+  /** The cell's params as read again: the form loads in place (a row held by its press keeps what is being edited). */
   follow(values: { color: number; opacity: number }) {
+    this.#values.set(values);
     this.form.load({ color: values.color as never, opacity: Math.round(values.opacity * 100) });
   }
+}
+
+/** A params definition's shape: its names, each one's type and choices (what a form made for it draws). */
+function shapeOf(def: PD.Params | undefined): string {
+  if (!def) return '';
+  return JSON.stringify(Object.entries(def).map(([k, p]) => [k, p.type, (p as { options?: unknown }).options ?? null]));
 }
