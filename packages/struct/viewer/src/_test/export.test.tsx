@@ -330,6 +330,20 @@ describe('the Export tab (viewer › Export)', () => {
     }
   });
 
+  it('the session form: a labelled Name, no Duration and no shortcut, a line pointing to Snapshots (viewer › Export › Session & state)', async () => {
+    await openTab();
+    const session = el.querySelector<HTMLElement>('[data-section="session"]')!;
+    const header = session.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
+    flush();
+    // the first field is a labelled row of the form, as the rest
+    expect(session.querySelector('input[aria-label="Name"]')).toBeNull();
+    expect(session.querySelector('[data-field]')!.textContent).toContain('Name');
+    expect(session.textContent).not.toMatch(/Duration/);
+    expect(session.textContent).not.toMatch(/mod\+S/i);
+    expect(session.textContent).toMatch(/Snapshots/);
+  });
+
   it('Upload greyed with the reason; Geometry says why it is not here', async () => {
     await openTab();
     const upload = el.querySelector<HTMLElement>('[data-section="upload"]')!;

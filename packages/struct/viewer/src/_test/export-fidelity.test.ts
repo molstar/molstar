@@ -175,15 +175,16 @@ describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts)
 describe("v5's state and Prism's Export sections → the Export tab's sections", () => {
   it('v5 Save state (.molj) and Save session (.molx) with Save Options → Session & state (.molsj, .molsx)', async () => {
     const m = new ExportFilesModel(plugin, ports);
-    // v5's options: the levels (canvas3d and interactivity the scene's), image (a thumbnail), durationInMs
+    // v5's options: the levels (canvas3d and interactivity the scene's), image (a thumbnail); no duration here (a snapshot's)
     m.session.set('include', ['data', 'scene']);
-    m.session.set('durationMs', 3000);
+    m.session.set('name', 'My session');
     expect(await m.saveSession('tree')).toMatch(/\.molsj$/);
     const root = JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes)) as {
       params: Record<string, unknown>;
       children: { kind: string }[];
     };
-    expect(root.params['duration-ms']).toBe(3000);
+    expect(root.params['duration-ms']).toBeUndefined();
+    expect(saved.at(-1)!.name).toMatch(/^My-session/);
     expect(String(root.params.thumbnail)).toMatch(/^data:image\/png;base64,/);
     expect(root.children.map((c) => c.kind)).toEqual(expect.arrayContaining(['data', 'scene']));
     expect(root.children.map((c) => c.kind)).not.toContain('behaviors');

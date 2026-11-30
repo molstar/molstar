@@ -537,11 +537,11 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
       >
         {() => (
           <>
-            {text(files.sessionName, 'Name', 'From the loaded entries')}
             <ParamsForm form={files.session} />
             <p class="msui-muted" data-export-note="">
               A session keeps the data in the file; a state says how to build the scene again (the data load from where
-              they came from).
+              they came from). To prepare the session (how it shows, for how long), use Snapshots: a snapshot with the
+              default settings is made otherwise.
             </p>
           </>
         )}

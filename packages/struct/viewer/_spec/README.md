@@ -1310,14 +1310,17 @@ tested in Node.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).
-- **Session & state**: Name, Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's), Thumbnail
-  (v5's image: the view through `export.image`, 256 px, as a data URL) and Duration (v5's durationInMs), Save session
-  (`form: 'archive'`) and Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**:
-  with `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (a
-  Format select in a form, `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's
-  reason; else it says it is the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format
-  select (mmCIF, BinaryCIF) and a Selection switch (on: the selection only; off: every structure), Export at the foot.
-  Why not strips: a labelled field reads as what it sets, and the form is the other sections' pattern.
+- **Session & state**: one form (`SessionParams`): Name (a labelled row like the rest, its placeholder "From the loaded
+  entries"), Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's) and Thumbnail (v5's image:
+  the view through `export.image`, 256 px, as a data URL); a line pointing to Snapshots to prepare the session (a
+  snapshot with the default settings is made otherwise); no Duration (a step's display time is a snapshot's: v5's
+  durationInMs is reached there) and no shortcut shown (the save has none here). Save session (`form: 'archive'`) and
+  Save state (`'tree'`). **Upload**: `session.upload`, greyed with its `when`. **Geometry**: with `export.geometry`
+  composed (the geo-export extension's `./struct` entry; the app composes it), the format (a Format select in a form,
+  `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is
+  the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF)
+  and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not strips: a labelled
+  field reads as what it sets, and the form is the other sections' pattern.
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.
