@@ -46,6 +46,13 @@ struct-mocks-root .mk-actions[data-wide] { grid-template-columns: repeat(auto-fi
 struct-mocks-root .mk-actions > button { justify-content: flex-start; min-width: 0; }
 struct-mocks-root .mk-actions .mk-action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 struct-mocks-root .mk-actions .mk-chevron-end { display: inline-flex; margin-inline-start: auto; }
+struct-mocks-root .mk-tools { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--msui-space-1); min-width: 0; }
+@container (width >= 300px) { struct-mocks-root .mk-tools > [data-group-start]:not(:first-child) { margin-inline-start: var(--msui-space-2); } }
+struct-mocks-root .mk-tools .mk-tool-chevron { display: inline-flex; }
+@container (width < 400px) {
+  struct-mocks-root .mk-tools .mk-tool-label[data-hideable] { display: none; }
+  struct-mocks-root .mk-tools > button[data-icon-tool] { width: var(--msui-control-height); padding: 0; }
+}
 struct-mocks-root button[aria-disabled="true"],
 struct-mocks-root button[aria-disabled="true"]:hover { color: var(--msui-text-subtle); background: var(--msui-control); box-shadow: none; }
 struct-mocks-root button[data-mk-hover] { background: var(--msui-control-hover); }
@@ -68,23 +75,23 @@ struct-mocks-root .mk-fold-meta { flex: 1 1 0; color: var(--msui-text-subtle); w
 struct-mocks-root .mk-fold-body { display: grid; gap: var(--msui-space-1); padding-inline-start: var(--msui-form-indent); min-width: 0; }
 struct-mocks-root .mk-fold-body > .msui-params-params-form-form { margin-inline-start: calc(-1 * (var(--msui-inner) + var(--msui-form-indent))); --msui-params-level: 1; }
 struct-mocks-root .mk-fold-body > .msui-params-params-form-form { margin-inline-end: calc(-1 * var(--msui-inner)); }
-struct-mocks-root .mk-row-options[data-kind="indent"] > .msui-params-params-form-form { margin-inline-start: calc(-1px - var(--msui-inner) - var(--msui-icon-slot) / 2); --msui-params-level: 1; }
-struct-mocks-root .mk-row-options[data-kind="well"] > .msui-params-params-form-form { --msui-params-level: 1; }
-struct-mocks-root .mk-row-options[data-kind="indent"] .mk-fold-body > .msui-params-params-form-form { margin-inline-start: calc(-1px - 2 * var(--msui-inner) - var(--msui-icon-slot) / 2 - var(--msui-form-indent)); --msui-params-level: 2; }
-struct-mocks-root .mk-row-options[data-kind="well"] .mk-fold-body > .msui-params-params-form-form { --msui-params-level: 2; }
-
-struct-mocks-root .mk-row-options { display: grid; gap: var(--msui-space-1); min-width: 0; margin-block: var(--msui-space-1) var(--msui-space-2); }
-struct-mocks-root .mk-row-options[data-kind="indent"] {
-  margin-inline-start: calc(var(--msui-inner) + var(--msui-icon-slot) / 2);
-  border-inline-start: 1px solid var(--msui-line-strong);
-}
-struct-mocks-root .mk-row-options[data-kind="well"] {
-  margin-inline: var(--msui-space-1);
+struct-mocks-root .mk-row-options {
+  --mk-row-text: calc(var(--msui-inner) + var(--msui-icon-slot) + var(--msui-icon-gap));
+  display: grid; gap: var(--msui-space-1); min-width: 0;
+  margin-block: var(--msui-space-1) var(--msui-space-2);
+  margin-inline: var(--mk-row-text) var(--msui-inner);
   padding-block: var(--msui-space-1);
   border-radius: var(--msui-radius-md);
   background: var(--msui-surface);
 }
-struct-mocks-root .mk-row-options[data-kind="well"] > * { margin-inline: calc(-1 * var(--msui-space-1)); }
+struct-mocks-root .mk-row-options > .msui-params-params-form-form { margin-inline: calc(-1 * var(--mk-row-text)) calc(-1 * var(--msui-inner)); }
+struct-mocks-root .mk-row-options .msui-params-params-form-label { padding-inline-start: var(--mk-row-text); }
+struct-mocks-root .mk-row-options .mk-fold-body > .msui-params-params-form-form { margin-inline: calc(-1 * (var(--mk-row-text) + var(--msui-inner) + var(--msui-form-indent))) calc(-2 * var(--msui-inner)); }
+struct-mocks-root .mk-row-options .mk-fold-body .msui-params-params-form-label { padding-inline-start: calc(var(--mk-row-text) + var(--msui-form-indent)); }
+@container (width < 220px) {
+  struct-mocks-root .mk-row-options .msui-params-params-form-control { margin-inline-start: var(--mk-row-text); }
+  struct-mocks-root .mk-row-options .mk-fold-body .msui-params-params-form-control { margin-inline-start: calc(var(--mk-row-text) + var(--msui-form-indent)); }
+}
 
 struct-mocks-root .mk-hint { color: var(--msui-text-muted); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); min-width: 0; }
 struct-mocks-root .mk-hint button { color: var(--msui-text); text-decoration: underline dotted var(--msui-accent); text-underline-offset: 2px; }
@@ -268,6 +275,10 @@ export interface MockAction {
   readonly tip?: string;
   /** Drawn in a forced state (the states place). */
   readonly forced?: 'hover' | 'pressed' | 'focus';
+  /** In a toolbar: the label shown on a menu button when shorter than the verb (“Expand” for “Expand to”). */
+  readonly short?: string;
+  /** In a toolbar: the first of a group (a gap before it where there is room). */
+  readonly groupStart?: boolean;
   readonly run?: () => void;
 }
 
@@ -321,6 +332,50 @@ export function ActionBar(props: { label: string; actions: readonly MockAction[]
 }
 
 /**
+ * The action toolbar (proposed: `@molstar/ui`'s toolbar of actions, the shared one): one row on the text column, at
+ * control height. A plain action is an icon button (its verb its accessible name and tooltip), its label shown only
+ * where the toolbar is wide enough (a container query); a menu action keeps its short label and its chevron. Groups a
+ * gap apart; it wraps by whole buttons where even the icons do not fit.
+ */
+export function ActionToolbar(props: { label: string; actions: readonly MockAction[] }) {
+  return (
+    <div class="mk-tools msui-block" role="toolbar" aria-label={props.label}>
+      {props.actions.map((a) => {
+        const el = (
+          <Button
+            size="sm"
+            icon={a.menu ? undefined : a.icon}
+            title={a.reason ?? a.tip ?? a.label}
+            aria-label={a.label}
+            aria-description={a.reason}
+            pressed={a.forced === 'pressed' ? true : undefined}
+            onClick={() => {
+              if (!a.reason) a.run?.();
+            }}
+          >
+            <span class="mk-tool-label" data-hideable={a.menu ? undefined : ''}>
+              {a.menu ? (a.short ?? a.label) : a.label}
+            </span>
+            {a.menu ? (
+              <span class="mk-tool-chevron">
+                <Icon name="chevron-down" />
+              </span>
+            ) : null}
+          </Button>
+        ) as HTMLElement;
+        if (!a.menu) el.setAttribute('data-icon-tool', '');
+        if (a.groupStart) el.setAttribute('data-group-start', '');
+        if (a.reason) el.setAttribute('aria-disabled', 'true');
+        if (a.menu) el.setAttribute('aria-haspopup', 'menu');
+        if (a.forced === 'hover') el.setAttribute('data-mk-hover', '');
+        if (a.forced === 'focus') el.setAttribute('data-mk-focus', '');
+        return el;
+      })}
+    </div>
+  );
+}
+
+/**
  * The concise fold (proposed: a sub-panel's fold, as the params form's group fold): its label muted with a chevron
  * right after it, a muted meta after that (what differs), the child inset a form level under it.
  */
@@ -360,13 +415,12 @@ export function ConciseFold(props: {
   );
 }
 
-/** A row's options unfolded under it (proposed): `indent` a guide on the row's icon, `well` a raised well. */
-export function RowOptions(props: { kind: 'indent' | 'well'; children: Child }) {
-  return (
-    <div class="mk-row-options" data-kind={props.kind}>
-      {props.children}
-    </div>
-  );
+/**
+ * A row's options unfolded under it (proposed): a well whose start edge is on the row's text column (under its label),
+ * its content at the normal inner padding; its forms keep the section's value column (their labels indented).
+ */
+export function RowOptions(props: { children: Child }) {
+  return <div class="mk-row-options">{props.children}</div>;
 }
 
 /** A muted hint with a command link (a link in the text color, a dotted accent underline). */

@@ -22,7 +22,17 @@ import { type Child, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { SwitchRow, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { ActionBar, ConciseFold, Docked, MockPage, mocks, openRowMenu, Place, RowOptions, View } from './support.js';
+import {
+  ActionToolbar,
+  ConciseFold,
+  Docked,
+  MockPage,
+  mocks,
+  openRowMenu,
+  Place,
+  RowOptions,
+  View,
+} from './support.js';
 
 const meta: Meta = { title: 'Viewer/Design/Mocks/Rows and folds', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -31,14 +41,13 @@ type Story = StoryObj;
 const decides = [
   'one row pattern for a thing with options: icon, name, muted facts, then on the trailing column the options toggle, the eye, ⋯ (the eye last but one: the toggle sits where hover-only actions sit).',
   'the options toggle (sliders icon) opens the row’s own options under it in one press, pressed while open and always shown while open (it says the row’s state); the ⋯ menu keeps Hide, Focus, Select its points, Remove (no Options item).',
-  'unfolded options are grouped under their row: recommended the indent (a guide from the row’s icon, the form one level in); the well is the alternative shown.',
+  'unfolded options are grouped under their row in a well (the author, 2026-11-30: the well is better): the well offset, its start edge on the row’s text column (under the label, mirrored right to left), its content at the normal inner padding; its forms keep the section’s value column.',
   'a sub-panel’s fold is the concise expander: its label muted, a chevron right after it, a muted meta after that (what differs: “nothing”, “2 changed”); never the accent, never full width with the chevron at the far end.',
   'an unfolded child is inset one form level (12) from the fold’s label; its own rows and forms keep their columns inside.',
   'an action inside options (Cut away the outside instead) is a button on the text column, inside the padding.',
 ];
 
 const questions = [
-  'the indent (recommended) or the well for a row’s options?',
   'the concise expander as a @molstar/ui part (an `Expandable` variant `concise`, the params form’s group fold shared), or each view drawing the params form’s fold?',
 ];
 
@@ -99,7 +108,6 @@ function OptionsRow(props: {
   facts: string;
   open?: boolean;
   hidden?: boolean;
-  kind: 'indent' | 'well';
   options: () => Child;
 }) {
   const open = new State(!!props.open);
@@ -147,12 +155,12 @@ function OptionsRow(props: {
           </>
         }
       />
-      <Show when={open}>{() => <RowOptions kind={props.kind}>{props.options()}</RowOptions>}</Show>
+      <Show when={open}>{() => <RowOptions>{props.options()}</RowOptions>}</Show>
     </>
   );
 }
 
-function MeasureBody(props: { kind: 'indent' | 'well'; long?: boolean }) {
+function MeasureBody(props: { long?: boolean }) {
   return (
     <ViewStack>
       <ViewHeading>Added</ViewHeading>
@@ -164,7 +172,6 @@ function MeasureBody(props: { kind: 'indent' | 'well'; long?: boolean }) {
             props.long ? 'SER 290 [auth 311] · A · 1TQN – PHE 281 [auth 302] · A · 1TQN' : 'SER 290 · A – PHE 281 · A'
           }
           open
-          kind={props.kind}
           options={() => form(measureOptions)}
         />
         <OptionsRow
@@ -172,7 +179,6 @@ function MeasureBody(props: { kind: 'indent' | 'well'; long?: boolean }) {
           label="Angle 112.4°"
           facts="3 points"
           hidden
-          kind={props.kind}
           options={() => form(measureOptions)}
         />
       </div>
@@ -183,7 +189,7 @@ function MeasureBody(props: { kind: 'indent' | 'well'; long?: boolean }) {
   );
 }
 
-function ClippingBody(props: { kind: 'indent' | 'well' }) {
+function ClippingBody() {
   return (
     <ViewStack>
       <ViewHeading>Cuts</ViewHeading>
@@ -193,10 +199,9 @@ function ClippingBody(props: { kind: 'indent' | 'well' }) {
           label="Box 1"
           facts="4 representations"
           open
-          kind={props.kind}
           options={() => (
             <>
-              <ActionBar
+              <ActionToolbar
                 label="Cut"
                 actions={[
                   {
@@ -222,7 +227,7 @@ function ClippingBody(props: { kind: 'indent' | 'well' }) {
             </>
           )}
         />
-        <OptionsRow icon="circle" label="Sphere 2" facts="All representations" kind={props.kind} options={() => null} />
+        <OptionsRow icon="circle" label="Sphere 2" facts="All representations" options={() => null} />
       </div>
     </ViewStack>
   );
@@ -278,19 +283,14 @@ export const Measure: Story = {
       <MockPage decides={decides} questions={questions}>
         {() => (
           <>
-            <Place label="Proposed: options under the row, indented">
+            <Place label="Proposed: options in a well under the row’s label">
               {panel(280, 'Measure and label', () => (
-                <MeasureBody kind="indent" />
-              ))}
-            </Place>
-            <Place label="Proposed: options in a well (the alternative)">
-              {panel(280, 'Measure and label', () => (
-                <MeasureBody kind="well" />
+                <MeasureBody />
               ))}
             </Place>
             <Place label="Proposed: long text, narrowest (180)">
               {panel(180, 'Measure and label', () => (
-                <MeasureBody kind="indent" long />
+                <MeasureBody long />
               ))}
             </Place>
             <Place label="Today (for compare)">
@@ -315,17 +315,7 @@ export const Clipping: Story = {
                 280,
                 'Clipping',
                 () => (
-                  <ClippingBody kind="indent" />
-                ),
-                760,
-              )}
-            </Place>
-            <Place label="Proposed: in a well (the alternative)">
-              {panel(
-                280,
-                'Clipping',
-                () => (
-                  <ClippingBody kind="well" />
+                  <ClippingBody />
                 ),
                 760,
               )}
@@ -335,7 +325,7 @@ export const Clipping: Story = {
                 180,
                 'Clipping',
                 () => (
-                  <ClippingBody kind="indent" />
+                  <ClippingBody />
                 ),
                 760,
               )}

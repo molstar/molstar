@@ -37,6 +37,7 @@ const toastDecides = [
   'under reduced motion the band stays still (full) and the toast still closes on time: the timer is not motion.',
   'its action is a Button (an icon and the verb: Restore, Undo), never text after a dot; the ✕ last.',
   'the band replaces today’s ring around the ✕: one sign, under the whole toast, read at a glance.',
+  'a toast closes after 5 s by default (the author, 2026-11-30: 8 s too long), a setting (Settings › Toasts close after, 2–15 s; the story’s Seconds control); an error ignores it and stays until closed.',
 ];
 
 const toastQuestions = [
@@ -48,7 +49,7 @@ interface ToastSpec {
   readonly icon: IconName;
   readonly text: string;
   readonly action?: { label: string; icon: IconName };
-  /** Closes by itself after this long; none: it stays (an error). */
+  /** Closes by itself (any value: the page sets it from the setting); none: it stays (an error). */
   readonly ms?: number;
   readonly kind?: 'error';
   /** Drawn held (as hovered: the band and the timer stopped). */
@@ -113,11 +114,16 @@ function Toast(props: { spec: ToastSpec; onDismiss(): void }) {
 }
 
 /** A stage with its toasts at the foot, a Show again to replay them. */
-function ToastStage(props: { toasts: readonly ToastSpec[]; width?: number }) {
+function ToastStage(props: { toasts: readonly ToastSpec[]; seconds: State<number>; width?: number }) {
   const shown = new State<readonly { id: number; spec: ToastSpec }[]>([]);
   let n = 0;
-  const replay = () => shown.set(props.toasts.map((spec) => ({ id: n++, spec })));
-  replay();
+  // a toast that closes by itself takes the setting's time; an error (no `ms`) stays
+  const replay = () =>
+    shown.set(
+      props.toasts.map((spec) => ({ id: n++, spec: spec.ms ? { ...spec, ms: props.seconds.value * 1000 } : spec })),
+    );
+  const sub = props.seconds.subscribe(replay);
+  onCleanup(() => sub.unsubscribe());
   return (
     <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); justify-items: start; min-width: 0; max-width: 100%;">
       <Stage width={props.width ?? 420} height={240}>
@@ -143,66 +149,96 @@ const restore: ToastSpec = {
   icon: 'mouse-pointer-click',
   text: 'Selection cleared',
   action: { label: 'Restore', icon: 'undo-2' },
-  ms: 8000,
+  ms: 1,
 };
 
-export const Toasts: Story = {
-  render: () =>
-    mocks(() => (
-      <MockPage decides={toastDecides} questions={toastQuestions}>
-        {() => (
-          <>
-            <Place label="Proposed: running (8 s; hover to hold it)">
-              <ToastStage toasts={[restore]} />
-            </Place>
-            <Place label="Proposed: held while hovered or focused">
-              <ToastStage toasts={[{ ...restore, held: true }]} />
-            </Place>
-            <Place label="Proposed: reduced motion (the band still)">
-              <ToastStage toasts={[{ ...restore, still: true }]} />
-            </Place>
-            <Place label="Proposed: two at once, long text">
-              <ToastStage
-                toasts={[
-                  { icon: 'move-3d', text: 'Placed ‘1TQN’', action: { label: 'Undo', icon: 'undo-2' }, ms: 10000 },
-                  {
-                    icon: 'eye-off',
-                    text: 'Hidden: 1 residue (ASP 301 · A · 1TQN), transparency 100 %',
-                    action: { label: 'Undo', icon: 'undo-2' },
-                    ms: 12000,
-                  },
-                ]}
-              />
-            </Place>
-            <Place label="Proposed: an error stays (no band)">
-              <ToastStage
-                toasts={[
-                  {
-                    icon: 'circle-alert',
-                    text: 'No entry 9XYZ in PDB',
-                    action: { label: 'Retry', icon: 'refresh-cw' },
-                    kind: 'error',
-                  },
-                ]}
-              />
-            </Place>
-            <Place label="Today (for compare: the ring around ✕)">
-              <Stage width={420} height={120}>
-                <div style="position: absolute; inset-inline: var(--msui-space-3); bottom: var(--msui-space-3); display: grid; justify-items: center;">
-                  <StatusPill
-                    icon={<Icon name="undo-2" />}
-                    text="Selection cleared · Restore"
-                    onClick={() => {}}
-                    onDismiss={() => {}}
-                    autoDismiss={600000}
-                  />
-                </div>
-              </Stage>
-            </Place>
-          </>
-        )}
-      </MockPage>
-    )),
+/** The setting the toasts read (Settings › Toasts close after), in seconds. */
+function ToastSetting(props: { seconds: State<number> }) {
+  const form = new ParamsFormModel({
+    toastSeconds: PD.Numeric(props.seconds.value, { min: 2, max: 15, step: 1 }, { label: 'Toasts close after' }),
+  } as PD.Params);
+  const sub = form.values.subscribe((v) => props.seconds.set(v.toastSeconds as number));
+  onCleanup(() => sub.unsubscribe());
+  return (
+    <Docked width={280} height={120}>
+      <View title="Settings" view={() => <ParamsForm form={form} units={{ toastSeconds: 's' }} />} />
+    </Docked>
+  );
+}
+
+export const Toasts: StoryObj<{ seconds: number }> = {
+  args: { seconds: 5 },
+  argTypes: { seconds: { name: 'Seconds', control: { type: 'range', min: 2, max: 15, step: 1 } } },
+  render: (args) =>
+    mocks(() => {
+      // the setting, shared by every place on the page (each theme its own)
+      const settings = new Map<string, State<number>>();
+      const seconds = (theme: string) => {
+        let s = settings.get(theme);
+        if (!s) settings.set(theme, (s = new State(args.seconds ?? 5)));
+        return s;
+      };
+      return (
+        <MockPage decides={toastDecides} questions={toastQuestions}>
+          {(column) => (
+            <>
+              <Place label="Proposed: the setting (5 s by default)">
+                <ToastSetting seconds={seconds(column.theme)} />
+              </Place>
+              <Place label="Proposed: running (hover to hold it)">
+                <ToastStage seconds={seconds(column.theme)} toasts={[restore]} />
+              </Place>
+              <Place label="Proposed: held while hovered or focused">
+                <ToastStage seconds={seconds(column.theme)} toasts={[{ ...restore, held: true }]} />
+              </Place>
+              <Place label="Proposed: reduced motion (the band still)">
+                <ToastStage seconds={seconds(column.theme)} toasts={[{ ...restore, still: true }]} />
+              </Place>
+              <Place label="Proposed: two at once, long text">
+                <ToastStage
+                  seconds={seconds(column.theme)}
+                  toasts={[
+                    { icon: 'move-3d', text: 'Placed ‘1TQN’', action: { label: 'Undo', icon: 'undo-2' }, ms: 1 },
+                    {
+                      icon: 'eye-off',
+                      text: 'Hidden: 1 residue (ASP 301 · A · 1TQN), transparency 100 %',
+                      action: { label: 'Undo', icon: 'undo-2' },
+                      ms: 1,
+                    },
+                  ]}
+                />
+              </Place>
+              <Place label="Proposed: an error stays (no band)">
+                <ToastStage
+                  seconds={seconds(column.theme)}
+                  toasts={[
+                    {
+                      icon: 'circle-alert',
+                      text: 'No entry 9XYZ in PDB',
+                      action: { label: 'Retry', icon: 'refresh-cw' },
+                      kind: 'error',
+                    },
+                  ]}
+                />
+              </Place>
+              <Place label="Today (for compare: the ring around ✕)">
+                <Stage width={420} height={120}>
+                  <div style="position: absolute; inset-inline: var(--msui-space-3); bottom: var(--msui-space-3); display: grid; justify-items: center;">
+                    <StatusPill
+                      icon={<Icon name="undo-2" />}
+                      text="Selection cleared · Restore"
+                      onClick={() => {}}
+                      onDismiss={() => {}}
+                      autoDismiss={600000}
+                    />
+                  </div>
+                </Stage>
+              </Place>
+            </>
+          )}
+        </MockPage>
+      );
+    }),
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
