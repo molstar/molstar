@@ -23,7 +23,7 @@ Scene's channel row at each move (1.60, 2.20, 3.10 σ; frames throttled in the p
 heme's entity removes no row and leaves nothing pending. Found for the fix round: (a) the hidden Ligand's
 representation reads "3D Representation" until shown again (its name lost while empty); (b) a row reads "Loading…"
 for a moment on each hide and show; (c) the hide's History step reads "Set contents visibility@<ref>/entities/2" (a
-raw ref in the step's words). The fresh strong review is running.
+raw ref in the step's words). The fresh strong review (2026-11-30): 4 bugs (a drag continuing after its tx ends, one step per frame; a second press's stale base; Density's stale eye; a cleared cell passing `isOk` without an object), 3 latent reads of the overlay, 7 nits; all sent to TX's fix round with the look's three.
 
 ## Owners
 
