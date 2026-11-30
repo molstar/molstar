@@ -121,7 +121,7 @@ export interface MockColumn {
 }
 
 const columnStyle =
-  'display: grid; gap: var(--msui-space-3); align-content: start; min-width: 0; padding: var(--msui-space-4); background: var(--msui-bg); color: var(--msui-text);';
+  'display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-3); align-content: start; min-width: 0; padding: var(--msui-space-4); background: var(--msui-bg); color: var(--msui-text);';
 const headingStyle =
   'margin: 0; font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); font-weight: var(--msui-weight-strong); color: var(--msui-text-muted);';
 const listStyle =
@@ -172,7 +172,7 @@ export function MockPage(props: {
 /** A labelled place: a caption (the state it shows) over what it holds. */
 export function Place(props: { label: string; children: Child }) {
   return (
-    <figure style="display: grid; gap: var(--msui-space-2); margin: 0; align-content: start; min-width: 0; max-width: 100%;">
+    <figure style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); margin: 0; align-content: start; min-width: 0; max-width: 100%;">
       <figcaption style={headingStyle}>{props.label}</figcaption>
       {props.children}
     </figure>
