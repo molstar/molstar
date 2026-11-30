@@ -47,6 +47,7 @@ import {
   targetTag,
   withoutTargetTag,
 } from './target.js';
+import { decoratedParent } from '../../engine/decorators.js';
 
 export { readTarget, type Address, type Target, type TargetInput } from './target.js';
 
@@ -182,21 +183,7 @@ export async function ensureComponents(
 }
 
 /** Components hang under a structure's conformation transform when it has one (the structure's last decorator). */
-export function componentParent(engine: PluginContext, structure: Ref): Ref {
-  const state = engine.state.data;
-  let ref = structure;
-  for (;;) {
-    const children = state.tree.children.get(ref);
-    let next: Ref | undefined;
-    if (children) {
-      for (const c of children.values()) {
-        if (state.cells.get(c)?.transform.transformer.definition.isDecorator) next = c;
-      }
-    }
-    if (!next) return ref;
-    ref = next;
-  }
-}
+export const componentParent = decoratedParent;
 
 export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;

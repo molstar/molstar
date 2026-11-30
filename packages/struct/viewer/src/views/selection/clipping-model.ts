@@ -15,6 +15,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { latestWins, type Transaction } from '@molstar/ui/commands/transactions';
+import { through } from '../edit-through.js';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { IconName } from '@molstar/ui/components/icon/icon';
@@ -312,37 +313,6 @@ function cutPath(shape: CutShape, path: string): CutPath | undefined {
   if (shape === 'cylinder' && path === 'height') return { field: 'scale', ...part(1) };
   if (shape === 'cylinder' && path === 'across') return { field: 'scale', ...part(2) };
   return undefined;
-}
-
-/**
- * A transaction seen through a mapping (a form's row over a cut field, or a part of one): the row's value in, the
- * field's out; its phase, gesture and outcome the field's (ui commands §4.8).
- */
-function through<T, U>(tx: Transaction<T>, to: (u: U) => T, from: (t: T) => U): Transaction<U> {
-  return {
-    get key() {
-      return tx.key;
-    },
-    get gesture() {
-      return tx.gesture;
-    },
-    get base() {
-      return from(tx.base);
-    },
-    get value() {
-      return from(tx.value);
-    },
-    get committed() {
-      return from(tx.committed);
-    },
-    get phase() {
-      return tx.phase;
-    },
-    update: (u) => tx.update(to(u)),
-    commit: () => tx.commit(),
-    cancel: (reason) => tx.cancel(reason),
-    outcome: tx.outcome,
-  };
 }
 
 /** A cut's editor: its forms, made once per cut and shape and loaded in place (params §4). */

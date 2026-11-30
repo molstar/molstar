@@ -1481,7 +1481,10 @@ the selection's structures (`connectCurrent`).
   without a trajectory, is `struct.structure.no-hierarchy`. Why: v5's detail as it was; loads keep their own hierarchy
   (`data.load-*`'s `hierarchy`).
 - A transform is the structure's conformation decorator, inserted the first time, its matrix written after; reset writes
-  the identity. A removal takes the structure's plumbing up to the first ancestor holding anything else.
+  the identity. Inserted, it takes the structure's children under it, so what hangs from a structure is made and found
+  under its last decorator (`decoratedParent`: components, streamed density). Why: a moved structure's density was under
+  the decorator where the streaming reads looked under the structure, and read as off. A removal takes the structure's
+  plumbing up to the first ancestor holding anything else.
 
 ### Commands
 

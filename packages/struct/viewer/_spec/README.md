@@ -964,11 +964,13 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     row: its name and Move it by hand (the move tool on it: `tool.set { tool: 'move', args: { ref } }`, its handles on
     the canvas, pressed while on; its tooltip how it stops, "· Esc stops"). Its pose as numbers (`move.pose` as
     `move.list` reads it): Position (Å, where its center is), Turn axis and Turn (°, from as loaded; v5's axis and
-    angle); each change one `move.set`, a press on the form a gesture until its release (a number dragged: one step);
-    the form follows the model after each step (an undo). Reset (`move.reset`: back to as loaded, one step), Done while
-    the handles are on (`tool.clear`). A picked model with the handles on moves them to it. v5's matrix is
-    `move.set { matrix }`'s (the command menu). Why numbers and handles together: the handles place it by eye, the
-    numbers exactly (v5's transform).
+    angle); the models are `models.move.poses` (committed ⊕ pending: a turn dragged shows in the handles and every
+    reader at once) and each row's edit is a transaction on `models.move.edit(ref)` (`pose:<ref>`, `move.set`; Turn's
+    slider live from press to release, one step, the same element: the body is keyed by the model's ref); the form is
+    made once and loaded in place from the pose shown (an undo; a row held by a press keeps what is being edited). Reset
+    (`move.reset`: back to as loaded, one step), Done while the handles are on (`tool.clear`). A picked model with the
+    handles on moves them to it. v5's matrix is `move.set { matrix }`'s (the command menu). Why numbers and handles
+    together: the handles place it by eye, the numbers exactly (v5's transform).
   - **Superpose** (its own model and view: `superpose-model.ts`, `superpose-view.tsx`): on one `FormGroup` (one label
     column), the method (chains by sequence or TM-align, atoms, ligands, database) a select labelled "Method" (five
     names, three of them over two words: a strip wrapped to a tall column, `strip-wrap`); a method that cannot be used

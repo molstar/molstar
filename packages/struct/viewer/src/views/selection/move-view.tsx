@@ -7,8 +7,8 @@
  */
 
 // Move's body (viewer › Selection › Panel, Move): the models when several (a row each, a press shows it), the model
-// shown with Move by hand (its handles: the move tool, pressed while on), its pose as numbers (position, turn), Reset
-// and Done. All state is `MoveSectionModel`'s.
+// shown with Move by hand (its handles: the move tool, pressed while on), its pose as numbers (position, turn: each a
+// transaction), Reset and Done. All state is `MoveSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
@@ -18,22 +18,11 @@ import { For, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewRow, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { MoveKindIcons, type MoveSectionModel } from './move-model.js';
 
-/** The pose's form, a press on it a gesture until its release (a number dragged: one undo step). */
+/** The pose's form: each row's edit a transaction (a Turn dragged: live, one step at its release). */
 function PoseForm(props: { model: MoveSectionModel }) {
-  const { model } = props;
-  const begin = () => {
-    model.beginGesture();
-    const end = () => {
-      window.removeEventListener('pointerup', end, true);
-      window.removeEventListener('pointercancel', end, true);
-      model.endGesture();
-    };
-    window.addEventListener('pointerup', end, true);
-    window.addEventListener('pointercancel', end, true);
-  };
   return (
-    <div onPointerDown={begin} data-move-form="">
-      <ParamsForm form={model.pose} />
+    <div data-move-form="">
+      <ParamsForm form={props.model.pose} />
     </div>
   );
 }
@@ -73,7 +62,8 @@ export function MoveBody(props: { model: MoveSectionModel }) {
           </div>
         )}
       </Show>
-      <Show when={model.shown}>
+      {/* keyed by the model's ref: a pose's edit never makes the body (or the slider under the pointer) again */}
+      <Show when={model.shownRef}>
         {() => (
           <>
             <ViewRow
