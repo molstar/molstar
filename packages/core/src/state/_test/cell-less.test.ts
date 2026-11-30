@@ -92,6 +92,29 @@ describe('State cells below Null objects', () => {
     vi.restoreAllMocks();
   });
 
+  it('a node made Null clears its subtree to `ok` with no object: nothing left `pending` (reconcile.md §5)', async () => {
+    const state = newState();
+    await commit(state, (b) => {
+      b.toRoot()
+        .apply(Node, { value: 1 }, { ref: 'component' })
+        .apply(Node, { value: 1 }, { ref: 'repr' })
+        .apply(Node, { value: 1 }, { ref: 'visual' });
+    });
+    const seen: string[] = [];
+    state.events.cell.stateUpdated.subscribe(({ ref, cell }) => seen.push(`${ref} ${cell.status}`));
+    // the component made empty: its transform returns a Null object (`nullIfEmpty`)
+    await commit(state, (b) => b.to('component').update({ value: 0 }));
+    expect(state.cells.get('component')!.obj).toBe(StateObject.Null);
+    for (const ref of ['repr', 'visual']) {
+      expect(state.cells.get(ref)!.status).toBe('ok');
+      expect(state.cells.get(ref)!.obj).toBeUndefined();
+    }
+    expect(seen.filter((s) => s.startsWith('repr')).at(-1)).toBe('repr ok');
+    // shown again: evaluated anew
+    await commit(state, (b) => b.to('component').update({ value: 2 }));
+    expect(valueOf(state, 'visual')).toBe(4);
+  });
+
   it('a Null node re-evaluated for a dependency has cells for its new children', async () => {
     const state = newState();
     await commit(state, (b) => {
