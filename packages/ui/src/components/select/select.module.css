@@ -85,6 +85,8 @@
    does: over the field, the current option lies on the field's text. */
 .listContent {
   display: grid;
+  /* its rows never wider than the list (a list at the window's width, 100vw less 16 px: a long name wraps, never past) */
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--msui-space-1) var(--msui-surface-pad);
 }
 
@@ -245,6 +247,11 @@
 
   & .option {
     white-space: nowrap;
+  }
+
+  /* a name wraps only where the list met the window's width (its width is its content's otherwise: max-content) */
+  & .optionLabel {
+    white-space: normal;
   }
 
   & > .list {

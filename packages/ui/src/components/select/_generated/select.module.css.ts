@@ -97,6 +97,7 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 
 .msui-select-listContent {
   padding: var(--msui-space-1) var(--msui-surface-pad);
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
 }
 
@@ -238,6 +239,10 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 
   & .msui-select-option {
     white-space: nowrap;
+  }
+
+  & .msui-select-optionLabel {
+    white-space: normal;
   }
 
   & > .msui-select-list {
