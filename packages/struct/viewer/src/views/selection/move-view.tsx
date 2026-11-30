@@ -11,7 +11,7 @@
 // and Done. All state is `MoveSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { ActionToolbar } from '@molstar/ui/components/button/button';
+import { ActionToolbar, passFocus } from '@molstar/ui/components/button/button';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { For, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
@@ -73,39 +73,66 @@ export function MoveBody(props: { model: MoveSectionModel }) {
         )}
       </Show>
       <Show when={model.shown}>
-        {() => (
-          <>
-            <ViewRow
-              plain
-              label={derive([model.shown, model.labels], (s, l) => (s ? (l.get(s.ref) ?? s.label) : ''))}
-              description={derive(model.byHand, (b) => (b ? 'its handles on the canvas' : 'where it is'))}
-            />
-            <ActionToolbar
-              label="Move"
-              actions={[
-                {
-                  id: 'by-hand',
-                  label: 'Move by hand',
-                  icon: 'move-3d',
-                  labelled: true,
-                  pressed: model.byHand,
-                  tip: 'Move it by hand: drag its arrows and rings on the canvas · Esc stops',
-                  run: () => void model.toggleByHand(),
-                },
-                { id: 'reset', label: 'Reset', icon: 'rotate-ccw', labelled: true, run: () => void model.reset() },
-              ]}
-            />
-            <PoseForm model={model} />
-            <Show when={model.byHand}>
-              {() => (
-                <ActionToolbar
-                  label="Move actions"
-                  actions={[{ id: 'done', label: 'Done', icon: 'check', labelled: true, run: () => void model.done() }]}
-                />
-              )}
-            </Show>
-          </>
-        )}
+        {() => {
+          let moveBar: HTMLElement | undefined;
+          return (
+            <>
+              <ViewRow
+                plain
+                label={derive([model.shown, model.labels], (s, l) => (s ? (l.get(s.ref) ?? s.label) : ''))}
+                description={derive(model.byHand, (b) => (b ? 'its handles on the canvas' : 'where it is'))}
+              />
+              {
+                (moveBar = (
+                  <ActionToolbar
+                    label="Move"
+                    actions={[
+                      {
+                        id: 'by-hand',
+                        label: 'Move by hand',
+                        icon: 'move-3d',
+                        labelled: true,
+                        pressed: model.byHand,
+                        tip: 'Move it by hand: drag its arrows and rings on the canvas · Esc stops',
+                        run: () => void model.toggleByHand(),
+                      },
+                      {
+                        id: 'reset',
+                        label: 'Reset',
+                        icon: 'rotate-ccw',
+                        labelled: true,
+                        run: () => void model.reset(),
+                      },
+                    ]}
+                  />
+                ) as HTMLElement)
+              }
+              <PoseForm model={model} />
+              <Show when={model.byHand}>
+                {() => (
+                  <ActionToolbar
+                    label="Move actions"
+                    actions={[
+                      {
+                        id: 'done',
+                        label: 'Done',
+                        icon: 'check',
+                        labelled: true,
+                        run: (e) => {
+                          // Done goes with the mode: the focus to the mode's own toggle first
+                          passFocus(e.currentTarget as Element, () =>
+                            moveBar?.querySelector<HTMLElement>('[data-action="by-hand"]'),
+                          );
+                          void model.done();
+                        },
+                      },
+                    ]}
+                  />
+                )}
+              </Show>
+            </>
+          );
+        }}
       </Show>
     </>
   );

@@ -162,6 +162,16 @@ export function OverlayButton(props: OverlayButtonProps) {
 }
 
 /** An action of an `ActionToolbar`. */
+/**
+ * A button about to go (it ends the state that shows it: a Reset once nothing differs, a Done that stops a mode): when it
+ * holds the focus, the focus moves to `to` first, a stable place beside it (the eye, the mode's own toggle), never to
+ * the page's body (styles §8.5, the shared rule for a control that removes itself).
+ */
+export function passFocus(from: Element | null | undefined, to: () => HTMLElement | null | undefined): void {
+  if (!from?.contains(from.ownerDocument.activeElement)) return;
+  to()?.focus();
+}
+
 export interface ToolbarAction {
   readonly id: string;
   /** The verb: the accessible name and the tooltip; the label where the toolbar is wide enough (or always, a menu's). */

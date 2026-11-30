@@ -13,7 +13,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Button } from '@molstar/ui/components/button/button';
+import { Button, passFocus } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
@@ -447,7 +447,10 @@ function NodeView(props: {
                   size="xs"
                   title="Reset to the defaults (the type and colors kept)"
                   icon={<Icon name="rotate-ccw" />}
-                  onClick={() => {
+                  onClick={(e: MouseEvent) => {
+                    // the reset goes once nothing differs: the focus to the eye beside it first (ui's passFocus)
+                    const self = e.currentTarget as HTMLElement;
+                    passFocus(self, () => self.nextElementSibling as HTMLElement | null);
                     const edits = resetEdits(i.form!.params, i.values.value);
                     i.beginGesture();
                     for (const e of edits) void i.edit(e.path, e.value);

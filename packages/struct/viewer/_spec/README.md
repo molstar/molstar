@@ -578,11 +578,12 @@ one look, and a row's buttons are where every row has them.
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
   channel A then B flashed "Pick a row").
 - **Header**: the node's title (a representation's is its component's, "Polymer"; its type is the caption below, B3),
-  its kind muted, Rename (a component), Reset before the eye while a param differs from its default (the type and the
-  color theme kept: a look paints with its own palette; one gesture, one undo step; `inspector-reset.ts`), the eye (an
-  entity's or chain's: `contents.set-visibility`). A structure shows its facts as plain rows. A volume's, a volume
-  representation's and a Density's are Volume's; a measurement's is Selection's. The header (with Rename's field) stays
-  while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never a sticky row of Scene's.
+  its kind muted, Rename (a component), Reset before the eye while a param differs from its default (the type, the color
+  theme and what decides the drawing kept: a volume's isoValue, `What`: a look paints with its own palette; one gesture,
+  one undo step; `inspector-reset.ts`), the eye (an entity's or chain's: `contents.set-visibility`). A structure shows
+  its facts as plain rows. A volume's, a volume representation's and a Density's are Volume's; a measurement's is
+  Selection's. The header (with Rename's field) stays while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never
+  a sticky row of Scene's.
 - **Source** (a structure's, v5's Source panel: `scene-source.ts`): its type, the structure cell's own definition's
   (`scene.read-node`: the model, its assemblies by id, symmetry mates, symmetry by indices or by assembly), the model of
   several (1-based, `trajectory.get`), and the custom properties that apply (`structure.list-properties`, its rows the

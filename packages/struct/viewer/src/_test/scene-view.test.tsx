@@ -351,6 +351,24 @@ describe('Scene', () => {
         .then((r) => r.value?.params?.type);
     expect(reset()).toBeNull();
     await plugin.commands.run('representation.update', { ref: repr.id, path: 'type.params.alpha', value: 0.5 });
+    // a second top-level param changed too (the size theme's first number): the reset is several runs, one step
+    const node = (
+      await (plugin.commands as never as { run: (...a: unknown[]) => Promise<any> }).run('scene.read-node', {
+        node: repr.id,
+      })
+    ).value;
+    const size = node.params.sizeTheme as { name: string; params: Record<string, unknown> };
+    const sizeCase = node.definition.sizeTheme.map(size.name).params as Record<
+      string,
+      { type: string; defaultValue: number }
+    >;
+    const key = Object.keys(sizeCase).find((k) => sizeCase[k].type === 'number')!;
+    expect(key).toBeDefined();
+    await plugin.commands.run('representation.update', {
+      ref: repr.id,
+      path: `sizeTheme.params.${key}`,
+      value: sizeCase[key].defaultValue + 0.5,
+    });
     await settle();
     const button = reset()!;
     expect(button).not.toBeNull();
@@ -360,13 +378,18 @@ describe('Scene', () => {
     ).toMatch(/Show or hide/);
     const name = (await type())?.name;
     const steps = plugin.models.history.steps.value.length;
+    const before = ran.length;
+    // pressed from the keyboard: the focus on it goes to the eye before it goes (never the body)
+    button.focus();
     await click(button);
     await settle();
+    expect(ran.slice(before).filter((x) => x.id === 'representation.update').length).toBeGreaterThanOrEqual(2);
     expect((await type())?.params.alpha).toBe(1);
     expect((await type())?.name).toBe(name);
     expect(read()).toBeDefined();
     expect(plugin.models.history.steps.value).toHaveLength(steps + 1);
     expect(reset()).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label') ?? '').toMatch(/Show or hide/);
   });
 
   it('F-SCENE-2: the eye on a row hides its node; EC-37: a removed node closes its inspector', async () => {

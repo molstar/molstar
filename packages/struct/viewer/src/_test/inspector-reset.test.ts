@@ -44,6 +44,18 @@ describe('resetEdits', () => {
     ]);
   });
 
+  it("what decides the drawing kept: a volume's isoValue (1.5σ against the 2σ default) shows no reset and stays in one", () => {
+    const Iso = {
+      type: PD.MappedStatic('isosurface', {
+        isosurface: PD.Group({ isoValue: PD.Numeric(2), alpha: PD.Numeric(1) }),
+      }),
+    };
+    expect(resetEdits(Iso, { type: { name: 'isosurface', params: { isoValue: 1.5, alpha: 1 } } })).toEqual([]);
+    expect(resetEdits(Iso, { type: { name: 'isosurface', params: { isoValue: 1.5, alpha: 0.3 } } })).toEqual([
+      { path: 'type', value: { name: 'isosurface', params: { isoValue: 1.5, alpha: 1 } } },
+    ]);
+  });
+
   it('the colors kept (a look paints with its own palette), and hidden params left alone', () => {
     const v = { ...PD.getDefaultValues(Params), colorTheme: { name: 'uniform', params: { value: 7 } }, hidden: 9 };
     expect(resetEdits(Params, v)).toEqual([]);

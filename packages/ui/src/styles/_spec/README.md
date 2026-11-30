@@ -441,6 +441,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row is dragged, its slot kept, always without hover (the foundations). Why: a list reads as its things, not as a
   column of icons (the author: "also only show drag grips on hover too?"); a state must be seen without a pointer over
   it; a touch has no hover, and the picked row is the one being acted on.
+- **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
+  a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
+  lost its place.
 - **An action is a button, content is a row** (`ActionToolbar`, `components/button`): a block's actions are one toolbar
   row on the text column at a control's height, never text rows nor ghost text: a plain action an icon button named by
   its verb (its tooltip; its label shown where the toolbar is 400 px or wider, a container query), a menu action its
