@@ -522,7 +522,6 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
             files={files}
             command="session.save"
             label="Save session"
-            info="mod+S"
             run={() => files.saveSession('archive')}
             say={say}
             secondary={{ label: 'Save state', onClick: () => void files.saveSession('tree').then(say) }}

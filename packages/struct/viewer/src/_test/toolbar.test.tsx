@@ -83,7 +83,7 @@ describe('the pill, minimal', () => {
     expect(expand.title).toBe('Expand the viewport');
     const expandRows = expand.menu as readonly ToolbarMenuRow[];
     expect(expandRows.map((r) => r.label)).toEqual(['Expand viewport', 'Fullscreen']);
-    // More says what it holds: the view's options, by its icon, its name and its menu's heading
+    // More says what it holds: the view's options, by its icon and its name (its menu has no heading: the button says it)
     const moreButton = g.at(-1)!.items[0];
     expect([moreButton.icon, moreButton.title, g.at(-1)!.label]).toEqual([
       'monitor-cog',
@@ -91,8 +91,11 @@ describe('the pill, minimal', () => {
       'View options',
     ]);
     const more = moreButton.menu as readonly ToolbarMenuRow[];
-    expect(more.map((r) => r.label)).toEqual(['Spin', 'Measure (M)', 'Canvas settings', 'Export image', 'Sequence']);
-    expect(more[0].heading).toBe('View options');
+    expect(more.map((r) => r.label)).toEqual(['Spin', 'Measure', 'Canvas settings', 'Export image', 'Sequence']);
+    expect(more.some((r) => r.heading)).toBe(false);
+    // two groups (the view; the panels it opens): a divider between groups only; keys as hints at the row's end
+    expect(more.map((r) => r.group)).toEqual(['view', 'view', 'look', 'look', 'look']);
+    expect(more.map((r) => r.hint)).toEqual([undefined, 'M', undefined, 'mod+E', undefined]);
     // toggles keep their check; a button with a menu is a submenu of its rows
     expect(more[0].pressed).toBeDefined();
     // Measure holds its kinds (CLIPPING's menu), each the tool on in that kind

@@ -23,6 +23,7 @@ import {
   type WatchSource,
   watch,
 } from '../../dom/index.js';
+import { keyHint } from '../../commands/keys.js';
 import { held, state } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
@@ -685,7 +686,7 @@ function MenuRow(props: { row: ToolbarMenuRow; open: ReadonlyState<boolean> | un
     >
       <span class={classes.slot}>{row.icon ? <Icon name={row.icon} /> : null}</span>
       <span class={classes.label}>{row.label}</span>
-      <span class={classes.hint}>{row.hint ?? ''}</span>
+      <span class={classes.hint}>{row.hint ? keyHint(row.hint) : ''}</span>
       {row.items ? (
         <span class={classes.end}>
           <Icon name="chevron-right" class={classes.chevron} />

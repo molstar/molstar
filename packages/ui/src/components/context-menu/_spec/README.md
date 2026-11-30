@@ -1,8 +1,9 @@
 # Context menu: the specification
 
-`openContextMenu`, `openMenuBeside` (`context-menu.tsx`): a menu of `ContextMenuItem`s at a point or beside a button,
-with flyouts. Only the rules about checked rows are here; the rest is in the code's comments and the styles spec (styles
-§7.1, floating layers).
+`openContextMenu`, `openMenuBeside`, `openMenuBelow` (`context-menu.tsx`): a menu of `ContextMenuItem`s at a point,
+beside a button (a rail's) or under one inside its panel (a toolbar's: its start edge on the button's, mirrored in RTL),
+with flyouts. A key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). Only the rules
+about checked rows are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
 
 ## 1. Checked rows
 

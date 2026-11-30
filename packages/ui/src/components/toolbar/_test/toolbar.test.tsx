@@ -174,6 +174,26 @@ describe('Toolbar: a caption that changes', () => {
 });
 
 describe('Toolbar: the menu button pattern', () => {
+  // the key hint's consumers: this menu (the viewer's view menu: Measure's M, Export's mod+E) and the shared menu
+  it('a row\'s key hint written with "mod" shows as this platform says it, never "mod"', async () => {
+    const rows: ToolbarMenuRow[] = [
+      { id: 'spin', label: 'Spin', group: 'view', run: vi.fn() },
+      { id: 'export', label: 'Export image', group: 'look', hint: 'mod+E', run: vi.fn() },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }) });
+    const select = t.button('Select');
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    const hints = t.rows().map((r) => r.querySelector('[class*="hint"]')?.textContent);
+    expect(hints[0]).toBe('');
+    expect(['⌘E', 'Ctrl+E']).toContain(hints[1]);
+    // one divider: between the two groups only
+    expect(t.menu()!.querySelectorAll('[role="separator"]')).toHaveLength(1);
+    key(document.activeElement!, 'Escape');
+    flush();
+  });
+
   it('↓ opens the menu at its first item; Esc closes it and the focus goes back to the button', async () => {
     const t = mount({ groups: groups() });
     const select = t.button('Select');

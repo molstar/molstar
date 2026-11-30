@@ -78,6 +78,25 @@ export function formatChord(chord: KeyChord, mac = isMac()): string {
   return chordKeys(chord, mac).join(mac ? '' : '+');
 }
 
+/**
+ * A key hint written as text (`mod+S`, `Alt+↑`, `Shift+mod+Z`) as this platform shows it (`⌘S`, `⌥↑`; `Ctrl+S`,
+ * `Alt+↑`): every shown key goes through here or `formatChord`, so "mod" is never shown (commands §6.5). Text that is no
+ * chord is kept (`F2`, `⌘K`, a value), a named key as its symbol (`ArrowUp`: `↑`).
+ */
+export function keyHint(text: string, mac = isMac()): string {
+  const parts = text.split('+');
+  if (parts.length < 2 || parts.some((p) => !p)) return Named[text.toLowerCase()] ?? text;
+  const chord: KeyChord = { key: parts[parts.length - 1] };
+  for (const p of parts.slice(0, -1)) {
+    const m = p.toLowerCase();
+    if (m === 'mod' || m === 'cmd' || m === 'meta' || m === 'ctrl' || m === 'control') chord.mod = true;
+    else if (m === 'alt' || m === 'option' || m === 'opt') chord.alt = true;
+    else if (m === 'shift') chord.shift = true;
+    else return text;
+  }
+  return formatChord(chord, mac);
+}
+
 /** ARIA's names of the keys `Named` shows as symbols (`aria-keyshortcuts` uses `KeyboardEvent.key`). */
 const AriaNamed: Readonly<Record<string, string>> = {
   arrowup: 'ArrowUp',

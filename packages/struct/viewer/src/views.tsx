@@ -260,7 +260,8 @@ export function DefaultParts(): PlaceContribution[] {
       id: 'core.toolbar.spin',
       label: 'Spin',
       icon: 'orbit',
-      group: 'spin',
+      // the view menu's groups: the view (Spin, Measure), then the panels it opens (Canvas settings, Export, Sequence)
+      group: 'view',
       where: 'more',
       command: 'camera.spin',
       pressed: (v) =>
@@ -283,9 +284,10 @@ export function DefaultParts(): PlaceContribution[] {
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.measure',
-      label: 'Measure (M)',
+      label: 'Measure',
       icon: 'ruler',
-      group: 'mode',
+      group: 'view',
+      shortcut: 'M',
       where: 'more',
       command: 'measurement.start',
       // the measure tool (plugin › Tools › Tool mode): pressed while on, a press ends it
@@ -359,7 +361,9 @@ export function DefaultParts(): PlaceContribution[] {
       id: 'core.toolbar.export',
       label: 'Export image',
       icon: 'download',
-      group: 'more',
+      group: 'look',
+      where: 'more',
+      shortcut: 'mod+E',
       command: 'view.export',
       run: (v) => void v.run('view.export', { section: 'image' }),
     },

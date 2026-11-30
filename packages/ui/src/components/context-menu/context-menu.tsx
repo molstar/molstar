@@ -7,6 +7,7 @@
  */
 
 import { type Child, createRoot, DomHost, isInside, menuKeys, on, rememberFocus } from '../../dom/index.js';
+import { keyHint } from '../../commands/keys.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { classes } from './_generated/context-menu.module.css.js';
@@ -23,7 +24,7 @@ export interface ContextMenuItem {
    * or a layer's), or a small view of its own (a type's glyph). A menu with a picture keeps the slot for every row.
    */
   picture?: ContextMenuPicture;
-  /** Its key, as text (`⌘K`), quiet at the row's end. */
+  /** Its key, as text (`⌘K`, or `mod+K`, `Alt+↑`: shown per platform, `keyHint`), quiet at the row's end. */
   shortcut?: string;
   /**
    * One of a single choice (`menuitemradio`): the chosen one (true) in the accent with a check at the row's end. Set on
@@ -127,6 +128,33 @@ export function openMenuBeside(
       : { x: r.right + gap, y: r.top, bottom: r.bottom },
     items,
     onClose,
+  );
+}
+
+/**
+ * Opens a menu under a button inside its panel (a toolbar's filters): its start edge on the button's start edge (the
+ * right edges in RTL), above the button where it would leave the window's bottom; flipped to the button's end edge where
+ * it would leave the window's side. Otherwise as `openContextMenu`.
+ */
+export function openMenuBelow(
+  root: HTMLElement,
+  anchor: Element,
+  items: readonly ContextMenuItem[],
+  onClose?: () => void,
+  options?: ContextMenuOptions,
+): () => void {
+  const r = anchor.getBoundingClientRect();
+  const rtl = getComputedStyle(anchor).direction === 'rtl';
+  // A unit (styles §3) clear of the button.
+  const gap = 4;
+  return openMenu(
+    root,
+    rtl
+      ? { x: r.right, y: r.bottom + gap, alignEnd: true, bottom: r.top - gap }
+      : { x: r.left, y: r.bottom + gap, bottom: r.top - gap },
+    items,
+    onClose,
+    options,
   );
 }
 
@@ -286,13 +314,13 @@ function openMenu(
               {item.shortcut && item.items?.length ? (
                 // both: one trailing cell (the row's columns stay), the key then the arrow in its slot
                 <span style="display: inline-flex; align-items: center">
-                  <kbd class={classes.keys}>{item.shortcut}</kbd>
+                  <kbd class={classes.keys}>{keyHint(item.shortcut)}</kbd>
                   <span class={classes.check} data-submenu-arrow="">
                     <Icon name="chevron-right" />
                   </span>
                 </span>
               ) : item.shortcut ? (
-                <kbd class={classes.keys}>{item.shortcut}</kbd>
+                <kbd class={classes.keys}>{keyHint(item.shortcut)}</kbd>
               ) : item.items?.length ? (
                 // a submenu's arrow at the row's end, as menus have it (the label never carries it)
                 <span class={classes.check} data-submenu-arrow="">
