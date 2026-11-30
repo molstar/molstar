@@ -510,7 +510,7 @@ decided are marked (d); `question`s go to the review gate (Gate 1) unless answer
   wells; the hover label; large assemblies (mocked); a secondary element's hover in one instance; Text mode; the band's
   scrolling (`question`).
 
-### Design questions for the author (Gate 1, the review)
+### Design questions for the author (Gate 1, the review; answered 2026-11-30: "Yes, as recommended")
 
 - **The mocks approved** (the author, 2026-11-30: "otherwise i think the mocks are fine"), with the notes below; the
   mocks' own open questions keep MOCKS' recommendations (New component in an Action select, Draw off after one cut, one

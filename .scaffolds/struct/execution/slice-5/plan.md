@@ -62,6 +62,14 @@ The rest of the plan is scheduled at Gate 1.
    reverses them.
 5. **Stage 2's order** (below; recommended as listed).
 
+**Answered** (the author, 2026-11-30): the mocks "otherwise i think the mocks are fine" (with the notes in
+`feedback.md`); the design questions, §10 and stage 2's order "Yes, as recommended". So: Home's descriptions on the
+header's tooltip and a short line inside when open; the band scrolls past a height only; a command declares a priority
+(loading first while nothing is loaded); Scene's tree hugs its rows; Escape closes an open overlay before a canvas
+tool; a run before an extension's part loads stays `failed` with its code; the three new plugin models public; a
+`live: false` edit's canvas on the committed value until release; History silent until commit; stage 2 as listed.
+Item 1 (TX in the app) after TX's fix round.
+
 ## Testing strategy
 
 Each fix with a test red on its parent; look items by the layout check and the look in the app, driving the gestures.
