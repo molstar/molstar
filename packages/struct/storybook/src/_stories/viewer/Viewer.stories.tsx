@@ -106,7 +106,7 @@ function viewerStory(
 /** The default viewer, 1CBS loaded. */
 export const Default = viewerStory({}, [
   'check: the rail (Home, Scene, Selection, Snapshots; History, Settings, Help; Theme), a press on the open tab folds the panel; every move a view.* command in the strip.',
-  'check: the pill at the bottom right (Interact | Select with its level, Reset camera, Expand, then View options, a monitor with a cog: Spin, Measure, Canvas settings, Export, Sequence, under the heading "View options"); Export opens a 640 px card, Canvas settings from it gives Back.',
+  'check: the pill at the bottom right (Interact | Select with its level, Reset camera, Expand (one click), then View options, a monitor with a cog, no heading: Spin, Measure, Illumination (and XR where the browser offers it) | Canvas settings, Export, Sequence (Scene at its row) | Fullscreen, Show controls, Controls › Panel and Display); Export opens its panel, Canvas settings from it gives Back.',
   'check: Escape closes the innermost (a card, then Expand), then clears the focus, then the selection; the status column at the bottom left (Undo after a load).',
 ]);
 

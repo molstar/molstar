@@ -389,8 +389,8 @@ export const DefaultShellLabels: ShellLabels = {
   railViews: 'Views',
   railTools: 'Tools',
   more: 'More',
-  hideViews: 'Hide the views',
-  showViews: 'Show the views',
+  hideViews: 'Hide controls',
+  showViews: 'Show controls',
   window: 'Window',
   cancel: 'Cancel',
   compactBar: 'Views',
@@ -431,9 +431,9 @@ export const DefaultShellLabels: ShellLabels = {
   expandedMessage: 'Expanded: Escape to come back',
   notExpandedMessage: 'Back from expanded',
   fullscreenTitle: 'Fullscreen',
-  toggleRailTitle: 'Show or hide the views',
-  viewsShownMessage: 'Views shown',
-  viewsHiddenMessage: 'Views hidden',
+  toggleRailTitle: 'Show or hide the controls',
+  viewsShownMessage: 'Controls shown',
+  viewsHiddenMessage: 'Controls hidden',
   maximizePaneTitle: 'Maximize the pane',
   maximizedMessage: 'Maximized: Escape to come back',
   allPanesMessage: 'All panes',
@@ -510,7 +510,7 @@ export class ShellModel {
   readonly #modal = new State<OpenLayer | undefined>(undefined);
   readonly #width = new State(0);
   readonly #area = new State({ width: 0, height: 0 });
-  readonly #modeOption: 'auto' | ShellMode;
+  readonly #modeOption: State<'auto' | ShellMode>;
   readonly #compactWidth: number;
   /** The right group's width when it is made (`ShellOptions.size`). */
   readonly #size: number;
@@ -564,16 +564,16 @@ export class ShellModel {
   constructor(options: ShellOptions = {}) {
     this.labels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
     this.#fullscreenAvailable = new State<true | string>(this.labels.fullscreenUnavailable);
-    this.#modeOption = options.mode ?? 'auto';
+    this.#modeOption = new State<'auto' | ShellMode>(options.mode ?? 'auto');
     this.#compactWidth = options.compactWidth ?? 720;
     this.#size = options.size ?? DefaultColumnSize;
     this.#top = options.top ?? 'split';
     this.#defaultLayout = defaultLayout();
     this.#layout = new State(validateLayout(options.layout) ?? this.#defaultLayout);
-    this.#mode = derive(this.#width, (w) =>
-      this.#modeOption !== 'auto' ? this.#modeOption : w > 0 && w < this.#compactWidth ? 'compact' : 'desktop',
+    this.#mode = derive([this.#width, this.#modeOption], (w, m) =>
+      m !== 'auto' ? m : w > 0 && w < this.#compactWidth ? 'compact' : 'desktop',
     );
-    if (this.#modeOption === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
+    if (this.#modeOption.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
     // A new list only when it changes (every layout write makes a new array).
     this.#hiddenViews = derive(
       this.#layout,
@@ -926,7 +926,7 @@ export class ShellModel {
       this.#maximized.set(undefined);
       const l = this.#placeMissing(this.#defaultLayout, [...this.#views.value.values()]);
       // Embedded keeps its rail hidden (the host page drives it).
-      this.#setLayout(this.#modeOption === 'embedded' ? setRail(l, false) : l);
+      this.#setLayout(this.#modeOption.value === 'embedded' ? setRail(l, false) : l);
     });
   }
 
@@ -1671,6 +1671,19 @@ export class ShellModel {
 
   get mode(): ReadonlyState<ShellMode> {
     return this.#mode;
+  }
+
+  /** The mode asked for (`ShellOptions.mode`, then `setModeOption`): `auto` follows the width. */
+  get modeOption(): ReadonlyState<'auto' | ShellMode> {
+    return this.#modeOption.asReadonly;
+  }
+
+  /**
+   * The mode from now on (shell §3.7): `auto` (by the width), `desktop` (docked beside the main area) or `compact` (the
+   * bottom sheet), as a person picks it (an app's layout menu: v5's controls display). Not saved: the layout is.
+   */
+  setModeOption(mode: 'auto' | ShellMode): void {
+    this.#modeOption.set(mode);
   }
 
   /**

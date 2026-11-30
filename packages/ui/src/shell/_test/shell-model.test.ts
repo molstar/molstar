@@ -168,6 +168,18 @@ describe('ShellModel', () => {
     expect(e.railShown.value).toBe(false);
   });
 
+  it('the mode picked at run time (v5 controls display): compact or desktop at any width, auto by the width again', () => {
+    const s = shell();
+    s.setWidth(1200);
+    s.setModeOption('compact');
+    expect(s.mode.value).toBe('compact');
+    s.setWidth(600);
+    s.setModeOption('desktop');
+    expect(s.mode.value).toBe('desktop');
+    s.setModeOption('auto');
+    expect([s.modeOption.value, s.mode.value]).toEqual(['auto', 'compact']);
+  });
+
   it('an unregistered view keeps its place; its layers close', () => {
     const s = shell();
     const undo = s.registerViews([view('extra', { order: 5 }), view('extra-card', { home: 'card' })]);

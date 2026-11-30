@@ -72,6 +72,7 @@ import { closeNarrationWhenHidden, openStoryOnLoad, StoryCardId } from './views/
 import { hostsPromptChrome } from './hosts-prompt.js';
 import { scenePickedCell } from './views/scene/scene-picked.js';
 import { followLogFilter } from './views/history/history-tab.js';
+import { type ViewerXr, withXr, XrPort } from './xr.js';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -96,6 +97,8 @@ export interface StructViewer {
   readonly root: HTMLElement;
   /** The attached view, when a canvas host was given. */
   readonly view: StructView | undefined;
+  /** The canvas's XR (viewer › Stage › The toolbar, XR): offered or not, presenting, `view.xr`. */
+  readonly xr: ViewerXr;
   /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
   readonly menu: CommandMenuModel;
   /** The spec's places resolved (viewer › Composition): overrides applied, the order lists' order. */
@@ -219,6 +222,8 @@ export async function createStructViewer(
     undo.push(() => menu.dispose());
     // the panes' open list, the stage panes' (made below, with the viewer)
     const openPanes = new State<readonly string[]>([]);
+    const xr = new XrPort();
+    undo.push(() => xr.unbind());
     const viewer: StructViewer = {
       plugin,
       spec,
@@ -234,6 +239,7 @@ export async function createStructViewer(
       get view() {
         return view;
       },
+      xr,
       run,
       settle: async () => {
         await plugin.settle();
@@ -394,6 +400,7 @@ export async function createStructViewer(
     const removeExtension = await plugin.extensions.mount(
       viewerExtension({
         shell,
+        xr,
         resolve: (name) => partIdsOf(name, ids()),
         open: (id, section, context) =>
           panes.isPane(id)
@@ -609,7 +616,7 @@ export async function createStructViewer(
 
     // The canvas, before the first load (viewer › Ports › Canvas host).
     if (options.canvasHost && canvasEl && plugin.views.value.length === 0) {
-      view = await plugin.attachCanvas(options.canvasHost(canvasEl));
+      view = await plugin.attachCanvas(withXr(options.canvasHost(canvasEl), xr));
       const attached = view;
       undo.push(() => plugin.detachCanvas(attached));
     }

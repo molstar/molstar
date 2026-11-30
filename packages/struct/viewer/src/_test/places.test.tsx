@@ -29,7 +29,7 @@ import {
 import { loadPaneChrome } from '../panes.js';
 import { chunkView, menuRows } from '../places.js';
 import { conditionalTabs } from '../layout.js';
-import { State } from '@molstar/core/reactive';
+import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { railGroup, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel } from '@molstar/ui/shell/shell-model';
 import { toolbarGroups } from '../stage.js';
@@ -109,7 +109,8 @@ describe('the stand-in in every place', () => {
     expect(m.el.querySelector('[data-stand="stand.pane.main"]')).toBeTruthy();
     const groups = toolbarGroups(m.viewer, m.viewer.places.toolbar as ToolbarPart[]);
     expect(groups.find((g) => g.id === 'stand')?.items.map((i) => i.id)).toEqual(['stand.toolbar.pill']);
-    const more = groups.find((g) => g.id === 'more')!.items[0].menu as readonly ToolbarMenuRow[];
+    // the More menu follows its parts' states (a state of its rows)
+    const more = (groups.find((g) => g.id === 'more')!.items[0].menu as ReadonlyState<readonly ToolbarMenuRow[]>).value;
     expect(more.map((r) => r.label)).toContain('Stand-in more');
     await plugin.commands.run('hover.set', { target: 'A:10' });
     expect(plugin.models.hover.current.value?.lines.map((l) => l.text)).toContain('Stand-in line');

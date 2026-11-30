@@ -280,7 +280,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     const m = mountShell(views(), {}, { viewMenu: false });
     m.shell.show('home');
     flush();
-    m.q<HTMLButtonElement>('nav button[aria-label="Hide the views"]')!.click();
+    m.q<HTMLButtonElement>('nav button[aria-label="Hide controls"]')!.click();
     flush();
     expect(m.shell.railShown.value).toBe(false);
     expect(m.rail()).toBeNull();
@@ -292,7 +292,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
 
   it('without `railToggle` the rail has no Hide', () => {
     const m = mountShell(views(), {}, { railToggle: false });
-    expect(m.q('nav button[aria-label="Hide the views"]')).toBeNull();
+    expect(m.q('nav button[aria-label="Hide controls"]')).toBeNull();
     m.dispose();
   });
 });

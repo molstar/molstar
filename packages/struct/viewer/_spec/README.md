@@ -123,12 +123,12 @@ are `config.<area>.<item>` (plugin › Configuration).
   folds). A saved layout leaves them out (they open when asked). The shell's card layer is unused: a layer over the
   panel could not be resized and hid the panel under it. A `card` part's `persistent` and `widthPx` are ignored.
 - **Moving between views is a command** (`view.open`, `view.show-section`, `view.back`, `view.close`, `view.pop-out`,
-  `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.next-theme`,
-  `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over `viewerSpec.legends.show`); effect
-  `view`, never a step). They are the page's: the viewer mounts them on its plugin as the `viewer` extension and removes
-  them with itself, so a headless plugin has none. A view is named by its part id or its last segment (`scene`); an
-  unknown one fails `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them.
-  Why: a host's rail, a key and ours do the same.
+  `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.set-layout`, `view.xr`,
+  `view.next-theme`, `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over
+  `viewerSpec.legends.show`); effect `view`, never a step). They are the page's: the viewer mounts them on its plugin as
+  the `viewer` extension and removes them with itself, so a headless plugin has none. A view is named by its part id or
+  its last segment (`scene`); an unknown one fails `struct.viewer.unknown-view`, one several parts end in
+  `struct.viewer.ambiguous-view` naming them. Why: a host's rail, a key and ours do the same.
 - **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): docked in the panel (on-demand, above) or a window over
   the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the bottom
   sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk
@@ -230,14 +230,28 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   Residue, Chain, each its own icon; then a group per other kind in the scene, one level kept per kind
   (`selection.set-granularity { kind, level }`): Volume (Cell, Segment, Whole volume), Shape (Group, Instance, Whole
   shape), Particles (Particle, Whole list), the structure's levels then headed Structure; the badge is the structure's),
-  Reset camera (Orient), Expand (pressed while expanded; its menu: Expand viewport, Fullscreen, greyed with the page's
-  reason), then More. Why Clear focus there: a click focuses, and its visuals had no way off on the canvas (the
-  selection bar shows only with a selection); the bar has no Unfocus of its own since. Why Expand on the pill: the
-  author's ask (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; its
-  menu's heading the same, a button with a menu having no tooltip): Spin (pressed while it spins), Measure (a submenu of
-  its kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind; pressed while on; Selection › Tools),
-  Canvas settings, Export, Sequence (the command menu at its group, with the sequence feature). A More row keeps its
-  toggle's check and its menu as a submenu.
+  Reset camera (Orient), Expand (pressed while expanded; one click, no menu: the author, 2026-11-30), then More. Why
+  Clear focus there: a click focuses, and its visuals had no way off on the canvas (the selection bar shows only with a
+  selection); the bar has no Unfocus of its own since. Why Expand on the pill: the author's ask (2026-11-27). **More**
+  is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no heading: the button names it; a
+  divider between groups only): the view (Spin, pressed while it spins; Measure, a submenu of its kinds: Distance,
+  Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection › Tools; Illumination, checked
+  while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers an immersive session for the
+  canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it), checked while presenting,
+  `view.xr`), the panels it opens (Canvas settings, Export, Sequence: Scene with the Sequence row picked, its inspector
+  below), then the layout (Layout modes, below). A More row keeps its toggle's check and its menu as a submenu; the rows
+  follow their parts' states (`ToolbarPart.visible`, `disabled`, a state `menu`): a row appears, greys or ungreys as its
+  state changes, so nothing is decided before the shell is mounted (Fullscreen was greyed for good by the reason the
+  shell held before it knew). A row's run closes the menu.
+- **Layout modes** (v5's layout, from the view menu's Layout group; Expand is the pill's): Fullscreen (the viewer's root
+  in the browser's fullscreen, `view.fullscreen`; greyed only where the page does not allow it, with why; with Expand
+  on, the canvas alone: v5's `expandToFullscreen`), Show controls (the rail and the panel, `view.show-tabs`: v5's
+  `showControls`), Controls › Panel: Full, Collapsed, Hidden (`view.set-layout { panel }`: the panel open, folded to the
+  rail, gone with the rail: v5's `regionState` of the controls) and Display: By the width, Beside the canvas, Bottom
+  sheet (`view.set-layout { controls }`, the shell's `setModeOption`: `auto`, `desktop`, `compact`; v5's
+  `controlsDisplay` `reactive`, `outside` and `landscape`, `portrait`; not offered embedded). v5's other regions: the
+  top (the sequence) is the Sequence row's style (None hides the band), the left (the state tree) and the bottom (the
+  log) are the State tree and History tabs. Not saved: the layout is (Layout).
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the
   playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not
   used: the stage's chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status
@@ -865,7 +879,8 @@ code: `@molstar/struct-plugin/testing-picks`).
   step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a search and a virtual
   list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
-- **The toolbar's Sequence item** (More): the command menu at the Sequence group (the band's commands).
+- **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
+  structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).
 - **`mountSequenceBand(plugin, element)`**: the band alone on any element (Parts a custom UI can mount alone), its chunk
   loaded at the mount; `dispose()`.
 
@@ -1503,7 +1518,10 @@ a canvas clears it, so a draw a frame later (`requestResize`) showed a blank fra
 blink. The sequence band's canvas (Seq*'s surface) does the same on its own. A create that fails half way disposes what
 it made (the context, the canvas) before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes
 the listener, disposes `Canvas3D` and the context and removes the canvas. Why in the viewer: it is the page's, and
-`@molstar/graphics` is the viewer's only for it (Names).
+`@molstar/graphics` is the viewer's only for it (Names). **XR** is the viewer's too (plugin › Canvas › Look and device):
+the viewer wraps the host it is given (`withXr`) and follows the engine's XR of the canvas it made (`XrPort`,
+`viewer.xr`: `supported`, `presenting`, `set`), let go when the canvas goes; `view.xr` enters and leaves (refused, with
+why, where the browser offers no session).
 
 ## Themes
 

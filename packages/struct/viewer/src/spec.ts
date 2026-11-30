@@ -133,6 +133,8 @@ export interface ToolbarPart extends PartBase {
   pressed?(viewer: StructViewer): ReadonlyState<boolean>;
   /** Shown while this holds (default: while its command is composed, `command`). */
   visible?(viewer: StructViewer): boolean | ReadonlyState<boolean>;
+  /** Greyed while this holds, a string its reason (Fullscreen where the page does not allow it); followed as it changes. */
+  disabled?(viewer: StructViewer): ReadonlyState<boolean | string>;
   badge?(viewer: StructViewer): ReadonlyState<IconRef | undefined>;
   /** The command it runs: absent from the plugin, the button is not shown. */
   readonly command?: string;

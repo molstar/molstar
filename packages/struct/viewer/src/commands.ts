@@ -10,8 +10,10 @@
 // has none. Effect `view`: never an undo step.
 
 import { codedError, type StructCommand, type StructExtension } from '@molstar/struct-plugin';
+import { railGroup, type ShellLayout } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { UiTheme } from './spec.js';
+import type { ViewerXr } from './xr.js';
 
 type NoArgs = Record<never, never>;
 
@@ -31,6 +33,13 @@ declare module '@molstar/struct-plugin' {
     'view.fullscreen': { args: { on?: boolean }; result: void };
     'view.reset-layout': { args: NoArgs; result: void };
     'view.show-tabs': { args: { on?: boolean }; result: void };
+    /**
+     * v5's layout (viewer › Layout, Layout modes): the controls' display (`auto` by the width, `desktop` beside the
+     * canvas, `compact` a bottom sheet) and the panel's state (`full`, `collapsed` to the rail, `hidden`).
+     */
+    'view.set-layout': { args: { controls?: ControlsDisplay; panel?: PanelState }; result: void };
+    /** The immersive session (XR) of the canvas: entered, left, or toggled (no `on`), where the browser offers it. */
+    'view.xr': { args: { on?: boolean }; result: void };
     'view.next-theme': { args: NoArgs; result: { theme: UiTheme } };
     /** The legends over the canvas: shown, hidden, or toggled (no `show`); kept in the settings' layout. */
     'view.legends': { args: { show?: boolean }; result: { show: boolean } };
@@ -43,9 +52,21 @@ declare module '@molstar/struct-plugin' {
   }
 }
 
+/** v5's controls display as the shell's mode (`outside`, `landscape`: desktop; `portrait`: compact; `reactive`: auto). */
+export type ControlsDisplay = 'auto' | 'desktop' | 'compact';
+/** v5's `regionState` of the controls: the panel open, folded to the rail, or gone with the rail. */
+export type PanelState = 'full' | 'collapsed' | 'hidden';
+
+/** The panel's state in a layout (`view.set-layout`'s `panel`). */
+export function panelState(l: ShellLayout): PanelState {
+  return !l.rail ? 'hidden' : railGroup(l)?.collapsed ? 'collapsed' : 'full';
+}
+
 /** What the commands act on: the shell, and the viewer's own (panes, the kept layout, the theme). */
 export interface ViewCommandHost {
   readonly shell: ShellModel;
+  /** The canvas's XR (none without a canvas host). */
+  readonly xr?: ViewerXr;
   /** The views a name may mean (a part id, or its last segment). */
   resolve(name: string): readonly string[];
   /** Opens a view: a pane where the person left it, any other by the shell (`context` its subject). */
@@ -261,6 +282,38 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       async run(args) {
         shell.toggleRail(args.on);
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
+      },
+    }),
+    cmd<{ controls?: ControlsDisplay; panel?: PanelState }>({
+      id: 'view.set-layout',
+      title: 'Set the layout',
+      category: Category,
+      effect: 'view',
+      alias: ['layout', 'controls', 'panel'],
+      async run(args) {
+        if (args.controls !== undefined) shell.setModeOption(args.controls);
+        if (args.panel !== undefined) {
+          shell.toggleRail(args.panel !== 'hidden');
+          const g = railGroup(shell.layout.value);
+          if (args.panel !== 'hidden' && g) shell.collapse(g.id, args.panel === 'collapsed');
+        }
+        return {};
+      },
+    }),
+    cmd<{ on?: boolean }>({
+      id: 'view.xr',
+      title: 'XR',
+      category: Category,
+      effect: 'view',
+      icon: 'glasses',
+      alias: ['vr', 'ar', 'virtual reality', 'augmented reality', 'headset'],
+      when: () => (host.xr?.supported.value ? true : 'This browser offers no XR session here'),
+      async run(args) {
+        const xr = host.xr;
+        if (!xr?.supported.value)
+          throw codedError('struct.viewer.xr-unavailable', 'This browser offers no XR session here');
+        await xr.set(args.on);
+        return { message: xr.presenting.value ? 'XR session started' : 'XR session ended' };
       },
     }),
     cmd<{ group?: string; command?: string; values?: object }>({

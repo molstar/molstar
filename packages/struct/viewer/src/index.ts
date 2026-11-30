@@ -7,7 +7,14 @@
 // `@molstar/struct-viewer`: the default UI over `@molstar/struct-plugin` (viewer › Names): `createStructViewer` and its
 // spec, the browser page's ports, the playback bar's host pieces, the theme.
 
-export { viewerExtension, type ViewCommandHost } from './commands.js';
+export {
+  type ControlsDisplay,
+  type PanelState,
+  panelState,
+  viewerExtension,
+  type ViewCommandHost,
+} from './commands.js';
+export { type EngineXr, type ViewerXr, withXr, XrPort } from './xr.js';
 export { LayoutKeeper, type PanePlace } from './layout.js';
 export { loadPaneChrome, StagePanes, type StagePanesOptions } from './panes.js';
 export { composePlaces, menuRows, partIdsOf, placeEntries, type ResolvedPlaces, resolvePlaces } from './places.js';

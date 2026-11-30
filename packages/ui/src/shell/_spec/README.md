@@ -309,10 +309,11 @@ keeps its state (a canvas is not rebuilt).
   on-demand one), Hide the rail, Reset layout (Show brings an instance back as itself, its key kept). A tab's (Shift+F10
   too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its
   top overlay.
-- **The rail's toggle** (`railToggle` prop, default on): a Hide button (») ends the rail's foot; with `layout.rail`
-  false the rail and every group of the right column are gone, and a star button in the main area's top-right corner
-  (`RailToggle`, not in compact) shows them again. The same in embedded, where the rail starts hidden. Showing a view of
-  the rail group shows the rail too.
+- **The rail's toggle** (`railToggle` prop, default on): a Hide button (», "Hide controls") ends the rail's foot; with
+  `layout.rail` false the rail and every group of the right column are gone, and a star button in the main area's
+  top-right corner (`RailToggle`, "Show controls", not in compact) shows them again. Why the words: v5's `showControls`
+  (the author, 2026-11-30). The same in embedded, where the rail starts hidden. Showing a view of the rail group shows
+  the rail too.
 
 ### 3.3 Docked groups and splitters
 
@@ -411,6 +412,8 @@ keeps its state (a canvas is not rebuilt).
   one frame; taken into the sheet, its pane would be blank). No windows layer, no rail toggle.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
+- **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,
+  `modeOption`: an app's layout menu, v5's controls display); not saved.
 
 ### 3.8 Motion
 
