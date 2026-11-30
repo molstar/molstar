@@ -227,21 +227,19 @@ describe('Superpose (viewer › Selection › Panel, Superpose)', () => {
 
   it('Apply’s Type and Add’s Show as are labelled selects (five long names are no strip), Name labelled', async () => {
     await open();
-    await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'component' });
-    await settle();
-    const body = (id: string) => m!.el.querySelector<HTMLElement>(`[data-section="${id}"]`)!;
-    expect(body('component').querySelector('[role=radiogroup]')).toBeNull();
-    for (const name of ['Show as', 'Name']) {
-      const field = body('component').querySelector(`[aria-label="${name}"]`)!;
-      expect(field.closest('[data-field]')!.firstElementChild!.textContent, name).toBe(name);
-    }
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'show-as' });
     await settle();
+    const body = (id: string) => m!.el.querySelector<HTMLElement>(`[data-section="${id}"]`)!;
+    expect(body('show-as').querySelector('[role=radiogroup]')).toBeNull();
+    for (const name of ['Type', 'Action']) {
+      const field = body('show-as').querySelector(`[aria-label="${name}"]`)!;
+      expect(field.closest('[data-field]')!.firstElementChild!.textContent, name).toBe(name);
+    }
     const type = body('show-as').querySelector<HTMLElement>('button[aria-label="Type"]')!;
     expect(type.textContent).toContain('Ball & Stick');
-    // Replace a switch, no strip (ui styles §5, when a strip fits)
+    // Action a select (three choices read whole), no strip and no switch (ui styles §5, when a strip fits)
     expect(body('show-as').querySelectorAll('[role=radio]').length).toBe(0);
-    expect(body('show-as').querySelector('[role=switch]')).not.toBeNull();
+    expect(body('show-as').querySelector('[role=switch]')).toBeNull();
   });
 
   it('a method that cannot be used is listed greyed with its reason', async () => {

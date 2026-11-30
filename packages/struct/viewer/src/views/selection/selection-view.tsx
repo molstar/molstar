@@ -52,6 +52,19 @@ const LayerKindIcons: Readonly<Record<LayerKind, IconName>> = {
   substance: 'sparkles',
 };
 
+/** Show as's Action: where the type goes (a select: three choices read whole at 280 px, mocks › Show as). */
+const ShowActions: readonly (readonly [string, string])[] = [
+  ['add', 'Add'],
+  ['replace', 'Replace'],
+  ['component', 'New component'],
+];
+/** Its Apply names what happens. */
+const ShowActionApply: Readonly<Record<'add' | 'replace' | 'component', string>> = {
+  add: 'Add',
+  replace: 'Replace',
+  component: 'Make component',
+};
+
 /** Selection's own place in the rail. */
 export const SelectionId = 'core.tab.selection';
 
@@ -365,45 +378,52 @@ function Sections(props: { model: SelectionPanelModel }) {
   return (
     <ExpandableList>
       <ColorSection model={model} />
-      <Section model={model} id="show-as" label="Apply" apply={() => model.showAs()}>
+      <Section
+        model={model}
+        id="show-as"
+        label={derive(model.showAction, (a) => ShowActionApply[a])}
+        apply={() => model.showAs()}
+      >
         {() => (
           <>
+            {/* one card (mocks › Show as): the type, where it goes, a New component's name; one Apply */}
             <FormGroup>
+              <Show when={derive(model.showAction, (a) => (a === 'component' ? 'none' : 'types'))}>
+                {(which) => (
+                  <Choice
+                    label="Type"
+                    options={which === 'none' ? [['none', 'None'], ...ShowTypes] : ShowTypes}
+                    value={model.showType}
+                    onChange={(v) => model.showType.set(v)}
+                  />
+                )}
+              </Show>
               <Choice
-                label="Type"
-                options={ShowTypes}
-                value={model.showType}
-                onChange={(v) => model.showType.set(v as typeof model.showType.value)}
+                label="Action"
+                options={ShowActions}
+                value={model.showAction}
+                onChange={(v) => model.showAction.set(v as typeof model.showAction.value)}
               />
-              {/* Replace: a boolean, a switch (ui styles §5, when a strip fits) */}
-              <ParamsForm form={model.showOptions} />
+              <Show when={derive(model.showAction, (a) => a === 'component' || undefined)}>
+                {() => (
+                  <FieldRow label="Name">
+                    <TextInput value={model.componentName} aria-label="Name" onInput={(v) => model.typeName(v)} />
+                  </FieldRow>
+                )}
+              </Show>
             </FormGroup>
+            {/* a removal is Scene's: its row's ⋯ (mocks › Show as) */}
+            <p class="msui-muted msui-block" data-show-as-hint="">
+              A representation is removed from its row in Scene.
+            </p>
+            <ActionToolbar
+              label="Show as actions"
+              actions={[
+                { id: 'scene', label: 'Open Scene', icon: 'layers', labelled: true, run: () => void model.openScene() },
+              ]}
+            />
           </>
         )}
-      </Section>
-      <Section model={model} id="component" label="Add" apply={() => model.addComponent()}>
-        {() => {
-          model.suggestName();
-          return (
-            <>
-              <FormGroup>
-                <FieldRow label="Name">
-                  <TextInput
-                    value={model.componentName}
-                    aria-label="Name"
-                    onInput={(v) => model.componentName.set(v)}
-                  />
-                </FieldRow>
-                <Choice
-                  label="Show as"
-                  options={[['none', 'None'], ...ShowTypes]}
-                  value={model.componentType}
-                  onChange={(v) => model.componentType.set(v as typeof model.componentType.value)}
-                />
-              </FormGroup>
-            </>
-          );
-        }}
       </Section>
       <Section model={model} id="measure" trailing={count(model.measure.added)}>
         {() => <MeasureBody model={model.measure} />}

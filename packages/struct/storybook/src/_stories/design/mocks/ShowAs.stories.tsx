@@ -39,8 +39,8 @@ const decides = [
 ];
 
 const questions = [
-  'Action as a select (the mock: it fits beside Type, and “New component” reads whole) or as three segments under its own caption?',
-  'Replace: replace every representation of the selection’s components, or only the ones of the picked type’s kind?',
+  'answered (built, SELECTION): Action a select, as the mock; the selection bar’s Show as opens this card; Make a component’s card gone.',
+  'Replace: replace every representation of the selection’s components, or only the ones of the picked type’s kind? (built: `representation.set`’s replace, unchanged)',
 ];
 
 type Where = 'add' | 'replace' | 'new';

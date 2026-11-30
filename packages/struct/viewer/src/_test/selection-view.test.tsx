@@ -96,7 +96,8 @@ describe('the Selection panel (F-SEL-11)', () => {
   it('the sections in order; nothing selected, each Apply greyed with its reason (EC-70)', async () => {
     await open();
     const ids = [...panel().querySelectorAll<HTMLElement>('[data-section]')].map((s) => s.dataset.section);
-    expect(ids).toEqual(['color', 'show-as', 'component', 'measure', 'clipping', 'move', 'superpose', 'focus']);
+    // Make a component is Show as's New component (one card)
+    expect(ids).toEqual(['color', 'show-as', 'measure', 'clipping', 'move', 'superpose', 'focus']);
     const apply = button(section('color'), 'Apply');
     expect(apply.getAttribute('aria-disabled')).toBe('true');
     expect(apply.dataset.tip).toBe('Select something first');
@@ -273,7 +274,9 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(buttons()).not.toContain('Reset');
     // one Clear all: the footer's, at its start (before Apply), none under the list
     expect(buttons().filter((t) => t === 'Clear all')).toHaveLength(1);
-    const footer = [...body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Clear all')!;
+    const footer = [...body.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Clear all',
+    )!;
     expect(body.querySelector('[data-layers] [role="toolbar"]')).toBeNull();
     expect(footer.nextElementSibling?.textContent).toContain('Apply');
     // each entry its ✕
@@ -312,21 +315,35 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(section('color').querySelector('input[type="range"]')).not.toBeNull();
   });
 
-  it('Show as: Type a select, Replace a switch, no strip (ui styles §5, when a strip fits); Replace on, Apply replaces', async () => {
+  it("Show as, one card: Type and Action selects; Replace names its Apply; New component its Name (the selection's words) and None", async () => {
     await plugin.api.selection.set({ target: 'A:10-17' });
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'show-as' });
     await settle();
     const body = section('show-as');
     expect(body.querySelector('[role="radiogroup"]')).toBeNull();
-    expect(body.querySelector('button[aria-haspopup="listbox"]')).not.toBeNull();
-    const replace = body.querySelector<HTMLElement>('[role="switch"]')!;
-    expect(replace.getAttribute('aria-checked')).toBe('false');
-    expect(body.textContent).toContain('Replace');
-    replace.click();
+    const pick = async (field: string, option: string) => {
+      body.querySelector<HTMLElement>(`button[aria-label="${field}"]`)!.click();
+      await settle();
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === option)!.click();
+      await settle();
+    };
+    // the hint: a removal is Scene's
+    expect(body.querySelector('[data-show-as-hint]')!.textContent).toContain('Scene');
+    await pick('Action', 'New component');
+    const name = body.querySelector<HTMLInputElement>('input[aria-label="Name"]')!;
+    expect(name.value).not.toBe('');
+    expect(name.value).not.toMatch(/Nothing selected/);
+    expect(button(body, 'Make component')).toBeDefined();
+    body.querySelector<HTMLElement>('button[aria-label="Type"]')!.click();
     await settle();
-    expect(replace.getAttribute('aria-checked')).toBe('true');
-    button(body, 'Apply').click();
+    expect([...document.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toContain('None');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    await pick('Action', 'Replace');
+    expect(body.querySelector('input[aria-label="Name"]')).toBeNull();
+    // the footer's Apply, named Replace (the Action field shows the word too)
+    [...body.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.trim() === 'Replace').at(-1)!.click();
     await settle();
     expect(ran.find((r) => r.id === 'representation.set')?.args).toMatchObject({ target: 'selection', replace: true });
     await plugin.commands.run('history.undo');

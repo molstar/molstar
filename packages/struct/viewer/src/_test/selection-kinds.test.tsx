@@ -85,12 +85,14 @@ describe('the summary and the chip by kind', () => {
 });
 
 describe('the sections filter what they read', () => {
-  it('cells only: Color, Show as, Make a component greyed with their words; Focus and Clipping not', async () => {
+  it('cells only: Color, Show as (its New component too) greyed with their words; Focus and Clipping not', async () => {
     await plugin.api.selection.set({ part: cells(14) });
     const why = 'Select atoms first (the selection is 14 volume cells)';
     expect(model.reason.color.value).toBe(why);
     expect(model.reason['show-as'].value).toBe(why);
-    expect(model.reason.component.value).toBe(why);
+    model.showAction.set('component');
+    expect(model.reason['show-as'].value).toBe(why);
+    model.showAction.set('add');
     // Expand to and Around read every part (their levels say why)
     expect(model.needsSelection.value).toBeUndefined();
     expect(model.reason.focus.value).toBeUndefined();

@@ -142,8 +142,11 @@ describe('the summary (F-SEL-11)', () => {
 
 describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () => {
   it('EC-70: nothing selected, each says what to select; selected, they can run', async () => {
-    for (const id of ['color', 'show-as', 'component', 'focus'] as const)
-      expect(reason(id)).toBe('Select something first');
+    for (const id of ['color', 'show-as', 'focus'] as const) expect(reason(id)).toBe('Select something first');
+    // Show as's New component: the same reason (one card)
+    model.showAction.set('component');
+    expect(reason('show-as')).toBe('Select something first');
+    model.showAction.set('add');
     // + Add with nothing selected cuts everything drawn
     expect(reason('clipping')).toBeUndefined();
     // Measure has no Apply: each kind its own reason
@@ -188,21 +191,26 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     model.layerKind.set('color');
   });
 
-  it('Show as and Make a component: their commands on the selection, the component then shown as its type', async () => {
+  it('Show as, one card: Add and New component (the old Make a component) on the selection, the component shown as its type', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
     model.showType.set('spacefill');
     expect((await model.showAs()).ok).toBe(true);
     expect(runs.at(-1)).toEqual({ id: 'representation.set', args: { target: 'selection', type: 'spacefill' } });
-    model.componentName.set('');
-    model.suggestName();
-    expect(model.componentName.value).toBe(model.summary.value.label);
+    // the name follows the selection's words until typed over: never "Nothing selected"
+    model.typeName('');
+    expect(model.componentName.value).toBe(SelectionPanelModel.nameOf(model.summary.value));
+    expect(model.componentName.value).not.toMatch(/Nothing selected/);
     // another target than Show as's (the same target is the component Show as made: the existing one)
     await plugin.api.selection.set({ target: 'A:1-5' });
-    model.componentName.set('My ligand');
-    model.componentType.set('ball-and-stick');
+    expect(model.componentName.value).toBe(SelectionPanelModel.nameOf(model.summary.value));
+    model.typeName('My ligand');
+    await plugin.api.selection.set({ target: 'A:1-5' });
+    expect(model.componentName.value).toBe('My ligand');
+    model.showType.set('ball-and-stick');
+    model.showAction.set('component');
     const steps = plugin.models.history.steps.value.length;
     const before = (await plugin.api.component.list({})).value?.length ?? 0;
-    const made = await model.addComponent();
+    const made = await model.showAs();
     expect(made.ok, made.message).toBe(true);
     // one group: the component and its representation, one undo step (v5's "with representation")
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
@@ -212,8 +220,11 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(listed.value).toHaveLength(before + 1);
     const ref = listed.value!.find((c) => c.label === 'My ligand')!.ref;
     expect(plugin.models.scene.children(ref).value.map((n) => n.label)).toEqual([expect.stringMatching(/ball/i)]);
+    model.typeName('');
     model.componentName.set('');
-    expect(reason('component')).toBe('Name the component');
+    expect(reason('show-as')).toBe('Name the component');
+    model.showAction.set('add');
+    model.typeName('');
   });
 
   it('v5’s fidelity: a layer on some types only; the measurement options; trace only', async () => {
@@ -868,10 +879,10 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
 
   it('Show as › Replace: `representation.set` with `replace`', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
-    model.showMode.set('replace');
+    model.showAction.set('replace');
     await model.showAs();
     expect(runs.at(-1)?.args).toMatchObject({ replace: true });
-    model.showMode.set('add');
+    model.showAction.set('add');
   });
 
   it('EC-93, EC-368: each structure’s row says its part and why; the reference first; most-atoms picks the larger', async () => {
