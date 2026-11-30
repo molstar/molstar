@@ -43,6 +43,19 @@ describe('the screenshot helper’s format', () => {
     helper.dispose();
   });
 
+  it('stays PNG for a transparent image in the HDR light mode (JPEG keeps no alpha)', () => {
+    const { helper, set } = standIn('hdr');
+    expect(helper.values.format.name).toBe('jpeg-hdr');
+    helper.behaviors.values.next({ ...helper.values, transparent: true });
+    expect(helper.values.format.name).toBe('png');
+    set('natural');
+    set('hdr');
+    expect(helper.values.format.name).toBe('png');
+    helper.behaviors.values.next({ ...helper.values, transparent: false });
+    expect(helper.values.format.name).toBe('jpeg-hdr');
+    helper.dispose();
+  });
+
   it('stays as picked, whatever the light mode', () => {
     const { helper, set } = standIn('classic');
     expect(helper.values.format.name).toBe('png');

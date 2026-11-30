@@ -583,7 +583,7 @@ export class ViewportScreenshotHelper extends PluginComponent {
   private followedFormat: string = 'png';
 
   private followLightMode() {
-    const name = lightModeImageFormat(this.plugin.lightMode);
+    const name = lightModeImageFormat(this.plugin.lightMode, this.values.transparent);
     const current = this.values.format.name;
     if (current !== this.followedFormat || current === name) return;
     const params = PD.getDefaultValues((this.params.format.map(name) as PD.Group<PD.Params>).params);
@@ -598,6 +598,8 @@ export class ViewportScreenshotHelper extends PluginComponent {
     super();
     this.followLightMode();
     this.subscribe(plugin.events.canvas3d.settingsUpdated, () => this.followLightMode());
+    // transparent turned on or off: a followed format with alpha or without (`lightModeImageFormat`)
+    this.subscribe(this.behaviors.values, () => this.followLightMode());
   }
 }
 
