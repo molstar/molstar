@@ -333,9 +333,13 @@ export function createCanvas3DPreparer(
     const { graphics } = parts;
     const previous = precompileItems;
     precompileItems = new Map();
-    planSignatures(list, propsList, precompileItems, previous, { interaction: true });
-    for (const [key, item] of previous) {
-      if (!precompileItems.has(key)) item.destroy();
+    try {
+      planSignatures(list, propsList, precompileItems, previous, { interaction: true });
+    } finally {
+      // the last precompile's items no plan took over destroyed, also where planning threw part way
+      for (const [key, item] of previous) {
+        if (!precompileItems.has(key)) item.destroy();
+      }
     }
     // the kernels too (the objects' culling, the sphere raster, the denoiser): requested by the plans; the per-vertex
     // sampling's (not in the signature) apart

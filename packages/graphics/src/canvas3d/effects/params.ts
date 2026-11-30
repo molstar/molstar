@@ -218,9 +218,12 @@ export function isBloomEnabled(props: PostprocessingProps) {
   return props.enabled && props.bloom.name === 'on';
 }
 
-/** Whether the glow light draws: enabled, and something in the scene is emissive */
+/**
+ * Whether the glow light draws: enabled, and something in the scene is emissive (props of before the glow light, e.g. a
+ * session's, have none: off)
+ */
 export function isGlowLightActive(scene: Scene, props: PostprocessingProps) {
-  return props.enabled && props.glowLight.name === 'on' && scene.emissiveAverage > 0;
+  return props.enabled && props.glowLight?.name === 'on' && scene.emissiveAverage > 0;
 }
 
 /**

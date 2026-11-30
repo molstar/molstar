@@ -10,7 +10,8 @@ import type { GraphicsContext, HostDrawDepth, RenderPassTarget, RenderTargetType
 import type { LayerPoint } from '../layers.js';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { ColorSpace, Renderer } from '@molstar/graphics/gl/renderer';
+import { type ColorSpace, getDisplayLight, type Renderer, type RendererProps } from '@molstar/graphics/gl/renderer';
+import type { Color } from '@molstar/core/util/color';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import type { ICamera } from '../camera.js';
@@ -25,7 +26,7 @@ import type { PassRegistry } from './pass-set.js';
 import { PostprocessingPass, type PostprocessingProps } from './postprocessing.js';
 import { EffectChain } from '../effects/chain.js';
 import type { ComposeProducer } from '../effects/compose.js';
-import type { ScreenEffect } from '../effects/effect.js';
+import type { EffectLight, ScreenEffect } from '../effects/effect.js';
 import type { EffectList } from '../effects/effect-list.js';
 import type { EffectPhase } from '../effects/effect.js';
 import type { EffectPriority } from '../effects/effect-order.js';
@@ -1098,10 +1099,13 @@ export class DrawPass {
 
   /** the type of the scene's colour targets as the frame being planned has them (`setChainType`) */
   private plannedColorType: RenderTargetType = 'uint8';
+  /** the colour space the chain was set for with it (`setChainType`) */
+  private plannedColorSpace: ColorSpace = 'display';
 
   /** The chain set for the scene's colour type: its output step then draws (as a clamp where off), so that what follows sees display values */
   private setChainType(type: RenderTargetType, colorSpace: ColorSpace) {
     this.plannedColorType = type;
+    this.plannedColorSpace = colorSpace;
     this.chain.setHdr(type !== 'uint8');
     this.chain.setColorSpace(colorSpace);
   }
@@ -1393,6 +1397,20 @@ export class DrawPass {
     }
   }
 
+  /** the effects' lights (`EffectIO.light`), of the renderer props they were made of: made again when these change */
+  private effectLight: { of: RendererProps['light']; color: Color; intensity: number; light: EffectLight } | undefined;
+
+  /** The renderer's lights in display values (`getDisplayLight`), for the effects */
+  private lightOf(renderer: Renderer): EffectLight {
+    const { light, ambientColor, ambientIntensity } = renderer.props;
+    const last = this.effectLight;
+    if (last && last.of === light && last.color === ambientColor && last.intensity === ambientIntensity)
+      return last.light;
+    const made = getDisplayLight(light, ambientColor, ambientIntensity);
+    this.effectLight = { of: light, color: ambientColor, intensity: ambientIntensity, light: made };
+    return made;
+  }
+
   private planChainOver(
     b: PassBuilder,
     ctx: RenderContext<ICamera>,
@@ -1414,7 +1432,18 @@ export class DrawPass {
     this.overlayContext = ctx;
     this.overlayProducts = products;
     this.overlayIllumination = illumination;
-    const io = { input: image, output, products, camera, scene, phase, overlay, view: ctx.view };
+    const io = {
+      input: image,
+      output,
+      products,
+      camera,
+      scene,
+      phase,
+      overlay,
+      view: ctx.view,
+      light: this.lightOf(ctx.renderer),
+      time: ctx.time,
+    };
     const result = this.chain.plan(b, io, props, undefined, overlay ? this.drawOverlay : undefined);
     if (result) this._chainLinear = this.chain.resultLinear;
     this.overlayContext = undefined;
@@ -1602,16 +1631,25 @@ export class DrawPass {
    * `RenderContext.phase`), post-processing (`_renderOutput`)
    */
   getColorTarget(
-    ctx: Pick<RenderContext, 'scene' | 'helper'>,
+    ctx: Pick<RenderContext, 'scene' | 'helper' | 'renderer'>,
     postprocessingProps: PostprocessingProps,
     phase?: EffectPhase,
   ): RenderTarget {
     const { scene } = ctx;
-    if (this.chain.isEnabled(postprocessingProps, scene, undefined, phase, OverlayPass.isEnabled(ctx.helper))) {
-      return this.chain.target;
-    } else if (PostprocessingPass.isEnabled(scene, postprocessingProps)) {
-      return this.postprocessing.target;
+    // the chain set as a frame of these props sets it (its output step draws where their light is kept above 1), not
+    // as the last plan left it: on passes shared by several views, another view's (`setChainType`)
+    const { plannedColorType, plannedColorSpace } = this;
+    const { colorSpace } = ctx.renderer.props;
+    this.setChainType(this.colorTypeFor(postprocessingProps, scene, colorSpace), colorSpace);
+    try {
+      if (this.chain.isEnabled(postprocessingProps, scene, undefined, phase, OverlayPass.isEnabled(ctx.helper))) {
+        return this.chain.target;
+      } else if (PostprocessingPass.isEnabled(scene, postprocessingProps)) {
+        return this.postprocessing.target;
+      }
+      return this.colorTarget;
+    } finally {
+      this.setChainType(plannedColorType, plannedColorSpace);
     }
-    return this.colorTarget;
   }
 }

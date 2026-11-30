@@ -469,6 +469,8 @@ export function createTexture(
     gl.bindTexture(target, texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    // a host sharing the context may leave it on (`WebGLHostDrawTarget`): data, never premultiplied
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     const segmented = SegmentedArray.is(array);
     const dataItemSize = dataTexelBytes / (array as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT;
     const read = (start: number, end: number) => {
@@ -572,6 +574,8 @@ export function createTexture(
     gl.bindTexture(target, texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    // a host sharing the context may leave it on (`WebGLHostDrawTarget`): data, never premultiplied
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     for (let k = 0; k < rows.length; k += 2) {
       const start = rows[k];
       const end = Math.min(rows[k + 1], image.height);

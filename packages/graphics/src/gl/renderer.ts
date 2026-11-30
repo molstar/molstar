@@ -394,6 +394,21 @@ function getLight(props: RendererProps['light'], colorSpace: ColorSpace, keyScal
   return { count, direction, color };
 }
 
+/**
+ * The key lights and the ambient colour of `props` in display values (sRGB, as set, intensities applied), whatever
+ * the colour space the renderer shades in: for an effect shading what it draws as the scene looks (`EffectIO.light`)
+ */
+export function getDisplayLight(
+  light: RendererProps['light'],
+  ambientColor: Color,
+  ambientIntensity: number,
+): Light & { ambient: Vec3 } {
+  return {
+    ...getLight(light, 'display', 1),
+    ambient: Vec3.scale(Vec3(), Color.toVec3Normalized(Vec3(), ambientColor), ambientIntensity),
+  };
+}
+
 export function getTransformedLightDirection(light: Light, t: Mat4): Light['direction'] {
   const tld = new Array(light.count * 3);
   for (let i = 0, il = light.count; i < il; ++i) {

@@ -143,6 +143,12 @@ export class MultiSamplePass {
   private readonly renderBuilder: PassBuilder;
   /** what the last frame drawn drew: the image marking composes over, the rest the last sample's (jittered) */
   private readonly _products = new FrameProductTable();
+  /**
+   * the products an output-only frame plans its effects with (`presentOutput`): those of the last frame drawn
+   * (`_products`), not the draw pass's last plan's, which a plan that drew nothing since replaced (a precompile, another
+   * view's or other props' prepare)
+   */
+  private readonly keptProducts = new FrameProductTable();
   get products(): FrameProducts {
     return this._products;
   }
@@ -465,7 +471,8 @@ export class MultiSamplePass {
     this.drawPass.useEffects(ctx.effects, props.postprocessing.priority);
     if (!this.hasOutputEffects(ctx, props)) return false;
     started?.();
-    this.planOutputEffects(b, ctx, props, this.composeTarget);
+    this.keptProducts.copyFrom(this._products);
+    this.planOutputEffects(b, ctx, props, this.composeTarget, this.keptProducts);
     const { drawPass, colorTarget: base } = this;
     this.setProducts(base, this.isLinear);
     drawPass.drawLayer(b, ctx, 'afterChain', base, 'read-only', this.products);
@@ -502,15 +509,20 @@ export class MultiSamplePass {
   }
 
   /**
-   * The chain's `output` effects (`ScreenEffect.phase`) on the accumulated `image`, into the color target, with the
-   * last sample's products (per eye, as the draw pass); false where none draws
+   * The chain's `output` effects (`ScreenEffect.phase`) on the accumulated `image`, into the color target, with
+   * `products` (the last sample's, as just planned, where undefined; per eye, as the draw pass); false where none draws
    */
-  private planOutputEffects(b: PassBuilder, ctx: RenderContext, props: Props, image: RenderTarget) {
+  private planOutputEffects(
+    b: PassBuilder,
+    ctx: RenderContext,
+    props: Props,
+    image: RenderTarget,
+    products: FrameProducts = this.drawPass.plannedProducts,
+  ) {
     const { drawPass, colorTarget } = this;
     const { camera } = ctx;
     const pp = props.postprocessing;
     if (!this.hasOutputEffects(ctx, props)) return false;
-    const products = drawPass.plannedProducts;
     if (StereoCamera.is(camera)) {
       drawPass.planChain(b, { ...ctx, camera: camera.left }, image, products, pp, colorTarget, 'output');
       drawPass.planChain(b, { ...ctx, camera: camera.right }, image, products, pp, colorTarget, 'output');

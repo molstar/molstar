@@ -184,6 +184,19 @@ export interface EffectInstance<V = any> {
   dispose(): void;
 }
 
+/**
+ * The scene's lights (`RendererProps.light`, `ambientColor`): `count` key lights, their directions in view space as
+ * the renderer's (the way the light travels: from the spherical angles of `RendererProps.light`) and colours
+ * (intensity included) as flat xyz triples, and the ambient colour; colours in display values (sRGB, as set), whatever
+ * the colour space the renderer shades in (`getDisplayLight`)
+ */
+export interface EffectLight {
+  readonly count: number;
+  readonly direction: ArrayLike<number>;
+  readonly color: ArrayLike<number>;
+  readonly ambient: ArrayLike<number>;
+}
+
 export interface EffectIO {
   readonly input: Texture;
   readonly output: RenderPassTarget;
@@ -195,6 +208,13 @@ export interface EffectIO {
   readonly scene: Scene;
   /** the view's frames (a `Canvas3D`'s); undefined where the image has no view (an image pass's) */
   readonly view?: EffectView;
+  /** the scene's lights (`EffectLight`), for effects shading what they draw as the scene; undefined where not known */
+  readonly light?: EffectLight;
+  /**
+   * the time of an image without a view, in ms (`ImagePass.time`: set by its user for a frame of an animation, e.g. a
+   * video's, from its start); undefined where none was set or the image has a view (`view.time` then)
+   */
+  readonly time?: number;
   /**
    * whether `input` is linear light (`RendererProps.colorSpace` linear): the effects before the output
    * step and the step itself; display (sRGB) values after it and where undefined

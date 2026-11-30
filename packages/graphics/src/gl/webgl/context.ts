@@ -916,6 +916,9 @@ export function createContext(gl: GLRenderingContext, props: Partial<WebGLContex
       if (!options?.lost) {
         resources.destroy();
         unbindResources(gl);
+      } else {
+        // nothing outside keeps them (the runtime programs' listener): the context collected with its resources
+        resources.detach();
       }
 
       xr.session?.removeEventListener('end', xr.clear);

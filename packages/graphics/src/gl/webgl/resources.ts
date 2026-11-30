@@ -145,6 +145,11 @@ export interface WebGLResources extends GraphicsResources {
   ) => VertexArray;
 
   destroy: () => void;
+  /**
+   * Lets go of what holds the resources from outside (the runtime programs' listener), without destroying them: a lost
+   * context's, whose objects are gone with it (`destroy({ lost: true })`), so that it can be collected
+   */
+  detach: () => void;
 }
 
 export function createResources(
@@ -602,6 +607,7 @@ export function createResources(
       return linkStatus;
     },
 
+    detach: () => removeRuntimePrograms(),
     destroy: () => {
       removeRuntimePrograms();
       programFailures.clear();

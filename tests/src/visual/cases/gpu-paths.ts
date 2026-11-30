@@ -343,6 +343,7 @@ async function checkViewportCropping(graphics: GraphicsContext) {
     uQuadScale: ValueCell.create(Vec2.create(0.5, 0.5)),
     tColor: ValueCell.create(white),
     uTexSize: ValueCell.create(Vec2.create(size, size)),
+    uTexOffset: ValueCell.create(Vec2()),
     dPackDepth: ValueCell.create(false),
     dUnpremultiply: ValueCell.create(false),
     dUnclamped: ValueCell.create(false),

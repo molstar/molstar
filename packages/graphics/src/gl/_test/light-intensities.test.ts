@@ -6,7 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { getLightIntensities, RendererParams } from '../renderer.js';
+import { Color } from '@molstar/core/util/color';
+import { getDisplayLight, getLightIntensities, RendererParams } from '../renderer.js';
 
 const light = (...intensities: number[]) =>
   intensities.map((intensity) => ({ ...RendererParams.light.defaultValue[0], intensity }));
@@ -32,5 +33,19 @@ describe('the light intensities by colour space', () => {
     expect(shown(two.ambient + (0.5 + 0.3) * two.keyScale)).toBeCloseTo(1, 6);
     // no key light: nothing to scale
     expect(getLightIntensities(0.5, [], 'linear').keyScale).toBe(1);
+  });
+});
+
+describe('the lights for effects', () => {
+  it('are in display values whatever the colour space: colours as set, intensities applied', () => {
+    const lights = [{ ...RendererParams.light.defaultValue[0], color: Color(0xff8000), intensity: 0.5 }];
+    const l = getDisplayLight(lights, Color(0x808080), 0.4);
+    expect(l.count).toBe(1);
+    expect(l.color[0]).toBeCloseTo(0.5, 6);
+    expect(l.color[1]).toBeCloseTo((0x80 / 255) * 0.5, 6);
+    expect(l.color[2]).toBe(0);
+    expect(l.ambient[0]).toBeCloseTo((0x80 / 255) * 0.4, 6);
+    // the direction as the renderer's: inclination 150, azimuth 320 by default
+    expect(l.direction[2]).toBeCloseTo(Math.cos((150 * Math.PI) / 180), 6);
   });
 });

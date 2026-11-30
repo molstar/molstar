@@ -16,7 +16,8 @@ ${texture_read_wgsl('tColor')}
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    var color = read_tColor(fragmentUv(in.position, uObject.uTexSize));
+    // from the offset on (a crop): positions from the top-left, as the rows
+    var color = read_tColor(fragmentUv(vec4<f32>(in.position.xy + uObject.uTexOffset, in.position.zw), uObject.uTexSize));
     #if defined(dUnpremultiply)
         // as PixelData.divideByAlpha: a texel without alpha kept, colors lifted above alpha clamped (but in the
         // extended range, where light above 1 is light)

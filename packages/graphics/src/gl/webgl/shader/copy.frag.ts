@@ -13,7 +13,7 @@ precision highp float;
 ${common}
 
 void main() {
-    vec2 coords = gl_FragCoord.xy / uTexSize;
+    vec2 coords = (gl_FragCoord.xy + uTexOffset) / uTexSize;
     #ifdef dTopDown
         // GL stores rows bottom to top
         coords.y = 1.0 - coords.y;

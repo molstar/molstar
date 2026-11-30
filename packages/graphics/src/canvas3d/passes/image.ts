@@ -166,6 +166,8 @@ export class ImagePass {
     this.limitToSupported = createSupportedPropsLimiter(graphics);
     this.applyEffects();
 
+    // the release the last targets scheduled cancelled: it would run on these (`holdingTargets`)
+    this.targets?.cancelRelease();
     this.targets = new PassTargets(graphics);
     this.reader?.dispose();
     this.readTarget = this.readCopy = this.readCopyHdr = this.reader = this.readTargetHdr = undefined;
@@ -195,6 +197,13 @@ export class ImagePass {
    * Renders with `graphics`, `renderer` and `helper` from now on, the passes are created again (the graphics context
    * changed, see `Canvas3D.contextChanged`)
    */
+  /**
+   * The time of the images rendered from now on, in ms (`EffectIO.time`): for the effects running with the time (a
+   * shader background) to move from one frame of an animation to the next, as a video's encoder sets it; undefined:
+   * none, the effects keep the time of the canvas's last frame
+   */
+  time: number | undefined = undefined;
+
   /** advanced by `setContext`: a render or read awaited across it starts over on the new context */
   private contextVersion = 0;
 
@@ -259,11 +268,14 @@ export class ImagePass {
    * waits long (a pipeline compiling, a busy GPU: the read was of released storage, zeros)
    */
   private async holdingTargets<T>(work: () => Promise<T>): Promise<T> {
-    this.targets.cancelRelease();
+    // the targets of now: a context change during `work` (`setContext`) replaces `this.targets`, whose storage the
+    // release scheduled here must not free
+    const targets = this.targets;
+    targets.cancelRelease();
     try {
       return await work();
     } finally {
-      this.targets.scheduleRelease(() => this.targets.releaseAll());
+      targets.scheduleRelease(() => targets.releaseAll());
     }
   }
 
@@ -379,6 +391,7 @@ export class ImagePass {
       helper: this.helper,
       frame: this._frame,
       effects: this.effects,
+      time: this.time,
     };
   }
 
@@ -587,12 +600,9 @@ export class ImagePass {
     const h = viewport?.height ?? height;
     const x = viewport?.x ?? 0;
     const y = viewport?.y ?? 0;
-    // the crop this frame's alone: a later `render` (a screenshot) of the whole frame; the targets kept until copied
-    try {
-      return await this.holdingTargets(() => this.renderVideoFrame(runtime, width, height, w, h, x, y, init));
-    } finally {
-      this.crop = undefined;
-    }
+    // the targets kept until copied
+    this.crop = undefined;
+    return await this.holdingTargets(() => this.renderVideoFrame(runtime, width, height, w, h, x, y, init));
   }
 
   private async renderVideoFrame(
@@ -610,40 +620,53 @@ export class ImagePass {
       const { graphics } = this;
       const output = (this.canvasOutput ??= graphics.createCanvasOutput?.(w, h));
       if (!output) return undefined;
-      this.crop = w !== width || h !== height ? { fullWidth: width, fullHeight: height, x, y } : undefined;
-      this.setSize(w, h);
+      // the whole frame rendered and its part copied (as a screenshot reads it, `readImage`): what is laid out over
+      // the view (a background's gradient or image, a vignette, a shader background) cut from the frame, not fitted to
+      // the part
+      this.setSize(width, height);
       output.setSize(w, h);
       await this.renderUnreleased(runtime);
       if (version !== this.contextVersion && changes < MaxContextChanges) continue;
       // the copy's pipeline for the canvas's format ready (its texture taken again to draw: one taken before an await
       // may have expired)
-      const copy = this.updateCanvasCopy();
+      const copy = this.updateCanvasCopy(x, y);
       const prepare = createPrepareBuilder(graphics, this.renderer);
-      this.planCanvasCopy(prepare, output.getTarget(), copy);
+      this.planCanvasCopy(prepare, output.getTarget(), copy, w, h);
       await prepare.whenReady();
       if (version !== this.contextVersion && changes < MaxContextChanges) continue;
       // drawn, submitted and taken in one task: the canvas's texture valid till it ends
-      this.planCanvasCopy(this.targets.createRenderBuilder(), output.getTarget(), copy);
+      this.planCanvasCopy(this.targets.createRenderBuilder(), output.getTarget(), copy, w, h);
       graphics.flush();
       return new VideoFrame(output.canvas, init);
     }
   }
 
-  /** the copy of the rendered image into the canvas (`getVideoFrame`): rows top-down, as a canvas's texture is */
-  private updateCanvasCopy() {
+  /**
+   * the copy of the rendered image into the canvas (`getVideoFrame`): rows top-down, as a canvas's texture is; from
+   * (`x`, `y`) of the image on (its top-left: a crop's)
+   */
+  private updateCanvasCopy(x = 0, y = 0) {
     const source = this.colorTarget.texture;
     const copy = (this.canvasCopy ??= createCopyRenderable(this.graphics, source, false, { topDown: true }));
     ValueCell.update(copy.values.tColor, source);
     ValueCell.update(copy.values.uTexSize, Vec2.set(copy.values.uTexSize.ref.value, this._width, this._height));
+    ValueCell.update(copy.values.uTexOffset, Vec2.set(copy.values.uTexOffset.ref.value, x, y));
     copy.update();
     return copy;
   }
 
-  private planCanvasCopy(b: PassBuilder, target: RenderTarget, copy: CopyRenderable) {
+  /** the copy into the canvas's target, of `width` × `height` (the part of the image copied) */
+  private planCanvasCopy(
+    b: PassBuilder,
+    target: RenderTarget,
+    copy: CopyRenderable,
+    width = this._width,
+    height = this._height,
+  ) {
     b.begin(target, { label: 'image canvas copy' });
     if (b.drawing) {
-      this.graphics.setViewport(0, 0, this._width, this._height);
-      this.graphics.setScissor(0, 0, this._width, this._height);
+      this.graphics.setViewport(0, 0, width, height);
+      this.graphics.setScissor(0, 0, width, height);
     }
     b.quad(copy, RenderState.Default);
   }

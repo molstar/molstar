@@ -108,6 +108,7 @@ export function describeDisplayRange(
  * The image format an export takes in `mode` until one is picked: JPEG HDR (a gain map JPEG) in the HDR mode, whose
  * light above white a standard image would clip; PNG otherwise
  */
-export function lightModeImageFormat(mode: LightMode): 'png' | 'jpeg-hdr' {
-  return mode === 'hdr' ? 'jpeg-hdr' : 'png';
+export function lightModeImageFormat(mode: LightMode, transparent = false): 'png' | 'jpeg-hdr' {
+  // JPEG keeps no alpha: a transparent image stays PNG
+  return mode === 'hdr' && !transparent ? 'jpeg-hdr' : 'png';
 }

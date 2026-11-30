@@ -899,6 +899,9 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     rect = { x: 0, y: 0, width: texture.width, height: texture.height },
   ) {
     checkNotCallerFrame('a texture read');
+    // used again after a frame in a caller's encoder: that encoder submitted (`FrameScopeOptions`), what waited for it
+    // run (a read of that frame's maps then)
+    callerSubmitted();
     submit();
     const { width, height } = rect;
     const rowSize = width * bytesPerTexel;
@@ -2278,6 +2281,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     },
     waitForGpuCommandsComplete: async () => {
       checkNotCallerFrame('waitForGpuCommandsComplete');
+      // as a read: the caller's encoder submitted, its frame's reads mapped, so that waiting for them resolves
+      callerSubmitted();
       submit();
       await device.queue.onSubmittedWorkDone();
     },
@@ -2405,6 +2410,8 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
     },
 
     destroy: (options?: GraphicsDestroyOptions) => {
+      // what waited for a caller's submit: the mapped reads settled, the released resources destroyed
+      callerSubmitted();
       preservedColor?.destroy();
       preservedColor = undefined;
       destroyed = true;

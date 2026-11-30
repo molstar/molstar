@@ -4,7 +4,6 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import type { Subscription } from 'rxjs';
 import type { RenderTargetType } from '@molstar/graphics/gl/context';
 import type { ColorSpace } from '@molstar/graphics/gl/renderer';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
@@ -19,6 +18,7 @@ import {
   type EffectContext,
   type EffectInstance,
   type EffectIO,
+  type EffectLight,
   type EffectView,
   type EffectPhase,
   type EffectStage,
@@ -27,7 +27,7 @@ import {
   EffectStages,
   underHelpers,
 } from './effect.js';
-import { EffectUnlisted } from './effect-list.js';
+import { type CanvasEffect, EffectUnlisted } from './effect-list.js';
 import { ToneMappingEffect } from './tone-mapping.js';
 
 /** The output step's value where it draws though off: a clamp (`EffectChain.setHdr`) */
@@ -50,6 +50,10 @@ export interface EffectChainIO {
   readonly overlay?: boolean;
   /** the view's frames (`EffectIO.view`) */
   readonly view?: EffectView;
+  /** the scene's lights (`EffectIO.light`) */
+  readonly light?: EffectLight;
+  /** the time of an image without a view (`EffectIO.time`) */
+  readonly time?: number;
 }
 
 /**
@@ -131,8 +135,6 @@ export class EffectChain {
    * only for effects that draw, its targets' storage released by `PassTargets` when unused
    */
   private readonly instances = new Map<ScreenEffect, EffectInstance>();
-  /** the instance of a descriptor no list holds any more dropped (`EffectUnlisted`) */
-  private readonly unlistedSub: Subscription;
   private readonly builder: PassEffectBuilder;
   /** the effects of the plan being made (`collect`) */
   private readonly active: ScreenEffect[] = [];
@@ -178,13 +180,9 @@ export class EffectChain {
     this.effects = effects;
     this.withOutputStep = withOutputStep(effects);
     this.builder = new PassEffectBuilder(graphics);
-    // made again on its next use where it comes back
-    this.unlistedSub = EffectUnlisted.subscribe((effect) => {
-      const instance = this.instances.get(effect as ScreenEffect);
-      if (!instance) return;
-      instance.dispose();
-      this.instances.delete(effect as ScreenEffect);
-    });
+    this.ref = new WeakRef(this);
+    Chains.add(this.ref);
+    listenUnlisted();
     this.io = {
       input: this.target.texture,
       output: this.target,
@@ -243,14 +241,28 @@ export class EffectChain {
     this.withOutputStep = withOutputStep(effects);
   }
 
+  /**
+   * the instance of `effect`, made on first use; undefined where making it threw (said once, the effect then skipped as
+   * unsupported until its descriptor is replaced: a frame never throws for it)
+   */
   private instanceOf(effect: ScreenEffect) {
     let instance = this.instances.get(effect);
     if (!instance) {
-      instance = effect.create(this.ctx);
+      if (this.failed.has(effect)) return undefined;
+      try {
+        instance = effect.create(this.ctx);
+      } catch (e) {
+        this.failed.add(effect);
+        console.error(`Screen effect '${effect.id}' could not be made; it is skipped`, e);
+        return undefined;
+      }
       this.instances.set(effect, instance);
     }
     return instance;
   }
+
+  /** the descriptors whose instance could not be made (`instanceOf`) */
+  private readonly failed = new WeakSet<ScreenEffect>();
 
   /**
    * the effects drawing with `props`, of `stages` and `phase` (all where undefined; `overlay`: as `EffectChainIO`),
@@ -280,7 +292,7 @@ export class EffectChain {
       if (!overlay && stages && !stages.includes(stageOf(effect))) continue;
       if (!overlay && phase && this.phaseOf(effect, false, false) !== phase) continue;
       const instance = this.instanceOf(effect);
-      if (instance.isSupported && !instance.isSupported(value)) continue;
+      if (!instance || (instance.isSupported && !instance.isSupported(value))) continue;
       drawing.push(effect);
     }
     // where the overlay is drawn: after the last effect under it, those up to it per sample; an underlay in its own
@@ -321,7 +333,7 @@ export class EffectChain {
       const value = props[effect.id];
       if (value === undefined || !effect.isEnabled(value, scene)) continue;
       const instance = this.instanceOf(effect);
-      if (instance.isSupported && !instance.isSupported(value)) continue;
+      if (!instance || (instance.isSupported && !instance.isSupported(value))) continue;
       return true;
     }
     return false;
@@ -360,6 +372,8 @@ export class EffectChain {
     effectIO.viewport = io.camera.viewport;
     effectIO.scene = io.scene;
     effectIO.view = io.view;
+    effectIO.light = io.light;
+    effectIO.time = io.time;
     const output = io.output ?? this.target;
     let lastImage = -1;
     if (afterImage) {
@@ -415,9 +429,40 @@ export class EffectChain {
     return count;
   }
 
+  /** in `Chains`, until disposed */
+  private readonly ref: WeakRef<EffectChain>;
+
+  /** Drops the instance of `effect` (no list holds it any more, `EffectUnlisted`): made again on its next use */
+  drop(effect: CanvasEffect) {
+    const instance = this.instances.get(effect as ScreenEffect);
+    if (!instance) return;
+    instance.dispose();
+    this.instances.delete(effect as ScreenEffect);
+  }
+
   dispose() {
-    this.unlistedSub.unsubscribe();
+    Chains.delete(this.ref);
     for (const instance of this.instances.values()) instance.dispose();
     this.instances.clear();
   }
+}
+
+/**
+ * The chains not disposed, held weakly: a chain its pass dropped without disposing it (a context replaced, a pass made
+ * again) is collected with what it holds, not kept by the module-level signal (`EffectUnlisted`)
+ */
+const Chains = new Set<WeakRef<EffectChain>>();
+let listening = false;
+
+/** One subscription for every chain: a descriptor no list holds any more dropped from each, the collected ones forgotten */
+function listenUnlisted() {
+  if (listening) return;
+  listening = true;
+  EffectUnlisted.subscribe((effect) => {
+    for (const ref of Chains) {
+      const chain = ref.deref();
+      if (chain) chain.drop(effect);
+      else Chains.delete(ref);
+    }
+  });
 }

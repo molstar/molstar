@@ -47,6 +47,8 @@ export type RenderContext<C extends ICamera | StereoCamera = Camera | StereoCame
   effects?: EffectList;
   /** What the effects read of the view's frames (`EffectIO.view`); undefined where the image has no view */
   view?: EffectView;
+  /** The time of an image without a view (`ImagePass.time`), in ms, for the effects running with the time (`EffectIO.time`) */
+  time?: number;
   /**
    * Builds the depth pyramid of the opaque depth drawn so far with the frame's camera, within the draw pass's builder:
    * the second phase of GPU culling tests against it (`Renderer.prepareCullSecond`), none culls in one phase.

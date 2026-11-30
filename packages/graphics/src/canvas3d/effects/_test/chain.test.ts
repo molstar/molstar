@@ -91,6 +91,26 @@ function effect(
 }
 
 describe('EffectChain', () => {
+  it('skips an effect whose instance cannot be made, said once, the others drawn', () => {
+    const draws: Draw[] = [];
+    const broken: ScreenEffect<boolean> = {
+      ...effect('broken', 'optics', draws),
+      create: () => {
+        throw new Error('no program');
+      },
+    };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const chain = new EffectChain(targets, [broken, effect('aa', 'antialias', draws)], 8, 8);
+    const io = { input: fakeTarget(), products: new FrameProductTable(), camera, scene };
+    const props = { enabled: true, broken: true, aa: true };
+    expect(() => chain.plan(builder, io, props)).not.toThrow();
+    chain.plan(builder, io, props);
+    expect(draws.map((d) => d.id)).toEqual(['aa', 'aa']);
+    expect(chain.isEnabled({ enabled: true, broken: true }, scene)).toBe(false);
+    expect(error).toHaveBeenCalledTimes(1);
+    chain.dispose();
+  });
+
   it('drops the instance of a descriptor no list holds any more, one another list holds kept', () => {
     const draws: Draw[] = [];
     const disposed: string[] = [];

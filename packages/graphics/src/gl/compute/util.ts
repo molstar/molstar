@@ -51,6 +51,11 @@ export const CopySchema = {
   ...QuadSchema,
   tColor: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   uTexSize: UniformSpec('v2'),
+  /**
+   * where the copy starts in the source, in its pixels, counted in the order of the rows it writes (from the top where
+   * `dTopDown`, and on WebGPU): a part of the source copied (a crop); 0 by default
+   */
+  uTexOffset: UniformSpec('v2'),
   /** pack the red channel (depth) into RGBA, for depth copies into non-float targets */
   dPackDepth: DefineSpec('boolean'),
   /** premultiplied color divided by its alpha (straight alpha, as images and video frames take it) */
@@ -76,6 +81,7 @@ export function createCopyRenderable(
     ...QuadValues,
     tColor: ValueCell.create(texture),
     uTexSize: ValueCell.create(Vec2.create(texture.getWidth(), texture.getHeight())),
+    uTexOffset: ValueCell.create(Vec2()),
     dPackDepth: ValueCell.create(packDepth),
     dUnpremultiply: ValueCell.create(!!options.unpremultiply),
     dUnclamped: ValueCell.create(!!options.unclamped),
