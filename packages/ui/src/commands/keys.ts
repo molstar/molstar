@@ -79,22 +79,41 @@ export function formatChord(chord: KeyChord, mac = isMac()): string {
 }
 
 /**
- * A key hint written as text (`mod+S`, `Alt+↑`, `Shift+mod+Z`) as this platform shows it (`⌘S`, `⌥↑`; `Ctrl+S`,
- * `Alt+↑`): every shown key goes through here or `formatChord`, so "mod" is never shown (commands §6.5). Text that is no
- * chord is kept (`F2`, `⌘K`, a value), a named key as its symbol (`ArrowUp`: `↑`).
+ * A key hint written as text (`mod+S`, `Alt+↑`, `Shift+mod+Z`, ARIA's `Control+Shift+Z`) as this platform shows it
+ * (`⌘S`, `⌥↑`, `⇧⌘Z`, `⌃⇧Z` on macOS; `Ctrl+S`, `Alt+↑`, `Ctrl+Shift+Z` elsewhere): every shown key goes through here or
+ * `formatChord`, so "mod" is never shown (commands §6.5). `mod` is ⌘ on macOS and Ctrl elsewhere; Control is ⌃ on
+ * macOS, Meta ⌘ (a real Control chord never shows as ⌘). The key `+` is written last (`mod++`). Text that is no chord is
+ * kept (`F2`, `⌘K`), a named key as its symbol (`ArrowUp`: `↑`). Only key hints come here: a value is shown as it is.
  */
 export function keyHint(text: string, mac = isMac()): string {
-  const parts = text.split('+');
-  if (parts.length < 2 || parts.some((p) => !p)) return Named[text.toLowerCase()] ?? text;
-  const chord: KeyChord = { key: parts[parts.length - 1] };
-  for (const p of parts.slice(0, -1)) {
+  const plus = text.endsWith('++');
+  const parts = (plus ? text.slice(0, -2) : text).split('+');
+  const key = plus ? '+' : parts.pop()!;
+  if (!plus && parts.length === 0) return Named[text.toLowerCase()] ?? text;
+  if (!key || parts.some((p) => !p)) return text;
+  let ctrl = false;
+  let alt = false;
+  let shift = false;
+  let meta = false;
+  for (const p of parts) {
     const m = p.toLowerCase();
-    if (m === 'mod' || m === 'cmd' || m === 'meta' || m === 'ctrl' || m === 'control') chord.mod = true;
-    else if (m === 'alt' || m === 'option' || m === 'opt') chord.alt = true;
-    else if (m === 'shift') chord.shift = true;
+    if (m === 'mod') mac ? (meta = true) : (ctrl = true);
+    else if (m === 'ctrl' || m === 'control') ctrl = true;
+    else if (m === 'meta' || m === 'cmd' || m === 'command') meta = true;
+    else if (m === 'alt' || m === 'option' || m === 'opt') alt = true;
+    else if (m === 'shift') shift = true;
     else return text;
   }
-  return formatChord(chord, mac);
+  const k = key.toLowerCase();
+  const cap = Named[k] ?? (key.length === 1 ? key.toUpperCase() : key);
+  if (mac) return `${ctrl ? '⌃' : ''}${alt ? '⌥' : ''}${shift ? '⇧' : ''}${meta ? '⌘' : ''}${cap}`;
+  return [
+    ...(ctrl ? ['Ctrl'] : []),
+    ...(alt ? ['Alt'] : []),
+    ...(shift ? ['Shift'] : []),
+    ...(meta ? ['Meta'] : []),
+    cap,
+  ].join('+');
 }
 
 /** ARIA's names of the keys `Named` shows as symbols (`aria-keyshortcuts` uses `KeyboardEvent.key`). */

@@ -105,7 +105,7 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
         icon: p.icon,
         group: p.group,
         ...(p.pressed ? { pressed: p.pressed(v) } : {}),
-        ...(p.shortcut ? { hint: p.shortcut } : {}),
+        ...(p.shortcut ? { keys: p.shortcut } : {}),
         ...(rows?.length ? { items: rows } : { run }),
       });
       continue;

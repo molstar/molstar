@@ -7,7 +7,7 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { ariaKeyShortcut, formatChord } from '../commands/keys.js';
+import { ariaKeyShortcut, formatChord, keyHint } from '../commands/keys.js';
 import type { CommandManager } from '../commands/manager.js';
 import type { KeyChord } from '../commands/types.js';
 import { Button } from '../components/button/button.js';
@@ -273,9 +273,6 @@ function sameRow(a: HistoryRow, b: HistoryRow): boolean {
   const c = b as typeof a;
   return a.step === c.step && a.undone === c.undone && a.current === c.current && a.reachable === c.reachable;
 }
-
-/** ARIA's key syntax as a hint ("Control+Shift+Z" → "Ctrl+Shift+Z"). */
-const keyHint = (keys: string) => keys.replace('Control', 'Ctrl');
 
 interface KeyLook {
   /** `aria-keyshortcuts`. */

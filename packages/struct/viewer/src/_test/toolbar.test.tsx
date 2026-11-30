@@ -95,7 +95,7 @@ describe('the pill, minimal', () => {
     expect(more.some((r) => r.heading)).toBe(false);
     // two groups (the view; the panels it opens): a divider between groups only; keys as hints at the row's end
     expect(more.map((r) => r.group)).toEqual(['view', 'view', 'look', 'look', 'look']);
-    expect(more.map((r) => r.hint)).toEqual([undefined, 'M', undefined, 'mod+E', undefined]);
+    expect(more.map((r) => r.keys)).toEqual([undefined, 'M', undefined, 'mod+E', undefined]);
     // toggles keep their check; a button with a menu is a submenu of its rows
     expect(more[0].pressed).toBeDefined();
     // Measure holds its kinds (CLIPPING's menu), each the tool on in that kind

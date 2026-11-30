@@ -191,10 +191,10 @@ export function LogView(props: LogViewProps) {
   let closeMenu: (() => void) | undefined;
   const closeMore = () => closeMenu?.();
   // More filters' rows: the other kinds, then the sources (a group), each checkable with its state; a press runs it and
-  // closes the menu (the shared menu's rule)
+  // closes the menu (the shared menu's rule). No counts: a row's end is a key's place (and a check's), and the rows are
+  // read at the open, so a count would be a snapshot; the toolbar's toggles carry the live counts
   const moreItems = (): ContextMenuItem[] => {
     const f = log.filter.value;
-    const n = counts.value;
     return [
       ...MoreKinds.map((kind) => ({
         id: kind,
@@ -202,7 +202,6 @@ export function LogView(props: LogViewProps) {
         icon: LogKindIcons[kind],
         toggle: true,
         checked: !!f.kinds?.includes(kind),
-        ...(n[kind] ? { shortcut: String(n[kind]) } : {}),
         run: () => chose(() => log.toggleKind(kind)),
       })),
       ...sources.value.map((c, i) => ({

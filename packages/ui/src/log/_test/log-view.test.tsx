@@ -259,8 +259,12 @@ describe('LogView', () => {
     expect(rows.map((r) => r.getAttribute('role'))).toEqual(Array(4).fill('menuitemcheckbox'));
     expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'false']);
     expect(menu.querySelectorAll('[role=separator]')).toHaveLength(1);
-    // a kind's count at the row's end
-    expect(row(menu, 'Success')!.querySelector('kbd')?.textContent).toBe('1');
+    // no count at the row's end (a key's place): its check shows instead
+    expect(row(menu, 'Success')!.querySelector('kbd')).toBeNull();
+    row(menu, 'Success')!.click();
+    flush();
+    expect(row(more(el), 'Success')!.getAttribute('aria-checked')).toBe('true');
+    expect(row(more(el), 'Success')!.querySelector('svg')).not.toBeNull();
   });
 
   it('each filter shows its kind: Errors, Warnings, Info; Success and Debug from the menu', () => {

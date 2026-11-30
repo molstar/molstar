@@ -188,5 +188,11 @@ describe('chord display', () => {
     expect(keyHint('50 %', false)).toBe('50 %');
     expect(keyHint('⌘K', true)).toBe('⌘K');
     expect(keyHint('Hyper+K', true)).toBe('Hyper+K');
+    // a real Control chord is ⌃ on macOS, never ⌘; ARIA's Meta is ⌘; the + key written last
+    expect(keyHint('Control+Shift+Z', true)).toBe('⌃⇧Z');
+    expect(keyHint('Control+Shift+Z', false)).toBe('Ctrl+Shift+Z');
+    expect(keyHint('Meta+Z', true)).toBe('⌘Z');
+    expect(keyHint('mod++', true)).toBe('⌘+');
+    expect(keyHint('mod++', false)).toBe('Ctrl++');
   });
 });
