@@ -110,9 +110,11 @@ describe('MultiSelectRow', () => {
     );
     const field = () => container.querySelector<HTMLButtonElement>('[aria-haspopup=dialog]')!;
     const value = () => container.querySelector<HTMLElement>('#reprs-value')!.textContent;
+    // the dialog is a dynamic import at its first open (off a form's start): its module in, then its frame
     const openList = async () => {
       field().click();
-      await tick();
+      await import('../multi-select-dialog.js');
+      for (let i = 0; i < 3; i++) await tick();
     };
     const options = () => [...document.querySelectorAll<HTMLElement>('[role=option]')];
     const shown = () =>

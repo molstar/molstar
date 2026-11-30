@@ -41,6 +41,9 @@ code's comments.
 
 ## 3. A multi-select: the checklist
 
+- **Its dialog is lazy** (`multi-select-dialog.tsx`, a dynamic import at the first open; `MultiSelectRow` keeps the row
+  and its summary): a form's start carries no checklist, search or scroll area. Why: the representations field put the
+  dialog in the viewer's start chunk (slice-4's CLIPPING-3).
 - **Closed, its field says what is chosen** (`checklistSummary`, `checklist.ts`): none, the param's `emptyValue` (a host
   for which none means every one says so: "All representations"), else the form's None; every one of two or more, the
   form's `everyChosen` (All; a host gives its own through `ParamsForm`'s `labels`: "All representations"); one or two,
