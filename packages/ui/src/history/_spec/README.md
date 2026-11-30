@@ -19,7 +19,8 @@ its sections (`history §3`).
   (one form; an end called late does not end a later group of the origin): an origin's turn (an agent's), whose runs
   join one entry while it is the latest; another origin's call closes it. A gesture's group ends at its end (commands
   §4.6 `endGesture`), not at the next other call. `end({ discard: true })`: its runs were put back (a cancelled drag),
-  so its entry, still the latest, is dropped: no step. Why: a drag cancelled is no change to undo.
+  so its entry, still the latest, is dropped: no step. Why: a drag cancelled is no change to undo. **Amendment** (a
+  public API, pending the author's yes): `beginGroup`'s end takes `{ discard }`.
 - **Top-level work is serialized** (one lock): each run has its checkpoint, so a failed one is restored without touching
   another's work. Work that passes its context back (`within`) is part of that step: no lock, no step.
 - **A step's `target`** (`run`'s option, text or a function of the value): what it changed, said beside its label (§4);

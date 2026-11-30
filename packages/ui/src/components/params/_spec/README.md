@@ -36,7 +36,8 @@ code's comments.
   its parent's on, `within`): a slider begins at its press (pointerdown, or a key that moves it), is live between (the
   frame lane), commits at its release with the last value (pointerup, its key's keyup, `change`, blur), and cancels on
   `pointercancel`, Escape or its row's end. A switch, a select, a typed number: one set, one edit. Why the field: the
-  views' press wrappers guessed the end with timers and missed keyboard drags.
+  views' press wrappers guessed the end with timers and missed keyboard drags. **Amendment** (a public API, pending the
+  author's yes): `FieldBinding.gesture`.
 
 ## 3. A multi-select: the checklist
 

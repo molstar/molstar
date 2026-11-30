@@ -92,7 +92,8 @@ an abandoned builder) loses the flag from the tree, the session and undo. A plai
   the flags reach cells by `updateCellState` or, without a builder, `syncNewStates`. `hiddenParts` (the parts of a
   node's object an app hides in its subtree: a structure's entities hidden by an eye) is one too, compared and saved by
   its items (`sameStateValue`; the others by truthiness): a tag instead is a version, and a version on a structure marks
-  its whole subtree `pending`.
+  its whole subtree `pending`. **Amendment** (a public API, pending the author's yes):
+  `StateTransform.State.hiddenParts`, saved as an array.
 - **Immutable's shared entries are worked around, not patched.** The bug is in immutable 4.3.9, 5.1.9 and 6.0.0-beta.1
   (the versions checked), and a patch of the dependency would not reach the packages' consumers. The cost: the first
   write after deletes copies the paths it takes. Revisit once Immutable is fixed (immutable-js#2279, open; TODO; the
