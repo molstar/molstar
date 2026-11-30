@@ -273,6 +273,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       text: input.text,
       heights,
       pads,
+      ...(input.fillHeight !== undefined ? { fillHeight: input.fillHeight } : {}),
+      ...(input.textDensity ? { textDensity: input.textDensity } : {}),
     });
   };
   const axes = new Map<string, AxisTransform | undefined>();
@@ -855,6 +857,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         bandEmpty,
         report: sectionReport,
         ...(input.figure ? { figure: true } : {}),
+        ...(input.fillHeight !== undefined ? { fillHeight: input.fillHeight } : {}),
+        ...(input.textDensity ? { textDensity: input.textDensity } : {}),
         ...(input.windows ? { windows: true } : {}),
         ...(gridY ? { y: gridY } : {}),
       };

@@ -736,6 +736,29 @@ export class SeqViewer extends ReactiveModel {
     this._rails.setShown(shown);
   }
 
+  /**
+   * The host's room for the view, px (_spec/README.md "Composition", The host's text options): a text section with no
+   * `height` fills it, its lines scrolling inside past it; undefined: capped by `section.maxPx` (the default).
+   */
+  fillHeight: number | undefined = undefined;
+  /** The host's text density: `compact` shorter lines; `regular` (the default). */
+  textDensity: 'regular' | 'compact' = 'regular';
+
+  /** Sets the host's room for a text (`fillHeight`); a frame follows when it changed. */
+  setFillHeight(px: number | undefined): void {
+    const v = px === undefined ? undefined : Math.max(0, Math.round(px));
+    if (v === this.fillHeight) return;
+    this.fillHeight = v;
+    this.schedule();
+  }
+
+  /** Sets the host's text density (`textDensity`); a frame follows when it changed. */
+  setTextDensity(density: 'regular' | 'compact'): void {
+    if (density === this.textDensity) return;
+    this.textDensity = density;
+    this.schedule();
+  }
+
   /** The emphasis the last frame drew (the selection, the highlights, the cursor): what a navigator's marks read. */
   get emphasis(): Emphasis {
     return this._emphasis.emphasis;

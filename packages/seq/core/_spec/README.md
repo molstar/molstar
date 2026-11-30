@@ -2932,6 +2932,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `ruler.labelGap`                                                                  | 48 px                                                                                                                  | the least between two ticks (the foundations' number); labels clear each other by an eighth of it                                                                                                                                                                                                                                                                                                                         |
 | `blocks.gapShare`, `blocks.groupGap`                                              | 0.25; 3 block gaps                                                                                                     | the gaps between blocks in view share at most a quarter of the row (positions keep three quarters at any count, each gap at most 12 px); a boundary between two assemblies reads wider (Circos), taken first, fixed                                                                                                                                                                                                       |
 | `blocks.emptyTracks`                                                              | `collapse`                                                                                                             | a stacked block's track with no items for that block is left out of its row (`keep`: its well); the first block too (a track's label and well sit in the first row that keeps it), a track of letters or any fixed height kept; a block with every track left out is its heading row alone; the chips share one row, left out where every chip is empty: Blocks                                                           |
+| `blocks.labels`                                                                   | `row`                                                                                                                  | a row's block labels in a label row above its tracks; `ruler`: on the first track's line when it is a ruler, each at its block's start in the text's ink and the ruler's numbers clear of it (one compact row of names and numbers: a band), else the label row: Blocks                                                                                                                                                   |
 | `blocks.runPx`, `blocks.readPx`                                                   | 2 CSS px; 1 device px                                                                                                  | below 2 px a block's gap and label are noise: consecutive ones are one run (a band, its count); inside a run a block is read and drawn while it can be seen (the joint rule with region reads); 0 for never and for every block                                                                                                                                                                                           |
 | `text.scale`, `text.groupGap`                                                     | 12 px a position, half a cell                                                                                          | the letter size a text opens at (its zoom); a space between words                                                                                                                                                                                                                                                                                                                                                         |
 | `text.lineGap`, `text.bandGap`                                                    | 10, 3                                                                                                                  | a line block reads as one when the line gap is the larger (10 and 3, the audit; were 8 and 2)                                                                                                                                                                                                                                                                                                                             |
@@ -2963,6 +2964,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `navigator.trackScale`, `navigator.trackMinPx`                                    | 0.25, 2 px                                                                                                             | a miniature reads as the view; a thinner track is not seen at dpr 1                                                                                                                                                                                                                                                                                                                                                       |
 | `navigator.marks`                                                                 | selection, highlights, cursor                                                                                          | where is what I picked; any subset                                                                                                                                                                                                                                                                                                                                                                                        |
 | `navigator.rail.grownPx`, `.grabShare`, `.tint`                                   | 6 px, 0.4, neutral                                                                                                     | a target in use; an alignment ruler's labels select columns, its bottom pans                                                                                                                                                                                                                                                                                                                                              |
+| `navigator.rail.atFit`                                                            | `quiet`                                                                                                                | at the fit a hairline with small knobs and a hover a place marked; `shown`: drawn and hovered there as at any zoom (a host whose rail is its only zoom control: a band)                                                                                                                                                                                                                                                   |
 | `navigator.overview.minPlotPx`, `.minPx`                                          | 160, 48 px                                                                                                             | a narrow frame gives way by the plot's width: the overview narrows to `minPx` to keep the plot `minPlotPx` wide, hides below it (the rows rail kept), then the label column and the tree, then the frame scrolls (the author's choice); any px, `minPlotPx` 0 never hides                                                                                                                                                 |
 | `navigator.square.maxCells`                                                       | 4,096                                                                                                                  | the square's lattice lines stay readable and a grid source's block-pair wants bounded (region reads); past it the lines are not drawn, said once; the picture always drawn                                                                                                                                                                                                                                                |
 | `internedStrings`                                                                 | 4,096                                                                                                                  | strings draw lists keep interned across frames, so a frame drawn again interns nothing; past it a full redraw starts the table again                                                                                                                                                                                                                                                                                      |
@@ -3608,7 +3610,12 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
   inside, a section past `canvas.maxHeight` scrolling the canvas as now), else its content's up to `section.maxPx` (600
   px; a host sizing its canvas to the content reads the box). Past it the placement is `clip`: its content scrolls
   inside, `top` px scrolled, clipped to the box. Why one cap: a reader's page should not grow by a section's data; a
-  host decides the room, per view or per section.
+  host decides the room, per view or per section. **A host's room** (`FrameInput.fillHeight`, the viewer's
+  `setFillHeight`): a text with no `height` is its content up to that page height below its top instead, its lines
+  scrolling inside past it (a band filling its pane as it is resized). **A host's density**
+  (`FrameInput.textDensity: compact`, the viewer's `setTextDensity`): a text's bands at 70 % of their height (never
+  under a letter's cell), 1 px between them, 4 px between lines; its breaking unchanged. Both are the host's, never the
+  spec's, and part of the frame's key.
 - **Tracks**: its leading ruler tracks (`headOf`: tracks of ruler layers alone) are a fixed head; the tracks below
   scroll under it by the viewport's `top` (`TracksNav` clamps it to `[0, content − box]`), clipped to the scrolled area
   (`scrollY` to `scrollEnd`, else the box's foot): wells, data, labels, tints, the rails of its bands. A band, a header
@@ -3862,36 +3869,38 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   at every size, a 1 px ring in `msui-bg`, growing about its centre while used; none on a pan-only rail, whose segment
   has round caps; over a cyclic origin two pieces, a knob at each true end, the axis's ends body), collapsed breaks a
   notch; the segment in a mid ink (`msui-text` at 55%, `navigator.rail.tint: accent` the accent's), full ink while used;
-  at the fit the segment is the hairline's weight and colour with small knobs (the loudest case quiet, still grabbable);
-  a rail's hover is its own: no hover card, no data hover, no track's header actions; its grab zone the ruler's height,
-  up from the rail row's foot (on an alignment's columns its lower `grabShare`: above it a drag selects columns), the
-  slim row whole; grown (`grownPx`) while hovered or dragged (`Emphasis.drag`); idle (not active) a quiet hairline with
-  no knobs and no target (at the fit it reads as the line); in a figure (an export) a plain segment, no knobs, no idle
-  state. Its hit is the `window` target with `navigator: 'rail'` (touch the wider hit: `hitView`'s `touch`), its unit
-  `railUnitAt`; a window over the whole axis (the fit) has no body to drag, so its body is a place as outside a window
-  (part `outside`; the author, 2026-11-21: the rail stays interactive at the fit): its hover marks the position (a 1.5
-  px tick, `Rail.markAt`) and names it, never the rail grown or lit; a sweep zooms to the region; its grips keep their
-  own hover. Over a run of small blocks the rail's place carries the run's `count` and `state`. On a section of blocks
-  its hit names the block under the unit, its system and its position (`block`), never the section's units. Rails are
-  part of a section's key by identity (a slim row takes room); which can move is not: the renderer sets it on the rails
-  each frame, an emphasis redraw too (an idle flip redraws the window pass alone). `railSections(view, hosted, mode)`:
-  every tracks section (`always`, the default: a declared navigator is the picture, the rail the precise control, both
-  drawn against one window); `unlessNavigator`: those no shown navigator binds along its positions (a declared navigator
-  and a host's replace its rail, a hidden one brings it back); `none`: no section (the viewer's
-  `navigator.positionsRail`). **Where**: `FrameInput.rails`'s value for a section is its row, or a list of rows
-  (`railRows(view, sections, hosted, place)`, the viewer's `navigator.railPlace`, one place or a list: a rail each,
-  `SectionLayout.rails`, `rail` the first; all on the one window, so a drag on any moves the others in the same frame;
-  the fallbacks first, then duplicates dropped: `[ruler, ruler]`, or `ruler` with no ruler beside `bottom`, is one
-  rail): `ruler` (below the ruler's border; a section with no ruler shown takes `bottom`), `bottom` (the slim row under
-  the last track), `top` (a slim row above the section's first track, below its header: what `navigator` gives a section
-  a declared `top` navigator binds along its positions, `bottom` for a `bottom` one, else `ruler`; a vertical overview
-  is no horizontal navigator), `pinned` (`Rail.pinned`: a slim row at the bottom edge of the frame (`size.height`),
-  outside the scrolled rows; the frame's foot is kept free of it (`ViewLayout.pinnedPx`: the fill band stops above it, a
-  content-sized canvas grows by it; sections with one stack up from the foot, the first lowest), drawn on its own
-  ground, and its press and hit are the section's wherever the page point is); in a figure the border whatever the row,
-  and no pinned row. Why `top`: the navigator is a part the host places, outside the canvas; the canvas's first row is
-  the one directly under a top navigator, so the rail beside it reads as its precise control. Why `pinned`: a tall view
-  keeps its horizontal control in reach at any scroll, as the ruler is kept at the top.
+  at the fit the segment is the hairline's weight and colour with small knobs (the loudest case quiet, still grabbable;
+  `navigator.rail.atFit: shown` draws it there as at any zoom and grows it on a hover, no place marked: a host whose
+  rail is its only zoom control, always in view); a rail's hover is its own: no hover card, no data hover, no track's
+  header actions; its grab zone the ruler's height, up from the rail row's foot (on an alignment's columns its lower
+  `grabShare`: above it a drag selects columns), the slim row whole; grown (`grownPx`) while hovered or dragged
+  (`Emphasis.drag`); idle (not active) a quiet hairline with no knobs and no target (at the fit it reads as the line);
+  in a figure (an export) a plain segment, no knobs, no idle state. Its hit is the `window` target with
+  `navigator: 'rail'` (touch the wider hit: `hitView`'s `touch`), its unit `railUnitAt`; a window over the whole axis
+  (the fit) has no body to drag, so its body is a place as outside a window (part `outside`; the author, 2026-11-21: the
+  rail stays interactive at the fit): its hover marks the position (a 1.5 px tick, `Rail.markAt`) and names it, never
+  the rail grown or lit; a sweep zooms to the region; its grips keep their own hover. Over a run of small blocks the
+  rail's place carries the run's `count` and `state`. On a section of blocks its hit names the block under the unit, its
+  system and its position (`block`), never the section's units. Rails are part of a section's key by identity (a slim
+  row takes room); which can move is not: the renderer sets it on the rails each frame, an emphasis redraw too (an idle
+  flip redraws the window pass alone). `railSections(view, hosted, mode)`: every tracks section (`always`, the default:
+  a declared navigator is the picture, the rail the precise control, both drawn against one window); `unlessNavigator`:
+  those no shown navigator binds along its positions (a declared navigator and a host's replace its rail, a hidden one
+  brings it back); `none`: no section (the viewer's `navigator.positionsRail`). **Where**: `FrameInput.rails`'s value
+  for a section is its row, or a list of rows (`railRows(view, sections, hosted, place)`, the viewer's
+  `navigator.railPlace`, one place or a list: a rail each, `SectionLayout.rails`, `rail` the first; all on the one
+  window, so a drag on any moves the others in the same frame; the fallbacks first, then duplicates dropped:
+  `[ruler, ruler]`, or `ruler` with no ruler beside `bottom`, is one rail): `ruler` (below the ruler's border; a section
+  with no ruler shown takes `bottom`), `bottom` (the slim row under the last track), `top` (a slim row above the
+  section's first track, below its header: what `navigator` gives a section a declared `top` navigator binds along its
+  positions, `bottom` for a `bottom` one, else `ruler`; a vertical overview is no horizontal navigator), `pinned`
+  (`Rail.pinned`: a slim row at the bottom edge of the frame (`size.height`), outside the scrolled rows; the frame's
+  foot is kept free of it (`ViewLayout.pinnedPx`: the fill band stops above it, a content-sized canvas grows by it;
+  sections with one stack up from the foot, the first lowest), drawn on its own ground, and its press and hit are the
+  section's wherever the page point is); in a figure the border whatever the row, and no pinned row. Why `top`: the
+  navigator is a part the host places, outside the canvas; the canvas's first row is the one directly under a top
+  navigator, so the rail beside it reads as its precise control. Why `pinned`: a tall view keeps its horizontal control
+  in reach at any scroll, as the ruler is kept at the top.
 - **The rows rail** (`placeRowsRail`, `SectionLayout.rowsRails`; `FrameInput.rails` by the rows track's address): the
   same `Rail` upright (`vertical`: along the page's y, its line and grab zone across on x; one geometry, drawn and hit
   by the same code, the coordinates turned at the rect and at the hit), `SlimRailPx` wide at the right edge (right of
@@ -3999,8 +4008,14 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
 - **Tracks** (`layout/blocks.ts`, `BlockPlacement`): `arrange: 'row'` (the default) lays the blocks end to end along one
   viewport with a gap between two (at most 12 px, the gaps inside the window sharing at most a quarter of the width,
   however many: EC-102); `stack` a block a row of the section's tracks, aligned at their first position, one zoom
-  (EC-102, EC-115). Each block's label in a row above its tracks, faded at its strip's width. Lays are kept by the block
-  and its first unit, so a pan keeps them (by the block too: a stack's blocks all start at 0).
+  (EC-102, EC-115). Each block's label in a row above its tracks, faded at its strip's width; with
+  `blocks.labels: ruler` a row whose first track draws a ruler has no label row: each label is on that ruler's line at
+  its block's start, in the text's ink, and the ruler's numbers clear it (`Placement.rulerLabels`, seeded into the
+  ruler's fit; a chip's label, in its pill, is not), each fitted to the room it is drawn in, the stride's rule
+  unchanged; the runs' labels go on that line too, the groups' brackets and the closing run stay in the foot. Why an
+  option: a band (a structure's chains over a canvas) wants one compact row; a figure of blocks keeps names and numbers
+  apart. Lays are kept by the block and its first unit, so a pan keeps them (by the block too: a stack's blocks all
+  start at 0).
 - **A chip** (`isChip`): a block of form `whole` (a molecule's default: its every residue in one slot) or of one
   position. A chip is **one unit** of its section however many residues it stands for (`blockUnits`): its strip shows
   its first position's cell, its pill and its hit stand for every position (the hit's `extent`), and a pair's end on it

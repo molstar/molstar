@@ -332,6 +332,13 @@ describe('the band: style, legend, follow (the view)', () => {
     const shown = () => viewerOf(q).view.view.value;
     // two views of one description: tracks first, lines of letters second
     expect(nodes(q, 'view').map((v) => v.params?.layout ?? 'tracks')).toEqual(['tracks', 'text']);
+    // the text's column centred, no height of its own (the host's room: the band's pane)
+    const text = nodes(q, 'view').find((v) => v.id === 'text')!;
+    expect(text.children?.map((c) => [c.params?.align, c.params?.height])).toEqual([['center', undefined]]);
+    // one numbering: the text's lines and group ends, no ruler track (the tracks view keeps its ruler)
+    const trackIds = (v: Node) => (v.children?.[0].children ?? []).filter((c) => c.kind === 'track').map((c) => c.id);
+    expect(trackIds(text)).toEqual(['letters', 'secondary']);
+    expect(trackIds(nodes(q, 'view').find((v) => v.id === 'main')!)).toEqual(['ruler', 'letters', 'secondary']);
     expect(shown()).toBeUndefined();
     const before = steps(q);
     const root = viewerOf(q).spec.root.value;
@@ -341,6 +348,12 @@ describe('the band: style, legend, follow (the view)', () => {
     // a structure described again (a chain picked) keeps the style's view
     await ok(q.commands.run('sequence.set-chains', { chains: ['A'] }));
     expect(shown()).toBe('/views/text');
+    // compact: the text view in Seq*'s compact density, a view's choice too
+    await ok(q.commands.run('sequence.set-style', { style: 'compact' }));
+    expect(shown()).toBe('/views/text');
+    expect(viewerOf(q).textDensity).toBe('compact');
+    await ok(q.commands.run('sequence.set-style', { style: 'text' }));
+    expect(viewerOf(q).textDensity).toBe('regular');
     await ok(q.commands.run('sequence.set-style', { style: 'tracks' }));
     expect(shown()).toBeUndefined();
     expect(steps(q)).toBe(before + 1);

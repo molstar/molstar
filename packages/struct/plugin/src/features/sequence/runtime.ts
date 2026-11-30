@@ -43,6 +43,7 @@ import {
   type StructureFacts,
   type StructureSide,
   structureFacts,
+  viewerItem,
 } from '@molstar/seqx-viewer/headless';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
 import type { EngineDataChange } from '../../engine/bridge.js';
@@ -151,8 +152,16 @@ export class SequenceRuntime {
       ],
       ports: { assets: () => ({ reader }) },
       history: () => history,
-      // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector)
-      config: [[SeqCoreConfig.render, { labelWidth: 0, labelGap: 0 }]],
+      // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector); the
+      // chains named on the ruler's line, one compact row of names and numbers; the rail, its only zoom control, shown
+      // at the fit as at any zoom; a plain vertical wheel the page's (the band scrolls only past its height)
+      config: [
+        [
+          SeqCoreConfig.render,
+          { labelWidth: 0, labelGap: 0, blocks: { labels: 'ruler' }, navigator: { rail: { atFit: 'shown' } } },
+        ],
+        [viewerItem('pointer.verticalWheel'), 'page'],
+      ],
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
     for (const ref of this.#structures()) this.#known.add(ref);
@@ -404,9 +413,14 @@ export class SequenceRuntime {
       .finally(() => this.#loading--);
   }
 
-  /** The band's style as the view a described structure shows (`text`: the text view; else the first). */
+  /**
+   * The band's style as the view a described structure shows (`text`, `compact`: the text view; else the first), and
+   * the text's density (`compact`: Seq*'s host density, shorter lines).
+   */
   #viewOptions(): { view?: string } {
-    return this.#state.style.value === 'text' ? { view: TextView } : {};
+    const style = this.#state.style.value;
+    this.viewer.setTextDensity(style === 'compact' ? 'compact' : 'regular');
+    return style === 'text' || style === 'compact' ? { view: TextView } : {};
   }
 
   /** The style changed: a described structure shows its view of it (a view's choice: no change of the spec). */

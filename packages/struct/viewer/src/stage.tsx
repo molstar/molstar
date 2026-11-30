@@ -10,7 +10,7 @@
 // The canvas fills it (the canvas host attaches into `[data-struct-canvas]`); over it only the chrome, in the canvas's
 // ink (F-SHELL-14): the status column at the bottom left (F-SHELL-11), the toolbar's pill at the bottom right once
 // something is loaded, the bottom row's slots, the playback bar in the top-left corner, the hover label, the glass
-// mark when empty (F-SHELL-13). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
+// mark when empty (F-SHELL-13), shown for the sequence band's pointer too (`hoverRelay`). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
@@ -24,6 +24,7 @@ import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { playbackPlace, StoryPlaybackBar } from './playback.js';
+import { ViewerRoot } from './theme.js';
 import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';
 import { hexOf as hex } from './views/volume/volume-words.js';
@@ -213,7 +214,73 @@ export function StructStage(props: StructStageProps) {
       insets={props.pane.insets}
       {...(props.reserve !== undefined ? { reserve: props.reserve } : {})}
       {...(props.topRight !== undefined || topRight !== null ? { topRight: [props.topRight ?? null, topRight] } : {})}
-      {...(props.overlays !== undefined ? { overlays: props.overlays } : {})}
+      overlays={[
+        props.overlays ?? null,
+        // the band's pointer relayed into the stage (`hoverRelay`): the canvas's hover label shown for it
+        <span {...{ [HoverRelay]: '', 'data-msui-hover-source': '' }} hidden />,
+      ]}
     />
   );
+}
+
+/** The element in the stage that relays a pointer outside it (the sequence band, a pane of its own) to its hover label. */
+export const HoverRelay = 'data-struct-hover-relay';
+
+/** A pointer relayed into the stage's hover label (`hoverRelay`). */
+export interface HoverRelayPort {
+  /** The pointer moved over the relayed element (client px): relayed once a frame, the last move. */
+  move(clientX: number, clientY: number, buttons: number): void;
+  /** The pointer left it (or it went): relayed at once. */
+  leave(): void;
+  dispose(): void;
+}
+
+/**
+ * Relays a pointer over `from` (the sequence band, outside the stage's element) to its stage's hover label (viewer ›
+ * Sequence, Hover label): its moves as the stage's own over a hover source (the label shows, at the corner or beside
+ * the pointer, kept inside the stage), at most one a frame, and its leaving. The stage's relay is found once (its
+ * viewer's, `from`'s nearest), again only once it left the page; nothing when `from` is in no viewer. A move allocates
+ * nothing but the one event a frame the label listens for; `dispose` relays a leave (a band gone under the pointer).
+ */
+export function hoverRelay(from: Element): HoverRelayPort {
+  let relay: Element | null = null;
+  const find = (): Element | null => {
+    if (!relay?.isConnected) relay = from.closest(`[${ViewerRoot}]`)?.querySelector(`[${HoverRelay}]`) ?? null;
+    return relay;
+  };
+  const View = from.ownerDocument.defaultView;
+  // a page with no PointerEvent (a test's DOM): a MouseEvent carries the same fields the label reads
+  const Ctor = View
+    ? ((View as unknown as { PointerEvent?: typeof PointerEvent }).PointerEvent ?? View.MouseEvent)
+    : undefined;
+  const at = { x: 0, y: 0, buttons: 0 };
+  let due: number | undefined;
+  let inside = false;
+  const send = () => {
+    due = undefined;
+    const r = find();
+    if (!r || !Ctor) return;
+    r.dispatchEvent(new Ctor('pointermove', { bubbles: true, clientX: at.x, clientY: at.y, buttons: at.buttons }));
+  };
+  return {
+    move(x, y, buttons) {
+      at.x = x;
+      at.y = y;
+      at.buttons = buttons;
+      inside = true;
+      if (due === undefined && View) due = View.requestAnimationFrame(send);
+    },
+    leave() {
+      if (due !== undefined) View?.cancelAnimationFrame(due);
+      due = undefined;
+      if (!inside) return;
+      inside = false;
+      const r = find();
+      if (r && Ctor) r.dispatchEvent(new Ctor('pointerleave', { bubbles: true }));
+    },
+    dispose() {
+      this.leave();
+      relay = null;
+    },
+  };
 }

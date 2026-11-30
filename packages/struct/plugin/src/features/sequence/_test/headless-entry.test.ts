@@ -34,6 +34,7 @@ describe('@molstar/seqx-viewer/headless', () => {
       'locationsEqual',
       'readArchive',
       'structureFacts',
+      'viewerItem',
     ]);
     const v = Headless.createSeqViewer({
       registry: [{ kind: 'format-runtime', runtime: Headless.SeqRuntime }, ...Headless.BuiltInRenderRegistry],

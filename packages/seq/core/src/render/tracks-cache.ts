@@ -224,6 +224,8 @@ interface ViewStamp {
   readonly cvdSafe: boolean;
   readonly domains: number;
   readonly figure: boolean;
+  readonly fillHeight: number | undefined;
+  readonly compact: boolean;
   readonly windows: boolean;
   readonly rails: unknown;
   readonly rowsZoom: unknown;
@@ -255,6 +257,8 @@ export function viewStamp(
     cvdSafe: input.theme?.cvdSafe ?? false,
     domains: input.domains ? input.domains.state.domainsVersion : state.domainsVersion,
     figure: input.figure ?? false,
+    fillHeight: input.fillHeight,
+    compact: input.textDensity === 'compact',
     windows: input.windows ?? false,
     rails: input.rails,
     rowsZoom: input.rowsZoom,
@@ -280,6 +284,8 @@ function sameStamp(a: ViewStamp, b: ViewStamp): boolean {
     a.cvdSafe === b.cvdSafe &&
     a.domains === b.domains &&
     a.figure === b.figure &&
+    a.fillHeight === b.fillHeight &&
+    a.compact === b.compact &&
     a.windows === b.windows &&
     a.rails === b.rails &&
     a.rowsZoom === b.rowsZoom &&

@@ -14,7 +14,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BandMaxShare } from '../bands.js';
-import { LegendRowPx } from '../views/sequence/band-view.js';
+import { inkProperties, LegendRowPx } from '../views/sequence/band-view.js';
 import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -89,11 +89,11 @@ describe('the band', () => {
     ).not.toBeNull();
     // no head and no controls of its own: the canvas stack only
     expect(pane.querySelector('[data-struct-sequence-band] button')).toBeNull();
-    // on the canvas's ink: its color under the view and the tracks' wells (no card of its own), its theme
+    // on the canvas's ink: its color under the view, the tracks' wells tinted from it (no card of its own), its theme
     const el = pane.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
     const ink = m.viewer.stage.ink.value;
     expect(el.style.getPropertyValue('--msui-bg')).toBe(ink.color);
-    expect(el.style.getPropertyValue('--seq-track')).toBe(ink.color);
+    expect(el.style.getPropertyValue('--seq-track')).toBe(inkProperties(ink)['--seq-track']);
     expect(el.getAttribute('data-msui-theme')).toBe(ink.theme);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
@@ -121,6 +121,64 @@ describe('the band', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
   });
 
+  it("its pointer relayed to the canvas's hover label: a move over the band shows the label (one relayed a frame), its leaving and its going hide it", async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    m = await mountViewer(plugin);
+    await settle();
+    const el = () => band()!.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
+    const relay = m.el.querySelector<HTMLElement>('[data-struct-hover-relay]')!;
+    expect(relay.hasAttribute('data-msui-hover-source')).toBe(true);
+    // the relay is the stage's (outside the band's pane)
+    expect(band()!.contains(relay)).toBe(false);
+    const label = () => m!.el.querySelector<HTMLElement>('[class*="hover-label-label"]')!;
+    const shown = () => label().getAttribute('aria-hidden') !== 'true';
+    const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+    // something hovered (the band's residue, as the plugin's hover gives its lines)
+    m.viewer.stage.setHover(['ALA 12']);
+    expect(shown()).toBe(false);
+    el().dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: 12 }));
+    el().dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 44, clientY: 12 }));
+    await frame();
+    await frame();
+    expect(shown()).toBe(true);
+    // the pointer leaving the band: hidden (after its fade's wait)
+    el().dispatchEvent(new MouseEvent('pointerleave', { clientX: 44, clientY: 12 }));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(shown()).toBe(false);
+    // shown again, then the band goes under the pointer (chains none): a leave relayed, the label hidden
+    el().dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: 12 }));
+    await frame();
+    await frame();
+    expect(shown()).toBe(true);
+    await m.viewer.run('sequence.set-chains', { chains: [] });
+    await settle();
+    expect(band()).toBeNull();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(shown()).toBe(false);
+  });
+
+  it("the band's inset read at the mount and at an ink, never at a frame (a hover redraw reads no style)", async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    m = await mountViewer(plugin);
+    await settle();
+    const el = band()!.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
+    const read = vi.spyOn(window, 'getComputedStyle');
+    const ofBand = () => read.mock.calls.filter(([e]) => e === el).length;
+    // frames told (the legend's row on and off: the band's height told again each time)
+    await m.viewer.run('sequence.set-legend', { visible: true });
+    await settle();
+    await m.viewer.run('sequence.set-legend', { visible: false });
+    await settle();
+    expect(ofBand()).toBe(0);
+    // a new ink reads it again
+    m.viewer.stage.setBackground('#203040');
+    await settle();
+    expect(ofBand()).toBeGreaterThan(0);
+    read.mockRestore();
+  });
+
   it("the ink followed live: a new canvas color is the band's background and wells and its viewer's tokens", async () => {
     stubCanvas();
     await load1cbs(plugin);
@@ -133,10 +191,9 @@ describe('the band', () => {
     m.viewer.stage.setBackground('#102030');
     await settle();
     expect(el.style.getPropertyValue('--msui-bg')).toBe('#102030');
-    expect(el.style.getPropertyValue('--seq-track')).toBe('#102030');
+    expect(el.style.getPropertyValue('--seq-track')).toContain('#102030');
     expect(el.getAttribute('data-msui-theme')).toBe('dark');
     expect(seq.tokens.colors['msui-bg']).toBe(0x102030ff);
-    expect(seq.tokens.colors['seq-track']).toBe(0x102030ff);
     m.viewer.stage.setBackground('#fafafa');
     await settle();
     expect(el.getAttribute('data-msui-theme')).toBe('light');
@@ -376,7 +433,7 @@ describe('the Sequence node in Scene', () => {
     for (const label of ['Style', 'Letters', 'Chains']) expect(i.textContent).toContain(label);
     // Style and Chains are modes flipped (strips); Letters a scheme of long names, a select (ui styles §5)
     const strips = [...i.querySelectorAll('[role="radiogroup"]')].map((g) => g.textContent);
-    expect(strips).toEqual(['TracksText', 'AllNone']);
+    expect(strips).toEqual(['TracksTextCompact', 'AllNone']);
     const letters = i.querySelector<HTMLButtonElement>('button[aria-label="Letters"]')!;
     expect(letters.getAttribute('aria-haspopup')).toBe('listbox');
     expect(letters.textContent).toContain('Plain');

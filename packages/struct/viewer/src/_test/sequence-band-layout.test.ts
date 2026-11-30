@@ -61,9 +61,12 @@ describe('the band laid out', () => {
     expect(s.tracks).toHaveLength(3);
   });
 
-  it('the ink: the canvas color under the view and its wells, so no card of its own', () => {
-    expect(inkProperties(inkForColor('#000000'))).toEqual({ '--msui-bg': '#000000', '--seq-track': '#000000' });
-    expect(inkProperties(inkForColor('white'))).toEqual({ '--msui-bg': 'white', '--seq-track': 'white' });
+  it('the ink: the canvas color under the view, its wells that color tinted by the text, so no card of its own', () => {
+    expect(inkProperties(inkForColor('#000000'))).toEqual({
+      '--msui-bg': '#000000',
+      '--seq-track': 'color-mix(in srgb, var(--msui-text) 8%, #000000)',
+    });
+    expect(inkProperties(inkForColor('white'))['--seq-track']).toBe('color-mix(in srgb, var(--msui-text) 8%, white)');
   });
 });
 
