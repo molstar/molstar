@@ -6,7 +6,14 @@
  */
 
 import { UUID } from '@molstar/core/util';
-import { getQueryByName, normalizeJsonQueryParams, type QueryDefinition, type QueryName, type QueryParams, type Encoding } from './api.js';
+import {
+  getQueryByName,
+  normalizeJsonQueryParams,
+  type QueryDefinition,
+  type QueryName,
+  type QueryParams,
+  type Encoding,
+} from './api.js';
 import { LinkedList } from '@molstar/core/data/generic';
 import type { ResultWriter } from '@molstar/model-server/utils/writer';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
@@ -84,7 +91,10 @@ export function checkEncodingSupported(entries: JobEntry[], encoding: Encoding, 
   if (encoding !== 'sdf' && encoding !== 'mol' && encoding !== 'mol2') return;
   for (const e of entries) {
     if (e.queryDefinition.niceName !== 'Ligand') {
-      throw new HttpError(400, `The '${encoding}' encoding is only available for 'ligand' queries ('${e.queryDefinition.name}' given).`,);
+      throw new HttpError(
+        400,
+        `The '${encoding}' encoding is only available for 'ligand' queries ('${e.queryDefinition.name}' given).`,
+      );
     }
   }
   if (encoding === 'mol' && !tarball && entries.length > 1) {

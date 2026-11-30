@@ -6,7 +6,14 @@
  */
 
 import { VERSION } from '@molstar/model-server/version';
-import { type QueryParamInfo, QueryParamType, type QueryDefinition, CommonQueryParamsInfo, Encodings, QueryList } from './api.js';
+import {
+  type QueryParamInfo,
+  QueryParamType,
+  type QueryDefinition,
+  CommonQueryParamsInfo,
+  Encodings,
+  QueryList,
+} from './api.js';
 import { ModelServerConfig as ServerConfig } from '@molstar/model-server/config';
 import type { MultipleQuerySpec } from './api-web-multiple.js';
 
@@ -49,7 +56,8 @@ function getPaths() {
     ret[`${ServerConfig.apiPrefix}/v1/{id}/${name}`] = getQueryInfo(definition);
   }
 
-  const queryManySummary = 'Executes multiple queries at the same time and writes them as separate data blocks, or as the files of a tar.gz archive (asTarGz).';
+  const queryManySummary =
+    'Executes multiple queries at the same time and writes them as separate data blocks, or as the files of a tar.gz archive (asTarGz).';
   const queryManyExample: MultipleQuerySpec = {
     queries: [
       { entryId: '1cbs', query: 'residueInteraction', params: { atom_site: [{ label_comp_id: 'REA' }], radius: 5 } },

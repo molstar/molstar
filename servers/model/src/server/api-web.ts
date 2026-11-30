@@ -11,7 +11,16 @@ import * as express from 'express';
 import { ModelServerConfig as Config, ModelServerConfig, mapSourceAndIdToFilename } from '@molstar/model-server/config';
 import { ConsoleLogger } from '@molstar/core/util/console-logger';
 import { resolveJob } from './query.js';
-import { checkEncodingSupported, JobEntry, JobRunner, createJob, webSourceId, type Job, type JobDefinition, type ResultWriterParams } from './jobs.js';
+import {
+  checkEncodingSupported,
+  JobEntry,
+  JobRunner,
+  createJob,
+  webSourceId,
+  type Job,
+  type JobDefinition,
+  type ResultWriterParams,
+} from './jobs.js';
 import { type QueryDefinition, normalizeRestQueryParams, normalizeRestCommonParams, QueryList } from './api.js';
 import { getApiSchema, shortcutIconLink } from './api-schema.js';
 import { swaggerUiAssetsHandler, swaggerUiIndexHandler } from '@molstar/common-server/swagger-ui';

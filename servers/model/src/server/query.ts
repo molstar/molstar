@@ -187,7 +187,9 @@ async function resolveSingleFile(job: Job) {
 
 /** The entry's file in a tarball: the requested name or `<n>_<data block>_<query>`, safe, unique in `used`. */
 function getFilename(i: number, entry: JobEntry, header: string, encoding: Encoding, used: Set<string>) {
-  const name = entry.filename || `${i}_${header.toLowerCase()}_${splitCamelCase(entry.queryDefinition.name.replace(/\s/g, '_'), '-').toLowerCase()}`;
+  const name =
+    entry.filename ||
+    `${i}_${header.toLowerCase()}_${splitCamelCase(entry.queryDefinition.name.replace(/\s/g, '_'), '-').toLowerCase()}`;
   return uniqueName(tarEntryName(name, encoding), used);
 }
 
@@ -297,7 +299,9 @@ async function resolveJobEntry(entry: JobEntry, structure: StructureWrapper, enc
         const atoms = ComponentAtom.Provider.get(structure.models[0]);
         const bonds = ComponentBond.Provider.get(structure.models[0]);
         if (!atoms || !bonds) {
-          throw new Error(`No Chemical Component Dictionary atoms or bonds for ${entry.key}: '${entry.job.responseFormat.encoding}' needs the server's 'wwpdb' custom property source.`,);
+          throw new Error(
+            `No Chemical Component Dictionary atoms or bonds for ${entry.key}: '${entry.job.responseFormat.encoding}' needs the server's 'wwpdb' custom property source.`,
+          );
         }
         encoder.setComponentAtomData(atoms);
         encoder.setComponentBondData(bonds);
