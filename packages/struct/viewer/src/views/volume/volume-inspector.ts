@@ -220,7 +220,9 @@ export class VolumeReprModel {
   moveLevel(id: string, value: number) {
     const v = this.info.value;
     if (id !== this.ref || !v) return;
-    if (!this.#level || this.#level.phase !== 'open') this.#level = this.i.begin(this.#path('isoValue'));
+    this.#level ??= this.i.begin(this.#path('isoValue'));
+    // a press whose transaction ended before its release (a send refused, Undo) ignores its later frames (params §4)
+    if (this.#level.phase !== 'open') return;
     this.#level.update(isoIn(this.unit.value, value, v.stats));
   }
 
@@ -319,7 +321,9 @@ export class VolumeReprModel {
 
   /** The curve changed (pointer rate): its transaction (begun at the first change) shows it at once. */
   changePoints(points: readonly TransferPoint[]) {
-    if (!this.#curve || this.#curve.phase !== 'open') this.#curve = this.#curveEdit();
+    this.#curve ??= this.#curveEdit();
+    // spent (ended before its release: Undo, a refusal): the rest of the press ignored (params §4)
+    if (this.#curve.phase !== 'open') return;
     this.#curve.update(points);
   }
 
@@ -597,10 +601,12 @@ export class DensityModel {
     const c = this.state.value?.channels.find((x) => x.name === name);
     if (!c?.stats) return;
     let tx = this.#levels.get(name);
-    if (!tx || tx.phase !== 'open') {
+    if (!tx) {
       tx = this.rows.density.edit(this.structure, name, 'level');
       this.#levels.set(name, tx);
     }
+    // spent (ended before the release: a refusal, Undo): the press's later frames ignored (params §4)
+    if (tx.phase !== 'open') return;
     tx.update(Number(sigmaOf(value, c.stats).toFixed(2)));
   }
 
