@@ -5,8 +5,8 @@
  */
 
 // The sequence band's chunk (viewer › Sequence): the plugin's one Seq* viewer (made at its first use, its link to the
-// structure the plugin's) mounted with Seq*'s canvas, on the canvas's ink (its color under the tracks, no wells or
-// frame of its own: `inkProperties`), no head and no controls of its own: what it shows is the Sequence node's to set.
+// structure the plugin's) mounted with Seq*'s canvas, on the canvas's ink (its color under the tracks, the wells
+// tinted from it, no frame of its own: `inkProperties`), no head and no controls of its own: what it shows is the Sequence node's to set.
 // The ruler's rail is the band's range brush: the `navigator` behavior registered on the viewer while a band is
 // mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
 // Legend is on) is a row under the tracks, in the same ink. Loaded at the band's first show.
@@ -19,6 +19,7 @@ import { defineViewerExtension } from '@molstar/seqx-viewer/extension';
 import { mountCanvas } from '@molstar/seqx-viewer/mount';
 import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { hoverRelay } from '../../stage.js';
 import { bandContentHeight } from './sequence-band.js';
 import type {} from '@molstar/struct-plugin/default';
 
@@ -40,13 +41,17 @@ export const BandBrush = defineViewerExtension({
   behaviors: [{ provider: NavigatorProvider }],
 });
 
+/** How much of the ink theme's text tints the tracks' wells over the canvas's color (viewer › Sequence, Ink). */
+export const WellTint = 8;
+
 /**
  * Seq*'s tokens over the canvas's ink (viewer › Sequence, Ink), as the CSS properties Seq* reads its table from: the
- * view's background and the tracks' wells are the canvas's color, so the band is drawn on the canvas, not on a card;
- * the text, accent and residue colors are the ink theme's (`data-msui-theme`).
+ * view's background is the canvas's color, so the band is drawn on the canvas, not on a card; the tracks' wells are
+ * that color under the theme's text at `WellTint` % (in sRGB: the text laid over it at that alpha; Seq*'s wells: a quiet place for each track); the text, accent
+ * and residue colors are the ink theme's (`data-msui-theme`).
  */
 export function inkProperties(ink: CanvasInk): Readonly<Record<string, string>> {
-  return { '--msui-bg': ink.color, '--seq-track': ink.color };
+  return { '--msui-bg': ink.color, '--seq-track': `color-mix(in srgb, var(--msui-text) ${WellTint}%, ${ink.color})` };
 }
 
 /**
@@ -73,6 +78,8 @@ function legendRow(
   let off: (() => void) | undefined;
   const measure = () => height(off ? row.offsetHeight || LegendRowPx : 0);
   const sub = plugin.models.sequence.legend.subscribe((on) => {
+    // hidden while off: an empty row takes no room (the band's content never overflows its height)
+    row.hidden = !on;
     if (on && !off) off = mountLegend(row, viewer, { form: 'compact', orient: 'horizontal', channels: 'collapse' });
     else if (!on && off) {
       off();
@@ -98,13 +105,37 @@ function legendRow(
 export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: StageModel): () => void {
   const el = host.ownerDocument.createElement('div');
   el.setAttribute(BandAttribute, '');
-  Object.assign(el.style, { height: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' });
+  Object.assign(el.style, {
+    height: '100%',
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    boxSizing: 'border-box',
+    padding: 'var(--msui-space-1) var(--msui-space-2) 0',
+  });
   host.append(el);
   const offs: (() => void)[] = [];
   let container: Element | undefined;
   let gone = false;
   let viewerOf: { setTokens(t: ReturnType<typeof readCssTokens>): boolean } | undefined;
+  // the band's own inset over its tracks (its padding, as laid out; none in a DOM with no layout): read at the mount
+  // and at each ink, never a frame
+  const readInset = () => Number.parseFloat(el.ownerDocument.defaultView?.getComputedStyle(el).paddingTop ?? '') || 0;
+  let inset = readInset();
+  /** Says the band's room again (its inset or its pane moved): set once the viewer is mounted. */
+  let roomChanged = () => {};
   if (stage) {
+    // the canvas's hover label for the band's hover too (viewer › Sequence, Hover label): its pointer relayed to the
+    // stage; a leave relayed when the band goes under the pointer
+    const relay = hoverRelay(el);
+    const move = (e: PointerEvent) => relay.move(e.clientX, e.clientY, e.buttons);
+    const leave = () => relay.leave();
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerleave', leave);
+    offs.push(() => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerleave', leave);
+      relay.dispose();
+    });
     // the canvas's color and ink: Seq* reads its tokens from the nearest `data-msui-theme` (its theme's source), and
     // again here at each ink (a color of the same theme moves no attribute it watches)
     const sub = stage.ink.subscribe((ink) => {
@@ -113,6 +144,8 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       for (const [k, v] of Object.entries(inkProperties(ink))) el.style.setProperty(k, v);
       el.setAttribute('data-msui-theme', ink.theme);
       if (container && viewerOf) viewerOf.setTokens(readCssTokens(container));
+      inset = readInset();
+      roomChanged();
     });
     offs.push(() => sub.unsubscribe());
   }
@@ -132,11 +165,26 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       const wanted = bandContentHeight(plugin);
       let legend = 0;
       const tell = () => {
-        if (viewer.height > 0) wanted.set(viewer.height + legend);
+        if (viewer.height > 0) wanted.set(viewer.height + legend + inset);
       };
+      // the band's room (its pane's height, else its host's) less its inset and legend: what a text fills (Seq*'s
+      // `setFillHeight`: its lines wrap across the width and scroll inside past it, one scrollbar)
+      const pane = host.closest('[data-pane]') ?? host;
+      roomChanged = () => {
+        const room = (pane as HTMLElement).clientHeight;
+        viewer.setFillHeight(room > 0 ? Math.max(0, room - inset - legend) : undefined);
+      };
+      const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => roomChanged()) : undefined;
+      resized?.observe(pane);
+      roomChanged();
+      offs.push(() => {
+        resized?.disconnect();
+        viewer.setFillHeight(undefined);
+      });
       offs.push(
         legendRow(plugin, viewer, el, (px) => {
           legend = px;
+          roomChanged();
           tell();
         }),
       );

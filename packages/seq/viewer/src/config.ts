@@ -248,6 +248,13 @@ export interface ViewerConfig {
     readonly pinchMaxDelta: number;
     /** Pixels a line of a wheel in line mode (`deltaMode` 1) scrolls: 16. A page (mode 2) is the viewport's own axis. */
     readonly lineHeight: number;
+    /**
+     * A plain wheel that is mostly vertical, once nothing of the view scrolls by it (a rows band, lanes, a section past
+     * its cap, a text): `pan` (the default) the view's (the bindings' `wheel`), the page never scrolled under it; `page`
+     * given back to the page (a view embedded in a scrolling host: a band over a canvas), the horizontal wheel and the
+     * modified ones still the view's.
+     */
+    readonly verticalWheel: 'pan' | 'page';
   };
   readonly address: {
     /** The most nodes or elements an address may name (10,000): more is an issue, never a truncation. */
@@ -422,7 +429,14 @@ export const DefaultViewerConfig: ViewerConfig = {
   },
   theme: { source: 'root', cvdSafe: false },
   canvas: { height: 'content', maxHeight: 2048, dpr: 'device', settleMs: 150 },
-  pointer: { rehit: true, pinchFromCtrlWheel: true, pinchSpeed: 0.01, pinchMaxDelta: 50, lineHeight: 16 },
+  pointer: {
+    rehit: true,
+    pinchFromCtrlWheel: true,
+    pinchSpeed: 0.01,
+    pinchMaxDelta: 50,
+    lineHeight: 16,
+    verticalWheel: 'pan',
+  },
   address: { limit: 10_000, maxDepth: 64, refDepth: 8 },
   links: { prefix: 'seq-', maxLength: 8192, maxActions: 16, highlightChannel: 'link', hoverChannel: 'link-hover' },
   revisions: { keepRecent: 64 },

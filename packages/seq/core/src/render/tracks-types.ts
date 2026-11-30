@@ -233,6 +233,10 @@ export interface LayoutInput {
   readonly layouts?: Readonly<Record<string, SectionLayoutType<any>>>;
   /** Lays out every line of a text section, its box its content (an export: the figure). */
   readonly figure?: boolean;
+  /** The page height a text of `height: fill` fills (`FrameInput.fillHeight`). */
+  readonly fillHeight?: number;
+  /** A text's density (`FrameInput.textDensity`). */
+  readonly textDensity?: 'regular' | 'compact';
   /** Draws the windows a figure leaves out by default (a ring's in an export). */
   readonly windows?: boolean;
   /** The clades a rows layer folds by its track's address, where its band gives none (an export's `folds`). */

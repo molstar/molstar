@@ -7,7 +7,7 @@
 // @molstar/seqx-viewer/headless (_spec/README.md "Composition", Headless entry): what a host with no view of Seq*'s
 // composes a viewer from (a structure plugin keeping the sequence model, its link and its history headless): the viewer
 // made with no target, the spec model, the ports' types, the structure link, the core's entries a headless spec lists
-// (the seq runtime, the render registry), the spec builder and the archive reader. Never a view: no mount, no canvas
+// (the seq runtime, the render registry), the viewer's config items, the spec builder and the archive reader. Never a view: no mount, no canvas
 // backend, no overlay, no default spec (it lists the UI's parts).
 
 export { createSeqViewer, SeqViewer, type ViewerCommand } from './viewer.js';
@@ -44,5 +44,6 @@ export { isEmptyLocation, type Location, location, locationsEqual } from '@molst
 export { checkSeqSpec, createSeqSpec } from '@molstar/seqx-core/lang';
 export { BuiltInRenderRegistry } from '@molstar/seqx-core/context/default';
 export { SeqCoreConfig } from '@molstar/seqx-core/context';
+export { viewerItem } from './config.js';
 export type { RenderConfigOverrides } from '@molstar/seqx-core/render';
 export { type Archive, archiveReader, readArchive, SeqRuntime } from '@molstar/seqx-core/data';

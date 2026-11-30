@@ -106,6 +106,11 @@ export interface WheelState extends KeyState {
 
 const NoModifiers: ModifierState = {};
 
+/** A wheel gesture is over after this long without a wheel (ms): the next decides its axis anew. */
+const WheelGestureMs = 150;
+/** A wheel this many times larger on the other axis than the latched one turns a gesture to it. */
+const WheelClearRatio = 4;
+
 function platformIsMac(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '');
 }
@@ -976,6 +981,31 @@ export class ViewerInput {
    * gesture. True when a binding took it, and always over a plot's box (the wheel over a plot is the plot's: at an
    * axis's end it stops there and the page does not scroll); elsewhere the page should not scroll when true.
    */
+  /** The axis a wheel gesture latched (`_wheelAxis`) and when its last wheel came. */
+  private _latched: 'vertical' | 'horizontal' | undefined = undefined;
+  private _latchedAt = Number.NEGATIVE_INFINITY;
+
+  /**
+   * A plain wheel's axis for `pointer.verticalWheel: page`, latched per gesture: the first wheel's (mostly vertical or
+   * not), kept until a pause of `WheelGestureMs` or a wheel clearly of the other axis (`WheelClearRatio` times larger);
+   * a modified wheel is none (the view's).
+   */
+  private _wheelAxis(e: WheelState, dx: number, dy: number): 'vertical' | 'horizontal' | undefined {
+    const now = DomHost.now();
+    const fresh = now - this._latchedAt > WheelGestureMs;
+    this._latchedAt = now;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+      this._latched = undefined;
+      return undefined;
+    }
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (fresh || this._latched === undefined) this._latched = ay > ax ? 'vertical' : 'horizontal';
+    else if (this._latched === 'vertical' && ax > WheelClearRatio * ay) this._latched = 'horizontal';
+    else if (this._latched === 'horizontal' && ay > WheelClearRatio * ax) this._latched = 'vertical';
+    return this._latched;
+  }
+
   wheel(x: number, y: number, e: WheelState): boolean {
     if (this.viewer.retired) return false;
     // a jump's motion stops where it is drawn: the input reads one picture
@@ -1047,6 +1077,9 @@ export class ViewerInput {
     }
     if (textBox && !e.ctrlKey && !e.metaKey) return this._scrollBox(section, dy);
     if (overflowing && vertical) return this._scrollSection(section, dy);
+    // a plain vertical wheel nothing of the view scrolled by: the page's (`pointer.verticalWheel: page`), by the axis
+    // the gesture latched (a diagonal swipe never alternates between the page and a pan)
+    if (pointer.verticalWheel === 'page' && !plot && this._wheelAxis(e, dx, dy) === 'vertical') return false;
     if (this.ringCut.zoom(section, mods, target, dy, x, y)) return true;
     const taken = this.viewer.bindings.resolve('wheel', mods, target) !== undefined;
     if (taken) nav.wheel(section, dx, dy, local, mods, target, at, atY);

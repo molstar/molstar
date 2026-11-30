@@ -42,13 +42,17 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   Object.assign(base.style, { display: 'block' });
   for (const c of [overlay, labels, tip])
     Object.assign(c.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none' });
-  // the one polite live region the mount owns: what the announcer says, visually hidden (`announcer.ts`)
+  // the one polite live region the mount owns: what the announcer says, visually hidden (`announcer.ts`), at the
+  // container's top left (at its static place, below the canvases, it overflowed the container by its 1 px: a host
+  // sized to the content scrolled)
   const live = doc.createElement('div');
   live.setAttribute('role', 'status');
   live.setAttribute('aria-live', 'polite');
   live.setAttribute('aria-atomic', 'true');
   Object.assign(live.style, {
     position: 'absolute',
+    left: '0',
+    top: '0',
     width: '1px',
     height: '1px',
     overflow: 'hidden',

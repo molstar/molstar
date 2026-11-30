@@ -474,8 +474,10 @@ export function drawRail(
   const own = rail.hit.navigator;
   const lit = h?.target === 'window' && h.navigator === own && h.layer === rail.key ? h.part : undefined;
   const dragged = d !== undefined && d.navigator === own && d.layer === rail.key;
-  // a place hovered outside the window (at the fit, its whole body): its position marked, the rail never grown or lit
-  const place = lit === 'outside' && !dragged && !Number.isNaN(rail.markAt);
+  // a place hovered outside the window (at the fit, its whole body): its position marked, the rail never grown or lit;
+  // at the fit with `atFit: shown` the rail is hovered as a window is (grown, lit), no place marked
+  const shownFit = config.navigator.rail.atFit === 'shown' && rail.start <= 0 && rail.end >= rail.total;
+  const place = lit === 'outside' && !dragged && !Number.isNaN(rail.markAt) && !shownFit;
   const used = rail.active && ((lit !== undefined && !place) || dragged);
   paint(rail, out, tokens, config, used, dragged, place, dragged ? d.part : lit);
 }
@@ -570,7 +572,8 @@ function paint(
     pillOut(out, rail);
   }
   const fit = rail.start <= 0 && rail.end >= rail.total;
-  const quiet = fit && !used && !rail.figure;
+  // at the fit a hairline with small knobs, unless shown there as at any zoom (`atFit: shown`)
+  const quiet = fit && !used && !rail.figure && config.navigator.rail.atFit !== 'shown';
   const ink = used ? full : rail.figure ? mid : rail.active ? mid : withAlpha(line, 0.8);
   const t = used ? config.navigator.rail.grownPx : quiet || (!rail.active && !rail.figure) ? Line : Rest;
   windowEnds(rail, config);

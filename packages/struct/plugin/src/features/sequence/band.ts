@@ -50,8 +50,8 @@ export interface SequenceChains {
   readonly apart?: boolean;
 }
 
-/** How the band is drawn (a view's choice, never saved): no band, lines of text, or tracks. */
-export type SequenceStyle = 'none' | 'text' | 'tracks';
+/** How the band is drawn (a view's choice, never saved): no band, lines of text (compact: shorter), or tracks. */
+export type SequenceStyle = 'none' | 'text' | 'compact' | 'tracks';
 
 /** What the band commands reach of the sequence model. */
 export interface BandHost {
@@ -66,7 +66,13 @@ export interface BandHost {
   redescribe(structure: Ref): Promise<void>;
 }
 
-const Styles: readonly SequenceStyle[] = ['none', 'text', 'tracks'];
+const Styles: readonly SequenceStyle[] = ['none', 'text', 'compact', 'tracks'];
+const StyleWords: Readonly<Record<SequenceStyle, string>> = {
+  none: 'hidden',
+  text: 'text',
+  compact: 'compact text',
+  tracks: 'tracks',
+};
 /** The band's built-in tracks' words (the residues' track is `letters` by id, "Residues" by name). */
 export const BuiltInTrackLabels: Readonly<Record<BandTrack, string>> = {
   ruler: 'Ruler',
@@ -294,11 +300,13 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     params: () => ({ style: PD.Select<SequenceStyle>('tracks', PD.arrayToOptions([...Styles])) }),
     async run(args) {
       const s = host().style;
-      if (s.value === args.style)
-        return Unchanged(`The sequence is ${args.style === 'none' ? 'hidden' : args.style} already`);
+      if (s.value === args.style) return Unchanged(`The sequence is ${StyleWords[args.style]} already`);
       // text and tracks are two views of the description: the runtime shows the style's (no change of the spec)
       s.set(args.style);
-      return { changed: true, message: args.style === 'none' ? 'Sequence hidden' : `Sequence shown as ${args.style}` };
+      return {
+        changed: true,
+        message: args.style === 'none' ? 'Sequence hidden' : `Sequence shown as ${StyleWords[args.style]}`,
+      };
     },
   };
 

@@ -163,6 +163,11 @@ export class ViewerFrame {
     input.settled = this.clock.quiet && store.store.settled.value;
     input.emphasis = this.emphasis.emphasis;
     input.cvdSafe = viewer.legends.cvdSafe.value;
+    // the host's text options (`setFillHeight`, `setTextDensity`)
+    if (viewer.fillHeight === undefined) delete input.fillHeight;
+    else input.fillHeight = viewer.fillHeight;
+    if (viewer.textDensity === 'compact') input.textDensity = 'compact';
+    else delete input.textDensity;
     // the header entries' parts (the `headers` behavior's, by name: a viewer without it bundles none of it)
     const headers = viewer.behaviors.get('headers')?.partsOf;
     if (headers) input.headers = headers;

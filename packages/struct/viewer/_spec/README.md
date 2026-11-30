@@ -783,21 +783,46 @@ code: `@molstar/struct-plugin/testing-picks`).
   (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), as tall as what is
   described (`bandContentHeight`: Seq\*'s laid-out tracks, its canvas as tall as its content, and the legend row while
   on; Stage, Bands). Only the sequences: the complex as the plugin describes it (plugin › Sequence, Band: one row, a
-  block a chain named by its chain id, the ruler with residue numbers on top, then the residues, a box each with its
-  letter where it fits, then the secondary structure; no label column, as Prism's: the tracks are named Ruler, Residues
-  and Secondary structure in the inspector), no head and no controls of its own; what it shows is set in the Sequence
-  node's inspector. Hover, selection (SELECT-3's toggle and Shift range) and focus are linked by the plugin's adapter.
-  Its code is a chunk (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's start. Why no
-  controls: the canvas stays clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band
-  Prism drew is the agreed one (the author), kept in a section of its own above the canvas rather than over it.
+  block a chain named by its chain id on the ruler's line with the residue numbers (one compact row: Seq\*'s
+  `blocks.labels: ruler`, the plugin's viewer's config), the ruler on top, then the residues, a box each with its letter
+  where it fits, then the secondary structure; no label column, as Prism's: the tracks are named Ruler, Residues and
+  Secondary structure in the inspector), no head and no controls of its own; what it shows is set in the Sequence node's
+  inspector. Hover, selection (SELECT-3's toggle and Shift range) and focus are linked by the plugin's adapter. Its code
+  is a chunk (`band-view.ts`) loaded at its first show: nothing of Seq\* in the viewer's start. Why no controls: the
+  canvas stays clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band Prism drew is
+  the agreed one (the author), kept in a section of its own above the canvas rather than over it.
 - **Ink** (`inkProperties`): drawn on the canvas, not on a card: the band's element carries the canvas's color
-  (`StageModel.ink`) as Seq\*'s `--msui-bg` and `--seq-track` (the view's background and the tracks' wells), its theme
-  as `data-msui-theme` (the text, accent and residue colors of that theme); Seq\* reads its token table from them at the
-  mount and again at each ink. Why the wells too: a well of another color is a frame of its own.
-- **Brush** (`BandBrush`): the ruler's rail is the band's range brush: a sweep along it zooms to that range, its
-  window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on the plugin's
-  viewer (`viewer.extend`) while a band is mounted and undone when it goes. Why here: the plugin composes Seq\* headless
-  (its entry has no navigator), and the gestures are the mounted view's.
+  (`StageModel.ink`) as Seq\*'s `--msui-bg` (the view's background) and that color tinted by the theme's text
+  (`WellTint`, 8 %) as `--seq-track` (Seq\*'s wells, a quiet rounded place a track), its theme as `data-msui-theme` (the
+  text, accent and residue colors of that theme); Seq\* reads its token table from them at the mount and again at each
+  ink. Why a tint, not a token: the well is the canvas's color a little lifted, whatever the background (the author,
+  Gate 1: text at 8 %).
+- **Join**: seamless with the canvas below it: no hairline on either side of its pane, no active-pane line on it or its
+  split's other panes (whatever their order), its pane no panel's surface, shadow or padding (the viewer's styles, by
+  the band's element); the band's own inset is its element's padding (counted in `bandContentHeight`). The splitter
+  between them still resizes it. Why: the band is the canvas's, as the stage's overlaid band is (`@molstar/ui`'s Stage ›
+  Split › Sequence Overlay).
+- **Hover label**: a residue hovered in the band shows the canvas's hover label (its lines the plugin's hover from the
+  `sequence` surface), at the stage's corner or beside the pointer as the label's setting says (beside it: kept inside
+  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed (`hoverRelay`):
+  its moves (the last one a frame) and its leaving dispatched from a hidden hover source in its stage
+  (`data-struct-hover-relay`, found once a mount), as the stage's own; the band unmounted relays a leave. Why one label:
+  the band and the canvas name a residue the same way, in one place.
+- **Brush** (`BandBrush`): the ruler's rail, always shown (Seq\*'s `navigator.rail.atFit: shown`, the plugin's viewer's
+  config: drawn at the fit as at any zoom, a hover growing it), is the band's range brush: a sweep along it zooms to
+  that range, its window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on
+  the plugin's viewer (`viewer.extend`) while a band is mounted and undone when it goes. Why here: the plugin composes
+  Seq\* headless (its entry has no navigator), and the gestures are the mounted view's.
+- **Scrolling**: the band scrolls only past its height (its pane's scroll area, one scrollbar); a plain vertical wheel
+  over it is the page's otherwise (Seq\*'s `pointer.verticalWheel: page`, the plugin's viewer's config), the horizontal
+  and Shift wheels pan it, the modified zoom. Why: a band that fits never takes the page's wheel (the author: scroll
+  past a height only).
+- **Text** (the Sequence node's Style: Tracks, Text, Compact; the row's "…" Style too): the text wraps whole groups of
+  10 across the band's width, its column centred, and fills the band's height as it is resized (its pane's height less
+  its inset and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar,
+  Seq\*'s; a text shorter than the room is its own height (one line, one line's). Compact is the same text in Seq\*'s
+  compact density (shorter lines). The inset is read at the mount and at each ink, never a frame; the legend row takes
+  no room while off.
 - **Legend**: off by default (`plugin.models.sequence.legend`; the author: legends off by default); while the Sequence
   node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a row under the tracks
   (`mountLegend`, compact, horizontal), in the band's ink; off, the row is empty.

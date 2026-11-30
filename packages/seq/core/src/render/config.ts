@@ -285,6 +285,12 @@ export interface RenderConfig {
      * (the first block's row and a track of letters or any fixed height are kept), `keep` draws its well.
      */
     readonly emptyTracks: 'collapse' | 'keep';
+    /**
+     * Where a row's block labels go: `row` (the default) a label row above the tracks; `ruler` on the first track's line
+     * when it is a ruler, each at its block's start and the numbers clear of it (one compact row of names and numbers),
+     * else the label row.
+     */
+    readonly labels: 'row' | 'ruler';
   };
   /**
    * Rings (_spec/README.md "Render", Rings layout): the hole a share of the radius at least (0.35: room for the title,
@@ -387,6 +393,12 @@ export interface RenderConfig {
       readonly grabShare: number;
       /** The rail's tint: `neutral` (the text ink at 55%, the default) or `accent` (the accent at 55%). */
       readonly tint: RailTint;
+      /**
+       * The rail at the fit (its window the whole axis): `quiet` (the default) a hairline with small knobs, a hover a
+       * place marked; `shown` drawn as at any zoom (the window's segment and knobs), a hover over it growing it as over a
+       * window (a host whose rail is its only zoom control, always in view).
+       */
+      readonly atFit: 'quiet' | 'shown';
     };
     readonly overview: { readonly minPlotPx: number; readonly minPx: number };
     /**
@@ -542,7 +554,7 @@ export const DefaultRenderConfig: RenderConfig = {
     reference: { widthPx: 1, dashPx: 4, dotPx: 1.5, labelPx: 10, labelMinWellPx: 40 },
   },
   ruler: { labelGap: 48 },
-  blocks: { gapShare: 0.25, runPx: 2, readPx: 1, groupGap: 3, emptyTracks: 'collapse' },
+  blocks: { gapShare: 0.25, runPx: 2, readPx: 1, groupGap: 3, emptyTracks: 'collapse', labels: 'row' },
   rings: {
     hole: 0.35,
     trackMaxPx: 48,
@@ -573,7 +585,7 @@ export const DefaultRenderConfig: RenderConfig = {
     trackScale: 0.25,
     trackMinPx: 2,
     marks: ['selection', 'highlights', 'cursor'],
-    rail: { grownPx: 6, grabShare: 0.4, tint: 'neutral' },
+    rail: { grownPx: 6, grabShare: 0.4, tint: 'neutral', atFit: 'quiet' },
     overview: { minPlotPx: 160, minPx: 48 },
     square: { maxCells: 4096 },
   },
