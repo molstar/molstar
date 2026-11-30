@@ -39,9 +39,9 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `scope?`, `when?(ctx): true | string | CommandRefusal` (a
-reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§2.2), `action?`, `reshapes?`, `presets?`, `defaults?`, `preview?`, `count?`,
-`check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4), `dryRun?(args, ctx, signal, options?)`
-(§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
+reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§2.2), `action?`, `reshapes?`, `presets?`,
+`defaults?`, `preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
+`dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
   `check`'s `field` names the param: the outcome's `field`, the form's) instead of a string. The menu, a button and the
@@ -72,8 +72,8 @@ reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§
 - `fields` by param name (`CommandFieldHint`): `before` (a quiet word: "as", "in"), `format` (a named input type),
   `presets` (a number's ready values, `n` or `[n, label]`).
 - **`primary`**: the few params a person sets (Download structure: its source and ID). The sentence holds those and
-  every required one; the rest that would read inline are the Options (§3.4). Absent: every param that reads inline.
-  Why declared: which params matter is the command's, and a sentence of every param read as too much.
+  every required one; the rest that would read inline are the Options (§3.4). Absent: every param that reads inline. Why
+  declared: which params matter is the command's, and a sentence of every param read as too much.
 - **Formats** are looked up through the `CommandFormats` port: `hint(ctx)`, `check(text, ctx)` (`{ ok, value }` or a
   message, `unreadable` for words), `complete(text, ctx)` (a completion with `fill` fills the text for editing). Why a
   port: what a "selection" or a "color" reads as is the app's.
@@ -83,8 +83,8 @@ reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§
   there" are different answers, for a person and a program.
 - **A long explanation**: a completion's `explanation` (a query read back, lines kept) is drawn whole under the choices
   while it is highlighted; `detail` stays one line.
-- **A value's label** (`label(value, ctx)`): how a value the format gave reads in the sentence (a structure's ref as
-  its name), guarded (`formatLabel`: a throw or none reads the value). The value stays what the run gets.
+- **A value's label** (`label(value, ctx)`): how a value the format gave reads in the sentence (a structure's ref as its
+  name), guarded (`formatLabel`: a throw or none reads the value). The value stays what the run gets.
 - **A second control** (`control(text, ctx)`: `FormatControl`, `label`, `options`, `default`): a few named values beside
   the field while they apply to its text (a query's language while the text reads as a query). The value picked is the
   invocation's, per field (`state.controls`; `invocation.control`, `setControl`), and every call into the format gets it
@@ -176,8 +176,8 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
 ### 3.5 Running
 
 - `enter()`, from any field: take what is typed or highlighted, then `confirm()` (so it runs when no required field is
-  empty: an empty optional one stands for its default; else the caret goes to the empty required one). Why: a person
-  who typed the one value a command needs and pressed Enter means run it.
+  empty: an empty optional one stands for its default; else the caret goes to the empty required one). Why: a person who
+  typed the one value a command needs and pressed Enter means run it.
 - `confirm()`: refused with `blocked` or a missing field (the active field goes there); then `when`, the formats and
   `check(args)` are asked again; then `run(args, ctx, signal)`. Done closes it (through the manager) and clears the
   preview; a failure stays open with the error; `cancel()` aborts the signal, and a run that settles aborted reports
@@ -246,10 +246,10 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 ### 4.3 Query
 
 `query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases; equal
-whole scores: a title before an alias, then by priority, then categories together, then by title), `direct` (an alias followed by more text: that command with the rest as
-its `tail`; the longest alias, one that can run first; none while the text is still the start of a title or alias). A
-preset is listed only when the text says more than the command alone. A blocked direct match lists what the whole text
-matches after it.
+whole scores: a title before an alias, then by priority, then categories together, then by title), `direct` (an alias
+followed by more text: that command with the rest as its `tail`; the longest alias, one that can run first; none while
+the text is still the start of a title or alias). A preset is listed only when the text says more than the command
+alone. A blocked direct match lists what the whole text matches after it.
 
 - **Priority** (`priority?(ctx)`, `manager.priority(command)`): how much a command matters now, read from the context;
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
@@ -272,8 +272,8 @@ invocation's, else the one holding the lane), `running` (the run holding the lan
 
 `browse(id | undefined)`, `browsing`: the menu names its highlighted command once the person moved through the list
 (§5.1); one without params that can run is previewed and counted (`count`) after `browseDelay` (80 ms), so moving
-through the list computes only where it rests. A
-new highlight, none, or `open` aborts the count's signal and clears the preview.
+through the list computes only where it rests. A new highlight, none, or `open` aborts the count's signal and clears the
+preview.
 
 ### 4.6 A host's run
 
@@ -446,9 +446,10 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
 - **One input, a combobox that keeps the focus**: rows are `option`s in a `listbox`, captions `presentation`; the input
   names the highlighted one (`aria-activedescendant`). A polite status says what a search found once typing pauses.
 - **Browsing** (empty): Suggested (a priority above 0 now, §4.3), Recent, the top-level groups (Browse), then the
-  ungrouped commands under their categories' captions; inside a group (a crumb before the input; ⌫ or ← on an empty input goes up, → on a group row opens it), its
-  subgroups then its commands. Rows show the category only while searching (the captions say it while browsing).
-  **Searching**: a direct alias first, then matching groups, then commands at any depth, the matched letters marked.
+  ungrouped commands under their categories' captions; inside a group (a crumb before the input; ⌫ or ← on an empty
+  input goes up, → on a group row opens it), its subgroups then its commands. Rows show the category only while
+  searching (the captions say it while browsing). **Searching**: a direct alias first, then matching groups, then
+  commands at any depth, the matched letters marked.
 - **Rows** are 24px list rows (styles §4–5): the 12px icon in the slot at the inset (the head's 16px icon above it), the
   title (a UI label, never cut), the meta (a path, a reason, a count, a description: variable, in its own cell, cut with
   an ellipsis, whole in its title; never over the title), the key as caps (`kbd` per key in a `kbd`). A command's or a
@@ -463,8 +464,8 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
   (and their nodes), and the same rows are the same list.
 - **The highlighted row** goes to `manager.browse` (§4.5) once the person moved through the list (an arrow key, the
   pointer) since it was made (opened, a group entered, text typed): its count replaces its meta. Why: a list that opens
-  is not a choice; a group's first row (a preset) previewed at once covered what the person was looking at. A group's shared argument shows
-  as toggles under the head.
+  is not a choice; a group's first row (a preset) previewed at once covered what the person was looking at. A group's
+  shared argument shows as toggles under the head.
 - **A screenful at a time**: rows render 24 at first, more as the list scrolls or the highlight passes them; a spacer
   keeps the rest's height. Not `VirtualList`: rows and captions mix, and the highlighted option must exist for
   `aria-activedescendant` without a layout pass.
@@ -489,8 +490,8 @@ the footer says which.
 - **The caret is in the active field's token**: the one input moves into it (keeping the focus), sized to its text by a
   hidden copy. A token names its param, muted, before its value ("Source PDB"; a bare value never stands alone). Not
   active, its value is a button (named `label: value`); required and empty, only its name, dashed and italic, muted;
-  optional and empty, its default, muted. Active, the input's placeholder is what the token reads as
-  (a set value in the text's color: typing replaces it).
+  optional and empty, its default, muted. Active, the input's placeholder is what the token reads as (a set value in the
+  text's color: typing replaces it).
 - **Moving**: a click on a token, Tab / Shift+Tab (§3.2's `tab`), ← / → at the text's edge (not past the first or last
   field), ⌫ on an empty input (`back`: clear, then the field before, then the list). Esc: the list (or close, direct).
 - **The list is the active field's choices, always** (`invocation.choices`): the current one checked in the slot and in
@@ -503,8 +504,8 @@ the footer says which.
   (dragging sets the value and keeps the field). A press in the list keeps the focus in the input.
 - **The Options fold** holds the params the sentence does not (`state.formOnly`): the concise `Expandable` (styles
   §8.5), closed by default; after its label how many differ from the defaults ("2 changed", `options.changed`), what
-  differs on that text's tooltip. Open, a `ParamsForm` whose edits go to `set` (so the run,
-  the preview and `check` see them); made again only when the command reshapes, and told of values set elsewhere.
+  differs on that text's tooltip. Open, a `ParamsForm` whose edits go to `set` (so the run, the preview and `check` see
+  them); made again only when the command reshapes, and told of values set elsewhere.
 - **Outcomes**: done closes the menu; a failure keeps the sentence with its error.
 
 ### 5.4 Custom UIs

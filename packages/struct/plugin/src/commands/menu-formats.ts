@@ -168,6 +168,8 @@ export const StructureFormat: CommandFormat<Ctx> = {
   hint: (ctx) => (structuresOf(ctx).length ? 'A loaded structure, by its name' : 'Nothing is loaded'),
   check(text, ctx) {
     const t = text.trim();
+    // none named: the command's own default (the first, the current ones)
+    if (!t) return { ok: true, value: '' };
     const all = structuresOf(ctx);
     const lower = t.toLowerCase();
     const byRef = all.find((s) => s.ref === t);
