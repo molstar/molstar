@@ -242,24 +242,38 @@ describe('the other read models, committed ⊕ pending', () => {
   });
 
   it('models.move.poses: a pose dragged shows at once, move.list returns it, one step at its commit', async () => {
-    const list = await commands().run('move.list', {});
-    const model = list.value.find((m: { ref: string }) => m.ref === structure);
-    const move = plugin.models.move;
-    const { seen, stop } = follow(move.poses, (ps) => ps.find((p) => p.ref === structure)?.pose.position[0]);
-    const steps = plugin.models.history.steps.value.length;
-    const tx = move.edit(structure);
-    const x = model.pose.position[0] + 5;
-    tx.update({ ...model.pose, position: [x, model.pose.position[1], model.pose.position[2]] });
-    expect(seen).toEqual([x]);
-    expect(
-      (await commands().run('move.list', {})).value.find((m: { ref: string }) => m.ref === structure).pose.position[0],
-    ).toBe(x);
-    expect(move.committed().find((m) => m.ref === structure)?.pose.position[0]).toBeCloseTo(model.pose.position[0], 5);
-    await tx.commit();
-    await plugin.settle();
-    expect(move.committed().find((m) => m.ref === structure)?.pose.position[0]).toBeCloseTo(x, 4);
-    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
-    stop();
+    // a plugin of its own: a move drops the structure's streamed density (move.set's engine behavior, older than the
+    // overlay), which the density tests share
+    const own = (await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+    })) as StructPluginInternals;
+    try {
+      const run = own.commands as unknown as Run;
+      const r = await own.api.data.loadData(
+        { data: readFileSync(new URL('1cbs_updated.cif', Examples), 'utf8'), format: 'mmcif' },
+        { origin: 'host' },
+      );
+      const s = r.value!.structures[0];
+      const list = await run.run('move.list', {});
+      const model = list.value.find((m: { ref: string }) => m.ref === s);
+      const move = own.models.move;
+      const { seen, stop } = follow(move.poses, (ps) => ps.find((p) => p.ref === s)?.pose.position[0]);
+      const steps = own.models.history.steps.value.length;
+      const tx = move.edit(s);
+      const x = model.pose.position[0] + 5;
+      tx.update({ ...model.pose, position: [x, model.pose.position[1], model.pose.position[2]] });
+      expect(seen).toEqual([x]);
+      expect((await run.run('move.list', {})).value.find((m: { ref: string }) => m.ref === s).pose.position[0]).toBe(x);
+      expect(move.committed().find((m) => m.ref === s)?.pose.position[0]).toBeCloseTo(model.pose.position[0], 5);
+      await tx.commit();
+      await own.settle();
+      expect(move.committed().find((m) => m.ref === s)?.pose.position[0]).toBeCloseTo(x, 4);
+      expect(own.models.history.steps.value.length).toBe(steps + 1);
+      stop();
+    } finally {
+      await own.dispose();
+    }
   });
 });
 
@@ -298,7 +312,8 @@ describe('what decides on the engine reads committed, never a value being dragge
 });
 
 describe('an entity hidden: Undo and a session (plugin › Scene › Visibility)', () => {
-  const hiddenParts = () => plugin.host.engine.state.data.cells.get(structure)!.state.hiddenParts;
+  // none hidden reads as no list or an empty one (a show after a hide leaves the empty list)
+  const hiddenParts = () => plugin.host.engine.state.data.cells.get(structure)!.state.hiddenParts ?? [];
   const ligandEntity = async () =>
     (await commands().run('contents.get', { structure })).value.entities.find(
       (e: { kind: string }) => e.kind === 'non-polymer',
@@ -310,7 +325,7 @@ describe('an entity hidden: Undo and a session (plugin › Scene › Visibility)
     expect(hiddenParts()).toHaveLength(1);
     await commands().run('history.undo', {});
     await plugin.settle();
-    expect(hiddenParts()).toBeUndefined();
+    expect(hiddenParts()).toHaveLength(0);
     expect((await ligandEntity()).visible).toBe(true);
     await commands().run('history.redo', {});
     await plugin.settle();
@@ -348,21 +363,39 @@ describe('an entity hidden: Undo and a session (plugin › Scene › Visibility)
   });
 
   it('a saved session keeps what is hidden, and opens with it hidden', async () => {
-    const e = await ligandEntity();
-    await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: false });
-    // an archive: the data travels with the tree
-    const saved = await commands().run('session.save', {});
-    expect(saved.ok).toBe(true);
-    await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: true });
-    expect(hiddenParts()).toBeUndefined();
-    const opened = await commands().run('session.open', {
-      file: { name: saved.value.name, bytes: saved.value.bytes },
-      confirm: true,
-    });
-    expect(opened.ok).toBe(true);
-    await plugin.settle();
-    structure = plugin.models.scene.roots.value[0].id;
-    expect(hiddenParts()).toHaveLength(1);
-    expect((await ligandEntity()).visible).toBe(false);
+    // a plugin of its own: opening the session replaces the tree the other tests share (shuffled, they would follow it)
+    const own = (await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+    })) as StructPluginInternals;
+    try {
+      const run = own.commands as unknown as Run;
+      const cif = readFileSync(new URL('1cbs_updated.cif', Examples), 'utf8');
+      const r = await own.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+      let s = r.value!.structures[0];
+      const hidden = () => own.host.engine.state.data.cells.get(s)!.state.hiddenParts;
+      const ligand = async () =>
+        (await run.run('contents.get', { structure: s })).value.entities.find(
+          (e: { kind: string }) => e.kind === 'non-polymer',
+        ) as { id: string; visible: boolean };
+      const e = await ligand();
+      await run.run('contents.set-visibility', { structure: s, target: `@${e.id}`, visible: false });
+      // an archive: the data travels with the tree
+      const saved = await run.run('session.save', {});
+      expect(saved.ok).toBe(true);
+      await run.run('contents.set-visibility', { structure: s, target: `@${e.id}`, visible: true });
+      expect(hidden() ?? []).toHaveLength(0);
+      const opened = await run.run('session.open', {
+        file: { name: saved.value.name, bytes: saved.value.bytes },
+        confirm: true,
+      });
+      expect(opened.ok).toBe(true);
+      await own.settle();
+      s = own.models.scene.roots.value[0].id;
+      expect(hidden()).toHaveLength(1);
+      expect((await ligand()).visible).toBe(false);
+    } finally {
+      await own.dispose();
+    }
   });
 });
