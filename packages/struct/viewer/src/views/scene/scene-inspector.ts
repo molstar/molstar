@@ -142,6 +142,11 @@ export class NodeInspector {
   #gesture: string | undefined;
   /** The press's transactions, by form path: the swatches' picker dragged is one transaction, committed at release. */
   #press: Map<string, Transaction<unknown>> | undefined;
+  /**
+   * Reads the node again (the model's): a rollback of an edit that is no form row's (the picker's press cancelled or
+   * refused) ends its overlay without a new version, and `scene.read-node` composed the pending value.
+   */
+  reread: (() => void) | undefined;
   /** The type the quick section was made for. */
   #quickType: string | undefined;
   #disposed = false;
@@ -381,12 +386,16 @@ export class NodeInspector {
     this.#press = new Map();
   }
 
-  /** The press ended: its transactions commit (one step each). */
-  endGesture() {
+  /** The press ended: its transactions commit (one step each), or a `pointercancel` cancels them (put back). */
+  endGesture(cancelled = false) {
     this.#gesture = undefined;
     const press = this.#press;
     this.#press = undefined;
-    for (const tx of press?.values() ?? []) void tx.commit();
+    for (const tx of press?.values() ?? []) {
+      void (cancelled ? tx.cancel() : tx.commit()).then((o) => {
+        if (!o.ok) this.reread?.();
+      });
+    }
   }
 
   /**
@@ -415,7 +424,10 @@ export class NodeInspector {
    * a pick or an entered value one step). Uniform is picked first (the tile's first press), so its value is set.
    */
   setUniform(color: number) {
-    if (this.theme.value === 'uniform') this.#once('colorTheme:uniform/value', color);
+    // a press that began on another theme keeps editing the whole theme (its first move made it Uniform, shown at
+    // once): one press, one transaction, one step
+    const whole = this.#press?.get('colorTheme');
+    if (this.theme.value === 'uniform' && whole?.phase !== 'open') this.#once('colorTheme:uniform/value', color);
     else this.#once('colorTheme', { name: 'uniform', params: { value: color } });
   }
 
@@ -566,7 +578,12 @@ export class SceneInspectorModel {
     if (now?.node.value.id === n.id) now.follow(inspection);
     else {
       // the next node's inspector replaces the one shown, in one write
-      this.#current.set(new NodeInspector(this.host, inspection));
+      const next = new NodeInspector(this.host, inspection);
+      next.reread = () => {
+        const at = this.nodeOf(n.id).value;
+        if (at && this.#current.value === next) this.reading = this.#read(at);
+      };
+      this.#current.set(next);
       now?.dispose();
     }
   }

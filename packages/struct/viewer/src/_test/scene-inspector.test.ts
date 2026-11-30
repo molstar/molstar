@@ -394,6 +394,39 @@ describe('the scene inspector', () => {
     expect(Object.keys(i.quick.value!.params)).toEqual(['opacity', 'size']);
   });
 
+  it('the picker dragged from another theme: one press, one transaction, one step; a pointercancel puts it back', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    const before = i.theme.value;
+    expect(before).not.toBe('uniform');
+    const steps = plugin.models.history.steps.value.length;
+    i.beginGesture();
+    // frames apart: the first move's send lands and the inspector reads Uniform before the next
+    for (const c of [0xff0000, 0xee0000, 0xdd0000]) {
+      i.setUniform(c);
+      await read();
+    }
+    expect(i.theme.value).toBe('uniform');
+    i.endGesture();
+    await plugin.commands.transactions.idle();
+    await read();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect(i.theme.value).toBe('uniform');
+    const updates = ran.filter((r) => r.id === 'representation.update');
+    expect(new Set(updates.map((r) => r.gesture)).size).toBe(1);
+    // a cancelled press: nothing kept, no step
+    const now = plugin.models.history.steps.value.length;
+    i.beginGesture();
+    i.setUniform(0x00ff00);
+    i.endGesture(true);
+    await plugin.commands.transactions.idle();
+    await read();
+    expect(plugin.models.history.steps.value.length).toBe(now);
+    expect((i.inspection.params as any).colorTheme.params.value).toBe(0xdd0000);
+    expect(plugin.models.scene.get(id)).toBeDefined();
+  });
+
   it('the eye through `models.scene.edit`: every reader of the node flips in the flush it is pressed, one step', async () => {
     const m = make();
     const id = await inspectCartoon();

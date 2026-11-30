@@ -506,10 +506,11 @@ function NodeView(props: {
   // handlers, a task later (the drag's last run, where it was let go, is the gesture's)
   const begin = () => {
     i.beginGesture();
-    const end = () => {
+    const end = (e: Event) => {
       window.removeEventListener('pointerup', end, true);
       window.removeEventListener('pointercancel', end, true);
-      setTimeout(() => i.endGesture(), 0);
+      // a pointercancel puts the press's edits back (params §4)
+      setTimeout(() => i.endGesture(e.type === 'pointercancel'), 0);
     };
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);

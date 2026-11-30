@@ -618,8 +618,10 @@ one look, and a row's buttons are where every row has them.
   plugin › Scene › Read a node), a slider's drag live from press to release, one step. The quick section's Opacity
   (÷ 100) and Size are the full form's `type` (one key), so both show one value at once; a type from the strip, the
   Uniform tile's picker the same (the picker's drag, a press on what is no form row, one transaction kept until its
-  release). The header's eye is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it
-  is pressed (the inspector takes the node at once and reads its params after).
+  release: a press begun on another theme keeps editing the whole theme, though Uniform shows after its first move; a
+  `pointercancel` cancels it, and its rollback reads the node again, as `scene.read-node` composed the pending value).
+  The header's eye is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is pressed
+  (the inspector takes the node at once and reads its params after).
 - **Following**: a change from elsewhere loads into the forms at once, committed ⊕ pending, sharing what is equal
   (`keepSame`), so only the changed rows render (the representative: a representation's full form, over 100 controls
   open at three levels, renders in one frame; an edit typed into a field renders that one row, with at most two writes);
