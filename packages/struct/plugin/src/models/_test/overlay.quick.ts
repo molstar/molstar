@@ -64,3 +64,12 @@ it('a read with no key open: the committed value as it is', ({ task }) => {
   });
   expect(seen).toBeGreaterThan(0);
 });
+
+it('a read of a structure’s stream as `volume.get-streaming` does it: `stream(s).value`', ({ task }) => {
+  const { density } = setup();
+  let seen = 0;
+  quickCase(task, 'struct-plugin overlay: stream read', () => {
+    if (density.stream('s').value) seen++;
+  });
+  expect(seen).toBeGreaterThan(0);
+});

@@ -305,7 +305,9 @@ export class StructLayersModel {
     const committed = this.committed(structure);
     const t = this.transactions;
     if (!t) return committed;
-    return overlay(committed, t, 'layer:', (layers, key, v) => {
+    let composed = this.#composed.get(structure);
+    if (composed) return composed;
+    composed = overlay(committed, t, 'layer:', (layers, key, v) => {
       const ref = key.slice(6);
       const i = layers.findIndex((l) => l.ref === ref);
       if (i < 0 || Object.is(layers[i].value, v)) return layers;
@@ -313,12 +315,23 @@ export class StructLayersModel {
       out[i] = withValue(layers[i], v);
       return out;
     });
+    this.#composed.set(structure, composed);
+    return composed;
   }
 
   /** A structure's layers as the engine has them, no edit laid over. */
   committed(structure: Ref): ReadonlyState<readonly StyleLayer[]> {
-    return derive(this.scene.node(structure), () => this.now(structure));
+    let c = this.#committed.get(structure);
+    if (!c) {
+      c = derive(this.scene.node(structure), () => this.now(structure));
+      this.#committed.set(structure, c);
+    }
+    return c;
   }
+
+  /** One state per structure each (a hide and every view read them again and again). */
+  readonly #committed = new Map<Ref, ReadonlyState<readonly StyleLayer[]>>();
+  readonly #composed = new Map<Ref, ReadonlyState<readonly StyleLayer[]>>();
 
   /** The transactions and commands a layer's edit runs through (set once by the feature). */
   transactions: Transactions | undefined;

@@ -481,8 +481,16 @@ export class DensityModel {
 
   /** A channel by name (committed ⊕ pending). */
   channel(name: string): ReadonlyState<StreamingChannel | undefined> {
-    return derive(this.state, (s) => s?.channels.find((c) => c.name === name));
+    let c = this.#channels.get(name);
+    if (!c) {
+      c = derive(this.state, (s) => s?.channels.find((x) => x.name === name));
+      this.#channels.set(name, c);
+    }
+    return c;
   }
+
+  /** One state per channel (its form's load and its rows read it). */
+  readonly #channels = new Map<string, ReadonlyState<StreamingChannel | undefined>>();
 
   /** A channel's level in the map's units (dragged: the overlay's) and its values' statistics. */
   #levelOf(name: string): ReadonlyState<{ value: number; stats: ValueStats } | undefined> {

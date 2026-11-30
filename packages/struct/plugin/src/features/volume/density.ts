@@ -80,8 +80,16 @@ export class DensityStreams {
 
   /** A structure's streaming (committed ⊕ pending). */
   stream(structure: Ref): ReadonlyState<StreamingState | undefined> {
-    return derive(this.state, (s) => s.get(structure));
+    let s = this.#streams.get(structure);
+    if (!s) {
+      s = derive(this.state, (m) => m.get(structure));
+      this.#streams.set(structure, s);
+    }
+    return s;
   }
+
+  /** One state per structure (a read command and every view read it again and again). */
+  readonly #streams = new Map<Ref, ReadonlyState<StreamingState | undefined>>();
 
   /** The engine's value, no edit laid over (History, saving, an agent). */
   committed(structure: Ref): StreamingState | undefined {

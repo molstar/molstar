@@ -305,11 +305,19 @@ export class Transactions {
 
   /** Whether any key under `prefix` (a subject's `cell:<ref>/`) has an open or committing transaction. */
   under(prefix: string): ReadonlyState<boolean> {
-    return derive(this.#open, (s) => {
-      for (const k of s) if (k.startsWith(prefix)) return true;
-      return false;
-    });
+    let u = this.#under.get(prefix);
+    if (!u) {
+      u = derive(this.#open, (s) => {
+        for (const k of s) if (k.startsWith(prefix)) return true;
+        return false;
+      });
+      this.#under.set(prefix, u);
+    }
+    return u;
   }
+
+  /** One state per prefix (a row asks for its subject's at each render). */
+  readonly #under = new Map<string, ReadonlyState<boolean>>();
 
   /** How many transactions are open or committing. */
   get pending(): ReadonlyState<number> {
