@@ -41,6 +41,7 @@ struct-mocks-root .mk-actions {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(28 * var(--msui-unit))), 1fr));
   gap: var(--msui-space-1);
 }
+struct-mocks-root .mk-actions[data-wide] { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(44 * var(--msui-unit))), 1fr)); }
 struct-mocks-root .mk-actions > button { justify-content: flex-start; min-width: 0; }
 struct-mocks-root .mk-actions .mk-action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 struct-mocks-root .mk-actions .mk-chevron-end { display: inline-flex; margin-inline-start: auto; }
@@ -296,9 +297,9 @@ export function ActionButton(props: { action: MockAction; iconOnly?: boolean }) 
  * The action bar (proposed: `@molstar/ui`'s `ActionBar`): a block's actions as buttons on the text column, an even
  * grid of whole buttons (as many on a line as fit, each the same width: L3), never text rows.
  */
-export function ActionBar(props: { label: string; actions: readonly MockAction[] }) {
+export function ActionBar(props: { label: string; actions: readonly MockAction[]; wide?: boolean }) {
   return (
-    <div class="mk-actions msui-block" role="toolbar" aria-label={props.label}>
+    <div class="mk-actions msui-block" data-wide={props.wide ? '' : undefined} role="toolbar" aria-label={props.label}>
       {props.actions.map((a) => (
         <ActionButton action={a} />
       ))}
