@@ -6,9 +6,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Mock: the sequence band. The seamless join to the canvas (no active border), the navigation in one row (each chain's
-// name at its block's start, the residue numbers between, dropped where a block is too narrow), the rail always shown,
-// the tracks in wells, a large assembly (identical copies as one block), the hover label. Drawn, not Seq*'s parts:
+// Mock: the sequence band, as built. The seamless join to the canvas (no active border), the navigation in one row (each
+// chain's name at its block's start, the residue numbers between, dropped where a block is too narrow), the rail always
+// shown, the tracks in wells, a large assembly (identical copies as one block), the hover label. Drawn, not Seq*'s parts:
 // the stories' package does not depend on Seq*, and a mock adds no dependency; the drawing follows Seq*'s wells.
 // Residue and secondary-structure colors are data (they keep their values in every theme).
 
@@ -292,17 +292,16 @@ const manyChains: Chain[] = [
 ];
 
 const bandDecides = [
-  'the band joins the canvas seamlessly: the canvas’s ink, no border, no active-panel line; the split stays draggable, a grip showing on hover.',
-  'navigation in one row: each chain’s name at its block’s start, the residue numbers between; where a block is narrow its numbers go first (minor, then all), then its name (the name in the tooltip).',
-  'the rail is always shown: a visible track with the range’s thumb and its two ends at every zoom; hovering it darkens the thumb, dragging an end zooms.',
-  'the tracks sit in wells (Seq*’s): a quiet rounded background per track across the band, on the canvas’s ink.',
-  'hovering a residue outlines it and shows the hover label (the canvas’s: residue, number, chain, entry), over the cursor or at the canvas’s bottom end, per the hover label’s setting.',
+  'the band joins the canvas seamlessly: the canvas’s ink, no border, no active-panel line, no panel surface; the split stays draggable.',
+  'navigation in one row: each chain’s name at its block’s start on the ruler’s line, the residue numbers clear of it; where a block is narrow its numbers go first, then its name (by Seq*’s stride; the name in the tooltip).',
+  'the rail is always shown: the window’s segment and its two knobs at every zoom, the fit too; hovering it grows and lights it, dragging an end zooms.',
+  'the tracks sit in wells (Seq*’s): a quiet rounded background per track, the canvas’s color under the text at 8 %.',
+  'hovering a residue outlines it and shows the canvas’s hover label (residue, number, chain, entry), at the canvas’s bottom end or beside the pointer (kept in the stage, under the band), per the hover label’s setting.',
+  'the band scrolls only past its height; a plain vertical wheel over it is the page’s otherwise (Text scrolls its lines inside about the tracks’ height: one scrollbar).',
 ];
 
-const bandQuestions = [
-  'the band’s wells tint: text at 8 % over the canvas (the mock) or a token (`--msui-band-well`)? a new token is the author’s call.',
-  'the hover label over the cursor sits under the band (the mock) or over the residue’s column above the band?',
-];
+/** Answered at the review (built so): the wells’ tint is text at 8 % (no token); the label beside the pointer under the band. */
+const bandQuestions: readonly string[] = [];
 
 export const Band1TQN: Story = {
   name: 'Band, one chain',
@@ -313,10 +312,10 @@ export const Band1TQN: Story = {
         <MockPage decides={bandDecides} questions={bandQuestions}>
           {() => (
             <>
-              <Place label="Proposed: seamless, one-row navigation, rail shown, wells">
+              <Place label="Built: seamless, one-row navigation, rail shown, wells">
                 <BandStage chains={oneChain} wells />
               </Place>
-              <Place label="Proposed: a residue hovered, the label over the cursor; the split’s grip on hover">
+              <Place label="Built: a residue hovered, the label over the cursor; the split’s grip on hover">
                 <BandStage
                   chains={oneChain}
                   wells
@@ -325,7 +324,7 @@ export const Band1TQN: Story = {
                   hover={{ chain: 0, residue: 263, label: 'SER 290 | A · 1TQN', at: 'cursor' }}
                 />
               </Place>
-              <Place label="Proposed: zoomed, the label at the canvas’s corner">
+              <Place label="Built: zoomed, the label at the canvas’s corner">
                 <BandStage
                   chains={oneChain}
                   wells
@@ -352,10 +351,10 @@ export const BandManyChains: Story = {
         <MockPage decides={bandDecides} questions={bandQuestions}>
           {() => (
             <>
-              <Place label="Proposed: 29 chains, names and numbers in one row">
+              <Place label="Built: 29 chains, names and numbers in one row">
                 <BandStage chains={manyChains} wells />
               </Place>
-              <Place label="Proposed: narrow (names only where they fit)">
+              <Place label="Built: narrow (names only where they fit)">
                 <BandStage chains={manyChains} wells width={340} />
               </Place>
               <Place label="Today (for compare): two rows">
@@ -375,13 +374,14 @@ const sixtyAs: Chain[] = Array.from({ length: 60 }, () => ({ name: 'A', length: 
 const oneOfSixty: Chain[] = [{ name: 'A', length: 245, copies: 60 }];
 
 const assemblyDecides = [
-  'identical copies of a chain (one entity, one sequence, by the assembly’s operators) are one block: its name, “×60 · copy 1” muted after it, one ruler.',
+  'identical copies of a chain (one entity, ten units or more) are one block: its name, “×60 · copy 1” after it, one ruler.',
   'hover and selection in the band act on the shown copy only (a residue and a secondary element alike): one instance lit on the canvas, never sixty.',
-  'which copy is shown, or every copy as its own block, is set in the Sequence node’s inspector (Copies), so the band keeps no controls of its own.',
-  'chains that differ stay blocks of their own; a structure without copies looks as before.',
+  'which copy is shown, or every copy as its own block, set in the Sequence node’s inspector (Copies): not built yet, the first copy shown.',
+  'chains that differ stay blocks of their own; a structure without copies (fewer than ten) looks as before.',
 ];
 
-const assemblyQuestions = ['Copies’ default: one block per entity (the mock) for 10 copies or more, every copy below?'];
+/** Answered at the review (built so): one block per entity for 10 copies or more, every copy below. */
+const assemblyQuestions: readonly string[] = [];
 
 function SequenceInspector() {
   const form = new ParamsFormModel({
@@ -426,14 +426,14 @@ export const LargeAssembly: Story = {
         <MockPage decides={assemblyDecides} questions={assemblyQuestions}>
           {() => (
             <>
-              <Place label="Proposed: 60 copies of A as one block, a residue hovered in copy 1">
+              <Place label="Built: 60 copies of A as one block, a residue hovered in copy 1">
                 <BandStage
                   chains={oneOfSixty}
                   wells
                   hover={{ chain: 0, residue: 120, label: 'LYS 120 | A copy 1 · 1RB8', at: 'cursor' }}
                 />
               </Place>
-              <Place label="Proposed: the copies in the Sequence node’s inspector">
+              <Place label="Proposed, not built yet: the copies in the Sequence node’s inspector">
                 <SequenceInspector />
               </Place>
               <Place label="Today (for compare): sixty As">
