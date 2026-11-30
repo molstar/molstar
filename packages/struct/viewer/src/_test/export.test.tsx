@@ -453,6 +453,10 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     const rule = styleText().match(/\[data-export-preview\] \{[^}]*\}/)?.[0] ?? '';
     expect(rule).toMatch(/user-select: none/);
     expect(rule).toMatch(/-webkit-tap-highlight-color: transparent/);
+    // the chip off the drawn Legend's corner (the top's end): at the top's start
+    const chipRule = styleText().match(/\[data-export-autocrop\] \{[^}]*\}/)?.[0] ?? '';
+    expect(chipRule).toMatch(/inset-inline-start:/);
+    expect(chipRule).not.toMatch(/right:/);
     // the Auto-crop chip's own presses are its buttons' (not the frame's)
     const chip = surface.querySelector<HTMLElement>('[data-export-autocrop] button')!;
     const press = new MouseEvent('pointerdown', { bubbles: true, cancelable: true });
