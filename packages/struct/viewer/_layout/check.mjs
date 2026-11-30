@@ -26,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { analyzeLayout, markFolds, markHoverOnly, markPopups, openFold, popupOpen } from './analyze.mjs';
+import { analyzeLayout, markFolds, markHoverOnly, markPopups, openFold, pageSignature, popupOpen } from './analyze.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../../..');
@@ -66,6 +66,8 @@ const OpenMs = 50;
 const Height = 900;
 /** The pages measured at their frame's width (`data-layout-frame`), listed at the end. */
 const framed = new Set();
+/** Pages laid out anew after a popup's pass changed them (`pageSignature`), counted for the summary. */
+let reloads = 0;
 
 const mime = {
   '.html': 'text/html',
@@ -232,6 +234,72 @@ async function keepRtl(page) {
  * takes longer (bounded by `PageMaxMs`), never fewer checked.
  */
 async function measure(page, url, width, shot, dir) {
+  await open(page, url, width, dir);
+  const findings = new Map();
+  const add = (list) => {
+    for (const f of list) findings.set(`${f.rule}|${f.selector}|${f.text}`, f);
+  };
+  add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
+  await foldPass(page, async (i) => {
+    add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
+    if (shot) await page.screenshot({ path: `${shot}-fold${i}.png`, fullPage: true });
+  });
+  // the menus and popovers: each kind of trigger opened by a press, measured, closed (Escape, or the trigger again).
+  // A pass that leaves the page changed (a recorder still listening, a field typed into, a popover left open: its
+  // signature, `pageSignature`, differs from before it) makes the next pass start from a page laid out anew, as the
+  // folds left it: a pass never measures what an earlier one did to the page (the Help remap flake: Escape and clicks
+  // reached its key recorder, timing-dependent under load)
+  let popups = await page.evaluate(markPopups);
+  for (let i = 0; i < popups; i++) {
+    const trigger = page.locator(`[data-layout-popup="${i}"]`);
+    if (!(await trigger.isVisible().catch(() => false))) continue;
+    const before = await page.evaluate(pageSignature);
+    if (
+      !(await trigger.click({ timeout: 2000 }).then(
+        () => true,
+        () => false,
+      ))
+    )
+      continue;
+    await page.waitForTimeout(OpenMs);
+    await laidOut(page, FoldQuietMs, FoldMaxMs);
+    add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
+    if (shot) await page.screenshot({ path: `${shot}-popup${i}.png`, fullPage: true });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(OpenMs);
+    if (await page.evaluate(popupOpen, i)) await trigger.click({ timeout: 2000 }).catch(() => {});
+    await laidOut(page, FoldQuietMs, FoldMaxMs);
+    if ((await page.evaluate(pageSignature)) !== before) {
+      reloads++;
+      // what the pass kept goes too (a search, a keys editor's mode, kept in the page's storage and read back at the
+      // load: the Help flake's second half), so the page loads as it first did
+      await page.evaluate(forgetStorage).catch(() => {});
+      await open(page, url, width, dir);
+      await foldPass(page);
+      popups = await page.evaluate(markPopups);
+    }
+  }
+  return hoverPass(page, findings, add, shot);
+}
+
+/** The page's own storage emptied (local, session, its IndexedDB databases), run in the page before a reload. */
+async function forgetStorage() {
+  localStorage.clear();
+  sessionStorage.clear();
+  const dbs = (await indexedDB.databases?.()) ?? [];
+  await Promise.all(
+    dbs.map(
+      (d) =>
+        new Promise((resolve) => {
+          const r = indexedDB.deleteDatabase(d.name);
+          r.onsuccess = r.onerror = r.onblocked = () => resolve(undefined);
+        }),
+    ),
+  );
+}
+
+/** The page loaded and laid out, at its frame's width where it declares one. */
+async function open(page, url, width, dir) {
   await page.setViewportSize({ width, height: Height });
   await page.goto(url, { waitUntil: 'load' });
   // right to left set after the page loads and kept: a script run as the document starts was gone by the time the
@@ -289,11 +357,10 @@ async function measure(page, url, width, shot, dir) {
       await laidOut(page, FoldQuietMs, FoldMaxMs);
     }
   }
-  const findings = new Map();
-  const add = (list) => {
-    for (const f of list) findings.set(`${f.rule}|${f.selector}|${f.text}`, f);
-  };
-  add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
+}
+
+/** Each fold opened in turn, with the folds it holds; `each(i)` once a fold is laid out (none: a replay). */
+async function foldPass(page, each) {
   const folds = await page.evaluate(markFolds, { from: 0 });
   for (let i = 0; i < folds; i++) {
     if (!(await page.evaluate(openFold, i))) continue;
@@ -305,30 +372,12 @@ async function measure(page, url, width, shot, dir) {
       );
     await laidOut(page, FoldQuietMs, FoldMaxMs);
     if (await page.evaluate(markFolds, { from: 0, within: i })) await laidOut(page, FoldQuietMs, FoldMaxMs);
-    add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
-    if (shot) await page.screenshot({ path: `${shot}-fold${i}.png`, fullPage: true });
+    await each?.(i);
   }
-  // the menus and popovers: each kind of trigger opened by a press, measured, closed (Escape, or the trigger again)
-  const popups = await page.evaluate(markPopups);
-  for (let i = 0; i < popups; i++) {
-    const trigger = page.locator(`[data-layout-popup="${i}"]`);
-    if (!(await trigger.isVisible().catch(() => false))) continue;
-    if (
-      !(await trigger.click({ timeout: 2000 }).then(
-        () => true,
-        () => false,
-      ))
-    )
-      continue;
-    await page.waitForTimeout(OpenMs);
-    await laidOut(page, FoldQuietMs, FoldMaxMs);
-    add(await page.evaluate(analyzeLayout, { tolerance: 1, minTarget: 16 }));
-    if (shot) await page.screenshot({ path: `${shot}-popup${i}.png`, fullPage: true });
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(OpenMs);
-    if (await page.evaluate(popupOpen, i)) await trigger.click({ timeout: 2000 }).catch(() => {});
-    await laidOut(page, FoldQuietMs, FoldMaxMs);
-  }
+}
+
+/** What shows only under the pointer or the focus, measured; then the page's findings. */
+async function hoverPass(page, findings, add, shot) {
   // what shows only under the pointer or the focus (a row's actions): its rows hovered and focused at once
   const hovers = await page.evaluate(markHoverOnly);
   if (hovers) {
@@ -494,7 +543,7 @@ async function main() {
     if (frames.length) console.log(`measured at their frame's width (data-layout-frame): ${frames.sort().join(', ')}`);
     const rules = [...byRule].map(([k, n]) => `${k} ${n}`).join(', ');
     console.log(
-      `${stories.length} stories × (${widths.length} widths × ${themes.length} themes${rtlWidth === 'none' ? '' : ' + right to left'}) = ${jobs.length} pages: ${total} findings${rules ? ` (${rules})` : ''}; ${Math.round((Date.now() - t0) / 1000)} s`,
+      `${stories.length} stories × (${widths.length} widths × ${themes.length} themes${rtlWidth === 'none' ? '' : ' + right to left'}) = ${jobs.length} pages: ${total} findings${rules ? ` (${rules})` : ''}; ${Math.round((Date.now() - t0) / 1000)} s; ${reloads} reloads after a popup changed the page`,
     );
     if (total) process.exitCode = 1;
   } finally {

@@ -85,6 +85,49 @@ export function markPopups() {
   return n;
 }
 
+/**
+ * The page's state as a short signature, to tell whether a popup's pass left it changed: the story root's elements
+ * but its record of what ran and its notes (their tag, attributes but `style` and the check's own `data-layout-*`, and
+ * own text), where the focus is (blurred
+ * first: a closed popup gives the focus back to its trigger, which is no change), and the popovers and dialogs open.
+ * An FNV-1a hash of that text. Run in the page.
+ */
+export function pageSignature() {
+  document.activeElement?.blur?.();
+  const root = document.querySelector('#storybook-root') ?? document.body;
+  const parts = [];
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    // a story's own record of what ran and its notes are a log, not the page's state (what a run changed shows in the
+    // page itself)
+    if (el.closest('svg *, [data-real="ran"], [data-mock="notes"], [data-mock="banner"], [data-mock="controls"]'))
+      continue;
+    let line = el.tagName;
+    for (const a of el.attributes) {
+      if (a.name === 'style' || a.name.startsWith('data-layout-')) continue;
+      line += ` ${a.name}=${a.value}`;
+    }
+    for (const n of el.childNodes) if (n.nodeType === 3) line += ` "${n.data.trim()}"`;
+    if (el.value !== undefined && typeof el.value === 'string') line += ` value=${el.value}`;
+    parts.push(line);
+  }
+  const focused = document.activeElement;
+  parts.push(`focus ${focused === document.body || !focused ? '' : focused.tagName}`);
+  let open = 0;
+  try {
+    open = document.querySelectorAll(':popover-open').length;
+  } catch {
+    // a DOM without the popover API (jsdom)
+  }
+  parts.push(`open ${open} ${document.querySelectorAll('[role="menu"], [role="dialog"], [role="listbox"]').length}`);
+  const text = parts.join('\n');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${h.toString(16)}:${text.length}`;
+}
+
 /** Whether the popup trigger marked `index` still has its popup open (Escape did not close it). */
 export function popupOpen(index) {
   return document.querySelector(`[data-layout-popup="${index}"]`)?.getAttribute('aria-expanded') === 'true';
