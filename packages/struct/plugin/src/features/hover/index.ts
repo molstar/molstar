@@ -23,7 +23,8 @@ import { type HighlightMark, HighlightModel, type StructHighlightModel } from '.
 import { HoverModel, type StructHoverModel } from '../../models/hover.js';
 import { LabelRegistry } from '../../models/hover-labels.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
-import { engineGranularity, pickingLevel } from '../../selection/pick.js';
+import type { StructSelectionModel } from '../../selection/model.js';
+import { engineGranularity, pickingLevel, structureRef } from '../../selection/pick.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
 import type { Target, TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -44,6 +45,8 @@ declare module '../../commands/table.js' {
     'hover.set': Cmd<{ target: TargetInput | null; surface?: string }>;
     /** A surface's hover, or every surface's. */
     'hover.clear': Cmd<{ surface?: string }>;
+    /** Shift held or let go (the one Shift gesture: the hover's highlight previews what a Shift+click adds). */
+    'hover.shift': Cmd<{ on: boolean }>;
     'highlight.set': Cmd<{ channel: string; target: TargetInput }>;
     /** A channel, or every commanded channel. */
     'highlight.clear': Cmd<{ channel?: string }>;
@@ -85,6 +88,17 @@ function hoverCommands(ctx: StructFeatureContext): StructCommand[] {
       title: 'Clear the hover',
       params: () => ({ surface: optional(PD.Text('command')) }),
       run: async (a: { surface?: string }) => changed(m().hover.clear(a.surface), 'Hover left'),
+    },
+    {
+      ...base,
+      id: 'hover.shift',
+      title: 'Shift held',
+      params: () => ({ on: PD.Boolean(false) }),
+      run: async (a: { on: boolean }) =>
+        changed(
+          m().hover.setShift(a.on),
+          a.on ? 'Shift held: the hover shows what a Shift+click adds' : 'Shift let go',
+        ),
     },
     {
       ...base,
@@ -283,6 +297,8 @@ export class MarksWriter implements SettleSource {
         h.highlight(this.#other, false);
         return;
       }
+      // Shift held: what a Shift+click would add, the span from the last pick (the selection's `extendSpan`)
+      if (hover.shift.value && this.#extendPreview(h)) return;
       const pick = hover.pick;
       if (!pick) {
         const loci = hover.loci();
@@ -298,6 +314,17 @@ export class MarksWriter implements SettleSource {
     }
     const t = this.models.highlight.own.get(name);
     if (t) this.#target(h, t);
+  }
+
+  /** The Shift preview drawn: the span from the selection's last pick to the hovered atoms; false when there is none. */
+  #extendPreview(h: Highlights): boolean {
+    const selection = (this.models as { selection?: StructSelectionModel }).selection;
+    const loci = selection && this.models.hover.loci();
+    if (!loci) return false;
+    const ref = structureRef(this.engine, loci.structure);
+    if (ref === undefined) return false;
+    this.#draw(h, selection.extendSpan(ref, loci));
+    return true;
   }
 
   #target(h: Highlights, t: Target) {

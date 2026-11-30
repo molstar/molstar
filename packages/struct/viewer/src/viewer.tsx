@@ -510,6 +510,27 @@ export async function createStructViewer(
       themeSub.unsubscribe();
       platform?.removeEventListener('change', kind);
     });
+    // The one Shift gesture (viewer › Selection, Shift; plugin › Selection › Extend): Shift held anywhere in the page is
+    // the hover's `shift`, so every surface's hover (the canvas, the band, a row) lights what a Shift+click would add;
+    // let go, or the window left, it ends. The canvas's pointer tells the plugin too; this covers the surfaces without
+    // one and a Shift pressed with the pointer still.
+    if (plugin.commands.get('hover.shift') && 'hover' in plugin.models) {
+      const held = plugin.models.hover.shift;
+      const shift = (on: boolean) => {
+        if (held.value !== on) void run('hover.shift', { on });
+      };
+      const down = (e: KeyboardEvent) => e.key === 'Shift' && shift(true);
+      const up = (e: KeyboardEvent) => e.key === 'Shift' && shift(false);
+      const blur = () => shift(false);
+      window.addEventListener('keydown', down, true);
+      window.addEventListener('keyup', up, true);
+      window.addEventListener('blur', blur);
+      undo.push(() => {
+        window.removeEventListener('keydown', down, true);
+        window.removeEventListener('keyup', up, true);
+        window.removeEventListener('blur', blur);
+      });
+    }
     // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
     // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
     // clipboard). While the menu is open its keys are its own, but the menu's key closes it.

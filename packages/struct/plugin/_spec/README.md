@@ -1583,6 +1583,12 @@ selections are the saved form.
   sets `lastPicked`, a removal too (v5's reference), the band's and Scene's `selection.set` too; a selection no pick
   made unsets it (a clear, a restore, a replace, a change `sync` makes: an undo or a session that gives a structure a
   new version). Why: the span must start from what the person picked last, never from a part a restore took away.
+- **The Shift gesture is one** (the author, 2026-11-30: "it should be consistent across everything"): the span is the
+  selection model's `extendSpan(ref, loci)`; Extend applies it and, while Shift is held (`models.hover.shift`: the
+  canvas's pointer tells it, a surface without one and the viewer's keys by `hover.shift { on }`, transient), the
+  hover's 3D highlight is it, on every surface (the canvas, the band, a row), so the hover shows what a Shift+click
+  would add. Shift pressed or let go with the pointer still writes the highlight again. Nothing is made per move while
+  Shift is not held (the hover path's allocation unchanged).
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
   bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
   toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
@@ -2643,17 +2649,18 @@ and SeqViewSpec loading work with no UI (a host, a test).
   operator when the unit names one; a unit's position `i` is `label_seq_id` `start + i + 1`) and looked up per message;
   a new version of the same units (a trajectory's frame: same ids, hierarchy and elements) rebinds it in place, never
   rebuilds the table or the document (F-SEQ-7). Out of Seq\*: its hover as `hover.set` from the `sequence` surface, its
-  selection as `selection.set` (`selection.clear` when it clears), its jumps to a Location as `focus.set`, each run as
-  `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the selection's atoms of the
-  structure, the focus in it. Echoes are the link's to drop (by value, Seq\*'s `linkStructure`); the side filters none,
-  so a selection cleared and made again in 3D lights the band. The marks (Interaction › Channels) light the band too:
-  the side's `onChannel` gives the union of every owner's marks of a tone in the structure, as Seq\*'s highlight
-  channels `struct-mark-primary` and `struct-mark-secondary` (`MarkChannels`), the secondary less the primary (one tone
-  a residue, as in 3D), named "Marked (primary)" and "Marked (secondary)" in its legend (any owner's: a mark carries no
-  name), each in its tone (`CanvasModel.markTones`, the engine's defaults without the canvas feature), sent again when a
-  tone changes. A frame rebinds; only a scene change (a structure added or removed) walks the structures again for an
-  unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a hover's
-  lookup 1.3 µs (3D to the band) and 0.7 µs (back).
+  selection as `selection.set` (`selection.clear` when it clears; with Shift held, `selection.extend` of the residue
+  under the band's pointer: the one Shift gesture, never Seq\*'s range in place of the rest), its jumps to a Location as
+  `focus.set`, each run as `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the
+  selection's atoms of the structure, the focus in it. Echoes are the link's to drop (by value, Seq\*'s
+  `linkStructure`); the side filters none, so a selection cleared and made again in 3D lights the band. The marks
+  (Interaction › Channels) light the band too: the side's `onChannel` gives the union of every owner's marks of a tone
+  in the structure, as Seq\*'s highlight channels `struct-mark-primary` and `struct-mark-secondary` (`MarkChannels`),
+  the secondary less the primary (one tone a residue, as in 3D), named "Marked (primary)" and "Marked (secondary)" in
+  its legend (any owner's: a mark carries no name), each in its tone (`CanvasModel.markTones`, the engine's defaults
+  without the canvas feature), sent again when a tone changes. A frame rebinds; only a scene change (a structure added
+  or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described
+  in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
 - **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`); a structure of more
   than `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
   (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).

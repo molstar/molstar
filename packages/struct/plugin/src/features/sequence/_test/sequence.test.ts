@@ -219,6 +219,34 @@ describe('the sequence feature', () => {
     expect(firstResidue(focused)).toEqual([a.chain, at + 6]);
   });
 
+  it('Shift+click on the band extends from the last pick, as on the canvas (the one Shift gesture), never replaces', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    const v = viewerOf(q);
+    const [a, b] = proteins(v);
+    // the last pick: a residue of the other chain, picked in 3D
+    const other = `${b.chain}:${b.observed[0] + 6}`;
+    await ok(q.commands.run('selection.set', { target: { select: { address: other, numbering: 'label' } } }));
+    await q.settle();
+    const before = q.models.selection.lociOf(ref)!;
+    // Shift held, the band's pointer over a residue of chain A, then its click (Seq*'s selection of that residue)
+    await ok(q.commands.run('hover.shift', { on: true }));
+    const at = a.observed[0] + 30;
+    const here = location({ parts: [{ system: a.address, ranges: [at, at + 1] }] });
+    v.hover.setLocation(here, { band: true });
+    await q.settle();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    v.selection.set({ ...v.selection.value.value, location: here, shown: here });
+    vi.advanceTimersByTime(20);
+    vi.useRealTimers();
+    await q.settle();
+    await ok(q.commands.run('hover.shift', { on: false }));
+    // extended: the 3D pick kept, the band's residue added (another chain: the residue itself, as a canvas Shift+click)
+    const after = q.models.selection.lociOf(ref)!;
+    expect(StructureElement.Loci.isSubset(after, before)).toBe(true);
+    expect(StructureElement.Loci.size(after)).toBeGreaterThan(StructureElement.Loci.size(before));
+  });
+
   it('a Seq* edit is a step of the plugin’s stack: undone by `history.undo`, redone by `history.redo`', async () => {
     const q = await make();
     await load1tup(q);
