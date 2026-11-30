@@ -52,7 +52,8 @@ export const ViewerRoot = 'data-struct-viewer';
 /**
  * The viewer's own CSS: layered (`msui.components`, under every unlayered host rule) and scoped to its root. Layout
  * only: the components and tokens draw everything else (viewer › Visual language). The sequence band's pane joins the
- * canvas seamlessly (viewer › Sequence, Join): no hairline, no active-pane line, no panel surface, shadow or padding.
+ * canvas seamlessly (viewer › Sequence, Join): no hairline on either side of it, no active-pane line on it or its split's
+ * other panes, no panel surface, shadow or padding (by the band's element, whatever the panes' order).
  */
 export const ViewerCss = `@layer msui.components {
   [${ViewerRoot}] {
@@ -72,8 +73,10 @@ export const ViewerCss = `@layer msui.components {
     inset: 0;
   }
   [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band])::after,
+  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band])::before,
   [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band]) + [data-pane]::before,
-  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band]) + [data-pane]::after {
+  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band]) ~ [data-pane]::after,
+  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has(+ [data-pane] [data-struct-sequence-band])::after {
     display: none;
   }
   [${ViewerRoot}] [data-group]:has([data-struct-sequence-band]) {
