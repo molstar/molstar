@@ -24,8 +24,8 @@
 
 <!-- Last: measure, finalize -->
 - [x] **the measurements**: the hover's allocation at its baseline (940 B a move with or without a focus, 1,228 through the engine; `test:perf hover` 6 passed); the plugin's minimal +137.3 of +147 kB (9.7 kB headroom); the app's start 4,912,854 of 4,915,000 B and the single file 8,622,788 of 8,625,000 B (both raised in the slice after the lanes' trims: the start 4,945,000 → 4,910,000 after TRIM → 4,915,000; the single file 8,600,000 → 8,625,000)
-- [ ] GATE: the author looks at the fixed items in the app
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
+- [x] GATE: the author looks at the fixed items in the app (the author, 2026-11-30: "there are problems, but we will categorize and fix everything as part of slice 5": all carried to `../slice-5/feedback.md`)
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the gate;
       the record; `state.md`'s closing line; slice-5's plan
 </content>
 </invoke>

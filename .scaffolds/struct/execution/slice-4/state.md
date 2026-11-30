@@ -10,9 +10,7 @@ listed, the three questions as recommended (`plan.md` › Gate 0). Starts after 
 
 ## In progress
 
-- Every lane merged (ORDER-FIX `0369d6845` last); checks green (8,121 tests, medium 103, layout 835 pages 0, the hover bench,
-  seed 1129 shuffled); the measurements ticked.
-- Waiting on the gate: the author looks at the fixed items in the app.
+- None: closed. Every lane merged; the gate answered; the fold-back merged (B1–B8 in `_method/` and the Adaptations).
 
 ## Owners
 
@@ -22,8 +20,7 @@ warmest; MODEL-ARCHIVE, VIDEO, SYMMETRY, CMDLANG, SCENE-OTHER, EXT-ICONS cold.
 
 ## Next
 
-1. GATE: the author's look at the fixed items.
-2. FINALIZE: fold-back, record, slice-5's plan (the author's walk).
+- None: slice-5 (`../slice-5/state.md`, its input `../slice-5/feedback.md`).
 
 ## Blockers and open questions
 
@@ -37,3 +34,5 @@ minimal +146.8 of +147 kB; the app's start under 4,945,000 B.
 </invoke>
 <invoke name="Bash">
 <parameter name="command">cd /Users/davinci001/projects/molstar/molstar-v6/.scaffolds/struct/execution; sed -n 1,200p slice-3/loop.md | grep -n "^## \|^- \*\*" | cut -c1-120
+
+Closed 2026-11-30: records/slice-4/2026-11-30-slice-4.md

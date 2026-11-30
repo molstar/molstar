@@ -48,7 +48,8 @@ only in your worktree and your own temporary space. Never touch the network.
 
 **Checks**, each its own command, green only on exit 0 with a non-zero test count: <the tests at the tiers the plan
 names, the type check, lint, format, the performance representative, the size check, the scaffold's checks>. Already red
-at the base: name it in the report, don't fix it unless it is in scope (the orchestrator gives it an owner at the next
+at the base (the orchestrator ran each command there before the lane started): name it in the report, don't fix it
+unless it is in scope (the orchestrator gives it an owner at the next
 gate). A lane that touches module-level state runs its package's quick lane three times, one shuffled. Runs name their
 folders, never unfiltered, and skip the instance's excluded suites; the filter adds the change's consumers (the app's
 tests for what the app composes, the stories of every view that renders a changed part). An unhandled error fails a

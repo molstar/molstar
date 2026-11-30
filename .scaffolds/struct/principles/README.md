@@ -117,9 +117,8 @@ applies them.
 - **A rebuilt view keeps the old one's details**: a view replacing a v5 control keeps every parameter, option, default
   and example reachable, and a more capable sibling (Prism's) is the bar where one exists. Why: "we should not lose
   'fidelity' of the details that already worked well in V5" (B6).
-- **Headroom before a raise**: sizes grow (trim, then raise), and a raise names its bytes, cause and the trim tried;
-  under about 1 % headroom the next lane that grows the bound trims first; an extension's start delta is 0 B (lazy).
-  Why: the app's start bound rose five times in a day (B13).
+- **Mindful of size, not bytes**: trim or lazy-load what grows; budgets are loose tripwires raised at the merge.
+  Why: counting bytes cost more rounds than it saved; performance and allocations gate.
 
 ## Open items
 
