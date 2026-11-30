@@ -66,4 +66,14 @@ describe('playback CSS', () => {
       /@container msui-row-content \(width < 150px\) \{\s*\.msui-playback-bar > \.msui-playback-counter \{\s*display: none/,
     );
   });
+
+  // Consumers: Measure's measurements and Clipping's cuts (the struct viewer's selection and clipping views).
+  it('a row’s options are a well a form level in from the row, a form in it on the section’s value column (styles §8.5)', () => {
+    const view = css('shell/_generated/view.module.css.ts');
+    const well = rule(view, '.msui-shell-view-rowOptions');
+    expect(well).toContain('margin-inline: var(--msui-form-indent) var(--msui-inner)');
+    expect(well).toContain('background: var(--msui-surface-sunken)');
+    expect(view).toContain('--msui-params-level: 1;');
+    expect(view).toContain('margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner))');
+  });
 });

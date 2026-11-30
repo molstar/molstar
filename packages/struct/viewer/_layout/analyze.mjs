@@ -547,7 +547,9 @@ export function analyzeLayout(options) {
     );
     const title = header?.querySelector('.msui-expandable-title');
     if (!header || !title || !visible(title)) continue;
-    const inset = contentLeft(header);
+    // a concise fold (a sub-panel's) insets its body a form level from its label (styles §8.5): its parts start there
+    const concise = section.getAttribute('data-variant') === 'concise';
+    const inset = contentLeft(header) + (concise ? parseFloat(getComputedStyle(body).paddingInlineStart) || 0 : 0);
     if (!Number.isFinite(inset)) continue;
     // L2: the labelled rows of a section share one value column (one form's columns, or forms on one grid)
     const columns = new Map();

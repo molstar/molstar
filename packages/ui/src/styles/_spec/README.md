@@ -444,6 +444,13 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   `aria-disabled`, the reason its tooltip and description), never hidden or `disabled` silently. Why: the author, "the
   UI feels like 'all text' and it's not clear which is action"; a grid of labelled buttons took too much room ("just
   using an icon toolbar wouldn't be better?").
+- **A row with options** (the row pattern): its trailing column the options toggle (`sliders-horizontal`, pressed and
+  shown while open: it says the row's state), the eye, ⋯ (its menu: no Options item); its options unfold under it in
+  `RowOptions`, a well a form level in from the row's start, its content at the normal inner padding, a form in it on
+  the section's value column (its labels a level in). A sub-panel's fold is `Expandable` `concise`: its label muted, the
+  chevron right after it, what differs after that ("2 changed", never the accent nor the chevron at the far end), its
+  body a form level in. Why: options behind ⋯ › Options took two presses and sat flush with the panel; full-width accent
+  folds read as a card's header (the author).
 - **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
   control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); a row of facts does
   neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.

@@ -423,7 +423,7 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(rows().some((r) => r.hasAttribute('data-drop') || r.hasAttribute('data-dragging'))).toBe(false);
   });
 
-  it('a measurement’s "…": Options under its row (each field one `set-options { ref }`), Hide, Focus, Remove', async () => {
+  it('a measurement’s row: its options toggle opens them under it in a well (each field one `set-options { ref }`); its "…": Hide, Focus, Remove', async () => {
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:3.CA', granularity: 'element' });
@@ -435,20 +435,21 @@ describe('the Selection panel (F-SEL-11)', () => {
     const row = () => section('measure').querySelector<HTMLElement>('[data-measurement]')!;
     expect(row().textContent).toMatch(/Angle \d+\.\d\d°/);
     const ref = row().dataset.measurement!;
-    // the row's menu button, by its role: it names what the menu holds
+    // the row's menu button, by its role: it names what the menu holds; Options is the row's own toggle
     const more = row().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
-    expect(more.getAttribute('aria-label')).toBe('More: options, hide, focus, select, remove');
+    expect(more.getAttribute('aria-label')).toBe('More: hide, focus, select, remove');
     more.click();
     flush();
-    expect(menuRows().map((r) => r.textContent?.trim())).toEqual([
-      'Options',
-      'Hide',
-      'Focus',
-      'Select its points',
-      'Remove',
-    ]);
-    menuRows()[0].click();
+    expect(menuRows().map((r) => r.textContent?.trim())).toEqual(['Hide', 'Focus', 'Select its points', 'Remove']);
+    closeMenus();
+    const toggle = button(row(), 'Options');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.click();
     await settle();
+    expect(button(row(), 'Options').getAttribute('aria-pressed')).toBe('true');
+    // shown while open: it says the row's state
+    expect(button(row(), 'Options').dataset.rowState).toBe('');
+    expect(row().querySelector('[data-row-options] [data-measure-form]')).not.toBeNull();
     // its own options, the angle's: under its row
     const form = () => row().querySelector<HTMLElement>('[data-measure-form]')!;
     expect(form().textContent).toContain('Label');

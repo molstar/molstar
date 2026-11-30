@@ -20,7 +20,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { type Child, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { RowOptions, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
   type ClippingSectionModel,
@@ -62,7 +62,7 @@ function Fold(props: { title: string; meta?: ReadonlyState<string>; children: ()
   return (
     <Expandable
       title={props.title}
-      variant="flat"
+      variant="concise"
       trailing={props.meta ? <span class="msui-muted">{props.meta}</span> : undefined}
     >
       {props.children}
@@ -156,28 +156,28 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
       </Form>
       <Fold title="Kept whole" meta={derive(model.cuts, () => (cut.kept ? `${cut.kept} atoms` : 'nothing'))}>
         {() => (
-          <ViewToolbar label="Kept whole">
-            <Button
-              size="xs"
-              variant="ghost"
-              title="The selected atoms left whole by this cut"
-              onClick={() => void model.keep(cut.ref)}
-            >
-              Keep the selection whole
-            </Button>
-            <Show when={derive(model.cuts, () => cut.kept > 0)}>
-              {() => (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  title="Cut these atoms again"
-                  onClick={() => void model.release(cut.ref)}
-                >
-                  Cut them again
-                </Button>
-              )}
-            </Show>
-          </ViewToolbar>
+          <ActionToolbar
+            label="Kept whole"
+            actions={[
+              {
+                id: 'keep',
+                label: 'Keep the selection whole',
+                icon: 'shield',
+                labelled: true,
+                tip: 'The selected atoms left whole by this cut',
+                run: () => void model.keep(cut.ref),
+              },
+              {
+                id: 'release',
+                label: 'Cut them again',
+                icon: 'scissors',
+                labelled: true,
+                tip: 'Cut these atoms again',
+                reason: derive(model.cuts, () => (cut.kept > 0 ? undefined : 'Nothing is kept whole')),
+                run: () => void model.release(cut.ref),
+              },
+            ]}
+          />
         )}
       </Fold>
       <Show when={model.editor}>
@@ -214,6 +214,16 @@ function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
             <Button
               variant="ghost"
               size="xs"
+              icon="sliders-horizontal"
+              title="Options"
+              pressed={open}
+              aria-expanded={open}
+              rowState={open}
+              onClick={() => void model.open(cut.ref, !open.value)}
+            />
+            <Button
+              variant="ghost"
+              size="xs"
               icon={<Icon name="scan" />}
               pressed={cut.drawn}
               title={cut.drawn ? 'Drawn in the scene: hide it' : 'Draw it in the scene'}
@@ -229,7 +239,13 @@ function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
           </>
         }
       />
-      <Show when={open}>{() => <CutEditor model={model} cut={cut} />}</Show>
+      <Show when={open}>
+        {() => (
+          <RowOptions label="Options">
+            <CutEditor model={model} cut={cut} />
+          </RowOptions>
+        )}
+      </Show>
     </div>
   );
 }

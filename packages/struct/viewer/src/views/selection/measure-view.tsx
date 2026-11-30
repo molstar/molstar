@@ -20,7 +20,7 @@ import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { type Child, For, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
+import { RowOptions, ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
 import type { MeasurementInfo } from '@molstar/struct-plugin/default';
 import { MeasureKinds, type MeasureKindRow, type MeasureSectionModel } from './measure-model.js';
 
@@ -143,12 +143,13 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
   const { model } = props;
   const m = derive(model.added, (l) => l.find((x) => x.ref === props.measurement));
   const kind = (x: MeasurementInfo | undefined) => MeasureKinds.find((k) => k[0] === x?.kind);
+  const open = derive(model.editing, (e) => e?.ref === props.measurement);
   const more = (
     <Button
       variant="ghost"
       size="xs"
       icon={<Icon name="ellipsis" />}
-      title="More: options, hide, focus, select, remove"
+      title="More: hide, focus, select, remove"
       onClick={(e: MouseEvent) => {
         const now = m.value;
         if (!now) return;
@@ -157,7 +158,8 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
         openContextMenu(
           el.closest<HTMLElement>('.msui-root') ?? document.body,
           { x: r.left, y: r.bottom },
-          model.menu(now),
+          // its options are the row's own toggle (styles §8.5, the row pattern)
+          model.menu(now).filter((i) => i.id !== 'options'),
         );
       }}
     />
@@ -171,6 +173,17 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
         description={derive(m, (x) => (x ? x.points.map((p) => p.name).join(' – ') : ''))}
         trailing={
           <>
+            <Button
+              variant="ghost"
+              size="xs"
+              icon="sliders-horizontal"
+              title="Options"
+              pressed={open}
+              aria-expanded={open}
+              rowState={open}
+              reason={derive(m, (x) => (x && !Object.keys(x.style.params).length ? 'It has no options' : undefined))}
+              onClick={() => model.edit(open.value ? undefined : m.value)}
+            />
             <Button
               variant="ghost"
               size="xs"
@@ -192,9 +205,11 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
       />
       <Show when={derive(model.editing, (e) => (e?.ref === props.measurement ? e.form : undefined))}>
         {(form) => (
-          <GestureForm model={model}>
-            <ParamsForm form={form} />
-          </GestureForm>
+          <RowOptions label="Options">
+            <GestureForm model={model}>
+              <ParamsForm form={form} />
+            </GestureForm>
+          </RowOptions>
         )}
       </Show>
     </div>
@@ -222,7 +237,7 @@ export function MeasureBody(props: { model: MeasureSectionModel }) {
           </>
         )}
       </Show>
-      <Expandable title="Options for every measurement" variant="flat">
+      <Expandable title="Options for every measurement" variant="concise">
         {() => (
           <GestureForm model={model}>
             <ParamsForm form={model.options} />

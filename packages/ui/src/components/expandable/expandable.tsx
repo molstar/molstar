@@ -40,9 +40,12 @@ export interface ExpandableProps {
   trailing?: Child;
   /**
    * `well` (default): an open panel is a well (`--msui-surface-sunken`) holding its header and body, the header hovers
-   * as a row; `flat`: no backgrounds, a header a row high (inside a surface that already is one: an inspector).
+   * as a row; `flat`: no backgrounds, a header a row high (inside a surface that already is one: an inspector);
+   * `concise`: a sub-panel's fold (styles §8.5): its label muted, the chevron right after it, its `trailing` (what
+   * differs: "2 changed") muted after that, its body inset a form level (a form in it keeps its section's value
+   * column, its labels indented).
    */
-  variant?: 'well' | 'flat';
+  variant?: 'well' | 'flat' | 'concise';
   /** The heading level of the header (an ARIA heading around its button, WAI-ARIA accordion). Default 3. */
   level?: number;
   /**

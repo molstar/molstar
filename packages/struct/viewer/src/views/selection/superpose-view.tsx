@@ -142,7 +142,7 @@ export function SuperposeBody(props: { model: SuperposeSectionModel }) {
       </Show>
       <Show when={derive([byChains, atomsOption], (c, a) => c || a)}>
         {() => (
-          <Expandable variant="flat" title="Options">
+          <Expandable variant="concise" title="Options">
             {() => (
               <FormGroup>
                 <Show when={byChains}>

@@ -562,7 +562,7 @@ function NodeView(props: {
         {n0.kind === 'structure' ? <StructureFacts ctx={ctx} id={n0.id} /> : null}
         {i.source ? <SourceView source={i.source} /> : null}
         {edits}
-        <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="flat" />
+        <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="concise" />
       </ViewStack>
     </PinnedHeader>
   );

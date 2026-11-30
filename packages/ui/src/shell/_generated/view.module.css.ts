@@ -37,6 +37,7 @@ export const classes = {
   'rowContent': 'msui-shell-view-rowContent',
   'rowDescription': 'msui-shell-view-rowDescription',
   'rowLabel': 'msui-shell-view-rowLabel',
+  'rowOptions': 'msui-shell-view-rowOptions',
   'rowText': 'msui-shell-view-rowText',
   'rowTrailing': 'msui-shell-view-rowTrailing',
   'stack': 'msui-shell-view-stack',
@@ -445,6 +446,37 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 @container msui-view-header (width < 240px) {
   .msui-shell-view-kind {
     display: none;
+  }
+}
+
+.msui-shell-view-rowOptions {
+  gap: var(--msui-space-1);
+  min-width: 0;
+  margin-block: var(--msui-space-1) var(--msui-space-2);
+  margin-inline: var(--msui-form-indent) var(--msui-inner);
+  padding-block: var(--msui-space-1);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-surface-sunken);
+  display: grid;
+
+  :where([data-variant="well"][data-open]) & {
+    background: var(--msui-surface);
+  }
+
+  & > :where(.msui-params-params-form-form) {
+    --msui-params-level: 1;
+    margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
+  }
+
+  & [data-variant="concise"][data-open] > [role="region"] > :where(.msui-params-params-form-form) {
+    --msui-params-level: 2;
+    margin-inline: calc(-2 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
+  }
+}
+
+@container (width < 220px) {
+  .msui-shell-view-rowOptions :where(.msui-params-params-form-control) {
+    margin-inline: var(--msui-form-indent) var(--msui-inner);
   }
 }
 }

@@ -387,7 +387,7 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
   return (
     <PinnedHeader header={header}>
       {part.view ? (
-        <Expandable title={part.label} open={open} variant="flat">
+        <Expandable title={part.label} open={open} variant="concise">
           {() => (
             <Show when={open}>
               {() => <Body rows={rows} row={row} part={part} view={part.view!} ctx={props.ctx} />}
