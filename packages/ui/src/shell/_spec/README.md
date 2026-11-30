@@ -328,7 +328,9 @@ keeps its state (a canvas is not rebuilt).
   layout.
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least `MinGroupSize` and at most what
-  leaves the main area `MinMainSize` (240) beside the rail; a narrower shell, or a stored size, gives way the same.
+  leaves the main area `MinMainSize` (240) beside the rail; a narrower shell, or a stored size, gives way the same, and
+  what gave way comes back as the shell widens (and is what `save` writes); the person's resize is the size from then
+  on. Why: a moment's narrow width (a page still laying out) left a panel at its least size for good.
 
 ### 3.4 Windows
 

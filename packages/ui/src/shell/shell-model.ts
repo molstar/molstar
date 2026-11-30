@@ -547,6 +547,11 @@ export class ShellModel {
   readonly #over = new Map<ViewRef, ViewRef>();
   /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
   readonly #lastRects = new Map<ViewRef, Rect>();
+  /**
+   * The sizes a narrower shell took from docked nodes (`#clampSizes`), by node: given back as the shell widens. Why: a
+   * moment's narrow width (a page still laying out, a window dragged narrow) must not keep a panel at its least size.
+   */
+  readonly #wantedSizes = new Map<string, number>();
   /** Several panes show (in the main area's region, none maximized): every pane's `several`. */
   readonly #several: ReadonlyState<boolean>;
   /** The panes in the main area's bottom corners (or the one shown alone): every pane's insets read it. */
@@ -887,7 +892,8 @@ export class ShellModel {
    * (`remember: false`) and instances whose key the app maps back on restore are left as they are; the app stores it.
    */
   save(): ShellLayout {
-    let l = this.#layout.value;
+    // the person's sizes, not what a narrower shell made of them for now (`#clampSizes`)
+    let l = this.#wantedSizes.size ? setSizes(this.#layout.value, this.#wantedSizes) : this.#layout.value;
     for (const ref of allGroups(l).flatMap((g) => g.views)) {
       // an on-demand view is not opened by a restore (it opens when asked): left out, placed at its home hidden
       const def = this.view(ref);
@@ -905,6 +911,7 @@ export class ShellModel {
     if (!l) return false;
     // A grid asked for before the main area was measured was the layout's being replaced.
     this.#gridPending = undefined;
+    this.#wantedSizes.clear();
     this.#setLayout(this.#clampSizes(this.#placeMissing(l, [...this.#views.value.values()])));
     return true;
   }
@@ -913,6 +920,7 @@ export class ShellModel {
   resetLayout(): void {
     batch(() => {
       this.#lastRects.clear();
+      this.#wantedSizes.clear();
       this.#over.clear();
       this.#gridPending = undefined;
       this.#maximized.set(undefined);
@@ -1409,7 +1417,10 @@ export class ShellModel {
    */
   resize(nodeId: string, size: number): void {
     const l = resizeNode(this.#layout.value, nodeId, size);
+    // the person's size is what fits now: nothing an earlier clamp kept for this node comes back over it
+    this.#wantedSizes.delete(nodeId);
     this.#setLayout(this.#clampSizes(regionHas(l, nodeId) ? this.#clampRegion(l, nodeId) : l));
+    this.#wantedSizes.delete(nodeId);
   }
 
   /**
@@ -1471,13 +1482,17 @@ export class ShellModel {
 
   /**
    * The docked sizes of the root row kept within the shell's width: their sum, the rail and the main area's least size
-   * (`MinMainSize`) fit; the largest gives way first. Nothing while the width is not known.
+   * (`MinMainSize`) fit; the largest gives way first. What gave way is kept (`#wantedSizes`) and given back first as
+   * the shell widens (shell §3.3, Splitters). Nothing while the width is not known.
    */
   #clampSizes(l: ShellLayout): ShellLayout {
     const width = this.#width.value;
     if (!width || l.root.kind !== 'split' || l.root.dir !== 'row') return l;
     const room = width - (l.rail ? RailWidth : 0) - MinMainSize;
-    let next = l;
+    const wanted = this.#wantedSizes;
+    const present = new Set(l.root.children.map((c) => c.id));
+    for (const id of [...wanted.keys()]) if (!present.has(id)) wanted.delete(id);
+    let next = wanted.size ? setSizes(l, wanted) : l;
     for (let guard = 0; guard < 8; guard++) {
       const root = next.root as SplitNode;
       const sized = root.children.filter(
@@ -1489,8 +1504,12 @@ export class ShellModel {
       const over = total - room;
       const to = Math.max(MinGroupSize, (largest.size ?? 0) - over);
       if (to === largest.size) break;
+      if (!wanted.has(largest.id)) wanted.set(largest.id, largest.size ?? to);
       next = resizeNode(next, largest.id, to);
     }
+    // a node back at its size has nothing more to get back
+    for (const c of (next.root as SplitNode).children)
+      if ((c.kind === 'group' || c.kind === 'split') && wanted.get(c.id) === c.size) wanted.delete(c.id);
     return next;
   }
 
