@@ -66,6 +66,8 @@ const OpenMs = 50;
 const Height = 900;
 /** The pages measured at their frame's width (`data-layout-frame`), listed at the end. */
 const framed = new Set();
+/** At most this many reloads a page after its popup passes (each a load and its folds again). */
+const MaxReloads = 6;
 /** Pages laid out anew after a popup's pass changed them (`pageSignature`), counted for the summary. */
 let reloads = 0;
 
@@ -250,6 +252,12 @@ async function measure(page, url, width, shot, dir) {
   // folds left it: a pass never measures what an earlier one did to the page (the Help remap flake: Escape and clicks
   // reached its key recorder, timing-dependent under load)
   let popups = await page.evaluate(markPopups);
+  // a page that changes by itself (a fetch in progress, a clock) is never what a pass left: no reload there (its
+  // signature drifts with no pass at all); and at most `MaxReloads` a page, so a page's time stays bounded
+  const drift = await page.evaluate(pageSignature);
+  await page.waitForTimeout(FoldQuietMs);
+  const steady = drift === (await page.evaluate(pageSignature));
+  let pageReloads = 0;
   for (let i = 0; i < popups; i++) {
     const trigger = page.locator(`[data-layout-popup="${i}"]`);
     if (!(await trigger.isVisible().catch(() => false))) continue;
@@ -269,8 +277,9 @@ async function measure(page, url, width, shot, dir) {
     await page.waitForTimeout(OpenMs);
     if (await page.evaluate(popupOpen, i)) await trigger.click({ timeout: 2000 }).catch(() => {});
     await laidOut(page, FoldQuietMs, FoldMaxMs);
-    if ((await page.evaluate(pageSignature)) !== before) {
+    if (steady && pageReloads < MaxReloads && (await page.evaluate(pageSignature)) !== before) {
       reloads++;
+      pageReloads++;
       // what the pass kept goes too (a search, a keys editor's mode, kept in the page's storage and read back at the
       // load: the Help flake's second half), so the page loads as it first did
       await page.evaluate(forgetStorage).catch(() => {});
