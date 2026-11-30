@@ -5,10 +5,15 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MarkerAction } from '@molstar/core/util/marker-action';
 import { now } from '@molstar/core/util/now';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { effectProps } from '@molstar/graphics/canvas3d/canvas3d';
+import { getJitterOffsets } from '@molstar/graphics/canvas3d/passes/jitter';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { ShaderBackgroundEffect, type ShaderBackgroundValues } from '@molstar/shader-backgrounds-extension';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -125,6 +130,74 @@ describe.skipIf(!WebGPU.module)('temporal multi-sampling on WebGPU', () => {
       for (let i = 0; i < 6; ++i) canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
       expect(canvas.graphics.stats.skippedDraws).toBe(skipped);
     } finally {
+      temporal.dispose();
+    }
+  });
+
+  // a live output effect (a moving background) asks for output-only frames at every tick: they draw over the kept
+  // average, and the marking's samples still due go on with them, as over a settled scene
+  it("converges a marking over output-only frames, the scene's samples done", {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
+    const temporal = await create('temporal', 3);
+    const canvas = temporal.canvas3d!;
+    const marking = temporal.canvas3dContext!.passes.draw.marking;
+    const samplesOf = () => (marking as unknown as { sampleCount: number }).sampleCount;
+    const total = getJitterOffsets(3).length;
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      temporal.canvas3dEffects.add(ShaderBackgroundEffect);
+      const defaults = PD.getDefaultValues(
+        (ShaderBackgroundEffect.param as PD.Mapped<any>).map('on').params as PD.Params,
+      ) as ShaderBackgroundValues;
+      canvas.setProps({
+        ...effectProps(ShaderBackgroundEffect, {
+          name: 'on',
+          params: { ...defaults, preset: { name: 'waves', params: {} }, frameRate: 100, speed: 50 },
+        }),
+        marking: { ...canvas.props.marking, enabled: true },
+      });
+      // the chain on (`create` turns it off): its output effects drawn
+      canvas.setProps({ postprocessing: { ...canvas.props.postprocessing, enabled: true } });
+      let time = now();
+      /** the kinds of the frames of `ticks` ticks of 10 ms, the background's timer run as far */
+      const run = async (ticks: number) => {
+        const kinds: string[][] = [];
+        const sub = canvas.frameDrawn.subscribe((f) => kinds[kinds.length - 1].push(f.kind));
+        for (let i = 0; i < ticks; ++i) {
+          kinds.push([]);
+          vi.advanceTimersByTime(10);
+          time += 10;
+          canvas.tick(time as now.Timestamp, { isSynchronous: true });
+          await canvas.graphics.resources.pending.whenReady();
+        }
+        sub.unsubscribe();
+        return kinds;
+      };
+      // compiled, then the scene's samples done: output-only frames
+      for (let i = 0; i < 6; ++i) {
+        canvas.requestDraw();
+        await run(1);
+      }
+      expect((await run(40)).flat()).toContain('scene');
+      expect((await run(5)).flat()).toEqual(Array(5).fill('output'));
+      // a hover: its first sample redrawn over the image, the rest due
+      canvas.mark({ loci: { kind: 'every-loci' } }, MarkerAction.Highlight);
+      const hovered = await run(1);
+      expect(hovered.flat()).toContain('marking');
+      expect(samplesOf()).toBe(1);
+      expect(marking.needsMoreSamples).toBe(true);
+      // every tick an output-only frame, the marking's samples added with them until all drawn
+      const live = await run(10);
+      for (const kinds of live) expect(kinds[0]).toBe('output');
+      expect(live.flat().filter((k) => k !== 'output' && k !== 'marking')).toEqual([]);
+      expect(samplesOf()).toBe(total);
+      expect(marking.needsMoreSamples).toBe(false);
+      expect(canvas.graphics.takeErrors()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+      temporal.canvas3dEffects.remove(ShaderBackgroundEffect);
       temporal.dispose();
     }
   });

@@ -5,10 +5,12 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { now } from '@molstar/core/util/now';
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { ReleaseDelayMs } from '@molstar/graphics/canvas3d/passes/pass-targets';
-import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
+import { TextureUsage } from '@molstar/graphics/gl/webgpu/constants';
+import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
@@ -25,6 +27,79 @@ const EveryLoci = { kind: 'every-loci' as const };
 
 /** the release delay passed (fake timers: the release timers fired, no real wait) */
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+/** a canvas's WebGPU context as `createCanvasOutput` uses it: its texture a real one of the configured device */
+class CanvasContextStub {
+  device: GPUDevice | undefined;
+  format: GPUTextureFormat = 'rgba8unorm';
+  texture: GPUTexture | undefined;
+  unconfigured = false;
+  constructor(readonly canvas: OffscreenCanvasStub) {}
+  configure(config: GPUCanvasConfiguration) {
+    this.device = config.device;
+    this.format = config.format;
+  }
+  getCurrentTexture() {
+    const { width, height } = this.canvas;
+    if (this.texture?.width !== width || this.texture.height !== height) {
+      this.texture?.destroy();
+      this.texture = this.device!.createTexture({
+        size: [width, height],
+        format: this.format,
+        usage: TextureUsage.RENDER_ATTACHMENT,
+      });
+    }
+    return this.texture;
+  }
+  unconfigure() {
+    this.unconfigured = true;
+    this.texture?.destroy();
+    this.texture = undefined;
+  }
+}
+
+/** Node has neither `OffscreenCanvas` nor `VideoFrame`: the canvas a video frame is copied into, the contexts made */
+class OffscreenCanvasStub {
+  static contexts: CanvasContextStub[] = [];
+  constructor(
+    public width: number,
+    public height: number,
+  ) {}
+  getContext(type: string) {
+    if (type !== 'webgpu') return null;
+    const context = new CanvasContextStub(this);
+    OffscreenCanvasStub.contexts.push(context);
+    return context;
+  }
+}
+
+class VideoFrameStub {
+  constructor(
+    readonly canvas: OffscreenCanvasStub,
+    readonly init: VideoFrameInit,
+  ) {}
+  close() {}
+}
+
+/** the globals of a video frame from the canvas stubbed (the setup restores stubbed globals after the file) */
+function stubCanvasOutput() {
+  OffscreenCanvasStub.contexts = [];
+  vi.stubGlobal('OffscreenCanvas', OffscreenCanvasStub);
+  vi.stubGlobal('VideoFrame', VideoFrameStub);
+  return OffscreenCanvasStub.contexts;
+}
+
+async function addStructure(plugin: HeadlessPluginContext) {
+  await plugin.init();
+  const data = await plugin.builders.data.rawData({ data: Pdb, label: 'test' });
+  const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+  const model = await plugin.builders.structure.createModel(trajectory);
+  const structure = await plugin.builders.structure.createStructure(model);
+  await plugin.builders.structure.representation.addRepresentation(structure, { type: 'spacefill' });
+}
+
+const getVideoFrame = (plugin: HeadlessPluginContext) =>
+  plugin.renderer.imagePass.getVideoFrame(SyncRuntimeContext, 64, 64, undefined, { timestamp: 0 });
 
 // pass targets take memory while the props and the scene draw into them: a pass turned off releases its targets a
 // while after the change, those of the passes still drawn (and of hovering: marking) stay; an image pass releases its
@@ -92,6 +167,76 @@ describe.skipIf(!WebGPU.module)('releasing pass targets on WebGPU', () => {
       // and allocates them again
       await plugin.getImageRaw({ width: 64, height: 64 });
       expect(imagePass.getByteCount()).toBeGreaterThan(0);
+    } finally {
+      plugin.dispose();
+      vi.useRealTimers();
+    }
+  });
+  it('releases the canvas a video frame is copied into with the targets', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const contexts = stubCanvasOutput();
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 64, height: 64 });
+    try {
+      await addStructure(plugin);
+      const { imagePass } = plugin.renderer;
+      const frame = await getVideoFrame(plugin);
+      expect(frame).toBeInstanceOf(VideoFrameStub);
+      expect(contexts.length).toBe(1);
+      expect(contexts[0].texture).toBeDefined();
+      // the next frame of an export (within the delay): the same canvas
+      await getVideoFrame(plugin);
+      expect(contexts.length).toBe(1);
+      expect(contexts[0].unconfigured).toBe(false);
+      await wait(ReleaseDelayMs + 200);
+      expect(imagePass.getByteCount()).toBe(0);
+      expect(contexts[0].unconfigured).toBe(true);
+      expect(contexts[0].texture).toBeUndefined();
+      // made again by the next frame
+      await getVideoFrame(plugin);
+      expect(contexts.length).toBe(2);
+      expect(contexts[1].unconfigured).toBe(false);
+      expect(plugin.canvas3d!.graphics.takeErrors()).toEqual([]);
+    } finally {
+      plugin.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the canvas of a context made during a video frame's render", {
+    tags: ['medium'],
+    timeout: 120_000,
+  }, async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const contexts = stubCanvasOutput();
+    // released and restored: a context of its own
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 64, height: 64 }, { own: true });
+    try {
+      await addStructure(plugin);
+      const { imagePass } = plugin.renderer;
+      const context = plugin.renderer.canvas3dContext!;
+      const previous = plugin.canvas3d!.graphics;
+      // the context replaced while the frame renders (`ImagePass.setContext`): the render starts over on the new one,
+      // the release scheduled on the targets of before still runs
+      const prepare = imagePass.prepare.bind(imagePass);
+      vi.spyOn(imagePass, 'prepare').mockImplementationOnce(async () => {
+        const lost = new Promise<void>((resolve) => context.contextLost!.subscribe(() => resolve()));
+        expect(context.release!()).toBe(true);
+        await lost;
+        expect(await context.restore!()).toBe(true);
+        return prepare();
+      });
+      const frame = await getVideoFrame(plugin);
+      expect(frame).toBeInstanceOf(VideoFrameStub);
+      expect(plugin.canvas3d!.graphics).not.toBe(previous);
+      // the canvas of the context before (`init`), and that of the new one
+      expect(contexts.length).toBe(2);
+      expect(contexts[0].unconfigured).toBe(true);
+      expect(contexts[1].unconfigured).toBe(false);
+      await wait(ReleaseDelayMs + 200);
+      // the release of the targets of before leaves the new context's canvas
+      expect(contexts[1].unconfigured).toBe(false);
+      expect(contexts[1].texture).toBeDefined();
+      expect(plugin.canvas3d!.graphics.takeErrors()).toEqual([]);
     } finally {
       plugin.dispose();
       vi.useRealTimers();

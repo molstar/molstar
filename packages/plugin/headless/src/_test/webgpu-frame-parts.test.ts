@@ -172,4 +172,48 @@ describe.skipIf(!WebGPU.module)('frames of views on WebGPU', () => {
       alone.plugin.dispose();
     }
   });
+  it.for(['on', 'temporal'] as const)(
+    "prepares the copy the host's afterChain layer is drawn into (multi-sampling %s)",
+    {
+      tags: ['medium'],
+      timeout: 120_000,
+    },
+    async (mode) => {
+      const { plugin, graphics } = await createPlugin();
+      const canvas = plugin.canvas3d!;
+      const texture = setupView(canvas, graphics, false);
+      try {
+        const { pending } = graphics.resources;
+        let time = now();
+        const frame = () => {
+          canvas.tick((time += 1000) as now.Timestamp, { manualDraw: true, isSynchronous: true });
+          return canvas.renderView({ force: true, isSynchronous: true });
+        };
+        // multi-sampled, the average into the output without a copy (temporal: its first frame's sample, lazily):
+        // drawn and its pipelines compiled
+        canvas.setProps({ multiSample: { ...canvas.props.multiSample, mode, sampleLevel: 1 } });
+        for (let i = 0; i < 2; ++i) {
+          frame();
+          await pending.whenReady();
+        }
+        // the host's layer over the average: drawn into a copy of it, never into the compose target
+        let drawn = 0;
+        canvas.layers.set('afterChain', () => {
+          drawn += 1;
+        });
+        await canvas.prepare();
+        await pending.whenReady();
+        const count = pending.trackedCount;
+        expect(frame()).toBe(true);
+        expect(drawn).toBe(1);
+        // nothing compiled by the first frame (the copy into the colour target, `multi-sample-compose`): prepared
+        expect(pending.trackedSince(count).filter((l) => l.startsWith('pipeline'))).toEqual([]);
+        await pending.whenReady();
+        expect(graphics.takeErrors()).toEqual([]);
+      } finally {
+        texture.destroy();
+        plugin.dispose();
+      }
+    },
+  );
 });

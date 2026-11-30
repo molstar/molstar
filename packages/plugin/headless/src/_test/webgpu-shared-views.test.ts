@@ -83,7 +83,7 @@ async function createPlugin() {
   const added = await plugin.builders.structure.representation.addRepresentation(structure, { type: 'spacefill' });
   plugin.canvas3d!.commit(true);
   const repr: Representation.Any = added.cell!.obj!.data.repr;
-  return { plugin, repr, graphics: plugin.canvas3d!.graphics as WebGPUContext };
+  return { plugin, structure, repr, graphics: plugin.canvas3d!.graphics as WebGPUContext };
 }
 
 /** The views: the plugin's canvas, and a second one turned and on another background (`b`), each into a texture */
@@ -293,6 +293,82 @@ describe.skipIf(!WebGPU.module)('two canvases on one context', () => {
       for (const texture of textures) texture.destroy();
       sharedB.dispose();
       shared.plugin.dispose();
+    }
+  });
+
+  it("resume a view's temporal samples with its own marking, the other view's drawn since", {
+    tags: ['medium'],
+    timeout: 120_000,
+  }, async () => {
+    // both views marked, each its own silhouette (turned): a resumed frame of one compositing the shared marking layer
+    // as the other left it shows the other's. No ghost edges (no dimming either): the mask not tested against the
+    // scene's depth, so this view's samples drawn again at once are the samples drawn over its frames
+    const props = (p: Canvas3DProps): Partial<Canvas3DProps> => ({
+      multiSample: { ...p.multiSample, mode: 'temporal', sampleLevel: 3 },
+      marking: { ...p.marking, enabled: true, ghostEdgeStrength: 1 },
+    });
+    const shared = await createPlugin();
+    const sharedB = Canvas3D.create(
+      shared.plugin.canvas3dContext!,
+      shared.plugin.canvas3d!.props,
+      {},
+      { effects: DefaultCanvasEffects },
+    );
+    // `b` a representation of its own: its marks its own, as each view alone has
+    const addedB = await shared.plugin.builders.structure.representation.addRepresentation(shared.structure, {
+      type: 'spacefill',
+    });
+    const reprB: Representation.Any = addedB.cell!.obj!.data.repr;
+    shared.plugin.canvas3d!.remove(reprB);
+    shared.plugin.canvas3d!.commit(true);
+    sharedB.add(reprB);
+    sharedB.commit(true);
+    const aloneA = await createPlugin();
+    const aloneB = await createPlugin();
+    const canvasAloneB = Canvas3D.create(
+      aloneB.plugin.canvas3dContext!,
+      aloneB.plugin.canvas3d!.props,
+      {},
+      { effects: DefaultCanvasEffects },
+    );
+    canvasAloneB.add(aloneB.repr);
+    canvasAloneB.commit(true);
+    aloneB.plugin.canvas3d!.remove(aloneB.repr);
+    aloneB.plugin.canvas3d!.commit(true);
+    const textures: GPUTexture[] = [];
+    try {
+      const view = (view: View, canvas: Canvas3D, graphics: WebGPUContext) => {
+        const texture = setupView(canvas, graphics, view);
+        textures.push(texture);
+        canvas.mark({ loci: EveryLoci }, MarkerAction.Highlight);
+        return { view, canvas, texture };
+      };
+      // in turns: every frame of `a` after the first of an accumulation resumes it, `b` drawn since
+      const together = await drawInTurns(
+        shared.graphics,
+        [view('a', shared.plugin.canvas3d!, shared.graphics), view('b', sharedB, shared.graphics)],
+        props,
+      );
+      const a = await drawInTurns(aloneA.graphics, [view('a', aloneA.plugin.canvas3d!, aloneA.graphics)], props);
+      const b = await drawInTurns(aloneB.graphics, [view('b', canvasAloneB, aloneB.graphics)], props);
+      // the marking shows: `a` unmarked differs
+      aloneA.plugin.canvas3d!.mark({ loci: EveryLoci }, MarkerAction.RemoveHighlight);
+      const unmarked = await drawInTurns(
+        aloneA.graphics,
+        [{ view: 'a', canvas: aloneA.plugin.canvas3d!, texture: textures[2] }],
+        props,
+      );
+      expect(compare(unmarked.a, a.a).differ, 'the marking shows').toBeGreaterThan(100);
+      expect(compare(a.a, b.b).differ, 'the views differ').toBeGreaterThan(1000);
+      expect(compare(together.a, a.a), 'a').toEqual({ differ: 0, max: 0 });
+      expect(compare(together.b, b.b), 'b').toEqual({ differ: 0, max: 0 });
+    } finally {
+      for (const texture of textures) texture.destroy();
+      sharedB.dispose();
+      canvasAloneB.dispose();
+      shared.plugin.dispose();
+      aloneA.plugin.dispose();
+      aloneB.plugin.dispose();
     }
   });
 

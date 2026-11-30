@@ -310,6 +310,63 @@ for (const [backend, modules] of Backends) {
       }
     });
 
+    it("wakes when a host's frame after an idle manualDraw tick leaves work to do", async () => {
+      const { canvas, tick, settle } = ctx;
+      canvas.setProps((p) => ({ multiSample: { ...p.multiSample, mode: 'temporal', sampleLevel: 2 } }));
+      try {
+        await settle();
+        tick();
+        expect(canvas.isIdle).toBe(true);
+        expect(canvas.accumulation).toBeUndefined();
+        const woken = vi.fn();
+        const sub = canvas.wake.subscribe(woken);
+        try {
+          // a forced frame restarts the samples: the next ticks have them to add
+          expect(canvas.renderView({ force: true, isSynchronous: true })).toBe(true);
+        } finally {
+          sub.unsubscribe();
+        }
+        expect(canvas.accumulation).toBeDefined();
+        expect(canvas.wantsFrames).toBe(true);
+        expect(woken).toHaveBeenCalledTimes(1);
+        expect(canvas.isIdle).toBe(false);
+      } finally {
+        canvas.setProps((p) => ({ multiSample: { ...p.multiSample, mode: 'off' } }));
+        await settle();
+      }
+    });
+
+    it('reports no accumulation once illumination has converged', async (test) => {
+      const { plugin, canvas, tick, settle } = ctx;
+      if (getUnsupportedReasons(canvas.graphics, [], plugin.canvas3dPasses).illumination) test.skip();
+      // 2^2 iterations
+      canvas.setProps((p) => ({ illumination: { ...p.illumination, enabled: true, maxIterations: 2 } }));
+      try {
+        canvas.requestDraw();
+        const totals = new Set<number>();
+        const start = performance.now();
+        while (performance.now() - start < 10_000) {
+          tick();
+          canvas.renderView({ isSynchronous: true });
+          await canvas.graphics.resources.pending.whenReady();
+          const a = canvas.accumulation;
+          if (a) {
+            totals.add(a.total);
+            expect(a.done).toBeLessThan(a.total);
+          }
+          if (!canvas.wantsFrames) break;
+          await new Promise((r) => setTimeout(r, 5));
+        }
+        expect(canvas.wantsFrames).toBe(false);
+        // seen accumulating, then none once all its iterations are in
+        expect([...totals]).toEqual([4]);
+        expect(canvas.accumulation).toBeUndefined();
+      } finally {
+        canvas.setProps((p) => ({ illumination: { ...p.illumination, enabled: false, maxIterations: 5 } }));
+        await settle();
+      }
+    });
+
     it('settles with illumination on and nothing in the scene', async (test) => {
       const { plugin, canvas, repr, settle } = ctx;
       if (getUnsupportedReasons(canvas.graphics, [], plugin.canvas3dPasses).illumination) test.skip();
