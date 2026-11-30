@@ -83,8 +83,9 @@ it be an extension on what exists? And what does a live background cost a frame,
    (an image pass's) runs at its own time where it has one (`EffectIO.time`, `ImagePass.time`: a video's frame) from
    the last view frame's on. The wrapper declares the inputs from the schema, builds the struct, calls the function and
    applies the post-steps (the composite of the scene); a line offset maps errors to the preset's lines. The colours
-   returned are display values, decoded where the space is linear, unless set to linear output (`output: 'linear'`,
-   light above 1 kept in the HDR chain).
+   returned are display values, decoded where the space is linear, unless the preset returns light
+   (`ShaderBackgroundPreset.output: 'linear'`, light above 1 kept in the HDR chain): how its code is written, not a
+   setting.
 4. **A live background reruns the output, not the scene.** `requestFrame` draws the scene again and restarts
    accumulation (temporal multi-sampling and illumination would never converge). `EffectView.requestOutputFrame()`
    asks for the `output` effects alone (`'output'` frames, `Canvas3DFrame.kind`): while multi-sampling or illumination
@@ -142,7 +143,7 @@ it be an extension on what exists? And what does a live background cost a frame,
    run locally: no native `gl` on this machine).
 3. **The extension: the effect** (done). `extensions/shader-backgrounds`: `ShaderBackgroundEffect` (id
    `shaderBackground`, an underlay, `phase: 'output'`, first in `optics`), params `preset`, `animate`, `speed`, `time`,
-   `frameRate` (a timer asks for the next frame), `output`; the wrappers (`wrapper.ts`: `BackgroundInput`, the scene
+   `frameRate` (a timer asks for the next frame); the wrappers (`wrapper.ts`: `BackgroundInput`, the scene
    composited over the colour, the colour decoded where linear); the read-time and pointer detection; presets `sky`
    (still, turning with `ray`) and `waves` (animated). It draws once its program is `ready`: until then `isSupported`
    is false, so the chain skips it and the scene is not made transparent; `getShaderBackgroundState(graphics, props)`

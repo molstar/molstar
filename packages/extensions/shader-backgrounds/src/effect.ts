@@ -67,9 +67,6 @@ function getParams(presets: readonly ShaderBackgroundPreset[]) {
       { min: 1, max: 120, step: 1 },
       { description: 'The most frames a second it asks for when only it changes', hideIf: (p) => !p.animate },
     ),
-    output: PD.Select('display', PD.arrayToOptions(['display', 'linear'] as const), {
-      description: 'Display: the colours as shown (sRGB). Linear: light, above 1 kept where the image keeps it',
-    }),
     resolution: PD.Numeric(
       1,
       { min: 0.25, max: 1, step: 0.05 },
@@ -681,7 +678,9 @@ export function createShaderBackgroundEffect(
           const p = props.params;
           const { viewport } = io;
           // the background's own rectangle: the view's, or at a fraction of it in a target of its own
-          const hdr = !!io.linear || p.output === 'linear';
+          // the preset's colours light where it says so (`ShaderBackgroundPreset.output`), not a setting
+          const outputLinear = d.preset.output === 'linear';
+          const hdr = !!io.linear || outputLinear;
           const target = d.composite ? undefined : getLow(p.resolution, hdr, b.drawing);
           const rect = target ? scaled(lowViewport, viewport, p.resolution) : viewport;
           if (b.drawing) {
@@ -709,13 +708,15 @@ export function createShaderBackgroundEffect(
             frames.lastTime = time;
             ValueCell.updateIfChanged(values.uBgFrame, frames.frame++);
             updatePointer(graphics, values, view, viewport);
-            updateCamera(values, io.camera, viewport.width / Math.max(1, viewport.height), p.follow);
+            // a value of before the switch (a session's, a kept one) follows, as the default
+            updateCamera(values, io.camera, viewport.width / Math.max(1, viewport.height), p.follow !== false);
             updateLight(values, io.light);
             ValueCell.updateIfChanged(values.uBgLinear, !!io.linear);
-            ValueCell.updateIfChanged(values.uBgOutputLinear, p.output === 'linear');
+            ValueCell.updateIfChanged(values.uBgOutputLinear, outputLinear);
             // the preset's params: uniforms of the same program, never compiled again for a change
             updateParamsValues(values, d.preset.params, p.preset.params);
-            if (p.animate && d.reads.time && view) scheduleFrame(view, frames, p.frameRate);
+            // at speed 0 the time stands still: no frames asked for
+            if (p.animate && p.speed > 0 && d.reads.time && view) scheduleFrame(view, frames, p.frameRate);
           }
           if (!target) {
             b.fullscreen(d.renderable, io.output, io.viewport, { label: 'shader background' });

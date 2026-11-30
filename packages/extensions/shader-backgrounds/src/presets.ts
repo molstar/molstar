@@ -21,6 +21,12 @@ export interface ShaderBackgroundPreset extends Required<BackgroundSources> {
   /** what the user can change (numbers, colours and switches: `BackgroundParam`), each a member of `i.params` */
   readonly params?: BackgroundParams;
   /**
+   * what its code returns: `display` colours as shown (sRGB values, as a colour written in a style sheet: decoded where
+   * the image is in linear light), the default; `linear` light (above 1 kept where the image keeps it: HDR). How the
+   * code is written, not a setting
+   */
+  readonly output?: 'display' | 'linear';
+  /**
    * its average luminance (0–1) where known, for themes that adapt to the background: measured on Dawn around a
    * small scene at the default view, with the params' defaults (`webgpu-shader-background.test.ts` checks the side
    * of the theme it is on); a function of the params' values where they change it

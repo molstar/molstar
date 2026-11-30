@@ -73,6 +73,8 @@ describe('the shader background for the settings', () => {
     const preset = param.params.preset as PD.Mapped<any>;
     const ids = preset.select.options.map((o: [string, string]) => o[0]);
     expect(ids).toEqual(['sky', 'stars', 'clouds', 'aurora', 'spotlight', 'waves', 'cell', 'tissue', 'blood']);
+    // the colour space a preset returns is the preset's (`ShaderBackgroundPreset.output`), not a setting
+    expect(Object.keys(param.params)).not.toContain('output');
     const stars = Object.keys((preset.map('stars') as PD.Group<any>).params);
     expect(stars).toEqual(['scale', 'density', 'brightness', 'twinkle', 'color']);
   });
