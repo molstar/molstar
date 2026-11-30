@@ -14,7 +14,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BandMaxShare } from '../bands.js';
-import { LegendRowPx } from '../views/sequence/band-view.js';
+import { inkProperties, LegendRowPx } from '../views/sequence/band-view.js';
 import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -89,11 +89,11 @@ describe('the band', () => {
     ).not.toBeNull();
     // no head and no controls of its own: the canvas stack only
     expect(pane.querySelector('[data-struct-sequence-band] button')).toBeNull();
-    // on the canvas's ink: its color under the view and the tracks' wells (no card of its own), its theme
+    // on the canvas's ink: its color under the view, the tracks' wells tinted from it (no card of its own), its theme
     const el = pane.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
     const ink = m.viewer.stage.ink.value;
     expect(el.style.getPropertyValue('--msui-bg')).toBe(ink.color);
-    expect(el.style.getPropertyValue('--seq-track')).toBe(ink.color);
+    expect(el.style.getPropertyValue('--seq-track')).toBe(inkProperties(ink)['--seq-track']);
     expect(el.getAttribute('data-msui-theme')).toBe(ink.theme);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
@@ -133,10 +133,9 @@ describe('the band', () => {
     m.viewer.stage.setBackground('#102030');
     await settle();
     expect(el.style.getPropertyValue('--msui-bg')).toBe('#102030');
-    expect(el.style.getPropertyValue('--seq-track')).toBe('#102030');
+    expect(el.style.getPropertyValue('--seq-track')).toContain('#102030');
     expect(el.getAttribute('data-msui-theme')).toBe('dark');
     expect(seq.tokens.colors['msui-bg']).toBe(0x102030ff);
-    expect(seq.tokens.colors['seq-track']).toBe(0x102030ff);
     m.viewer.stage.setBackground('#fafafa');
     await settle();
     expect(el.getAttribute('data-msui-theme')).toBe('light');

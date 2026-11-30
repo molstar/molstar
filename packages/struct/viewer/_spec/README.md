@@ -780,9 +780,11 @@ code: `@molstar/struct-plugin/testing-picks`).
   controls: the canvas stays clean (the author: the sequence's settings belong in Scene). Why Prism's tracks: the band
   Prism drew is the agreed one (the author), kept in a section of its own above the canvas rather than over it.
 - **Ink** (`inkProperties`): drawn on the canvas, not on a card: the band's element carries the canvas's color
-  (`StageModel.ink`) as Seq\*'s `--msui-bg` and `--seq-track` (the view's background and the tracks' wells), its theme
-  as `data-msui-theme` (the text, accent and residue colors of that theme); Seq\* reads its token table from them at the
-  mount and again at each ink. Why the wells too: a well of another color is a frame of its own.
+  (`StageModel.ink`) as Seq\*'s `--msui-bg` (the view's background) and that color tinted by the theme's text
+  (`WellTint`, 8 %) as `--seq-track` (Seq\*'s wells, a quiet rounded place a track), its theme as `data-msui-theme` (the
+  text, accent and residue colors of that theme); Seq\* reads its token table from them at the mount and again at each
+  ink. Why a tint, not a token: the well is the canvas's color a little lifted, whatever the background (the author,
+  Gate 1: text at 8 %).
 - **Join**: seamless with the canvas below it: no hairline between their panes, no active-pane line on either, its
   pane no panel's surface, shadow or padding (the viewer's styles, by the band's element); the band's own inset is its
   element's padding (counted in `bandContentHeight`). The splitter between them still resizes it. Why: the band is the

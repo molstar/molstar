@@ -5,8 +5,8 @@
  */
 
 // The sequence band's chunk (viewer › Sequence): the plugin's one Seq* viewer (made at its first use, its link to the
-// structure the plugin's) mounted with Seq*'s canvas, on the canvas's ink (its color under the tracks, no wells or
-// frame of its own: `inkProperties`), no head and no controls of its own: what it shows is the Sequence node's to set.
+// structure the plugin's) mounted with Seq*'s canvas, on the canvas's ink (its color under the tracks, the wells
+// tinted from it, no frame of its own: `inkProperties`), no head and no controls of its own: what it shows is the Sequence node's to set.
 // The ruler's rail is the band's range brush: the `navigator` behavior registered on the viewer while a band is
 // mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
 // Legend is on) is a row under the tracks, in the same ink. Loaded at the band's first show.
@@ -40,13 +40,17 @@ export const BandBrush = defineViewerExtension({
   behaviors: [{ provider: NavigatorProvider }],
 });
 
+/** How much of the ink theme's text tints the tracks' wells over the canvas's color (viewer › Sequence, Ink). */
+export const WellTint = 8;
+
 /**
  * Seq*'s tokens over the canvas's ink (viewer › Sequence, Ink), as the CSS properties Seq* reads its table from: the
- * view's background and the tracks' wells are the canvas's color, so the band is drawn on the canvas, not on a card;
- * the text, accent and residue colors are the ink theme's (`data-msui-theme`).
+ * view's background is the canvas's color, so the band is drawn on the canvas, not on a card; the tracks' wells are
+ * that color under the theme's text at `WellTint` % (in sRGB: the text laid over it at that alpha; Seq*'s wells: a quiet place for each track); the text, accent
+ * and residue colors are the ink theme's (`data-msui-theme`).
  */
 export function inkProperties(ink: CanvasInk): Readonly<Record<string, string>> {
-  return { '--msui-bg': ink.color, '--seq-track': ink.color };
+  return { '--msui-bg': ink.color, '--seq-track': `color-mix(in srgb, var(--msui-text) ${WellTint}%, ${ink.color})` };
 }
 
 /**
