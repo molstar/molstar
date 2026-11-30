@@ -285,6 +285,12 @@ export interface RenderConfig {
      * (the first block's row and a track of letters or any fixed height are kept), `keep` draws its well.
      */
     readonly emptyTracks: 'collapse' | 'keep';
+    /**
+     * Where a row's block labels go: `row` (the default) a label row above the tracks; `ruler` on the first track's line
+     * when it is a ruler, each at its block's start and the numbers clear of it (one compact row of names and numbers),
+     * else the label row.
+     */
+    readonly labels: 'row' | 'ruler';
   };
   /**
    * Rings (_spec/README.md "Render", Rings layout): the hole a share of the radius at least (0.35: room for the title,
@@ -542,7 +548,7 @@ export const DefaultRenderConfig: RenderConfig = {
     reference: { widthPx: 1, dashPx: 4, dotPx: 1.5, labelPx: 10, labelMinWellPx: 40 },
   },
   ruler: { labelGap: 48 },
-  blocks: { gapShare: 0.25, runPx: 2, readPx: 1, groupGap: 3, emptyTracks: 'collapse' },
+  blocks: { gapShare: 0.25, runPx: 2, readPx: 1, groupGap: 3, emptyTracks: 'collapse', labels: 'row' },
   rings: {
     hole: 0.35,
     trackMaxPx: 48,

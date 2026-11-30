@@ -772,7 +772,8 @@ code: `@molstar/struct-plugin/testing-picks`).
   (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), as tall as what is
   described (`bandContentHeight`: Seq\*'s laid-out tracks, its canvas as tall as its content, and the legend row while
   on; Stage, Bands). Only the sequences: the complex as the plugin describes it (plugin › Sequence, Band: one row, a
-  block a chain named by its chain id, the ruler with residue numbers on top, then the residues, a box each with its
+  block a chain named by its chain id on the ruler's line with the residue numbers (one compact row: Seq\*'s
+  `blocks.labels: ruler`, the plugin's viewer's config), the ruler on top, then the residues, a box each with its
   letter where it fits, then the secondary structure; no label column, as Prism's: the tracks are named Ruler, Residues
   and Secondary structure in the inspector), no head and no controls of its own; what it shows is set in the Sequence
   node's inspector. Hover, selection (SELECT-3's toggle and Shift range) and focus are linked by the plugin's adapter.

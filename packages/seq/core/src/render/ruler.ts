@@ -270,7 +270,7 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
       tickRange(lay, numbering, Math.max(a, lo), Math.min(b, hi), step, bases, false);
       unnumbered(Math.max(a, hi), b);
     }
-    fit(lay, ctx);
+    fit(lay, ctx, rulerLabelsOf(lay, ctx));
     return lay;
   },
 
@@ -288,6 +288,17 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
     return { layer: lay.key, section: lay.section, position, system: lay.system };
   },
 };
+
+/** The block labels on this ruler's line (`blocks.labels: ruler`, the first track's ruler), when there are. */
+const RulerLabels = { spans: [] as ArrayLike<number>, n: 0 };
+function rulerLabelsOf(lay: RulerLay, ctx: LayoutContext): typeof RulerLabels | undefined {
+  const p = ctx.place;
+  if (!p?.rulerLabels || !p.rulerLabelN || p.rulerLabelY === undefined) return undefined;
+  if (Math.abs(lay.box.y - p.rulerLabelY) > 0.5) return undefined;
+  RulerLabels.spans = p.rulerLabels;
+  RulerLabels.n = p.rulerLabelN;
+  return RulerLabels;
+}
 
 /** The numbering id a text section's numbers print: its first layer naming one the system has, else `ordinal`. */
 function textNumberingId(section: LayoutContext['section'], system: QuerySystem | undefined): string {
@@ -467,11 +478,18 @@ function tickRange(
  * stands between every pair of majors where one fits. Decided at layout, never on a hover: no jitter.
  * @internal
  */
-export function fit(lay: RulerLay, ctx: Pick<LayoutContext, 'config' | 'text'>) {
+export function fit(
+  lay: RulerLay,
+  ctx: Pick<LayoutContext, 'config' | 'text'>,
+  taken?: { readonly spans: ArrayLike<number>; readonly n: number },
+) {
   // the gap a field, never an argument: a fractional number passed to a call is boxed
   FitGap[0] = Math.max(4, ctx.config.ruler.labelGap / 8);
   TakenN = 0;
-  if (Taken.length < 2 * lay.n) Taken = new Float64Array(Math.max(2 * lay.n, 2 * Taken.length));
+  const seeded = taken ? 2 * taken.n : 0;
+  if (Taken.length < 2 * lay.n + seeded) Taken = new Float64Array(Math.max(2 * lay.n + seeded, 2 * Taken.length));
+  // what is drawn on the line already (the block labels on it, `blocks.labels: ruler`): the numbers clear it
+  for (let k = 0; k < seeded; k++) Taken[TakenN++] = taken!.spans[k];
   // majors first, in tick order; the minors gathered (scratch kept between layouts: a layout allocates none of it)
   if (Minors.length < lay.n) Minors = new Int32Array(Math.max(lay.n, 2 * Minors.length));
   if (Near.length < lay.n) Near = new Float64Array(Math.max(lay.n, 2 * Near.length));

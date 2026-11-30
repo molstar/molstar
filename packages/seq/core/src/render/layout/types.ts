@@ -96,6 +96,13 @@ export interface Placement {
   readonly fixed?: number;
   /** What a follower of the section follows: the display units it shows (text: its lines in view). */
   readonly window?: Viewport;
+  /**
+   * The block labels drawn on the first track's ruler line (`blocks.labels: ruler`): its band's top (page y) and the
+   * labels' x spans (`[start, end, …]`, `rulerLabelN` of them), which that ruler's numbers clear.
+   */
+  readonly rulerLabelY?: number;
+  readonly rulerLabels?: ArrayLike<number>;
+  readonly rulerLabelN?: number;
 }
 
 /** What a layout reads of the view and the section: never a layer's params. */
