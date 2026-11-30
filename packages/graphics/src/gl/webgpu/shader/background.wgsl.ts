@@ -4,6 +4,8 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { dither_wgsl } from './chunks/dither.wgsl.js';
+
 /**
  * Background at the far plane: skybox (cube texture), image, or horizontal and radial gradients. Fragment coordinates
  * with a top-left origin as the viewport; images and cube faces sampled in upload order.
@@ -22,10 +24,17 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     return out;
 }
 
-fn screenSpaceDither(screenPos: vec2<f32>) -> vec3<f32> {
-    var dither = vec3<f32>(dot(vec2<f32>(171.0, 231.0), screenPos));
-    dither = fract(dither / vec3<f32>(103.0, 71.0, 97.0));
-    return dither / 255.0;
+${dither_wgsl}
+
+/**
+ * a gradient's colour, dithered where drawn in display values (8 bits); in linear light (uLinearColor) the output
+ * step dithers, where the image is rounded to 8 bits
+ */
+fn gradientOut(c: vec3<f32>, p: vec2<f32>) -> vec4<f32> {
+    if (uObject.uLinearColor == 0u) {
+        return vec4<f32>(ditherDisplay(c, p), 1.0);
+    }
+    return backgroundOut(vec4<f32>(c, 1.0));
 }
 
 fn saturateColor(c: vec3<f32>, amount: f32) -> vec3<f32> {
@@ -79,7 +88,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             d = 2.0 - (fragCoord.y / texSize.y) - (uObject.uGradientRatio * 2.0);
         }
         let color = mix(uObject.uGradientColorB, uObject.uGradientColorA, clamp(d, 0.0, 1.0));
-        return backgroundOut(vec4<f32>(color + screenSpaceDither(fragCoord), 1.0));
+        return gradientOut(color, fragCoord);
     #elif defined(dVariant_radialGradient)
         var d: f32;
         if (viewportAdjusted) {
@@ -88,7 +97,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             d = distance(vec2<f32>(0.5), fragCoord / texSize) + uObject.uGradientRatio - 0.5;
         }
         let color = mix(uObject.uGradientColorB, uObject.uGradientColorA, 1.0 - clamp(d, 0.0, 1.0));
-        return backgroundOut(vec4<f32>(color + screenSpaceDither(fragCoord), 1.0));
+        return gradientOut(color, fragCoord);
     #else
         return vec4<f32>(0.0);
     #endif

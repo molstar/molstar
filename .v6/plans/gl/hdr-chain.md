@@ -42,7 +42,7 @@ redesign: a later step.
   the exposure, a tone curve (`none`: a clamp; AgX, ACES, neutral: the extension's operators moved into graphics),
   then the encode (sRGB where the space is linear). First of the colour stage, where tone mapping is today: the
   `optics` stage (depth of field, motion blur) before it sees the scene's light (HDR, linear), the colour stage's looks
-  after it (grading, the vignette), `antialias` and `final` (FXAA's and SMAA's luma edges, CAS, dither) see
+  after it (grading, the vignette), `antialias` and `final` (FXAA's and SMAA's luma edges, CAS) see
   display values in 0..1 as today. With an 8-bit display chain and the curve `none` it draws nothing (no program, as
   today). The extension's `ToneMappingEffect` is removed (its programs, operators, grey exposures and tests move); the
   extension keeps its looks.
@@ -216,8 +216,8 @@ redesign: a later step.
    keeping the light (no curve or clamp, the exposure alone, sRGB extended past 1), the targets after it half-float
    (the chain's, multi-sampling's colour target, illumination's by the demand). The 8-bit reads of the drawing buffer
    clamp (`readDrawingBuffer`); `readDrawingBufferData` keeps the values. The effects after the output step clamp to
-   1 only in the standard range (`EffectIO.extended`: colour grading, dither and grain, the colour vision simulation
-   took the light back to white, seen on a phone; grain's mid-tone weight bounded at white); the rule for effects in
+   1 only in the standard range (`EffectIO.extended`: colour grading and the colour vision simulation took the light back
+   to white, seen on a phone); the rule for effects in
    the docs (Writing a screen effect, Light above white). The viewer logs an extended range asked for
    and not available (`PluginContext.setCanvas3DContextProps`). Tests: headless WebGPU (the emitter above 1 in the
    drawing buffer plain, multi-sampled, temporal, in linear light, tone mapped, bloomed, traced; the 8-bit read and an

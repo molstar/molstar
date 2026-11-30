@@ -4,18 +4,15 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { dither_glsl } from './chunks/dither.glsl.js';
+
 export const background_frag = `
-precision mediump float;
+// highp: the dither's noise is of the pixel's coordinates
+precision highp float;
 
 varying vec4 vPosition;
 
-// TODO: add as general pp option to remove banding?
-// Iestyn's RGB dither from http://alex.vlachos.com/graphics/Alex_Vlachos_Advanced_VR_Rendering_GDC2015.pdf
-vec3 ScreenSpaceDither(vec2 vScreenPos) {
-    vec3 vDither = vec3(dot(vec2(171.0, 231.0), vScreenPos.xy));
-    vDither.rgb = fract(vDither.rgb / vec3(103.0, 71.0, 97.0));
-    return vDither.rgb / 255.0;
-}
+${dither_glsl}
 
 vec3 saturateColor(vec3 c, float amount) {
     // https://www.w3.org/TR/WCAG21/#dfn-relative-luminance
@@ -64,7 +61,9 @@ void main() {
             d = (gl_FragCoord.y / uTexSize.y) + 1.0 - (uGradientRatio * 2.0);
         }
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, clamp(d, 0.0, 1.0)), 1.0);
-        gl_FragColor.rgb += ScreenSpaceDither(gl_FragCoord.xy);
+        // dithered where drawn in display values (8 bits); in linear light the output step dithers, where the
+        // image is rounded to 8 bits
+        if (!uLinearColor) gl_FragColor.rgb = ditherDisplay(gl_FragColor.rgb, gl_FragCoord.xy);
     #elif defined(dVariant_radialGradient)
         float d;
         if (uViewportAdjusted) {
@@ -73,7 +72,9 @@ void main() {
             d = distance(vec2(0.5), gl_FragCoord.xy / uTexSize) + uGradientRatio - 0.5;
         }
         gl_FragColor = vec4(mix(uGradientColorB, uGradientColorA, 1.0 - clamp(d, 0.0, 1.0)), 1.0);
-        gl_FragColor.rgb += ScreenSpaceDither(gl_FragCoord.xy);
+        // dithered where drawn in display values (8 bits); in linear light the output step dithers, where the
+        // image is rounded to 8 bits
+        if (!uLinearColor) gl_FragColor.rgb = ditherDisplay(gl_FragColor.rgb, gl_FragCoord.xy);
     #endif
     // in linear light where the scene is (uLinearColor)
     if (uLinearColor) gl_FragColor.rgb = sRGBToLinear3(max(gl_FragColor.rgb, 0.0));

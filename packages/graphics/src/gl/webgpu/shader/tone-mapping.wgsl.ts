@@ -4,12 +4,14 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { dither_wgsl } from './chunks/dither.wgsl.js';
 import { quad_vert_wgsl, texture_read_bounded_wgsl } from './chunks/quad.wgsl.js';
 
 /** The output step, as `tone_mapping_frag` (`uOperator` -1: a clamp; `uExtended`: the exposure alone) */
 export const tone_mapping_wgsl = /* wgsl */ `
 ${quad_vert_wgsl}
 ${texture_read_bounded_wgsl('tColor')}
+${dither_wgsl}
 
 fn srgbToLinear(c: vec3<f32>) -> vec3<f32> {
     return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c < vec3<f32>(0.04045));
@@ -122,14 +124,14 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         return vec4<f32>(linearToSrgb(el * uObject.uScale) * ea, ea);
     }
     if (uObject.uOperator < 0) {
+        // clamped, without the alpha; linear light encoded to sRGB; dithered for the 8 bits it is written to
         let clamped = clamp(color, vec4<f32>(0.0), vec4<f32>(1.0));
+        let ca = clamped.a;
+        var cs = clamp(select(clamped.rgb, clamped.rgb / ca, ca > 0.0), vec3<f32>(0.0), vec3<f32>(1.0));
         if (inputLinear) {
-            // linear light encoded to sRGB, without the alpha
-            let ca = clamped.a;
-            let s = clamp(select(clamped.rgb, clamped.rgb / ca, ca > 0.0), vec3<f32>(0.0), vec3<f32>(1.0));
-            return vec4<f32>(linearToSrgb(s) * ca, ca);
+            cs = linearToSrgb(cs);
         }
-        return clamped;
+        return vec4<f32>(ditherDisplay(cs, in.position.xy) * ca, ca);
     }
     let a = clamp(color.a, 0.0, 1.0);
     // mapped without the alpha (premultiplied colour), premultiplied again after; light above 1 kept (HDR); decoded
@@ -139,6 +141,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     // white kept white: by the curve at the scaled white
     let s = uObject.uScale;
     c = toneMap(c * s) / max(toneMap(vec3<f32>(s * uObject.uWhite)), vec3<f32>(1e-4));
-    return vec4<f32>(linearToSrgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))) * a, a);
+    // dithered for the 8 bits it is written to: the gradients of the light (a glow, fog) not stepped
+    let shown = ditherDisplay(linearToSrgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))), in.position.xy);
+    return vec4<f32>(shown * a, a);
 }
 `;

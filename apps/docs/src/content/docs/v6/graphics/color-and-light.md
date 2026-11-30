@@ -105,8 +105,8 @@ canvas shows (for an HDR image, see [HDR images](#hdr-images)).
 - **Standard**: never above white.
 
 It needs WebGPU and a browser that shows a canvas above white (extended canvas tone mapping). Where that is missing on
-an HDR screen, or when extended is forced, the viewer logs it. The effects after the output step (colour grading, dither
-and grain, the colour vision simulation) keep that light too; an effect of your own needs to as well (see
+an HDR screen, or when extended is forced, the viewer logs it. The effects after the output step (colour grading, the
+colour vision simulation) keep that light too; an effect of your own needs to as well (see
 [Writing a screen effect](/docs/v6/graphics/effects/#light-above-white)). It costs the same memory as light above white
 plus a half-float canvas. On a screen that is not in HDR mode the image looks as in `standard`.
 

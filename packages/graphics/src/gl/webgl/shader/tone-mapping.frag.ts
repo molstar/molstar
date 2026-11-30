@@ -5,6 +5,7 @@
  */
 
 import { bounded_uv_glsl } from './chunks/bounded-uv.glsl.js';
+import { dither_glsl } from './chunks/dither.glsl.js';
 
 /**
  * The output step (`ToneMappingEffect`): light above 1 mapped to display values. `uOperator` -1: a
@@ -17,6 +18,7 @@ precision highp float;
 precision highp int;
 
 ${bounded_uv_glsl}
+${dither_glsl}
 
 vec3 srgbToLinear(const in vec3 c) {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -117,13 +119,12 @@ void main() {
         return;
     }
     if (uOperator < 0) {
+        // clamped, without the alpha; linear light encoded to sRGB; dithered for the 8 bits it is written to
         vec4 clamped = clamp(color, 0.0, 1.0);
-        if (uInputLinear) {
-            // linear light encoded to sRGB, without the alpha
-            float ca = clamped.a;
-            clamped.rgb = linearToSrgb(clamp(ca > 0.0 ? clamped.rgb / ca : clamped.rgb, 0.0, 1.0)) * ca;
-        }
-        gl_FragColor = clamped;
+        float ca = clamped.a;
+        vec3 cs = clamp(ca > 0.0 ? clamped.rgb / ca : clamped.rgb, 0.0, 1.0);
+        if (uInputLinear) cs = linearToSrgb(cs);
+        gl_FragColor = vec4(ditherDisplay(cs, gl_FragCoord.xy) * ca, ca);
         return;
     }
     float a = clamp(color.a, 0.0, 1.0);
@@ -133,6 +134,7 @@ void main() {
     vec3 c = uInputLinear ? straight : srgbToLinear(straight);
     // white kept white: by the curve at the scaled white
     c = toneMap(c * uScale) / max(toneMap(vec3(uScale * uWhite)), 1e-4);
-    gl_FragColor = vec4(linearToSrgb(clamp(c, 0.0, 1.0)) * a, a);
+    // dithered for the 8 bits it is written to: the gradients of the light (a glow, fog) not stepped
+    gl_FragColor = vec4(ditherDisplay(linearToSrgb(clamp(c, 0.0, 1.0)), gl_FragCoord.xy) * a, a);
 }
 `;

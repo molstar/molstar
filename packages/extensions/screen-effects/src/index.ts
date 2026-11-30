@@ -12,7 +12,6 @@ import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 import { ChromaticAberrationEffect } from './chromatic-aberration/effect.js';
 import { ColorGradingEffect } from './color-grading/effect.js';
 import { ColorVisionEffect } from './color-vision/effect.js';
-import { DitherEffect } from './dither/effect.js';
 import { MotionBlurEffect } from './motion-blur/effect.js';
 import { PixelateEffect } from './pixelate/effect.js';
 import { VignetteEffect } from './vignette/effect.js';
@@ -38,7 +37,6 @@ export {
   type ColorVisionProps,
   getColorVisionMatrix,
 } from './color-vision/effect.js';
-export { DitherEffect, DitherParam, DitherParams, type DitherProps, getGrainPixels } from './dither/effect.js';
 export { type MachadoDeficiency, MachadoMatrices } from './color-vision/machado.js';
 export { MotionBlurEffect, MotionBlurParam, MotionBlurParams, type MotionBlurProps } from './motion-blur/effect.js';
 export {
@@ -65,9 +63,6 @@ export const Vignette: PluginRegistryEntry = { canvas3d: { effects: [VignetteEff
 /** Colour vision simulation (protanopia, deuteranopia, tritanopia, achromatopsia) listed, off until turned on */
 export const ColorVision: PluginRegistryEntry = { canvas3d: { effects: [ColorVisionEffect] } };
 
-/** Dither and grain (debanded gradients, film grain) listed by the plugin's canvas, off until turned on */
-export const Dither: PluginRegistryEntry = { canvas3d: { effects: [DitherEffect] } };
-
 /** Pixelate (the image in blocks, optionally few colour levels) listed by the plugin's canvas, off until turned on */
 export const Pixelate: PluginRegistryEntry = { canvas3d: { effects: [PixelateEffect] } };
 
@@ -80,7 +75,6 @@ export const ScreenEffects: PluginRegistryEntry = {
       ChromaticAberrationEffect,
       VignetteEffect,
       PixelateEffect,
-      DitherEffect,
       ColorVisionEffect,
     ],
   },

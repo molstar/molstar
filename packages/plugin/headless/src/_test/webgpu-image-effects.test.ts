@@ -18,8 +18,6 @@ import {
   ColorGradingParams,
   ColorVisionEffect,
   ColorVisionParams,
-  DitherEffect,
-  DitherParams,
   PixelateEffect,
   PixelateParams,
   VignetteEffect,
@@ -151,48 +149,6 @@ describe.skipIf(!WebGPU.module)('image effects of the screen-effects extension o
         expect(r + g + b, operator).toBeGreaterThan(plainSum + 30);
         expect(b, operator).toBeGreaterThan(r);
       }
-      expect(graphics.takeErrors()).toEqual([]);
-    } finally {
-      dispose();
-    }
-  });
-
-  it('dither and grain: the background exact, the block within two levels; grain noise on its mid-tones', {
-    timeout: 60_000,
-  }, async () => {
-    const { graphics, image, dispose } = await setup(DitherEffect);
-    const on = (grain: number) => ({
-      name: 'on' as const,
-      params: { ...PD.getDefaultValues(DitherParams), grain },
-    });
-    // the spread of each channel over a 6x6 patch at the block's center
-    const spread = (img: Uint8Array) => {
-      let max = 0;
-      for (let c = 0; c < 3; ++c) {
-        let lo = 255;
-        let hi = 0;
-        for (let y = Center - 3; y < Center + 3; ++y) {
-          for (let x = Center - 3; x < Center + 3; ++x) {
-            const v = pixel(img, x, y)[c];
-            lo = Math.min(lo, v);
-            hi = Math.max(hi, v);
-          }
-        }
-        max = Math.max(max, hi - lo);
-      }
-      return max;
-    };
-    try {
-      const plain = await image({ name: 'off', params: {} });
-      const dithered = await image(on(0));
-      // the background (a corner, white): exact (no dither at white)
-      expect(pixel(dithered, 0, 0)).toEqual(pixel(plain, 0, 0));
-      const a = pixel(plain, Center, Center);
-      const b = pixel(dithered, Center, Center);
-      for (let i = 0; i < 3; ++i) expect(Math.abs(a[i] - b[i])).toBeLessThanOrEqual(2);
-      expect(b[3]).toBe(a[3]);
-      // grain: the patch's spread well above the dither's
-      expect(spread(await image(on(0.2)))).toBeGreaterThan(spread(dithered) + 6);
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       dispose();

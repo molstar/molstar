@@ -7,12 +7,12 @@ A screen effect is a full-screen pass over the image a canvas draws: depth of fi
 sharpening are the built-in ones. An effect written outside Mol\* is listed the same way and draws on both backends,
 given a program for each. The worked example is chromatic aberration, in `@molstar/screen-effects-extension`
 (`packages/extensions/screen-effects`), which also has camera motion blur, colour grading (exposure, contrast,
-saturation and gamma), a vignette, pixelation, dither and grain, and a colour vision simulation, each with a registry
-entry of its own and all listed by `ScreenEffects`. Dither and grain removes the banding of smooth gradients, such as a
-wide glow, fog or a vignette on a dark background: it averages away the small steps of the 8-bit image while keeping
-edges, then adds a dither of about one level so the result is not stepped again; film grain is an option on top.
-Pixelation shows the image in square blocks, sized as a fraction of its height (the same look at any size), optionally
-with few colour levels for a retro palette.
+saturation and gamma), a vignette, pixelation and a colour vision simulation, each with a registry entry of its own and
+all listed by `ScreenEffects`. Smooth gradients, such as a wide glow or fog on a dark background, are not banded: the
+output step adds a dither of about one level where it writes the image in 8 bits (none at black or white, the same
+pattern every time), and the gradient backgrounds dither where they are drawn in 8 bits. Pixelation shows the image in
+square blocks, sized as a fraction of its height (the same look at any size), optionally with few colour levels for a
+retro palette.
 
 Tone mapping (the `toneMapping` setting, off by default) is the canvas's output step. While bloom or the glow light
 draws, or tone mapping is on, the canvas keeps light brighter than white (an emitter, a glow) in half-float images up to
@@ -61,8 +61,8 @@ export const ChromaticAberrationEffect: ScreenEffect<ChromaticAberrationProps> =
 - **`stage`** is its group in the output chain, chosen by what it does, as in the usual post-processing chains. On the
   composed image, before the helpers' overlay (which they do not touch): `optics` (camera optics: depth of field, motion
   blur), `color` (exposure, tone, grading), `look` (the lens and film look: chromatic aberration, vignette, distortion).
-  Then `antialias` (one of FXAA and SMAA) and `final` (sharpening, pixelation, grain, dither, the colour vision
-  simulation), over the helpers too unless an effect is `belowHelpers`.
+  Then `antialias` (one of FXAA and SMAA) and `final` (sharpening, pixelation, the colour vision simulation), over the
+  helpers too unless an effect is `belowHelpers`.
 - **`classes`, `after`, `before`** order it within its group by what the other effects are, not by their ids: `classes`
   says what it is, `after` and `before` which classes it runs after or before. Motion blur is `motion`, after `focus`
   (depth of field), as in the usual chains. A class no listed effect has constrains nothing, so an effect can refer to

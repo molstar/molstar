@@ -48,7 +48,9 @@ export const ToneMappingShaderCode = ShaderCode('tone-mapping');
  * kept whatever the white), divided by the curve at the
  * scaled white (`white`, 1: a white background white), encoded again; on the colour without its alpha (premultiplied
  * again after, the alpha kept). Off: drawn only where the chain's input keeps light above 1 (`EffectChain.setHdr`),
- * as a clamp. Per sample (the samples averaged after the curve, so a bright edge is antialiased as displayed). In the
+ * as a clamp. Its display values dithered, about a level (`dither_glsl`: none at black or white, fixed in screen space),
+ * where not of the extended range: the gradients of the light (a glow, fog) not banded in the 8 bits they are written
+ * to. Per sample (the samples averaged after the curve, so a bright edge is antialiased as displayed). In the
  * extended range (a canvas on an HDR screen, `EffectIO.extended`): the light shown as light, scaled by the exposure
  * alone (the curve and its white are for a standard screen: an export's)
  */

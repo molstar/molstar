@@ -9,7 +9,7 @@ An effect's look is set in quantities of what is shown, never in terms of the al
 
 - **the scene's**: lengths in Å (the glow light's `radius`, SSAO's radius, DOF's focus);
 - **the image's**: sizes as fractions of its height (bloom's `reach`: how far the glow reaches, in heights of the image;
-  the screen effects' pixelate `blockSize` and dither `grainSize`), not in pixels;
+  the screen effects' pixelate `blockSize`), not in pixels;
 - **light and colour**: intensities, colours, ratios (strength, threshold, knee).
 
 Not: level counts, kernel taps, mip levels, a curve that maps onto them, or pixels. The implementation maps the quantity

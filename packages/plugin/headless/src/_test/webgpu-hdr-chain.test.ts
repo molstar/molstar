@@ -17,7 +17,7 @@ import { TextureUsage } from '@molstar/graphics/gl/webgpu/constants';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
-import { ColorGradingEffect, ColorVisionEffect, DitherEffect } from '@molstar/screen-effects-extension';
+import { ColorGradingEffect, ColorVisionEffect } from '@molstar/screen-effects-extension';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { WebGPU } from './webgpu-module.js';
 
@@ -124,6 +124,58 @@ describe.skipIf(!WebGPU.module)('the HDR colour chain on WebGPU', () => {
       await frame((p) => ({ postprocessing: { ...p.postprocessing, bloom: Off } }));
       expect(draw.colorType).toBe('uint8');
       expect(middle(await screen())).toEqual(plain);
+      expect(graphics.takeErrors()).toEqual([]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it('dithers where the output step writes 8 bits: within a level of the light, black kept black, the same every time', {
+    timeout: 60_000,
+  }, async () => {
+    const { graphics, passes, frame, screen, dispose } = await setup();
+    try {
+      const wide = { name: 'on' as const, params: { ...PD.getDefaultValues(BloomParams), reach: 0.25 } };
+      await frame((p) => ({ postprocessing: { ...p.postprocessing, bloom: wide } }));
+      const img = await screen();
+      // the light before the output step (half-float, display values, opaque): rounded to 8 bits without a dither, the
+      // halo's red within a level of what is shown, and in many of its pixels not the same (dithered)
+      const { array, width } = await graphics.readTextureData(passes.draw.postprocessing.target.texture);
+      const compare = (flip: boolean) => {
+        let halo = 0;
+        let differ = 0;
+        let worst = 0;
+        for (let y = 0; y < Size; ++y) {
+          for (let x = 0; x < Size; ++x) {
+            const v = Math.min(1, Math.max(0, array[((flip ? Size - 1 - y : y) * width + x) * 4]));
+            const shown = img[(y * Size + x) * 4];
+            if (v * 255 < 2 || v * 255 > 253) continue;
+            halo++;
+            const d = Math.abs(shown - Math.round(v * 255));
+            worst = Math.max(worst, d);
+            if (d > 0) differ++;
+          }
+        }
+        return { halo, differ, worst };
+      };
+      const plain = compare(false);
+      const r = plain.worst <= 1 ? plain : compare(true);
+      expect(r.worst, 'within a level').toBeLessThanOrEqual(1);
+      expect(r.halo, 'a halo to dither').toBeGreaterThan(100);
+      expect(r.differ / r.halo, 'dithered').toBeGreaterThan(0.1);
+      // a channel at black not dithered: in the corners, the red emitter's faint glow without green or blue
+      for (const [x, y] of [
+        [0, 0],
+        [Size - 1, 0],
+        [0, Size - 1],
+        [Size - 1, Size - 1],
+      ]) {
+        const i = (y * Size + x) * 4;
+        expect([img[i + 1], img[i + 2], img[i + 3]], `${x}, ${y}`).toEqual([0, 0, 255]);
+      }
+      // fixed in screen space: the image the same again
+      await frame((p) => ({ postprocessing: { ...p.postprocessing, bloom: wide } }));
+      expect(Array.from(await screen())).toEqual(Array.from(img));
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       dispose();
@@ -311,7 +363,7 @@ describe.skipIf(!WebGPU.module)('the HDR colour chain on WebGPU', () => {
     try {
       const context = plugin.canvas3dContext!;
       // the extension's effects after the output step that clamped to white
-      const effects = [DitherEffect, ColorVisionEffect, ColorGradingEffect];
+      const effects = [ColorVisionEffect, ColorGradingEffect];
       for (const effect of effects) plugin.canvas3dEffects.add(effect);
       const off = (p: Canvas3DProps) => ({ ...p.postprocessing, bloom: Off });
       /** the brightest channel at the middle of the drawing buffer, as stored (above 1 in the extended range) */
@@ -354,15 +406,10 @@ describe.skipIf(!WebGPU.module)('the HDR colour chain on WebGPU', () => {
         ['bloomed', (p) => ({ postprocessing: { ...p.postprocessing, toneMapping: Off, bloom: bloomOn } })],
         // the effects after the output step: not clamped to white
         [
-          'dithered and grained',
-          (p) => ({ postprocessing: { ...off(p), dither: { name: 'on', params: { deband: true, grain: 0.1 } } } }),
-        ],
-        [
           'graded',
           (p) => ({
             postprocessing: {
               ...off(p),
-              dither: Off,
               colorGrading: { name: 'on', params: { exposure: 0, contrast: 1.1, saturation: 1.2, gamma: 1 } },
             },
           }),

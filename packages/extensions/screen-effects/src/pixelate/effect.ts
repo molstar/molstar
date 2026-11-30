@@ -64,8 +64,10 @@ const PixelateSchema = {
  * A block's side in pixels for `blockSize` in heights of a view `height` pixels high: whole pixels (the blocks alike),
  * 2 at least
  */
-export function getPixelateBlockPixels(blockSize: number, height: number) {
-  return Math.max(2, Math.round(blockSize * height));
+export function getPixelateBlockPixels(blockSize: number | undefined, height: number) {
+  // the default's where none is given (values set without it, not normalized)
+  const size = Number.isFinite(blockSize) ? blockSize! : PixelateParams.blockSize.defaultValue;
+  return Math.max(2, Math.round(size * height));
 }
 
 /** The program, by name: its GLSL and WGSL registered by the program modules */
@@ -75,7 +77,7 @@ export const PixelateShaderCode = ShaderCode('pixelate');
  * Pixelate: the image in blocks of `blockSize` heights of the view (`getPixelateBlockPixels`), each the average of 4x4 filtered reads across it (about 64 pixels),
  * the blocks laid from the view's center (the same on both backends, whose y run opposite ways; a stereo eye its own);
  * with `levels` each channel to that many levels (premultiplied: the colour without its alpha). In the final group
- * after sharpening (CAS would sharpen the blocks' edges), before the dither (applied to the blocks) and the colour vision
+ * after sharpening (CAS would sharpen the blocks' edges), before a grain (applied to the blocks) and the colour vision
  * simulation; once on an accumulated image, after antialiasing (which would blur the blocks' edges). Under the helpers
  * (`belowHelpers`): the gizmos, the corner axes and the scale line drawn over the blocks, not pixelated (then per
  * sample where they are, the blocks laid on the same grid in every sample)

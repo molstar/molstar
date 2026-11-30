@@ -19,7 +19,6 @@ import {
   ChromaticAberrationEffect,
   ColorGradingEffect,
   ColorVisionEffect,
-  DitherEffect,
   MotionBlurEffect,
   PixelateEffect,
   VignetteEffect,
@@ -120,7 +119,6 @@ export const CanvasEffects = [
   ChromaticAberrationEffect,
   VignetteEffect,
   PixelateEffect,
-  DitherEffect,
   ColorVisionEffect,
 ];
 

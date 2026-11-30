@@ -16,8 +16,6 @@ import {
   VignetteParams,
   ColorVisionEffect,
   ColorVisionParams,
-  DitherEffect,
-  DitherParams,
   PixelateEffect,
   PixelateParams,
 } from '@molstar/screen-effects-extension/index';
@@ -74,9 +72,6 @@ const colorVision = (deficiency: 'deutan' | 'achromatopsia') =>
     name: 'on',
     params: { ...PD.getDefaultValues(ColorVisionParams), deficiency, severity: 1 },
   });
-/** dither (the screen-effects extension): deband, with `grain` film grain */
-const dither = (grain: number, grainSize = 0.001) =>
-  effectProps(DitherEffect, { name: 'on', params: { ...PD.getDefaultValues(DitherParams), grain, grainSize } });
 /** pixelate (the screen-effects extension): blocks of `blockSize` heights of the image, `levels` per channel */
 const pixelate = (blockSize: number, levels: number) =>
   effectProps(PixelateEffect, { name: 'on', params: { ...PD.getDefaultValues(PixelateParams), blockSize, levels } });
@@ -616,24 +611,14 @@ export const PostprocessingCases: VisualTestCase[] = [
     canvasProps: { camera: { stereo: Stereo }, postprocessing: pixelate(1 / 32, 0).postprocessing },
     ...StereoCapture,
   },
-  // a wide, faint bloom on black (the 8-bit steps of its halo): debanded and dithered, then with grain
-  ...[
-    ['dither/deband', 0],
-    ['dither/grain', 0.08],
-    // grains of a hundredth of the image (about 2.5 pixels): smooth between their centers
-    ['dither/grain-size', 0.08, 0.01],
-  ].map(
-    ([id, grain, grainSize]): VisualTestCase => ({
-      ...pp(id as string, {}, emissiveScene, { requires: Impostor }),
-      canvasProps: {
-        renderer: { backgroundColor: Color(0x000000) },
-        postprocessing: {
-          bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } },
-          ...dither(grain as number, grainSize as number | undefined).postprocessing,
-        },
-      },
-    }),
-  ),
+  // a wide, faint bloom on black: its halo's 8-bit steps dithered by the output step (the light in half-float up to it)
+  {
+    ...pp('output/dither', {}, emissiveScene, { requires: Impostor }),
+    canvasProps: {
+      renderer: { backgroundColor: Color(0x000000) },
+      postprocessing: { bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } } },
+    },
+  },
   pp('tone-mapping/agx', toneMapping('agx').postprocessing),
   pp('tone-mapping/aces', toneMapping('aces').postprocessing),
   pp('tone-mapping/neutral', toneMapping('neutral').postprocessing),

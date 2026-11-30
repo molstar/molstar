@@ -23,6 +23,8 @@ describe('pixelate', () => {
     expect(getPixelateBlockPixels(1 / 32, 2048)).toBe(64);
     expect(getPixelateBlockPixels(0.01, 1080)).toBe(11);
     expect(getPixelateBlockPixels(0.002, 256)).toBe(2);
+    // values set without it: the default's
+    expect(getPixelateBlockPixels(undefined, 1080)).toBe(8);
   });
 
   it('drops a saved `size` (pixels), the block size its default', () => {

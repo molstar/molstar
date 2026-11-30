@@ -25,8 +25,6 @@ import {
   ColorGradingEffect,
   ColorVision,
   ColorVisionEffect,
-  Dither,
-  DitherEffect,
   MotionBlur,
   MotionBlurEffect,
   Pixelate,
@@ -48,8 +46,6 @@ describe('the screen effects', () => {
     expect(hasWgslProgram('vignette')).toBe(true);
     expect(hasGlslProgram('color-vision')).toBe(true);
     expect(hasWgslProgram('color-vision')).toBe(true);
-    expect(hasGlslProgram('dither')).toBe(true);
-    expect(hasWgslProgram('dither')).toBe(true);
     expect(hasGlslProgram('pixelate')).toBe(true);
     expect(hasWgslProgram('pixelate')).toBe(true);
   });
@@ -62,10 +58,8 @@ describe('the screen effects', () => {
       ChromaticAberrationEffect,
       VignetteEffect,
       PixelateEffect,
-      DitherEffect,
       ColorVisionEffect,
     ]);
-    expect(Dither.canvas3d?.effects).toEqual([DitherEffect]);
     expect(Pixelate.canvas3d?.effects).toEqual([PixelateEffect]);
     expect(ColorGrading.canvas3d?.effects).toEqual([ColorGradingEffect]);
     expect(ColorVision.canvas3d?.effects).toEqual([ColorVisionEffect]);
@@ -81,11 +75,10 @@ describe('the screen effects', () => {
       ChromaticAberrationEffect,
       ColorGradingEffect,
       MotionBlurEffect,
-      DitherEffect,
       PixelateEffect,
     ]);
     // the groups: optics (DOF, motion blur), color (the built-in tone mapping, then grading), look (chromatic
-    // aberration, then the vignette after its fringe), antialias, final (sharpening, pixelate and the dither after it,
+    // aberration, then the vignette after its fringe), antialias, final (sharpening, pixelate,
     // then the colour vision simulation: last of all)
     expect(effects.screen.map((e) => e.id)).toEqual([
       'dof',
@@ -97,7 +90,6 @@ describe('the screen effects', () => {
       'antialiasing',
       'sharpening',
       'pixelate',
-      'dither',
       'colorVision',
     ]);
     const params = getCanvas3DParams(effects).postprocessing.params as PD.Params;
