@@ -144,7 +144,7 @@ describe('Density streaming', () => {
     expect(sent().at(-1)).toContain('detail=1');
 
     // a channel's params (v5's): its color, opacity, wireframe, its eye
-    const channel = m.channelForm(m.state.value!.channels[0]);
+    const channel = m.channelForm(m.state.value!.channels[0].name);
     channel.set('color', 0x112233);
     await settled();
     channel.set('on', false);

@@ -458,10 +458,14 @@ export class SceneInspectorModel {
     if (id !== undefined && id === this.#current.value?.node.value.id) return;
     this.#stopNode?.();
     this.#stopNode = undefined;
-    this.#current.value?.dispose();
-    this.#current.set(undefined);
     this.#reads++;
-    if (id === undefined) return;
+    // the inspector shown stays until the next one is read (viewer › Scene › Inspector: no empty frame between two
+    // rows); only an unpick, or a node that went (EC-37), empties it
+    if (id === undefined) {
+      this.#current.value?.dispose();
+      this.#current.set(undefined);
+      return;
+    }
     const node = this.nodeOf(id);
     let version = -1;
     const read = () => {
@@ -473,7 +477,7 @@ export class SceneInspectorModel {
         return;
       }
       const now = this.#current.value;
-      if (n.version === version && now) {
+      if (n.version === version && now?.node.value.id === n.id) {
         // the same derivation, another state of it (a lazy row's eye): the node follows, its params stay
         now.follow({ ...now.inspection, node: n });
         return;
@@ -500,8 +504,12 @@ export class SceneInspectorModel {
     const data = r?.ok ? (r.value ?? undefined) : undefined;
     const inspection: Inspection = { node, params: data?.params, definition: data?.definition };
     const now = this.#current.value;
-    if (now) now.follow(inspection);
-    else this.#current.set(new NodeInspector(this.host, inspection));
+    if (now?.node.value.id === n.id) now.follow(inspection);
+    else {
+      // the next node's inspector replaces the one shown, in one write
+      this.#current.set(new NodeInspector(this.host, inspection));
+      now?.dispose();
+    }
   }
 
   dispose() {

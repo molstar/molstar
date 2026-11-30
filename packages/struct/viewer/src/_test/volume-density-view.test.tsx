@@ -204,4 +204,82 @@ describe('Density streaming in Scene', () => {
     expect(steps()).toBe(before + 1);
     expect((await channel('2fo-fc')).level).toBeCloseTo(2.8, 5);
   });
+
+  it("a channel's Opacity scrubbed in its form: the same slider through every move, one step, the stream's value", async () => {
+    const form = () => inspector().querySelector<HTMLElement>('[data-density-channel="2fo-fc"]')!;
+    // the form's sliders: the level (−10 … 10) and the opacity (0 … 1)
+    const opacity = () =>
+      [...form().querySelectorAll<HTMLInputElement>('input[type=range]')].find((r) => r.max === '1')!;
+    const range = opacity();
+    const section = form();
+    const before = steps();
+    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    for (let i = 1; i <= 20; i++) {
+      range.value = String(0.3 + i * 0.02);
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+      await microtasks(4);
+      // the control under the pointer is the one pressed, its section too (nothing remade, nothing scrolled away)
+      expect(opacity()).toBe(range);
+      expect(form()).toBe(section);
+    }
+    range.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(opacity()).toBe(range);
+    expect(range.value).toBe('0.7');
+    expect(steps()).toBe(before + 1);
+    expect(((await channel('2fo-fc')) as unknown as { opacity: number }).opacity).toBeCloseTo(0.7, 5);
+  });
+
+  it("a channel's Level scrubbed in its form: Scene's channel row follows the drag, one step at the release", async () => {
+    // the Density row open: its channels' rows, each with its level in σ
+    if (!row('2Fo-Fc')) await click(row('Density').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await until(() => row('2Fo-Fc'));
+    const form = () => inspector().querySelector<HTMLElement>('[data-density-channel="2fo-fc"]')!;
+    const level = () =>
+      [...form().querySelectorAll<HTMLInputElement>('input[type=range]')].find((r) => r.max === '10')!;
+    const range = level();
+    const before = steps();
+    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    for (const v of ['1.7', '1.9', '2.1']) {
+      range.value = v;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+      await microtasks(4);
+      flush();
+      // the row reads the same composed value as the form, before anything ran
+      expect(row('2Fo-Fc').textContent).toContain(`${Number(v).toFixed(2)} σ`);
+      expect(level()).toBe(range);
+    }
+    expect(steps()).toBe(before);
+    range.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(steps()).toBe(before + 1);
+    expect((await channel('2fo-fc')).level).toBeCloseTo(2.1, 5);
+    expect(row('2Fo-Fc').textContent).toContain('2.10 σ');
+  });
+
+  it('picking one channel row then another never empties the inspector between them', async () => {
+    if (!row('2Fo-Fc')) await click(row('Density').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await until(() => row('Fo-Fc(+ve)'));
+    await click(row('2Fo-Fc'));
+    let empty = false;
+    const watcher = new MutationObserver(() => {
+      if (scene().textContent?.includes('Pick a row to see it here.')) empty = true;
+    });
+    watcher.observe(scene(), { childList: true, subtree: true, characterData: true });
+    row('Fo-Fc(+ve)').click();
+    flush();
+    for (let i = 0; i < 6; i++) {
+      await microtasks(8);
+      await new Promise((r) => setTimeout(r, 0));
+      flush();
+    }
+    await settle();
+    watcher.disconnect();
+    expect(empty).toBe(false);
+    expect(inspector().textContent).toContain('Fo-Fc');
+  });
 });

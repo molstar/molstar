@@ -30,7 +30,6 @@ import { type Child, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader, ViewEmpty, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
-import type { StreamingChannel } from '@molstar/struct-plugin/default';
 import type { NodeInspector } from '../scene/scene-inspector.js';
 import { type Axis, DensityModel, type DensityGroup, VolumeReprModel, volumeFacts } from './volume-inspector.js';
 import type { DensityRows } from './density-rows.js';
@@ -329,10 +328,17 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
   );
 }
 
-function ChannelForm(props: { m: DensityModel; channel: StreamingChannel }) {
-  const form = props.m.channelForm(props.channel);
+/**
+ * A channel's form, keyed by its name (never by a value it edits: viewer › Volume › Density): the model's one form for
+ * the channel, loaded in place as the stream moves, so the control under a drag stays the same element.
+ */
+function ChannelForm(props: { m: DensityModel; name: string }) {
+  const { m, name } = props;
+  const form = m.channelForm(name);
+  watch([m.channel(name)], () => m.loadChannel(name));
+  const label = m.channel(name).value?.label ?? name;
   return (
-    <FormGroupSection label={props.channel.label} data={{ 'density-channel': props.channel.name }}>
+    <FormGroupSection label={label} data={{ 'density-channel': name }}>
       <ParamsForm form={form} units={{ level: 'σ' }} />
     </FormGroupSection>
   );
@@ -425,8 +431,11 @@ function DensityOn(props: { m: DensityModel }) {
       <Show
         when={waiting}
         fallback={() => (
-          <For each={m.groups} by={(g) => `${g.id}:${g.channels.map((c) => c.name).join()}`}>
-            {(g) => <DensityLevels m={m} group={g} />}
+          <For each={m.groupKeys} by={(k) => k}>
+            {(k) => {
+              const g = m.groupOf(k);
+              return g ? <DensityLevels m={m} group={g} /> : null;
+            }}
           </For>
         )}
       >
@@ -440,11 +449,8 @@ function DensityOn(props: { m: DensityModel }) {
         )}
       </Show>
       <FormGroup>
-        <For
-          each={derive(m.state, (s) => s?.channels ?? [])}
-          by={(c) => `${c.name}:${c.on}:${c.level}:${c.color}:${c.opacity}:${c.wireframe}`}
-        >
-          {(c) => <ChannelForm m={m} channel={c} />}
+        <For each={m.channelNames} by={(n) => n}>
+          {(n) => <ChannelForm m={m} name={n} />}
         </For>
       </FormGroup>
     </ViewStack>
