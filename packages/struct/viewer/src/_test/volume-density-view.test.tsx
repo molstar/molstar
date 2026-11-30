@@ -64,8 +64,8 @@ beforeAll(async () => {
   await m.viewer.run('view.open', { view: 'scene' });
   await settle();
   // the Density row picked, streaming turned on from its inspector
-  await until(() => row('Other'));
-  await click(row('Other').querySelector<HTMLElement>('[data-tree-toggle]')!);
+  // Extras, open by default (viewer › Scene › Extras)
+  await until(() => row('Extras'));
   await until(() => row('Density'));
   await click(row('Density'));
   await until(() => inspector().textContent?.includes('Streaming is off.'));

@@ -58,6 +58,8 @@ async function mount(spec: Partial<StructViewerSpec>) {
 }
 
 const structure = () => plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+/** The rows an extension adds (the viewer's own default rows, the Unit cell's, left out). */
+const extensionRows = <T extends { owner: string }>(rows: readonly T[]) => rows.filter((r) => r.owner !== 'viewer');
 const owned = (items: readonly { owner: string; kind: string; entry: { id: string } }[]) =>
   items.map((i) => `${i.owner}:${i.kind}:${i.entry.id}`);
 
@@ -97,14 +99,14 @@ describe('one places model', () => {
     const m = await mount({ extensions: [marker.viewer] });
     const { model } = m.viewer.places;
     const at = { plugin, structure: structure() };
-    const [stub] = model.shown('scene-other-row', at);
+    const [stub] = extensionRows(model.shown('scene-other-row', at));
     expect(stub).toMatchObject({ kind: 'placeholder', owner: 'marker', state: 'stub', entry: { label: 'Marker' } });
     expect((stub.entry as { view?: unknown }).view).toBeUndefined();
     // its first use loads the plugin part; the viewer part follows it, its row over the stub's
     if (stub.kind !== 'placeholder') throw new Error('a placeholder');
     expect(await stub.retry()).toEqual({ ok: true });
     await microtasks(8);
-    const [row] = model.shown('scene-other-row', at);
+    const [row] = extensionRows(model.shown('scene-other-row', at));
     expect(row).toMatchObject({ kind: 'entry', owner: 'marker', entry: { id: 'marker.row.main' } });
     expect((row.entry as { view?: unknown }).view).toBeDefined();
   });
@@ -123,17 +125,19 @@ describe('one places model', () => {
     const m = await mount({ extensions: [flaky] });
     const { model } = m.viewer.places;
     const at = { plugin, structure: structure() };
-    const [stub] = model.shown('scene-other-row', at);
+    const [stub] = extensionRows(model.shown('scene-other-row', at));
     if (stub.kind !== 'placeholder') throw new Error('a placeholder');
     expect(await stub.retry()).toMatchObject({ ok: false, message: 'offline' });
     await microtasks(8);
-    const [failed] = model.shown('scene-other-row', at);
+    const [failed] = extensionRows(model.shown('scene-other-row', at));
     expect(failed).toMatchObject({ kind: 'placeholder', state: 'failed', error: 'offline' });
     broken = false;
     if (failed.kind !== 'placeholder') throw new Error('a placeholder');
     expect(await failed.retry()).toEqual({ ok: true });
     expect(asked).toBe(2);
-    expect(model.shown('scene-other-row', at)).toMatchObject([{ kind: 'entry', entry: { id: 'flaky.row.main' } }]);
+    expect(extensionRows(model.shown('scene-other-row', at))).toMatchObject([
+      { kind: 'entry', entry: { id: 'flaky.row.main' } },
+    ]);
   });
 
   it('a lazy viewer part whose rows take an id already taken: failed the same way, never "Loading…" for ever', async () => {
@@ -145,20 +149,22 @@ describe('one places model', () => {
     const m = await mount({ extensions: [clash] });
     const { model } = m.viewer.places;
     const at = { plugin, structure: structure() };
-    const [stub] = model.shown('scene-other-row', at);
+    const [stub] = extensionRows(model.shown('scene-other-row', at));
     if (stub.kind !== 'placeholder') throw new Error('a placeholder');
     expect(await stub.retry()).toMatchObject({ ok: false });
     await microtasks(8);
-    expect(model.shown('scene-other-row', at)).toMatchObject([{ kind: 'placeholder', state: 'failed' }]);
+    expect(extensionRows(model.shown('scene-other-row', at))).toMatchObject([{ kind: 'placeholder', state: 'failed' }]);
   });
 
   it("a mounted extension removed from the plugin: its viewer part's entries go with it", async () => {
     const remove = await plugin.extensions.mount({ id: 'mounted', title: 'Mounted' });
     const m = await mount({ extensions: [{ id: 'mounted', places: [{ ...stubRow('mounted') }] }] });
     const at = { plugin, structure: structure() };
-    expect(owned(m.viewer.places.model.shown('scene-other-row', at))).toEqual(['mounted:entry:mounted.row.main']);
+    expect(owned(extensionRows(m.viewer.places.model.shown('scene-other-row', at)))).toEqual([
+      'mounted:entry:mounted.row.main',
+    ]);
     await remove();
     await microtasks(4);
-    expect(m.viewer.places.model.shown('scene-other-row', at)).toEqual([]);
+    expect(extensionRows(m.viewer.places.model.shown('scene-other-row', at))).toEqual([]);
   });
 });
