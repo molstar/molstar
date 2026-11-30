@@ -128,8 +128,9 @@ export class DensityStreams {
       live: field !== 'level',
       label: 'Density streaming',
       send: (value, { gesture }) => {
-        // a channel's args carry its eye (`on`); the field sent over it (the eye itself, for `on`)
-        const on = this.committed(structure)?.channels.find((c) => c.name === channel)?.on ?? true;
+        // a channel's args carry its eye (`on`): the latest intent (an eye unticked a moment ago, still being sent, is
+        // off), never the committed one; the field sent over it (the eye itself, for `on`)
+        const on = this.state.value.get(structure)?.channels.find((c) => c.name === channel)?.on ?? true;
         const channels = { [channel]: { on, [field]: value } };
         return this.commands().run('volume.set-streaming', { structure, channels } as never, { gesture });
       },
