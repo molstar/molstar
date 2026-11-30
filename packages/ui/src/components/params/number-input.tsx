@@ -96,7 +96,10 @@ export function NumberInput(props: {
   // Enter applies at once (a keydown some ancestor handles never reaches the browser's own `change`); the `change` that
   // follows it, if any, is the same text: skipped, until the next typing
   let applied = false;
+  // typed and not yet applied (a window's blur keeps it: no change came)
+  let dirty = false;
   const apply = (input: HTMLInputElement) => {
+    dirty = false;
     const range = typeof props.range === 'function' ? props.range() : props.range;
     const n = parseNumber(input.value);
     const current = props.current();
@@ -115,9 +118,23 @@ export function NumberInput(props: {
       data-tip={props['data-tip']}
       onInput={() => {
         applied = false;
+        dirty = true;
       }}
-      onFocus={(e) => props.digits !== undefined && showNumber(e.currentTarget, props.current(), step(), props.digits)}
-      onBlur={(e) => props.digits !== undefined && showNumber(e.currentTarget, props.current(), step(), props.digits)}
+      onFocus={(e) => {
+        if (props.digits === undefined) return;
+        // the full value in: a whole selection (Tab selects all) stays whole, so typing replaces it; else the caret
+        // stays where the press put it (the shown text is the full one's start)
+        const el = e.currentTarget;
+        const whole = el.value.length > 0 && el.selectionStart === 0 && el.selectionEnd === el.value.length;
+        const at = el.selectionStart ?? el.value.length;
+        showNumber(el, props.current(), step(), props.digits);
+        if (whole) el.select();
+        else el.setSelectionRange(Math.min(at, el.value.length), Math.min(at, el.value.length));
+      }}
+      onBlur={(e) => {
+        // the short value back, unless typed text waits (a window's blur: no change came to apply it)
+        if (props.digits !== undefined && !dirty) showNumber(e.currentTarget, props.current(), step(), props.digits);
+      }}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' || e.isComposing) return;
         applied = true;

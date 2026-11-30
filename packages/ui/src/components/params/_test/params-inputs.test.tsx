@@ -91,6 +91,42 @@ describe('typed numbers are rewritten to the value that holds', () => {
   });
 });
 
+describe('a vector field at a fixed precision: its focus and blur', () => {
+  const x0 = async () => {
+    const form = new ParamsFormModel({ offset: PD.Vec3([-19.0573, 0, 0] as any) });
+    const container = mount(form);
+    await flush();
+    return container.querySelector<HTMLInputElement>('input[aria-label$="x"], input[aria-label="x"]')!;
+  };
+
+  it('Tab in (the whole text selected): the full value, still all selected, so typing replaces it', async () => {
+    const x = await x0();
+    x.focus();
+    x.setSelectionRange(0, x.value.length);
+    x.dispatchEvent(new FocusEvent('focus'));
+    expect(x.value).toBe('-19.0573');
+    expect([x.selectionStart, x.selectionEnd]).toEqual([0, x.value.length]);
+  });
+
+  it('a click in: the caret where it was put, not at the end of the rewritten text', async () => {
+    const x = await x0();
+    x.focus();
+    x.setSelectionRange(2, 2);
+    x.dispatchEvent(new FocusEvent('focus'));
+    expect([x.selectionStart, x.selectionEnd]).toEqual([2, 2]);
+  });
+
+  it('a blur with typed text not applied (the window left) keeps the text', async () => {
+    const x = await x0();
+    x.focus();
+    x.dispatchEvent(new FocusEvent('focus'));
+    x.value = '-19.5';
+    x.dispatchEvent(new Event('input', { bubbles: true }));
+    x.dispatchEvent(new FocusEvent('blur'));
+    expect(x.value).toBe('-19.5');
+  });
+});
+
 describe('typed numbers keep to the bounds there are', () => {
   it('a number with only a min, or only a max, clamps to it', async () => {
     const form = new ParamsFormModel({ low: PD.Numeric(5, { min: 0 }), high: PD.Numeric(5, { max: 10 }) });
