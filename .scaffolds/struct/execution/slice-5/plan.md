@@ -108,7 +108,8 @@ Extras and Unit cell, the quick Types, Export's session form, the command menu, 
 
 Order: PATTERNS with STATE first (every other lane uses both), then SELECTION with SHELL, then SEQUENCE. SEQUENCE moved
 up beside PATTERNS and STATE (the author, 2026-11-30: "Yes, start SEQUENCE"): neither touches the band; SELECTION and
-SHELL wait on both (`briefs/sequence.md`).
+SHELL wait on both (`briefs/sequence.md`). SHELL split in two at its start (the panels; COMMANDS the command
+menu: `briefs/shell.md`, `briefs/commands.md`), three lanes beside each other as stage 2's first three ran.
 
 ### Last: measure, finalize
 

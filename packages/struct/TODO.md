@@ -102,5 +102,5 @@
 - **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS and the hover label is relayed
   from the band's pane; `@molstar/ui`'s shell should offer a seamless `top` view and a HoverLabel over more than one
   area, replacing both.
-- **The Copies control** (SEQUENCE, slice-5): an assembly's copies of a chain show as one block (`A ×60 · copy 1`);
-  the Sequence inspector's choice of copy, or every copy, is not built.
+- **The Copies control** (SEQUENCE, slice-5): an assembly's copies of a chain show as one block (`A ×60 · copy 1`); the
+  Sequence inspector's choice of copy, or every copy, is not built.

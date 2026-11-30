@@ -13,9 +13,8 @@ at Gate 1.
 ## In progress
 
 - STATE: merged (`60e3a53ba`; merge checks green: 6,448 tests, layout 915 pages 0).
-- PATTERNS (`briefs/patterns.md`): STATE merged in; merging SEQUENCE's, then its final checks (one full layout run). Docking (its
-  item 6) moved to SHELL with PATTERNS' diagnosis; the layout check's popup pass reloads a page it changed (the Help
-  flake).
+- PATTERNS: merged (`440c2c0f4`; merge checks green after two orchestrator fixes: 6,476 tests, layout 915 pages 0).
+- SELECTION, SHELL, COMMANDS (`briefs/`): starting (SHELL split in two: COMMANDS the command menu).
 - SEQUENCE: merged (`9609a05a6`, one numbering `d15f2d555`; merge checks green: 6,452 + Seq* 8,943 tests, layout 915
   pages 0).
 

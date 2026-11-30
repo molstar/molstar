@@ -163,6 +163,7 @@
       "types": "./lib/components/params/presets.d.ts",
       "import": "./lib/components/params/presets.js"
     },
+    "./components/params/multi-select-dialog": null,
     "./components/params/params-changed": null,
     "./components/params/params-fields": null,
     "./components/params/params-folds": null,
