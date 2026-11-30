@@ -34,7 +34,8 @@ function spec(rulerFirst = true) {
 /** The x spans of the labels a ruler draws. */
 function tickLabels(lay: RulerLay): [number, number][] {
   const out: [number, number][] = [];
-  for (let j = 0; j < lay.n; j++) if (lay.shown[j]) out.push([lay.x[j] - lay.widths[j] / 2, lay.x[j] + lay.widths[j] / 2]);
+  for (let j = 0; j < lay.n; j++)
+    if (lay.shown[j]) out.push([lay.x[j] - lay.widths[j] / 2, lay.x[j] + lay.widths[j] / 2]);
   return out;
 }
 

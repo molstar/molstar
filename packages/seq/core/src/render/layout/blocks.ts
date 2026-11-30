@@ -779,8 +779,7 @@ export function placeBlocks(
   // `labels: none` (a navigator's zoom strip, whose context names its blocks): no label row; on the ruler's line (a
   // row whose first track draws a ruler, `blocks.labels: ruler`): none either, the labels drawn on that line
   const named = section.params.labels !== 'none';
-  const onRuler =
-    named && !p.stacked && config.blocks.labels === 'ruler' && nb > 0 && drawsRuler(ctx.bands[0].layers);
+  const onRuler = named && !p.stacked && config.blocks.labels === 'ruler' && nb > 0 && drawsRuler(ctx.bands[0].layers);
   p.labelRow = named && !onRuler ? fontSize(config.labelFont) + 4 : 0;
   p.rulerLabelY = Number.NaN;
   p.rulerLabelN = 0;
@@ -1085,7 +1084,9 @@ export function blockChrome(
     const a = strips.axes[i];
     // on the ruler's line: at the numbers' baseline, in the text's ink (a name, the numbers muted beside it)
     g[0] = onRuler ? a.x0 + RulerLabelInset : a.x0;
-    g[1] = onRuler ? rulerBaseline(strips.bandY[i * strips.bands], strips.bandH[i * strips.bands]) : strips.top[i] + size;
+    g[1] = onRuler
+      ? rulerBaseline(strips.bandY[i * strips.bands], strips.bandH[i * strips.bands])
+      : strips.top[i] + size;
     g[2] = 0;
     g[3] = Math.max(0, p.labelRoom[i] - (onRuler ? RulerLabelInset : 0));
     g[4] = s.tokens.colors[onRuler ? 'msui-text' : 'msui-text-muted'];

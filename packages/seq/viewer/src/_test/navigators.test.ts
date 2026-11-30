@@ -974,7 +974,12 @@ describe('the ruler rail on the canvas', () => {
   it('a plain vertical wheel pans the view by default; `pointer.verticalWheel: page` gives it to the page, the horizontal and Shift still pan', async () => {
     const wheel = (v: SeqViewer, dx: number, dy: number, shiftKey = false) => {
       const s = v.frame!.layout.sections[0];
-      return v.input.wheel(s.tracks[0].box.x + 50, s.tracks[0].box.y + 2, { deltaX: dx, deltaY: dy, deltaMode: 0, shiftKey });
+      return v.input.wheel(s.tracks[0].box.x + 50, s.tracks[0].box.y + 2, {
+        deltaX: dx,
+        deltaY: dy,
+        deltaMode: 0,
+        shiftKey,
+      });
     };
     const pan = await make(spec({ ruler: true, strip: false }));
     expect(wheel(pan, 0, 40)).toBe(true);

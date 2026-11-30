@@ -3866,36 +3866,36 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   notch; the segment in a mid ink (`msui-text` at 55%, `navigator.rail.tint: accent` the accent's), full ink while used;
   at the fit the segment is the hairline's weight and colour with small knobs (the loudest case quiet, still grabbable;
   `navigator.rail.atFit: shown` draws it there as at any zoom and grows it on a hover, no place marked: a host whose
-  rail is its only zoom control, always in view);
-  a rail's hover is its own: no hover card, no data hover, no track's header actions; its grab zone the ruler's height,
-  up from the rail row's foot (on an alignment's columns its lower `grabShare`: above it a drag selects columns), the
-  slim row whole; grown (`grownPx`) while hovered or dragged (`Emphasis.drag`); idle (not active) a quiet hairline with
-  no knobs and no target (at the fit it reads as the line); in a figure (an export) a plain segment, no knobs, no idle
-  state. Its hit is the `window` target with `navigator: 'rail'` (touch the wider hit: `hitView`'s `touch`), its unit
-  `railUnitAt`; a window over the whole axis (the fit) has no body to drag, so its body is a place as outside a window
-  (part `outside`; the author, 2026-11-21: the rail stays interactive at the fit): its hover marks the position (a 1.5
-  px tick, `Rail.markAt`) and names it, never the rail grown or lit; a sweep zooms to the region; its grips keep their
-  own hover. Over a run of small blocks the rail's place carries the run's `count` and `state`. On a section of blocks
-  its hit names the block under the unit, its system and its position (`block`), never the section's units. Rails are
-  part of a section's key by identity (a slim row takes room); which can move is not: the renderer sets it on the rails
-  each frame, an emphasis redraw too (an idle flip redraws the window pass alone). `railSections(view, hosted, mode)`:
-  every tracks section (`always`, the default: a declared navigator is the picture, the rail the precise control, both
-  drawn against one window); `unlessNavigator`: those no shown navigator binds along its positions (a declared navigator
-  and a host's replace its rail, a hidden one brings it back); `none`: no section (the viewer's
-  `navigator.positionsRail`). **Where**: `FrameInput.rails`'s value for a section is its row, or a list of rows
-  (`railRows(view, sections, hosted, place)`, the viewer's `navigator.railPlace`, one place or a list: a rail each,
-  `SectionLayout.rails`, `rail` the first; all on the one window, so a drag on any moves the others in the same frame;
-  the fallbacks first, then duplicates dropped: `[ruler, ruler]`, or `ruler` with no ruler beside `bottom`, is one
-  rail): `ruler` (below the ruler's border; a section with no ruler shown takes `bottom`), `bottom` (the slim row under
-  the last track), `top` (a slim row above the section's first track, below its header: what `navigator` gives a section
-  a declared `top` navigator binds along its positions, `bottom` for a `bottom` one, else `ruler`; a vertical overview
-  is no horizontal navigator), `pinned` (`Rail.pinned`: a slim row at the bottom edge of the frame (`size.height`),
-  outside the scrolled rows; the frame's foot is kept free of it (`ViewLayout.pinnedPx`: the fill band stops above it, a
-  content-sized canvas grows by it; sections with one stack up from the foot, the first lowest), drawn on its own
-  ground, and its press and hit are the section's wherever the page point is); in a figure the border whatever the row,
-  and no pinned row. Why `top`: the navigator is a part the host places, outside the canvas; the canvas's first row is
-  the one directly under a top navigator, so the rail beside it reads as its precise control. Why `pinned`: a tall view
-  keeps its horizontal control in reach at any scroll, as the ruler is kept at the top.
+  rail is its only zoom control, always in view); a rail's hover is its own: no hover card, no data hover, no track's
+  header actions; its grab zone the ruler's height, up from the rail row's foot (on an alignment's columns its lower
+  `grabShare`: above it a drag selects columns), the slim row whole; grown (`grownPx`) while hovered or dragged
+  (`Emphasis.drag`); idle (not active) a quiet hairline with no knobs and no target (at the fit it reads as the line);
+  in a figure (an export) a plain segment, no knobs, no idle state. Its hit is the `window` target with
+  `navigator: 'rail'` (touch the wider hit: `hitView`'s `touch`), its unit `railUnitAt`; a window over the whole axis
+  (the fit) has no body to drag, so its body is a place as outside a window (part `outside`; the author, 2026-11-21: the
+  rail stays interactive at the fit): its hover marks the position (a 1.5 px tick, `Rail.markAt`) and names it, never
+  the rail grown or lit; a sweep zooms to the region; its grips keep their own hover. Over a run of small blocks the
+  rail's place carries the run's `count` and `state`. On a section of blocks its hit names the block under the unit, its
+  system and its position (`block`), never the section's units. Rails are part of a section's key by identity (a slim
+  row takes room); which can move is not: the renderer sets it on the rails each frame, an emphasis redraw too (an idle
+  flip redraws the window pass alone). `railSections(view, hosted, mode)`: every tracks section (`always`, the default:
+  a declared navigator is the picture, the rail the precise control, both drawn against one window); `unlessNavigator`:
+  those no shown navigator binds along its positions (a declared navigator and a host's replace its rail, a hidden one
+  brings it back); `none`: no section (the viewer's `navigator.positionsRail`). **Where**: `FrameInput.rails`'s value
+  for a section is its row, or a list of rows (`railRows(view, sections, hosted, place)`, the viewer's
+  `navigator.railPlace`, one place or a list: a rail each, `SectionLayout.rails`, `rail` the first; all on the one
+  window, so a drag on any moves the others in the same frame; the fallbacks first, then duplicates dropped:
+  `[ruler, ruler]`, or `ruler` with no ruler beside `bottom`, is one rail): `ruler` (below the ruler's border; a section
+  with no ruler shown takes `bottom`), `bottom` (the slim row under the last track), `top` (a slim row above the
+  section's first track, below its header: what `navigator` gives a section a declared `top` navigator binds along its
+  positions, `bottom` for a `bottom` one, else `ruler`; a vertical overview is no horizontal navigator), `pinned`
+  (`Rail.pinned`: a slim row at the bottom edge of the frame (`size.height`), outside the scrolled rows; the frame's
+  foot is kept free of it (`ViewLayout.pinnedPx`: the fill band stops above it, a content-sized canvas grows by it;
+  sections with one stack up from the foot, the first lowest), drawn on its own ground, and its press and hit are the
+  section's wherever the page point is); in a figure the border whatever the row, and no pinned row. Why `top`: the
+  navigator is a part the host places, outside the canvas; the canvas's first row is the one directly under a top
+  navigator, so the rail beside it reads as its precise control. Why `pinned`: a tall view keeps its horizontal control
+  in reach at any scroll, as the ruler is kept at the top.
 - **The rows rail** (`placeRowsRail`, `SectionLayout.rowsRails`; `FrameInput.rails` by the rows track's address): the
   same `Rail` upright (`vertical`: along the page's y, its line and grab zone across on x; one geometry, drawn and hit
   by the same code, the coordinates turned at the rect and at the hit), `SlimRailPx` wide at the right edge (right of
@@ -4003,12 +4003,12 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
 - **Tracks** (`layout/blocks.ts`, `BlockPlacement`): `arrange: 'row'` (the default) lays the blocks end to end along one
   viewport with a gap between two (at most 12 px, the gaps inside the window sharing at most a quarter of the width,
   however many: EC-102); `stack` a block a row of the section's tracks, aligned at their first position, one zoom
-  (EC-102, EC-115). Each block's label in a row above its tracks, faded at its strip's width; with `blocks.labels:
-  ruler` a row whose first track draws a ruler has no label row: each label is on that ruler's line at its block's
-  start, in the text's ink, and the ruler's numbers clear it (`Placement.rulerLabels`, seeded into the ruler's fit), the
-  stride's rule unchanged. Why an option: a band (a structure's chains over a canvas) wants one compact row; a figure
-  of blocks keeps names and numbers apart. Lays are kept by the block
-  and its first unit, so a pan keeps them (by the block too: a stack's blocks all start at 0).
+  (EC-102, EC-115). Each block's label in a row above its tracks, faded at its strip's width; with
+  `blocks.labels: ruler` a row whose first track draws a ruler has no label row: each label is on that ruler's line at
+  its block's start, in the text's ink, and the ruler's numbers clear it (`Placement.rulerLabels`, seeded into the
+  ruler's fit), the stride's rule unchanged. Why an option: a band (a structure's chains over a canvas) wants one
+  compact row; a figure of blocks keeps names and numbers apart. Lays are kept by the block and its first unit, so a pan
+  keeps them (by the block too: a stack's blocks all start at 0).
 - **A chip** (`isChip`): a block of form `whole` (a molecule's default: its every residue in one slot) or of one
   position. A chip is **one unit** of its section however many residues it stands for (`blockUnits`): its strip shows
   its first position's cell, its pill and its hit stand for every position (the hit's `extent`), and a pair's end on it

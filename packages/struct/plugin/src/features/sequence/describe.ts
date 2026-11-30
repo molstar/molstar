@@ -196,7 +196,9 @@ export function describeStructure(
   // is one section of the complex whatever `apart` says (its lines are a chain each already): one more section, never
   // every chain's again (1,000 chains apart: 1,001 sections, not 2,000)
   b.views.view('main', sections);
-  b.views.view('text', { layout: 'text' }, (v) => v.section('structure', { of: complex, height: TextHeightPx }, tracks));
+  b.views.view('text', { layout: 'text' }, (v) =>
+    v.section('structure', { of: complex, height: TextHeightPx }, tracks),
+  );
   return b.build();
 }
 

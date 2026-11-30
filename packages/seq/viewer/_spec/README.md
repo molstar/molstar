@@ -706,10 +706,9 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   `structureFacts`, `DefaultSyncLimits`, `location`, `locationsEqual`, `isEmptyLocation`), and the core's config items
   (`SeqCoreConfig`, with `RenderConfigOverrides`: a host sets the layout's numbers, such as `labelWidth: 0` and
   `labelGap: 0` for no label column, core's "Render", Configuration) and the viewer's (`viewerItem`: a host's
-  `pointer.verticalWheel`). Never a view, a mount, an overlay or the default
-  spec (it lists the UI's parts). Why: a structure plugin imports Seq* headless through one subpath its lint allows,
-  until these modules move into the core. What it bundles is `viewer.ts`'s graph (its canvas mount included, never run
-  without a target).
+  `pointer.verticalWheel`). Never a view, a mount, an overlay or the default spec (it lists the UI's parts). Why: a
+  structure plugin imports Seq* headless through one subpath its lint allows, until these modules move into the core.
+  What it bundles is `viewer.ts`'s graph (its canvas mount included, never run without a target).
 - **Injected, opt in**: what the spec does not list is not in the viewer's bundle. `createSeqViewer` imports no layer
   type, layout, navigator, story, history or rows piece: the context is `composeSeqContext` of the spec's registry (the
   canvas, the navigation's layouts and `renderSvg` draw its layer types and layouts alone; a layer of another type or a
