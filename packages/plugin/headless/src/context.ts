@@ -115,7 +115,7 @@ export class HeadlessPluginContext extends PluginContext {
   ): Promise<JpegBufferRet> {
     const task = Task.create('Render Screenshot', async (ctx) => {
       this.canvas3d!.commit(true);
-      return await this.renderer.getImageJpeg(ctx, imageSize, props);
+      return await this.renderer.getImageJpeg(ctx, imageSize, props, jpegQuality);
     });
     return this.runTask(task);
   }

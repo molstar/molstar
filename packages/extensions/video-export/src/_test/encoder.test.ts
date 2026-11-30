@@ -68,6 +68,15 @@ it('timestamps frames at the requested FPS and bounds the final sample duration'
   expect(f.plugin.animationLoop.start).toHaveBeenCalledTimes(1);
 });
 
+it('renders a whole number of frames as such: none of no or negative duration where the product rounds up', async () => {
+  const f = fixture();
+  // 0.28 s at 25 fps: 280 / 1000 * 25 is 7.000000000000001
+  const params = { ...f.params, fps: 25, animation: { ...f.params.animation, customDurationMs: 280 } };
+  await encodeVideoAnimation(f.plugin as any, RuntimeContext.Synchronous, params);
+  expect(f.frames).toHaveLength(7);
+  expect(f.frames.every((x) => x.duration > 0)).toBe(true);
+});
+
 it('adds frames on the GPU where the pass gives them and the session takes them, else reads them back', async () => {
   const f = fixture();
   const gpu: { timestamp: number; duration: number; init: unknown }[] = [];

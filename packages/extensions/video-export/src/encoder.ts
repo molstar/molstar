@@ -139,7 +139,9 @@ export async function encodeVideoAnimation<A extends PluginStateAnimation>(
       );
     }
 
-    const N = Math.ceil((durationMs / 1000) * fps);
+    // a whole number of frames as such, not one more where the product rounds a hair above it (the last frame then of
+    // no or negative duration, which the encoder refuses)
+    const N = Math.max(1, Math.ceil((durationMs * fps) / 1000 - 1e-6));
     const dt = 1000 / fps;
 
     await ctx.update({ message: 'Rendering...', isIndeterminate: false, current: 0, max: N });

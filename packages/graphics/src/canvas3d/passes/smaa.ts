@@ -144,7 +144,11 @@ export class SmaaPass {
 
   dispose() {
     this.edgesRenderable.dispose();
+    // the lookup images' textures are the pass's own (`getWeightsRenderable`), not the targets'
+    const { tArea, tSearch } = this.weightsRenderable.values;
     this.weightsRenderable.dispose();
+    tArea.ref.value.destroy();
+    tSearch.ref.value.destroy();
     this.blendRenderable.dispose();
   }
 }
