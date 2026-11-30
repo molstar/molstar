@@ -7,12 +7,13 @@
 // The `component` feature (plugin › Scene › Components): a component is what it selects, a target with a label and
 // tags, compiled into the engine's component cell so a switch re-resolves it.
 
+import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
 import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import { type HiddenContent, HiddenContentsTag, hiddenContents, type StructSceneModel } from '../../models/scene.js';
+import { type HiddenContent, HiddenContentsTag, hiddenContentsOf, type StructSceneModel } from '../../models/scene.js';
 import {
   Changed,
   cellOf,
@@ -26,6 +27,8 @@ import {
 import { entitiesRowSelect, entityRows, hiddenIdsOf, surveyStructure } from '../../models/scene-facts.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 import type { Ref, SceneFacts } from '../../models/scene-types.js';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import {
@@ -34,6 +37,7 @@ import {
   compileAddress,
   componentKey,
   componentTargetOf,
+  lociOf,
   readTarget,
   type ScriptExpression,
   type Target,
@@ -126,8 +130,7 @@ function compileLess(ctx: StructFeatureContext, address: Address, hidden: readon
   return compileTarget(ctx.engine, less, other);
 }
 
-const hiddenIn = (engine: PluginContext, structure: Ref) =>
-  hiddenContents(engine.state.data.cells.get(structure)?.transform.tags);
+const hiddenIn = (engine: PluginContext, structure: Ref) => hiddenContentsOf(engine.state.data.cells.get(structure));
 
 /**
  * The component of `target` in each structure: the existing one where the same normalized target is (F-COMP-1), else
@@ -361,8 +364,9 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args) {
       const node = nodeOf(scene(), args.structure, ['structure'], 'structure');
       const content = contentOf(ctx, node.id, args.target);
-      const tags = cellOf(engine, node.id).transform.tags;
-      const hidden = hiddenContents(tags);
+      const structureCell = cellOf(engine, node.id);
+      const tags = structureCell.transform.tags;
+      const hidden = hiddenContentsOf(structureCell);
       const key = JSON.stringify(content.select);
       // an Entities row is hidden by its query, or by its id in an older session's form (plugin › Scene › Entities)
       const ids = content.id ? hiddenIdsOf(node.id, surveyStructure(scene().structureData(node.id)!), content.id) : [];
@@ -370,17 +374,28 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
       const has = hidden.some(same);
       if (has !== args.visible) return Unchanged(`It is already ${args.visible ? 'shown' : 'hidden'}`);
       const next = args.visible ? hidden.filter((h) => !same(h)) : [...hidden, content];
+      // the hidden list is the structure cell's flag, not a tag: a tag is a version, and a version on the structure
+      // marks its whole subtree pending (plugin › Scene › Visibility)
+      engine.state.data.updateCellState(node.id, { hiddenParts: next.map((h) => JSON.stringify(h)) });
       const b = engine.build();
-      const to = b.to(node.id).untag(tags?.filter((t) => t.startsWith(HiddenContentsTag)) ?? []);
-      if (next.length) to.tag(`${HiddenContentsTag}${JSON.stringify(next)}`);
-      // each component again, less what is hidden now: an emptied one comes back when shown
+      // an older session's tag goes once (the flag holds the list now)
+      const legacy = tags?.filter((t) => t.startsWith(HiddenContentsTag)) ?? [];
+      if (legacy.length) b.to(node.id).untag(legacy);
+      // each component that holds the content again, less what is hidden now: an emptied one comes back when shown;
+      // one whose target holds none of it keeps its version (nothing below it evaluated, plugin › Scene › Visibility)
+      const root = scene().structureData(node.id);
+      const other = readerCompile(ctx);
+      const atoms = root ? lociOf(compileTarget(engine, content.select as Address, other), root) : undefined;
       for (const c of scene().children(node.id, 'components').value) {
         const cell = cellOf(engine, c.id);
         const params = cell.transform.params as ComponentParams;
         // read before the first rewrite: a component made without its tag (a builder's, a preset's) keeps its
         // target on the cell from now on, so what is shown again is its target, not "its target less the hidden"
         const target = componentTarget(engine, c.id)!;
-        b.to(c.id).update({ ...params, type: compileLess(ctx, target.select, next) });
+        if (root && atoms && !holds(engine, target, root, atoms, other)) continue;
+        const type = compileLess(ctx, target.select, next);
+        if (deepEqual(type, params.type)) continue;
+        b.to(c.id).update({ ...params, type });
         const tag = targetTag(target);
         if (tag && !targetFromTags(cell.transform.tags)) b.to(c.id).tag(tag);
       }
@@ -390,6 +405,21 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
   };
 
   return [add, modify, rename, setVisibility, remove, list, contentsGet, contentsSetVisibility];
+}
+
+/** Whether a component's target selects any of `atoms` in the structure (a target that fails to read: assumed so). */
+function holds(
+  engine: PluginContext,
+  target: Target,
+  root: Structure,
+  atoms: StructureElement.Loci,
+  other: (address: Address) => ScriptExpression,
+): boolean {
+  try {
+    return StructureElement.Loci.areIntersecting(lociOf(compileTarget(engine, target.select, other), root), atoms);
+  } catch {
+    return true;
+  }
 }
 
 /** The target tags of a cell (a modify replaces them). */

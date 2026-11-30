@@ -65,6 +65,7 @@ import {
   type SetVolumeRepresentationArgs,
   type StreamingChannel,
   type StreamingState,
+  densityOf,
   streamsOf,
   type VolumeReprType,
 } from './index.js';
@@ -501,6 +502,26 @@ export async function setStreaming(
   signal: AbortSignal,
   options: StructRunOptions,
 ): Return {
+  try {
+    return await setStreamingNow(ctx, args, signal, options);
+  } finally {
+    // what it made committed to `models.density` before the run ends: a transaction settles on it
+    if (!signal.aborted && ctx.models.scene.get(args.structure)) {
+      try {
+        commitStreaming(ctx, args.structure);
+      } catch {
+        // a structure gone or unreadable: its read model keeps its last read
+      }
+    }
+  }
+}
+
+async function setStreamingNow(
+  ctx: StructFeatureContext,
+  args: SetStreamingArgs,
+  signal: AbortSignal,
+  options: StructRunOptions,
+): Return {
   const { engine, config } = ctx;
   // who the stream reads as from now on: this run's origin (plugin › Volumes › Streaming)
   const scope = readScopeOf(options.scope ?? { origin: options.origin ?? 'person' })!;
@@ -662,8 +683,35 @@ function withHistogram(
   return { histogram: h };
 }
 
-/** `volume.get-streaming`: the structure's streaming as its Density row and form show it (plugin › Volumes › Streaming). */
+/**
+ * `volume.get-streaming`: the structure's streaming as its Density row and form show it (plugin › Volumes › Streaming):
+ * read from the engine, committed to `models.density`, and returned as it composes (committed ⊕ pending).
+ */
 export async function getStreaming(ctx: StructFeatureContext, args: { structure: Ref }): Return<StreamingState> {
+  const state = commitStreaming(ctx, args.structure);
+  const density = densityOf(ctx.config);
+  return { changed: false, data: density?.stream(state.structure).value ?? state };
+}
+
+/** The engine's streaming of a structure, committed to `models.density` (its reader set for Undo's reads). */
+function commitStreaming(ctx: StructFeatureContext, structure: Ref): StreamingState {
+  const state = readStreaming(ctx, structure);
+  const density = densityOf(ctx.config);
+  if (density) {
+    density.reader ??= async (s) => {
+      try {
+        return readStreaming(ctx, s);
+      } catch {
+        return undefined;
+      }
+    };
+    density._commit(state.structure, state);
+  }
+  return state;
+}
+
+function readStreaming(ctx: StructFeatureContext, ref: Ref): StreamingState {
+  const args = { structure: ref };
   const { engine, config } = ctx;
   const structure = nodeOf(ctx.models.scene, args.structure, ['structure'], 'structure');
   const cell = cellOf(engine, structure.id);
@@ -686,9 +734,8 @@ export async function getStreaming(ctx: StructFeatureContext, args: { structure:
     details: [],
     channels: [],
   });
-  if (!info) return { changed: false, data: off('off') };
-  if (info.status === 'error')
-    return { changed: false, data: { ...off('failed', info.errorText), ref: info.transform.ref } };
+  if (!info) return off('off');
+  if (info.status === 'error') return { ...off('failed', info.errorText), ref: info.transform.ref };
   const data = info.obj?.data as InfoData | undefined;
   const entry = data?.entries[0];
   const behavior = childOf(engine, info.transform.ref, BehaviorTransformer);
@@ -747,5 +794,5 @@ export async function getStreaming(ctx: StructFeatureContext, args: { structure:
     ),
     channels,
   };
-  return { changed: false, data: state };
+  return state;
 }

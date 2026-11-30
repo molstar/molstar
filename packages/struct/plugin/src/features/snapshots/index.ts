@@ -99,6 +99,8 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
     ...view,
     id: 'snapshot.add',
     title: 'Add step',
+    // a step holds no value half dragged (plugin › Persistence)
+    awaitsEdits: true,
     params: () => ({
       title: optional(PD.Text('')),
       description: optional(PD.Text('')),

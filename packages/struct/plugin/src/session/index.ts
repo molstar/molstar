@@ -81,6 +81,8 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
     title: 'Save session',
     category: 'Session',
     effect: 'output',
+    // never a value half dragged: the open transactions end first (plugin › Persistence)
+    awaitsEdits: true,
     params: () => ({
       form: optional(
         PD.Select<'archive' | 'tree'>('archive', [
@@ -121,6 +123,7 @@ export function sessionCommands(ctx: StructFeatureContext, part: SessionPart): S
     category: 'Session',
     // writes the restore slot only: nothing of the document, never a step; a link's step keeps it too
     effect: 'view',
+    awaitsEdits: true,
     safe: true,
     record: false,
     async run() {

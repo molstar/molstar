@@ -500,6 +500,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
     if (!command) return { ok: false, code: 'not-found', message: `No command "${id}".` };
     if (signal?.aborted) return aborted;
     if (!dryRun && this.#cancelsFirst(command)) await this.transactions.cancelAll();
+    if (!dryRun && this.#waitsForEdits(command)) await this.transactions.idle();
     const ctx = this.#options.context.value;
     const prepared = this.#prepare(command, args, ctx);
     if (!('args' in prepared)) return prepared;
@@ -662,6 +663,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
       return undefined;
     }
     if (this.#cancelsFirst(command)) await this.transactions.cancelAll();
+    if (this.#waitsForEdits(command)) await this.transactions.idle();
     const r = await this.#execute(command, args, {}, true);
     return r.ok ? r.result : undefined;
   }
@@ -745,6 +747,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
    * A `history` run (Undo) while a transaction is open cancels it first (commands §4.8): its optimistic value goes and
    * what it sent is put back with no step, then the run moves through the steps before.
    */
+  /** A command that `awaitsEdits` (a save) while a transaction is open: it waits for it, before the lane. */
+  #waitsForEdits(command: CommandDefinition<Ctx>): boolean {
+    return !!command.awaitsEdits && this.transactions.pending.value > 0;
+  }
+
   #cancelsFirst(command: CommandDefinition<Ctx>): boolean {
     return effectOf(command) === 'history' && this.transactions.pending.value > 0;
   }
