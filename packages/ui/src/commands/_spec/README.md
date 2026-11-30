@@ -257,6 +257,9 @@ alone. A blocked direct match lists what the whole text matches after it.
   app's state (loading while nothing is loaded), and the command knows what it is for.
 - **Aliases** (`alias`): other names a search finds it by ("fetch" finds Download structure), and the words of a direct
   run. Why on the command: what a person calls it is not always its title.
+- **An alias with words yields** when the whole text names another command (fuzzy over its title or an alias, the words
+  after the alias starting one of its words): "fetch pae" lists Fetch the PAE first, not Download structure with "pae".
+  Why: a one-word alias would otherwise take over every longer name that starts with it.
 
 ### 4.4 Open, close, cancel
 
@@ -277,9 +280,10 @@ preview.
 
 ### 4.6 A host's run
 
-`run(id, args?, options?: CommandRunOptions)` (`{ signal?, dryRun?, origin?, gesture?, onProgress? }`; named apart from
-`history`'s `RunOptions`) runs a command without an invocation and returns a `RunOutcome`, never thrown:
-`{ ok: true, value?, message?, result }` (`value`: the result's `data`, or a dry run's value) or
+A field's format checks a host's text as the menu's does, and the run gets what the format made of it (a structure's
+name as its ref). `run(id, args?, options?: CommandRunOptions)` (`{ signal?, dryRun?, origin?, gesture?, onProgress? }`;
+named apart from `history`'s `RunOptions`) runs a command without an invocation and returns a `RunOutcome`, never
+thrown: `{ ok: true, value?, message?, result }` (`value`: the result's `data`, or a dry run's value) or
 `{ ok: false, code, message, hint?, detail?, field?, allowed? }` (`code`: `not-found`, `invalid`, `blocked`, `aborted`,
 `failed`; `detail`: the `code` and `data` a failing run threw with, or a `when` or `check` refusal's, §2). Why: a host,
 a test and an assistant reach the same commands the menu does, with the same checks, and read a result instead of the
@@ -443,6 +447,9 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
   (its button), kept inside the container and locked to `group` (⌫ does not go up past it). Why centred by default: a
   menu anchored to its button ends up too small. Which groups exist is the host's (a host shows a group only past a
   minimum of commands).
+- **Closing gives the focus back** to what opened it, else (it went: a run removed it) to the host's `returnFocus()`, so
+  the host's keys still reach it. **An IME's keys** (`isComposing`) are never the menu's: Enter takes the composition,
+  not a row or the run.
 - **One input, a combobox that keeps the focus**: rows are `option`s in a `listbox`, captions `presentation`; the input
   names the highlighted one (`aria-activedescendant`). A polite status says what a search found once typing pauses.
 - **Browsing** (empty): Suggested (a priority above 0 now, §4.3), Recent, the top-level groups (Browse), then the
@@ -490,8 +497,8 @@ the footer says which.
 - **The caret is in the active field's token**: the one input moves into it (keeping the focus), sized to its text by a
   hidden copy. A token names its param, muted, before its value ("Source PDB"; a bare value never stands alone). Not
   active, its value is a button (named `label: value`); required and empty, only its name, dashed and italic, muted;
-  optional and empty, its default, muted. Active, the input's placeholder is what the token reads as (a set value in the
-  text's color: typing replaces it).
+  optional and empty, its default, muted. A boolean named like one of its values ("on") says it once, by its value.
+  Active, the input's placeholder is what the token reads as (a set value in the text's color: typing replaces it).
 - **Moving**: a click on a token, Tab / Shift+Tab (§3.2's `tab`), ← / → at the text's edge (not past the first or last
   field), ⌫ on an empty input (`back`: clear, then the field before, then the list). Esc: the list (or close, direct).
 - **The list is the active field's choices, always** (`invocation.choices`): the current one checked in the slot and in
@@ -504,8 +511,9 @@ the footer says which.
   (dragging sets the value and keeps the field). A press in the list keeps the focus in the input.
 - **The Options fold** holds the params the sentence does not (`state.formOnly`): the concise `Expandable` (styles
   §8.5), closed by default; after its label how many differ from the defaults ("2 changed", `options.changed`), what
-  differs on that text's tooltip. Open, a `ParamsForm` whose edits go to `set` (so the run, the preview and `check` see
-  them); made again only when the command reshapes, and told of values set elsewhere.
+  differs on that text's tooltip. Its open state outlives a reshape (the form made again), and the control that had the
+  focus has it again. Open, a `ParamsForm` whose edits go to `set` (so the run, the preview and `check` see them); made
+  again only when the command reshapes, and told of values set elsewhere.
 - **Outcomes**: done closes the menu; a failure keeps the sentence with its error.
 
 ### 5.4 Custom UIs

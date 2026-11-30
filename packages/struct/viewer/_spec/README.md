@@ -317,6 +317,9 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   the Select group's shared mode. Nothing loaded: the commands that need a loaded structure greyed "Nothing is loaded."
   (EC-6, `struct.command.nothing-loaded`); a failed run keeps the sentence with its error, the caret at the field it
   names (EC-8); a target in two structures, run as typed, fails on its field naming them (`struct.target.ambiguous`).
+- **The focus as it closes**: back to what opened it; when that went (a run removed it), the viewer's root (focusable by
+  script, no Tab stop), so its keys reach it; a menu key on the page's body right after such a close is still this
+  viewer's. Why: mod+K died until a click.
 - **Own forms** (`views/menu/forms.tsx`, `viewerSpec.menu.forms`' default, `@molstar/ui` commands §5.4): Show as
   (`representation.set`) with its type strip (`Choices` two columns narrow and four from 360 px); Color by
   (`representation.color-by`) and the palette (`representation.set-palette`) as painted tiles (Looks); each draws its

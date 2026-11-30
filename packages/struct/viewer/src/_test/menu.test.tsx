@@ -157,7 +157,10 @@ describe('nothing loaded (EC-6)', () => {
     viewer.menu.open();
     flush();
     expect(dialog()!.querySelector('[role=presentation]')?.textContent).toBe('Suggested');
+    // the context is what the rows derive from: a new one as the scene's roots change
+    const before = plugin.commands.context.value;
     await load1cbs(plugin);
+    expect(plugin.commands.context.value).not.toBe(before);
     flushFrame();
     flush();
     expect([...dialog()!.querySelectorAll('[role=presentation]')].map((c) => c.textContent)).not.toContain('Suggested');
