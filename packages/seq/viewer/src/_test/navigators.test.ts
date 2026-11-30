@@ -971,6 +971,19 @@ describe('the ruler rail on the canvas', () => {
     expect(shown.hovered).toBe(true);
   });
 
+  it('a plain vertical wheel pans the view by default; `pointer.verticalWheel: page` gives it to the page, the horizontal and Shift still pan', async () => {
+    const wheel = (v: SeqViewer, dx: number, dy: number, shiftKey = false) => {
+      const s = v.frame!.layout.sections[0];
+      return v.input.wheel(s.tracks[0].box.x + 50, s.tracks[0].box.y + 2, { deltaX: dx, deltaY: dy, deltaMode: 0, shiftKey });
+    };
+    const pan = await make(spec({ ruler: true, strip: false }));
+    expect(wheel(pan, 0, 40)).toBe(true);
+    const page = await make(spec({ ruler: true, strip: false }), [[viewerItem('pointer.verticalWheel'), 'page']]);
+    expect(wheel(page, 0, 40)).toBe(false);
+    expect(wheel(page, 40, 0)).toBe(true);
+    expect(wheel(page, 0, 40, true)).toBe(true);
+  });
+
   it('hidden by the host (`navigator.form: none`) or the reader (the corner button)', async () => {
     const v = await make(spec({ ruler: true, strip: false }), [[viewerItem('navigator.form'), 'none']]);
     expect(v.frame!.layout.sections[0].rail).toBeUndefined();

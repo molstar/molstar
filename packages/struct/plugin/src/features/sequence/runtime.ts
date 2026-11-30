@@ -43,6 +43,7 @@ import {
   type StructureFacts,
   type StructureSide,
   structureFacts,
+  viewerItem,
 } from '@molstar/seqx-viewer/headless';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
 import type { EngineDataChange } from '../../engine/bridge.js';
@@ -153,12 +154,13 @@ export class SequenceRuntime {
       history: () => history,
       // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector); the
       // chains named on the ruler's line, one compact row of names and numbers; the rail, its only zoom control, shown
-      // at the fit as at any zoom
+      // at the fit as at any zoom; a plain vertical wheel the page's (the band scrolls only past its height)
       config: [
         [
           SeqCoreConfig.render,
           { labelWidth: 0, labelGap: 0, blocks: { labels: 'ruler' }, navigator: { rail: { atFit: 'shown' } } },
         ],
+        [viewerItem('pointer.verticalWheel'), 'page'],
       ],
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks

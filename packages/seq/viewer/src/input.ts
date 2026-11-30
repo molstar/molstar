@@ -1047,6 +1047,8 @@ export class ViewerInput {
     }
     if (textBox && !e.ctrlKey && !e.metaKey) return this._scrollBox(section, dy);
     if (overflowing && vertical) return this._scrollSection(section, dy);
+    // a plain vertical wheel nothing of the view scrolled by: the page's (`pointer.verticalWheel: page`)
+    if (plain && pointer.verticalWheel === 'page' && !plot) return false;
     if (this.ringCut.zoom(section, mods, target, dy, x, y)) return true;
     const taken = this.viewer.bindings.resolve('wheel', mods, target) !== undefined;
     if (taken) nav.wheel(section, dx, dy, local, mods, target, at, atY);
