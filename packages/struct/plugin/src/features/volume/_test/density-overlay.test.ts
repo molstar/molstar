@@ -13,6 +13,8 @@ import { readFileSync } from 'node:fs';
 import { derive } from '@molstar/core/reactive';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPluginInternals } from '../../../plugin.js';
+import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { cellKey } from '../../../models/scene.js';
 import { DefaultStructPluginSpec } from '../../../spec-default.js';
 import { densityServerCif, recordingAssets, testStructPlugin } from '../../../testing.js';
 import { densityHeader } from './fixtures.js';
@@ -142,19 +144,29 @@ describe('models.scene and scene.read-node, committed ⊕ pending', () => {
     const scene = plugin.models.scene;
     const repr = scene.children(scene.children(structure, 'components').value[0].id).value[0];
     const before = (await commands().run('scene.read-node', { node: repr.id })).value.params;
-    const tx = plugin.commands.transactions.begin<unknown>({
-      key: `cell:${repr.id}/type.params.alpha`,
-      read: { value: before.type.params.alpha } as never,
-      send: () => new Promise(() => {}),
-      live: false,
+    // the key a form makes of its path (`type:<name>/alpha`): the one `composeCell` reads
+    const def = (await commands().run('scene.read-node', { node: repr.id })).value.definition;
+    const path = `type:${before.type.name}/alpha`;
+    const form = new ParamsFormModel(def, before, {
+      transactions: {
+        begin: (p) =>
+          plugin.commands.transactions.begin<unknown>({
+            key: cellKey(repr.id, p),
+            read: { value: undefined } as never,
+            send: () => new Promise(() => {}),
+            live: false,
+          }),
+      },
     });
-    tx.update(0.25);
+    form.begin(path);
+    form.setAt(path, 0.25);
     const composed = (await commands().run('scene.read-node', { node: repr.id })).value.params;
     const committed = (await commands().run('scene.read-node', { node: repr.id, committed: true })).value.params;
     expect(composed.type.params.alpha).toBe(0.25);
     expect(committed.type.params.alpha).toBe(before.type.params.alpha);
     expect(composed.colorTheme).toBe(committed.colorTheme);
-    await tx.cancel();
+    form.cancel(path);
+    await plugin.commands.transactions.idle();
   });
 });
 
@@ -248,5 +260,39 @@ describe('the other read models, committed ⊕ pending', () => {
     expect(move.committed().find((m) => m.ref === structure)?.pose.position[0]).toBeCloseTo(x, 4);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     stop();
+  });
+});
+
+describe('what decides on the engine reads committed, never a value being dragged', () => {
+  /** An open edit that is shown, never sent (a drag still under the pointer). */
+  const pending = (key: string, value: unknown) => {
+    const tx = plugin.commands.transactions.begin<unknown>({
+      key,
+      read: { value: undefined } as never,
+      send: () => new Promise(() => {}),
+      live: false,
+    });
+    tx.update(value);
+    return tx;
+  };
+
+  it('a hide decides on the engine’s layers: hiding again while its layer is dragged changes nothing', async () => {
+    const before = new Set(plugin.models.looks.committedLayers(structure).value.map((l) => l.ref));
+    expect((await commands().run('representation.hide', { target: 'ligand' })).ok).toBe(true);
+    const layer = plugin.models.looks.committedLayers(structure).value.find((l) => !before.has(l.ref))!;
+    const tx = pending(`layer:${layer.ref}`, 0.3);
+    const again = await commands().run('representation.hide', { target: 'ligand' });
+    expect((again as unknown as { result?: { changed?: boolean } }).result?.changed).toBe(false);
+    await tx.cancel();
+    await commands().run('representation.show', { target: 'ligand' });
+  });
+
+  it('the clipping settings report the engine’s look while its ghost is dragged', async () => {
+    const ghost = plugin.models.canvas.committedLook().value.clipping.ghost as { params?: { alpha?: number } };
+    const before = (await commands().run('clipping.get-settings', {})).value.ghostOpacity;
+    const tx = pending('look:main/clipping.ghost', { ...ghost, params: { ...(ghost.params ?? {}), alpha: 0.987 } });
+    expect(plugin.models.canvas.look().value.clipping.ghost).not.toBe(ghost);
+    expect((await commands().run('clipping.get-settings', {})).value.ghostOpacity).toBe(before);
+    await tx.cancel();
   });
 });

@@ -70,8 +70,9 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
 
   /** The hide layers of a structure (a transparency at the hide's value, or a show's `clear`), their place and atoms. */
   const hides = (structure: Ref) =>
+    // the engine's layers: a hide decides on what is there, never on a value being dragged
     ctx.models.looks
-      .layers(structure)
+      .committedLayers(structure)
       .value.filter((l) => l.kind === 'transparency' && (l.value === Hidden || l.value === 'clear'))
       .map((l) => {
         const type = compile(l.target.select);

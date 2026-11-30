@@ -166,7 +166,8 @@ const GhostKeys = {
 /** The settings now: the options', the canvas look's (its ghost, the engine's defaults under it), the model's. */
 export function settingsOf(ctx: StructFeatureContext, model: ClippingModel): ClipSettings {
   const options = ctx.engine.managers.structure.component.state.options;
-  const ghost = (ctx.models as { canvas?: CanvasModel }).canvas?.look().value.clipping.ghost;
+  // the engine's look: what `clipping.set` patches and `clipping.settings` reports, never a value being dragged
+  const ghost = (ctx.models as { canvas?: CanvasModel }).canvas?.committedLook().value.clipping.ghost;
   const p = { ...PD.getDefaultValues(Ghost), ...(ghost?.params ?? {}) } as PD.Values<typeof Ghost>;
   return {
     variant: options.clipObjects.variant,

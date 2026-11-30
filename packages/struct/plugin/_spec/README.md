@@ -459,11 +459,11 @@ extension's under `ext[id]`). Each area adds its names to `StructModels` where i
   and a settle to the dragged value not at all. With no key open the committed value itself (no copy); with keys open,
   only the records on their paths copied. Why: a value shown in two places is one value (the source of truth is the
   optimistic part).
-- **Keys from the model's identity**, one key function per area beside its model: `cell:<ref>/<param path>` and
-  `cell:<ref>/visible` (`cellKey`: the scene's nodes, `composeCell` for a node's params),
-  `density:<structure>/<channel>/ <field>` (`densityKey`). A view begins an edit through the model
-  (`models.density.edit`, `models.scene.edit`), which makes the key, the send and whether it is live (from its command:
-  one that re-makes is not).
+- **Keys from the model's identity**, one key function per area beside its model: `cell:<ref>/<form path>` (a
+  `ParamsFormModel`'s path, `type:cartoon/alpha`: a form's key is the cell's) and `cell:<ref>/visible` (`cellKey`: the
+  scene's nodes, `composeCell` for a node's params), `density:<structure>/<channel>/ <field>` (`densityKey`). A view
+  begins an edit through the model (`models.density.edit`, `models.scene.edit`), which makes the key, the send and
+  whether it is live (from its command: one that re-makes is not).
 - **Composed**: `models.scene` (a node's `visible`), `scene.read-node` (a node's params), `models.density` (Volumes ›
   Streaming), `models.canvas.look` (`look:<view>/<section>.<item>`, `edit`, `committedLook`: what the engine draws, the
   checkpoint, the export and the marks read), `models.looks.layers` (`layer:<ref>`, `editLayer`, `committedLayers`),
@@ -472,7 +472,8 @@ extension's under `ext[id]`). Each area adds its names to `StructModels` where i
   `committed`; `move.list` returns it). A model read by its own command reads the engine again after each engine write
   and each run of that command (`EngineRead`): an equal read keeps the value.
 - **The committed value, by name**: `models.<area>.committed(…)`, `scene.read-node { committed: true }`. History and
-  checkpoints read the engine's tree (committed by construction); a save waits for the open edits first (Persistence).
+  checkpoints read the engine's tree; so does what decides on the engine (a hide's layers, the clipping settings' ghost)
+  (committed by construction); a save waits for the open edits first (Persistence).
 - **The engine reads sends, not the overlay**: the canvas follows a live edit a send behind, a `live: false` one at its
   release.
 

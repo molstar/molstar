@@ -13,7 +13,7 @@ import type { State as EngineState, StateObjectCell, StateTransform } from '@mol
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { EngineDataChange } from '../engine/bridge.js';
-import { withDotted } from './overlay.js';
+import { parsePath, withValueAt } from '@molstar/ui/forms/params-paths';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
@@ -84,7 +84,10 @@ interface Survey {
   readonly survey: StructureSurvey;
 }
 
-/** A scene node's key for a transaction (ui commands §4.8): its ref and a param path (`type.params.alpha`) or `visible`. */
+/**
+ * A scene node's key for a transaction (ui commands §4.8): its ref and a form path (`type:cartoon/alpha`, ui params §4:
+ * the paths a `ParamsFormModel` edits, so a form's key is the cell's) or `visible`.
+ */
 export const cellKey = (ref: Ref, path: string) => `cell:${ref}/${path}`;
 
 /**
@@ -100,7 +103,7 @@ export function composeCell(transactions: Transactions | undefined, ref: Ref, pa
     if (!key.startsWith(prefix)) continue;
     const path = key.slice(prefix.length);
     if (path === 'visible') continue;
-    out = withDotted(out, path.split('.'), v) as object;
+    out = withValueAt(out, parsePath(path), v);
   }
   return out;
 }
