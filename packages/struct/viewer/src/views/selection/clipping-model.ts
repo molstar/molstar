@@ -4,10 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Selection panel's Clipping section, headless (viewer › Selection › Clipping): the core tasks as kinds (Front away,
-// Slab, Around it: each a press), what new cuts go through, one active cut (its editor open, its handles shown while the
-// section is: the clip tool on it), each row's shape, what it cuts, drawn in the scene and remove; the editor (the shape,
-// the flip, its one size, its Representations, Kept whole, Position and size, In the scene) and the Settings. Every
+// The Selection panel's Clipping section, headless (viewer › Selection › Clipping): Cut (the shape chosen once, then where
+// it goes: Through the middle, Around the selection, Draw on the canvas), what new cuts go through, one active cut (its
+// editor open, its handles shown while the section is: the clip tool on it), each row's shape, what it cuts, drawn in
+// the scene and remove; the editor (the flip, its one size, its Representations, Kept whole, Position and size, In the
+// scene: an added cut keeps its shape) and the Settings. Every
 // action is a `clipping.*` command; the cuts, settings and representations are read from the plugin after each step
 // (their `list`, `settings` and `representations` reads).
 
@@ -56,32 +57,44 @@ export function cutsWhat(cut: CutInfo, names: ReadonlyMap<Ref, string>): string 
   return refs.map((r) => names.get(r) ?? r).join(', ');
 }
 
-// --- the kinds: the core tasks, a press each ----------------------------------------------------------------------
+// --- Cut: the shape chosen once, then where it goes ----------------------------------------------------------------
 
-/** What a press adds: a plane cutting the front away, a slab (a box keeping its inside), a sphere keeping what is around. */
-export type CutKind = 'front' | 'slab' | 'around';
+/** Where a new cut goes: through the middle (or the selection), around the selection, or drawn on the canvas. */
+export type CutKind = 'middle' | 'around' | 'draw';
 
-/** A kind's row: its word, icon, what it does now (with or without a selection), why it cannot. */
+/** A Cut action: its word, icon, what it makes now for the picked shape (with or without a selection), why it cannot. */
 export interface CutKindRow {
   readonly kind: CutKind;
   readonly label: string;
   readonly icon: IconName;
   readonly hint: string;
-  /** Why it cannot be added now; none: a press adds it. */
+  /** Why it cannot run now; none: a press runs it. */
   readonly disabled?: string;
 }
 
-/** The kinds: their words and icons, what each does through the selection and with nothing selected. */
-const CutKinds: readonly (readonly [CutKind, string, IconName, string, string | undefined])[] = [
-  [
-    'front',
-    'Front away',
-    'square',
-    'A plane through the selection facing you',
-    'A plane through the middle facing you',
+/** What Through the middle makes per shape, through the selection and with nothing selected. */
+const MiddleHints: Readonly<Record<CutShape, readonly [selected: string, middle: string]>> = {
+  plane: [
+    'A plane through the selection facing you: the front away',
+    'A plane through the middle facing you: the front away',
   ],
-  ['slab', 'Slab', 'layers', 'A slice through the selection facing you', 'A 12 Å slice through the middle facing you'],
-  ['around', 'Around it', 'focus', 'Only what is within 6 Å of the selection', undefined],
+  sphere: ['A sphere at the selection, its inside cut away', 'A sphere at the middle, its inside cut away'],
+  cube: ['A slab through the selection facing you, kept', 'A 12 Å slab through the middle facing you, kept'],
+  cylinder: [
+    'A shaft through the selection along your view, cut away',
+    'A shaft through the middle along your view, cut away',
+  ],
+  infiniteCone: [
+    'A cone from the selection opening toward you, cut away',
+    'A cone from the middle opening toward you, cut away',
+  ],
+};
+
+/** The words and icons of the three actions. */
+const CutKinds: readonly (readonly [CutKind, string, IconName])[] = [
+  ['middle', 'Through the middle', 'layers'],
+  ['around', 'Around the selection', 'scan'],
+  ['draw', 'Draw', 'pencil'],
 ];
 
 // --- the editor's one size and its Position and size ----------------------------------------------------------------
@@ -352,8 +365,12 @@ export class ClippingSectionModel {
   readonly newCutsForm = new ParamsFormModel(NewCutsParams, undefined, {
     onChange: (v) => this.keepNew.set(v.keepWhole),
   });
-  /** The kinds (the core tasks), each saying what it does now; greyed with why. */
+  /** Cut's shape, chosen once (the strip under its caption): what the actions make; an added cut keeps its shape. */
+  readonly shape = new State<CutShape>('plane');
+  /** Cut's actions (Through the middle, Around the selection, Draw), each saying what it makes now; greyed with why. */
   readonly kinds: ReadonlyState<readonly CutKindRow[]>;
+  /** Draw is armed: the draw tool (`clip-draw`) is on, the canvas's drag the gesture's. */
+  readonly drawing: ReadonlyState<boolean>;
   /** The active cut: the clip tool's (its editor open, its handles shown). */
   readonly active: ReadonlyState<Ref | undefined>;
   /** The types the selection is drawn as, and those Add cuts. */
@@ -371,6 +388,7 @@ export class ClippingSectionModel {
   /** The editors made, by cut (its forms kept while the cut is: a drag never makes them again). */
   readonly #forms = new Map<Ref, CutForms>();
   readonly #options: ReadonlyState<readonly (readonly [string, string])[]>;
+  readonly #rows: (shape: CutShape) => readonly CutKindRow[];
   readonly #cut = new Map<Ref, ReadonlyState<CutInfo>>();
 
   /** One cut, committed ⊕ pending, told when it changes (its row's; the last value kept once it is gone). Cached. */
@@ -429,19 +447,40 @@ export class ClippingSectionModel {
     this.cutsThrough = derive(this.editor, (e) => e?.through);
     const selection = plugin.models.selection.summary;
     const canAdd = plugin.commands.get('clipping.add') !== undefined;
-    this.kinds = derive([selection, this.types, this.chosen, this.keepNew], (s, types, chosen, keep) => {
+    const aroundPast =
+      (plugin.config as { clipping?: { placement?: { around?: number } } }).clipping?.placement?.around ?? 6;
+    const canDraw = canAdd && plugin.models.tool !== undefined && plugin.commands.get('tool.set') !== undefined;
+    this.drawing = derive(tool, (t) => t?.id === 'clip-draw');
+    // the rows for a shape: the strip's (`kinds`), or the one an `add` asks for
+    this.#rows = (shape) => {
       // any part places a cut (a volume's cells too: viewer › Selection › Clipping)
-      const selected = !s.empty;
-      const none = selected && types.length > 0 && chosen.length === 0 ? 'needs a type to cut' : undefined;
-      return CutKinds.map(([kind, label, icon, through, middle]): CutKindRow => {
-        const disabled = !canAdd
-          ? 'is not part of this viewer'
-          : (none ?? (selected || middle !== undefined ? undefined : 'needs a selection'));
-        const hint = selected ? through : (middle ?? through);
-        const kept = selected && keep && kind !== 'around' ? ', the selection kept whole' : '';
-        return { kind, label, icon, hint: hint + kept, ...(disabled ? { disabled } : {}) };
+      const selected = !selection.value.empty;
+      const types = this.types.value;
+      const none = selected && types.length > 0 && this.chosen.value.length === 0 ? 'needs a type to cut' : undefined;
+      const missing = !canAdd ? 'is not part of this viewer' : none;
+      const kept = selected && this.keepNew.value ? ', the selection kept whole' : '';
+      const name = CutShapeLabels[shape].toLowerCase();
+      return CutKinds.map(([kind, label, icon]): CutKindRow => {
+        let disabled = missing;
+        let hint: string;
+        if (kind === 'middle') hint = MiddleHints[shape][selected ? 0 : 1] + kept;
+        else if (kind === 'around') {
+          hint = `A ${name} around the selection, ${aroundPast} Å out: what is outside it cut away`;
+          disabled ??= !selected
+            ? 'needs a selection'
+            : shape === 'plane'
+              ? 'needs a closed shape: a plane has no inside'
+              : undefined;
+        } else {
+          hint = `Drag on the canvas to place a ${name} · Esc stops`;
+          if (!canDraw) disabled ??= 'needs a canvas tool';
+        }
+        return { kind, label, icon, hint, ...(disabled ? { disabled } : {}) };
       });
-    });
+    };
+    this.kinds = derive([selection, this.types, this.chosen, this.keepNew, this.shape], (_s, _t, _c, _k, shape) =>
+      this.#rows(shape),
+    );
     this.settingsForm = new ParamsFormModel(SettingsFormParams, undefined, {
       transactions: { begin: (path) => this.#settingsEdit(path as keyof ClipSettings) },
     });
@@ -670,32 +709,50 @@ export class ClippingSectionModel {
     );
   }
 
-  /**
-   * A kind added (a plane cutting the front away by default): through what the selection is drawn as (narrowed by
-   * Through, the selection kept whole by New cuts' choice), else through everything drawn; it becomes active.
-   */
-  async add(kind: CutKind = 'front'): Promise<StructResult | undefined> {
-    const row = this.kinds.value.find((k) => k.kind === kind);
-    if (!row || row.disabled) return undefined;
+  /** What `clipping.add` takes for a new cut of `shape` placed by `kind`: through the selection when there is one. */
+  #addArgs(kind: CutKind, shape: CutShape): Record<string, unknown> {
     const selected = !this.#host.plugin.models.selection.summary.value.empty;
     const all = this.chosen.value.length === this.types.value.length;
-    const place = kind === 'front' ? {} : { place: kind };
-    const r = await this.#run(
-      'clipping.add',
-      selected
-        ? {
-            target: 'selection',
-            ...(all ? {} : { types: this.chosen.value }),
-            // around keeps its inside already: never kept whole on top
-            ...(this.keepNew.value && kind !== 'around' ? { keepWhole: true } : {}),
-            ...place,
-          }
-        : { everything: true, ...place },
-    );
+    // a box through the middle is the slab (it keeps its inside); around keeps the inside of any closed shape
+    const place =
+      kind === 'around' ? { place: 'around' } : kind === 'middle' && shape === 'cube' ? { place: 'slab' } : {};
+    const params = shape === 'plane' && kind !== 'draw' ? {} : { params: { shape } };
+    return selected
+      ? {
+          target: 'selection',
+          ...(all ? {} : { types: this.chosen.value }),
+          // around keeps its inside already: never kept whole on top
+          ...(this.keepNew.value && kind !== 'around' ? { keepWhole: true } : {}),
+          ...place,
+          ...params,
+        }
+      : { everything: true, ...place, ...params };
+  }
+
+  /**
+   * A cut of Cut's shape added through the middle (the selection's, else everything's) or around the selection: through
+   * what the selection is drawn as (narrowed by New cuts, the selection kept whole by its choice), else through
+   * everything drawn; it becomes active. Draw arms the draw tool instead (`draw`).
+   */
+  async add(kind: CutKind = 'middle', shape: CutShape = this.shape.value): Promise<StructResult | undefined> {
+    const row = this.#rows(shape).find((k) => k.kind === kind);
+    if (!row || row.disabled) return undefined;
+    if (kind === 'draw') return this.arm(!this.drawing.value);
+    const r = await this.#run('clipping.add', this.#addArgs(kind, shape));
     const ref = r.ok ? (r.value as { ref?: Ref } | undefined)?.ref : undefined;
     if (ref) await this.open(ref, true);
     await this.refresh();
     return r;
+  }
+
+  /**
+   * Draw armed (the draw tool on with what the cut is added with) or disarmed (a second press; Esc). The canvas's
+   * gesture runs `clipping.add` with its `drawn` on release (`ClipDrawLayer`), one step, then the cut's handles.
+   */
+  async arm(on: boolean): Promise<StructResult | undefined> {
+    if (!on) return this.drawing.value ? this.#run('tool.clear') : undefined;
+    const shape = this.shape.value;
+    return this.#run('tool.set', { tool: 'clip-draw', args: { shape, add: this.#addArgs('draw', shape) } });
   }
 
   /** A cut's editor opened (it becomes the active cut: the clip tool on it, its handles shown) or closed. */
@@ -712,10 +769,6 @@ export class ClippingSectionModel {
   };
   draw = async (cut: CutInfo) => {
     await this.#run('clipping.show-cut', { ref: cut.ref, on: !cut.drawn });
-    await this.refresh();
-  };
-  shape = async (ref: Ref, shape: CutShape) => {
-    await this.#run('clipping.update', { ref, params: { shape } });
     await this.refresh();
   };
   flip = async (cut: CutInfo) => {

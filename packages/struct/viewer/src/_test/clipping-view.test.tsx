@@ -78,7 +78,10 @@ const button = (root: Element, text: string) =>
     (b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text || b.dataset.tip === text,
   )!;
 
-const kind = (id: string) => section('clipping').querySelector<HTMLElement>(`[data-kind="${id}"]`)!;
+/** Cut's action (Through the middle, Around the selection, Draw), and its shape strip's option by name. */
+const kind = (id: string) => section('clipping').querySelector<HTMLElement>(`[data-kinds] [data-action="${id}"]`)!;
+const shape = (name: string) =>
+  section('clipping').querySelector<HTMLElement>(`[data-kinds] [role=radio][aria-label="${name}"]`)!.click();
 
 describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', () => {
   it('Front away: a plane through the selection, kept whole, active (its editor open, the clip tool’s chip), its row’s toggles', async () => {
@@ -86,21 +89,23 @@ describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', (
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
     await settle();
-    // the kinds, Measure's rows; no Apply
-    expect([...section('clipping').querySelectorAll<HTMLElement>('[data-kind]')].map((k) => k.dataset.kind)).toEqual([
-      'front',
-      'slab',
-      'around',
-    ]);
+    // Cut: the shape strip once, then where it goes as actions; no Apply
+    expect(
+      [...section('clipping').querySelectorAll<HTMLElement>('[data-kinds] [data-action]')].map((k) => k.dataset.action),
+    ).toEqual(['middle', 'around', 'draw']);
+    expect(
+      [...section('clipping').querySelectorAll('[data-kinds] [role=radio]')].map((o) => o.getAttribute('aria-label')),
+    ).toEqual(['Plane', 'Sphere', 'Box', 'Cylinder', 'Cone']);
     expect(button(section('clipping'), 'Apply')).toBeUndefined();
-    kind('front').click();
+    kind('middle').click();
     await settle();
     await settle();
     expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({ target: 'selection', keepWhole: true });
     const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
     expect(row.textContent).toContain('Plane 1');
-    // active: its editor (the shape strip, the flip, the folds), the clip tool's chip over the canvas
-    expect(section('clipping').querySelector('[aria-label="Shape"]')).not.toBeNull();
+    // active: its editor (the flip, the folds; no shape switch: an added cut keeps its shape), the clip tool's chip
+    expect(section('clipping').querySelectorAll('[aria-label="Shape"]')).toHaveLength(1);
+    expect(row.parentElement!.querySelector('[aria-label="Shape"]')).toBeNull();
     expect(section('clipping').textContent).toContain('Cut away the other side');
     expect(section('clipping').textContent).toContain('Position and size');
     const chip = m!.el.querySelector('[data-tool-chip]') as HTMLElement;
@@ -136,16 +141,22 @@ describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection �
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
     await settle();
-    // Around it needs a selection: greyed, saying so
+    // Around the selection needs a selection: greyed, saying so
     expect(kind('around').getAttribute('aria-disabled')).toBe('true');
-    expect(kind('around').textContent).toContain('needs a selection');
+    expect(kind('around').getAttribute('aria-description')).toContain('needs a selection');
     kind('around').click();
     await settle();
     expect(ran.some((r) => r.id === 'clipping.add')).toBe(false);
-    kind('slab').click();
+    // a box through the middle: the slab
+    shape('Box');
+    kind('middle').click();
     await settle();
     await settle();
-    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({ everything: true, place: 'slab' });
+    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({
+      everything: true,
+      place: 'slab',
+      params: { shape: 'cube' },
+    });
     const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
     expect(row.textContent).toContain('Box 1');
     expect(section('clipping').textContent).toContain('Depth (Å)');
@@ -161,7 +172,8 @@ describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection �
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
     await settle();
-    kind('slab').click();
+    shape('Box');
+    kind('middle').click();
     await settle();
     await settle();
     const row = section('clipping').querySelector('[data-cut]') as HTMLElement;
@@ -201,7 +213,8 @@ describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection �
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
     await settle();
-    kind('slab').click();
+    shape('Box');
+    kind('middle').click();
     await settle();
     await settle();
     const before = (await plugin.api.clipping.list()).value![0].representations;
@@ -227,11 +240,20 @@ describe('the Clipping section’s core tasks (F-CLIP-2, viewer › Selection �
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
     await settle();
+    // a plane has no inside: around greyed until a closed shape is picked
+    expect(kind('around').getAttribute('aria-disabled')).toBe('true');
+    shape('Sphere');
+    await settle();
+    expect(kind('around').getAttribute('aria-disabled')).not.toBe('true');
     kind('around').click();
     await settle();
     await settle();
     // around keeps its inside already: never kept whole on top
-    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({ target: 'selection', place: 'around' });
+    expect(ran.find((r) => r.id === 'clipping.add')?.args).toEqual({
+      target: 'selection',
+      place: 'around',
+      params: { shape: 'sphere' },
+    });
     expect((await plugin.api.clipping.list()).value![0]).toMatchObject({ shape: 'sphere', invert: true });
     expect(section('clipping').textContent).toContain('Diameter (Å)');
   });

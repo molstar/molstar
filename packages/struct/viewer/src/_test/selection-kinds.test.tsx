@@ -96,7 +96,10 @@ describe('the sections filter what they read', () => {
     // Expand to and Around read every part (their levels say why)
     expect(model.needsSelection.value).toBeUndefined();
     expect(model.reason.clipping.value).toBeUndefined();
+    // a closed shape: every Cut action can run (a plane has no inside to keep around)
+    model.clipping.shape.set('sphere');
     expect(model.clipping.kinds.value.every((k) => !k.disabled)).toBe(true);
+    model.clipping.shape.set('plane');
   });
 
   it('atoms and cells: Color applies and says what it uses', async () => {
@@ -122,7 +125,7 @@ describe('Clipping and Focus from any part', () => {
     await plugin.api.selection.set({ part: cells(5) });
     await model.refresh();
     const steps = plugin.models.history.steps.value.length;
-    const r = await model.clipping.add('around');
+    const r = await model.clipping.add('around', 'sphere');
     expect(r?.ok, r?.message).toBe(true);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     const cuts = await plugin.api.clipping.list();

@@ -1934,12 +1934,20 @@ layers), what they share (the cuts, the representations, the one commit a step w
   `struct.clipping.full`. `place` makes a cut that keeps a part (inverted: what is outside is cut away): `slab` a box
   through the target's center facing the viewer, as deep as a small target and its room (else `placement.slab`), as wide
   as everything drawn from there; `around` a sphere on the target reaching `placement.around` past it (a ligand's
-  pocket). A `params.shape` other than the place's is `struct.clipping.bad-params`; the other params apply over the
-  placed cut (`invert: false` makes a slab cut its slice away). `around` with `everything`, or with no target nor node,
-  is refused (`invalid`, why: it would keep everything). The commands need something loaded, a structure or a volume
-  (their own `when`, not `loaded-structure`: a map loaded alone is cut, Clip this… on its row); nothing loaded,
-  `blocked` (`struct.command.nothing-loaded`). Why one box for a slab: one cut, one row, its depth one knob; two planes
-  would be two rows that move apart.
+  pocket; `params.shape` another closed shape there, a box, a cylinder or a cone, sized as the sphere; a plane has no
+  inside: `struct.clipping.bad-params`). A slab's `params.shape` other than a box is `struct.clipping.bad-params`; the
+  other params apply over the placed cut (`invert: false` makes a slab cut its slice away). `drawn { from, to }` (the
+  press and the release of a view's draw gesture, CSS px of the canvas; `draw.ts`) places a cut of `params.shape` drawn
+  on the view: its depth the engine's depth pick under the press (`asyncIdentify`'s position: the nearest drawn surface
+  there, what `scene.pick` reports), else a camera-facing plane through the middle of what is drawn; in the camera's
+  frame there a box is the rectangle extruded along the view `placement.slab` deep, a sphere the press and the drag's
+  radius, a cylinder a shaft along the view through everything, a cone opening toward the viewer from the press (each
+  keeping its inside, as the gesture's outline shows), a plane the dragged line with the view direction (the side its
+  normal points to cut away); the other params apply over it; one step. No view attached: `struct.view.none`. `around`
+  with `everything`, or with no target nor node, is refused (`invalid`, why: it would keep everything). The commands
+  need something loaded, a structure or a volume (their own `when`, not `loaded-structure`: a map loaded alone is cut,
+  Clip this… on its row); nothing loaded, `blocked` (`struct.command.nothing-loaded`). Why one box for a slab: one cut,
+  one row, its depth one knob; two planes would be two rows that move apart.
 - `params` (`CutParams`, also `.update`'s, only what is given changes): `shape`, `invert`, `position`, `normal` (turned
   there by the shortest turn from where the axis points, so the other axes turn little; `direction` its older name),
   `rotation` (axis and degrees), `twist` (about the axis, after `normal`, measured on the local +X), `scale` (three
@@ -1949,10 +1957,11 @@ layers), what they share (the cuts, the representations, the one commit a step w
   what it cuts.
 - `.apply { ref, representations, on }`: the cut on or off those representations, one step; never off every one
   (`struct.clipping.last-representation`: remove it instead). `.update`'s `representations` is the whole set at once.
-- `.representations { target? }` (a read): what a cut can be on, each its ref, type, name ("Cartoon of Polymer") and its
-  type's name as the registry gives it (`typeLabel`, "Cartoon": a view lists types by it, never by the id), of the
-  target's structures (none: every one). `.get-settings` (a read) answers the settings: a view refreshing after each
-  step never closes a gesture, as a commit would.
+- `.representations { target? }` (a read): what a cut can be on, each its ref, type, name ("Cartoon of Polymer"; a
+  measurement named once with its value, "Distance 3.81 Å", never "Distance of Distance") and its type's name as the
+  registry gives it (`typeLabel`, "Cartoon": a view lists types by it, never by the id), of the target's structures
+  (none: every one). `.get-settings` (a read) answers the settings: a view refreshing after each step never closes a
+  gesture, as a commit would.
 - `.list` (`CutInfo`: ref, its number, label, shape, flip, position, normal, twist, scale, a cone's angle, its
   representations, drawn, the atoms kept); `.remove`, `.clear`.
 - `.settings` and `.show-cut` declare `coalesce`: a slider's drag (a gesture) is one step.
@@ -1985,6 +1994,9 @@ layers), what they share (the cuts, the representations, the one commit a step w
   octant knobs; a cylinder's rims, side and cap knobs; a cone's base rim), the move and turn handles at 90 CSS pixels,
   by shape (a plane: its normal's slide, its two rings; a round cylinder and a cone no ring about their axis). The arrow
   fades toward the viewer only with `fadeNormal`.
+- **The draw tool** (`clip-draw`, plugin › Tools › Tool mode): armed by a view's Draw with `{ shape, add }` (what
+  `clipping.add` takes besides `drawn`); the view draws the gesture over the canvas and its release runs `clipping.add`
+  with `drawn`; its canvas clicks are its own and do nothing; Escape ends it. Its hint names the drag for the shape.
 - **The clip tool** (`clip`, plugin › Tools › Tool mode): `tool.set { tool: 'clip', args: { ref } }` makes the cut
   active (`clipping.handles { ref }`, a view: `models.clipping.active`) and shows its handles while it is on; its canvas
   clicks are its own and do nothing, so a drag's click never focuses nor selects; Esc, Done or another tool hides them;

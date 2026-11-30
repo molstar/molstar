@@ -52,6 +52,11 @@ afterEach(async () => {
 });
 
 const reason = (id: keyof SelectionPanelModel['reason']) => model.reason[id].value;
+/** A cut made another shape (an agent's `clipping.update`: the view keeps a cut's shape), read back. */
+const reshape = async (ref: string, shape: string) => {
+  await run('clipping.update', { ref, params: { shape } });
+  await model.clipping.refresh();
+};
 
 describe('the summary (F-SEL-11)', () => {
   it('empty: the hint by mode; Interact offers Select on the canvas, which switches the mode', async () => {
@@ -509,8 +514,9 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(c.active.value).toBe(cut.ref);
     expect(plugin.models.tool.value?.id).toBe('clip');
     expect(c.editor.value).toMatchObject({ cut: cut.ref, shape: 'plane' });
-    // the editor: another shape keeps the cut; the form follows; an edit sends only what changed
-    await c.shape(cut.ref, 'cube');
+    // the editor: another shape (an agent's or the API's: the view keeps a cut's shape) keeps the cut; the form
+    // follows; an edit sends only what changed
+    await reshape(cut.ref, 'cube');
     expect(c.cuts.value[0].shape).toBe('cube');
     expect(c.editor.value?.shape).toBe('cube');
     sent.length = 0;
@@ -557,24 +563,31 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const c = model.clipping;
     await plugin.api.selection.set({ target: 'ligand' });
     await c.refresh();
+    // a plane: around greyed (no inside); a closed shape: every action
     expect(c.kinds.value.map((k) => [k.kind, k.disabled])).toEqual([
-      ['front', undefined],
-      ['slab', undefined],
-      ['around', undefined],
+      ['middle', undefined],
+      ['around', 'needs a closed shape: a plane has no inside'],
+      ['draw', undefined],
     ]);
-    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you, the selection kept whole');
+    c.shape.set('sphere');
+    expect(c.kinds.value.every((k) => !k.disabled)).toBe(true);
+    c.shape.set('plane');
+    expect(c.kinds.value[0].hint).toBe(
+      'A plane through the selection facing you: the front away, the selection kept whole',
+    );
     // New cuts' switch
     c.newCutsForm.setAt('keepWhole', false);
     expect(c.keepNew.value).toBe(false);
-    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you');
+    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you: the front away');
     c.keepNew.set(true);
     expect(c.newCutsForm.values.value.keepWhole).toBe(true);
-    // a slab through the ligand: a box keeping its inside, active, its depth the editor's one size
-    await c.add('slab');
+    // a box through the ligand is its slab: keeping its inside, active, its depth the editor's one size
+    await c.add('middle', 'cube');
     expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({
       target: 'selection',
       keepWhole: true,
       place: 'slab',
+      params: { shape: 'cube' },
     });
     const box = c.cuts.value[0];
     expect(box).toMatchObject({ shape: 'cube', invert: true });
@@ -593,7 +606,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.refresh();
     expect(c.cuts.value[0].scale[1]).toBeCloseTo(30, 4);
     // the shape changed: an ellipsoid's diameter keeps its proportions
-    await c.shape(box.ref, 'sphere');
+    await reshape(box.ref, 'sphere');
     const sphere = c.cuts.value[0];
     c.editor.value!.size!.setAt('value', sphere.scale[0] * 2);
     await new Promise((r) => setTimeout(r, 0));
@@ -603,7 +616,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const now = c.cuts.value[0].scale;
     expect(now[1] / now[0]).toBeCloseTo(sphere.scale[1] / sphere.scale[0], 2);
     // a plane has no size
-    await c.shape(box.ref, 'plane');
+    await reshape(box.ref, 'plane');
     expect(c.editor.value!.size).toBeUndefined();
     await plugin.api.tool.clear();
     await plugin.api.clipping.clear();
@@ -649,7 +662,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.refresh();
     expect(c.keepNew.value).toBe(false);
     expect(c.kinds.value[0].hint).not.toContain('kept whole');
-    await c.add('front');
+    await c.add('middle', 'plane');
     expect(runs.find((x) => x.id === 'clipping.add')?.args).not.toHaveProperty('keepWhole');
     await plugin.api.tool.clear();
     await plugin.api.clipping.clear();
@@ -659,9 +672,13 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.refresh();
     expect(c.keepNew.value).toBe(true);
     expect(c.kinds.value[0].hint).toContain('the selection kept whole');
-    expect(c.kinds.value[2].hint).not.toContain('kept whole');
-    await c.add('around');
-    expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({ target: 'selection', place: 'around' });
+    expect(c.kinds.value[1].hint).not.toContain('kept whole');
+    await c.add('around', 'sphere');
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({
+      target: 'selection',
+      place: 'around',
+      params: { shape: 'sphere' },
+    });
     await plugin.api.tool.clear();
     await plugin.api.clipping.clear();
     await c.refresh();
