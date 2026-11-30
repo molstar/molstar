@@ -300,6 +300,11 @@ by id narrows it.
   runs of one gesture one history step), `onProgress({ current, max, label? })` (the command reports; the manager writes
   it to the run's `progress` in `runs`, then calls the caller's). They reach the command as `run`'s fourth argument
   (§2), its `signal` the run's own, `dryRun` left out.
+- **`endGesture(gesture, { discard? })`** ends a gesture's step now (the manager's `endGesture` option, the host's
+  history: the struct runner closes the open group its runs joined): a transaction's commit calls it (§4.8), so the step
+  is told at release, not at the next other run, and an unrelated later run of the same coalescing key is a step of its
+  own. `discard`: what its runs changed was put back (a cancelled drag), no step. Why: a step left open until another
+  run joined unrelated runs and told History late.
 - **`changed`** on `CommandResult`: `false` says the run changed nothing, so a host adds no history step; absent, the
   command does not say. A group's is true when any inner run's was, false when every one said false, else absent.
 - **Lazy commands**: `run` looks the id up with `get`, which makes a stale lazy source first (§4.2).
@@ -360,6 +365,39 @@ Every run (the menu's invocation, a command without params, a key, a host's `run
   keeps the one-at-a-time meaning every existing reader has (all their commands are `commit` by default), `runs` is for
   a task list.
 - A registration going away cancels and drops its runs, queued or running; they report to no one (§4.1).
+
+### 4.8 Transactions
+
+`CommandManager.transactions` (`transactions.ts`, headless): one person's edit of one key shows at once, is sent as the
+latest value, ends as one step, and settles or rolls back. The keys are opaque here: an area's key function makes them
+(`cell:<ref>/<path>`, `density:<structure>/<channel>/<field>`), and its read model lays the optimistic values over its
+committed one (the host's overlay). Why on the manager: it owns the lane, the gestures and the outcomes, and every view,
+the host and an agent reach it.
+
+- **`begin(spec)`**: `key`, `read` (the authoritative value: `base` at begin, what a settle waits for),
+  `send(value, { gesture })` (a run with the transaction's own gesture), `equals?` (`Object.is`), `validate?`, `live?`
+  (true), `label?`. A `Transaction`: `update(value)`, `commit()`, `cancel(reason?)`, `value`, `committed`, `phase`
+  (`open`, `committing`, then `settled`, `failed` or `cancelled`). `edit(spec, value)`: begin, update and commit in one
+  (a click, a typed value).
+- **One open per key**: a `begin` on a key with an open one commits the old one first (a second press).
+- **`update` is synchronous**: the optimistic value is set in the flush of the input; with `live`, a send is asked.
+  **One send in flight per key**; updates meanwhile replace the one queued value, sent when it resolves (latest wins: a
+  drag at 60 Hz over a 200 ms run sends a handful, ending on the last). Not live: one send at commit (a command that
+  re-makes its object). The sends are ordinary runs: the lane serialises them, the manager adds no lock.
+- **`commit`**: `validate` judged on the last value only (an intermediate value, None mid-choice, is allowed), the value
+  sent if it was not, the sends awaited, the gesture ended (`endGesture`, one step), then **settled**: the read equals
+  the sent value, or moved after the last send began (until then the optimistic value shows: no flash back).
+- **A failure rolls back**: a refused or thrown send, or a refused `validate`, ends it `failed` with the reason
+  (`state(key).reason`, `failures`); the optimistic value goes in one flush. **`cancel`** drops it; a live one that sent
+  puts `base` back within its gesture and ends it discarded (no step).
+- **History's Undo while one is open** cancels every open one first (its value put back, no step), then moves: a
+  `history` run waits for that, before its checks. A command with `awaitsEdits` (a save) waits for every open one to end
+  before it queues, so its read never holds a value half dragged and a last send never queues behind it.
+- **The table**: `state(key)` (phase, reason; a failure kept until the key's next edit), `under(prefix)` (any key of a
+  subject open), `pending` (open and committing), `failures`, `idle(key?)`; for overlays `has(key)`, `optimistic` (the
+  values by key), `value(key)`, `revision` (moves with every change of them). Settle and rollback change these in one
+  `batch`. `retire` (the manager's) ends them all cancelled, sending nothing.
+- `latestWins(read)`: one read at a time, a call meanwhile reads once more after (the views' refreshes).
 
 ## 5. The command menu
 

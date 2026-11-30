@@ -21,7 +21,7 @@ export interface ParamsFormOptions<P extends PD.Params> {
   /** Called with the new values after each change (apply them, or keep them as a draft). */
   onChange?(values: PD.Values<P>, changed: keyof P & string): void;
   /**
-   * The edits as transactions (forms §4, ui commands §4.8): `begin(path)` opens one on the value at a path (the area's
+   * The edits as transactions (params §4, ui commands §4.8): `begin(path)` opens one on the value at a path (the area's
    * `edit`, which makes its key, its send and whether it is live). The form opens one per path at a press (`begin`) or
    * one-shot for a set without one, and `load` leaves a path with an open one alone.
    */
@@ -29,7 +29,7 @@ export interface ParamsFormOptions<P extends PD.Params> {
 }
 
 /**
- * `next` with every part equal to `prev`'s kept as `prev`'s (structural sharing; forms §4): an owner loads a read-back
+ * `next` with every part equal to `prev`'s kept as `prev`'s (structural sharing; params §4): an owner loads a read-back
  * made anew, and a control is told by its value's identity, so only the rows whose values changed render again.
  */
 export function keepSame<T>(prev: unknown, next: T): T {
@@ -132,7 +132,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   }
 
   /**
-   * Replaces the values (e.g. the authoritative ones after an update elsewhere), without reporting a change (forms §4):
+   * Replaces the values (e.g. the authoritative ones after an update elsewhere), without reporting a change (params §4):
    * a path held by a press keeps the value being edited, and the parts equal to the current ones stay theirs
    * (`keepSame`), so a row is told only when its own value changed.
    */
@@ -147,7 +147,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     this.#values.set(keepSame(current, next));
   }
 
-  // --- The edit's phase (forms §4) ------------------------------------------------------------------
+  // --- The edit's phase (params §4) ------------------------------------------------------------------
 
   /**
    * A press on the row at `path` (a slider's pointerdown, a checklist's open): its edit is one transaction (with

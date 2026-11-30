@@ -451,6 +451,26 @@ Reporting › Tasks), `keys` (plugin › Keys), `ext` (extensions' models by id)
 extension's under `ext[id]`). Each area adds its names to `StructModels` where it defines them (`declare module` on
 `commands/types.ts`).
 
+### Overlay
+
+- **Committed ⊕ pending**: a read model an edit changes is composed once, here, as its committed value with each open
+  transaction's optimistic value laid over at its key (`overlay`, `models/overlay.ts`; ui commands §4.8): every reader
+  (a view that never heard of transactions included) sees an edit in the flush it is made, its rollback in one flush,
+  and a settle to the dragged value not at all. With no key open the committed value itself (no copy); with keys open,
+  only the records on their paths copied. Why: a value shown in two places is one value (the source of truth is the
+  optimistic part).
+- **Keys from the model's identity**, one key function per area beside its model: `cell:<ref>/<param path>` and
+  `cell:<ref>/visible` (`cellKey`: the scene's nodes, `composeCell` for a node's params),
+  `density:<structure>/<channel>/ <field>` (`densityKey`). A view begins an edit through the model
+  (`models.density.edit`, `models.scene.edit`), which makes the key, the send and whether it is live (from its command:
+  one that re-makes is not).
+- **Composed**: `models.scene` (a node's `visible`), `scene.read-node` (a node's params), `models.density` (Volumes ›
+  Streaming).
+- **The committed value, by name**: `models.<area>.committed(…)`, `scene.read-node { committed: true }`. History and
+  checkpoints read the engine's tree (committed by construction); a save waits for the open edits first (Persistence).
+- **The engine reads sends, not the overlay**: the canvas follows a live edit a send behind, a `live: false` one at its
+  release.
+
 ### Audio
 
 `models.audio` (`src`, `state`: `idle`, `loading`, `playing`, `paused`, `failed`; `time`, `duration` in seconds) and
@@ -662,7 +682,9 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   restores it (F-HIST-1); `changed: false` is no step (EC-9). A run inside a lane run or a group is part of its step
   (`within`), never a step of its own.
 - **Gestures coalesce** (EC-134): runs with the same `gesture` and the definition's `coalesce` key are one step, its
-  checkpoint taken at the first (an open history group keyed by both); another run closes it.
+  checkpoint taken at the first (an open history group keyed by both); ui's `endGesture` closes it (the runner's
+  `endGesture`, a transaction's commit), told `committed` once then; another run closes it too. A discarded gesture (a
+  cancelled drag, its runs put back) is no step and tells nothing. A command a transaction sends coalesces.
 - **Undo is a command**: `history.undo`, `history.redo`, `history.go { step }` (the position after `step`; `0`, before
   every step: History's Start), effect `history`. Refusals are `blocked` from `when` with their code:
   `struct.history.nothing-to-undo`, `…nothing-to-redo`, `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a
@@ -1351,11 +1373,13 @@ truth, the model holds caches only.
 
 ### Read a node
 
-`scene.read-node { node }` (`features/scene/read-node.ts`): a node's own params and their definition (`SceneNodeParams`,
-on the cell's data), what a view's form edits; `null` for a node without params; a ref that is no node is
-`struct.scene.not-found`. A read: safe, not recorded, no step. Why: a view never reaches the engine, and an inspector's
-full form is the cell's own params. What is picked is the view's, never the plugin's: two panes pick apart, and a host's
-or an agent's run never replaces a person's pick (`scene.pick` is the canvas's: what is under a point).
+`scene.read-node { node, committed? }` (`features/scene/read-node.ts`): a node's own params and their definition
+(`SceneNodeParams`, on the cell's data), what a view's form edits, committed ⊕ pending (`composeCell`: an open
+transaction's value at its param path laid over, Models › Overlay), the engine's alone with `committed`; `null` for a
+node without params; a ref that is no node is `struct.scene.not-found`. A read: safe, not recorded, no step. Why: a view
+never reaches the engine, and an inspector's full form is the cell's own params. What is picked is the view's, never the
+plugin's: two panes pick apart, and a host's or an agent's run never replaces a person's pick (`scene.pick` is the
+canvas's: what is under a point).
 
 ### Kinds
 
@@ -1376,9 +1400,16 @@ or an agent's run never replaces a person's pick (`scene.pick` is the canvas's: 
 
 ### Visibility
 
-- A node's `visible` is its cell's own eye (`isHidden`). `scene.set-visibility`, `component.set-visibility` and
-  `representation.set-visibility` set it as desired state (`config.scene.visibilityUndoable`: a commit, coalesced per
-  gesture, or view state).
+- A node's `visible` is its cell's own eye (`isHidden`), committed ⊕ pending: an open transaction on
+  `cell:<ref>/visible` (`models.scene.edit(ref, 'visible')`, sent as `scene.set-visibility`) is every reader's at once;
+  `committed(ref)` the engine's. `scene.set-visibility`, `component.set-visibility` and `representation.set-visibility`
+  set it as desired state (`config.scene.visibilityUndoable`: a commit, coalesced per gesture, or view state).
+- **An entity's eye rewrites only what changes** (`contents.set-visibility`): the hidden contents are the structure
+  cell's `hiddenParts` flag (each content as JSON; an older session's `struct:contents-hidden:` tag read and dropped at
+  the next change), never a tag: a tag is a version, and a version on the structure marks its whole subtree `pending`
+  (the tree flashed loading). A component is rewritten only when its target holds the content and its compiled type
+  differs; the others keep their version. A component the hide empties clears its subtree to `ok` (core reconcile.md
+  §5): its representation's row says what it is, never loading.
 - **What is drawn follows every eye on the path**: hiding a structure hides its descendants' drawing without changing
   their eyes; showing it draws exactly those whose eyes are on (`features/scene/visibility.ts`, after each update). Why:
   the engine draws a representation by its own cell's eye only, and a group's eye must restore what it hid.
@@ -2724,7 +2755,14 @@ the cells again.
   header's statistics of its values for a histogram's axis, and the histogram of the region read now:
   `config.volume.histogramBins` bins over the header's range, computed once a region, none before the first). A region
   is read for a new view, box, radius or detail only: a level, color or eye edit updates the behavior cell, whose query
-  is answered by the engine's cache (25 entries) for the same box and detail, the visuals made again locally.
+  is answered by the engine's cache (25 entries) for the same box and detail, the visuals made again locally. It returns
+  `plugin.models.density`'s value (committed ⊕ pending, Models › Overlay).
+- **`plugin.models.density`** (`DensityStreams`, `features/volume/density.ts`): each structure's streaming as
+  `get-streaming` reads it, committed by every `get-streaming` and at the end of every `set-streaming` (read again after
+  an engine change outside a run: Undo), an equal read keeping the value as it was. `edit(structure, channel, field)` a
+  channel field's transaction (`on`, `level`, `color`, `opacity`, `wireframe`), sent as `set-streaming { channels }`
+  with its gesture (`set-streaming` coalesces: a drag is one step); a level re-makes its visual, so it is sent once at
+  the release (`live: false`), the rest live. `committed(structure)` the engine's.
 - **`plugin.models.densityRegions`**: by structure, a count of the regions its stream has read, moving as each arrives
   (a new data object on the stream's behavior: a level, color or eye edit keeps its data and counts none), its entry
   gone with the stream. Why: a new region changes no node (the cells keep their objects), so a view that shows the
@@ -3408,6 +3446,9 @@ opening a session never changes a preference.
   and drops a newer or unknown one, or one whose migration throws, with one info line (`struct.storage.dropped`), the
   defaults used; a read never rejects for it.
 - Preferences are written debounced (`config.persist.debounceMs`, 500), only what differs from the defaults.
+- **A save holds no value half dragged**: `session.save`, `session.keep-light` and `snapshot.add` `awaitsEdits` (ui
+  commands §4.8): they wait for the open transactions to end before they queue, then read the engine's tree. Why before
+  the lane: a transaction's last send queued behind the save would wait for it.
 - An item store's items are found by their keys, so two tabs saving at once keep both; its index (sizes and times,
   re-read and merged on each write) spares reading the items, an item it lacks is sized from itself.
 

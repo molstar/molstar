@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A form under edit (forms §4): its paths' transactions, the per-path hold and the load in place.
+// A form under edit (params §4): its paths' transactions, the per-path hold and the load in place.
 
 import { derive, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -46,7 +46,7 @@ function setup() {
   return { tx, committed, visible, form, sends };
 }
 
-describe('a form under edit (forms §4)', () => {
+describe('a form under edit (params §4)', () => {
   it('load during an open transaction leaves that path and loads the others; the untouched fields keep their identity', async () => {
     const { form, committed } = setup();
     const sizes = form.field('sizes');
