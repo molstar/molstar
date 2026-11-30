@@ -278,6 +278,13 @@ here.
   requests (`maxConcurrentJobs`) and the queue (`maxQueueLength`, 503); `cacheMaxSizeInBytes` counts approximate memory;
   remote sources no longer time out after 500 ms (`fetchTimeoutMs`); 400/404/502/503 status codes; graceful shutdown
   (see `servers/model/src/CHANGELOG.md`)
+- ModelServer security: web requests can no longer name the `_local_` data source, which read any CIF/BinaryCIF file on
+  the server and fetched any URL given as the entry id
+- ModelServer query-many: honor `encoding` (`sdf`, `mol`, `mol2` came out as CIF; one SDF/MOL2 record per query); fix
+  tar.gz archives corrupted by non-ASCII text (entries sized in characters: `Encoder.getSize()` of text encoders is now
+  in UTF-8 bytes); `filename` per query names its file in the archive (e.g. one SDF per ligand instance); 400 for
+  invalid specs; JSON params (POST, query-many) get the REST defaults and validation (`radius`); an empty archive no
+  longer hangs; fix atom tests of four or more fields matching nothing (see `servers/model/src/CHANGELOG.md`)
 
 ## [v5.13.1] - 2026-10-08
 

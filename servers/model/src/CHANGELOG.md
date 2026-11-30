@@ -25,6 +25,35 @@
 - `model-server-query` exits when done (the cache timers kept it alive) and reads an input once for all its jobs
 - `scripts/profile-memory.mjs` and `scripts/measure-retained.mjs`: memory profile of a running server, and the retained
   size per source byte that calibrates the cache estimate
+- security: web requests can no longer name the `_local_` data source (400), which took the entry id for a path or URL:
+  any CIF or BinaryCIF file on the server could be read, and any URL fetched
+- query-many: `encoding` is honored (it was dropped: `sdf`, `mol` and `mol2` came out as CIF, a `result.sdf` of CIF), an
+  `sdf` or `mol2` file has a record per query (one encoder each: their molecules would share one record), `sdf`, `mol`
+  and `mol2` with other than `ligand` queries, `mol` for several queries outside a tarball, an unknown `encoding`, no
+  queries, and malformed queries answer 400 before anything is sent
+- query-many tar.gz (`asTarGz`): entries were sized in characters, not bytes: any non-ASCII text (a title, a parameter
+  echoed in `_model_server_params`) corrupted the archive from that entry on; fixed in `Encoder.getSize()` of the text
+  and ligand encoders (UTF-8 bytes)
+- query-many tar.gz: a `filename` per query names its file (made safe: `A-Z a-z 0-9 . _ -`, the encoding's extension,
+  unique), e.g. one SDF file per ligand instance; the default names are as before; the spec's `filename` names the
+  archive (`.tar.gz` added), always as a download; the default name is `result_<UTC time>.tar.gz`
+- query-many tar.gz: an archive of no entries is answered (it was left open until the socket timed out); an error after
+  the first entry aborts the response instead of ending a valid-looking archive without the rest
+- query-many: consecutive queries of one entry share its structure within the job (read once with the cache off or the
+  entry evicted); the event loop gets its I/O phase between queries (a gone client stops the job, the health-check is
+  answered)
+- an entry's error no longer writes its `model_server_result` and `model_server_params` a second time (a duplicate
+  category in the data block); `sdf`, `mol` and `mol2` without the CCD (`wwpdb` custom property source) say so instead
+  of `Cannot read properties of undefined`
+- JSON query params (POST bodies, query-many `params`, local jobs) are normalized as the REST ones are: defaults
+  (`radius` 5: without it `residueSurroundings` and the others found nothing), types (`"5"` read as 5, other types 400)
+  and validation (`radius` 1–10: 50 took the whole structure); 400 with the query's index in query-many; a POST without
+  a JSON body no longer fails with 500
+- atom tests of four or more fields (e.g. `label_atom_id`, `auth_atom_id`, `label_comp_id`, `auth_comp_id`) matched
+  nothing
+- `Content-Disposition` file names are made safe (a `"` or a line break broke the header or the response)
+- local mode (`model-server-query`): `encoding` per job and `filename` per query, as in query-many
+- OpenAPI: the query-many spec, its tar.gz response and an example of a ligand's instances as SDF files
 
 # 0.9.13
 
