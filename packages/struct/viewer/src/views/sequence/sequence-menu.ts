@@ -52,6 +52,7 @@ export function sequenceFacts(plugin: StructPlugin, seq: StructSequenceModel, st
 export const StyleOptions: readonly (readonly [SequenceStyle, string])[] = [
   ['tracks', 'Tracks'],
   ['text', 'Text'],
+  ['compact', 'Compact'],
   ['none', 'None'],
 ];
 

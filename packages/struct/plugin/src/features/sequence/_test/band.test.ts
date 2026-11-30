@@ -19,7 +19,7 @@ import { testStructPlugin } from '../../../testing.js';
 import { Focus } from '../../focus/index.js';
 import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
-import { DescribedComplex, TextHeightPx } from '../describe.js';
+import { DescribedComplex } from '../describe.js';
 import { Sequence } from '../index.js';
 import type { LazyStructExtension, StructFeature } from '../../../spec.js';
 
@@ -332,9 +332,9 @@ describe('the band: style, legend, follow (the view)', () => {
     const shown = () => viewerOf(q).view.view.value;
     // two views of one description: tracks first, lines of letters second
     expect(nodes(q, 'view').map((v) => v.params?.layout ?? 'tracks')).toEqual(['tracks', 'text']);
-    // the text's lines scroll inside a section of about the tracks' height (one scrollbar, Seq*'s)
+    // the text's column centred, no height of its own (the host's room: the band's pane)
     const text = nodes(q, 'view').find((v) => v.id === 'text')!;
-    expect(text.children?.map((c) => c.params?.height)).toEqual([TextHeightPx]);
+    expect(text.children?.map((c) => [c.params?.align, c.params?.height])).toEqual([['center', undefined]]);
     expect(shown()).toBeUndefined();
     const before = steps(q);
     const root = viewerOf(q).spec.root.value;
@@ -344,6 +344,12 @@ describe('the band: style, legend, follow (the view)', () => {
     // a structure described again (a chain picked) keeps the style's view
     await ok(q.commands.run('sequence.set-chains', { chains: ['A'] }));
     expect(shown()).toBe('/views/text');
+    // compact: the text view in Seq*'s compact density, a view's choice too
+    await ok(q.commands.run('sequence.set-style', { style: 'compact' }));
+    expect(shown()).toBe('/views/text');
+    expect(viewerOf(q).textDensity).toBe('compact');
+    await ok(q.commands.run('sequence.set-style', { style: 'text' }));
+    expect(viewerOf(q).textDensity).toBe('regular');
     await ok(q.commands.run('sequence.set-style', { style: 'tracks' }));
     expect(shown()).toBeUndefined();
     expect(steps(q)).toBe(before + 1);

@@ -119,7 +119,12 @@ export function SequenceInspector(props: {
               options={StyleOptions.filter(([value]) => value !== 'none').map(([value, label]) => ({
                 value,
                 label,
-                icon: value === 'tracks' ? ('chart-gantt' as const) : ('align-left' as const),
+                icon:
+                  value === 'tracks'
+                    ? ('chart-gantt' as const)
+                    : value === 'compact'
+                      ? ('list' as const)
+                      : ('align-left' as const),
               }))}
               value={style}
               onChange={(s) => void model.setStyle(s)}

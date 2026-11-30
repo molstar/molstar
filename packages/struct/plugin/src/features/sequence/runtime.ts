@@ -413,9 +413,14 @@ export class SequenceRuntime {
       .finally(() => this.#loading--);
   }
 
-  /** The band's style as the view a described structure shows (`text`: the text view; else the first). */
+  /**
+   * The band's style as the view a described structure shows (`text`, `compact`: the text view; else the first), and
+   * the text's density (`compact`: Seq*'s host density, shorter lines).
+   */
   #viewOptions(): { view?: string } {
-    return this.#state.style.value === 'text' ? { view: TextView } : {};
+    const style = this.#state.style.value;
+    this.viewer.setTextDensity(style === 'compact' ? 'compact' : 'regular');
+    return style === 'text' || style === 'compact' ? { view: TextView } : {};
   }
 
   /** The style changed: a described structure shows its view of it (a view's choice: no change of the spec). */
