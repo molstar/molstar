@@ -235,6 +235,8 @@ export async function createStructPlugin(
       // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
       formats: { get: (name) => menuHost.formats.get(name) },
       groupHooks: runner.groupHooks,
+      // a gesture's step ends at its end (a transaction's commit), not at the next other run (plugin › History)
+      endGesture: (gesture, options) => runner.endGesture(gesture, options),
       // a browsed row's preview (plugin › Commands › Menu)
       preview: previewPort(),
     });

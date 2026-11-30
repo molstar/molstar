@@ -11,5 +11,7 @@
   "sinks: bindWrite": 0,
   "sinks: frameOffers": 0,
   "sinks: setBack": 0,
-  "sinks: watchOfFive": 0
+  "sinks: watchOfFive": 0,
+  "transactions: idleRead": 0,
+  "transactions: update": 16
 }

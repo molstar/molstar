@@ -673,6 +673,42 @@ describe('the built reactions as behaviors', () => {
   });
 });
 
+describe('a gesture ends at endGesture (plugin › History)', () => {
+  it('N coalesced runs then endGesture are one step told once, at the end; a later run of the key is its own step', async () => {
+    const steps: string[] = [];
+    const watch = behavior('probe.behavior.steps', [{ event: 'history' }], (ctx) =>
+      ctx.event('history', (e) => steps.push(`${e.kind} ${e.label}`)),
+    );
+    const p = await make({ features: [testFeature(), probeFeature([watch])] });
+    for (let i = 1; i <= 5; i++) await p.commands.run('test.bump', { by: i }, { gesture: 'slider' });
+    expect(steps).toEqual([]);
+    p.commands.endGesture('slider');
+    await p.settle();
+    expect(steps).toEqual(['committed Bump the counter']);
+    expect(p.models.history.steps.value).toHaveLength(1);
+    // the same gesture id and coalesce key again: a new step, not the closed one's
+    await p.commands.run('test.bump', { by: 1 }, { gesture: 'slider' });
+    p.commands.endGesture('slider');
+    await p.settle();
+    expect(steps).toEqual(['committed Bump the counter', 'committed Bump the counter']);
+    expect(p.models.history.steps.value).toHaveLength(2);
+  });
+
+  it('a discarded gesture (its runs put back) is no step and tells nothing', async () => {
+    const steps: string[] = [];
+    const watch = behavior('probe.behavior.steps', [{ event: 'history' }], (ctx) =>
+      ctx.event('history', (e) => steps.push(`${e.kind} ${e.label}`)),
+    );
+    const p = await make({ features: [testFeature(), probeFeature([watch])] });
+    await p.commands.run('test.bump', { by: 2 }, { gesture: 'g' });
+    await p.commands.run('test.bump', { by: -2 }, { gesture: 'g' });
+    p.commands.endGesture('g', { discard: true });
+    await p.settle();
+    expect(steps).toEqual([]);
+    expect(p.models.history.steps.value).toHaveLength(0);
+  });
+});
+
 describe('params from the engine (plugin › Behaviors › Composed)', () => {
   it('a built-in’s params function is read at the first ask (on: at once, not awaited by creation); a host’s is refused', async () => {
     let seen: unknown;

@@ -604,16 +604,21 @@ export class HistoryModel<C = unknown> {
   /**
    * Opens a group for an origin's calls (an agent's turn): they join one entry while it is the latest; a call of
    * another origin closes the entry, and the group's next call opens a new one under the same label. Returns its end
-   * (once; a later group of the same origin is not ended by it).
+   * (once; a later group of the same origin is not ended by it). `discard`: its runs were put back (a cancelled drag,
+   * history §1): its entry, while still the latest, is dropped, no step.
    */
-  beginGroup(label: string, origin: HistoryOrigin): () => void {
+  beginGroup(label: string, origin: HistoryOrigin): (options?: { readonly discard?: boolean }) => void {
     const key = historyGroupKey(origin);
     if (!key) throw new Error('beginGroup needs an origin with a turn');
     const group: OpenGroup = { key, label, origin };
     this.#open.set(key, group);
-    return () => {
+    return (options) => {
       if (this.#open.get(key) !== group) return;
       this.#open.delete(key);
+      if (options?.discard && this.#entries[0]?.openKey === key) {
+        this.#setEntries(this.#entries.slice(1));
+        this.#publish();
+      }
       for (const e of this.#entries) if (e.openKey === key) e.openKey = undefined;
     };
   }

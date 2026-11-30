@@ -25,7 +25,8 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { StructLayerList } from '../looks/layer-list.js';
-import { ClippingSectionModel, latestWins } from './clipping-model.js';
+import { latestWins } from '@molstar/ui/commands/transactions';
+import { ClippingSectionModel } from './clipping-model.js';
 import { MeasureSectionModel } from './measure-model.js';
 import { LayerColors, ShowTypes } from './selection-words.js';
 import type { MoveSectionModel } from './move-model.js';
