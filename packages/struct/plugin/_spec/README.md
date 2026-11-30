@@ -2380,9 +2380,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
   transparency and overlays (axes, scale drawn into the pixels; the Legend, the themes in use as the canvas corner has
-  them, `lookMenu.legends`, drawn over the top-right corner after a crop and into every frame of a video:
-  `legend-overlay.ts`, its swatches into the RGBA, its words through a 2D canvas where the platform has one),
-  illumination at `config.illumination.exportIterations`, or, a person's choice on the request, v5's
+  them, `lookMenu.legends`, drawn over the top-right corner after a crop and into every frame of a video, the top-left
+  mirrored when the document reads right to left: `legend-overlay.ts`, its swatches and a gradient's ramp (its first and
+  last labels at its ends) into the RGBA, its words through a 2D canvas where the platform has one), illumination at
+  `config.illumination.exportIterations`, or, a person's choice on the request, v5's
   `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's iterations doubled that many times, an
   iteration's target time as the tracer's `targetFps`). The canvas, its props, the scene and the camera are untouched;
   the export is never a step (`output`).
