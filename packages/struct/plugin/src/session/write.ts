@@ -228,6 +228,8 @@ export function cellNode(cell: CellIn, w: SessionWriter): Node | undefined {
   if (s?.isCollapsed) params['cell:collapsed'] = true;
   if (s?.isLocked) params['cell:locked'] = true;
   if (s?.isGhost) params['cell:ghost'] = true;
+  // the contents an eye hid (plugin › Scene › Visibility): a flag of the cell, its items as they are
+  if (s?.hiddenParts?.length) params['cell:hidden-parts'] = [...s.hiddenParts];
   if (cell.tags?.length) params['cell:tags'] = [...cell.tags];
   if (cell.dependsOn?.length) params['cell:depends-on'] = cell.dependsOn.map(refToId);
   return { kind, id: refToId(cell.ref), ...(Object.keys(params).length ? { params } : {}) };

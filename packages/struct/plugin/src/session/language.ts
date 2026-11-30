@@ -72,6 +72,7 @@ export const CellKeys = {
   'cell:collapsed': 'boolean',
   'cell:locked': 'boolean',
   'cell:ghost': 'boolean',
+  'cell:hidden-parts': 'strings',
   'cell:tags': 'strings',
   'cell:depends-on': 'strings',
 } as const;

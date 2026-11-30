@@ -2893,8 +2893,9 @@ brings `session.save` (output), `session.open` and `session.clear` (commit: one 
   `defineLanguage`; no repr change.
 - **Each cell is one node**, in the cells' order: kind, `id` the ref through the ref ↔ id map, params in the
   definitions' JSON spelling. The cell's state is the `cell:` namespace (`cell:hidden`, `collapsed`, `locked`, `ghost`,
-  `tags`, `depends-on`). repr declares no param with a `:` and carries a foreign key unchecked, so the plugin checks it
-  (`checkSession`), and that ids are unique across the `data` level (repr's are among siblings).
+  `hidden-parts`: the contents an eye hid, by their items, `tags`, `depends-on`). repr declares no param with a `:` and
+  carries a foreign key unchecked, so the plugin checks it (`checkSession`), and that ids are unique across the `data`
+  level (repr's are among siblings).
 - **The ref ↔ id map**: a ref that is an id not starting with `r_` is its own id; any other is `r_` plus the ref with
   `_` and every character an id rejects as `_<hex>_`. A bijection with no table; an `r_` id that does not decode
   (another tool's) gets a new ref. Step keys use it too.

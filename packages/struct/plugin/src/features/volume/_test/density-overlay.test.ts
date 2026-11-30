@@ -296,3 +296,45 @@ describe('what decides on the engine reads committed, never a value being dragge
     await tx.cancel();
   });
 });
+
+describe('an entity hidden: Undo and a session (plugin › Scene › Visibility)', () => {
+  const hiddenParts = () => plugin.host.engine.state.data.cells.get(structure)!.state.hiddenParts;
+  const ligandEntity = async () =>
+    (await commands().run('contents.get', { structure })).value.entities.find(
+      (e: { kind: string }) => e.kind === 'non-polymer',
+    ) as { id: string; visible: boolean };
+
+  it('Undo of a hide shows it again; Redo hides it again', async () => {
+    const e = await ligandEntity();
+    await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: false });
+    expect(hiddenParts()).toHaveLength(1);
+    await commands().run('history.undo', {});
+    await plugin.settle();
+    expect(hiddenParts()).toBeUndefined();
+    expect((await ligandEntity()).visible).toBe(true);
+    await commands().run('history.redo', {});
+    await plugin.settle();
+    expect(hiddenParts()).toHaveLength(1);
+    expect((await ligandEntity()).visible).toBe(false);
+    await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: true });
+  });
+
+  it('a saved session keeps what is hidden, and opens with it hidden', async () => {
+    const e = await ligandEntity();
+    await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: false });
+    // an archive: the data travels with the tree
+    const saved = await commands().run('session.save', {});
+    expect(saved.ok).toBe(true);
+    await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: true });
+    expect(hiddenParts()).toBeUndefined();
+    const opened = await commands().run('session.open', {
+      file: { name: saved.value.name, bytes: saved.value.bytes },
+      confirm: true,
+    });
+    expect(opened.ok).toBe(true);
+    await plugin.settle();
+    structure = plugin.models.scene.roots.value[0].id;
+    expect(hiddenParts()).toHaveLength(1);
+    expect((await ligandEntity()).visible).toBe(false);
+  });
+});
