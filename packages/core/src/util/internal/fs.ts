@@ -32,6 +32,16 @@ export function setFS(fs: typeof import('fs')) {
  * bundle does not have.
  */
 export function fileUrlPath(url: string) {
+  // a relative path written after the scheme (`file://./a.cif`, `file://../a.cif`): as written, not a host `.`
+  const rest = url.substring('file://'.length);
+  if (/^\.\.?[\\/]/.test(rest)) {
+    const relative = rest.replace(/[?#].*$/s, '');
+    try {
+      return decodeURIComponent(relative);
+    } catch {
+      return relative;
+    }
+  }
   let host = '';
   let path: string;
   try {
