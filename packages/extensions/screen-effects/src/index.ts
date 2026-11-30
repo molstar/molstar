@@ -12,7 +12,6 @@ import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 import { ChromaticAberrationEffect } from './chromatic-aberration/effect.js';
 import { ColorGradingEffect } from './color-grading/effect.js';
 import { ColorVisionEffect } from './color-vision/effect.js';
-import { DepthTintEffect } from './depth-tint/effect.js';
 import { DitherEffect } from './dither/effect.js';
 import { MotionBlurEffect } from './motion-blur/effect.js';
 import { PixelateEffect } from './pixelate/effect.js';
@@ -39,7 +38,6 @@ export {
   type ColorVisionProps,
   getColorVisionMatrix,
 } from './color-vision/effect.js';
-export { DepthTintEffect, DepthTintParam, DepthTintParams, type DepthTintProps } from './depth-tint/effect.js';
 export { DitherEffect, DitherParam, DitherParams, type DitherProps } from './dither/effect.js';
 export { type MachadoDeficiency, MachadoMatrices } from './color-vision/machado.js';
 export { MotionBlurEffect, MotionBlurParam, MotionBlurParams, type MotionBlurProps } from './motion-blur/effect.js';
@@ -61,9 +59,6 @@ export const Vignette: PluginRegistryEntry = { canvas3d: { effects: [VignetteEff
 /** Colour vision simulation (protanopia, deuteranopia, tritanopia, achromatopsia) listed, off until turned on */
 export const ColorVision: PluginRegistryEntry = { canvas3d: { effects: [ColorVisionEffect] } };
 
-/** A depth tint (the scene toward a colour with distance) listed by the plugin's canvas, off until turned on */
-export const DepthTint: PluginRegistryEntry = { canvas3d: { effects: [DepthTintEffect] } };
-
 /** Dither and grain (debanded gradients, film grain) listed by the plugin's canvas, off until turned on */
 export const Dither: PluginRegistryEntry = { canvas3d: { effects: [DitherEffect] } };
 
@@ -75,7 +70,6 @@ export const ScreenEffects: PluginRegistryEntry = {
   canvas3d: {
     effects: [
       MotionBlurEffect,
-      DepthTintEffect,
       ColorGradingEffect,
       ChromaticAberrationEffect,
       VignetteEffect,

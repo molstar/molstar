@@ -1031,24 +1031,19 @@ then the rest. Each step lands with rendering intact; steps 2, 3, 6 and the chai
     - **Colour vision simulation** (`colorVision`, `final`, class `simulate`, after `sharpen`, so last of all):
       protanopia, deuteranopia, tritanopia (Machado et al. 2009, by severity) and achromatopsia (luminance), a matrix
       per pixel; for checking a figure's colours, its doc saying an export draws it as listed.
-    - **Depth tint** (`depthTint`, `color`, class `tint`, before `grade`): the colour shifted toward a tint and
-      desaturated with view distance, a depth cue beside fog; reads `depth` (the opaque depth: a transparent object
-      takes the tint of what is behind it), start and end as fog's (a fraction of the scene's depth); the background
-      untouched.
+    - **Depth tint**: removed. Fog is the depth cue; its start and end, fractions of the clip depth, were not
+      physical (graphics spec, effects.md §1). Desaturation with distance, if wanted, a fog option.
     Tested: their programs registered on both backends, the entries and `ScreenEffects`, the defaults off; their places
     in the order against the built-ins and each other (`EffectList.screen`: grading before the antialias group,
-    vision after CAS, tint before grading); headless WebGPU: grading's identity unchanged bytes, vignette's corners
-    darker than its center, achromatopsia grey (r = g = b), depth tint's far pixels toward the tint and the background
-    as it was; a visual case each (WebGL2 against WebGPU), the stereo one for vignette. Docs: `graphics/effects` (the
+    vision after CAS); headless WebGPU: grading's identity unchanged bytes, vignette's corners
+    darker than its center, achromatopsia grey (r = g = b); a visual case each (WebGL2 against WebGPU), the stereo one for vignette. Docs: `graphics/effects` (the
     extension's effects listed, the vision simulation's purpose); the changelog. The Viewer and the Prism app list
     them through `ScreenEffects` (no change there). Colour grading done (off at its defaults: the identity not drawn)
     and the vignette (round by the view's shorter side); the headless tests in `webgpu-image-effects`. The colour
     vision simulation done: Machado's matrices by severity (0 to 1 by 0.1, linear between; `color-vision/machado.ts`,
     from colour-science's dataset), protan, deutan and tritan (the anomalies to the dichromacies) and achromatopsia, on
     linear RGB; presets by prevalence, the anomalies at a moderate 0.6 (a choice: no severity is typical), the most
-    common the default. The depth tint done: the view distance by the inverse projection (each eye its own), as a
-    fraction from the camera's near to its far plane (the scene's extent, as the clip planes follow it), a smoothstep
-    from start to end; desaturation and the tint separate; a visual case in stereo too. Step 22 done.
+    common the default. Step 22 done.
 
 Shadow maps are deferred, not a step (§6): the steps keep them possible, a renderer pass added to the union, a slot of
 the compose program (internal, step 4) reading a map, the light's world direction an input.

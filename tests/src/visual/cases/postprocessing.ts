@@ -16,8 +16,6 @@ import {
   VignetteParams,
   ColorVisionEffect,
   ColorVisionParams,
-  DepthTintEffect,
-  DepthTintParams,
   DitherEffect,
   DitherParams,
   PixelateEffect,
@@ -76,17 +74,12 @@ const colorVision = (deficiency: 'deutan' | 'achromatopsia') =>
     name: 'on',
     params: { ...PD.getDefaultValues(ColorVisionParams), deficiency, severity: 1 },
   });
-/** a depth tint (the screen-effects extension): from the scene's front, strong, so the far side clearly shifts */
 /** dither (the screen-effects extension): deband, with `grain` film grain */
 const dither = (grain: number) =>
   effectProps(DitherEffect, { name: 'on', params: { ...PD.getDefaultValues(DitherParams), grain } });
 /** pixelate (the screen-effects extension): blocks of `size` pixels, `levels` per channel */
 const pixelate = (size: number, levels: number) =>
   effectProps(PixelateEffect, { name: 'on', params: { ...PD.getDefaultValues(PixelateParams), size, levels } });
-const depthTint = effectProps(DepthTintEffect, {
-  name: 'on',
-  params: { ...PD.getDefaultValues(DepthTintParams), start: 0, end: 1, strength: 0.8, desaturation: 0.8 },
-});
 /** tone mapping (the built-in output step) by an operator, at its default exposure */
 const toneMapping = (operator: ToneMappingOperator) =>
   effectProps(ToneMappingEffect, {
@@ -615,7 +608,6 @@ export const PostprocessingCases: VisualTestCase[] = [
   pp('vignette/on', vignette.postprocessing),
   pp('color-vision/deuteranopia', colorVision('deutan').postprocessing),
   pp('color-vision/achromatopsia', colorVision('achromatopsia').postprocessing),
-  pp('depth-tint/on', depthTint.postprocessing),
   pp('pixelate/on', pixelate(8, 0).postprocessing),
   pp('pixelate/levels', pixelate(6, 4).postprocessing),
   // each eye its own blocks, about its center (its rectangle's, `uBounds`)
@@ -687,12 +679,6 @@ export const PostprocessingCases: VisualTestCase[] = [
         }).postprocessing,
       },
     },
-  },
-  // each eye its own distances (its camera's projection) within its rectangle (`uBounds`)
-  {
-    ...pp('stereo/depth-tint', depthTint.postprocessing),
-    canvasProps: { camera: { stereo: Stereo }, postprocessing: depthTint.postprocessing },
-    ...StereoCapture,
   },
   // each eye its own vignette, round about its center (its rectangle's, `uBounds`)
   {

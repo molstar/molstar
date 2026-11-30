@@ -18,8 +18,6 @@ import {
   ColorGradingParams,
   ColorVisionEffect,
   ColorVisionParams,
-  DepthTintEffect,
-  DepthTintParams,
   DitherEffect,
   DitherParams,
   PixelateEffect,
@@ -119,31 +117,6 @@ describe.skipIf(!WebGPU.module)('image effects of the screen-effects extension o
       expect(Math.max(...grey) - Math.min(...grey)).toBeLessThanOrEqual(1);
       const bright = pixel(await image(on({ exposure: 1 })), Center, Center);
       expect(sum(bright)).toBeGreaterThan(r + g + b + 30);
-      expect(graphics.takeErrors()).toEqual([]);
-    } finally {
-      dispose();
-    }
-  });
-
-  it('depth tint: the scene toward its color past the start, the background as it was', {
-    timeout: 60_000,
-  }, async () => {
-    const { graphics, image, dispose } = await setup(DepthTintEffect);
-    const on = (p: Partial<PD.Values<typeof DepthTintParams>>) => ({
-      name: 'on' as const,
-      params: { ...PD.getDefaultValues(DepthTintParams), strength: 1, desaturation: 0, color: Color(0xff0000), ...p },
-    });
-    try {
-      const plain = await image({ name: 'off', params: {} });
-      // the block's front, in the nearer part of the scene's depth: red from the start of it, as it was past it
-      const near = await image(on({ start: 0, end: 0.4 }));
-      const [r, , b] = pixel(plain, Center, Center);
-      const tinted = pixel(near, Center, Center);
-      expect(tinted[0]).toBeGreaterThan(r + 60);
-      expect(tinted[2]).toBeLessThan(b - 60);
-      expect(pixel(await image(on({ start: 0.9, end: 1 })), Center, Center)).toEqual(pixel(plain, Center, Center));
-      // the background (a corner): untouched
-      expect(pixel(near, 0, 0)).toEqual(pixel(plain, 0, 0));
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       dispose();

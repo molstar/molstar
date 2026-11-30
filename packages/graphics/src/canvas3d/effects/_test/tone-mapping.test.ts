@@ -31,7 +31,7 @@ describe('tone mapping, the output step', () => {
     expect(ToneMappingEffect.isEnabled({ name: 'on', params }, scene)).toBe(true);
   });
 
-  it('is first in the colour group (before the depth tint and grading), per sample', () => {
+  it('is first in the colour group (before grading), per sample', () => {
     expect(ToneMappingEffect.stage).toBe('color');
     expect(ToneMappingEffect.classes).toEqual(['tone']);
     expect(ToneMappingEffect.before).toEqual(['tint', 'grade']);

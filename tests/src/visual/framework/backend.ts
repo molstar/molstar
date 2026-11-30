@@ -19,7 +19,6 @@ import {
   ChromaticAberrationEffect,
   ColorGradingEffect,
   ColorVisionEffect,
-  DepthTintEffect,
   DitherEffect,
   MotionBlurEffect,
   PixelateEffect,
@@ -117,7 +116,6 @@ const ContextOptions = {
 export const CanvasEffects = [
   ...DefaultCanvasEffects,
   MotionBlurEffect,
-  DepthTintEffect,
   ColorGradingEffect,
   ChromaticAberrationEffect,
   VignetteEffect,

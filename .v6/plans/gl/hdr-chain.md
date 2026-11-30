@@ -42,7 +42,7 @@ redesign: a later step.
   the exposure, a tone curve (`none`: a clamp; AgX, ACES, neutral: the extension's operators moved into graphics),
   then the encode (sRGB where the space is linear). First of the colour stage, where tone mapping is today: the
   `optics` stage (depth of field, motion blur) before it sees the scene's light (HDR, linear), the colour stage's looks
-  after it (depth tint, grading, the vignette), `antialias` and `final` (FXAA's and SMAA's luma edges, CAS, dither) see
+  after it (grading, the vignette), `antialias` and `final` (FXAA's and SMAA's luma edges, CAS, dither) see
   display values in 0..1 as today. With an 8-bit display chain and the curve `none` it draws nothing (no program, as
   today). The extension's `ToneMappingEffect` is removed (its programs, operators, grey exposures and tests move); the
   extension keeps its looks.

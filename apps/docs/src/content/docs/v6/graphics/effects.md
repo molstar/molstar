@@ -7,10 +7,10 @@ A screen effect is a full-screen pass over the image a canvas draws: depth of fi
 sharpening are the built-in ones. An effect written outside Mol\* is listed the same way and draws on both backends,
 given a program for each. The worked example is chromatic aberration, in `@molstar/screen-effects-extension`
 (`packages/extensions/screen-effects`), which also has camera motion blur, colour grading (exposure, contrast,
-saturation and gamma), a depth tint, a vignette, pixelation, dither and grain, and a colour vision simulation, each with
-a registry entry of its own and all listed by `ScreenEffects`. Dither and grain removes the banding of smooth gradients,
-such as a wide glow, fog or a vignette on a dark background: it averages away the small steps of the 8-bit image while
-keeping edges, then adds a dither of about one level so the result is not stepped again; film grain is an option on top.
+saturation and gamma), a vignette, pixelation, dither and grain, and a colour vision simulation, each with a registry
+entry of its own and all listed by `ScreenEffects`. Dither and grain removes the banding of smooth gradients, such as a
+wide glow, fog or a vignette on a dark background: it averages away the small steps of the 8-bit image while keeping
+edges, then adds a dither of about one level so the result is not stepped again; film grain is an option on top.
 Pixelation shows the image in square blocks, optionally with few colour levels for a retro palette.
 
 Tone mapping (the `toneMapping` setting, off by default) is the canvas's output step. While bloom or the glow light
@@ -22,13 +22,10 @@ higher rolls off brighter emitters instead of clipping them). Off, it clamps at 
 runs wherever the image keeps that light or is in linear light, also with post-processing off or in an effect list that
 leaves tone mapping out: there it clamps, and encodes linear light to sRGB. Depth of field and motion blur run before
 it, on the light; the colour looks, antialiasing, sharpening and grain after it, on display values (above white on a
-canvas in the extended display range: [Light above white](#light-above-white)). The depth tint is a depth cue beside
-fog: the scene desaturated and shifted toward a colour with distance, from a start to an end given as fractions of the
-scene's depth; it reads the opaque depth, so a transparent object takes the tint of what is behind it, and the
-background is left as it is. The colour vision simulation is for checking a figure's colours: protan, deutan and tritan
-by severity (from the anomalous trichromacies to the missing cones, Machado et al. 2009) and achromatopsia, with presets
-by prevalence, deuteranomaly the most common. It runs last of all, on what the canvas shows, and an image or video
-exported while it is on shows it too.
+canvas in the extended display range: [Light above white](#light-above-white)). The colour vision simulation is for
+checking a figure's colours: protan, deutan and tritan by severity (from the anomalous trichromacies to the missing
+cones, Machado et al. 2009) and achromatopsia, with presets by prevalence, deuteranomaly the most common. It runs last
+of all, on what the canvas shows, and an image or video exported while it is on shows it too.
 
 <!-- prettier-ignore-start -->
 :::caution[Work in progress]

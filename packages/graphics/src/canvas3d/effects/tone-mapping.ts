@@ -42,7 +42,7 @@ export const ToneMappingShaderCode = ShaderCode('tone-mapping');
 
 /**
  * The output step: the boundary between the scene's light and display values, first of the colour
- * stage (before the depth tint and grading; `optics` before it sees the light above 1, the looks, antialiasing and
+ * stage (before grading; `optics` before it sees the light above 1, the looks, antialiasing and
  * grain after it display values in 0..1). On: a tone curve (neutral, Reinhard, AgX, ACES) on the colour decoded to linear (sRGB),
  * scaled by the exposure (relative to the operator's grey at its white, `getToneMappingGreyExposure`: the mid-tones
  * kept whatever the white), divided by the curve at the

@@ -25,8 +25,6 @@ import {
   ColorGradingEffect,
   ColorVision,
   ColorVisionEffect,
-  DepthTint,
-  DepthTintEffect,
   Dither,
   DitherEffect,
   MotionBlur,
@@ -50,8 +48,6 @@ describe('the screen effects', () => {
     expect(hasWgslProgram('vignette')).toBe(true);
     expect(hasGlslProgram('color-vision')).toBe(true);
     expect(hasWgslProgram('color-vision')).toBe(true);
-    expect(hasGlslProgram('depth-tint')).toBe(true);
-    expect(hasWgslProgram('depth-tint')).toBe(true);
     expect(hasGlslProgram('dither')).toBe(true);
     expect(hasWgslProgram('dither')).toBe(true);
     expect(hasGlslProgram('pixelate')).toBe(true);
@@ -62,7 +58,6 @@ describe('the screen effects', () => {
     expect(ChromaticAberration.canvas3d?.effects).toEqual([ChromaticAberrationEffect]);
     expect(ScreenEffects.canvas3d?.effects).toEqual([
       MotionBlurEffect,
-      DepthTintEffect,
       ColorGradingEffect,
       ChromaticAberrationEffect,
       VignetteEffect,
@@ -72,7 +67,6 @@ describe('the screen effects', () => {
     ]);
     expect(Dither.canvas3d?.effects).toEqual([DitherEffect]);
     expect(Pixelate.canvas3d?.effects).toEqual([PixelateEffect]);
-    expect(DepthTint.canvas3d?.effects).toEqual([DepthTintEffect]);
     expect(ColorGrading.canvas3d?.effects).toEqual([ColorGradingEffect]);
     expect(ColorVision.canvas3d?.effects).toEqual([ColorVisionEffect]);
     expect(Vignette.canvas3d?.effects).toEqual([VignetteEffect]);
@@ -87,18 +81,16 @@ describe('the screen effects', () => {
       ChromaticAberrationEffect,
       ColorGradingEffect,
       MotionBlurEffect,
-      DepthTintEffect,
       DitherEffect,
       PixelateEffect,
     ]);
-    // the groups: optics (DOF, motion blur), color (the built-in tone mapping, the depth tint, then grading), look (chromatic
+    // the groups: optics (DOF, motion blur), color (the built-in tone mapping, then grading), look (chromatic
     // aberration, then the vignette after its fringe), antialias, final (sharpening, pixelate and the dither after it,
     // then the colour vision simulation: last of all)
     expect(effects.screen.map((e) => e.id)).toEqual([
       'dof',
       'motionBlur',
       'toneMapping',
-      'depthTint',
       'colorGrading',
       'chromaticAberration',
       'vignette',
