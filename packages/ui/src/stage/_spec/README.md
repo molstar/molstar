@@ -74,8 +74,9 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   `ResizeObserver` into `topInset` (the app frames its scene below it). Hidden (`showBand(false)`): paused and inert
   (`activity`), `topInset` 0.
 - **Sizes** (`styles §8`): the chrome keeps `--msui-stage-edge` (8) from the stage's edges; the bottom bar's columns a
-  unit pair apart; compact (`StageModel.compact`, `data-compact`) the status takes a row of its own above the chips and
-  the corner.
+  unit pair apart; compact (`StageModel.compact`, `data-compact`), or while the corner's row shows a bar (the selection
+  bar: `:has`), the status takes a row of its own above the chips and the corner. Why: at a narrow pane a toast's text
+  and its Undo went under the bar.
 - **Pointer**: a pinch (ctrl + wheel) is held (non-passive, `preventDefault`) only over the canvas box and the bottom
   bar, so the page does not zoom there and a wheel elsewhere (the band, a panel) stays passive; Safari's `gesture*` are
   held on the root.

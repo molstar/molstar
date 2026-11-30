@@ -224,11 +224,3 @@
     }
   }
 }
-
-/* A narrow form in a concise body (its labels over their values): the values a level in too, under the fold's label,
-   as a row's options' (view.module.css). */
-@container (width < 220px) {
-  .expandable[data-variant="concise"] > .body :where(.msui-params-params-form-control) {
-    margin-inline-start: var(--msui-form-indent);
-  }
-}

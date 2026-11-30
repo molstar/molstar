@@ -546,11 +546,16 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
       max-width: none;
     }
 
+    & > .msui-params-params-form-control {
+      margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
+    }
+
     &:has( > .msui-params-params-form-control > .msui-params-params-form-switch) {
       grid-template-columns: minmax(0, 1fr) auto;
 
       & > .msui-params-params-form-control {
         grid-column: 2;
+        margin-inline-start: 0;
       }
     }
   }

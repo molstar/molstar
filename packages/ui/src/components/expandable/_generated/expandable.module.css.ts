@@ -208,11 +208,5 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
     }
   }
 }
-
-@container (width < 220px) {
-  .msui-expandable-expandable[data-variant="concise"] > .msui-expandable-body :where(.msui-params-params-form-control) {
-    margin-inline-start: var(--msui-form-indent);
-  }
-}
 }
 `);

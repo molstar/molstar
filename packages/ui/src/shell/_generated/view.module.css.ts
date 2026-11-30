@@ -482,7 +482,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 
 @container (width < 220px) {
   .msui-shell-view-rowOptions :where(.msui-params-params-form-control) {
-    margin-inline: var(--msui-form-indent) var(--msui-inner);
+    margin-inline-end: var(--msui-inner);
   }
 }
 }

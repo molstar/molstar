@@ -537,9 +537,10 @@
   }
 }
 
-/* A narrow form in a row's options (its labels over their values): the values a level in too, inside the well. */
+/* A narrow form in a row's options (its labels over their values, each value at its label's level: params-form):
+   the values' end inside the well. */
 @container (width < 220px) {
   .rowOptions :where(.msui-params-params-form-control) {
-    margin-inline: var(--msui-form-indent) var(--msui-inner);
+    margin-inline-end: var(--msui-inner);
   }
 }
