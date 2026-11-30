@@ -17,10 +17,15 @@ import './pixelate.glsl-programs.js';
 import './pixelate.wgsl-programs.js';
 
 export const PixelateParams = {
-  size: PD.Numeric(
-    8,
-    { min: 2, max: 64, step: 1 },
-    { description: 'The side of a block in pixels', immediateUpdate: true },
+  // not `size`, which was pixels (its blocks the smaller the larger the image); a saved `size` is dropped, the default
+  // taken. A quantity of the image (graphics spec, effects.md §1)
+  blockSize: PD.Numeric(
+    0.0075,
+    { min: 0.002, max: 0.06, step: 0.0005 },
+    {
+      description: 'The side of a block in heights of the image (0.0075: 8 pixels at 1080p); 2 pixels at least',
+      immediateUpdate: true,
+    },
   ),
   levels: PD.Numeric(
     0,
@@ -55,11 +60,19 @@ const PixelateSchema = {
   uLevels: UniformSpec('f'),
 };
 
+/**
+ * A block's side in pixels for `blockSize` in heights of a view `height` pixels high: whole pixels (the blocks alike),
+ * 2 at least
+ */
+export function getPixelateBlockPixels(blockSize: number, height: number) {
+  return Math.max(2, Math.round(blockSize * height));
+}
+
 /** The program, by name: its GLSL and WGSL registered by the program modules */
 export const PixelateShaderCode = ShaderCode('pixelate');
 
 /**
- * Pixelate: the image in blocks of `size` pixels, each the average of 4x4 filtered reads across it (about 64 pixels),
+ * Pixelate: the image in blocks of `blockSize` heights of the view (`getPixelateBlockPixels`), each the average of 4x4 filtered reads across it (about 64 pixels),
  * the blocks laid from the view's center (the same on both backends, whose y run opposite ways; a stereo eye its own);
  * with `levels` each channel to that many levels (premultiplied: the colour without its alpha). In the final group
  * after sharpening (CAS would sharpen the blocks' edges), before the dither (applied to the blocks) and the colour vision
@@ -104,7 +117,7 @@ export const PixelateEffect: ScreenEffect<PixelateProps> = {
           renderable.update();
         }
         if (b.drawing) {
-          ValueCell.updateIfChanged(values.uSize, props.params.size);
+          ValueCell.updateIfChanged(values.uSize, getPixelateBlockPixels(props.params.blockSize, io.viewport.height));
           ValueCell.updateIfChanged(values.uLevels, props.params.levels);
           updateBounds(values.uBounds, io.viewport, io.input.getWidth(), io.input.getHeight());
         }

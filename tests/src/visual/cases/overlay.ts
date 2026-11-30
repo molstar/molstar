@@ -239,10 +239,10 @@ function axesProps(location: (typeof Representation.ScreenEdgeAnchors)[number]):
   } as CameraHelperProps;
 }
 
-/** pixelation in blocks of 12 pixels: under the helpers (`belowHelpers`), the overlay not pixelated */
+/** pixelation in blocks of 12 pixels (of a 256-pixel image): under the helpers (`belowHelpers`), the overlay not pixelated */
 const Pixelate = effectProps(PixelateEffect, {
   name: 'on',
-  params: { ...PD.getDefaultValues(PixelateParams), size: 12 },
+  params: { ...PD.getDefaultValues(PixelateParams), blockSize: 12 / 256 },
 }).postprocessing;
 
 /** DOF that blurs all but a thin slice at the scene's center */

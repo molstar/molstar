@@ -38,10 +38,16 @@ export {
   type ColorVisionProps,
   getColorVisionMatrix,
 } from './color-vision/effect.js';
-export { DitherEffect, DitherParam, DitherParams, type DitherProps } from './dither/effect.js';
+export { DitherEffect, DitherParam, DitherParams, type DitherProps, getGrainPixels } from './dither/effect.js';
 export { type MachadoDeficiency, MachadoMatrices } from './color-vision/machado.js';
 export { MotionBlurEffect, MotionBlurParam, MotionBlurParams, type MotionBlurProps } from './motion-blur/effect.js';
-export { PixelateEffect, PixelateParam, PixelateParams, type PixelateProps } from './pixelate/effect.js';
+export {
+  getPixelateBlockPixels,
+  PixelateEffect,
+  PixelateParam,
+  PixelateParams,
+  type PixelateProps,
+} from './pixelate/effect.js';
 export { VignetteEffect, VignetteParam, VignetteParams, type VignetteProps } from './vignette/effect.js';
 
 /** Chromatic aberration listed by the plugin's canvas (`PluginContext.canvas3dEffects`), off until turned on */

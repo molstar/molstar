@@ -17,6 +17,20 @@ fn noise(p: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
 }
 
+/**
+ * the grain's noise: value noise of cells uGrainSize pixels wide, smooth between their centers (at a size of 1 a
+ * pixel's own noise, noise(p + o))
+ */
+fn grainNoise(p: vec2<f32>, o: vec2<f32>) -> f32 {
+    let q = p / uObject.uGrainSize - 0.5;
+    let i = floor(q) + o + 0.5;
+    var f = fract(q);
+    f = f * f * (3.0 - 2.0 * f);
+    let a = mix(noise(i), noise(i + vec2<f32>(1.0, 0.0)), f.x);
+    let b = mix(noise(i + vec2<f32>(0.0, 1.0)), noise(i + vec2<f32>(1.0, 1.0)), f.x);
+    return mix(a, b, f.y);
+}
+
 fn readColor(uv: vec2<f32>) -> vec4<f32> {
     let c = read_tColor(uv);
     return vec4<f32>(select(c.rgb, c.rgb / c.a, c.a > 0.0), c.a);
@@ -47,7 +61,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     if (uObject.uGrain > 0.0) {
         // luminance grain, strongest in the mid-tones (none at black or white, nor above white)
         let l = min(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 1.0);
-        let n = noise(p + vec2<f32>(113.0, 7.0)) + noise(p + vec2<f32>(31.0, 191.0)) - 1.0;
+        let n = grainNoise(p, vec2<f32>(113.0, 7.0)) + grainNoise(p, vec2<f32>(31.0, 191.0)) - 1.0;
         c = c + n * uObject.uGrain * 4.0 * l * (1.0 - l);
     }
 

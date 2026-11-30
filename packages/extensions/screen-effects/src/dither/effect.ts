@@ -25,6 +25,16 @@ export const DitherParams = {
     { min: 0, max: 0.2, step: 0.005 },
     { description: 'Film grain: noise of this amplitude, strongest in the mid-tones', immediateUpdate: true },
   ),
+  // a quantity of the image, not pixels (graphics spec, effects.md §1)
+  grainSize: PD.Numeric(
+    0.001,
+    { min: 0.0005, max: 0.01, step: 0.0005 },
+    {
+      description: "A grain's size in heights of the image (0.001: about a pixel at 1080p); a pixel at least",
+      immediateUpdate: true,
+      hideIf: (p) => p.grain === 0,
+    },
+  ),
 };
 
 export const DitherParam = PD.MappedStatic(
@@ -52,9 +62,16 @@ const DitherSchema = {
   /** 1 to deband, 0 not */
   uDeband: UniformSpec('f'),
   uGrain: UniformSpec('f'),
+  /** the grain's size in pixels (`getGrainPixels`) */
+  uGrainSize: UniformSpec('f'),
   /** the extended range (`EffectIO.extended`): the light above white kept, not clamped */
   uExtended: UniformSpec('b'),
 };
+
+/** A grain's size in pixels for `grainSize` in heights of a view `height` pixels high: a pixel at least */
+export function getGrainPixels(grainSize: number, height: number) {
+  return Math.max(1, grainSize * height);
+}
 
 /** The program, by name: its GLSL and WGSL registered by the program modules */
 export const DitherShaderCode = ShaderCode('dither');
@@ -63,7 +80,7 @@ export const DitherShaderCode = ShaderCode('dither');
  * Dither and grain: debanding (per pixel 4 reads at random places within 16 pixels; where all are within 3 levels of
  * it, their average: the steps of a gradient smoothed, an edge kept), a triangular dither of about a level (the smoothed
  * gradient not stepped again by the 8-bit output; none on a channel at black or white) and an optional film grain (luminance noise, strongest in the
- * mid-tones); on the colour without its alpha (premultiplied again after, the alpha kept). The noise fixed in screen
+ * mid-tones, in grains of `grainSize` heights of the view: value noise between their centers); on the colour without its alpha (premultiplied again after, the alpha kept). The noise fixed in screen
  * space (no redraw for it). In the final group after sharpening (CAS would sharpen the noise), before the colour vision
  * simulation (last of all); once on an accumulated image
  */
@@ -87,6 +104,7 @@ export const DitherEffect: ScreenEffect<DitherProps> = {
       uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
       uDeband: ValueCell.create(1),
       uGrain: ValueCell.create(0),
+      uGrainSize: ValueCell.create(1),
       uExtended: ValueCell.create(false),
     };
     const renderItem = ctx.graphics.createComputeRenderItem('triangles', DitherShaderCode, { ...DitherSchema }, values);
@@ -101,6 +119,7 @@ export const DitherEffect: ScreenEffect<DitherProps> = {
         if (b.drawing) {
           ValueCell.updateIfChanged(values.uDeband, props.params.deband ? 1 : 0);
           ValueCell.updateIfChanged(values.uGrain, props.params.grain);
+          ValueCell.updateIfChanged(values.uGrainSize, getGrainPixels(props.params.grainSize, io.viewport.height));
           ValueCell.updateIfChanged(values.uExtended, !!io.extended);
           updateBounds(values.uBounds, io.viewport, io.input.getWidth(), io.input.getHeight());
         }

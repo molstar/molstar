@@ -11,7 +11,8 @@ saturation and gamma), a vignette, pixelation, dither and grain, and a colour vi
 entry of its own and all listed by `ScreenEffects`. Dither and grain removes the banding of smooth gradients, such as a
 wide glow, fog or a vignette on a dark background: it averages away the small steps of the 8-bit image while keeping
 edges, then adds a dither of about one level so the result is not stepped again; film grain is an option on top.
-Pixelation shows the image in square blocks, optionally with few colour levels for a retro palette.
+Pixelation shows the image in square blocks, sized as a fraction of its height (the same look at any size), optionally
+with few colour levels for a retro palette.
 
 Tone mapping (the `toneMapping` setting, off by default) is the canvas's output step. While bloom or the glow light
 draws, or tone mapping is on, the canvas keeps light brighter than white (an emitter, a glow) in half-float images up to

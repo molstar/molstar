@@ -203,7 +203,11 @@ describe.skipIf(!WebGPU.module)('image effects of the screen-effects extension o
     const { graphics, image, dispose } = await setup(PixelateEffect);
     try {
       const plain = await image({ name: 'off', params: {} });
-      const blocks = await image({ name: 'on', params: { ...PD.getDefaultValues(PixelateParams), size: 8 } });
+      // 8 of the 64 pixels
+      const blocks = await image({
+        name: 'on',
+        params: { ...PD.getDefaultValues(PixelateParams), blockSize: 8 / Size },
+      });
       // the blocks laid from the center (32 of 64): the block right below and right of it, 8x8 pixels of one colour
       const first = pixel(blocks, Center, Center);
       for (let y = Center; y < Center + 8; ++y) {

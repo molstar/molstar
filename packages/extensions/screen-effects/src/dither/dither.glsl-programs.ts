@@ -18,6 +18,18 @@ float noise(const in vec2 p) {
     return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
+// the grain's noise: value noise of cells uGrainSize pixels wide, smooth between their centers (at a size of 1 a
+// pixel's own noise, noise(p + o))
+float grainNoise(const in vec2 p, const in vec2 o) {
+    vec2 q = p / uGrainSize - 0.5;
+    vec2 i = floor(q) + o + 0.5;
+    vec2 f = fract(q);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = mix(noise(i), noise(i + vec2(1.0, 0.0)), f.x);
+    float b = mix(noise(i + vec2(0.0, 1.0)), noise(i + vec2(1.0, 1.0)), f.x);
+    return mix(a, b, f.y);
+}
+
 vec4 readColor(const in vec2 uv) {
     vec4 c = texture2D(tColor, bounded(uv));
     return vec4(c.a > 0.0 ? c.rgb / c.a : c.rgb, c.a);
@@ -45,7 +57,7 @@ void main() {
     if (uGrain > 0.0) {
         // luminance grain, strongest in the mid-tones (none at black or white, nor above white)
         float l = min(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1.0);
-        float n = noise(p + vec2(113.0, 7.0)) + noise(p + vec2(31.0, 191.0)) - 1.0;
+        float n = grainNoise(p, vec2(113.0, 7.0)) + grainNoise(p, vec2(31.0, 191.0)) - 1.0;
         c += n * uGrain * 4.0 * l * (1.0 - l);
     }
 
