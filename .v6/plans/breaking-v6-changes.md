@@ -570,8 +570,9 @@ output is given, `plan` in place of `render`, `isEnabled` with the scene). Antia
 `PostprocessingPass.bloom` is `PostprocessingPass.producers`, `PostprocessingPass.render` lost its `bloomEnable`, and
 `DrawPass.renderEmissiveBloom` is `renderEmissive`, drawing into a target given. Bloom's chain is a dual filter:
 `BlurSchema`/`BlurShaderCode` and `CompositeSchema`/`CompositeShaderCode` (`passes/bloom`) are `DownSchema`/
-`DownShaderCode` and `UpSchema`/`UpShaderCode`; `BloomParams.radius` is the reach by the image's size (default 0.5; it
-mixed five fixed levels' weights), `knee` is new and `strength` goes to 5. SSAO, outline and shadow are compose
+`DownShaderCode` and `UpSchema`/`UpShaderCode`; `BloomParams.radius` is `reach`, the reach by the image's size (default 0.5;
+`radius` mixed five fixed levels' weights: a saved one, of which 0 was the default and a full bloom, is dropped, the
+default taken), `knee` is new and `strength` goes to 5. SSAO, outline and shadow are compose
 producers too (`OcclusionProducer`, `OutlineProducer`, `ShadowProducer`; `PostprocessingParams.occlusion`, `outline`
 and `shadow` are `OcclusionParam`, `OutlineParam`, `ShadowParam`): `PostprocessingPass.ssao`, `outline` and `shadow`
 are gone, and `PostprocessingPass.render` and `updateState` lost `light` and `ambientColor`.

@@ -40,12 +40,12 @@ export function getBloomLevelCount(height: number) {
 }
 
 /**
- * The levels drawn and the up chain's tap spread for `radius` (0 to 1) of `levelCount`: `x = sqrt(radius) *
+ * The levels drawn and the up chain's tap spread for `reach` (0 to 1) of `levelCount`: `x = sqrt(reach) *
  * (levelCount - 1) + 1`, the levels `floor(x)`, the spread `0.75 + 0.75 * fract(x)` texels (the reach continuous between
  * level counts; the sqrt giving the small radii more range); `x` too, the chain's sum divided by it
  */
-export function getBloomReach(radius: number, levelCount: number) {
-  const x = Math.sqrt(Math.max(0, Math.min(1, radius))) * (levelCount - 1) + 1;
+export function getBloomReach(reach: number, levelCount: number) {
+  const x = Math.sqrt(Math.max(0, Math.min(1, reach))) * (levelCount - 1) + 1;
   const levels = Math.min(levelCount, Math.floor(x));
   return { levels, spread: 0.75 + 0.75 * (x - levels), x };
 }
@@ -58,7 +58,7 @@ const LevelWeight = 0.6;
 
 /**
  * Bloom: the bright (luminosity, with a soft knee) or emissive parts, then a dual-filter chain (Bjørge 2015) whose reach
- * follows the image's size: down by halves to as many levels as `radius` asks of the height's (`getBloomLevelCount`),
+ * follows the image's size: down by halves to as many levels as `reach` asks of the height's (`getBloomLevelCount`),
  * the first Karis-weighted; up again, each level a tent of the coarser one plus its own; the last up pass to the full
  * size scaled by the strength. A level each way, no per-level kernel
  */
@@ -221,7 +221,7 @@ export class BloomPass {
       this.luminosityRenderable.update();
     }
 
-    this.reach = getBloomReach(props.radius, getBloomLevelCount(this.luminosityTarget.getHeight()));
+    this.reach = getBloomReach(props.reach, getBloomLevelCount(this.luminosityTarget.getHeight()));
     this.strength = props.strength;
   }
 

@@ -15,6 +15,7 @@ import { MultiSampleParams } from '../../passes/multi-sample.js';
 import { PostprocessingParams } from '../../passes/postprocessing.js';
 import { limitToSupported, type SupportedProps } from '../../passes/supported-props.js';
 import { AntialiasingEffect } from '../antialiasing.js';
+import { BloomProducer } from '../bloom.js';
 import type { ComposeProducer } from '../compose.js';
 import { DefaultCanvasEffects } from '../default.js';
 import { DofEffect } from '../dof.js';
@@ -184,6 +185,17 @@ describe('the canvas params of a list', () => {
     expect(pp.glow).toBe(glow);
     expect(pp.dof).toEqual({ name: 'off', params: {} });
     expect(pp.enabled).toBe(true);
+  });
+
+  it("reads bloom as saved before its reach: master's radius dropped (0 a full bloom there), the default reach", () => {
+    const list = new EffectList([BloomProducer]);
+    const old = { bloom: { name: 'on', params: { strength: 1, radius: 0, threshold: 0, mode: 'emissive' } } };
+    const props = normalizeCanvas3DProps(list, { postprocessing: old });
+    const bloom = (props.postprocessing as Record<string, any>).bloom;
+    expect(bloom.name).toBe('on');
+    expect(bloom.params.reach).toBe(0.5);
+    expect(bloom.params).not.toHaveProperty('radius');
+    expect(bloom.params.strength).toBe(1);
   });
 
   it('keeps the priority of effects not listed, the listed normalized', () => {

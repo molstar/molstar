@@ -70,7 +70,9 @@ export type DofProps = PD.Values<typeof DofParams>;
 
 export const BloomParams = {
   strength: PD.Numeric(1, { min: 0, max: 5, step: 0.1 }),
-  radius: PD.Numeric(
+  // not `radius`: master's, which mixed five fixed levels' weights (0 its default, a full bloom), would read as the
+  // smallest reach; a saved `radius` is dropped, the default taken
+  reach: PD.Numeric(
     0.5,
     { min: 0, max: 1, step: 0.01 },
     { description: "The glow's reach: up to about a quarter of the image (the levels used by the image's size)" },
