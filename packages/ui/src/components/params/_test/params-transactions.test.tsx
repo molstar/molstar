@@ -112,6 +112,7 @@ describe('a checklist is one transaction from open to close (params §3)', () =>
     const option = (label: string) =>
       [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent?.includes(label))!;
     field.click();
+    await import('../multi-select-dialog.js'); // the checklist's dialog: a dynamic import at its first open
     await tick();
     option('Cartoon').click();
     await tick();

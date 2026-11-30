@@ -45,6 +45,7 @@ describe('ParamsForm overlays: nothing opens inline', () => {
     for (const label of ['Mode', 'Chains', 'Colors']) {
       const field = fieldNamed(container, label)!;
       field.click();
+      await import('../multi-select-dialog.js'); // the checklist's dialog: a dynamic import at its first open
       await flush();
       const list = container.querySelector('[role=listbox]')!;
       // a multi-select's checklist opens under its field, its summary seen as it changes (params §3)
@@ -62,6 +63,7 @@ describe('ParamsForm overlays: nothing opens inline', () => {
     const form = new ParamsFormModel({ chains: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B', 'C'])) });
     const container = mount(form);
     fieldNamed(container, 'Chains')!.click();
+    await import('../multi-select-dialog.js'); // the checklist's dialog: a dynamic import at its first open
     await flush();
     const options = () => [...container.querySelectorAll<HTMLButtonElement>('[role=option]')];
     expect(options().map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
