@@ -528,8 +528,8 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   generic: Settings lists the same toggle by its category, and one path keeps the two in step.
 - **Its inspector is a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when the Focus row is first picked.
   Why: the app's start carries none of it (−1.9 kB, room for the places model).
-- The Selection panel's Focus section stays the action on the selection (Focus, Keep this view) and opens Scene for the
-  options.
+- The Selection panel has no Focus card (decided, 2026-11-30): the selection header's Focus is the way in, Scene's Focus
+  row the place to keep it.
 
 ### Other rows
 
@@ -917,11 +917,12 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     among the structure's layers), Remove always shown (`representation.remove-layer`), Clear all
     (`representation.clear-layers` per structure, one group: one step). A layer keeps each structure's own part of the
     selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
-  - **Show as**: Type (a select of the common types) and Replace (a switch, `showOptions`: on, `replace: true`, the
-    others go; off, beside them); `representation.set { target: 'selection', type }`.
-  - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
-    `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
-    shown as the type).
+  - **Show as** (one card with Make a component, mocks › Show as): Type (a select of the common types; None only for a
+    New component), Action (a select: Add beside what is shown, Replace it: `replace: true`, New component), for a New
+    component its Name (the selection's words, `nameOf`, followed until typed over; empty: "Name the component"); one
+    Apply named for what happens (Add, Replace, Make component): `representation.set { target: 'selection', type }`, or
+    `component.add { label }` / `representation.set { type, label }` (one step). A muted hint: a removal is Scene's
+    (Open Scene). The selection bar's Show as opens this card.
   - **Measure and label** (its own model and body, `measure-model.ts`, `measure-view.tsx`; no Apply: a kind's row is the
     action; Prism's section the bar): **Points**, its header saying how many and that the last ones are measured, and
     the measure tool's toggle (the pointer's icon, "Pick points on the canvas · Esc stops", pressed while the tool is
@@ -1034,7 +1035,6 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     Put back (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain,
     the atoms of its history); a select reaches every chain and ligand without selecting it first, and the selection
     stays the default.
-  - **Focus**: Focus, Keep this view (`focus.keep`).
   - Extensions' sections: the `selection-section` slot.
 - **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).
 - **A section asked for** (`view.show-section { view, section }`: the bar's Color, "Measure…", "Clip…") opens, the

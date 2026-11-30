@@ -142,7 +142,7 @@ describe('the summary (F-SEL-11)', () => {
 
 describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () => {
   it('EC-70: nothing selected, each says what to select; selected, they can run', async () => {
-    for (const id of ['color', 'show-as', 'focus'] as const) expect(reason(id)).toBe('Select something first');
+    for (const id of ['color', 'show-as'] as const) expect(reason(id)).toBe('Select something first');
     // Show as's New component: the same reason (one card)
     model.showAction.set('component');
     expect(reason('show-as')).toBe('Select something first');
@@ -154,7 +154,6 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.selection.set({ target: 'ligand' });
     expect(reason('color')).toBeUndefined();
     expect(reason('show-as')).toBeUndefined();
-    expect(reason('focus')).toBeUndefined();
   });
 
   it('F-REPR-5 Color: `representation.color` on the selection; the layer listed; Reset; Remove', async () => {

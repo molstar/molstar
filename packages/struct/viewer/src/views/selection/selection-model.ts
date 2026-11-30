@@ -35,7 +35,7 @@ import type { SuperposeOptions, SuperposeSectionModel } from './superpose-model.
 export type { SuperposeMethod } from './superpose-model.js';
 
 /** The action sections, in their order (viewer › Selection). */
-export type SelectionSectionId = 'color' | 'show-as' | 'measure' | 'clipping' | 'move' | 'superpose' | 'focus';
+export type SelectionSectionId = 'color' | 'show-as' | 'measure' | 'clipping' | 'move' | 'superpose';
 
 export const SectionTitles: Readonly<Record<SelectionSectionId, string>> = {
   color: 'Color, transparency, glow',
@@ -44,7 +44,6 @@ export const SectionTitles: Readonly<Record<SelectionSectionId, string>> = {
   clipping: 'Clipping',
   move: 'Move',
   superpose: 'Superpose',
-  focus: 'Focus',
 };
 
 /** The viewer spec's selection items (`viewerSpec.selection`, viewer › Selection). */
@@ -231,7 +230,6 @@ export class SelectionPanelModel {
     this.#superposeReference = options.superposeReference;
     const has = (id: string) => plugin.commands.get(id) !== undefined;
     const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
-    const ifEmpty = (id: string, what: string) => derive(empty, (e) => missing(id, what) ?? (e ? Empty : undefined));
     const ifNoAtoms = (id: string, what: string) => derive(noAtoms, (r) => missing(id, what) ?? r);
     const uses = (verb: string, left: string) =>
       derive(selection.summary, (s) =>
@@ -244,7 +242,6 @@ export class SelectionPanelModel {
       move: uses('Moves', 'not moved'),
       superpose: uses('Superposes', 'not superposed'),
     };
-    const focus = plugin.models.focus;
     this.reason = {
       color: ifNoAtoms('representation.color', 'Coloring'),
       'show-as': derive(
@@ -271,7 +268,6 @@ export class SelectionPanelModel {
       move: derive(empty, () => missing('move.set', 'Moving')),
       // its own model's: why it cannot superpose now
       superpose: this.#superposeReason,
-      focus: focus ? ifEmpty('focus.set', 'Focus') : derive(empty, () => 'Focus is not part of this viewer'),
     };
     // the layers of the selection's structures, else of every current one (one list model for every view, viewer › Looks)
     const where = derive([this.structures, scene.current], (sel, cur) => (sel.length ? sel : cur));

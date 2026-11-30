@@ -96,33 +96,24 @@ describe('the Selection panel (F-SEL-11)', () => {
   it('the sections in order; nothing selected, each Apply greyed with its reason (EC-70)', async () => {
     await open();
     const ids = [...panel().querySelectorAll<HTMLElement>('[data-section]')].map((s) => s.dataset.section);
-    // Make a component is Show as's New component (one card)
-    expect(ids).toEqual(['color', 'show-as', 'measure', 'clipping', 'move', 'superpose', 'focus']);
+    // Make a component is Show as's New component (one card); no Focus card (the header's Focus, Scene's Focus row)
+    expect(ids).toEqual(['color', 'show-as', 'measure', 'clipping', 'move', 'superpose']);
     const apply = button(section('color'), 'Apply');
     expect(apply.getAttribute('aria-disabled')).toBe('true');
     expect(apply.dataset.tip).toBe('Select something first');
   });
 
-  it("Focus: the action on the selection (Focus, Keep this view); its options are Scene's Focus group, opened from here", async () => {
+  it("no Focus card (decided): the header's Focus is the way in; Scene's Focus row keeps it", async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
     await open();
-    const toggle = section('focus').querySelector<HTMLButtonElement>('button[aria-expanded]')!;
-    if (toggle.getAttribute('aria-expanded') !== 'true') {
-      toggle.click();
-      await settle();
-    }
-    expect(button(section('focus'), 'Keep this view')).toBeDefined();
-    const words = [...section('focus').querySelectorAll<HTMLElement>('*')].find(
-      (e) => e.children.length === 0 && e.textContent?.includes("Scene's Focus group"),
-    );
-    expect(words?.textContent).toBe("Its surroundings shown, the camera on it; the options are Scene's Focus group.");
-    const runs = ran.length;
-    button(section('focus'), 'Focus in Scene').click();
+    expect(panel().querySelector('[data-section="focus"]')).toBeNull();
+    const focus = panel().querySelector<HTMLButtonElement>('[aria-label="Selection actions"] [data-action="focus"]')!;
+    expect(focus).not.toBeNull();
+    focus.click();
     await settle();
-    // one run: Scene opened (what Scene reads as it opens aside: a node, a structure's density streaming)
-    const reads = ['scene.read-node', 'volume.get-streaming'];
-    expect(ran.slice(runs).filter((r) => !reads.includes(r.id))).toEqual([
-      { id: 'view.open', args: { view: 'scene' } },
-    ]);
+    expect(ran.at(-1)).toMatchObject({ id: 'focus.set', args: { target: 'selection' } });
+    await plugin.commands.run('focus.clear');
+    await settle();
   });
 
   it('F-REPR-5 selected: the summary, and Color applies `representation.color` on the selection, listed', async () => {
@@ -343,7 +334,10 @@ describe('the Selection panel (F-SEL-11)', () => {
     await pick('Action', 'Replace');
     expect(body.querySelector('input[aria-label="Name"]')).toBeNull();
     // the footer's Apply, named Replace (the Action field shows the word too)
-    [...body.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.trim() === 'Replace').at(-1)!.click();
+    [...body.querySelectorAll<HTMLButtonElement>('button')]
+      .filter((b) => b.textContent?.trim() === 'Replace')
+      .at(-1)!
+      .click();
     await settle();
     expect(ran.find((r) => r.id === 'representation.set')?.args).toMatchObject({ target: 'selection', replace: true });
     await plugin.commands.run('history.undo');

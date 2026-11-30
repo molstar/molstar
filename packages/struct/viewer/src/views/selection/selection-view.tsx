@@ -445,25 +445,7 @@ function Sections(props: { model: SelectionPanelModel }) {
       >
         {() => <LazySuperpose model={model} ready={superposeReady} />}
       </Section>
-      <Section
-        model={model}
-        id="focus"
-        label="Focus"
-        apply={() => model.focus()}
-        secondary={{ label: 'Keep this view', onClick: () => void model.keepView() }}
-      >
-        {() => (
-          <ViewRow
-            plain
-            label="Its surroundings shown, the camera on it; the options are Scene's Focus group."
-            trailing={
-              <Button variant="ghost" size="xs" onClick={() => void model.focusOptions()}>
-                Focus in Scene
-              </Button>
-            }
-          />
-        )}
-      </Section>
+      {/* no Focus card (decided): the header's Focus is the way in, Scene's Focus row the place to keep it */}
     </ExpandableList>
   );
 }
