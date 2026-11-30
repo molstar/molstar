@@ -24,7 +24,6 @@ export {
 } from './effect.js';
 export { BiologyShaderBackgroundPresets, BloodPreset, CellPreset, TissuePreset } from './biology-presets.js';
 export {
-  AuroraPreset,
   CloudsPreset,
   DefaultShaderBackgroundPresets,
   type ShaderBackgroundPreset,

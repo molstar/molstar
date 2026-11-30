@@ -252,45 +252,6 @@ fn background(i: BackgroundInput) -> vec4<f32> {
 }`,
 };
 
-/** Green and violet bands waving slowly over a dark sky */
-export const AuroraPreset: ShaderBackgroundPreset = {
-  id: 'aurora',
-  label: 'Aurora',
-  description: 'Green and violet bands waving over a dark sky',
-  params: {
-    lower: colorParam(0.1, 0.9, 0.5, 'Lower Band'),
-    upper: colorParam(0.5, 0.3, 0.9, 'Upper Band'),
-    intensity: PD.Numeric(0.5, { min: 0, max: 2, step: 0.05 }),
-  },
-  luminance: 0.01,
-  glsl: /* glsl */ `vec4 background(BackgroundInput i) {
-    vec2 p = i.uv;
-    float t = i.time * 0.15;
-    vec3 color = mix(vec3(0.01, 0.02, 0.05), vec3(0.02, 0.05, 0.10), p.y);
-    for (int band = 0; band < 3; band++) {
-        float k = float(band);
-        float center = 0.55 + 0.12 * k + 0.06 * sin(p.x * (3.0 + k) + t * (1.0 + 0.3 * k)) + 0.03 * sin(p.x * 11.0 - t * 2.0 + k);
-        float d = abs(p.y - center);
-        float glow = exp(-d * d * 400.0) * (0.6 + 0.4 * sin(p.x * 20.0 + t * 3.0 + k * 2.0));
-        color += mix(i.params.lower, i.params.upper, k / 2.0) * glow * i.params.intensity;
-    }
-    return vec4(color, 1.0);
-}`,
-  wgsl: /* wgsl */ `fn background(i: BackgroundInput) -> vec4<f32> {
-    let p = i.uv;
-    let t = i.time * 0.15;
-    var color = mix(vec3<f32>(0.01, 0.02, 0.05), vec3<f32>(0.02, 0.05, 0.10), p.y);
-    for (var band = 0; band < 3; band++) {
-        let k = f32(band);
-        let center = 0.55 + 0.12 * k + 0.06 * sin(p.x * (3.0 + k) + t * (1.0 + 0.3 * k)) + 0.03 * sin(p.x * 11.0 - t * 2.0 + k);
-        let d = abs(p.y - center);
-        let glow = exp(-d * d * 400.0) * (0.6 + 0.4 * sin(p.x * 20.0 + t * 3.0 + k * 2.0));
-        color += mix(i.params.lower, i.params.upper, k / 2.0) * glow * i.params.intensity;
-    }
-    return vec4<f32>(color, 1.0);
-}`,
-};
-
 /** A soft light following the pointer over a dark gradient, brighter while a button is held: still otherwise */
 export const SpotlightPreset: ShaderBackgroundPreset = {
   id: 'spotlight',
@@ -322,7 +283,6 @@ export const DefaultShaderBackgroundPresets: readonly ShaderBackgroundPreset[] =
   SkyPreset,
   StarsPreset,
   CloudsPreset,
-  AuroraPreset,
   SpotlightPreset,
   WavesPreset,
   ...BiologyShaderBackgroundPresets,

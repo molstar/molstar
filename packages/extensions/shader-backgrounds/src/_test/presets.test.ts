@@ -49,7 +49,6 @@ describe('the presets', () => {
       sky: { time: false, pointer: false },
       stars: { time: true, pointer: false },
       clouds: { time: true, pointer: false },
-      aurora: { time: true, pointer: false },
       spotlight: { time: false, pointer: true },
       waves: { time: true, pointer: false },
       cell: { time: true, pointer: true },

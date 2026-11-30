@@ -184,16 +184,16 @@ it be an extension on what exists? And what does a live background cost a frame,
    Viewer shows the effect in its full settings with the other effects, without the status line. Changelog:
    `.v6/changelogs/shader-backgrounds.md`. Tests: Prism unit (the Background section's params, values and props; the
    status line with an error's line; the theme), the extension's `statusOf` and luminance, both apps' registries.
-6. **Presets** (done). Six, written for Mol\*, each in GLSL and WGSL: `sky` (the default: still, turning with `ray`),
+6. **Presets** (done). Five, written for Mol\*, each in GLSL and WGSL: `sky` (the default: still, turning with `ray`),
    `stars` (cells on the sphere of directions, twinkling: turns with the view), `clouds` (value noise in five octaves,
-   drifting), `aurora` (bands waving), `spotlight` (follows the pointer, brighter while pressed: no time, so drawn on
+   drifting), `spotlight` (follows the pointer, brighter while pressed: no time, so drawn on
    moves only), `waves` (animated). Their luminance hints measured on Dawn (the rows around a small scene at the
    default view). Tests: unit (both languages, unique ids, the same reads in both: still, live, pointer); Dawn (each
    compiles and draws around the block, on the side of the theme its hint is); medium (native GL,
    `webgl-shader-background.test.ts`): each preset's GLSL compiles, an app's preset's GLSL error in its line (not run
    here: no native `gl`; its first run is CI's medium job). Not as the plan said: a Dawn pixel check per preset in place
    of a visual case.
-7. **Params per preset, presets from registry entries** (done, decision 8). The six presets' params at defaults of
+7. **Params per preset, presets from registry entries** (done, decision 8). The five presets' params at defaults of
    today's looks (colours to 8 bits); `sky`, `clouds` and `waves` hint their luminance from their colours. Plugin core:
    extension kinds (`PluginRegistryEntry.kinds`, `definePluginExtensionKind`: `validate`, `derive`). Graphics:
    `EffectUnlisted`, the chain dropping the instance of a descriptor no list holds. Tests: unit (the wrapper's struct
