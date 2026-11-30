@@ -12,9 +12,18 @@ at Gate 1.
 
 ## In progress
 
-- TX (`briefs/tx.md`, strong, a fresh agent): running in `.claude/worktrees/tx` (base: 4,782 tests green; tsc, lint,
+- TX (`briefs/tx.md`, strong, a fresh agent): items 1–3, 5–6 and item 4 in part committed (7 commits); resumed for
+  item 4's rest (looks, the canvas look, cuts, poses) and the skipped checks; running in `.claude/worktrees/tx` (base: 4,782 tests green; tsc, lint,
   format green; `check:workspace` red at the base in a fresh worktree: `registry-dump.mjs` reads built `lib/`).
 - MOCKS: merged (`18589a784`); its questions wait for Gate 1.
+
+TX's look (the orchestrator, 2026-11-30, 1TQN at `43f06ef75`): Density's opacity scrubbed by a real drag (the same
+slider element, no scroll jump, ends at 0.95), one History step, one Undo back to 0.30; a level drag followed by
+Scene's channel row at each move (1.60, 2.20, 3.10 σ; frames throttled in the pane, so waits of 2.5 s); hiding the
+heme's entity removes no row and leaves nothing pending. Found for the fix round: (a) the hidden Ligand's
+representation reads "3D Representation" until shown again (its name lost while empty); (b) a row reads "Loading…"
+for a moment on each hide and show; (c) the hide's History step reads "Set contents visibility@<ref>/entities/2" (a
+raw ref in the step's words). The fresh strong review is running.
 
 ## Owners
 
@@ -29,6 +38,10 @@ from the design. Slice-4's agents are cold.
 ## Blockers and open questions
 
 - Gate 1's questions (`plan.md` › Gate 1).
+- TX's public API amendments approved (the author, 2026-11-30: "Yes, keep them"): ui commands' `awaitsEdits`,
+  `HistoryModel.beginGroup`'s end `{ discard }`, core `StateTransform.State.hiddenParts` (saved as an array),
+  `FieldBinding.gesture`; each goes into `.v6/plans/breaking-v6-changes.md` if it breaks, and the changelog, at the
+  merge.
 
 ## Verify
 

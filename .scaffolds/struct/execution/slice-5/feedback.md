@@ -512,6 +512,35 @@ decided are marked (d); `question`s go to the review gate (Gate 1) unless answer
 
 ### Design questions for the author (Gate 1, the review)
 
+- MOCKS › actions vs content, Selection's action grid (the author, 2026-11-30: "i wonder if this is taking too much
+  space just using an icon toolbar wouldn't be better?") — the orchestrator's take: one row, the shared toolbar
+  pattern: Focus, Clear, Select all, Invert as icon buttons (tooltip and accessible name, the verb), Expand to and
+  Around as short labelled menu buttons with their chevron (their icons say too little alone); labels shown on the
+  icon buttons only when the panel is wide enough. `shots/mock-action-grid.png`
+- MOCKS › Clipping's Cut and the draw gesture (`clipping-cut--cut`, `--draw`): approved (the author, 2026-11-30: "ok
+  that looks good, let's try that"). Built by SELECTION: a draw mode on the clip tool (armed by Draw, off after one cut,
+  Escape cancels); the press's depth from the point under the pointer, or a camera-facing plane through what is drawn;
+  box a dragged rectangle extruded, sphere a centre and radius, plane the dragged screen line with the view direction,
+  cylinder along the view; the preview on the live representations as the handles' drag does; the release one
+  `clipping.add` as one transaction (one step); the handles after. Checked first: the depth under the pointer in the
+  engine (the measurements' picking).
+- MOCKS › rows and folds (`rows-and-folds--measure`): a row's unfolded options in a well, not indented (the author,
+  2026-11-30: "i think the 'in a well' option is better"); the well offset on the start side (its edge on the row's
+  text column, under the row's label, not the panel's edge) instead of a full-width well with extra inner padding
+  ("maybe the well should be 'offset' on the left instead of having the extra padding inside?"); the well becomes the
+  shared row pattern's.
+- MOCKS › Show as (`show-as--card`): the Add / Replace / Component control gets a row label, "Action" (the author,
+  2026-11-30: "maybe the add / replace / component needs a header? something like 'Action'?"), a form row like Type's;
+  seen with it by the orchestrator: Type said twice (the strip's "Type Cartoon" and the Type select's row): one of the
+  two labels goes.
+- MOCKS › the toast (`toast-and-reset--toasts`): 5 s by default, not 8 (the author, 2026-11-30: "8s too much by default
+  for these? maybe 5?"); a setting; hover and focus still hold it; an error keeps no band and stays until closed;
+  Restore and Undo stay reachable in History after the toast goes.
+- MOCKS, missing: the state tree (the author, 2026-11-30: "also missing a mock for the state tree"): a docked panel with
+  its rail icon, split as Scene (the tree above with its filter and +; the picked node's form and its actions below:
+  Update, then the node's actions folded), the panel's states (empty, a long tree, a failed cell with Retry, narrow,
+  dark, RTL), Prism's as the precedent (`shots/state-tree-prism.png`); added in the bulk update.
+
 - Home's descriptions: on the header's tooltip, a short line inside when open (recommended).
 - The band's scrolling: scroll past a height only, the page's wheel passing through otherwise (recommended).
 - A command's declared priority (recommended: yes, loading first while nothing is loaded).
@@ -530,5 +559,7 @@ decided are marked (d); `question`s go to the review gate (Gate 1) unless answer
 
 - The PAE items (the secondary tone, the faint diagonal, the legend's names, the glyph): with the extensions' pass.
 - `packages/struct/TODO.md`'s list and the extensions' TODOs (above): slice-6's plan picks them.
-- Watched, no lane: the export test, `pairs-filter-bins`, the representative test under load, `webgpu-bundle-frag-
+- Watched, no lane (B6, each with its seed): `video-export/src/_test/struct-viewer.test.tsx` › "the stub adds the
+  output only…" red at the base with `--sequence.shuffle --sequence.seed=4711` (`expected 'loaded' to be 'stub'`: an
+  earlier file loads the extension; found by TX, confirmed by the orchestrator, 2026-11-30); the export test, `pairs-filter-bins`, the representative test under load, `webgpu-bundle-frag-
   depth`, Help's spills under load; a Scene row's click closing the panel (a guard test stands).
