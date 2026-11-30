@@ -20,6 +20,7 @@ import { CommandRegistry, type LazyCommands, type LazyRegistration } from './reg
 import { checkFormat } from './format.js';
 import { type GroupFrame, type GroupOptions, type GroupScope, openFrame, RunGroups } from './group.js';
 import { type CommandRun, inLane, type RunEntry, RunQueue, waitTurn } from './run-queue.js';
+import { Transactions } from './transactions.js';
 import { checkArgs, mergeArgs, refusalOf } from './validate.js';
 import type {
   CommandArgs,
@@ -62,6 +63,11 @@ export interface CommandManagerOptions<Ctx> {
   browseDelay?: number;
   /** A group's checkpoint when its call gives none (commands §4.6, `group`): the host's history; read at each call. */
   groupHooks?: CommandGroupHooks;
+  /**
+   * A gesture's step ends (commands §4.6, `endGesture`): the host's history closes the step its runs with that gesture
+   * joined; `discard`: they were put back (a cancelled drag), no step.
+   */
+  endGesture?(gesture: string, options: { readonly discard: boolean }): void;
 }
 
 export type OpenResult<Ctx> =
@@ -114,6 +120,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
   readonly #shared = new State<Readonly<Record<string, string>>>({});
   readonly #browser: CommandBrowser<Ctx>;
   readonly #blocked = (c: CommandDefinition<Ctx>) => this.blocked(c);
+  /** The optimistic transactions (commands §4.8): keyed edits, the latest sent, one step each. */
+  readonly transactions: Transactions = new Transactions({ endGesture: (g, o) => this.endGesture(g, o) });
 
   constructor(options: CommandManagerOptions<Ctx>) {
     super();
@@ -460,6 +468,14 @@ export class CommandManager<Ctx> extends ReactiveModel {
     return this.#groups.group(label, fn, hooks ?? this.#options.groupHooks, options);
   }
 
+  /**
+   * Ends a gesture's step (commands §4.6): the runs made with `gesture` are one step, closed now rather than at the next
+   * other run. `discard`: what they changed was put back (a cancelled drag): no step.
+   */
+  endGesture(gesture: string, options: { readonly discard?: boolean } = {}): void {
+    this.#options.endGesture?.(gesture, { discard: options.discard === true });
+  }
+
   /** A run, a group's when `frame` is given: its outcome is noted there, and it passes the group's lane. */
   #run(id: string, args: object, options: CommandRunOptions, frame: GroupFrame | undefined): Promise<RunOutcome> {
     const live = openFrame(frame);
@@ -483,6 +499,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
     const command = this.get(id);
     if (!command) return { ok: false, code: 'not-found', message: `No command "${id}".` };
     if (signal?.aborted) return aborted;
+    if (!dryRun && this.#cancelsFirst(command)) await this.transactions.cancelAll();
+    if (!dryRun && this.#waitsForEdits(command)) await this.transactions.idle();
     const ctx = this.#options.context.value;
     const prepared = this.#prepare(command, args, ctx);
     if (!('args' in prepared)) return prepared;
@@ -644,6 +662,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
       this.#report({ command, owner }, { kind: 'failed', command, message: problem }, true);
       return undefined;
     }
+    if (this.#cancelsFirst(command)) await this.transactions.cancelAll();
+    if (this.#waitsForEdits(command)) await this.transactions.idle();
     const r = await this.#execute(command, args, {}, true);
     return r.ok ? r.result : undefined;
   }
@@ -723,6 +743,19 @@ export class CommandManager<Ctx> extends ReactiveModel {
     }
   }
 
+  /**
+   * A `history` run (Undo) while a transaction is open cancels it first (commands §4.8): its optimistic value goes and
+   * what it sent is put back with no step, then the run moves through the steps before.
+   */
+  /** A command that `awaitsEdits` (a save) while a transaction is open: it waits for it, before the lane. */
+  #waitsForEdits(command: CommandDefinition<Ctx>): boolean {
+    return !!command.awaitsEdits && this.transactions.pending.value > 0;
+  }
+
+  #cancelsFirst(command: CommandDefinition<Ctx>): boolean {
+    return effectOf(command) === 'history' && this.transactions.pending.value > 0;
+  }
+
   /** A run's progress, in `runs` (commands §4.6); a progress after it settled is dropped. */
   #progress(entry: RunEntry<Ctx> | undefined, p: { current: number; max: number; label?: string }): void {
     if (entry) this.#queue.progress(entry, { current: p.current, max: p.max, ...(p.label ? { label: p.label } : {}) });
@@ -761,6 +794,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   /** Retired for good: the open invocation closes, a run is cancelled, browsing ends, `outcomes` completes. */
   protected override onRetire(): void {
+    this.transactions.retire();
     for (const entry of this.#queue.entries) {
       entry.cancel();
       this.#queue.remove(entry);

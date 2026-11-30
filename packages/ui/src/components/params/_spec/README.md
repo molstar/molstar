@@ -32,6 +32,13 @@ code's comments.
   `load`, a command or a session still take such a value (the command checks it). Why: a label with a reason in it reads
   as another choice, and a reason seen is a step the person can take (video export's Story: add a step).
 
+- **A row's edit has a phase** (`FieldBinding.gesture`, the form's `gesture(path)`; a binding made from another passes
+  its parent's on, `within`): a slider begins at its press (pointerdown, or a key that moves it), is live between (the
+  frame lane), commits at its release with the last value (pointerup, its key's keyup, `change`, blur), and cancels on
+  `pointercancel`, Escape or its row's end. A switch, a select, a typed number: one set, one edit. Why the field: the
+  views' press wrappers guessed the end with timers and missed keyboard drags. **Amendment** (a public API, approved by
+  the author, 2026-11-30): `FieldBinding.gesture`.
+
 ## 3. A multi-select: the checklist
 
 - **Closed, its field says what is chosen** (`checklistSummary`, `checklist.ts`): none, the param's `emptyValue` (a host
@@ -55,3 +62,21 @@ code's comments.
   and as its tooltip; a press, All and None leave it as it is, the arrows skip it.
 - Why one field: every list of representations (a layer's types, what a cut goes through) is picked the same way, at any
   count.
+- **One edit from open to close**: the dialog's choices are one transaction (§4), judged at close (commands §4.8): None
+  mid-choice is allowed and shown; an empty set a host refuses (its `validate`) is refused at close with the reason
+  under the field, and the field rolls back. Why: a choice is several clicks, and judging each refused the way to a
+  valid end.
+
+## 4. A form under edit
+
+- **A form is its subject's, made once and loaded in place** (`load`): the parts equal to the current ones keep their
+  identity (`keepSame`), so a row is told only when its own value changed, and the control under a drag is the same
+  element before, during and after. Nothing that holds a control is keyed or shown by a value the control edits. Why: a
+  `For` renders a new value under a kept key anew (dom §5): a form remade per read-back remounted the slider.
+- **`transactions`** (`ParamsFormOptions`): `begin(path)` opens the area's transaction on the value at a path. With it
+  the form opens one per path at a press (`begin`, `commit`, `cancel`), a set without a press is a one-shot one, and
+  **`load` leaves a held path alone** (open or committing) and loads the rest; a rollback shows the authoritative value
+  at the path, a failure is the field's error (cleared by its next edit). Without it, `onChange` as before, the hold
+  still kept from press to release. A press whose transaction ended before its release (a send refused, Undo) ignores
+  the rest of its sets until the release: a drag's later frames are never edits of their own. Why per path: EC-42's hold
+  of a whole form froze the rows beside the one dragged.

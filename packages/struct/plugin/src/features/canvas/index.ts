@@ -116,7 +116,7 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
         (args.look as { background?: { color?: unknown } }).background?.color !== undefined
       )
         model.markBackgroundSet(id, true);
-      const now = model.look(id).value;
+      const now = model.committedLook(id).value;
       const next = patchLook(now, args.look);
       if (sameLook(now, next)) return Unchanged('The look is already so');
       model.setLook(id, next);
@@ -201,6 +201,8 @@ export const CanvasFeature: StructFeature = {
   settingsArea: DeviceArea,
   models(ctx) {
     const model = new CanvasModel(() => lookDefaults(ctx), DefaultView);
+    // a look's open edit is every reader's look at once; the engine draws the committed one (plugin › Models › Overlay)
+    model.attach(ctx.commands.transactions, () => ctx.commands as never);
     Models.set(ctx.config, model);
     return { canvas: model };
   },
@@ -227,7 +229,7 @@ export const CanvasFeature: StructFeature = {
       void viewProps(({ propsOfLook }) => {
         const c = engine.canvas3d;
         if (!c) return;
-        const p = propsOfLook(model.look(DefaultView).value, c.props);
+        const p = propsOfLook(model.committedLook(DefaultView).value, c.props);
         const shown = model.shownBackground(DefaultView).value;
         const mark = model.shownMark.value;
         if (shown !== undefined) p.renderer = { ...p.renderer, backgroundColor: Color(shown) };
@@ -255,7 +257,7 @@ export const CanvasFeature: StructFeature = {
       }),
     ];
     const sub = (s: { unsubscribe(): void }) => offs.push(() => s.unsubscribe());
-    sub(model.look(DefaultView).subscribe(draw));
+    sub(model.committedLook(DefaultView).subscribe(draw));
     sub(model.shownBackground(DefaultView).subscribe(draw));
     sub(model.shownMark.subscribe(draw));
     let attached = 0;
@@ -274,7 +276,7 @@ export const CanvasFeature: StructFeature = {
     sub(
       ctx.canvasEvents.subscribe((e) => {
         if (e.kind !== 'settings' || !engine.canvas3d) return;
-        const now = model.look(DefaultView).value;
+        const now = model.committedLook(DefaultView).value;
         const read = lookOf(engine.canvas3d.props);
         const shown = model.shownBackground(DefaultView).value;
         // the shown color on the view is the model's own draw; another is the engine's write, drawn over again

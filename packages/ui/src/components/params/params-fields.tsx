@@ -9,7 +9,7 @@
 import { derive } from '@molstar/core/reactive';
 import { Asset } from '@molstar/core/util/assets';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, dropTarget, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
+import { type Child, dropTarget, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../color/color-picker.js';
 import { Icon } from '../icon/icon.js';
@@ -242,6 +242,9 @@ export function Toggle(props: { binding: FieldBinding<boolean>; labelId?: string
   return el;
 }
 
+/** The keys that move a slider (a keyboard drag: begun at the first, committed at its key's release). */
+const RangeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+
 function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>; labelId?: string; unit?: string }) {
   const { param, binding, labelId, unit } = props;
   // Its unit after the number, a column of its own (styles §5); the slider reads it with its value (`aria-valuetext`).
@@ -283,6 +286,30 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
     (v) => binding.set(v),
     (v) => Object.is(v, binding.value.value),
   );
+  // The edit's phase (params §2): a press (pointer, or a key that moves it) begins it, the drag is live, the release
+  // commits it with the last value (no frame waited for), a pointercancel, Escape or the row's end cancels it.
+  const gesture = binding.gesture;
+  let pressed: 'pointer' | 'key' | undefined;
+  const begin = (by: 'pointer' | 'key') => {
+    if (pressed) return;
+    pressed = by;
+    gesture?.begin();
+  };
+  const finish = () => {
+    if (!pressed) return;
+    pressed = undefined;
+    drag.drop();
+    const v = holdNumber(Number(range.value), param);
+    if (!Object.is(v, binding.value.value)) binding.set(v);
+    gesture?.commit();
+  };
+  const cancel = () => {
+    if (!pressed) return;
+    pressed = undefined;
+    drag.drop();
+    gesture?.cancel();
+  };
+  if (gesture) onCleanup(cancel);
   const range = (
     <input
       class={classes.range}
@@ -291,7 +318,23 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
       min={String(min)}
       max={String(max)}
       step={String(step)}
+      onPointerDown={() => begin('pointer')}
+      onPointerUp={finish}
+      onPointerCancel={cancel}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          if (pressed) e.preventDefault();
+          cancel();
+        } else if (RangeKeys.has(e.key)) begin('key');
+      }}
+      onKeyUp={(e) => {
+        if (pressed === 'key' && RangeKeys.has(e.key)) finish();
+      }}
+      onBlur={finish}
       onInput={(e) => drag(holdNumber(Number(e.currentTarget.value), param))}
+      onChange={() => {
+        if (pressed === 'pointer') finish();
+      }}
     />
   ) as HTMLInputElement;
   const number = box(classes.number);

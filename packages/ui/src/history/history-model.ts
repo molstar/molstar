@@ -246,6 +246,8 @@ interface Entry<C> {
   log: string[];
   /** Runs dropped before `log[0]` (past `maxRuns`, history §5). */
   base: number;
+  /** An open group's entry: the redo list its first run cleared, given back if the group is discarded (history §1). */
+  redoBefore?: { entry: Entry<C>; after: C }[];
 }
 
 interface OpenGroup {
@@ -604,16 +606,26 @@ export class HistoryModel<C = unknown> {
   /**
    * Opens a group for an origin's calls (an agent's turn): they join one entry while it is the latest; a call of
    * another origin closes the entry, and the group's next call opens a new one under the same label. Returns its end
-   * (once; a later group of the same origin is not ended by it).
+   * (once; a later group of the same origin is not ended by it). `discard`: its runs were put back (a cancelled drag,
+   * history §1): its entry, while still the latest, is dropped, no step.
    */
-  beginGroup(label: string, origin: HistoryOrigin): () => void {
+  beginGroup(label: string, origin: HistoryOrigin): (options?: { readonly discard?: boolean }) => void {
     const key = historyGroupKey(origin);
     if (!key) throw new Error('beginGroup needs an origin with a turn');
     const group: OpenGroup = { key, label, origin };
     this.#open.set(key, group);
-    return () => {
+    return (options) => {
       if (this.#open.get(key) !== group) return;
       this.#open.delete(key);
+      const top = this.#entries[0];
+      if (options?.discard && top?.openKey === key) {
+        batch(() => {
+          this.#setEntries(this.#entries.slice(1));
+          // no step was made: what Undo took back can be put back as before
+          if (top.redoBefore) this.#setRedo(top.redoBefore);
+          this.#publish();
+        });
+      }
       for (const e of this.#entries) if (e.openKey === key) e.openKey = undefined;
     };
   }
@@ -969,10 +981,18 @@ export class HistoryModel<C = unknown> {
       maxRuns,
     );
     batch(() => {
+      const redoBefore = this.#redo;
       // A new step: what Undo took back can no longer be put back.
       this.#setRedo([]);
       this.#setEntries([
-        { step, checkpoint: checkpoint.value, openKey: group ? key : undefined, log, base },
+        {
+          step,
+          checkpoint: checkpoint.value,
+          openKey: group ? key : undefined,
+          log,
+          base,
+          ...(group && redoBefore.length ? { redoBefore } : {}),
+        },
         ...this.#entries,
       ]);
       this.#publish();

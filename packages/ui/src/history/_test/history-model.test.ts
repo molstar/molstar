@@ -241,6 +241,23 @@ describe('HistoryModel', () => {
     expect(h.steps.value.map((x) => x.label)).toEqual(['Click']);
   });
 
+  it('a discarded group (its runs put back) is no step, and the redo list is as it was before it', async () => {
+    const s = store({ a: 0 });
+    const h = new HistoryModel(s.port);
+    await h.run('set', person, async () => s.set('a', 1));
+    expectOk(await h.undo());
+    expect(h.canRedo.value).toBe(true);
+    const drag = { kind: 'person', turn: 'drag' };
+    const end = h.beginGroup('Drag', drag);
+    await h.run('move', drag, async () => s.set('a', 5));
+    await h.run('back', drag, async () => s.set('a', 0));
+    end({ discard: true });
+    expect(h.steps.value).toHaveLength(0);
+    expect(h.canRedo.value).toBe(true);
+    expectOk(await h.redo());
+    expect(s.get()).toEqual({ a: 1 });
+  });
+
   it('joins a turn into one entry until another origin runs; a group joins it too', async () => {
     const s = store({ a: 0 });
     const h = new HistoryModel(s.port);

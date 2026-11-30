@@ -16,7 +16,7 @@ import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { noAtomsReason, type Ref, type StructPlugin, type StructResult, type Target } from '@molstar/struct-plugin';
 import type { MeasureKind, MeasurementInfo } from '@molstar/struct-plugin/default';
-import { latestWins } from './clipping-model.js';
+import { latestWins } from '@molstar/ui/commands/transactions';
 
 export interface MeasureHost {
   readonly plugin: StructPlugin;

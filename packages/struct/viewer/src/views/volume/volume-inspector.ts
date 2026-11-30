@@ -21,9 +21,10 @@ import {
   valueText,
 } from '@molstar/ui/components/histogram/histogram';
 import type { TransferPoint, TransferPreset } from '@molstar/ui/components/transfer-function/transfer-function';
+import type { Transaction } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
-import type { StreamingChannel, StreamingState, VolumeInfo } from '@molstar/struct-plugin/default';
+import type { DensityField, StreamingChannel, StreamingState, VolumeInfo } from '@molstar/struct-plugin/default';
 import type { NodeInspector } from '../scene/scene-inspector.js';
 import type { DensityRows } from './density-rows.js';
 import type { VolumeRows } from './volume-rows.js';
@@ -366,12 +367,24 @@ export interface DensityGroup {
  * over its values' histogram axis and its params (v5's: shown, level in σ, color, opacity, wireframe), every change a
  * `volume.set-streaming`; the eye on and off, Retry after a failure.
  */
+/** A channel's form values: its level to the form's step. */
+function channelValues(c: StreamingChannel) {
+  return { on: c.on, level: Number(c.level.toFixed(2)), color: c.color, opacity: c.opacity, wireframe: c.wireframe };
+}
+
+const groupKey = (g: DensityGroup) => `${g.id}:${g.channels.map((c) => c.name).join()}`;
+const sameNames = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x, i) => x === b[i]);
+
 export class DensityModel {
+  /** The structure's streaming, committed ⊕ pending: an edit here shows at once, in every reader (plugin › Models). */
   readonly state: ReadonlyState<StreamingState | undefined>;
   readonly failure: ReadonlyState<string | undefined>;
   readonly unit: State<ValueUnit>;
-  /** A level dragged, by channel: shown at once, run once at the release (one step; the region is not read again). */
-  readonly #drag = new State<ReadonlyMap<string, number>>(new Map());
+  /** Each channel's form, made once and loaded in place (viewer › Volume › Density: the control under a drag stays). */
+  readonly #forms = new Map<string, ParamsFormModel>();
+  /** A marker's drag, by channel: one level transaction from its press to its release (one step). */
+  readonly #levels = new Map<string, Transaction<unknown>>();
 
   constructor(
     private readonly rows: DensityRows,
@@ -451,11 +464,39 @@ export class DensityModel {
     });
   }
 
-  /** A channel's level in the map's units (dragged, else the stream's) and its values' statistics. */
+  /** The channels' names, told only when they change: what the views key their rows by (never a value they edit). */
+  get channelNames(): ReadonlyState<readonly string[]> {
+    return derive(this.state, (s) => (s?.channels ?? []).map((c) => c.name), sameNames);
+  }
+
+  /** The groups' keys (the group and its channels), told only when they change: the level rows' identities. */
+  get groupKeys(): ReadonlyState<readonly string[]> {
+    return derive(this.groups, (gs) => gs.map(groupKey), sameNames);
+  }
+
+  /** A group by its key, as it is now. */
+  groupOf(key: string): DensityGroup | undefined {
+    return this.groups.value.find((g) => groupKey(g) === key);
+  }
+
+  /** A channel by name (committed ⊕ pending). */
+  channel(name: string): ReadonlyState<StreamingChannel | undefined> {
+    let c = this.#channels.get(name);
+    if (!c) {
+      c = derive(this.state, (s) => s?.channels.find((x) => x.name === name));
+      this.#channels.set(name, c);
+    }
+    return c;
+  }
+
+  /** One state per channel (its form's load and its rows read it). */
+  readonly #channels = new Map<string, ReadonlyState<StreamingChannel | undefined>>();
+
+  /** A channel's level in the map's units (dragged: the overlay's) and its values' statistics. */
   #levelOf(name: string): ReadonlyState<{ value: number; stats: ValueStats } | undefined> {
-    return derive([this.state, this.#drag], (s, drag) => {
+    return derive(this.state, (s) => {
       const c = s?.channels.find((x) => x.name === name);
-      return c?.stats ? { value: drag.get(name) ?? fromSigma(c.level, c.stats), stats: c.stats } : undefined;
+      return c?.stats ? { value: fromSigma(c.level, c.stats), stats: c.stats } : undefined;
     });
   }
 
@@ -485,8 +526,15 @@ export class DensityModel {
       this.unit.value === 'sigma' && fromSigma(typed, c.stats) === value
         ? typed
         : Number(sigmaOf(value, c.stats).toFixed(3));
-    void this.rows.setStreaming({ structure: this.structure, channels: { [name]: { on: c.on, level } } });
+    void this.#edit(name, 'level', level);
     return true;
+  }
+
+  /** A one-shot edit of a channel's field (a typed level, a color picked): one transaction, one step. */
+  #edit(name: string, field: DensityField, value: unknown) {
+    const tx = this.rows.density.edit(this.structure, name, field);
+    tx.update(value);
+    return tx.commit();
   }
 
   /** A channel's color tile: its color. */
@@ -495,49 +543,57 @@ export class DensityModel {
   }
 
   setColor(name: string, color: number) {
-    const c = this.state.value?.channels.find((x) => x.name === name);
-    if (c) void this.rows.setStreaming({ structure: this.structure, channels: { [name]: { on: c.on, color } } });
+    if (this.state.value?.channels.some((x) => x.name === name)) void this.#edit(name, 'color', color);
   }
 
   /** A group's markers: each channel's level (negative ones enclose below, EC-115), its color, hidden when off. */
   levelsOf(group: DensityGroup): ReadonlyState<readonly IsoLevel[]> {
-    return derive([this.state, this.#drag], (s, drag) =>
+    return derive(this.state, (s) =>
       (s?.channels ?? [])
         .filter((c) => groupOf(c.name) === group.id)
         .map((c) => ({
           id: c.name,
           label: c.label,
-          value: drag.get(c.name) ?? fromSigma(c.level, group.stats),
+          value: fromSigma(c.level, group.stats),
           color: c.color,
           hidden: !c.on,
         })),
     );
   }
 
+  /** A marker dragged: its channel's level transaction (begun at the first move), the level in σ shown everywhere. */
   moveLevel(name: string, value: number) {
-    const next = new Map(this.#drag.value);
-    next.set(name, value);
-    this.#drag.set(next);
+    const c = this.state.value?.channels.find((x) => x.name === name);
+    if (!c?.stats) return;
+    let tx = this.#levels.get(name);
+    if (!tx || tx.phase !== 'open') {
+      tx = this.rows.density.edit(this.structure, name, 'level');
+      this.#levels.set(name, tx);
+    }
+    tx.update(Number(sigmaOf(value, c.stats).toFixed(2)));
   }
 
-  /** The release: the dragged levels in σ, one run (one step). */
+  /** The release: the dragged levels committed, one step each (the command coalesces their gesture). */
   async commitLevels(group: DensityGroup): Promise<void> {
-    const drag = this.#drag.value;
-    const channels: Record<string, { on: boolean; level: number }> = {};
-    for (const c of this.state.value?.channels ?? []) {
-      const v = drag.get(c.name);
-      if (v !== undefined && groupOf(c.name) === group.id)
-        channels[c.name] = { on: c.on, level: Number(sigmaOf(v, group.stats).toFixed(2)) };
-    }
-    try {
-      if (Object.keys(channels).length) await this.rows.setStreaming({ structure: this.structure, channels });
-    } finally {
-      this.#drag.set(new Map());
-    }
+    const open = [...this.#levels].filter(([name]) => groupOf(name) === group.id);
+    for (const [name] of open) this.#levels.delete(name);
+    await Promise.all(open.map(([, tx]) => tx.commit()));
   }
 
-  /** A channel's params (v5's): shown, level in σ, color, opacity, wireframe. */
-  channelForm(c: StreamingChannel): ParamsFormModel {
+  /** A drag that ended without a release (a pointercancel): its levels' transactions cancelled, nothing kept. */
+  async cancelLevels(group: DensityGroup): Promise<void> {
+    const open = [...this.#levels].filter(([name]) => groupOf(name) === group.id);
+    for (const [name] of open) this.#levels.delete(name);
+    await Promise.all(open.map(([, tx]) => tx.cancel()));
+  }
+
+  /**
+   * A channel's params (v5's): shown, level in σ, color, opacity, wireframe. Made once per channel and loaded in place
+   * by its view (`loadChannel`); each path's edit one transaction on `models.density` (a drag live, one step).
+   */
+  channelForm(name: string): ParamsFormModel {
+    let form = this.#forms.get(name);
+    if (form) return form;
     const params: PD.Params = {
       on: PD.Boolean(true, { label: 'Shown' }),
       level: PD.Numeric(1.5, { min: -10, max: 10, step: 0.1 }, { label: 'Level' }),
@@ -545,22 +601,18 @@ export class DensityModel {
       opacity: PD.Numeric(0.3, { min: 0, max: 1, step: 0.01 }, { label: 'Opacity' }),
       wireframe: PD.Boolean(false, { label: 'Wireframe' }),
     };
-    const values = {
-      on: c.on,
-      level: Number(c.level.toFixed(2)),
-      color: c.color,
-      opacity: c.opacity,
-      wireframe: c.wireframe,
-    };
-    return new ParamsFormModel(params, values as never, {
-      onChange: (next, changed) => {
-        const n = next as Values;
-        void this.rows.setStreaming({
-          structure: this.structure,
-          channels: { [c.name]: { on: n.on as boolean, [changed]: n[changed] } },
-        });
-      },
+    const c = this.channel(name).value;
+    form = new ParamsFormModel(params, (c ? channelValues(c) : {}) as never, {
+      transactions: { begin: (path) => this.rows.density.edit(this.structure, name, path as DensityField) },
     });
+    this.#forms.set(name, form);
+    return form;
+  }
+
+  /** A channel's form loaded with what the stream holds now (committed ⊕ pending: its own drag loads back as itself). */
+  loadChannel(name: string) {
+    const c = this.channel(name).value;
+    if (c) this.channelForm(name).load(channelValues(c) as never);
   }
 
   /** The eye (on, off; Retry after a failure). */

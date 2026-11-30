@@ -21,7 +21,9 @@ import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/plugin/st
 import { SubstanceStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/substance';
 import { TransparencyStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/transparency';
 import { WiggleStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/wiggle';
+import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { Cmd } from '../../commands/table.js';
+import { overlay } from '../../models/overlay.js';
 import type { Counts, ScriptExpression } from '../../selection/types.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
@@ -295,9 +297,72 @@ export class StructLayersModel {
     });
   }
 
+  /**
+   * A structure's layers, committed ⊕ pending: an open edit of a layer's value (`layer:<ref>`) laid over (plugin ›
+   * Models › Overlay).
+   */
   layers(structure: Ref): ReadonlyState<readonly StyleLayer[]> {
-    return derive(this.scene.node(structure), () => this.now(structure));
+    const committed = this.committed(structure);
+    const t = this.transactions;
+    if (!t) return committed;
+    let composed = this.#composed.get(structure);
+    if (composed) return composed;
+    composed = overlay(committed, t, 'layer:', (layers, key, v) => {
+      const ref = key.slice(6);
+      const i = layers.findIndex((l) => l.ref === ref);
+      if (i < 0 || Object.is(layers[i].value, v)) return layers;
+      const out = layers.slice();
+      out[i] = withValue(layers[i], v);
+      return out;
+    });
+    this.#composed.set(structure, composed);
+    return composed;
   }
+
+  /** A structure's layers as the engine has them, no edit laid over. */
+  committed(structure: Ref): ReadonlyState<readonly StyleLayer[]> {
+    let c = this.#committed.get(structure);
+    if (!c) {
+      c = derive(this.scene.node(structure), () => this.now(structure));
+      this.#committed.set(structure, c);
+    }
+    return c;
+  }
+
+  /** One state per structure each (a hide and every view read them again and again). */
+  readonly #committed = new Map<Ref, ReadonlyState<readonly StyleLayer[]>>();
+  readonly #composed = new Map<Ref, ReadonlyState<readonly StyleLayer[]>>();
+
+  /** The transactions and commands a layer's edit runs through (set once by the feature). */
+  transactions: Transactions | undefined;
+  commands: (() => { run(id: string, args: object, options: object): Promise<TxSent> }) | undefined;
+
+  /**
+   * A layer value's edit (ui commands §4.8): `layer:<ref>`, sent as `representation.update-layer { ref, value }` with
+   * the transaction's gesture (it coalesces: a drag is one step).
+   */
+  edit(ref: Ref): Transaction<unknown> {
+    const t = this.transactions;
+    const commands = this.commands;
+    const at = parseLayerRef(ref);
+    if (!t || !commands || !at) throw new Error(`No layer '${ref}' to edit`);
+    return t.begin<unknown>({
+      key: layerKey(ref),
+      read: derive(this.scene.node(at.structure), () => this.stored(at.structure).find((l) => l.id === at.id)?.value),
+      equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+      label: 'Change a layer',
+      send: (value, { gesture }) => commands().run('representation.update-layer', { ref, value }, { gesture }),
+    });
+  }
+}
+
+/** A layer's key (ui commands §4.8): its ref (`<structure>/looks/<id>`). */
+export const layerKey = (ref: Ref) => `layer:${ref}`;
+
+/** A layer with another value, its `where` still read when asked. */
+function withValue(layer: StyleLayer, value: unknown): StyleLayer {
+  const descriptors = Object.getOwnPropertyDescriptors(layer);
+  return Object.defineProperties({}, { ...descriptors, value: { value, enumerable: true } }) as StyleLayer;
 }
 
 /**

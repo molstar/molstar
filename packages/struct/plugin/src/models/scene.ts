@@ -9,9 +9,11 @@
 
 import { transientCells } from '../engine/transient-cells.js';
 import { batch, derive, KeyedState, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { State as EngineState, StateObjectCell } from '@molstar/core/state';
+import type { State as EngineState, StateObjectCell, StateTransform } from '@molstar/core/state';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { EngineDataChange } from '../engine/bridge.js';
+import { parsePath, withValueAt } from '@molstar/ui/forms/params-paths';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
@@ -45,6 +47,19 @@ export function hiddenContents(tags: readonly string[] | undefined): readonly Hi
   return tag ? (JSON.parse(tag.slice(HiddenContentsTag.length)) as HiddenContent[]) : [];
 }
 
+/**
+ * A structure cell's hidden contents (plugin › Scene › Visibility): its `hiddenParts` state flag (no version: hiding
+ * evaluates only the components that change, core tree.md "State flags without versions"), each a content as JSON;
+ * an older session's tag otherwise.
+ */
+export function hiddenContentsOf(
+  cell: { readonly transform: { readonly tags?: readonly string[] }; readonly state: StateTransform.State } | undefined,
+): readonly HiddenContent[] {
+  const parts = cell?.state.hiddenParts;
+  if (parts?.length) return parts.map((p) => JSON.parse(p) as HiddenContent);
+  return hiddenContents(cell?.transform.tags);
+}
+
 /** What the scene model reads: the engine's data tree and the bridge's writes. */
 export interface SceneModelSource {
   readonly state: EngineState;
@@ -69,6 +84,30 @@ interface Survey {
   readonly survey: StructureSurvey;
 }
 
+/**
+ * A scene node's key for a transaction (ui commands §4.8): its ref and a form path (`type:cartoon/alpha`, ui params §4:
+ * the paths a `ParamsFormModel` edits, so a form's key is the cell's) or `visible`.
+ */
+export const cellKey = (ref: Ref, path: string) => `cell:${ref}/${path}`;
+
+/**
+ * A node's params with each open transaction on `cell:<ref>/<path>` laid over (plugin › Models › Overlay): what
+ * `scene.read-node` returns and a form loads. `params` itself while none is open; only the records on a key's path
+ * copied.
+ */
+export function composeCell(transactions: Transactions | undefined, ref: Ref, params: object): object {
+  if (!transactions || transactions.optimistic.size === 0) return params;
+  const prefix = cellKey(ref, '');
+  let out = params;
+  for (const [key, v] of transactions.optimistic) {
+    if (!key.startsWith(prefix)) continue;
+    const path = key.slice(prefix.length);
+    if (path === 'visible') continue;
+    out = withValueAt(out, parsePath(path), v);
+  }
+  return out;
+}
+
 export class StructSceneModel implements SceneModel {
   private readonly nodes = new KeyedState<Ref, SceneNode>(sameNode);
   /** Children by parent (`Root` for the roots), and by `<parent>\0<group>`. */
@@ -86,7 +125,7 @@ export class StructSceneModel implements SceneModel {
   private readonly _kinds: State<readonly SceneKind[]>;
   private readonly sources: { focused: State<Ref | undefined>; selection: State<readonly Ref[]> };
   /** The cell's transform version and object each node was derived from: a change of either is a new version. */
-  private readonly stamps = new Map<Ref, { transform: string; obj: unknown }>();
+  private readonly stamps = new Map<Ref, { transform: string; obj: unknown; hidden: unknown }>();
   private readonly unlisten: () => void;
   private readonly schedule: (work: () => void) => void;
   private readonly config: SceneConfig;
@@ -98,6 +137,10 @@ export class StructSceneModel implements SceneModel {
 
   /** Nodes derived since the model was made: one changed cell is one derivation (plugin › Scene). */
   derivations = 0;
+  #transactions: Transactions | undefined;
+  #stopTransactions: (() => void) | undefined;
+  /** The nodes whose `visible` an open transaction overlays now. */
+  #overlaid = new Set<Ref>();
 
   readonly roots: ReadonlyState<readonly SceneNode[]>;
   readonly current: ReadonlyState<readonly Ref[]>;
@@ -139,6 +182,51 @@ export class StructSceneModel implements SceneModel {
 
   node(id: Ref): ReadonlyState<SceneNode | undefined> {
     return this.nodes.key(id);
+  }
+
+  /**
+   * The transactions whose optimistic `visible` (`cell:<ref>/visible`) the nodes compose (plugin › Models › Overlay):
+   * an eye's edit shows in every reader in the flush it is made. Set once by the scene feature.
+   */
+  set transactions(transactions: Transactions) {
+    this.#stopTransactions?.();
+    this.#transactions = transactions;
+    this.#stopTransactions = transactions.revision.listen(() => this.#overlayChanged());
+  }
+
+  /** A node as the engine has it, no edit laid over (History, saving, an agent: plugin › Models › Overlay). */
+  committed(id: Ref): SceneNode | undefined {
+    const node = this.nodes.get(id);
+    if (!node || !this.#overlaid.has(id)) return node;
+    const cell = this.source.state.cells.get(id);
+    return cell ? { ...node, visible: !cell.state.isHidden } : node;
+  }
+
+  /** A node's eye as a transaction (`scene.set-visibility`, one step): its rows show it at once. */
+  edit(id: Ref, path: 'visible', commands: () => { run(id: string, args: object, o: object): Promise<TxSent> }) {
+    const transactions = this.#transactions;
+    if (!transactions) throw new Error('The scene model has no transactions');
+    return transactions.begin<boolean>({
+      key: cellKey(id, path),
+      // the cell's flag after each engine write (the node itself shows the optimistic value)
+      read: derive(this.source.data, () => !this.source.state.cells.get(id)?.state.isHidden),
+      label: 'Show or hide',
+      send: (visible, { gesture }) => commands().run('scene.set-visibility', { node: id, visible }, { gesture }),
+    });
+  }
+
+  /** The keys of open `visible` transactions changed: those nodes (and those no longer open) derived again. */
+  #overlayChanged() {
+    const t = this.#transactions;
+    if (!t || this.disposed) return;
+    const now = new Set<Ref>();
+    for (const key of t.optimistic.keys()) {
+      if (key.startsWith('cell:') && key.endsWith('/visible')) now.add(key.slice(5, -8));
+    }
+    if (!now.size && !this.#overlaid.size) return;
+    const refs = new Set([...this.#overlaid, ...now]);
+    this.#overlaid = now;
+    this.deriveNow([...refs].filter((r) => this.source.state.cells.has(r)));
   }
 
   /** The node now (no state made). */
@@ -246,6 +334,7 @@ export class StructSceneModel implements SceneModel {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.#stopTransactions?.();
     this.unlisten();
     this.lazyListeners.clear();
   }
@@ -306,11 +395,24 @@ export class StructSceneModel implements SceneModel {
     const p = kind.parent(view);
     const parent = p === 'skip-to-parent' ? this.nodeAncestor(view.parent) : p;
     const prev = this.nodes.get(ref);
-    const next = this.makeNode(cell, view, kind, parent);
+    let next = this.makeNode(cell, view, kind, parent);
+    // a cell cleared below a Null object (an emptied component's representation) keeps the name it had: its object
+    // gone, its kind's generic name would replace "Ball & Stick" while the entity is hidden
+    if (!cell.obj && cell.status === 'ok' && prev && prev.kind === next.kind && prev.label !== next.label)
+      next = { ...next, label: prev.label };
     const stamp = this.stamps.get(ref);
+    // the hidden contents are a flag without a version: their change reads the Entities rows again in place, from the
+    // survey the node has (no new version, so no lazy group made pending: no "Loading…" row for an eye)
+    const hidden = cell.state.hiddenParts;
     const sameStamp = stamp?.transform === cell.transform.version && stamp.obj === cell.obj;
-    if (prev && sameStamp && sameNodeContent(prev, next)) return;
-    this.stamps.set(ref, { transform: cell.transform.version, obj: cell.obj });
+    if (prev && sameStamp && sameNodeContent(prev, next)) {
+      if (stamp.hidden !== hidden) {
+        this.stamps.set(ref, { ...stamp, hidden });
+        this.refreshEntities(prev);
+      }
+      return;
+    }
+    this.stamps.set(ref, { transform: cell.transform.version, obj: cell.obj, hidden });
     const node = { ...next, version: ++this.version } as SceneNode;
     if (prev && (prev.parent !== node.parent || prev.group !== node.group)) this.leave(prev, dirty);
     this.join(node, dirty);
@@ -332,7 +434,7 @@ export class StructSceneModel implements SceneModel {
       group: kind.group,
       label: kind.label(view),
       tags: tags ? tags.filter((t) => !t.startsWith(InternalTagPrefix)) : Empty_,
-      visible: !cell.state.isHidden,
+      visible: this.#visibleOf(cell),
       state,
       error:
         state === 'error'
@@ -347,6 +449,16 @@ export class StructSceneModel implements SceneModel {
       ...(kind.update ? { update: kind.update } : {}),
       version: 0,
     };
+  }
+
+  /** The eye, committed ⊕ pending: an open transaction's value over the cell's flag. */
+  #visibleOf(cell: StateObjectCell): boolean {
+    const t = this.#transactions;
+    if (t && this.#overlaid.has(cell.transform.ref)) {
+      const v = t.optimistic.get(cellKey(cell.transform.ref, 'visible'));
+      if (typeof v === 'boolean') return v;
+    }
+    return !cell.state.isHidden;
   }
 
   private cellView(cell: StateObjectCell): CellView {
@@ -545,7 +657,7 @@ export class StructSceneModel implements SceneModel {
     if (this.nodes.get(id)?.kind !== 'structure') return;
     this.groups.set(key, Pending);
     this.ensureSurvey(id, (survey, node) => {
-      const hidden = hiddenContents(this.source.state.cells.get(id)?.transform.tags);
+      const hidden = hiddenContentsOf(this.source.state.cells.get(id));
       const rows = entityRows(node, survey, new Set(hidden.flatMap((h) => (h.id ? [h.id] : []))));
       batch(() => {
         this.lists.set(key, rows.entities);
@@ -553,6 +665,17 @@ export class StructSceneModel implements SceneModel {
         this.groups.set(key, { state: 'ready', count: rows.entities.length });
       });
     });
+  }
+
+  /** A structure's Entities rows, when made, read again with its hidden contents now (the survey kept). */
+  private refreshEntities(node: SceneNode) {
+    const key = `${node.id}\0entities`;
+    const survey = this.surveys.get(node.id);
+    if (this.groups.get(key)?.state !== 'ready' || !survey || survey.version !== node.version) return;
+    const hidden = hiddenContentsOf(this.source.state.cells.get(node.id));
+    const rows = entityRows(node, survey.survey, new Set(hidden.flatMap((h) => (h.id ? [h.id] : []))));
+    this.lists.set(key, rows.entities);
+    for (const [entity, chains] of rows.chains) this.lists.set(entity, chains);
   }
 
   private lazy(work: () => void) {

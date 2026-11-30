@@ -26,10 +26,20 @@ type Run = (id: string, args?: object, options?: { gesture?: string }) => Promis
 const loadVolumeViews = () => import('../volume/volume-view.js');
 type VolumeViews = Awaited<ReturnType<typeof loadVolumeViews>>;
 
-/** What the chunk draws, once it is loaded (made in the region's scope: an element after an await has none). */
+/** The chunk once loaded: read synchronously by every later draw (viewer › Scene › Inspector: no empty frame). */
+let volumeViews: VolumeViews | undefined;
+
+/**
+ * What the chunk draws, once it is loaded (made in the region's scope: an element after an await has none); at once
+ * when it is.
+ */
 function LazyVolume(props: { draw(v: VolumeViews): Child }) {
-  const loaded = new State<VolumeViews | undefined>(undefined);
-  void loadVolumeViews().then((v) => loaded.set(v));
+  const loaded = new State<VolumeViews | undefined>(volumeViews);
+  if (!volumeViews)
+    void loadVolumeViews().then((v) => {
+      volumeViews = v;
+      loaded.set(v);
+    });
   return <Show when={loaded}>{(v) => props.draw(v)}</Show>;
 }
 

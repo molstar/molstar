@@ -23,6 +23,7 @@ import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
 import { type IsoLevel, volumeSourceId } from './config.js';
+import { DensityStreams } from './density.js';
 import { DensityRegionsModel, type VolumeInfo, VolumesModel } from './model.js';
 import { StreamingScopes } from './streaming-scopes.js';
 import type { StructSceneModel } from '../../models/scene.js';
@@ -164,6 +165,11 @@ declare module '../../commands/types.js' {
      * Streaming): what a Density view reads `volume.get-streaming` again on, for the region's histogram.
      */
     readonly densityRegions: ReadonlyState<ReadonlyMap<Ref, number>>;
+    /**
+     * Each structure's density streaming, committed ⊕ pending (plugin › Volumes › Streaming, › Models › Overlay): what
+     * `volume.get-streaming` returns; `edit` a channel field's transaction, `committed` the engine's value.
+     */
+    readonly density: DensityStreams;
   }
 }
 
@@ -418,6 +424,8 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
         ...commit,
         id: 'volume.set-streaming',
         title: 'Density streaming',
+        // a channel's drag is one step (a transaction's sends carry one gesture, plugin › History)
+        coalesce: 'volume.set-streaming',
         reshapesScene: true,
         params: () => ({
           structure: PD.Text(''),
@@ -486,11 +494,19 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
   ];
 }
 
-const Parts = new WeakMap<object, { model: VolumesModel; streams: StreamingScopes; regions: DensityRegionsModel }>();
+const Parts = new WeakMap<
+  object,
+  { model: VolumesModel; streams: StreamingScopes; regions: DensityRegionsModel; density: DensityStreams }
+>();
 
 /** The streams' read scopes of the plugin whose config this is (the runs bind and read them). */
 export function streamsOf(config: object): StreamingScopes | undefined {
   return Parts.get(config)?.streams;
+}
+
+/** `models.density` of the plugin whose config this is (the runs commit their reads to it). */
+export function densityOf(config: object): DensityStreams | undefined {
+  return Parts.get(config)?.density;
 }
 
 export const Volume: StructFeature = {
@@ -501,12 +517,13 @@ export const Volume: StructFeature = {
     const model = new VolumesModel(ctx.engine, ctx.config.volume.histogramBins);
     const streams = new StreamingScopes(ctx.engine, () => securityPartOf(ctx.config)?.assets);
     const regions = new DensityRegionsModel(ctx.engine);
-    Parts.set(ctx.config, { model, streams, regions });
-    return { volumes: model.state, densityRegions: regions.state };
+    const density = new DensityStreams(ctx.commands.transactions, () => ctx.commands);
+    Parts.set(ctx.config, { model, streams, regions, density });
+    return { volumes: model.state, densityRegions: regions.state, density };
   },
   commands: volumeCommands,
   async init(ctx) {
-    const { model, streams, regions } = Parts.get(ctx.config)!;
+    const { model, streams, regions, density } = Parts.get(ctx.config)!;
     // streamed density's nodes (plugin › Volumes › Streaming), their kinds from a chunk (none in the app's start)
     const { DensityChannelKind, DensityKind, StreamingTransformers } = await import('./kinds.js');
     regions.behavior = StreamingTransformers.behavior;
@@ -527,6 +544,8 @@ export const Volume: StructFeature = {
       model.update(change);
       streams.update(change);
       regions.update(change);
+      // Undo, a restore: the streams read again (a run's own reads commit as they end)
+      density._invalidate();
     });
     return () => {
       sub.unsubscribe();

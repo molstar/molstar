@@ -229,6 +229,11 @@ export interface CommandDefinition<Ctx> {
   /** What a run may change, which decides what runs beside it (commands §2.4; default `commit`). */
   effect?: CommandEffect;
   /**
+   * It waits for the open transactions to end before it queues (commands §4.8): a save or a kept scene never holds a
+   * value half dragged. Before the lane, so a transaction's last send is never queued behind it.
+   */
+  awaitsEdits?: boolean;
+  /**
    * What a run would change, changing nothing: answers `run(id, args, { dryRun: true })` (commands §4.6). The value is
    * the command's own (a diff, an export's plan). In `run`'s order; `args` are a `CommandArgs`, typed `object` so a
    * definition may name its own args type.

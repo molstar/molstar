@@ -5,14 +5,15 @@
  */
 
 // A structure's Density row and its channels (viewer › Volume › Rows), headless, a chunk Scene loads at the first
-// structure: the streaming as `volume.get-streaming` reads it (the latest read wins), the row's facts, eye and menu,
+// structure: the streaming as `plugin.models.density` holds it (committed ⊕ pending: a channel dragged in the Density
+// form shows here in the same flush), read by `volume.get-streaming` when its nodes move; the row's facts, eye and menu,
 // a channel's level, color and eye, each action a `volume.set-streaming` run as the person's.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
-import type { StreamingState } from '@molstar/struct-plugin/default';
+import type { DensityStreams, StreamingState } from '@molstar/struct-plugin/default';
 import { hexOf } from './volume-words.js';
 
 export interface DensityRowsHost {
@@ -23,7 +24,9 @@ export interface DensityRowsHost {
 const num = (n: number) => n.toFixed(2).replace('-', '−');
 
 export class DensityRows {
-  readonly #streams = new State<ReadonlyMap<Ref, StreamingState>>(new Map());
+  /** The plugin's streams, committed ⊕ pending (plugin › Models › Overlay). */
+  readonly density: DensityStreams;
+  readonly #streams: ReadonlyState<ReadonlyMap<Ref, StreamingState>>;
   /** What each structure's last read was asked for (its node's and its density's versions). */
   readonly #asked = new Map<Ref, string>();
   /** Each structure's latest read: an earlier one that answers later is dropped. */
@@ -41,6 +44,8 @@ export class DensityRows {
     /** σ or map units, shared with the volume rows and the inspectors. */
     readonly unit: State<ValueUnit>,
   ) {
+    this.density = (host.plugin.models as unknown as { density: DensityStreams }).density;
+    this.#streams = this.density.state;
     // a new region streamed (no node moves): its structure read again, for the region's histograms (viewer › Volume ›
     // Density)
     const regions = host.plugin.models.densityRegions as ReadonlyState<ReadonlyMap<Ref, number>> | undefined;
@@ -83,10 +88,8 @@ export class DensityRows {
         run(id: string, args: object): Promise<StructResult<StreamingState>>;
       }
     ).run('volume.get-streaming', { structure });
+    // the run committed its read to `models.density`: what this view reads
     if (this.#disposed || this.#reads.get(structure) !== seq || !r.ok || !r.value) return undefined;
-    const next = new Map(this.#streams.value);
-    next.set(structure, r.value);
-    this.#streams.set(next);
     return r.value;
   }
 

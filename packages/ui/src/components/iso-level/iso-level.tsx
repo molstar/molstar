@@ -62,6 +62,8 @@ export interface IsoLevelProps {
   onChange(id: string, value: number): void;
   /** The end of a gesture (a drag let go, a key released): the changes since are one step. */
   onCommit?(): void;
+  /** A drag that ended without a release (a pointercancel): nothing kept. Without it, `onCommit`. */
+  onCancel?(): void;
 }
 
 /** Arrow-key steps in σ (Shift, PageUp/PageDown: the big one); without σ, a hundredth and a tenth of the range. */
@@ -121,6 +123,7 @@ function IsoLevels(props: IsoLevelProps & { stats: ValueStats }) {
         },
         move: (id, at) => props.onChange(id, axis.valueAt(at.x)),
         end: commit,
+        cancel: () => (props.onCancel ? props.onCancel() : commit()),
       },
       { snap: true },
     );

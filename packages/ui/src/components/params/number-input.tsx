@@ -120,7 +120,7 @@ export function NumberInput(props: {
  * offered since the last frame is published, so a drag back to the last dragged value after a change from elsewhere (a
  * typed value, a reset) is set again, and a resume sets nothing stale.
  */
-export function frameInput<T>(set: (v: T) => void, holds: (v: T) => boolean): (v: T) => void {
+export function frameInput<T>(set: (v: T) => void, holds: (v: T) => boolean): ((v: T) => void) & { drop(): void } {
   let pending = false;
   // Never equal: each frame's offer is published; whether it is new is the field's to say, not the last offer's.
   const offered = frameState<T | undefined>(undefined, () => false);
@@ -129,8 +129,14 @@ export function frameInput<T>(set: (v: T) => void, holds: (v: T) => boolean): (v
     pending = false;
     if (!holds(v as T)) set(v as T);
   });
-  return (v) => {
+  const offer = (v: T) => {
     pending = true;
     offered.offer(v);
   };
+  // A cancelled drag: what was offered since the last frame is not set.
+  return Object.assign(offer, {
+    drop: () => {
+      pending = false;
+    },
+  });
 }

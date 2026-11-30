@@ -21,6 +21,7 @@ import {
   frame,
   frameState,
   on,
+  onCleanup,
   Show,
   setAttr,
   setStyle,
@@ -230,6 +231,10 @@ export function MultiSelectRow(props: {
       </Row>
       <Show when={open}>
         {() => {
+          // One edit from open to close (params §3): the choices between are allowed (None mid-choice), the close
+          // commits and is judged there.
+          binding.gesture?.begin();
+          if (binding.gesture) onCleanup(() => binding.gesture?.commit());
           const query = state('');
           const off = (o: unknown) => props.disabled?.value?.get(o);
           // All and None set what can be picked; a choice that cannot keeps its state

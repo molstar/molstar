@@ -14,6 +14,7 @@
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { latestWins } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { IconName } from '@molstar/ui/components/icon/icon';
@@ -25,34 +26,6 @@ export interface ClippingHost {
 }
 
 let gestures = 0;
-
-/**
- * A read run one at a time, the latest wins: a call while one runs joins it and makes it read once more after, so
- * reads never interleave (two lists set out of order) and a caller awaits the state its own call asked for.
- */
-export function latestWins(read: () => Promise<void>): { run(): Promise<void>; idle(): Promise<void> } {
-  let running: Promise<void> | undefined;
-  let again = false;
-  return {
-    run() {
-      if (running) {
-        again = true;
-        return running;
-      }
-      const loop = async () => {
-        do {
-          again = false;
-          await read();
-        } while (again);
-      };
-      running = loop().finally(() => {
-        running = undefined;
-      });
-      return running;
-    },
-    idle: () => running ?? Promise.resolve(),
-  };
-}
 
 export const CutShapeLabels: Readonly<Record<CutShape, string>> = {
   plane: 'Plane',

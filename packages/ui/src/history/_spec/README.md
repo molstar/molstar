@@ -17,7 +17,11 @@ its sections (`history §3`).
 - **A step is one undoable run, or one group**, with a checkpoint taken before it. `group` is atomic (all or nothing;
   with `onFailure: 'continue'` each run inside keeps its own checkpoint). `beginGroup(label, origin)` returns its end
   (one form; an end called late does not end a later group of the origin): an origin's turn (an agent's), whose runs
-  join one entry while it is the latest; another origin's call closes it.
+  join one entry while it is the latest; another origin's call closes it. A gesture's group ends at its end (commands
+  §4.6 `endGesture`), not at the next other call. `end({ discard: true })`: its runs were put back (a cancelled drag),
+  so its entry, still the latest, is dropped: no step, and the redo list is as it was before it. Why: a drag cancelled
+  is no change to undo. **Amendment** (a public API, approved by the author, 2026-11-30): `beginGroup`'s end takes
+  `{ discard }`.
 - **Top-level work is serialized** (one lock): each run has its checkpoint, so a failed one is restored without touching
   another's work. Work that passes its context back (`within`) is part of that step: no lock, no step.
 - **A step's `target`** (`run`'s option, text or a function of the value): what it changed, said beside its label (§4);

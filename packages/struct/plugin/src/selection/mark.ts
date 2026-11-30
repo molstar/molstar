@@ -200,7 +200,7 @@ export function selectionMarkContrast(
     scheduled = false;
     if (disposed) return;
     const parts = selection.parts.value;
-    const next = parts.size ? resolveMark(drawnColors(engine, parts), canvas.look().value.marking) : undefined;
+    const next = parts.size ? resolveMark(drawnColors(engine, parts), canvas.committedLook().value.marking) : undefined;
     const now = canvas.shownMark.value;
     if (
       next?.selectColor !== now?.selectColor ||
@@ -220,7 +220,7 @@ export function selectionMarkContrast(
   const offs = [
     selection.parts.listen(schedule),
     engineData.listen(schedule),
-    canvas.look().listen(schedule),
+    canvas.committedLook().listen(schedule),
     settle.add({
       collect(out: PendingWork[]) {
         if (scheduled) out.push({ kind: 'derived', label: 'selection: the mark’s contrast' });

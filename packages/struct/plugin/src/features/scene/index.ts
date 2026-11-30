@@ -44,7 +44,7 @@ declare module '../../commands/table.js' {
     /** What is under a point or along a ray, as a target and its label; `null` for nothing (or what is hidden). */
     'scene.pick': Cmd<ScenePickArgs, ScenePick | null>;
     /** A node's own params and their definition (a view's form); `null` for a node without params. */
-    'scene.read-node': Cmd<{ node: Ref }, SceneNodeParams | null>;
+    'scene.read-node': Cmd<{ node: Ref; committed?: boolean }, SceneNodeParams | null>;
   }
 }
 
@@ -203,10 +203,16 @@ export const Scene: StructFeature = {
   title: 'Scene',
   models(ctx) {
     const scene = new StructSceneModel({ state: ctx.engine.state.data, data: ctx.engineData }, { config: ctx.config });
+    // an eye's open transaction is the nodes' `visible` (plugin › Models › Overlay)
+    scene.transactions = ctx.commands.transactions;
     const properties = new StructPropertiesModel(ctx.engine, scene);
     return { scene, properties };
   },
-  commands: (ctx) => [...sceneCommands(ctx), ...pickStub(ctx), readNodeCommand(ctx.engine, () => ctx.models.scene)],
+  commands: (ctx) => [
+    ...sceneCommands(ctx),
+    ...pickStub(ctx),
+    readNodeCommand(ctx.engine, () => ctx.models.scene, ctx.commands.transactions),
+  ],
   behaviors: [PropertiesOnLoad],
   init(ctx) {
     const { scene, properties } = ctx.models;

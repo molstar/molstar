@@ -127,7 +127,7 @@ function planEnv(ctx: StructFeatureContext): PlanEnv {
   const cam = (ctx.models as { camera?: StructModels['camera'] }).camera?.view(DefaultView).value;
   return {
     config: ctx.config,
-    look: ctx.models.canvas.look(DefaultView).value,
+    look: ctx.models.canvas.committedLook(DefaultView).value,
     ...(cam
       ? {
           camera: {
@@ -278,7 +278,7 @@ export const ExportFeature: StructFeature = {
         const now = model.queue.value;
         if (waiting.join() !== now.waiting.join()) model.setQueue({ ...now, waiting });
       }),
-      ctx.models.canvas.look(DefaultView).subscribe(() => model.refresh()),
+      ctx.models.canvas.committedLook(DefaultView).subscribe(() => model.refresh()),
       ctx.views.subscribe((views) => {
         for (const s of sizes) s.unsubscribe();
         sizes = views.map((v) => v.size.subscribe(() => model.refresh()));

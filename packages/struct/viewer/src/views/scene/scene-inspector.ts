@@ -11,7 +11,7 @@
 // (EC-42); a new node, a new form.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import { deepEqual, isPlainRecord } from '@molstar/core/util/object';
+import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -107,25 +107,6 @@ export function changedPath(a: unknown, b: unknown, prefix = ''): string | undef
   if (differ.length !== 1) return differ.length ? prefix || undefined : undefined;
   const k = differ[0];
   return changedPath(a[k], b[k], `${prefix}${prefix ? '.' : ''}${k}`) ?? `${prefix}${prefix ? '.' : ''}${k}`;
-}
-
-/**
- * `next` with every part equal to `prev`'s kept as `prev`'s (structural sharing): the engine writes a node's params
- * anew, and the form tells a row by its value's identity, so only the rows whose values changed render again.
- */
-export function keepSame<T>(prev: unknown, next: T): T {
-  if (Object.is(prev, next)) return prev as T;
-  if (isPlainRecord(prev) && isPlainRecord(next)) {
-    const keys = Object.keys(next);
-    let same = keys.length === Object.keys(prev).length;
-    const out: Record<string, unknown> = {};
-    for (const k of keys) {
-      out[k] = keepSame(prev[k], next[k]);
-      if (out[k] !== prev[k]) same = false;
-    }
-    return (same ? prev : out) as T;
-  }
-  return (deepEqual(prev, next) ? prev : next) as T;
 }
 
 /** The inspector of one node: what the view draws while that node is picked. */
@@ -313,7 +294,7 @@ export class NodeInspector {
 
   #load(i: Inspection) {
     if (i.params && this.form) {
-      this.form.load(keepSame(this.form.values.value, i.params) as never);
+      this.form.load(i.params as never);
       this.#last = this.form.values.value;
     }
     const quick = this.#quick.value;
@@ -321,7 +302,7 @@ export class NodeInspector {
     const type = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
     // the quick section follows the type: made again for a new one (Size only where it has a size factor)
     if (type !== this.#quickType) this.#quick.set(this.#quickForm(i));
-    else quick.load(keepSame(quick.values.value, { ...quick.values.value, ...this.#quickValues(i) }) as never);
+    else quick.load({ ...quick.values.value, ...this.#quickValues(i) } as never);
   }
 
   #release() {
@@ -477,10 +458,14 @@ export class SceneInspectorModel {
     if (id !== undefined && id === this.#current.value?.node.value.id) return;
     this.#stopNode?.();
     this.#stopNode = undefined;
-    this.#current.value?.dispose();
-    this.#current.set(undefined);
     this.#reads++;
-    if (id === undefined) return;
+    // the inspector shown stays until the next one is read (viewer › Scene › Inspector: no empty frame between two
+    // rows); only an unpick, or a node that went (EC-37), empties it
+    if (id === undefined) {
+      this.#current.value?.dispose();
+      this.#current.set(undefined);
+      return;
+    }
     const node = this.nodeOf(id);
     let version = -1;
     const read = () => {
@@ -492,7 +477,7 @@ export class SceneInspectorModel {
         return;
       }
       const now = this.#current.value;
-      if (n.version === version && now) {
+      if (n.version === version && now?.node.value.id === n.id) {
         // the same derivation, another state of it (a lazy row's eye): the node follows, its params stay
         now.follow({ ...now.inspection, node: n });
         return;
@@ -519,8 +504,12 @@ export class SceneInspectorModel {
     const data = r?.ok ? (r.value ?? undefined) : undefined;
     const inspection: Inspection = { node, params: data?.params, definition: data?.definition };
     const now = this.#current.value;
-    if (now) now.follow(inspection);
-    else this.#current.set(new NodeInspector(this.host, inspection));
+    if (now?.node.value.id === n.id) now.follow(inspection);
+    else {
+      // the next node's inspector replaces the one shown, in one write
+      this.#current.set(new NodeInspector(this.host, inspection));
+      now?.dispose();
+    }
   }
 
   dispose() {

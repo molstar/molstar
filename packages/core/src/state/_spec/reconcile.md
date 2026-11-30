@@ -61,7 +61,12 @@ Roots, then dependents, in order, one at a time (`updateSubtree`, awaited):
 
 - deferred if a dependency is still pending (dependencies.md §4);
 - `processing`, `updateNode`, then `ok`; then the children, in order; below a Null result, the children are cleared
-  instead (`doError`, silent);
+  instead (`doNull`: no object, no params, `ok`, their subtree the same). Why `ok`: the pass marked them `pending`
+  ("this pass will produce it"), and nothing will; a cleared cell left `pending` read as loading for good. No object
+  rather than a Null one: a dependent reads a missing dependency as unresolved, a Null object would reach it as a value.
+  **The contract**: `ok` says the pass is done with the cell, not that it has a value; a caller that uses a cell asks
+  for an object: `StateObjectSelector.isOk` is `ok` with an object that is not Null, `checkValid()` throws for `ok`
+  without one (so a builder's caller, `tryCreateComponent`, deletes such a node as it does an empty one);
 - an exception: the cell is `error` (`errorText`), its object and its subtree's objects are removed (`doError`), and it
   and its subtree are no longer scheduled. The first error of the pass is the candidate current object (§6).
 
@@ -91,13 +96,13 @@ Roots, then dependents, in order, one at a time (`updateSubtree`, awaited):
 
 ## 7. Events, in order
 
-| When           | Events                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| deletes found  | `behaviors.currentObject` (if the current was deleted)                                     |
-| cells made     | `cell.created`, then per delete `object.removed`, `cell.removed`                           |
-| scheduled      | `cell.stateUpdated` (to `pending`; a new cell is already pending)                          |
-| per node       | `cell.stateUpdated` (`processing`, `ok` / `error`), `log`, `object.removed` (cleared)      |
-| after the pass | `cell.stateUpdated` (state flags), `object.created` / `object.updated`, current, `changed` |
+| When           | Events                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------ |
+| deletes found  | `behaviors.currentObject` (if the current was deleted)                                                       |
+| cells made     | `cell.created`, then per delete `object.removed`, `cell.removed`                                             |
+| scheduled      | `cell.stateUpdated` (to `pending`; a new cell is already pending)                                            |
+| per node       | `cell.stateUpdated` (`processing`, `ok` / `error`; a cleared cell's `ok`), `log`, `object.removed` (cleared) |
+| after the pass | `cell.stateUpdated` (state flags), `object.created` / `object.updated`, current, `changed`                   |
 
 Listeners run synchronously in the middle of a pass: they may read the state and call `updateCellState`; a new
 `updateTree` queues behind this one.

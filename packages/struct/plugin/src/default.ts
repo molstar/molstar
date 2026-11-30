@@ -80,6 +80,7 @@ export type {
   VolumeLevelInfo,
   VolumeReprType,
 } from './features/volume/index.js';
+export type { DensityField, DensityStreams } from './features/volume/density.js';
 export type {
   ParticleListForms,
   ParticleListInfo,

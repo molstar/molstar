@@ -573,6 +573,10 @@ one look, and a row's buttons are where every row has them.
 - **Fixed height** (320 px) under the tree; the picked node's, else "Pick a row to see it here."; a node that goes
   closes it (EC-37). One `NodeInspector` per picked node, made again for another node; the node's params and definition
   read by `scene.read-node` (plugin › Scene › Read a node), again each time its version moves.
+- **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
+  replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
+  loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
+  channel A then B flashed "Pick a row").
 - **Header**: the node's title (a representation's is its component's, "Polymer"; its type is the caption below, B3),
   its kind muted, Rename (a component), the eye (an entity's or chain's: `contents.set-visibility`). A structure shows
   its facts as plain rows. A volume's, a volume representation's and a Density's are Volume's; a measurement's is
@@ -691,6 +695,13 @@ person's.
   cache answers the same box and detail and the visuals are made again locally (v5's); only a new view, box, radius or
   detail reads a region. Its defaults are the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5
   σ, Fo-Fc at ±3 σ).
+- **Every channel edit is a transaction** on `plugin.models.density` (`edit`, plugin › Volumes › Streaming): a marker's
+  drag, a typed level, a color, each form row (a slider's press to release, ui params §2), one step each; the view reads
+  the model, committed ⊕ pending, so the form, the markers and Scene's channel row ("2.10 σ") follow a drag in the same
+  flush.
+- **Rows are keyed by identity**: the channels by name, the groups by their channels' names, each channel's form made
+  once and loaded in place, so the slider under a drag is the same element throughout and the inspector never scrolls
+  away (ui params §4).
 
 ## Particles
 
@@ -863,11 +874,11 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     structures (every current one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec;
     `SelectionPanelModel.layerList`): each row's value is its picture or control and edits in place: a pick in the
     swatch's picker or a change of an amount runs `representation.update-layer { ref, value }` (a drag one gesture, one
-    step: `viewer.run`'s `gesture`, a text unique to the press that ends when another command runs, no `endGesture`; the
-    command coalesces), the grip's drag or arrows `representation.move-layer { ref, to }` (the place among the
-    structure's layers), Remove always shown (`representation.remove-layer`), Clear all (`representation.clear-layers`
-    per structure, one group: one step). A layer keeps each structure's own part of the selection and says where it is
-    (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
+    step: `viewer.run`'s `gesture`, a text unique to the press that ends when another command runs (the list calls no
+    `endGesture`); the command coalesces), the grip's drag or arrows `representation.move-layer { ref, to }` (the place
+    among the structure's layers), Remove always shown (`representation.remove-layer`), Clear all
+    (`representation.clear-layers` per structure, one group: one step). A layer keeps each structure's own part of the
+    selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
   - **Show as**: Type (a select of the common types) and Replace (a switch, `showOptions`: on, `replace: true`, the
     others go; off, beside them); `representation.set { target: 'selection', type }`.
   - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):

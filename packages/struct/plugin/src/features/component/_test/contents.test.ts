@@ -65,6 +65,42 @@ describe('contents.set-visibility (F-COMP-5)', () => {
     expect(atoms(all)).toBe(allWithout + 22);
   });
 
+  it('hiding the ligand’s entity rewrites only its component: nothing passes through pending, its representation stays named', async () => {
+    const ligand = (await p.run<{ ref: string }>('component.add', { target: 'ligand' })).data!.ref;
+    const repr = (
+      await p.engine.builders.structure.representation.addRepresentation(ligand, { type: 'ball-and-stick' })
+    ).ref;
+    const c = (await p.run<StructureContents>('contents.get', { structure: one.structure })).data!;
+    const rea = c.entities.find((e) => e.kind === 'non-polymer')!;
+    const cells = p.engine.state.data.cells;
+    const version = (ref: string) => cells.get(ref)!.transform.version;
+    const before = { structure: version(one.structure), polymer: version(one.polymer), cartoon: version(one.cartoon) };
+    const pending: string[] = [];
+    const sub = p.engine.state.data.events.cell.stateUpdated.subscribe(({ ref, cell }) => {
+      if (cell.status === 'pending') pending.push(ref);
+    });
+    await p.run('contents.set-visibility', { structure: one.structure, target: `@${rea.id}`, visible: false });
+    sub.unsubscribe();
+    // the structure keeps its version (the list is its flag), the polymer holds no ligand: untouched
+    expect({
+      structure: version(one.structure),
+      polymer: version(one.polymer),
+      cartoon: version(one.cartoon),
+    }).toEqual(before);
+    expect(pending.filter((r) => r !== ligand && r !== repr)).toEqual([]);
+    expect(cells.get(one.structure)!.state.hiddenParts).toHaveLength(1);
+    // the emptied ligand's representation ends ok, its row named, not loading
+    expect(cells.get(repr)!.status).toBe('ok');
+    for (const ref of [one.structure, one.polymer, one.cartoon, ligand, repr])
+      expect(p.models.scene.get(ref)?.state).toBe('ok');
+    expect(p.models.scene.get(repr)?.label).toBeTruthy();
+    const after = (await p.run<StructureContents>('contents.get', { structure: one.structure })).data!;
+    expect(after.entities.find((e) => e.id === rea.id)?.visible).toBe(false);
+    await p.run('contents.set-visibility', { structure: one.structure, target: `@${rea.id}`, visible: true });
+    expect(atoms(ligand)).toBe(22);
+    expect(cells.get(one.structure)!.state.hiddenParts).toBeUndefined();
+  });
+
   it('hides a chain row, and any target', async () => {
     const c = (await p.run<StructureContents>('contents.get', { structure: one.structure })).data!;
     const chain = c.entities.find((e) => e.kind === 'polymer')!.chains[0];

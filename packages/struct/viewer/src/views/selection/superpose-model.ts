@@ -12,7 +12,7 @@
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Ref, StructPlugin, StructResult, Target } from '@molstar/struct-plugin';
-import { latestWins } from './clipping-model.js';
+import { latestWins } from '@molstar/ui/commands/transactions';
 
 export interface SuperposeHost {
   readonly plugin: StructPlugin;

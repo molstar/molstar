@@ -237,6 +237,30 @@ export function clippingCommands(
     return options;
   };
 
+  // the cuts' read model reads them so (plugin › Tools › Clipping: `models.clipping.cuts`)
+  const infos = () =>
+    cuts(ctx).map((c, i): CutInfo => {
+      const o = c.object;
+      const shape = o.type as CutShape;
+      return {
+        ref: c.ref,
+        index: i + 1,
+        label: `${ShapeLabels[shape] ?? o.type}${o.invert ? ' (flipped)' : ''}`,
+        shape,
+        invert: o.invert,
+        position: Array.from(o.position),
+        normal: Array.from(rotated(o.rotation, shapeAxis(o.type))),
+        twist: twistOf(o),
+        scale: Array.from(o.scale),
+        ...(shape === 'infiniteCone' ? { angle: coneAngle(o.scale) } : {}),
+        representations: c.targets,
+        drawn: c.drawing !== undefined,
+        ...(c.drawing ? { drawing: drawingOf(c.drawing) } : {}),
+        kept: keptCount(c),
+      };
+    });
+  model.read.reader = infos;
+
   const list: StructCommand<object, readonly CutInfo[]> = {
     id: 'clipping.list',
     title: 'List the cuts',
@@ -244,26 +268,9 @@ export function clippingCommands(
     effect: 'read',
     safe: true,
     async run() {
-      const data = cuts(ctx).map((c, i): CutInfo => {
-        const o = c.object;
-        const shape = o.type as CutShape;
-        return {
-          ref: c.ref,
-          index: i + 1,
-          label: `${ShapeLabels[shape] ?? o.type}${o.invert ? ' (flipped)' : ''}`,
-          shape,
-          invert: o.invert,
-          position: Array.from(o.position),
-          normal: Array.from(rotated(o.rotation, shapeAxis(o.type))),
-          twist: twistOf(o),
-          scale: Array.from(o.scale),
-          ...(shape === 'infiniteCone' ? { angle: coneAngle(o.scale) } : {}),
-          representations: c.targets,
-          drawn: c.drawing !== undefined,
-          ...(c.drawing ? { drawing: drawingOf(c.drawing) } : {}),
-          kept: keptCount(c),
-        };
-      });
+      // read now, returned as it composes (committed ⊕ pending)
+      model.read.refresh();
+      const data = model.cuts.value;
       return { data, message: `${data.length} cut${data.length === 1 ? '' : 's'}` };
     },
   };
@@ -407,7 +414,11 @@ export const Clipping: StructFeature = {
   depends: ['selection', 'tools'],
   tools: [ClipTool],
   models(ctx) {
-    const model = new ClippingModel();
+    const model = new ClippingModel({
+      data: ctx.engineData,
+      transactions: ctx.commands.transactions,
+      commands: () => ctx.commands as never,
+    });
     Models.set(ctx.config, model);
     return { clipping: model };
   },

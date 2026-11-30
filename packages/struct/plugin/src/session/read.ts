@@ -178,6 +178,9 @@ export function readCells(
     if (p['cell:collapsed'] === true) state.isCollapsed = true;
     if (p['cell:locked'] === true) state.isLocked = true;
     if (p['cell:ghost'] === true) state.isGhost = true;
+    const parts = p['cell:hidden-parts'];
+    if (Array.isArray(parts) && parts.every((x) => typeof x === 'string') && parts.length)
+      state.hiddenParts = [...parts];
     const tags = p['cell:tags'] as readonly string[] | undefined;
     const dependsOn = p['cell:depends-on'] as readonly string[] | undefined;
     transforms.push({

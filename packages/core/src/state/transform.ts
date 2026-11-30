@@ -43,7 +43,20 @@ namespace Transform {
     isHidden?: boolean;
     // is the tree node collapsed?
     isCollapsed?: boolean;
+    /**
+     * The parts of the node's object hidden in its subtree (an app's keys: a structure's entities hidden by an eye). A
+     * flag without a version (tree.md, "State flags without versions"): hiding a part re-evaluates only what an app
+     * updates for it, never the node's subtree.
+     */
+    hiddenParts?: readonly string[];
   }
+
+  const sameParts = (a: readonly string[] | undefined, b: readonly string[] | undefined) => {
+    if (!a?.length || !b?.length) return !a?.length === !b?.length;
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  };
 
   export function isStateChange(a: State, b?: Partial<State>) {
     if (!b) return false;
@@ -51,7 +64,14 @@ namespace Transform {
     if (typeof b.isHidden !== 'undefined' && a.isHidden !== b.isHidden) return true;
     if (typeof b.isGhost !== 'undefined' && a.isGhost !== b.isGhost) return true;
     if (typeof b.isLocked !== 'undefined' && a.isLocked !== b.isLocked) return true;
+    if ('hiddenParts' in b && !sameParts(a.hiddenParts, b.hiddenParts)) return true;
     return false;
+  }
+
+  /** Whether a state flag's two values are the same: a boolean by truthiness, `hiddenParts` by its items. */
+  export function sameStateValue(key: string, a: unknown, b: unknown): boolean {
+    if (key === 'hiddenParts') return sameParts(a as readonly string[] | undefined, b as readonly string[] | undefined);
+    return !!a === !!b;
   }
 
   export function assignState(a: State, b?: Partial<State>): boolean {
@@ -61,9 +81,10 @@ namespace Transform {
     for (const k of Object.keys(b)) {
       const s = (b as any)[k],
         t = (a as any)[k];
-      if (!!s === !!t) continue;
+      if (sameStateValue(k, s, t)) continue;
       changed = true;
-      (a as any)[k] = s;
+      if (k === 'hiddenParts' && !s?.length) delete a.hiddenParts;
+      else (a as any)[k] = s;
     }
     return changed;
   }
@@ -75,7 +96,7 @@ namespace Transform {
     for (const k of Object.keys(b)) {
       const s = (b as any)[k],
         t = (a as any)[k];
-      if (!!s === !!t) continue;
+      if (sameStateValue(k, s, t)) continue;
       changed = true;
       if (s !== void 0) {
         (a as any)[k] = s;
@@ -86,7 +107,7 @@ namespace Transform {
     for (const k of Object.keys(a)) {
       const s = (b as any)[k],
         t = (a as any)[k];
-      if (!!s === !!t) continue;
+      if (sameStateValue(k, s, t)) continue;
       changed = true;
       if (s !== void 0) {
         (a as any)[k] = s;
@@ -313,9 +334,10 @@ namespace Transform {
     let state: any = void 0;
     for (const k of Object.keys(t.state)) {
       const s = (t.state as any)[k];
-      if (!s) continue;
+      if (!s || (Array.isArray(s) && !s.length)) continue;
       if (!state) state = {};
-      state[k] = true;
+      // a flag is `true`; the hidden parts keep their items
+      state[k] = Array.isArray(s) ? [...s] : true;
     }
     return {
       parent: t.parent,

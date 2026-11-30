@@ -116,7 +116,7 @@ export class CommandRunner {
     number,
     { readonly frame: RunFrame; readonly stop: AbortController; done: Promise<unknown> }
   >();
-  #gesture: { readonly key: string; readonly end: () => void; changed: boolean } | undefined;
+  #gesture: { readonly key: string; readonly end: (discard?: boolean) => void; changed: boolean } | undefined;
   #group: { readonly finish: (failed: boolean) => void; readonly done: Promise<unknown> } | undefined;
   /** The open group's scope: its runs carry it (`@molstar/ui`'s group scope), what marks them as its. */
   #groupScope: RunScope | undefined;
@@ -216,7 +216,17 @@ export class CommandRunner {
   /** Each run by the signal its command was given: a run made with it is that run's (its origin travels with it). */
   readonly #bySignal = new WeakMap<AbortSignal, RunFrame>();
 
-  /** A guard every run passes first; the returned function removes it. */
+  /**
+   * ui's `endGesture` (plugin › History): the open gesture's step ends now, told `committed` once, instead of at the
+   * next other run; `discard`: its runs were put back (a cancelled drag), no step.
+   */
+  endGesture(gesture: string, options: { readonly discard: boolean }): void {
+    const open = this.#gesture;
+    if (!open || !open.key.startsWith(`${gesture}|`)) return;
+    this.#gesture = undefined;
+    open.end(options.discard);
+  }
+
   /** Work every lane run does after its own, in its transaction and step (`StructFeatureContext.runs.finish`). */
   addFinish(work: (signal: AbortSignal) => Promise<void>): () => void {
     this.#finish = [...this.#finish, work];
@@ -229,6 +239,7 @@ export class CommandRunner {
     for (const work of this.#finish) await work(signal);
   }
 
+  /** A guard every run passes first; the returned function removes it. */
   addGuard(guard: RunGuard): () => void {
     this.#guards = [...this.#guards, guard];
     return () => {
@@ -518,9 +529,9 @@ export class CommandRunner {
           const gesture = {
             key,
             changed: false,
-            end: () => {
-              end();
-              if (gesture.changed) this.#committed(def.title, frame.scope);
+            end: (discard = false) => {
+              end({ discard });
+              if (gesture.changed && !discard) this.#committed(def.title, frame.scope);
             },
           };
           this.#gesture = gesture;
