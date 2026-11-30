@@ -98,6 +98,9 @@ export class Passes {
    */
   destroy() {
     this.dispose();
+    // the effects' instances: their programs and the targets they made, and their listening for unlisted effects
+    this.draw.postprocessing.producers.dispose();
+    this.draw.chain.dispose();
     this.pick.dispose();
     this.targets.destroyAll();
   }

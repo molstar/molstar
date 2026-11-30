@@ -21,7 +21,7 @@ export const GlowLightProducer: ComposeProducer<GlowLightEffectProps> = {
   param: GlowLightParam,
   programs: [ReduceShaderCode, GatherShaderCode],
   isActive: (props, { scene, path }) => path === 'draw' && isGlowLightActive(scene, props),
-  create({ drawPass, emissive, width, height }) {
+  create({ drawPass, emissive, placeholder, width, height }) {
     const pass = new GlowLightPass(drawPass.targets, width, height);
     /** whether the last plan lit the transparent layer (its slot bound on) */
     let transparentActive = false;
@@ -47,18 +47,23 @@ export const GlowLightProducer: ComposeProducer<GlowLightEffectProps> = {
         // the draw path's compose program only (illumination's has no slot)
         if (!values.tGlowLight) return false;
         let needsUpdate = false;
-        const size = values.uGlowLightTexSize;
-        ValueCell.update(size, Vec2.set(size.ref.value, pass.target.getWidth(), pass.target.getHeight()));
-        if (values.tGlowLight.ref.value !== pass.target.texture) {
-          ValueCell.update(values.tGlowLight, pass.target.texture);
+        // off: the placeholders, nothing of the pass read (its targets destroyed when its instance is disposed)
+        const texture = active ? pass.target.texture : placeholder;
+        const transparentTexture = active ? pass.transparentTarget.texture : placeholder;
+        if (active) {
+          const size = values.uGlowLightTexSize;
+          ValueCell.update(size, Vec2.set(size.ref.value, pass.target.getWidth(), pass.target.getHeight()));
+        }
+        if (values.tGlowLight.ref.value !== texture) {
+          ValueCell.update(values.tGlowLight, texture);
           needsUpdate = true;
         }
         if (values.dGlowLightEnable.ref.value !== active) {
           ValueCell.update(values.dGlowLightEnable, active);
           needsUpdate = true;
         }
-        if (values.tGlowLightTransparent.ref.value !== pass.transparentTarget.texture) {
-          ValueCell.update(values.tGlowLightTransparent, pass.transparentTarget.texture);
+        if (values.tGlowLightTransparent.ref.value !== transparentTexture) {
+          ValueCell.update(values.tGlowLightTransparent, transparentTexture);
           needsUpdate = true;
         }
         const transparent = active && transparentActive;

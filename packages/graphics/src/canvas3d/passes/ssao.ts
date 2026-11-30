@@ -227,6 +227,29 @@ export class SsaoPass {
     this.setSize(width, height);
   }
 
+  /** Frees its programs, the targets and textures it made (not the depths it reads) */
+  dispose() {
+    for (const renderable of [
+      this.depthHalfRenderableOpaque,
+      this.depthQuarterRenderableOpaque,
+      this.depthHalfRenderableTransparent,
+      this.depthQuarterRenderableTransparent,
+    ]) {
+      renderable.dispose();
+    }
+    this.renderable.dispose();
+    this.blurFirstPassRenderable.dispose();
+    this.blurSecondPassRenderable.dispose();
+    this.depthHalfTargetOpaque.destroy();
+    this.depthQuarterTargetOpaque.destroy();
+    this.depthHalfTargetTransparent.destroy();
+    this.depthQuarterTargetTransparent.destroy();
+    for (const attachments of [this.ssaoTarget, this.ssaoTransparentTarget, this.blurTarget]) attachments.destroy();
+    this.ssaoDepthTexture.destroy();
+    this.ssaoDepthTransparentTexture.destroy();
+    this.depthBlurProxyTexture.destroy();
+  }
+
   getByteCount() {
     return (
       this.depthHalfTargetOpaque.getByteCount() +

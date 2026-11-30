@@ -34,7 +34,7 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
       : props.enabled && isSsaoEnabled(props) && isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps),
   isActive: (props, { scene, path }) =>
     isSsaoEnabled(props) && (path === 'draw' || isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps)),
-  create({ drawPass, width, height }) {
+  create({ drawPass, placeholder, width, height }) {
     const { targets, packedDepth, depthTextureOpaque, depthTextureTransparent } = drawPass;
     const ssao = new SsaoPass(targets, width, height, packedDepth, depthTextureOpaque, depthTextureTransparent);
     /** what `bind` reads of the last plan */
@@ -61,12 +61,15 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
       },
       bind(values, active) {
         let needsUpdate = false;
-        if (values.tSsaoDepth.ref.value !== ssao.ssaoDepthTexture) {
-          ValueCell.update(values.tSsaoDepth, ssao.ssaoDepthTexture);
+        // off: the placeholders, not the pass's textures (destroyed when its instance is disposed)
+        const opaque = active ? ssao.ssaoDepthTexture : placeholder;
+        const transparent = active ? ssao.ssaoDepthTransparentTexture : placeholder;
+        if (values.tSsaoDepth.ref.value !== opaque) {
+          ValueCell.update(values.tSsaoDepth, opaque);
           needsUpdate = true;
         }
-        if (values.tSsaoDepthTransparent.ref.value !== ssao.ssaoDepthTransparentTexture) {
-          ValueCell.update(values.tSsaoDepthTransparent, ssao.ssaoDepthTransparentTexture);
+        if (values.tSsaoDepthTransparent.ref.value !== transparent) {
+          ValueCell.update(values.tSsaoDepthTransparent, transparent);
           needsUpdate = true;
         }
         if (values.dOcclusionEnable.ref.value !== active) {
@@ -93,8 +96,7 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
       },
       setSize: (w, h) => ssao.setSize(w, h),
       getByteCount: () => ssao.getByteCount(),
-      // its render items go with the context, as before it was a producer
-      dispose: () => {},
+      dispose: () => ssao.dispose(),
     };
   },
 };

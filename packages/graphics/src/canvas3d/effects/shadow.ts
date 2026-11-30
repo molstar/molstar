@@ -17,7 +17,7 @@ export const ShadowProducer: ComposeProducer<ShadowEffectProps> = {
   param: ShadowParam,
   programs: [ShadowsShaderCode],
   isActive: (props, { path }) => path === 'draw' && isShadowEnabled(props),
-  create({ drawPass, width, height }) {
+  create({ drawPass, placeholder, width, height }) {
     const { graphics } = drawPass.targets;
     const shadow = new ShadowPass(drawPass.targets, width, height, drawPass.depthTextureOpaque);
     return {
@@ -35,8 +35,10 @@ export const ShadowProducer: ComposeProducer<ShadowEffectProps> = {
         // illumination's compose has no slot (its shadows traced)
         if (!values.dShadowEnable) return false;
         let needsUpdate = false;
-        if (values.tShadows.ref.value !== shadow.target.texture) {
-          ValueCell.update(values.tShadows, shadow.target.texture);
+        // off: the placeholder, not the pass's target (destroyed when its instance is disposed)
+        const texture = active ? shadow.target.texture : placeholder;
+        if (values.tShadows.ref.value !== texture) {
+          ValueCell.update(values.tShadows, texture);
           needsUpdate = true;
         }
         if (values.dShadowEnable.ref.value !== active) {
@@ -47,8 +49,7 @@ export const ShadowProducer: ComposeProducer<ShadowEffectProps> = {
       },
       setSize: (w, h) => shadow.setSize(w, h),
       getByteCount: () => shadow.getByteCount(),
-      // its render item goes with the context, as before it was a producer
-      dispose: () => {},
+      dispose: () => shadow.dispose(),
     };
   },
 };

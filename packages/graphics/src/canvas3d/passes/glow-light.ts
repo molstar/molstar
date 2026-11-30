@@ -219,6 +219,9 @@ export class GlowLightPass {
     this.reducePositionRenderable?.dispose();
     for (const down of [...this.downRenderables, ...this.downPositionRenderables]) down?.dispose();
     for (const gather of this.gathers) gather.dispose();
+    this.target.destroy();
+    this.transparentTarget.destroy();
+    for (const target of [...this.levelTargets, ...this.positionTargets]) target?.destroy();
   }
 
   /**

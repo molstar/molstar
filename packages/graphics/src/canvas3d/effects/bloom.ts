@@ -21,7 +21,7 @@ export const BloomProducer: ComposeProducer<BloomEffectProps> = {
   programs: [LuminosityShaderCode, DownShaderCode, UpShaderCode],
   isActive: (props, { scene }) => isBloomActive(scene, props),
   compositesBackground: true,
-  create({ drawPass, emissive, width, height }) {
+  create({ drawPass, emissive, placeholder, width, height }) {
     const bloom = new BloomPass(drawPass.targets, width, height);
     /** the last plan's: the scene in linear light (bloom blurred in display values, decoded where composed) */
     let linear = false;
@@ -52,7 +52,8 @@ export const BloomProducer: ComposeProducer<BloomEffectProps> = {
       },
       bind(values, active) {
         let needsUpdate = false;
-        const texture = bloom.compositeTarget.texture;
+        // off: the placeholder, none of the pass's targets (destroyed when its instance is disposed)
+        const texture = active ? bloom.compositeTarget.texture : placeholder;
         if (values.tBloom.ref.value !== texture) {
           ValueCell.update(values.tBloom, texture);
           needsUpdate = true;

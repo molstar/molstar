@@ -152,6 +152,24 @@ describe('ComposeProducers', () => {
   });
 });
 
+describe('ComposeProducers, a producer off', () => {
+  it('gets the placeholder of the compose programs to bind, none of its own targets', () => {
+    let placeholder: unknown;
+    const p: ComposeProducer<boolean> = {
+      ...producer('a', []),
+      create: (c) => {
+        placeholder = c.placeholder;
+        return { plan: () => {}, bind: () => false, setSize: () => {}, getByteCount: () => 0, dispose: () => {} };
+      },
+    };
+    const producers = new ComposeProducers([p], ctx);
+    producers.plan(builder, io, props({ a: true }));
+    // a null texture: no storage, as the compose programs are made with
+    expect((placeholder as { getWidth(): number }).getWidth()).toBe(0);
+    producers.dispose();
+  });
+});
+
 describe('EmissiveRenders', () => {
   /** a draw pass counting its emissive renders, `[target index, transparency]` per render */
   function fakeDrawPass() {
@@ -165,6 +183,10 @@ describe('EmissiveRenders', () => {
             size: [width, height],
             setSize: (w: number, h: number) => (target.size = [w, h]),
             getByteCount: () => 1,
+            destroyed: false,
+            destroy: () => {
+              target.destroyed = true;
+            },
           };
           made.push(target);
           return target;
@@ -212,5 +234,13 @@ describe('EmissiveRenders', () => {
       [16, 4],
     ]);
     expect(emissive.getByteCount()).toBe(2);
+
+    // disposed: its targets destroyed, made again when next asked for
+    emissive.dispose();
+    expect(made.map((m) => (m as unknown as { destroyed: boolean }).destroyed)).toEqual([true, true]);
+    expect(emissive.getByteCount()).toBe(0);
+    emissive.reset();
+    expect(emissive.texture(builder, opaque, false)).not.toBe(a);
+    expect(made.length).toBe(3);
   });
 });

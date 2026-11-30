@@ -19,7 +19,7 @@ export const OutlineProducer: ComposeProducer<OutlineEffectProps> = {
   param: OutlineParam,
   programs: [OutlinesShaderCode],
   isActive: (props, { ignoreOutline }) => isOutlineEnabled(props) && !ignoreOutline,
-  create({ drawPass, width, height }) {
+  create({ drawPass, placeholder, width, height }) {
     const { graphics } = drawPass.targets;
     const outline = new OutlinePass(
       drawPass.targets,
@@ -55,8 +55,10 @@ export const OutlineProducer: ComposeProducer<OutlineEffectProps> = {
       },
       bind(values, active) {
         let needsUpdate = false;
-        if (values.tOutlines.ref.value !== outline.target.texture) {
-          ValueCell.update(values.tOutlines, outline.target.texture);
+        // off: the placeholder, not the pass's target (destroyed when its instance is disposed)
+        const texture = active ? outline.target.texture : placeholder;
+        if (values.tOutlines.ref.value !== texture) {
+          ValueCell.update(values.tOutlines, texture);
           needsUpdate = true;
         }
         if (values.dOutlineEnable.ref.value !== active) {
@@ -77,8 +79,7 @@ export const OutlineProducer: ComposeProducer<OutlineEffectProps> = {
       },
       setSize: (w, h) => outline.setSize(w, h),
       getByteCount: () => outline.getByteCount(),
-      // its render item goes with the context, as before it was a producer
-      dispose: () => {},
+      dispose: () => outline.dispose(),
     };
   },
 };

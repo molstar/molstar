@@ -55,6 +55,12 @@ export class OutlinePass {
     return this.target.getByteCount();
   }
 
+  /** Frees its program and its target (not the depths it reads) */
+  dispose() {
+    this.renderable.dispose();
+    this.target.destroy();
+  }
+
   setSize(width: number, height: number) {
     const [w, h] = this.renderable.values.uTexSize.ref.value;
     if (width !== w || height !== h) {

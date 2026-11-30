@@ -127,10 +127,14 @@ export class BloomPass {
     ValueCell.update(this.luminosityRenderable.values.uTexSizeInv, Vec2.create(1 / width, 1 / height));
   }
 
+  /** Frees its programs and the targets it made */
   dispose() {
     this.luminosityRenderable.dispose();
     this.downRenderable.dispose();
     this.upRenderable.dispose();
+    this.luminosityTarget.destroy();
+    this.compositeTarget.destroy();
+    for (const target of [...this.downTargets, ...this.upTargets]) target.destroy();
   }
 
   getByteCount() {

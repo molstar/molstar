@@ -10,7 +10,7 @@ import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { ShaderCode } from '@molstar/graphics/gl/shader-code';
-import type { Texture } from '@molstar/graphics/gl/texture';
+import { createNullTexture, type Texture } from '@molstar/graphics/gl/texture';
 import type { ICamera } from '../camera.js';
 import type { DrawPass } from '../passes/draw.js';
 import type { PassBuilder } from '../passes/pass-builder.js';
@@ -46,6 +46,11 @@ export interface ComposeContext {
   readonly height: number;
   /** the emitters drawn once a compose for every producer reading them (bloom, the glow light) */
   readonly emissive: EmissiveRenders;
+  /**
+   * what a producer binds in its texture slots while it does not draw (`bind`, `active` false), as the compose programs
+   * are made: none of its own targets, so that a slot never holds a target its instance destroyed when disposed
+   */
+  readonly placeholder: Texture;
 }
 
 /**
@@ -118,6 +123,14 @@ export class EmissiveRenders {
     let count = 0;
     for (const target of this.targets) if (target) count += target.getByteCount();
     return count;
+  }
+
+  /** Destroys its targets (made again when next asked for) */
+  dispose() {
+    for (let i = 0; i < this.targets.length; ++i) {
+      this.targets[i]?.destroy();
+      this.targets[i] = undefined;
+    }
   }
 }
 
@@ -210,9 +223,13 @@ export class ComposeProducers implements EffectHolder {
   /** the context instances are made with, its size kept by `setSize` */
   private readonly ctx: { -readonly [K in keyof ComposeContext]: ComposeContext[K] };
 
-  constructor(producers: readonly ComposeProducer[], ctx: Omit<ComposeContext, 'emissive'>) {
+  constructor(producers: readonly ComposeProducer[], ctx: Omit<ComposeContext, 'emissive' | 'placeholder'>) {
     this.producers = producers;
-    this.ctx = { ...ctx, emissive: new EmissiveRenders(ctx.drawPass, ctx.width, ctx.height) };
+    this.ctx = {
+      ...ctx,
+      emissive: new EmissiveRenders(ctx.drawPass, ctx.width, ctx.height),
+      placeholder: createNullTexture(),
+    };
     this.ref = listenUnlisted(this);
   }
 
@@ -351,5 +368,6 @@ export class ComposeProducers implements EffectHolder {
     for (const entry of this.entries.values()) entry.instance?.dispose();
     this.entries.clear();
     this.all.length = 0;
+    this.ctx.emissive.dispose();
   }
 }
