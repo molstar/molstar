@@ -249,6 +249,11 @@ export class StructSceneModel implements SceneModel {
     });
   }
 
+  /** A node's param at a form path as an open transaction has it now (undefined: none open); `revision` tells changes. */
+  pendingParam(id: Ref, path: string): unknown {
+    return this.#transactions?.optimistic.get(cellKey(id, path));
+  }
+
   /** The keys of open `visible` transactions changed: those nodes (and those no longer open) derived again. */
   #overlayChanged() {
     const t = this.#transactions;

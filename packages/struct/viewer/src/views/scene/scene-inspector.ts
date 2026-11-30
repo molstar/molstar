@@ -15,7 +15,7 @@ import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactiv
 import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
-import type { Transaction } from '@molstar/ui/commands/transactions';
+import type { Transaction, Transactions } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { through } from '../edit-through.js';
 import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
@@ -314,6 +314,39 @@ export class NodeInspector {
     // the quick section follows the type: made again for a new one (Size only where it has a size factor)
     if (type !== this.#quickType) this.#quick.set(this.#quickForm(i));
     else quick.load({ ...quick.values.value, ...this.#quickValues(i) } as never);
+  }
+
+  /**
+   * A param of the node at a form path (`type:slice/dimension`) as a transaction: a view's own control over it (a
+   * volume's level marker, its slice's plane) begins one at its press and commits it at its release.
+   */
+  begin(path: string): Transaction<unknown> {
+    return this.#param(path);
+  }
+
+  /** One edit at a form path: a transaction committed at once, or within a press one kept until it ends. */
+  set(path: string, value: unknown) {
+    this.#once(path, value);
+  }
+
+  /** The value an open transaction holds at a form path (undefined: none), told by `revision`. */
+  pending(path: string): unknown {
+    return this.host.plugin.models.scene.pendingParam(this.node.value.id, path);
+  }
+
+  /** Moves with every change of the open transactions' values (what `pending` reads). */
+  get revision(): ReadonlyState<number> {
+    return this.host.plugin.commands.transactions.revision;
+  }
+
+  /** The plugin's transactions (a view's own key: a volume's curve). */
+  get transactions(): Transactions {
+    return this.host.plugin.commands.transactions;
+  }
+
+  /** The value an open transaction holds at a key, told when it changes (undefined: none). */
+  transactionValue(key: string): ReadonlyState<unknown> {
+    return this.host.plugin.commands.transactions.value(key);
   }
 
   /** The node's param at a form path as a transaction (plugin › Scene, `editParam`), sent as the person's run. */

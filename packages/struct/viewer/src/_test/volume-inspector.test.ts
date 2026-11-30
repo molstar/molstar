@@ -138,11 +138,13 @@ describe('the level', () => {
     expect(levels[0].value).toBeCloseTo(v.stats.mean + 1.5 * v.stats.sigma, 5);
     expect(levels[1].hidden).toBe(true);
     expect(m.levelText.value).toBe('1.5');
-    // a drag: the press's runs one gesture, one step
+    // a drag: one transaction from the first move to the release, one step; each move shown at once
     const before = steps();
-    i.beginGesture();
-    for (const s of [1.6, 1.8, 2]) m.moveLevel(ref, v.stats.mean + s * v.stats.sigma);
-    i.endGesture();
+    for (const s of [1.6, 1.8, 2]) {
+      m.moveLevel(ref, v.stats.mean + s * v.stats.sigma);
+      expect(m.level.value).toBeCloseTo(v.stats.mean + s * v.stats.sigma, 2);
+    }
+    await m.commitLevel();
     await settled();
     expect(steps()).toBe(before + 1);
     expect(params(ref).type.params.isoValue).toEqual({ kind: 'relative', relativeValue: 2 });
@@ -247,10 +249,9 @@ describe('a level dragged, a curve edited: the node shown again once the run end
   it('a drag that changes nothing (back where it was) shows the node’s level, not the dragged one', async () => {
     const { i, ref, m } = await open();
     const now = m.level.value!;
-    i.beginGesture();
     // a value whose iso value rounds to the node's own: the run changes nothing, so no read follows
     m.moveLevel(ref, now + 1e-9);
-    i.endGesture();
+    await m.commitLevel();
     await settled();
     expect(m.level.value).toBe(now);
   });
@@ -264,11 +265,10 @@ describe('a level dragged, a curve edited: the node shown again once the run end
       if (e.result.ok && e.result.message) said.push(e.result.message);
     });
     const before = steps();
-    i.beginGesture();
     for (const s of [1.6, 1.8, 2]) m.moveLevel(ref, stats.mean + s * stats.sigma);
     // the release: the histogram's last run, where it was let go, the same level again
     m.moveLevel(ref, stats.mean + 2 * stats.sigma);
-    i.endGesture();
+    await m.commitLevel();
     await settled();
     expect(params(ref).type.params.isoValue).toEqual({ kind: 'relative', relativeValue: 2 });
     expect(steps()).toBe(before + 1);
@@ -302,7 +302,13 @@ describe('a level dragged, a curve edited: the node shown again once the run end
       throw new Error('refused');
     });
     m.changePoints(m.points.value.map((p) => ({ ...p, alpha: 0.9 })));
-    await expect(m.commitPoints()).rejects.toThrow('refused');
+    // the edited curve shown at once; refused at the release, rolled back with its reason (no step)
+    expect(m.points.value.map((p) => p.alpha)).toEqual([0.9, 0.9, 0.9]);
+    const failed: string[] = [];
+    const sub = plugin.commands.transactions.failures.subscribe((f) => failed.push(f.reason));
+    await m.commitPoints();
+    sub.unsubscribe();
+    expect(failed.some((r) => /refused/.test(r))).toBe(true);
     expect(m.points.value.map((p) => p.alpha)).toEqual([0, 0.05, 0]);
     m.dispose();
   });
