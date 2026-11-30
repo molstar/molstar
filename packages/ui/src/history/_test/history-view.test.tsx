@@ -143,6 +143,12 @@ describe('createHistoryRows', () => {
     ]);
     expect(r.some((x) => x.kind === 'more')).toBe(false);
   });
+
+  it('a first run repeating the step’s title left out whole, its repeats too ("Change a cut" twice under itself)', () => {
+    const s = { ...step(1, ['Change a cut', 'Change a cut', 'Change a cut', 'Hide']), label: 'Change a cut' };
+    const r = createHistoryRows({ runs: 3 })([s], []);
+    expect(r.filter((x) => x.kind === 'run').map((x) => (x as { label: string }).label)).toEqual(['Hide']);
+  });
 });
 
 describe('HistoryView', () => {

@@ -264,11 +264,9 @@ function stepRows(
     const scan = open ? kept : Math.min(kept, FoldedScan);
     const raw = step.firstRuns ? step.firstRuns(scan) : step.lastRuns(kept).slice(0, scan);
     const runs = mergedRuns(raw);
-    // the first run saying the step's own title says nothing new ("VMD: mol pdbload 1cbs" under itself)
-    if (runs[0]?.label === step.label) {
-      if (runs[0].count > 1) runs[0] = { label: runs[0].label, count: runs[0].count - 1 };
-      else runs.shift();
-    }
+    // the first run saying the step's own title says nothing new ("VMD: mol pdbload 1cbs" under itself), its
+    // repeats neither (a drag's "Change a cut ×2" under "Change a cut")
+    if (runs[0]?.label === step.label) runs.shift();
     const expandable = runs.length > cap || raw.length < kept;
     const shown = expandable && !open ? runs.slice(0, cap) : runs;
     for (let i = 0; i < shown.length; i++) {

@@ -102,15 +102,16 @@ its sections (`history §3`).
 - **The rows** (`createHistoryRows({ runs })`, DOM-free, kept between calls): Start, the steps done oldest first, the
   position at the latest (`aria-current="step"`, the accent), then the undone steps Redo would put back, muted after it.
   Under a group's step (a level in), collapsed: repeats in a row merged ("Remove component ×3", `repeated`), a first run
-  that says the step's own title left out, the first `runs` (3) shown and "+N more" (`moreRuns`) for the rest with "Show
-  all" (pressed: every run the model keeps, at most `maxRuns`; named by its step, `showRunsName`). Folded, rows read a
-  prefix (`firstRuns`, at most 64 runs); open, `lastRuns` of those kept: never the whole list per publish. Why (the
-  author, 2026-11-30): ten runs under one VMD command, the first its own title again, was chatty. A step whose object
-  and place are unchanged keeps its row objects; a changed one keeps its rows that are the same. Why: each run of a long
-  turn publishes its step again; listing every run as rows was R² (12.5M rows for 5,000 runs), and rebuilding every
-  step's rows per run was capacity × `runs` objects per run; guarded (`_test/history-view.scaling.test.tsx`, heavy lane,
-  mounted). A `VirtualList` of `ViewRow`s: the label, the origin's icon (`originIcons`, by kind), its target, its
-  origin's name and its time as the description (labels' `origin` and `description`).
+  that says the step's own title left out with its repeats, the first `runs` (3) shown and "+N more" (`moreRuns`) for
+  the rest with "Show all" (pressed: every run the model keeps, at most `maxRuns`; named by its step, `showRunsName`).
+  Folded, rows read a prefix (`firstRuns`, at most 64 runs); open, `lastRuns` of those kept: never the whole list per
+  publish. Why (the author, 2026-11-30): ten runs under one VMD command, the first its own title again, was chatty. A
+  step whose object and place are unchanged keeps its row objects; a changed one keeps its rows that are the same. Why:
+  each run of a long turn publishes its step again; listing every run as rows was R² (12.5M rows for 5,000 runs), and
+  rebuilding every step's rows per run was capacity × `runs` objects per run; guarded
+  (`_test/history-view.scaling.test.tsx`, heavy lane, mounted). A `VirtualList` of `ViewRow`s: the label, the origin's
+  icon (`originIcons`, by kind), its target, its origin's name and its time as the description (labels' `origin` and
+  `description`).
 - On a row (shown on hover or focus): "Undo to <step>" before the position, "Redo to <step>" after it (named after their
   step: a list of "Undo to here" told a screen reader nothing), "Undo every step" on Start: all `moveTo`. A move past an
   unsafe step is greyed (`reachable` false: `undoTo` would refuse it). An unsafe step shows a warning icon whose tooltip
