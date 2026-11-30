@@ -581,8 +581,13 @@ describe('the selection bar (F-SEL-10)', () => {
     expect(ran.at(-1)).toMatchObject({ id: 'view.show-section', args: { section: 'color' } });
     button(bar()!, 'Clear the selection').click();
     await settle();
-    expect(bar()?.textContent).toContain('Selection cleared · Restore');
-    button(bar()!, 'Restore the selection').click();
+    // a toast (ui's StatusPill): the words, Restore a button with its icon (never text after a dot), its time a band
+    expect(bar()?.textContent).toContain('Selection cleared');
+    expect(bar()?.textContent).not.toContain('·');
+    expect(bar()!.querySelector('.msui-status-status-line-band')).not.toBeNull();
+    const restore = [...bar()!.querySelectorAll('button')].find((b) => b.textContent === 'Restore')!;
+    expect(restore.querySelector('svg')).not.toBeNull();
+    restore.click();
     await settle();
     expect(plugin.models.selection.summary.value.count.atoms).toBeGreaterThan(0);
     await plugin.api.representation.show({ target: 'ligand' });
@@ -630,6 +635,33 @@ describe('the selection bar (F-SEL-10)', () => {
     await plugin.api.selection.clear();
     expect(model.state.value).toEqual({ kind: 'restore' });
     timers.shift()?.();
+    expect(model.state.value).toBeUndefined();
+    model.dispose();
+  });
+
+  it("Restore's toast held on hover and focus: its time stops, and the rest runs on leaving", async () => {
+    const timers = new Map<number, { fn: () => void; ms: number }>();
+    let n = 0;
+    const model = new SelectionBarModel({
+      plugin,
+      run: (id, args) => (plugin.commands as never as { run: (i: string, a?: object) => never }).run(id, args),
+      restoreMs: 5000,
+      timers: {
+        setTimeout: (fn, ms) => (timers.set(++n, { fn, ms }), n),
+        clearTimeout: (id) => timers.delete(id as number),
+      },
+    });
+    await plugin.api.selection.set({ target: 'ligand' });
+    await plugin.api.selection.clear();
+    expect(model.restoreMs).toBe(5000);
+    expect([...timers.values()].map((t) => t.ms)).toEqual([5000]);
+    model.holdRestore(true);
+    expect(timers.size).toBe(0);
+    expect(model.state.value).toEqual({ kind: 'restore' });
+    model.holdRestore(false);
+    const [rest] = [...timers.values()];
+    expect(rest.ms).toBeLessThanOrEqual(5000);
+    rest.fn();
     expect(model.state.value).toBeUndefined();
     model.dispose();
   });

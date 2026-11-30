@@ -37,6 +37,7 @@ import { FocusKey, type SceneFocusHost } from './scene-focus.js';
 import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
+import { resetEdits } from './inspector-reset.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
 import { particleFrameRowContent } from '../particles/particle-frames.js';
 import { representationThemeHelp } from '../looks/theme-help.js';
@@ -435,6 +436,26 @@ function NodeView(props: {
                 renaming.set(!renaming.value);
               }}
             />
+          ) : null}
+          {/* the reset before the eye, only while a param differs from its default (styles §8.5): one gesture, one
+              undo step */}
+          {i.form ? (
+            <Show when={derive(i.values, (v) => resetEdits(i.form!.params, v).length > 0 || undefined)}>
+              {() => (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  title="Reset to the defaults (the type and colors kept)"
+                  icon={<Icon name="rotate-ccw" />}
+                  onClick={() => {
+                    const edits = resetEdits(i.form!.params, i.values.value);
+                    i.beginGesture();
+                    for (const e of edits) void i.edit(e.path, e.value);
+                    i.endGesture();
+                  }}
+                />
+              )}
+            </Show>
           ) : null}
           <Eye visible={derive(node, (n) => n.visible)} label="Show or hide" onClick={() => i.toggleVisible()} />
         </>

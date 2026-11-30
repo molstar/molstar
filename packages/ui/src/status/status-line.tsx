@@ -154,7 +154,7 @@ export interface StatusPillProps {
   /** Its text (`dismiss`: the ✕'s name and tooltip). */
   labels?: Partial<StatusLabels>;
   /**
-   * Dismissed on its own after this many ms (a finished turn), a ring around the ✕ drawing the time left; the pointer
+   * Dismissed on its own after this many ms (a finished turn), the band at its foot draining the time left; the pointer
    * over the line or the focus in it holds the time. Undefined: it stays.
    */
   autoDismiss?: MaybeReactive<number | undefined>;
@@ -169,7 +169,8 @@ export interface StatusPillProps {
 
 /**
  * One line of the status column (status §2): an icon, its text, its detail (muted), what follows, its actions, and a
- * ✕; the body is a button when `onClick` is given. With `autoDismiss`, it goes on its own (its countdown ring), held while hovered or focused.
+ * ✕; the body is a button when `onClick` is given. With `autoDismiss` or `band`, its time drains as a band at its foot
+ * (status §2), held while hovered or focused.
  */
 export function StatusPill(props: StatusPillProps) {
   const dismiss = props.labels?.dismiss ?? DefaultStatusLabels.dismiss;

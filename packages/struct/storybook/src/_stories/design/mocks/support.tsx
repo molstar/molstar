@@ -72,6 +72,9 @@ struct-mocks-root .mk-toast-band:dir(rtl) { transform-origin: right center; }
 struct-mocks-root .mk-toast:is(:hover, :focus-within, [data-mk-held]) .mk-toast-band { animation-play-state: paused; }
 struct-mocks-root .mk-toast[data-mk-still] .mk-toast-band { animation: none; }
 @media (prefers-reduced-motion: reduce) { struct-mocks-root .mk-toast-band { animation: none; } }
+struct-mocks-root .mk-pill { display: grid; grid-template-columns: minmax(0, auto); min-width: 0; max-width: 100%; }
+struct-mocks-root .mk-pill[data-mk-held] .msui-status-status-line-band { animation-play-state: paused; }
+struct-mocks-root .mk-pill[data-mk-still] .msui-status-status-line-band { animation: none; }
 @keyframes mk-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 `;
 

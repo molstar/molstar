@@ -578,10 +578,11 @@ one look, and a row's buttons are where every row has them.
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
   channel A then B flashed "Pick a row").
 - **Header**: the node's title (a representation's is its component's, "Polymer"; its type is the caption below, B3),
-  its kind muted, Rename (a component), the eye (an entity's or chain's: `contents.set-visibility`). A structure shows
-  its facts as plain rows. A volume's, a volume representation's and a Density's are Volume's; a measurement's is
-  Selection's. The header (with Rename's field) stays while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never
-  a sticky row of Scene's.
+  its kind muted, Rename (a component), Reset before the eye while a param differs from its default (the type and the
+  color theme kept: a look paints with its own palette; one gesture, one undo step; `inspector-reset.ts`), the eye (an
+  entity's or chain's: `contents.set-visibility`). A structure shows its facts as plain rows. A volume's, a volume
+  representation's and a Density's are Volume's; a measurement's is Selection's. The header (with Rename's field) stays
+  while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never a sticky row of Scene's.
 - **Source** (a structure's, v5's Source panel: `scene-source.ts`): its type, the structure cell's own definition's
   (`scene.read-node`: the model, its assemblies by id, symmetry mates, symmetry by indices or by assembly), the model of
   several (1-based, `trajectory.get`), and the custom properties that apply (`structure.list-properties`, its rows the
@@ -1012,10 +1013,11 @@ focus and an open menu): the summary as a menu button (its caption the count: Fo
 open their section in the panel, More in Selection), then Color (the panel at Color: `view.show-section`, the one
 exception to the command-menu rule), Show as (the command menu on `representation.set` with the selection as its
 target), Hide (`representation.hide`), Clear (the focus is the toolbar's Clear focus: Stage). A clear of a selection
-leaves "Selection cleared · Restore" (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new
-selection ends it). Color, Show as and Hide read atoms: over other kinds only they are greyed "Select atoms first (the
-selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside other kinds their title says what they act on ("Color
-the 1 residue …; leaves 1 volume cell as is").
+leaves "Selection cleared" with Restore (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new
+selection ends it): a toast (ui's `StatusPill`: Restore a button with its icon, the time a band at its foot, held while
+the pointer or the focus is on it, `SelectionBarModel.holdRestore`). Color, Show as and Hide read atoms: over other
+kinds only they are greyed "Select atoms first (the selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside
+other kinds their title says what they act on ("Color the 1 residue …; leaves 1 volume cell as is").
 
 ### Tools
 
@@ -1309,10 +1311,11 @@ run as the person's.
 - **Search**: one field over everything (ui's `searchParams` per form, a group's title taking its words first; a
   behavior by its category, label, description and id; Storage by its stores): only what matches shows, its sections
   open; cleared, the person's own open state returns.
-- **Groups** (preferences, `settings.set`, no undo step): Appearance (`layout`: Theme, Legends), Camera, Performance,
-  Advanced (the device's `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither undone nor
-  saved in a session). A form follows a change made elsewhere (a host, another tab, Forget). A group of one row shown
-  (derived from its values: a `hideIf` moves it) draws no heading (styles §8): the row stands alone.
+- **Groups** (preferences, `settings.set`, no undo step): Appearance (`layout`: Theme, Legends, Messages: a status
+  message's seconds, 2–15, 5 by default, `followMessageSeconds`), Camera, Performance, Advanced (the device's
+  `DeviceParams` by intent, `DeviceSettingsGroups`, marked "This device": neither undone nor saved in a session). A form
+  follows a change made elsewhere (a host, another tab, Forget). A group of one row shown (derived from its values: a
+  `hideIf` moves it) draws no heading (styles §8): the row stands alone.
 - **Behaviors**: every behavior of `models.behaviors`, as it comes and goes (a category's rows a state, keyed by id),
   grouped by category (case-insensitive, capitalized; a category of one behavior, or of none the search shows, draws no
   heading; no behavior shown, no section), `viewerSpec.settings.behaviorsFirst` first (default the focus's

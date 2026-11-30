@@ -330,6 +330,45 @@ describe('Scene', () => {
     expect(inspector().textContent).toContain('Spacefill');
   });
 
+  it("the header's reset: before the eye, only while a param differs; a press puts them back (type and theme kept), one step", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const reset = () =>
+      [...inspector().querySelectorAll<HTMLElement>('button')].find((b) =>
+        (b.title || b.getAttribute('aria-label') || '').startsWith('Reset to the defaults'),
+      ) ?? null;
+    const read = () => plugin.models.scene.get(repr.id)!;
+    const type = () =>
+      (
+        plugin.commands as never as {
+          run: (
+            ...a: unknown[]
+          ) => Promise<{ value?: { params?: Record<string, { name: string; params: Record<string, unknown> }> } }>;
+        }
+      )
+        .run('scene.read-node', { node: repr.id })
+        .then((r) => r.value?.params?.type);
+    expect(reset()).toBeNull();
+    await plugin.commands.run('representation.update', { ref: repr.id, path: 'type.params.alpha', value: 0.5 });
+    await settle();
+    const button = reset()!;
+    expect(button).not.toBeNull();
+    // before the eye, in the header's trailing
+    expect(
+      button.nextElementSibling?.getAttribute('aria-label') ?? button.nextElementSibling?.getAttribute('title'),
+    ).toMatch(/Show or hide/);
+    const name = (await type())?.name;
+    const steps = plugin.models.history.steps.value.length;
+    await click(button);
+    await settle();
+    expect((await type())?.params.alpha).toBe(1);
+    expect((await type())?.name).toBe(name);
+    expect(read()).toBeDefined();
+    expect(plugin.models.history.steps.value).toHaveLength(steps + 1);
+    expect(reset()).toBeNull();
+  });
+
   it('F-SCENE-2: the eye on a row hides its node; EC-37: a removed node closes its inspector', async () => {
     await open();
     const comp = nodeOf('component');
@@ -490,9 +529,10 @@ describe('Scene', () => {
       expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
         args: { path: 'type.params.aspectRatio', value: 7 },
       });
-      // the changed field's row, and nothing of the other rows; its few writes (the value, the status line's)
+      // the changed field's row, and nothing of the other rows; its few writes (the value, the status line's, the
+      // header's reset shown: the first param that differs)
       expect(rendered - before[0]).toBe(1);
-      expect(written - before[1]).toBeLessThanOrEqual(2);
+      expect(written - before[1]).toBeLessThanOrEqual(3);
     } finally {
       DomProbe.on = undefined;
     }

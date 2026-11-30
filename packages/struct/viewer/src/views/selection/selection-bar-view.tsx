@@ -21,6 +21,8 @@ import {
   type ToolbarMenuRow,
 } from '@molstar/ui/components/toolbar/toolbar';
 import { type Child, longPress, Show } from '@molstar/ui/dom';
+import { Icon } from '@molstar/ui/components/icon/icon';
+import { StatusPill } from '@molstar/ui/status/status-line';
 import { rightClick } from './canvas-menu.js';
 import { ToolChip } from '@molstar/ui/stage/stage';
 import type { ScenePick, StructResult } from '@molstar/struct-plugin';
@@ -81,33 +83,23 @@ function SelectionBar(props: { model: SelectionBarModel }) {
       ],
     },
   ];
-  const restore: ToolbarGroup[] = [
-    {
-      id: 'restore',
-      label: 'Selection cleared',
-      items: [
-        {
-          id: 'restore',
-          icon: 'undo-2',
-          title: 'Restore the selection',
-          caption: 'Selection cleared · Restore',
-          run: () => void model.restore(),
-        },
-      ],
-    },
-  ];
   return (
     <div data-selection-bar="">
       <Show when={derive(model.state, (s) => s?.kind)}>
-        {(kind) => (
-          <Toolbar
-            groups={kind === 'bar' ? groups : restore}
-            elevated
-            grouping="separators"
-            menuSide="above"
-            aria-label="Selection"
-          />
-        )}
+        {(kind) =>
+          kind === 'bar' ? (
+            <Toolbar groups={groups} elevated grouping="separators" menuSide="above" aria-label="Selection" />
+          ) : (
+            // a clear's Restore: a toast (ui's StatusPill), its action a button, its time a band held on hover and focus
+            <StatusPill
+              icon={<Icon name="mouse-pointer-click" />}
+              text="Selection cleared"
+              actions={[{ label: 'Restore', icon: 'undo-2', run: () => void model.restore() }]}
+              band={model.restoreMs}
+              onHold={(on) => model.holdRestore(on)}
+            />
+          )
+        }
       </Show>
     </div>
   );
