@@ -525,6 +525,12 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   `around`, `expand`, `invert`, the named selections, `focus.set`/`keep`, `preset.save-current`; not by reads, the
   view's own (`camera.reset`), hover or highlight. Why declared, not inferred from a param's name: a command's need is
   its definition's, and a reviewer reads it there.
+- **Priority and aliases** (ui's `priority`, `alias`; commands §4.3): a command says what it is also called and how much
+  it matters now. The loads are first while nothing is loaded (`whileNothingLoaded(n)`, `commands/adapter.ts`):
+  Download structure, Open files, Download file, Download density, in that order; then 0. Their aliases: "fetch",
+  "load", "open" (Download structure), "upload" (Open files), "url" (Download file), "map", "emdb" (Download
+  density). An extension's stub declares them as its loaded commands do (the listing's fields). Why declared: what a
+  person looks for first is the command's, not the menu's guess.
 
 ### Effects
 

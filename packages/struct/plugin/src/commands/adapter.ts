@@ -21,18 +21,27 @@ export function definitionOf(def: CommandDefinition<StructCommandContext>): Stru
 }
 
 /**
- * A param named `target` that is a free value (a `TargetInput`) reads as the `target` format unless the command says
- * otherwise (plugin › Commands, The adapter): the sentence's field, completed and checked by the target reader.
+ * The params' conventions as formats unless the command says otherwise (plugin › Commands, The adapter): a param named
+ * `target` that is a free value (a `TargetInput`) reads as the `target` format, the sentence's field completed and
+ * checked by the target reader; one named `structure` that is text (a structure's ref) as the `structure` format, a
+ * loaded structure by its name.
  */
-function targetFields(def: Omit<StructCommand, 'run'>): CommandDefinition<StructCommandContext>['fields'] {
-  if (def.fields?.target || !def.params) return def.fields;
-  let target: { type: string } | undefined;
+function conventionFields(def: Omit<StructCommand, 'run'>): CommandDefinition<StructCommandContext>['fields'] {
+  if ((def.fields?.target && def.fields?.structure) || !def.params) return def.fields;
+  let params: Record<string, { type: string } | undefined>;
   try {
-    target = def.params(undefined as never, {}).target as { type: string } | undefined;
+    params = def.params(undefined as never, {}) as never;
   } catch {
     return def.fields;
   }
-  return target?.type === 'value' ? { ...def.fields, target: { format: 'target' } } : def.fields;
+  const target = !def.fields?.target && params.target?.type === 'value';
+  const structure = !def.fields?.structure && params.structure?.type === 'text';
+  if (!target && !structure) return def.fields;
+  return {
+    ...def.fields,
+    ...(target ? { target: { format: 'target' } } : {}),
+    ...(structure ? { structure: { format: 'structure' } } : {}),
+  };
 }
 
 /** The need of a command that acts on a loaded structure (plugin › Commands, The adapter): read at run time. */
@@ -42,6 +51,19 @@ export const LoadedStructure = 'loaded-structure';
  * selection of any kind): read at run time.
  */
 export const LoadedAnything = 'loaded';
+
+/** The scene's roots (plugin › Commands, The adapter): none without the scene feature. */
+function rootsOf(ctx: StructCommandContext): readonly { kind: string }[] | undefined {
+  return (ctx.models as { scene?: { roots: { value: readonly { kind: string }[] } } }).scene?.roots.value;
+}
+
+/**
+ * A command's `priority` that is `priority` while nothing is loaded and 0 after (plugin › Commands, Priority): the
+ * loads first in an empty viewer's command menu.
+ */
+export function whileNothingLoaded(priority: number): (ctx: StructCommandContext) => number {
+  return (ctx) => (rootsOf(ctx)?.length ? 0 : priority);
+}
 
 /**
  * A command that needs a loaded structure (`needs: ['loaded-structure']`) cannot run while none is (EC-6): "Nothing is
@@ -53,8 +75,7 @@ function structureLoaded(
 ): NonNullable<CommandDefinition<StructCommandContext>['when']> {
   const code = 'struct.command.nothing-loaded';
   return (ctx) => {
-    const scene = (ctx.models as { scene?: { roots: { value: readonly { kind: string }[] } } }).scene;
-    const roots = scene?.roots.value;
+    const roots = rootsOf(ctx);
     if (roots && !roots.some((n) => any || n.kind === 'structure'))
       return { message: roots.length ? 'No structure is loaded.' : codeMessage(code), code };
     return when ? when(ctx) : true;
@@ -85,7 +106,7 @@ export function toDefinition(
   const code = 'struct.command.needs-missing';
   // read once, when first wanted (an open, a row): building every command's params at registration costs creation
   let fields: CommandDefinition<StructCommandContext>['fields'] | null | undefined;
-  const fieldsOf = () => (fields === undefined ? (fields = targetFields(base) ?? null) : fields) ?? undefined;
+  const fieldsOf = () => (fields === undefined ? (fields = conventionFields(base) ?? null) : fields) ?? undefined;
   const out: CommandDefinition<StructCommandContext> = {
     ...base,
     ...(missing.length

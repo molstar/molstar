@@ -123,6 +123,46 @@ describe('nothing loaded (EC-6)', () => {
     type('load');
     expect(rows().some((r) => r.getAttribute('aria-disabled') !== 'true')).toBe(true);
   });
+
+  it('loading first: the loads suggested by their priority, before Recent and the groups (plugin › Commands)', () => {
+    viewer.menu.open();
+    flush();
+    const captions = [...dialog()!.querySelectorAll('[role=presentation]')].map((c) => c.textContent);
+    expect(captions[0]).toBe('Suggested');
+    const titles = rows()
+      .slice(0, 4)
+      .map((r) => r.querySelector('[data-row-title], .msui-command-menu-rowTitle')?.textContent ?? r.textContent);
+    expect(titles.map((t) => t?.split(/(?=[A-Z][a-z]+ [a-z])/)[0])).toEqual([
+      expect.stringContaining('Download structure'),
+      expect.stringContaining('Open files'),
+      expect.stringContaining('Download file'),
+      expect.stringContaining('Download density'),
+    ]);
+    // each says what it loads
+    expect(rows()[0]!.textContent).toContain('From PDB');
+  });
+
+  it('aliases: "fetch", "load" and "open" find Download structure; "fetch 1cbs" starts it', () => {
+    viewer.menu.open();
+    flush();
+    for (const word of ['fetch', 'load', 'open']) {
+      type(word);
+      expect(row('Download structure'), word).toBeTruthy();
+    }
+    type('fetch 1cbs');
+    expect(rows()[0]!.textContent).toContain('Download structure');
+  });
+
+  it('Download structure: its source and ID inline, each chip named; the rest under Options', () => {
+    viewer.menu.open({ command: 'data.load-entry' });
+    flush();
+    const inv = viewer.menu.commands.active.value!;
+    expect(inv.state.value.fields.map((f) => f.id)).toEqual(['source', 'ids']);
+    expect(inv.state.value.formOnly).toEqual(expect.arrayContaining(['provider', 'label', 'preset', 'visuals']));
+    const source = dialog()!.querySelector<HTMLElement>('[data-field="source"]')!;
+    expect(source.textContent).toBe('SourcePDB');
+    expect(dialog()!.textContent).toContain('Options');
+  });
 });
 
 describe('with a structure (F-CMD-3, F-CMD-8)', () => {
@@ -340,6 +380,27 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
       host.remove();
       field.remove();
     }
+  });
+
+  it("a structure field takes a loaded structure by its name, its choices the loaded ones (Density streaming's)", () => {
+    viewer.menu.open({ command: 'volume.set-streaming' });
+    flush();
+    const inv = viewer.menu.commands.active.value!;
+    expect(inv.state.value.field).toBe('structure');
+    // the loaded ones are its choices, by name
+    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('1CBS')]);
+    // a name that is not loaded: not found, naming what is (Enter reads it and runs nothing)
+    type('1tqn');
+    key(input(), 'Enter');
+    flush();
+    expect(dialog()!.textContent).toContain('No structure “1tqn”');
+    expect(dialog()!.textContent).toContain('Loaded: 1CBS.');
+    type('1cbs');
+    key(input(), 'Tab');
+    flush();
+    const ref = plugin.models.scene.roots.value[0]!.id;
+    expect(inv.state.value.values.structure).toBe(ref);
+    expect(dialog()!.querySelector<HTMLElement>('[data-field="structure"]')!.textContent).toBe('Structure1CBS');
   });
 
   describe('two structures', () => {

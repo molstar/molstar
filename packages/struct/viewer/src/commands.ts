@@ -152,6 +152,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
     cmd<{ section?: string; output?: string }>({
       id: 'view.export',
       title: 'Export',
+      // told apart from the loads' downloads (plugin › Commands, Priority and aliases)
+      description: 'An image, an animation or the session, to a file',
       category: Category,
       effect: 'view',
       safe: true,
