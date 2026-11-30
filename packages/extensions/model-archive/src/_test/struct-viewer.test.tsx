@@ -483,12 +483,11 @@ describe('Scene\'s other row "PAE"', () => {
     rowOf(`${structures()[0]}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
     await settle();
   }
-  /** Picks the row: the stub's pick loads both parts (its first use), then the loaded row is picked. */
+  /** Picks the row: the stub's pick loads both parts (its first use); the stub stays picked, the loaded row over it. */
   async function pick() {
     await click(paeRow());
     expect(await plugin!.extensions.load('model-archive')).toEqual({ ok: true });
     await settle();
-    await click(paeRow());
   }
 
   it('the stub row, then "Not loaded · AlphaFold DB", Fetch PAE (AlphaFold DB) fetches and opens; then "Open the PAE plot"', async () => {
