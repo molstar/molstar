@@ -1,0 +1,128 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A form under edit (forms §4): its paths' transactions, the per-path hold and the load in place.
+
+import { derive, State } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { describe, expect, it } from 'vitest';
+import { Transactions } from '../../commands/transactions.js';
+import { ParamsFormModel } from '../params-form.js';
+
+const flush = async () => {
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+};
+
+const Params = {
+  alpha: PD.Numeric(1, { min: 0, max: 1, step: 0.01 }),
+  color: PD.Select('red', PD.arrayToOptions(['red', 'blue'])),
+  sizes: PD.Group({ a: PD.Numeric(1), b: PD.Numeric(2) }),
+};
+type V = PD.Values<typeof Params>;
+
+/** A node's committed params, its sends applied at once, and the form over them through one manager. */
+function setup() {
+  const sends: string[] = [];
+  const tx = new Transactions({ endGesture: (g) => sends.push(`end ${g.split(':')[0]}`) });
+  const committed = new State<V>({ alpha: 1, color: 'red', sizes: { a: 1, b: 2 } });
+  const visible = new State(true);
+  const form: ParamsFormModel<typeof Params> = new ParamsFormModel(Params, committed.value, {
+    transactions: {
+      begin: (path) =>
+        tx.begin<unknown>({
+          key: `cell:1/${path}`,
+          read: derive(committed, (v) => (v as Record<string, unknown>)[path]),
+          send: async (value) => {
+            sends.push(`${path}=${JSON.stringify(value)}`);
+            committed.set({ ...committed.value, [path]: value });
+            return { ok: true };
+          },
+        }),
+    },
+  });
+  return { tx, committed, visible, form, sends };
+}
+
+describe('a form under edit (forms §4)', () => {
+  it('load during an open transaction leaves that path and loads the others; the untouched fields keep their identity', async () => {
+    const { form, committed } = setup();
+    const sizes = form.field('sizes');
+    const sizesValue = sizes.value;
+    const alpha = form.field('alpha');
+    form.begin('alpha');
+    form.set('alpha', 0.5);
+    // the engine's read-back, made anew: the held path keeps the dragged value, the rest load in place
+    form.load({ ...committed.value, alpha: 0.2, color: 'blue', sizes: { a: 1, b: 2 } });
+    expect(form.values.value.alpha).toBe(0.5);
+    expect(form.values.value.color).toBe('blue');
+    expect(form.field('sizes')).toBe(sizes);
+    expect(form.field('alpha')).toBe(alpha);
+    expect(sizes.value).toBe(sizesValue);
+    form.commit('alpha');
+    await flush();
+    form.load({ ...committed.value });
+    expect(form.values.value.alpha).toBe(0.5);
+    expect(sizes.value).toBe(sizesValue);
+  });
+
+  it('two consumers of one manager: a form’s drag and a non-form edit (an eye), each its key and its step', async () => {
+    const { tx, form, sends, visible } = setup();
+    form.begin('alpha');
+    for (let i = 1; i <= 10; i++) form.set('alpha', i / 10);
+    const eye = tx.edit(
+      {
+        key: 'cell:1/visible',
+        read: visible,
+        send: async (v) => {
+          sends.push(`visible=${v}`);
+          visible.set(v);
+          return { ok: true };
+        },
+      },
+      false,
+    );
+    expect(tx.pending.value).toBe(2);
+    expect(tx.under('cell:1/').value).toBe(true);
+    await eye;
+    form.commit('alpha');
+    await tx.idle();
+    expect(visible.value).toBe(false);
+    expect(sends.filter((s) => s.startsWith('alpha'))).toEqual(['alpha=0.1', 'alpha=1']);
+    expect(sends.filter((s) => s.startsWith('end'))).toHaveLength(2);
+    expect(tx.pending.value).toBe(0);
+  });
+
+  it('a set without a press is a one-shot transaction; a refusal is the field’s error, cleared by the next edit', async () => {
+    const tx = new Transactions({ endGesture: () => {} });
+    const committed = new State<V>({ alpha: 1, color: 'red', sizes: { a: 1, b: 2 } });
+    let refuse = true;
+    const form = new ParamsFormModel(Params, committed.value, {
+      transactions: {
+        begin: (path) =>
+          tx.begin<unknown>({
+            key: path,
+            read: derive(committed, (v) => (v as Record<string, unknown>)[path]),
+            send: async (value) => {
+              if (refuse) return { ok: false, message: 'Not now.' };
+              committed.set({ ...committed.value, [path]: value });
+              return { ok: true };
+            },
+          }),
+      },
+    });
+    form.set('color', 'blue');
+    await tx.idle();
+    await flush();
+    expect(form.error('color').value).toBe('Not now.');
+    // rolled back: the authoritative value shows
+    expect(form.values.value.color).toBe('red');
+    refuse = false;
+    form.set('color', 'blue');
+    expect(form.error('color').value).toBeUndefined();
+    await tx.idle();
+    expect(committed.value.color).toBe('blue');
+  });
+});

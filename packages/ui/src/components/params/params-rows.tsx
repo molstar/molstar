@@ -14,7 +14,7 @@ import { type ParamSection, ParamsFormModel, paramSections } from '../../forms/p
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { ColorListRow, LineGraphRow, Mat4Row, MultiSelectRow, Row } from './extra-controls.js';
-import { type FieldBinding, keyBinding } from './field-binding.js';
+import { type FieldBinding, keyBinding, within } from './field-binding.js';
 import { helpOf, withHelp } from './help.js';
 import type { ParamsFormLabels } from './labels.js';
 import { ChangedMark } from './params-changed.js';
@@ -50,7 +50,7 @@ export function FormRows(props: {
   return (
     <ParamControls
       params={form.params}
-      field={(name) => ({ value: form.field(name), set: (v) => form.set(name, v) })}
+      field={(name) => ({ value: form.field(name), set: (v) => form.set(name, v), gesture: form.gesture(name) })}
       visible={(name) => (form.params[name].hideIf ? form.visible(name) : undefined)}
       filter={props.filter}
       place={{
@@ -180,10 +180,10 @@ function ParamRow(props: {
   if (param.type === 'value') return null;
   // Converted: the control of what it converts to, the value converted both ways.
   if (param.type === 'converted') {
-    const converted: FieldBinding = {
+    const converted: FieldBinding = within(binding, {
       value: derive(binding.value, (v) => param.fromValue(v)),
       set: (v) => binding.set(param.toValue(v)),
-    };
+    });
     const as = { ...param.converted, label: param.converted.label ?? labelOf(name, param) } as PD.Any;
     return <ParamRow name={name} param={as} binding={converted} visible={visible} filter={filter} place={place} />;
   }
@@ -507,20 +507,20 @@ function OnOffControl(props: {
   const { param, binding, place } = props;
   const on = derive(binding.value, (v) => v?.name === 'on');
   const open = place.form.fold(`${place.path}#params`);
-  const toggle: FieldBinding<boolean> = {
+  const toggle: FieldBinding<boolean> = within(binding, {
     value: on,
     set: (v) => {
       // The case's own default (a group's `customDefault` when it has one).
       binding.set({ name: v ? 'on' : 'off', params: param.map(v ? 'on' : 'off').defaultValue });
       if (!v) open.set(false);
     },
-  };
+  });
   const inner = param.map('on');
   const hasSettings = inner.type === 'group' && hasRows(inner.params);
-  const paramsBinding: FieldBinding = {
+  const paramsBinding: FieldBinding = within(binding, {
     value: derive(binding.value, (v) => v?.params),
     set: (p) => binding.set({ name: 'on', params: p }),
-  };
+  });
   return (
     <>
       <Row head={props.head}>
@@ -572,10 +572,10 @@ function MappedControl(props: {
 }) {
   const { param, binding, place } = props;
   const name = derive(binding.value, (v) => v?.name as string | undefined);
-  const nameBinding: FieldBinding = {
+  const nameBinding: FieldBinding = within(binding, {
     value: name,
     set: (n) => binding.set({ name: n, params: param.map(n).defaultValue }),
-  };
+  });
   /** Does the case have params behind the button (a group that is not flat, with a row to show)? */
   const toggled = (n: string | undefined) => {
     if (n === undefined) return false;
@@ -607,10 +607,10 @@ function MappedControl(props: {
       <Show when={name}>
         {(n) => {
           const inner = param.map(n);
-          const paramsBinding: FieldBinding = {
+          const paramsBinding: FieldBinding = within(binding, {
             value: derive(binding.value, (v) => v?.params),
             set: (p) => binding.set({ name: n, params: p }),
-          };
+          });
           const path = `${place.path}:${n}`;
           if (inner.type === 'group') {
             // A flat group (PD's isFlat) reads as more rows at the same level.
@@ -694,10 +694,10 @@ function ConditionedControl(props: {
 }) {
   const { param, binding, place } = props;
   const condition = derive(binding.value, (v) => String(param.conditionForValue(v)));
-  const conditionBinding: FieldBinding = {
+  const conditionBinding: FieldBinding = within(binding, {
     value: condition,
     set: (c) => binding.set(param.conditionedValue(binding.value.value, c)),
-  };
+  });
   return (
     <>
       <SelectRow
@@ -742,7 +742,11 @@ export function FormPage(props: { path: string; place: Place }) {
   const pages = form.pages.value;
   const parent = pages.length > 1 ? form.param(pages[pages.length - 2]) : undefined;
   const titleOf = (p: string, g: PD.Any | undefined) => g?.label || nameToLabel(p.split(/[/:]/).pop() ?? p);
-  const binding: FieldBinding = { value: form.valueOf(path), set: (v) => form.setAt(path, v) };
+  const binding: FieldBinding = {
+    value: form.valueOf(path),
+    set: (v) => form.setAt(path, v),
+    gesture: form.gesture(path),
+  };
   return (
     <div class={classes.page}>
       <div class={classes.row}>

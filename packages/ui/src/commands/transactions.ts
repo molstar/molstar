@@ -56,6 +56,8 @@ export interface Transaction<T> {
   readonly base: T;
   /** The optimistic value now. */
   readonly value: T;
+  /** The authoritative value now (what a rollback shows). */
+  readonly committed: T;
   readonly phase: TxPhase;
   /** Sets the optimistic value (synchronous; with `live`, a send is asked). Ignored once released. */
   update(value: T): void;
@@ -108,6 +110,10 @@ class Tx<T> implements Transaction<T> {
 
   get key() {
     return this.spec.key;
+  }
+
+  get committed(): T {
+    return this.spec.read.value;
   }
 
   update(value: T): void {
