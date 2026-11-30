@@ -72,7 +72,7 @@ describe('the shader background for the settings', () => {
     const param = (ShaderBackgroundEffect.param as PD.Mapped<any>).map('on') as PD.Group<any>;
     const preset = param.params.preset as PD.Mapped<any>;
     const ids = preset.select.options.map((o: [string, string]) => o[0]);
-    expect(ids).toEqual(['sky', 'stars', 'clouds', 'aurora', 'spotlight', 'waves']);
+    expect(ids).toEqual(['sky', 'stars', 'clouds', 'aurora', 'spotlight', 'waves', 'cell', 'tissue', 'blood']);
     const stars = Object.keys((preset.map('stars') as PD.Group<any>).params);
     expect(stars).toEqual(['scale', 'density', 'brightness', 'twinkle', 'color']);
   });

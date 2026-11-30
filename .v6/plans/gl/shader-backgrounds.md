@@ -2,7 +2,7 @@
 
 ## Status
 
-Steps 1–7 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its
+Steps 1–8 done (underlays, the pointer, runtime programs and output-only frames in graphics; the effect in its
 package; its settings in both viewers; presets; params per preset and presets from registry entries). Goal: a background drawn by a fragment shader (procedural skies,
 noise, patterns), live, with time, the pointer and the camera as inputs; on WebGL and WebGPU, in the canvas's settings,
 sessions and MVS. Presets only (decision 8): Mol\* is not a shader editor. Built as an extension
@@ -75,8 +75,13 @@ it be an extension on what exists? And what does a live background cost a frame,
    `BackgroundInput` holding `uv` (0–1 in the view, bottom-left), `pixel` (device pixels), `resolution`, `ray` (the
    world direction through the pixel, a perspective copy for orthographic cameras, as the skybox), `time`, `delta`,
    `frame`, `pointer` (uv) and `pointerDown`, the camera (`position`, `direction`, `up`, `view`, `projection`,
-   `near`, `far`, `fov`), and the preset's own params (`params`: a `BackgroundParams` struct generated per preset, left
-   out where it has none). The wrapper declares the inputs from the schema, builds the struct, calls the function and
+   `near`, `far`, `fov`, its target and distance to it: `cameraTarget`, `cameraDistance`), the scene's lights
+   (`lightCount`, `lightDirection[]` toward each light in the world, `lightColor[]`, `ambientColor`: all key lights, in
+   display values, from `EffectIO.light`), and the preset's own params (`params`: a `BackgroundParams` struct generated
+   per preset, left out where it has none). `follow` off gives the camera inputs of a fixed view (from +z toward the
+   origin) with the camera's field of view: the background stays whatever the camera does. An image without a view
+   (an image pass's) runs at its own time where it has one (`EffectIO.time`, `ImagePass.time`: a video's frame) from
+   the last view frame's on. The wrapper declares the inputs from the schema, builds the struct, calls the function and
    applies the post-steps (the composite of the scene); a line offset maps errors to the preset's lines. The colours
    returned are display values, decoded where the space is linear, unless set to linear output (`output: 'linear'`,
    light above 1 kept in the HDR chain).
@@ -195,5 +200,13 @@ it be an extension on what exists? And what does a live background cost a frame,
    kind: order, counting, conflicts, undo, one rebuild per registration; plugin core's kinds: counting, conflicts,
    derived entries swapped in one step, a clash or a throwing `derive` leaving the plugin as it was; the chain's drop);
    Dawn: a colour param changing the sky with no compile.
-8. **Later.** Textures as inputs (images, the skybox cube); MVS support (a proposal for its spec:
+8. **Presets of biology** (done, `biology-presets.ts`): `cell` (inside a cell: membrane folds, lamellae,
+   mitochondria, drifting vesicles), `tissue` (an epithelium of Voronoi cells, their nuclei) and `blood` (red cells,
+   platelets and white cells ray-marched in their frames after electron micrographs, tumbling, lit by the scene's
+   lights). Their layers are spheres around the camera's target of radii in camera distances: parallax as the camera
+   orbits, the same size at any zoom. A sphere's cells are searched in the neighbours of the ray's point on it; an
+   object fades with its own depth from the sphere before it could leave them (no cut edges), and the two nearest of a
+   layer are blended (a fading one lets the one behind show). The pointer brightens what is near it, never moves it.
+   Tests: unit (the reads, the params in both languages); Dawn (each compiles and draws on its hint's side).
+9. **Later.** Textures as inputs (images, the skybox cube); MVS support (a proposal for its spec:
    the preset by id).

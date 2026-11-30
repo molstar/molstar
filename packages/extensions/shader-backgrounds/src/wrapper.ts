@@ -9,6 +9,7 @@
 // composited over it (premultiplied). The user's code declares no uniforms (its params are `i.params`, generated per
 // preset: `params.ts`); its errors are mapped to its own lines
 
+import { MaxLightCount } from '@molstar/graphics/gl/renderable/schema';
 import { countLineBreaks } from '@molstar/graphics/gl/runtime-program';
 import { type BackgroundParams, paramsFill, paramsStruct } from './params.js';
 
@@ -43,12 +44,12 @@ export function getSourceReads(code: string): SourceReads {
   };
 }
 
-const GlslHeader = `precision highp float;
+const GlslHeader = /* glsl */ `precision highp float;
 precision highp int;
 
 `;
 
-const GlslInput = `struct BackgroundInput {
+const GlslInput = /* glsl */ `struct BackgroundInput {
     vec2 uv;
     vec2 pixel;
     vec2 resolution;
@@ -67,11 +68,17 @@ const GlslInput = `struct BackgroundInput {
     float far;
     float fov;
     bool orthographic;
+    vec3 cameraTarget;
+    float cameraDistance;
+    int lightCount;
+    vec3 lightDirection[${MaxLightCount}];
+    vec3 lightColor[${MaxLightCount}];
+    vec3 ambientColor;
 };
 
 `;
 
-const GlslSuffix = `
+const GlslSuffix = /* glsl */ `
 
 vec3 bgSrgbToLinear(vec3 c) {
     vec3 x = max(c, vec3(0.0));
@@ -110,6 +117,16 @@ void main() {
     i.far = uBgFar;
     i.fov = uBgFov;
     i.orthographic = uBgOrthographic;
+    i.cameraTarget = uBgCameraTarget;
+    i.cameraDistance = length(uBgCameraPosition - uBgCameraTarget);
+    // the scene's lights, their directions toward the light (the renderer's are the way it travels), from the view's
+    // frame into the world's (as \`ray\`)
+    i.lightCount = uBgLightCount;
+    for (int k = 0; k < ${MaxLightCount}; k++) {
+        i.lightDirection[k] = -(vec4(uBgLightDirection[k], 0.0) * uBgView).xyz;
+        i.lightColor[k] = uBgLightColor[k];
+    }
+    i.ambientColor = uBgAmbientColor;
 #params
     vec4 color = background(i);
     // into the chain's space: display values decoded where it is linear, light encoded where it is not
@@ -121,7 +138,7 @@ void main() {
 }
 `;
 
-const WgslInput = `struct BackgroundInput {
+const WgslInput = /* wgsl */ `struct BackgroundInput {
     uv: vec2<f32>,
     pixel: vec2<f32>,
     resolution: vec2<f32>,
@@ -140,11 +157,17 @@ const WgslInput = `struct BackgroundInput {
     far: f32,
     fov: f32,
     orthographic: bool,
+    cameraTarget: vec3<f32>,
+    cameraDistance: f32,
+    lightCount: i32,
+    lightDirection: array<vec3<f32>, ${MaxLightCount}>,
+    lightColor: array<vec3<f32>, ${MaxLightCount}>,
+    ambientColor: vec3<f32>,
 };
 
 `;
 
-const WgslSuffix = `
+const WgslSuffix = /* wgsl */ `
 
 fn bgSrgbToLinear(c: vec3<f32>) -> vec3<f32> {
     let x = max(c, vec3<f32>(0.0));
@@ -182,6 +205,16 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     i.far = uObject.uBgFar;
     i.fov = uObject.uBgFov;
     i.orthographic = uObject.uBgOrthographic != 0u;
+    i.cameraTarget = uObject.uBgCameraTarget;
+    i.cameraDistance = length(uObject.uBgCameraPosition - uObject.uBgCameraTarget);
+    // the scene's lights, their directions toward the light (the renderer's are the way it travels), from the view's
+    // frame into the world's (as \`ray\`)
+    i.lightCount = uObject.uBgLightCount;
+    for (var k = 0; k < ${MaxLightCount}; k++) {
+        i.lightDirection[k] = -(vec4<f32>(uObject.uBgLightDirection[k], 0.0) * uObject.uBgView).xyz;
+        i.lightColor[k] = uObject.uBgLightColor[k];
+    }
+    i.ambientColor = uObject.uBgAmbientColor;
 #params
     var color = background(i);
     // into the chain's space: display values decoded where it is linear, light encoded where it is not
@@ -213,10 +246,10 @@ export function userLineOffset(language: BackgroundLanguage, params?: Background
   return countLineBreaks(prefixOf(language, params));
 }
 
-const GlslComposite = `    vec4 scene = texture2D(tColor, gl_FragCoord.xy * uTexSizeInv);
+const GlslComposite = /* glsl */ `    vec4 scene = texture2D(tColor, gl_FragCoord.xy * uTexSizeInv);
     gl_FragColor = scene + color * (1.0 - scene.a);
 `;
-const WgslComposite = `    let scene = textureLoad(tColor, vec2<i32>(in.position.xy), 0);
+const WgslComposite = /* wgsl */ `    let scene = textureLoad(tColor, vec2<i32>(in.position.xy), 0);
     return scene + premultiplied * (1.0 - scene.a);
 `;
 

@@ -36,10 +36,32 @@ describe("the shader background's presets from registry entries", () => {
     let changes = 0;
     plugin.canvas3dEffects.changed.subscribe(() => changes++);
     const undoDefaults = plugin.register(ShaderBackground);
-    expect(offered(plugin)).toEqual(['sky', 'stars', 'clouds', 'aurora', 'spotlight', 'waves']);
+    expect(offered(plugin)).toEqual([
+      'sky',
+      'stars',
+      'clouds',
+      'aurora',
+      'spotlight',
+      'waves',
+      'cell',
+      'tissue',
+      'blood',
+    ]);
     const mine = [preset('mine'), preset('ours')];
     const undoMine = plugin.register(ShaderBackgroundPresets(mine));
-    expect(offered(plugin)).toEqual(['sky', 'stars', 'clouds', 'aurora', 'spotlight', 'waves', 'mine', 'ours']);
+    expect(offered(plugin)).toEqual([
+      'sky',
+      'stars',
+      'clouds',
+      'aurora',
+      'spotlight',
+      'waves',
+      'cell',
+      'tissue',
+      'blood',
+      'mine',
+      'ours',
+    ]);
     // once per registration
     expect(changes).toBe(2);
     undoDefaults();

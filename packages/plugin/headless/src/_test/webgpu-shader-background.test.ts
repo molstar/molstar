@@ -22,6 +22,7 @@ import {
   type ShaderBackgroundProps,
   type ShaderBackgroundValues,
 } from '@molstar/shader-backgrounds-extension';
+import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { WebGPU } from './webgpu-module.js';
 
 /** a block of 3 × 3 × 3 carbons in the middle of the view */
@@ -145,7 +146,7 @@ async function setup(
     sub.unsubscribe();
     return { kinds, image: new Uint8Array((await graphics.readDrawingBuffer()).data) };
   };
-  return { canvas, graphics, image, run, dispose };
+  return { plugin, canvas, graphics, image, run, dispose };
 }
 
 describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
@@ -260,6 +261,31 @@ describe.skipIf(!WebGPU.module)('the shader background on WebGPU', () => {
       expect(pixel(first, 0, 0)).not.toEqual(pixel(plain, 0, 0));
       expect(pixel(first, 0, 0)[3]).toBe(255);
       expect(pixel(first, Center, Center)).toEqual(pixel(plain, Center, Center));
+      expect(graphics.takeErrors()).toEqual([]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("draws an image at its own time (a video's frame): later, the background moves on; the same, the same image", {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
+    const { plugin, graphics, image, dispose } = await setup('off');
+    try {
+      await image(on({ preset: 'waves', speed: 50 }));
+      const pass = plugin.renderer.imagePass;
+      // the image with the canvas's post-processing (`getImageRaw` sets the pass's to it), at `time`
+      const shot = async (time: number) => {
+        pass.time = time;
+        return Array.from((await plugin.renderer.getImageRaw(SyncRuntimeContext, { width: Size, height: Size })).data);
+      };
+      const at0 = await shot(0);
+      const at2 = await shot(2000);
+      const at0Again = await shot(0);
+      expect(at2).not.toEqual(at0);
+      expect(at0Again).toEqual(at0);
+      pass.time = undefined;
       expect(graphics.takeErrors()).toEqual([]);
     } finally {
       dispose();

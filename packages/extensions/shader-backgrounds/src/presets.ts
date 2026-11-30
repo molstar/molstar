@@ -6,6 +6,7 @@
 
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { BiologyShaderBackgroundPresets } from './biology-presets.js';
 import type { BackgroundParams } from './params.js';
 import type { BackgroundSources } from './wrapper.js';
 
@@ -63,13 +64,13 @@ export const SkyPreset: ShaderBackgroundPreset = {
   description: 'A sky and ground around the scene, turning with the view',
   params: SkyParams,
   luminance: colorLuminance(0.35, SkyParams, ['zenith', 'horizon', 'ground']),
-  glsl: `vec4 background(BackgroundInput i) {
+  glsl: /* glsl */ `vec4 background(BackgroundInput i) {
     float up = i.ray.y;
     vec3 sky = mix(i.params.horizon, i.params.zenith, pow(max(up, 0.0), 0.6));
     vec3 below = mix(i.params.horizon, i.params.ground, pow(max(-up, 0.0), 0.4));
     return vec4(up >= 0.0 ? sky : below, 1.0);
 }`,
-  wgsl: `fn background(i: BackgroundInput) -> vec4<f32> {
+  wgsl: /* wgsl */ `fn background(i: BackgroundInput) -> vec4<f32> {
     let up = i.ray.y;
     let sky = mix(i.params.horizon, i.params.zenith, pow(max(up, 0.0), 0.6));
     let below = mix(i.params.horizon, i.params.ground, pow(max(-up, 0.0), 0.4));
@@ -90,13 +91,13 @@ export const WavesPreset: ShaderBackgroundPreset = {
   description: 'Slow dark waves over the view',
   params: WavesParams,
   luminance: colorLuminance(0.04, WavesParams, ['dark', 'light']),
-  glsl: `vec4 background(BackgroundInput i) {
+  glsl: /* glsl */ `vec4 background(BackgroundInput i) {
     vec2 p = i.uv * vec2(i.resolution.x / i.resolution.y, 1.0) / i.params.scale;
     float t = i.time * 0.2;
     float v = 0.5 + 0.25 * sin(p.x * 3.0 + t) * sin(p.y * 2.0 - t * 1.3) + 0.25 * sin((p.x + p.y) * 4.0 + t * 0.7);
     return vec4(mix(i.params.dark, i.params.light, v), 1.0);
 }`,
-  wgsl: `fn background(i: BackgroundInput) -> vec4<f32> {
+  wgsl: /* wgsl */ `fn background(i: BackgroundInput) -> vec4<f32> {
     let p = i.uv * vec2<f32>(i.resolution.x / i.resolution.y, 1.0) / i.params.scale;
     let t = i.time * 0.2;
     let v = 0.5 + 0.25 * sin(p.x * 3.0 + t) * sin(p.y * 2.0 - t * 1.3) + 0.25 * sin((p.x + p.y) * 4.0 + t * 0.7);
@@ -124,7 +125,7 @@ export const StarsPreset: ShaderBackgroundPreset = {
     color: colorParam(0.9, 0.95, 1),
   },
   luminance: 0.003,
-  glsl: `float starHash(vec3 q) {
+  glsl: /* glsl */ `float starHash(vec3 q) {
     vec3 p = fract(q * 0.3183099 + 0.1) * 17.0;
     return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
@@ -147,7 +148,7 @@ vec4 background(BackgroundInput i) {
     }
     return vec4(color, 1.0);
 }`,
-  wgsl: `fn starHash(q: vec3<f32>) -> f32 {
+  wgsl: /* wgsl */ `fn starHash(q: vec3<f32>) -> f32 {
     let p = fract(q * 0.3183099 + vec3<f32>(0.1)) * 17.0;
     return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
@@ -187,7 +188,7 @@ export const CloudsPreset: ShaderBackgroundPreset = {
   description: 'Soft clouds drifting over a blue sky',
   params: CloudsParams,
   luminance: colorLuminance(0.55, CloudsParams, ['skyLow', 'skyHigh', 'cloud']),
-  glsl: `float cloudHash(vec2 p) {
+  glsl: /* glsl */ `float cloudHash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
@@ -215,7 +216,7 @@ vec4 background(BackgroundInput i) {
     float edge = 0.95 - i.params.coverage;
     return vec4(mix(sky, i.params.cloud, smoothstep(edge, edge + 0.35, v)), 1.0);
 }`,
-  wgsl: `fn cloudHash(p: vec2<f32>) -> f32 {
+  wgsl: /* wgsl */ `fn cloudHash(p: vec2<f32>) -> f32 {
     return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
 }
 
@@ -256,7 +257,7 @@ export const AuroraPreset: ShaderBackgroundPreset = {
     intensity: PD.Numeric(0.5, { min: 0, max: 2, step: 0.05 }),
   },
   luminance: 0.01,
-  glsl: `vec4 background(BackgroundInput i) {
+  glsl: /* glsl */ `vec4 background(BackgroundInput i) {
     vec2 p = i.uv;
     float t = i.time * 0.15;
     vec3 color = mix(vec3(0.01, 0.02, 0.05), vec3(0.02, 0.05, 0.10), p.y);
@@ -269,7 +270,7 @@ export const AuroraPreset: ShaderBackgroundPreset = {
     }
     return vec4(color, 1.0);
 }`,
-  wgsl: `fn background(i: BackgroundInput) -> vec4<f32> {
+  wgsl: /* wgsl */ `fn background(i: BackgroundInput) -> vec4<f32> {
     let p = i.uv;
     let t = i.time * 0.15;
     var color = mix(vec3<f32>(0.01, 0.02, 0.05), vec3<f32>(0.02, 0.05, 0.10), p.y);
@@ -294,14 +295,14 @@ export const SpotlightPreset: ShaderBackgroundPreset = {
     radius: PD.Numeric(0.4, { min: 0.05, max: 2, step: 0.05 }, { description: 'The size of the light in views' }),
   },
   luminance: 0.02,
-  glsl: `vec4 background(BackgroundInput i) {
+  glsl: /* glsl */ `vec4 background(BackgroundInput i) {
     vec2 aspect = vec2(i.resolution.x / i.resolution.y, 1.0);
     float d = length((i.uv - i.pointer) * aspect) / i.params.radius;
     float strength = i.pointerDown ? 0.55 : 0.35;
     vec3 base = mix(vec3(0.05, 0.06, 0.09), vec3(0.10, 0.11, 0.15), i.uv.y);
     return vec4(base + i.params.color * strength * exp(-d * d), 1.0);
 }`,
-  wgsl: `fn background(i: BackgroundInput) -> vec4<f32> {
+  wgsl: /* wgsl */ `fn background(i: BackgroundInput) -> vec4<f32> {
     let aspect = vec2<f32>(i.resolution.x / i.resolution.y, 1.0);
     let d = length((i.uv - i.pointer) * aspect) / i.params.radius;
     let strength = select(0.35, 0.55, i.pointerDown);
@@ -318,4 +319,5 @@ export const DefaultShaderBackgroundPresets: readonly ShaderBackgroundPreset[] =
   AuroraPreset,
   SpotlightPreset,
   WavesPreset,
+  ...BiologyShaderBackgroundPresets,
 ];

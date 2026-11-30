@@ -21,11 +21,38 @@ export type BackgroundParams = { readonly [name: string]: BackgroundParam };
 /** An identifier in both languages, not of the wrapper's (`bg` prefix) nor a builtin's (`gl_`) */
 const Name = /^[A-Za-z][A-Za-z0-9]*$/;
 
+/**
+ * The words either language keeps for itself, which a member of `i.params` cannot be named: GLSL ES's keywords and
+ * reserved words, WGSL's keywords and reserved words (as of the WGSL recommendation), and the types of both
+ */
+const Reserved = new Set(
+  `attribute const uniform varying break continue do for while if else in out inout float int void bool true false lowp
+mediump highp precision invariant discard return mat2 mat3 mat4 vec2 vec3 vec4 ivec2 ivec3 ivec4 bvec2 bvec3 bvec4
+sampler2D samplerCube struct asm class union enum typedef template this packed goto switch default inline noinline
+volatile public static extern external interface flat long short double half fixed unsigned superp input output
+hvec2 hvec3 hvec4 dvec2 dvec3 dvec4 fvec2 fvec3 fvec4 sampler1D sampler3D sampler1DShadow sampler2DShadow sampler2DRect
+sampler3DRect sampler2DRectShadow sizeof cast namespace using layout centroid smooth case uint
+alias array atomic f16 f32 fn i32 let loop mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4 override ptr
+sampler sampler_comparison u32 var vec2 vec3 vec4 diagnostic discard enable requires continuing const_assert
+NULL Self abstract active alignas alignof as asm_fragment async attribute auto await become binding_array cast catch
+cbuffer char coherent column_major common compile compile_fragment concept const_cast consteval constexpr constinit
+crate debugger decltype delete demote demote_to_helper do dynamic_cast enum explicit export extends extern external
+fallthrough filter final finally friend from fxgroup get goto groupshared highp impl implements import inline
+instanceof interface layout lowp macro macro_rules match mediump meta mod module move mut mutable namespace new nil
+noexcept noinline nointerpolation noperspective null nullptr of operator package packoffset partition pass patch
+pixelfragment precise precision premerge priv protected pub public readonly ref regardless register reinterpret_cast
+require resource restrict self set shared sizeof smooth snorm static static_assert static_cast std subroutine super
+target template this thread_local throw trait try type typedef typeid typename typeof union unless unorm unsafe unsized
+use using varying virtual volatile wgsl where with writeonly yield`.split(/\s+/),
+);
+
 /** Why the params of a preset cannot be used (a kind not supported, a name not an identifier); undefined where they can */
 export function checkBackgroundParams(params: PD.Params | undefined): string | undefined {
   if (!params) return undefined;
   for (const [name, p] of Object.entries(params)) {
-    if (!Name.test(name) || name.startsWith('bg')) return `the param '${name}' is not a name its code can read`;
+    if (!Name.test(name) || name.startsWith('bg') || Reserved.has(name)) {
+      return `the param '${name}' is not a name its code can read`;
+    }
     if (p.type !== 'number' && p.type !== 'color' && p.type !== 'boolean') {
       return `the param '${name}' is of a kind a shader cannot read ('${p.type}': numbers, colours and switches only)`;
     }

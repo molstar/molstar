@@ -22,6 +22,7 @@ export {
   type ShaderBackgroundState,
   type ShaderBackgroundValues,
 } from './effect.js';
+export { BiologyShaderBackgroundPresets, CellPreset } from './biology-presets.js';
 export {
   AuroraPreset,
   CloudsPreset,

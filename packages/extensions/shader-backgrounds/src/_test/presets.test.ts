@@ -52,6 +52,9 @@ describe('the presets', () => {
       aurora: { time: true, pointer: false },
       spotlight: { time: false, pointer: true },
       waves: { time: true, pointer: false },
+      cell: { time: true, pointer: true },
+      tissue: { time: true, pointer: true },
+      blood: { time: true, pointer: true },
     });
   });
 });
@@ -77,8 +80,8 @@ describe('the wrapper', () => {
     expect(wrapSource('wgsl', 'x')).toContain('@fragment');
     // the colour alone, for a target of its own: the scene not read
     for (const language of ['glsl', 'wgsl'] as const) {
-      expect(wrapSource(language, 'x')).toContain('tColor');
-      expect(wrapSource(language, 'x', false)).not.toContain('tColor');
+      expect(wrapSource(language, 'x')).toMatch(/\btColor\b/);
+      expect(wrapSource(language, 'x', false)).not.toMatch(/\btColor\b/);
     }
   });
 
@@ -105,6 +108,10 @@ describe('the wrapper', () => {
     expect(checkBackgroundParams({ mode: PD.Select('a', [['a', 'A']]) })).toMatch(/'mode' is of a kind/);
     expect(checkBackgroundParams({ 'two words': PD.Numeric(1) })).toMatch(/'two words' is not a name/);
     expect(checkBackgroundParams({ bgTime: PD.Numeric(1) })).toMatch(/'bgTime' is not a name/);
+    // a word either language keeps for itself
+    for (const name of ['float', 'target', 'fn', 'loop', 'sampler']) {
+      expect(checkBackgroundParams({ [name]: PD.Numeric(1) }), name).toMatch(/is not a name/);
+    }
     const bad = { ...SkyPreset, id: 'bad', params: { mode: PD.Text('') as any } };
     expect(() => createShaderBackgroundEffect([bad])).toThrow(
       "Shader background preset 'bad': the param 'mode' is of a kind",

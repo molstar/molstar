@@ -11,6 +11,7 @@ import type { ICamera } from '@molstar/graphics/canvas3d/camera';
 import type { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import {
   type EffectIO,
+  type EffectLight,
   type EffectStatus,
   type EffectView,
   type ScreenEffect,
@@ -21,7 +22,7 @@ import { QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { type ComputeRenderable, createComputeRenderable } from '@molstar/graphics/gl/renderable';
-import { TextureSpec, UniformSpec, type Values } from '@molstar/graphics/gl/renderable/schema';
+import { MaxLightCount, TextureSpec, UniformSpec, type Values } from '@molstar/graphics/gl/renderable/schema';
 import { acquireRuntimeProgram, type RuntimeProgram } from '@molstar/graphics/gl/runtime-program';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
 import { checkBackgroundParams, createParamsValues, paramsSchema, updateParamsValues } from './params.js';
@@ -55,6 +56,9 @@ function getParams(presets: readonly ShaderBackgroundPreset[]) {
       options: presets.map((p) => [p.id, p.label] as [string, string]),
       description: 'The background, and what it lets change: a session keeps its name and values, not its code',
     }) as PD.Mapped<ShaderBackgroundPresetValue>,
+    follow: PD.Boolean(true, {
+      description: 'Turns and moves with the camera: off, it stays as seen from a fixed view whatever the camera does',
+    }),
     animate: PD.Boolean(true, { description: 'Runs with the time: off, it shows the time below' }),
     speed: PD.Numeric(1, { min: 0, max: 10, step: 0.05 }, { hideIf: (p) => !p.animate, immediateUpdate: true }),
     time: PD.Numeric(0, { min: 0, max: 1000, step: 0.1 }, { hideIf: (p) => p.animate, immediateUpdate: true }),
@@ -195,6 +199,13 @@ const BaseSchema = {
   uBgCameraPosition: UniformSpec('v3'),
   uBgCameraDirection: UniformSpec('v3'),
   uBgCameraUp: UniformSpec('v3'),
+  /** what the camera looks at: with its position, the distance a preset lays its layers at (`BackgroundInput.cameraTarget`) */
+  uBgCameraTarget: UniformSpec('v3'),
+  /** the scene's lights (`EffectIO.light`): their count, directions in view space, colours, and the ambient colour */
+  uBgLightCount: UniformSpec('i'),
+  uBgLightDirection: UniformSpec('v3[]', undefined, undefined, MaxLightCount),
+  uBgLightColor: UniformSpec('v3[]', undefined, undefined, MaxLightCount),
+  uBgAmbientColor: UniformSpec('v3'),
   uBgRayRight: UniformSpec('v3'),
   uBgRayUp: UniformSpec('v3'),
   uBgView: UniformSpec('m4'),
@@ -229,6 +240,11 @@ function createValues(
     uBgCameraPosition: ValueCell.create(Vec3()),
     uBgCameraDirection: ValueCell.create(Vec3.create(0, 0, -1)),
     uBgCameraUp: ValueCell.create(Vec3.create(0, 1, 0)),
+    uBgCameraTarget: ValueCell.create(Vec3.create(0, 0, -1)),
+    uBgLightCount: ValueCell.create(0),
+    uBgLightDirection: ValueCell.create(new Array<number>(MaxLightCount * 3).fill(0)),
+    uBgLightColor: ValueCell.create(new Array<number>(MaxLightCount * 3).fill(0)),
+    uBgAmbientColor: ValueCell.create(Vec3()),
     uBgRayRight: ValueCell.create(Vec3.create(1, 0, 0)),
     uBgRayUp: ValueCell.create(Vec3.create(0, 1, 0)),
     uBgView: ValueCell.create(Mat4.identity()),
@@ -247,8 +263,18 @@ const right = Vec3();
 const up = Vec3();
 
 /** The camera's inputs: its basis, and the rays' span at the view's aspect (perspective rays, as a skybox's) */
-function updateCamera(values: SchemaValues, camera: ICamera, aspect: number) {
-  const { position, target, up: cameraUp, fov, mode } = camera.state;
+/** The view of a background that does not follow the camera: from +z, a unit away, toward the origin, y up */
+const FixedEye = Vec3.create(0, 0, 1);
+const FixedTarget = Vec3.create(0, 0, 0);
+const FixedUp = Vec3.create(0, 1, 0);
+const fixedView = Mat4.lookAt(Mat4(), FixedEye, FixedTarget, FixedUp);
+
+/** The camera's inputs, or a fixed view's (`follow` off) with the camera's field of view and projection */
+function updateCamera(values: SchemaValues, camera: ICamera, aspect: number, follow: boolean) {
+  const { fov, mode } = camera.state;
+  const position = follow ? camera.state.position : FixedEye;
+  const target = follow ? camera.state.target : FixedTarget;
+  const cameraUp = follow ? camera.state.up : FixedUp;
   Vec3.normalize(forward, Vec3.sub(forward, target, position));
   Vec3.normalize(right, Vec3.cross(right, forward, cameraUp));
   Vec3.cross(up, right, forward);
@@ -256,14 +282,48 @@ function updateCamera(values: SchemaValues, camera: ICamera, aspect: number) {
   ValueCell.update(values.uBgCameraPosition, Vec3.copy(values.uBgCameraPosition.ref.value, position));
   ValueCell.update(values.uBgCameraDirection, Vec3.copy(values.uBgCameraDirection.ref.value, forward));
   ValueCell.update(values.uBgCameraUp, Vec3.copy(values.uBgCameraUp.ref.value, up));
+  ValueCell.update(values.uBgCameraTarget, Vec3.copy(values.uBgCameraTarget.ref.value, target));
   ValueCell.update(values.uBgRayRight, Vec3.scale(values.uBgRayRight.ref.value, right, tanHalf * aspect));
   ValueCell.update(values.uBgRayUp, Vec3.scale(values.uBgRayUp.ref.value, up, tanHalf));
-  ValueCell.update(values.uBgView, Mat4.copy(values.uBgView.ref.value, camera.view));
+  ValueCell.update(values.uBgView, Mat4.copy(values.uBgView.ref.value, follow ? camera.view : fixedView));
   ValueCell.update(values.uBgProjection, Mat4.copy(values.uBgProjection.ref.value, camera.projection));
   ValueCell.updateIfChanged(values.uBgNear, camera.near);
   ValueCell.updateIfChanged(values.uBgFar, camera.far);
   ValueCell.updateIfChanged(values.uBgFov, fov);
   ValueCell.updateIfChanged(values.uBgOrthographic, mode === 'orthographic');
+}
+
+/** The lights where the frame tells none (an effect drawn without a renderer): Mol*'s default, one key light */
+const DefaultLight: EffectLight = {
+  count: 1,
+  // the renderer's convention, the way the light travels: Mol*'s default, inclination 150° and azimuth 320°
+  direction: [0.383, -0.321, -0.866],
+  color: [0.6, 0.6, 0.6],
+  ambient: [0.4, 0.4, 0.4],
+};
+
+/** The scene's lights into the uniforms: changed only where they did */
+function updateLight(values: SchemaValues, light: EffectLight = DefaultLight) {
+  const count = Math.min(light.count, MaxLightCount);
+  ValueCell.updateIfChanged(values.uBgLightCount, count);
+  for (const [cell, from] of [
+    [values.uBgLightDirection, light.direction],
+    [values.uBgLightColor, light.color],
+  ] as const) {
+    const to = cell.ref.value as number[];
+    let changed = false;
+    for (let k = 0; k < count * 3; ++k) {
+      if (to[k] !== from[k]) {
+        to[k] = from[k];
+        changed = true;
+      }
+    }
+    if (changed) ValueCell.update(cell, to);
+  }
+  const ambient = values.uBgAmbientColor.ref.value;
+  if (ambient[0] !== light.ambient[0] || ambient[1] !== light.ambient[1] || ambient[2] !== light.ambient[2]) {
+    ValueCell.update(values.uBgAmbientColor, Vec3.set(ambient, light.ambient[0], light.ambient[1], light.ambient[2]));
+  }
 }
 
 /**
@@ -636,15 +696,21 @@ export function createShaderBackgroundEffect(
               values.uViewport,
               Vec4.set(values.uViewport.ref.value, rect.x, rect.y, rect.width, rect.height),
             );
-            // the canvas's time since the background first drew, or of the last of its frames (an image pass's)
-            const time = p.animate ? getClockTime(graphics, view?.time, p.speed) : p.time;
+            // the canvas's time since the background first drew; an image's: the last view frame's, and where the
+            // image has a time of its own (a video's frame, `EffectIO.time`) that much further on
+            const time = !p.animate
+              ? p.time
+              : view || io.time === undefined
+                ? getClockTime(graphics, view?.time, p.speed)
+                : getClockTime(graphics, undefined, p.speed) + (io.time / 1000) * p.speed;
             const { lastTime } = frames;
             ValueCell.updateIfChanged(values.uBgDelta, lastTime === undefined ? 0 : Math.max(0, time - lastTime));
             ValueCell.updateIfChanged(values.uBgTime, time);
             frames.lastTime = time;
             ValueCell.updateIfChanged(values.uBgFrame, frames.frame++);
             updatePointer(graphics, values, view, viewport);
-            updateCamera(values, io.camera, viewport.width / Math.max(1, viewport.height));
+            updateCamera(values, io.camera, viewport.width / Math.max(1, viewport.height), p.follow);
+            updateLight(values, io.light);
             ValueCell.updateIfChanged(values.uBgLinear, !!io.linear);
             ValueCell.updateIfChanged(values.uBgOutputLinear, p.output === 'linear');
             // the preset's params: uniforms of the same program, never compiled again for a change
