@@ -38,10 +38,11 @@ defineElements([MocksRoot]);
 const proposedStyles = `
 struct-mocks-root .mk-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(28 * var(--msui-unit)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(28 * var(--msui-unit))), 1fr));
   gap: var(--msui-space-1);
 }
 struct-mocks-root .mk-actions > button { justify-content: flex-start; min-width: 0; }
+struct-mocks-root .mk-actions .mk-action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 struct-mocks-root .mk-actions .mk-chevron-end { display: inline-flex; margin-inline-start: auto; }
 struct-mocks-root button[aria-disabled="true"],
 struct-mocks-root button[aria-disabled="true"]:hover { color: var(--msui-text-subtle); background: var(--msui-control); box-shadow: none; }
@@ -58,7 +59,8 @@ struct-mocks-root .mk-fold-head:hover { color: var(--msui-text); }
 struct-mocks-root .mk-fold-chevron { display: inline-flex; flex: none; color: var(--msui-text-subtle); transition: transform var(--msui-motion-fast) var(--msui-ease); }
 struct-mocks-root [dir="rtl"] .mk-fold-chevron { transform: scaleX(-1); }
 struct-mocks-root .mk-fold-head[aria-expanded="true"] .mk-fold-chevron { transform: rotate(90deg); }
-struct-mocks-root .mk-fold-meta { color: var(--msui-text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+struct-mocks-root .mk-fold-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+struct-mocks-root .mk-fold-meta { flex: 1 1 0; color: var(--msui-text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 struct-mocks-root .mk-fold-body { display: grid; gap: var(--msui-space-1); padding-inline-start: var(--msui-form-indent); min-width: 0; }
 
 struct-mocks-root .mk-row-options { display: grid; gap: var(--msui-space-1); min-width: 0; margin-block: var(--msui-space-1) var(--msui-space-2); }
@@ -271,7 +273,9 @@ export function ActionButton(props: { action: MockAction; iconOnly?: boolean }) 
     >
       {props.iconOnly ? undefined : (
         <>
-          <span>{a.label}</span>
+          <span class="mk-action-label" data-tip-overflow="">
+            {a.label}
+          </span>
           {a.menu ? (
             <span class="mk-chevron-end">
               <Icon name="chevron-down" />
@@ -323,7 +327,9 @@ export function ConciseFold(props: {
         aria-expanded={derive(open, (o) => String(o))}
         onClick={() => open.set(!open.value)}
       >
-        <span>{props.title}</span>
+        <span class="mk-fold-title" data-tip-overflow="">
+          {props.title}
+        </span>
         <span class="mk-fold-chevron">
           <Icon name="chevron-right" />
         </span>
