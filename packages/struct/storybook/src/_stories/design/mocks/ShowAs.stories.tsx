@@ -30,16 +30,16 @@ type Story = StoryObj;
 
 const decides = [
   'Show as and Make a component are one card, “Show as”: the type first, then where it goes, then one Apply; Make a component’s card goes.',
-  'the type is the common types’ strip under its caption (“Type Spacefill”), every type in the Type select of the form below it (the inspector’s pattern).',
-  'where it goes is a strip of words without a caption: Add (beside what is shown), Replace (what the selection is shown as), Component (a new one; “New component” does not fit three segments at 280).',
-  'New component shows a Name field filled from the selection’s short description (“1TQN A 178–185”, Scene’s row words), and the type strip gains None (a component with no representation), shown only there.',
+  'the type is said once: the common types’ strip without a caption (its icons’ tooltips name them), then the form’s Type row, a select of every type, naming the value (the author, 2026-11-30: Type was said twice).',
+  'where it goes is a form row labelled Action, under Type in the same form: a select of Add (beside what is shown), Replace (what the selection is shown as), New component; three choices as segments do not fit the value column at 280.',
+  'New component shows a Name row filled from the selection’s short description (“1TQN A 178–185”, Scene’s row words), and the type strip gains None (a component with no representation), shown only there.',
   'Apply names what happens: Add, Replace, Make component; greyed with why while nothing is selected.',
   'a muted hint under the form: a representation is removed from its row in Scene, with a link that opens Scene at it.',
   'the selection bar’s Show as opens this card in the Selection panel (as its Color opens Color’s), not the command menu.',
 ];
 
 const questions = [
-  'the third segment’s word: “Component” (the mock, fits at 280) or “New component” as a select’s option instead of a strip?',
+  'Action as a select (the mock: it fits beside Type, and “New component” reads whole) or as three segments under its own caption?',
   'Replace: replace every representation of the selection’s components, or only the ones of the picked type’s kind?',
 ];
 
@@ -57,7 +57,7 @@ const types = (none: boolean): SegmentedOption<string>[] => [
 const whereOptions: SegmentedOption<Where>[] = [
   { value: 'add', label: 'Add' },
   { value: 'replace', label: 'Replace' },
-  { value: 'new', label: 'Component' },
+  { value: 'new', label: 'New component' },
 ];
 
 const allTypes: [string, string][] = [
@@ -77,10 +77,22 @@ function ShowAsCard(props: { where: Where; type: string; name?: string; nothing?
   const where = new State<Where>(props.where);
   const type = new State(props.type);
   const isNew = derive(where, (w) => w === 'new');
-  const form = new ParamsFormModel({ type: PD.Select(props.type, allTypes, { label: 'Type' }) } as PD.Params);
-  const name = new ParamsFormModel({ name: PD.Text(props.name ?? '1TQN A 178–185', { label: 'Name' }) } as PD.Params);
+  // one form: Type, Action, and the new component's Name (shown only for Component)
+  const form = new ParamsFormModel({
+    type: PD.Select(props.type, allTypes, { label: 'Type' }),
+    action: PD.Select(
+      props.where,
+      whereOptions.map((o): [string, string] => [o.value, o.label]),
+      { label: 'Action' },
+    ),
+    name: PD.Text(props.name ?? '1TQN A 178–185', {
+      label: 'Name',
+      hideIf: (v: { action: string }) => v.action !== 'new',
+    }),
+  } as PD.Params);
   // the strip and the select are one value
   const subs = [
+    form.values.subscribe((v) => where.set(v.action as Where)),
     type.subscribe((t) => form.set('type' as never, t as never)),
     form.values.subscribe((v) => type.set(v.type as string)),
     where.subscribe((w) => {
@@ -106,14 +118,12 @@ function ShowAsCard(props: { where: Where; type: string; name?: string; nothing?
       {() => (
         <ViewStack>
           <Show when={isNew}>
-            {() => <Segmented size="lg" iconOnly label="Type" options={types(true)} value={type} />}
+            {() => <Segmented size="lg" iconOnly aria-label="Type" options={types(true)} value={type} />}
           </Show>
           <Show when={derive(isNew, (n) => !n)}>
-            {() => <Segmented size="lg" iconOnly label="Type" options={types(false)} value={type} />}
+            {() => <Segmented size="lg" iconOnly aria-label="Type" options={types(false)} value={type} />}
           </Show>
           <ParamsForm form={form} />
-          <Segmented aria-label="Where it goes" options={whereOptions} value={where} />
-          <Show when={isNew}>{() => <ParamsForm form={name} />}</Show>
           <Hint text="A representation is removed from its row in" link="Scene" after="." />
         </ViewStack>
       )}
