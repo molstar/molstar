@@ -30,5 +30,16 @@ export function withControl<Ctx>(format: CommandFormat<Ctx>, control: string | u
     check: (text, ctx) => format.check(text, ctx, control),
     complete: (text, ctx) => format.complete(text, ctx, control),
     control: (text, ctx) => format.control!(text, ctx),
+    ...(format.label ? { label: (value: string, ctx: Ctx) => format.label!(value, ctx) } : {}),
   };
+}
+
+/** How a format's value reads (commands §2.2): its `label`, guarded (a throw or none is the value). */
+export function formatLabel<Ctx>(format: CommandFormat<Ctx> | undefined, value: string, ctx: Ctx): string | undefined {
+  if (!format?.label) return undefined;
+  try {
+    return format.label(value, ctx) || undefined;
+  } catch {
+    return undefined;
+  }
 }

@@ -21,6 +21,12 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/** The Options fold's header button. */
+const optionsHead = (t: ReturnType<typeof mount>) =>
+  [...t.container.querySelectorAll<HTMLButtonElement>('button[aria-controls]')].find((b) =>
+    b.textContent?.startsWith('Options'),
+  )!;
+
 const residues: CommandFormat<object> = {
   hint: () => 'A chain, a residue range: A 10-20',
   check: (text) =>
@@ -82,7 +88,8 @@ describe('the sentence', () => {
     expect(box('type').dataset.state).toBe('missing');
     expect(token('type').textContent).toBe('asType');
     expect(box('size').dataset.state).toBe('default');
-    expect(token('size').textContent).toBe('size1');
+    // every other token names its param, then its value (commands §5.3)
+    expect(token('size').textContent).toBe('sizeSize1');
     // Each token is a button named by its field and what it holds.
     expect(token('type').querySelector('button')?.getAttribute('aria-label')).toBe('Type: empty');
     // The fields past the sentence are not tokens.
@@ -102,7 +109,7 @@ describe('the sentence', () => {
     expect(invocation.state.value.values.what).toBe('B');
     // The next empty field is active: the input moved into its token, the list is its options.
     expect(token('type').contains(t.input())).toBe(true);
-    expect(token('what').textContent).toBe('B');
+    expect(token('what').textContent).toBe('WhatB');
     expect(t.rows().map((r) => r.trim())).toEqual(
       ['cartoon', 'surface', 'spacefill'].map((x) => x[0].toUpperCase() + x.slice(1)),
     );
@@ -233,11 +240,12 @@ describe('the sentence', () => {
 });
 
 describe('the Options fold', () => {
-  it('is closed, says how many; opened, its edits reach the run and its summary', async () => {
+  it('is the concise fold, closed; opened, its edits reach the run and its summary says how many changed', async () => {
     const { t, invocation, ran } = open();
-    const head = t.container.querySelector<HTMLButtonElement>('button[aria-controls^=msui-command-options]')!;
+    const head = optionsHead(t);
     expect(head.getAttribute('aria-expanded')).toBe('false');
-    expect(head.textContent).toBe('Options2 at their defaults');
+    expect(head.closest('[data-variant]')?.getAttribute('data-variant')).toBe('concise');
+    expect(head.textContent).toBe('Options');
     head.click();
     flush();
     expect(head.getAttribute('aria-expanded')).toBe('true');
@@ -248,7 +256,8 @@ describe('the Options fold', () => {
     body.querySelector<HTMLElement>('[role=switch]')!.click();
     flush();
     expect(invocation.state.value.optionValues).toEqual({ style: { flat: true } });
-    expect(head.textContent).toContain('style changed');
+    expect(head.textContent).toBe('Options1 changed');
+    expect(head.querySelector('[data-options-summary]')?.getAttribute('title')).toBe('style changed');
     invocation.set('what', 'A');
     invocation.set('type', 'surface');
     invocation.set('quality', 'low');
@@ -267,6 +276,91 @@ describe('the Options fold', () => {
     const { t, invocation } = open();
     invocation.set('color', 0x00ff00);
     flush();
-    expect(t.container.textContent).toContain('color #00ff00');
+    expect(optionsHead(t).textContent).toBe('Options1 changed');
+    expect(optionsHead(t).querySelector('[data-options-summary]')?.getAttribute('title')).toBe('color #00ff00');
+  });
+});
+
+describe('a command’s few params (commands §2.2) and Enter (commands §3.5)', () => {
+  const servers: CommandFormat<object> = {
+    check: (text) => (['s1', 's2'].includes(text) ? { ok: true, value: text } : { ok: false, message: 'No.' }),
+    complete: () => [
+      { value: 's1', label: 'First' },
+      { value: 's2', label: 'Second' },
+    ],
+    label: (value) => (value === 's1' ? 'First' : value === 's2' ? 'Second' : undefined),
+  };
+  function entry() {
+    const ran: CommandArgs[] = [];
+    const m = manager(
+      [
+        {
+          id: 'data.load-entry',
+          title: 'Download structure',
+          category: 'Data',
+          params: () => ({
+            source: PD.Optional(PD.Select('pdb', PD.arrayToOptions(['pdb', 'afdb']))) as PD.Any,
+            ids: PD.Text(''),
+            server: PD.Optional(PD.Text('s1')) as PD.Any,
+            label: PD.Optional(PD.Text('')) as PD.Any,
+            visuals: PD.Optional(PD.Boolean(true)) as PD.Any,
+          }),
+          fields: { server: { format: 'server' } },
+          primary: ['source', 'ids', 'server'],
+          run: (args) => {
+            ran.push(args);
+            return {};
+          },
+        },
+      ],
+      { formats: { get: (n) => (n === 'server' ? servers : undefined) } },
+    );
+    const r = m.open('data.load-entry');
+    if (r.kind !== 'form') throw new Error(r.kind);
+    const t = mount({ manager: m });
+    flush();
+    const token = (id: string) => t.container.querySelector<HTMLElement>(`[data-field="${id}"]`);
+    return { t, ran, invocation: r.invocation as CommandInvocation<object>, token };
+  }
+
+  it('the sentence holds the declared few (and the required); the rest are under Options', () => {
+    const { t, token, invocation } = entry();
+    expect(invocation.state.value.fields.map((f) => f.id)).toEqual(['source', 'ids', 'server']);
+    expect(invocation.state.value.formOnly).toEqual(['label', 'visuals']);
+    expect(token('label')).toBeNull();
+    expect(token('source')!.textContent).toBe('SourcePdb');
+    expect(optionsHead(t).textContent).toBe('Options');
+  });
+
+  it('a format’s value reads as its label in its token', () => {
+    const { token, invocation } = entry();
+    invocation.set('server', 's2');
+    flush();
+    expect(token('server')!.textContent).toBe('ServerSecond');
+    expect(invocation.args().server).toBe('s2');
+  });
+
+  it('Enter in a field runs when no required field is empty, the focus kept in the input', async () => {
+    const { t, ran } = entry();
+    t.input().focus();
+    t.type('1tqn');
+    t.key('Enter');
+    await tick();
+    expect(ran).toEqual([expect.objectContaining({ ids: '1tqn' })]);
+  });
+
+  it('Enter with a required field empty moves the caret there, the input focused', async () => {
+    const { t, ran, token, invocation } = entry();
+    invocation.focus('source');
+    flush();
+    t.input().focus();
+    t.type('afdb');
+    t.key('Enter');
+    await tick();
+    flush();
+    expect(ran).toEqual([]);
+    expect(invocation.state.value.field).toBe('ids');
+    expect(token('ids')!.contains(t.input())).toBe(true);
+    expect(document.activeElement).toBe(t.input());
   });
 });

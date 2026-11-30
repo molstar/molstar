@@ -118,15 +118,14 @@ export class CommandInvocation<Ctx> extends InvocationModel<Ctx> {
 
   // --- Keys the menu forwards ----------------------------------------------------------------------
 
-  /** Enter: take what is typed or highlighted (running too when that leaves no field empty), else run. */
+  /**
+   * Enter, from any field (commands §3.5): take what is typed or highlighted, then run when no required field is empty
+   * (an empty optional one stands for its default); else the caret goes to the empty required one.
+   */
   async enter(): Promise<CommandResult | undefined> {
     const s = this.state.value;
     if (s.status !== 'editing') return undefined;
-    if (s.text.trim() || s.pick >= 0) {
-      if (!this.accept()) return undefined;
-      const values = this.state.value.values;
-      if (!this.fields.every((f) => values[f.id] !== undefined)) return undefined;
-    }
+    if ((s.text.trim() || s.pick >= 0) && !this.accept()) return undefined;
     return this.confirm();
   }
 

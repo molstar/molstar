@@ -78,6 +78,19 @@
   }
 }
 
+/* The param's name, muted, before its value (commands §5.3); the value then starts a step after it. */
+.name {
+  padding-inline-start: var(--msui-control-inset);
+  color: var(--msui-text-subtle);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.token[data-named] > .value,
+.token[data-named] > .slot > .edit {
+  padding-inline-start: var(--msui-space-1);
+}
+
 .value {
   height: 100%;
   padding-inline: var(--msui-control-inset);

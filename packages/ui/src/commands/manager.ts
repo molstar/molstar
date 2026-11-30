@@ -300,7 +300,19 @@ export class CommandManager<Ctx> extends ReactiveModel {
       byId: this.#registry.byId(),
       match: (c, preset) => this.#match(c, preset),
       presets: (c) => this.#presets(c),
+      priority: (c) => this.priority(c),
     });
+  }
+
+  /** The command's priority now (commands §4.3), read from the context; 0 for none, a non-number or a throw. */
+  priority(command: CommandDefinition<Ctx>): number {
+    if (!command.priority) return 0;
+    try {
+      const v = command.priority(this.#options.context.value);
+      return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+    } catch {
+      return 0;
+    }
   }
 
   #match(command: CommandDefinition<Ctx>, preset?: CommandPreset): CommandMatch<Ctx> {
