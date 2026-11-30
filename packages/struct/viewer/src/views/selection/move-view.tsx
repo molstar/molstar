@@ -11,11 +11,10 @@
 // transaction), Reset and Done. All state is `MoveSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
-import { Icon } from '@molstar/ui/components/icon/icon';
+import { ActionToolbar, passFocus } from '@molstar/ui/components/button/button';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { For, Show } from '@molstar/ui/dom';
-import { ViewEmpty, ViewRow, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
 import { MoveKindIcons, type MoveSectionModel } from './move-model.js';
 
 /** The pose's form: each row's edit a transaction (a Turn dragged: live, one step at its release). */
@@ -64,38 +63,66 @@ export function MoveBody(props: { model: MoveSectionModel }) {
       </Show>
       {/* keyed by the model's ref: a pose's edit never makes the body (or the slider under the pointer) again */}
       <Show when={model.shownRef}>
-        {() => (
-          <>
-            <ViewRow
-              plain
-              label={derive([model.shown, model.labels], (s, l) => (s ? (l.get(s.ref) ?? s.label) : ''))}
-              description={derive(model.byHand, (b) => (b ? 'its handles on the canvas' : 'where it is'))}
-              trailing={
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  icon={<Icon name="move-3d" />}
-                  title="Move it by hand: drag its arrows and rings on the canvas · Esc stops"
-                  pressed={model.byHand}
-                  onClick={() => void model.toggleByHand()}
-                />
+        {() => {
+          let moveBar: HTMLElement | undefined;
+          return (
+            <>
+              <ViewRow
+                plain
+                label={derive([model.shown, model.labels], (s, l) => (s ? (l.get(s.ref) ?? s.label) : ''))}
+                description={derive(model.byHand, (b) => (b ? 'its handles on the canvas' : 'where it is'))}
+              />
+              {
+                (moveBar = (
+                  <ActionToolbar
+                    label="Move"
+                    actions={[
+                      {
+                        id: 'by-hand',
+                        label: 'Move by hand',
+                        icon: 'move-3d',
+                        labelled: true,
+                        pressed: model.byHand,
+                        tip: 'Move it by hand: drag its arrows and rings on the canvas · Esc stops',
+                        run: () => void model.toggleByHand(),
+                      },
+                      {
+                        id: 'reset',
+                        label: 'Reset',
+                        icon: 'rotate-ccw',
+                        labelled: true,
+                        run: () => void model.reset(),
+                      },
+                    ]}
+                  />
+                ) as HTMLElement)
               }
-            />
-            <PoseForm model={model} />
-            <ViewToolbar label="Move actions">
-              <Button size="sm" variant="ghost" icon={<Icon name="rotate-ccw" />} onClick={() => void model.reset()}>
-                Reset
-              </Button>
+              <PoseForm model={model} />
               <Show when={model.byHand}>
                 {() => (
-                  <Button size="sm" variant="primary" onClick={() => void model.done()}>
-                    Done
-                  </Button>
+                  <ActionToolbar
+                    label="Move actions"
+                    actions={[
+                      {
+                        id: 'done',
+                        label: 'Done',
+                        icon: 'check',
+                        labelled: true,
+                        run: (e) => {
+                          // Done goes with the mode: the focus to the mode's own toggle first
+                          passFocus(e.currentTarget as Element, () =>
+                            moveBar?.querySelector<HTMLElement>('[data-action="by-hand"]'),
+                          );
+                          void model.done();
+                        },
+                      },
+                    ]}
+                  />
                 )}
               </Show>
-            </ViewToolbar>
-          </>
-        )}
+            </>
+          );
+        }}
       </Show>
     </>
   );

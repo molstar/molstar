@@ -5,8 +5,9 @@
  */
 
 // The selection's chrome over the canvas, with no DOM (viewer › Selection › Bar, menus): the selection bar (the
-// summary as a menu, Color, Show as, Hide, Clear), "Selection cleared · Restore" in its place after a clear,
-// the tool's hint while a tool is on, the atom menu and the canvas menu. Every entry runs its command; the views draw.
+// summary as a menu, Color, Show as, Hide, Clear), "Selection cleared" with Restore in its place after a clear (a toast,
+// its time held on hover and focus), the tool's hint while a tool is on, the atom menu and the canvas menu. Every entry
+// runs its command; the views draw.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -32,7 +33,12 @@ export interface SelectionBarHost {
   readonly legends?: ReadonlyState<boolean>;
   /** How long Restore stays after a clear (ms; `viewerSpec.restoreMs`). */
   readonly restoreMs?: number;
-  readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+  /** The timers and their clock (`now`, ms), one pair: a test's fake timers come with their own clock. */
+  readonly timers?: {
+    setTimeout(fn: () => void, ms: number): unknown;
+    clearTimeout(id: unknown): void;
+    now?(): number;
+  };
   /** Extensions' rows (viewer › Places, Menu rows): the atom menu's after its own, the summary's before More. */
   rows?(place: 'atom-menu' | 'summary-menu', target: TargetInput): ContextMenuItem[];
 }
@@ -44,7 +50,15 @@ export class SelectionBarModel {
   readonly #restore = new State(false);
   readonly #off: (() => void)[] = [];
   #timer: unknown;
+  /** Restore's time left (ms) while held; when its timer started. */
+  #left = 0;
+  #since = 0;
+  #held = false;
+  #timers: NonNullable<SelectionBarHost['timers']>;
+  #now: () => number;
   readonly state: ReadonlyState<BarState>;
+  /** How long Restore stays after a clear (ms): its toast's band drains over it (styles §8.5). */
+  readonly restoreMs: number;
   /** The tool on, as its chip says it (plugin › Tools › Tool mode): name, what to click, what it has so far. */
   readonly tool: ReadonlyState<StageTool | undefined>;
   /**
@@ -62,6 +76,9 @@ export class SelectionBarModel {
       setTimeout: (f, ms) => setTimeout(f, ms),
       clearTimeout: (id) => clearTimeout(id as never),
     };
+    this.#timers = timers;
+    this.#now = timers.now ? () => timers.now!() : () => Date.now();
+    this.restoreMs = host.restoreMs ?? 8000;
     // any kind: atoms, a volume's cells, a shape (viewer › Selection, the chip by kind)
     let had = !summary.value.empty;
     const s = summary.subscribe((v) => {
@@ -69,11 +86,8 @@ export class SelectionBarModel {
       // a clear of a selection: Restore in the bar's place for a while (A5); a new selection ends it
       if (had && !has && plugin.models.selection.previous.value.length) {
         this.#restore.set(true);
-        if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
-        this.#timer = timers.setTimeout(() => {
-          this.#timer = undefined;
-          this.#restore.set(false);
-        }, host.restoreMs ?? 8000);
+        this.#held = false;
+        this.#startRestore(this.restoreMs);
       } else if (has) this.#restore.set(false);
       had = has;
     });
@@ -122,6 +136,31 @@ export class SelectionBarModel {
   showAs = () => this.#run('view.open-commands', { command: 'representation.set', values: { target: 'selection' } });
   hide = () => this.#run('representation.hide', { target: 'selection' });
   clear = () => this.#run('selection.clear');
+  /**
+   * The pointer or the focus on Restore's toast (true) holds its time; leaving (false) runs the rest (styles §8.5, the
+   * toast: held on hover and focus).
+   */
+  holdRestore(on: boolean) {
+    if (on === this.#held || !this.#restore.value) return;
+    this.#held = on;
+    if (on) {
+      if (this.#timer === undefined) return;
+      this.#timers.clearTimeout(this.#timer);
+      this.#timer = undefined;
+      this.#left = Math.max(0, this.#left - (this.#now() - this.#since));
+    } else this.#startRestore(this.#left);
+  }
+
+  #startRestore(ms: number) {
+    if (this.#timer !== undefined) this.#timers.clearTimeout(this.#timer);
+    this.#left = ms;
+    this.#since = this.#now();
+    this.#timer = this.#timers.setTimeout(() => {
+      this.#timer = undefined;
+      this.#restore.set(false);
+    }, ms);
+  }
+
   restore = () => this.#run('selection.previous');
   endTool = () => this.#run('tool.clear');
   /** Another mode of the tool on (its kind): the tool again in that mode. */

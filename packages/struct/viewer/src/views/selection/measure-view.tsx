@@ -7,20 +7,20 @@
  */
 
 // Measure and label's body (viewer › Selection › Panel, Measure and label): the points (numbered, named, dragged by
-// their grips) with the measure tool's toggle in their header; the kinds, each a row saying what it takes, a click
-// adds it; the measurements made, each its value and points, its "…" (Options, Show or Hide, Focus, Select its points, Remove); the
+// their grips) with the measure tool's toggle in their header; the kinds, a toolbar of actions saying what each
+// takes, a press adds it; the measurements made, each its value and points, its "…" (Options, Show or Hide, Focus, Select its points, Remove); the
 // options for every measurement in a fold. All state is `MeasureSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
+import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
-import { type Child, For, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
+import { type Child, For, Show, uniqueId } from '@molstar/ui/dom';
+import { RowOptions, ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
 import type { MeasurementInfo } from '@molstar/struct-plugin/default';
 import { MeasureKinds, type MeasureKindRow, type MeasureSectionModel } from './measure-model.js';
 
@@ -103,32 +103,24 @@ function Points(props: { model: MeasureSectionModel }) {
   );
 }
 
-/** A kind: a row that adds it on a click (Enter, Space), saying what it takes; greyed with why it cannot yet. */
-function KindRow(props: { model: MeasureSectionModel; index: number }) {
-  const { model, index } = props;
-  const row = derive(model.kinds, (k) => k[index] as MeasureKindRow);
-  const press = () => void model.add(row.value.kind);
-  return (
-    <ViewRow
-      role="button"
-      tabIndex={0}
-      data-kind={row.value.kind}
-      aria-disabled={derive(row, (r) => (r.disabled ? 'true' : undefined))}
-      aria-description={derive(row, (r) => r.disabled)}
-      data-tip={derive(row, (r) =>
-        r.disabled ? `A ${r.label.toLowerCase()} ${r.disabled}` : `Add a ${r.label.toLowerCase()}`,
-      )}
-      icon={row.value.icon}
-      label={row.value.label}
-      description={derive(row, (r) => r.hint)}
-      onClick={press}
-      onKeyDown={(e: KeyboardEvent) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        press();
-      }}
-    />
-  );
+/**
+ * The kinds as actions (styles §8.5, actions vs content): one toolbar of icon buttons, each named by its kind and
+ * saying what it takes; a press adds it; greyed with why it cannot yet, still focusable.
+ */
+function Kinds(props: { model: MeasureSectionModel }) {
+  const { model } = props;
+  const actions = model.kinds.value.map((first, index): ToolbarAction => {
+    const row = derive(model.kinds, (k) => k[index] as MeasureKindRow);
+    return {
+      id: first.kind,
+      label: first.label,
+      icon: first.icon,
+      reason: derive(row, (r) => (r.disabled ? `A ${r.label.toLowerCase()} ${r.disabled}` : undefined)),
+      tip: derive(row, (r) => `Add a ${r.label.toLowerCase()} (${r.hint})`),
+      run: () => void model.add(row.value.kind),
+    };
+  });
+  return <ActionToolbar label="Measure" actions={actions} />;
 }
 
 /** A measurement made: its kind's icon, its value, its points; shown or hidden; its "…"; its options under it. */
@@ -136,12 +128,15 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
   const { model } = props;
   const m = derive(model.added, (l) => l.find((x) => x.ref === props.measurement));
   const kind = (x: MeasurementInfo | undefined) => MeasureKinds.find((k) => k[0] === x?.kind);
+  const open = derive(model.editing, (e) => e?.ref === props.measurement);
+  // the options toggle is a disclosure of the well under the row (aria-expanded, aria-controls)
+  const optionsId = uniqueId('row-options');
   const more = (
     <Button
       variant="ghost"
       size="xs"
       icon={<Icon name="ellipsis" />}
-      title="More: options, hide, focus, select, remove"
+      title="More: hide, focus, select, remove"
       onClick={(e: MouseEvent) => {
         const now = m.value;
         if (!now) return;
@@ -150,7 +145,8 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
         openContextMenu(
           el.closest<HTMLElement>('.msui-root') ?? document.body,
           { x: r.left, y: r.bottom },
-          model.menu(now),
+          // its options are the row's own toggle (styles §8.5, the row pattern)
+          model.menu(now).filter((i) => i.id !== 'options'),
         );
       }}
     />
@@ -164,6 +160,17 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
         description={derive(m, (x) => (x ? x.points.map((p) => p.name).join(' – ') : ''))}
         trailing={
           <>
+            <Button
+              variant="ghost"
+              size="xs"
+              icon="sliders-horizontal"
+              title="Options"
+              aria-expanded={open}
+              aria-controls={optionsId}
+              rowState={open}
+              reason={derive(m, (x) => (x && !Object.keys(x.style.params).length ? 'It has no options' : undefined))}
+              onClick={() => model.edit(open.value ? undefined : m.value)}
+            />
             <Button
               variant="ghost"
               size="xs"
@@ -185,9 +192,11 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
       />
       <Show when={derive(model.editing, (e) => (e?.ref === props.measurement ? e.form : undefined))}>
         {(form) => (
-          <GestureForm model={model}>
-            <ParamsForm form={form} />
-          </GestureForm>
+          <RowOptions label="Options" id={optionsId}>
+            <GestureForm model={model}>
+              <ParamsForm form={form} />
+            </GestureForm>
+          </RowOptions>
         )}
       </Show>
     </div>
@@ -200,10 +209,8 @@ export function MeasureBody(props: { model: MeasureSectionModel }) {
     <>
       <Points model={model} />
       <ViewHeading>Measure</ViewHeading>
-      <div class="msui-list" data-kinds="">
-        {model.kinds.value.map((_, index) => (
-          <KindRow model={model} index={index} />
-        ))}
+      <div data-kinds="">
+        <Kinds model={model} />
       </div>
       <Show when={derive(model.added, (a) => a.length > 0)}>
         {() => (
@@ -217,7 +224,7 @@ export function MeasureBody(props: { model: MeasureSectionModel }) {
           </>
         )}
       </Show>
-      <Expandable title="Options for every measurement" variant="flat">
+      <Expandable title="Options for every measurement" variant="concise">
         {() => (
           <GestureForm model={model}>
             <ParamsForm form={model.options} />

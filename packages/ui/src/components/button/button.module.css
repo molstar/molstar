@@ -26,18 +26,23 @@
     background var(--msui-motion-fast) var(--msui-ease),
     color var(--msui-motion-fast) var(--msui-ease);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--msui-control-hover);
   }
 
-  &:active:not(:disabled),
-  &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]),
+  &[aria-pressed="true"],
+  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button does not */
+    &[aria-expanded="true"]:not([aria-haspopup]) {
     background: var(--msui-control-active);
     /* Marked by more than a shade where contrast matters (--msui-selected-edge). */
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
-  &:disabled {
+  /* An action that cannot run now (`reason`, aria-disabled): greyed; no hover or press look in any variant (each one's
+     hover and press skip it), still focusable, its reason its tooltip. */
+  &:disabled,
+  &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
 }
@@ -48,12 +53,14 @@
   color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 76%);
   }
 
-  &:active:not(:disabled),
-  &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]),
+  &[aria-pressed="true"],
+  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button does not */
+    &[aria-expanded="true"]:not([aria-haspopup]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 70%);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
@@ -73,7 +80,7 @@
   background: transparent;
 }
 
-.danger:hover:not(:disabled) {
+.danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--msui-danger);
   color: var(--msui-on-accent);
 }
@@ -131,5 +138,37 @@
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
     outline-offset: 1px;
+  }
+}
+
+/* A block's actions in one row (`ActionToolbar`, styles §8.5): a size container, so the icon buttons gain their labels
+   where it is wide enough (400 px) and lose them where it is not; groups a gap apart from 300 px. */
+.toolbar {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+}
+
+.toolChevron {
+  display: inline-flex;
+}
+
+@container (width >= 300px) {
+  .toolbar > [data-group-start]:not(:first-child) {
+    margin-inline-start: var(--msui-space-2);
+  }
+}
+
+@container (width < 400px) {
+  .toolLabel[data-hideable] {
+    display: none;
+  }
+
+  .toolbar > [data-icon-tool] {
+    width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
+    padding: 0;
   }
 }

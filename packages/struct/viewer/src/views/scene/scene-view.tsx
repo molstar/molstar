@@ -13,7 +13,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Button } from '@molstar/ui/components/button/button';
+import { Button, passFocus } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
@@ -38,6 +38,7 @@ import { DoubleClickMs } from './scene-pick.js';
 import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
+import { resetEdits } from './inspector-reset.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
 import { particleFrameRowContent } from '../particles/particle-frames.js';
 import { representationThemeHelp } from '../looks/theme-help.js';
@@ -453,6 +454,29 @@ function NodeView(props: {
               }}
             />
           ) : null}
+          {/* the reset before the eye, only while a param differs from its default (styles §8.5): one gesture, one
+              undo step */}
+          {i.form ? (
+            <Show when={derive(i.values, (v) => resetEdits(i.form!.params, v).length > 0 || undefined)}>
+              {() => (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  title="Reset to the defaults (the type and colors kept)"
+                  icon={<Icon name="rotate-ccw" />}
+                  onClick={(e: MouseEvent) => {
+                    // the reset goes once nothing differs: the focus to the eye beside it first (ui's passFocus)
+                    const self = e.currentTarget as HTMLElement;
+                    passFocus(self, () => self.nextElementSibling as HTMLElement | null);
+                    const edits = resetEdits(i.form!.params, i.values.value);
+                    i.beginGesture();
+                    for (const e of edits) void i.edit(e.path, e.value);
+                    i.endGesture();
+                  }}
+                />
+              )}
+            </Show>
+          ) : null}
           <Eye visible={derive(node, (n) => n.visible)} label="Show or hide" onClick={() => i.toggleVisible()} />
         </>
       }
@@ -569,7 +593,7 @@ function NodeView(props: {
         {n0.kind === 'structure' ? <StructureFacts ctx={ctx} id={n0.id} /> : null}
         {i.source ? <SourceView source={i.source} /> : null}
         {edits}
-        <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="flat" />
+        <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="concise" />
       </ViewStack>
     </PinnedHeader>
   );

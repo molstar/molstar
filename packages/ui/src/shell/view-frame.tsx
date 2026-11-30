@@ -462,6 +462,20 @@ export function SwitchRow(
   );
 }
 
+/**
+ * A row's own options unfolded under it (styles §8.5, the row pattern): a well a form level in from the row's start
+ * (under its icon), its content at the normal inner padding; a form in it keeps its section's value column (its box at
+ * the section's edge, its labels a level in), so options and the section's forms read as one form. Opened by the row's
+ * options toggle (pressed while open); mirrored right to left (logical sides).
+ */
+export function RowOptions(props: { children: Child; label?: string; id?: string }) {
+  return (
+    <div class={classes.rowOptions} role="group" aria-label={props.label} id={props.id} data-row-options="">
+      {props.children}
+    </div>
+  );
+}
+
 /** A small heading inside a view (a group of rows without a fold): xs, muted, on the text column. */
 export function ViewHeading(props: { children: Child }) {
   return <h3 class={classes.heading}>{props.children}</h3>;

@@ -12,10 +12,11 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
-import { Button } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
+import { type ContextMenuItem, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { Icon } from '@molstar/ui/components/icon/icon';
+import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
+import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
@@ -33,6 +34,7 @@ import { MeasureBody } from './measure-view.js';
 import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
 import {
   LayerColors,
+  type LayerKind,
   LayerKinds,
   SectionTitles,
   type SelectionPanelModel,
@@ -42,14 +44,21 @@ import {
 } from './selection-model.js';
 import { hexOf as hex } from '../volume/volume-words.js';
 
+/** Color's kinds as icons (the strip's; their names in its heading and tooltips). */
+const LayerKindIcons: Readonly<Record<LayerKind, IconName>> = {
+  color: 'palette',
+  transparency: 'squares-intersect',
+  emissive: 'lightbulb',
+  substance: 'sparkles',
+};
+
 /** Selection's own place in the rail. */
 export const SelectionId = 'core.tab.selection';
 
-/** A menu opened under the button pressed (its items read at the press). */
+/** A menu opened under the button pressed (its items read at the press; the button its anchor: `aria-expanded`). */
 function openMenuAt(e: MouseEvent, items: ContextMenuItem[]) {
   const el = e.currentTarget as HTMLElement;
-  const r = el.getBoundingClientRect();
-  openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, { x: r.left, y: r.bottom }, items);
+  openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
 }
 
 /** A button that opens a menu (`aria-haspopup`: the layout check opens it too). */
@@ -60,37 +69,51 @@ function menuTrigger(button: Child): HTMLElement {
 }
 
 /**
- * The summary's row (viewer › Selection › Panel): Select all, Invert, Expand to ▾, Around ▾, each a button; the two
- * that need a selection greyed with the reason while nothing is selected.
+ * The summary's actions (viewer › Selection › Panel; styles §8.5, actions vs content): one toolbar row: Focus and
+ * Clear, then Select all and Invert as icon buttons named by their verb, then Expand to and Around as menu buttons;
+ * each that needs a selection greyed with the reason, still focusable.
  */
 function SummaryActions(props: { model: SelectionPanelModel }) {
   const { model } = props;
-  return (
-    <ViewToolbar label="Selection actions">
-      {model.actions().map((item) => {
-        const needs = item.items !== undefined;
-        const press = (e: MouseEvent) => {
-          const now = model.actions().find((i) => i.id === item.id)!;
-          if (now.disabled) return;
-          if (now.items) openMenuAt(e, [...now.items]);
-          else now.run();
-        };
-        const button = (
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={needs ? derive(model.needsSelection, (r) => r !== undefined) : undefined}
-            title={needs ? model.needsSelection : undefined}
-            onClick={press}
-          >
-            {item.label}
-            {needs ? <Icon name="chevron-down" /> : null}
-          </Button>
-        );
-        return needs ? menuTrigger(button) : button;
-      })}
-    </ViewToolbar>
-  );
+  const needs = model.needsSelection;
+  const of = (id: string) => model.actions().find((i) => i.id === id)!;
+  const press = (id: string) => (e: MouseEvent) => {
+    const now = of(id);
+    if (now.disabled) return;
+    if (now.items) openMenuAt(e, [...now.items]);
+    else now.run();
+  };
+  const actions: ToolbarAction[] = [
+    {
+      id: 'focus',
+      label: 'Focus',
+      icon: 'focus',
+      reason: needs,
+      tip: 'Frame the selection',
+      run: () => void model.focus(),
+    },
+    {
+      id: 'clear',
+      label: 'Clear',
+      icon: 'x',
+      reason: needs,
+      tip: 'Clear the selection',
+      run: () => void model.clear(),
+    },
+    ...model.actions().map(
+      (a): ToolbarAction => ({
+        id: a.id,
+        label: a.label,
+        short: a.id === 'expand' ? 'Expand' : undefined,
+        icon: a.icon ?? 'circle',
+        menu: a.items !== undefined,
+        groupStart: a.id === 'all' || a.id === 'expand',
+        reason: a.items !== undefined ? needs : undefined,
+        run: press(a.id),
+      }),
+    ),
+  ];
+  return <ActionToolbar label="Selection actions" actions={actions} />;
 }
 
 /** The summary block: the count, a line per structure, Focus, Clear and the menu (…); empty, the hint by mode. */
@@ -103,6 +126,7 @@ function Summary(props: { model: SelectionPanelModel }) {
         size="xs"
         icon={<Icon name="ellipsis" />}
         title="More"
+        rowState
         onClick={(e) => openMenuAt(e, model.menu())}
       />,
     );
@@ -132,21 +156,7 @@ function Summary(props: { model: SelectionPanelModel }) {
       <Show when={derive(model.summary, (s) => (s.empty ? undefined : s))}>
         {(s) => (
           <div class="msui-list">
-            <ViewRow
-              icon="mouse-pointer-click"
-              label={s.label}
-              trailing={
-                <>
-                  <Button variant="ghost" size="xs" rowState onClick={() => void model.focus()}>
-                    Focus
-                  </Button>
-                  <Button variant="ghost" size="xs" rowState onClick={() => void model.clear()}>
-                    Clear
-                  </Button>
-                  {menuButton()}
-                </>
-              }
-            />
+            <ViewRow icon="mouse-pointer-click" label={s.label} trailing={menuButton()} />
             {s.lines.map((line) => (
               <ViewRow plain label={line} />
             ))}
@@ -258,15 +268,19 @@ function ColorSection(props: { model: SelectionPanelModel }) {
     >
       {() => (
         <>
-          {/* one label column for the kind and its forms (L2); the kind a select: four names, one long, wrapped as a
-              strip (ui styles §5, when a strip fits) */}
+          {/* the kind a strip of icons, its name in the heading and each tooltip (ui styles §5: four names, one long,
+              wrap as a strip; four icons fit), as Scene's Type */}
+          <Segmented
+            label="Kind"
+            options={LayerKinds.map(([value, label]) => ({ value, label, icon: LayerKindIcons[value] }))}
+            iconOnly
+            value={model.layerKind}
+            valueLabel={derive(model.layerKind, (k) => LayerKinds.find(([v]) => v === k)?.[1] ?? '')}
+            onChange={(k) => model.layerKind.set(k)}
+            class="msui-block"
+          />
+          {/* one label column for the kind's forms (L2) */}
           <FormGroup>
-            <Choice
-              label="Kind"
-              options={LayerKinds}
-              value={model.layerKind}
-              onChange={(k) => model.layerKind.set(k as typeof model.layerKind.value)}
-            />
             <Show when={derive(model.layerKind, (k) => k)}>
               {(kind) =>
                 kind === 'color' ? (

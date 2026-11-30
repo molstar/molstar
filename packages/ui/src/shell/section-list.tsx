@@ -24,7 +24,7 @@ export function SectionList(props: {
   /** Sections not touched yet start folded (unless their own `open`). */
   collapsed?: boolean;
   /** `flat` inside a view that is already a well (an inspector). */
-  variant?: 'well' | 'flat';
+  variant?: 'well' | 'flat' | 'concise';
 }) {
   const { shell, ctx } = props;
   const view = ctx.ref;
@@ -55,7 +55,7 @@ function SectionBlock(p: {
   ctx: ShellViewContext;
   view: string;
   section: ShellSection;
-  props: { collapsed?: boolean; variant?: 'well' | 'flat' };
+  props: { collapsed?: boolean; variant?: 'well' | 'flat' | 'concise' };
 }) {
   const { shell, ctx, view, section } = p;
   const open = new State(shell.sectionOpen(view, section.id) ?? (!p.props.collapsed || !!section.open));

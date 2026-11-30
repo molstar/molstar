@@ -47,7 +47,7 @@ import {
   UiThemes,
 } from './spec.js';
 import { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
-import { statusBridge } from './status.js';
+import { followMessageSeconds, statusBridge } from './status.js';
 import {
   defineViewerStyles,
   nextTheme,
@@ -180,6 +180,7 @@ export async function createStructViewer(
       ...(spec.busy?.showAfterMs !== undefined ? { busyAfterMs: spec.busy.showAfterMs } : {}),
     });
     undo.push(() => bridge.dispose());
+    undo.push(followMessageSeconds(plugin, bridge.status));
     // the Log's filter as the person left it, followed (viewer › History and Log)
     undo.push(followLogFilter(plugin));
     const theme = themeState(plugin, spec.theme ?? 'auto');

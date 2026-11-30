@@ -60,15 +60,26 @@ const texts = (el: HTMLElement) => {
 const button = (root: ParentNode, label: string) =>
   [...root.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === label) as HTMLButtonElement;
 const pick = (el: HTMLElement, label: string) => button(el, label).click();
-/** The More filters popover (opened if closed), in the document: it floats over the view. */
+/** The More filters menu (the shared menu, opened if closed), in the document: it floats over the view. */
 const more = (el: HTMLElement) => {
-  if (!document.querySelector('[role=dialog]')) {
+  if (!document.querySelector('[role=menu]')) {
+    // pressed as a person does: the focus on the button first (the menu gives it back on closing)
+    button(el, 'More filters').focus();
     pick(el, 'More filters');
     flush();
   }
-  return document.querySelector<HTMLElement>('[role=dialog]')!;
+  return document.querySelector<HTMLElement>('[role=menu]')!;
 };
-const pickMore = (el: HTMLElement, label: string) => button(more(el), label).click();
+/** A menu row by its label (its count, a key hint's place, after it). */
+const row = (menu: ParentNode, label: string) =>
+  [...menu.querySelectorAll<HTMLElement>('[role^=menuitem]')].find(
+    (r) => r.querySelector('[class*="label"]')?.textContent === label,
+  );
+/** A row of More filters run: the menu closes (the shared menu's rule). */
+const pickMore = (el: HTMLElement, label: string) => {
+  row(more(el), label)!.click();
+  flush();
+};
 
 describe('LogView', () => {
   it('lists the entries oldest first, newest last, each a one-line row with the side tooltip', () => {
@@ -153,8 +164,9 @@ describe('LogView', () => {
     expect(texts(el)).toEqual(['Colored the polymer', 'No such chain']);
     pick(el, 'Warnings');
     expect(texts(el)).toEqual(['No such chain']);
-    // the popover's choice in force: its button reads pressed
-    expect(pressed()).toEqual(['Warnings', 'More filters', 'Messages']);
+    // the menu's choice in force: its button reads pressed (the menu closed when its row ran)
+    expect(document.querySelector('[role=menu]')).toBeNull();
+    expect(pressed()).toEqual(['Warnings', 'More filters']);
     pick(el, 'Info');
     expect(texts(el)).toEqual(['Colored the polymer', 'No such chain']);
     // A pressed source again: every source.
@@ -233,19 +245,29 @@ describe('LogView', () => {
     expect(button(toolbar, 'Errors').textContent).toBe('3');
     // the rest: the other kinds, then Messages and a source each, named
     expect(button(toolbar, 'More filters').getAttribute('aria-expanded')).toBe('false');
-    const popover = more(el);
+    const menu = more(el);
     expect(button(toolbar, 'More filters').getAttribute('aria-expanded')).toBe('true');
-    expect(popover.getAttribute('aria-label')).toBe('Filters');
-    expect([...popover.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+    // the shared menu: no title (the button says it), checkable rows with their state, the sources a group of their own
+    expect(menu.querySelector('[class*="title"]')).toBeNull();
+    const rows = [...menu.querySelectorAll<HTMLElement>('[role^=menuitem]')];
+    expect(rows.map((r) => r.querySelector('[class*="label"]')?.textContent)).toEqual([
       'Success',
       'Debug',
       'Messages',
       'data',
     ]);
-    expect(button(popover, 'Success').getAttribute('data-tip')).toBe('Show what succeeded (1)');
+    expect(rows.map((r) => r.getAttribute('role'))).toEqual(Array(4).fill('menuitemcheckbox'));
+    expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'false']);
+    expect(menu.querySelectorAll('[role=separator]')).toHaveLength(1);
+    // no count at the row's end (a key's place): its check shows instead
+    expect(row(menu, 'Success')!.querySelector('kbd')).toBeNull();
+    row(menu, 'Success')!.click();
+    flush();
+    expect(row(more(el), 'Success')!.getAttribute('aria-checked')).toBe('true');
+    expect(row(more(el), 'Success')!.querySelector('svg')).not.toBeNull();
   });
 
-  it('each filter shows its kind: Errors, Warnings, Info; Success and Debug from the popover', () => {
+  it('each filter shows its kind: Errors, Warnings, Info; Success and Debug from the menu', () => {
     const log = new LogModel();
     const { el } = mount(log);
     for (const kind of ['info', 'success', 'warning', 'error', 'debug'] as const) log.write({ text: kind, kind });
@@ -261,21 +283,34 @@ describe('LogView', () => {
     only(() => pick(el, 'Info'), ['info']);
     only(() => pickMore(el, 'Success'), ['success']);
     only(() => pickMore(el, 'Debug'), ['debug']);
-    // toggles combine across the toolbar and the popover
+    // toggles combine across the toolbar and the menu
     pick(el, 'Errors');
     pickMore(el, 'Success');
     expect(texts(el)).toEqual(['success', 'error']);
     expect(button(el, 'More filters').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('the popover closes on Escape (the focus back on its button) and on a press outside (the shared rule)', async () => {
+  it('a press on More filters while its menu is open closes it (the press is not outside: no close-then-reopen)', async () => {
+    const log = new LogModel();
+    const { el } = mount(log);
+    more(el);
+    await new Promise((r) => setTimeout(r, 0));
+    const b = button(el, 'More filters');
+    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    b.click();
+    flush();
+    expect(document.querySelector('[role=menu]')).toBeNull();
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('the menu closes on Escape (the focus back on its button) and on a press outside (the shared rule)', async () => {
     const log = new LogModel();
     const { el } = mount(log);
     more(el);
     await new Promise((r) => setTimeout(r, 0));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     flush();
-    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(document.querySelector('[role=menu]')).toBeNull();
     expect(document.activeElement).toBe(button(el, 'More filters'));
     more(el);
     await new Promise((r) => setTimeout(r, 0));
@@ -283,7 +318,7 @@ describe('LogView', () => {
     document.body.append(outside);
     outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
     flush();
-    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(document.querySelector('[role=menu]')).toBeNull();
   });
 
   it('tells a person’s filter to `onFilter` (the app keeps it), not one set otherwise (a status line’s)', () => {
@@ -306,7 +341,7 @@ describe('LogView', () => {
     ]);
   });
 
-  it('a kept filter on a source that writes nothing now shows in the popover, pressed, so it can be cleared', () => {
+  it('a kept filter on a source that writes nothing now shows in the menu, checked, so it can be cleared', () => {
     const log = new LogModel();
     log.setFilter({ kinds: ['error'], source: 'gone' });
     const { el } = mount(log);
@@ -314,14 +349,14 @@ describe('LogView', () => {
     log.flush();
     flush();
     expect(button(el, 'More filters').getAttribute('aria-pressed')).toBe('true');
-    const popover = more(el);
-    expect(button(popover, 'gone').getAttribute('aria-pressed')).toBe('true');
-    button(popover, 'gone').click();
+    const menu = more(el);
+    expect(row(menu, 'gone')!.getAttribute('aria-checked')).toBe('true');
+    row(menu, 'gone')!.click();
     flush();
     expect(log.filter.value).toEqual({ kinds: ['error'] });
     expect(texts(el)).toEqual(['x']);
-    // cleared, it is gone from the popover (nothing writes it)
-    expect(button(more(el), 'gone')).toBeUndefined();
+    // cleared, it is gone from the menu (nothing writes it)
+    expect(row(more(el), 'gone')).toBeUndefined();
   });
 
   it('says when nothing is logged yet', () => {

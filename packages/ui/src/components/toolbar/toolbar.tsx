@@ -23,6 +23,7 @@ import {
   type WatchSource,
   watch,
 } from '../../dom/index.js';
+import { keyHint } from '../../commands/keys.js';
 import { held, state } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
@@ -45,8 +46,10 @@ export interface ToolbarMenuRow {
   label: string;
   /** A 12px mark in the row's icon slot (styles §4.1: a menu's icons mark commands); the slot is kept without one. */
   icon?: IconRef;
-  /** Quiet text at the row's end (a key, a value). */
+  /** Quiet text at the row's end (a value), shown as it is. */
   hint?: string;
+  /** Its key at the row's end, written once (`M`, `mod+E`) and shown per platform (`keyHint`); over `hint`. */
+  keys?: string;
   /**
    * The rows' grouping: consecutive rows with the same `group` are a group; a hairline separates groups, or the
    * group's heading (`heading` on its first row) does.
@@ -685,7 +688,7 @@ function MenuRow(props: { row: ToolbarMenuRow; open: ReadonlyState<boolean> | un
     >
       <span class={classes.slot}>{row.icon ? <Icon name={row.icon} /> : null}</span>
       <span class={classes.label}>{row.label}</span>
-      <span class={classes.hint}>{row.hint ?? ''}</span>
+      <span class={classes.hint}>{row.keys ? keyHint(row.keys) : (row.hint ?? '')}</span>
       {row.items ? (
         <span class={classes.end}>
           <Icon name="chevron-right" class={classes.chevron} />

@@ -369,6 +369,68 @@ describe('Scene', () => {
     expect(inspector().textContent).toContain('Spacefill');
   });
 
+  it("the header's reset: before the eye, only while a param differs; a press puts them back (type and theme kept), one step", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const reset = () =>
+      [...inspector().querySelectorAll<HTMLElement>('button')].find((b) =>
+        (b.title || b.getAttribute('aria-label') || '').startsWith('Reset to the defaults'),
+      ) ?? null;
+    const read = () => plugin.models.scene.get(repr.id)!;
+    const type = () =>
+      (
+        plugin.commands as never as {
+          run: (
+            ...a: unknown[]
+          ) => Promise<{ value?: { params?: Record<string, { name: string; params: Record<string, unknown> }> } }>;
+        }
+      )
+        .run('scene.read-node', { node: repr.id })
+        .then((r) => r.value?.params?.type);
+    expect(reset()).toBeNull();
+    await plugin.commands.run('representation.update', { ref: repr.id, path: 'type.params.alpha', value: 0.5 });
+    // a second top-level param changed too (the size theme's first number): the reset is several runs, one step
+    const node = (
+      await (plugin.commands as never as { run: (...a: unknown[]) => Promise<any> }).run('scene.read-node', {
+        node: repr.id,
+      })
+    ).value;
+    const size = node.params.sizeTheme as { name: string; params: Record<string, unknown> };
+    const sizeCase = node.definition.sizeTheme.map(size.name).params as Record<
+      string,
+      { type: string; defaultValue: number }
+    >;
+    const key = Object.keys(sizeCase).find((k) => sizeCase[k].type === 'number')!;
+    expect(key).toBeDefined();
+    await plugin.commands.run('representation.update', {
+      ref: repr.id,
+      path: `sizeTheme.params.${key}`,
+      value: sizeCase[key].defaultValue + 0.5,
+    });
+    await settle();
+    const button = reset()!;
+    expect(button).not.toBeNull();
+    // before the eye, in the header's trailing
+    expect(
+      button.nextElementSibling?.getAttribute('aria-label') ?? button.nextElementSibling?.getAttribute('title'),
+    ).toMatch(/Show or hide/);
+    const name = (await type())?.name;
+    const steps = plugin.models.history.steps.value.length;
+    const before = ran.length;
+    // pressed from the keyboard: the focus on it goes to the eye before it goes (never the body)
+    button.focus();
+    await click(button);
+    await settle();
+    expect(ran.slice(before).filter((x) => x.id === 'representation.update').length).toBeGreaterThanOrEqual(2);
+    expect((await type())?.params.alpha).toBe(1);
+    expect((await type())?.name).toBe(name);
+    expect(read()).toBeDefined();
+    expect(plugin.models.history.steps.value).toHaveLength(steps + 1);
+    expect(reset()).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label') ?? '').toMatch(/Show or hide/);
+  });
+
   it('F-SCENE-2: the eye on a row hides its node; EC-37: a removed node closes its inspector', async () => {
     await open();
     const comp = nodeOf('component');
@@ -529,9 +591,10 @@ describe('Scene', () => {
       expect(ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
         args: { path: 'type.params.aspectRatio', value: 7 },
       });
-      // the changed field's row, and nothing of the other rows; its few writes (the value, the status line's)
+      // the changed field's row, and nothing of the other rows; its few writes (the value, the status line's, the
+      // header's reset shown: the first param that differs)
       expect(rendered - before[0]).toBe(1);
-      expect(written - before[1]).toBeLessThanOrEqual(2);
+      expect(written - before[1]).toBeLessThanOrEqual(3);
     } finally {
       DomProbe.on = undefined;
     }

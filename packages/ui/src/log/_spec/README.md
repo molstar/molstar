@@ -56,15 +56,16 @@ actions), and its view. Code comments cite its sections (`log §2`).
   No `label` prop: one way to name the list (`labels.list`).
 - `LogView` fills its parent (a flex column; styles §8.4: a view that virtualizes fills the body). A `ViewToolbar`: a
   few icon toggles, each named by its `aria-label`, said in its tooltip, `aria-pressed`: All, Errors, Warnings, Info,
-  each kind with its count of entries beside its icon and in its tooltip (none: no number); then More filters, a
-  `Popover` (the shared dismissal rule: Escape with the focus back, a press outside) with the other kinds (Success,
-  Debug) and, once something wrote with a source, Messages and a source each (pressed again: every source; the filter's
-  own source too while nothing writes it, a kept filter from an earlier session: pressed, so it can be cleared),
-  labelled toggles; its button pressed while a choice in it is on; then the text filter (`TextInput search`: Escape
-  empties it). No Problems toggle: `LogProblems` is the warning and error toggles pressed, what a status line sets. Why
-  these icons: the problems are what a person opens a log for (a toast is a warning or worse), Info the runs' results
-  (what a status line said); All goes back from any filter in a press. A press is the person's choice, told to
-  `onFilter` (the app keeps it); a filter set otherwise is not. Then the entries.
+  each kind with its count of entries beside its icon and in its tooltip (none: no number); then More filters, the
+  shared menu under its button inside the panel (`openMenuBelow`: no title, the button says it; Escape with the focus
+  back, a press outside; a row run closes it) with the other kinds (Success, Debug) and, once something wrote with a
+  source, a group of Messages and a source each (run again: every source; the filter's own source too while nothing
+  writes it, a kept filter from an earlier session: checked, so it can be cleared), checkable rows with their state; its
+  button pressed while a choice in it is on; then the text filter (`TextInput search`: Escape empties it). No Problems
+  toggle: `LogProblems` is the warning and error toggles pressed, what a status line sets. Why these icons: the problems
+  are what a person opens a log for (a toast is a warning or worse), Info the runs' results (what a status line said);
+  All goes back from any filter in a press. A press is the person's choice, told to `onFilter` (the app keeps it); a
+  filter set otherwise is not. Then the entries.
 - **The entries are a `RecycledList` of `ViewRow`s**: one line each, a kind icon (its color by kind), the text fading
   where cut, the detail, code, source and time as the description, the whole in the row's side tooltip (`data-tip-row`);
   trailing, a repeat's count (`×3`) and, with `onAction`, the entry's action as a quiet button (the app runs its

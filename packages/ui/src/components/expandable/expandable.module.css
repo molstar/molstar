@@ -175,3 +175,52 @@
     padding-block: 0 var(--msui-space-2);
   }
 }
+
+/* Concise: a sub-panel's fold (styles §8.5): a row high, the label muted and regular, the chevron right after it, the
+   meta after that (subtle); nothing at the far end. Its body inset a form level; a form in it keeps the section's
+   columns. */
+.expandable[data-variant="concise"] {
+  & .header {
+    gap: var(--msui-space-1);
+    height: var(--msui-row);
+    color: var(--msui-text-muted);
+    font-weight: var(--msui-weight-regular);
+
+    &:hover {
+      background: none;
+      color: var(--msui-text);
+    }
+  }
+
+  & .title {
+    flex: 0 1 auto;
+  }
+
+  & .chevron {
+    order: 1;
+  }
+
+  & .trailing {
+    order: 2;
+    color: var(--msui-text-subtle);
+  }
+
+  & .body {
+    padding-block: 0 var(--msui-space-1);
+    padding-inline-start: var(--msui-form-indent);
+
+    /* a form keeps its section's columns (styles §5): its box back at the section's edge, its labels a level in and
+       capped at the least width (params-form's label), so its values stay on the section's column; a bare wrapper's
+       form too (a gesture's listener) */
+    & > :where(.msui-params-params-form-form, .msui-params-params-form-group),
+    & > :where(div:not([class])) > .msui-params-params-form-form {
+      --msui-params-level: 1;
+      --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
+      margin-inline-start: calc(-1 * var(--msui-form-indent));
+    }
+
+    & > :where(.msui-params-params-form-group) > * {
+      --msui-params-level: 1;
+    }
+  }
+}

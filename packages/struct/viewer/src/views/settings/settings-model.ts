@@ -20,6 +20,7 @@ import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import { canvasLookParams, canvasLookValues } from '@molstar/struct-plugin/features/canvas/look-params';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import { UiThemes } from '../../spec.js';
+import { MessageSeconds, messageSeconds } from '../../status.js';
 import { CanvasCardLayout } from '../looks/canvas-card-model.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
 
@@ -55,7 +56,7 @@ export const DeviceSettingsGroups: readonly (readonly [id: string, title: string
   ['advanced', 'Advanced', ['backend', 'powerPreference', 'xr', 'stereo']],
 ];
 
-/** Appearance: the viewer's own preferences, kept in `layout` (its theme, its legends). */
+/** Appearance: the viewer's own preferences, kept in `layout` (its theme, its legends, how long a message stays). */
 export const AppearanceParams = {
   theme: PD.Select(
     'auto',
@@ -63,6 +64,11 @@ export const AppearanceParams = {
     { label: 'Theme', description: 'The viewer’s colors; Auto follows the system' },
   ),
   legends: PD.Boolean(true, { label: 'Legends', description: 'The color themes in use, over the canvas' }),
+  messageSeconds: PD.Numeric(
+    MessageSeconds.default,
+    { min: MessageSeconds.min, max: MessageSeconds.max, step: 1 },
+    { label: 'Messages', description: 'Seconds a message stays at the foot; held while pointed at or focused' },
+  ),
 };
 
 /** A behavior's row: its switch (a one-row form: label, description), what it runs on, its params folded (lazy). */
@@ -143,6 +149,7 @@ export class SettingsViewModel {
     const appearanceValues = () => ({
       theme: typeof layout.value.theme === 'string' ? layout.value.theme : 'auto',
       legends: typeof layout.value.legends === 'boolean' ? layout.value.legends : true,
+      messageSeconds: messageSeconds(layout.value),
     });
     // each row's edit a transaction on its setting (`setting:<area>/<key>`): the canvas card's This device and these
     // rows are one value

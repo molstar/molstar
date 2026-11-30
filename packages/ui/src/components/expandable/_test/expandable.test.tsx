@@ -280,3 +280,23 @@ describe('Expandable', () => {
     m.dispose();
   });
 });
+
+// Consumers: Measure's "Options for every measurement", Clipping's Kept whole, Position and size, Settings, Superpose's
+// Options, Scene's inspector sections (the struct viewer).
+describe('Expandable concise (a sub-panel’s fold, styles §8.5)', () => {
+  it('its label, the chevron after it, what differs after that; its body a form level in, a form keeping its column', () => {
+    const { container, header } = mount(() => (
+      <Expandable title="Kept whole" variant="concise" trailing="2 changed">
+        {() => <p>body</p>}
+      </Expandable>
+    ));
+    expect(container.querySelector('section')!.dataset.variant).toBe('concise');
+    expect(header().textContent).toBe('Kept whole2 changed');
+    const css = readFileSync(resolve(import.meta.dirname, '..', '_generated', 'expandable.module.css.ts'), 'utf8');
+    const concise = css.slice(css.indexOf('[data-variant="concise"]'));
+    expect(concise).toContain('order: 1');
+    expect(concise).toContain('padding-inline-start: var(--msui-form-indent)');
+    expect(concise).toContain('--msui-params-level: 1');
+    expect(concise).not.toContain('var(--msui-accent)');
+  });
+});

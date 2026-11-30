@@ -14,13 +14,13 @@
 // representations is the one field (`@molstar/ui`'s multi-select checklist, params §3).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
+import { ActionToolbar, Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
-import { Icon } from '@molstar/ui/components/icon/icon';
+import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { type Child, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { type Child, For, onActive, onCleanup, Show, uniqueId } from '@molstar/ui/dom';
+import { RowOptions, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
   type ClippingSectionModel,
@@ -38,7 +38,7 @@ function Fold(props: { title: string; meta?: ReadonlyState<string>; children: ()
   return (
     <Expandable
       title={props.title}
-      variant="flat"
+      variant="concise"
       trailing={props.meta ? <span class="msui-muted">{props.meta}</span> : undefined}
     >
       {props.children}
@@ -105,22 +105,26 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
   return (
     <ViewStack class="msui-cut-editor">
       <Segmented
-        options={CutShapeList.map((s) => ({ value: s, label: CutShapeLabels[s] }))}
+        options={CutShapeList.map((s) => ({ value: s, label: CutShapeLabels[s], icon: CutShapeIcons[s] as IconName }))}
+        iconOnly
         value={derive(cut, (c) => c.shape)}
         onChange={(s) => void model.shape(cut.value.ref, s)}
         aria-label="Shape"
       />
-      <Button
-        size="xs"
-        variant="ghost"
-        block
-        pressed={derive(cut, (c) => c.invert)}
-        icon={<Icon name="flip-vertical-2" />}
-        title={derive(plane, (p) => (p ? 'Which side it cuts away' : 'Its inside cut away, or its outside'))}
-        onClick={() => void model.flip(cut.value)}
-      >
-        {derive(plane, (p) => (p ? 'Cut away the other side' : 'Cut away the outside instead'))}
-      </Button>
+      <ActionToolbar
+        label="Cut"
+        actions={[
+          {
+            id: 'flip',
+            label: derive(plane, (p) => (p ? 'Cut away the other side' : 'Cut away the outside instead')),
+            icon: 'flip-vertical-2',
+            labelled: true,
+            pressed: derive(cut, (c) => c.invert),
+            tip: derive(plane, (p) => (p ? 'Which side it cuts away' : 'Its inside cut away, or its outside')),
+            run: () => void model.flip(cut.value),
+          },
+        ]}
+      />
       {/* its one size and what it cuts through, on one label column */}
       <FormGroup>
         <Show when={derive(model.editor, (e) => e?.size)}>{(size) => <ParamsForm form={size} />}</Show>
@@ -128,28 +132,28 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
       </FormGroup>
       <Fold title="Kept whole" meta={derive(cut, (c) => (c.kept ? `${c.kept} atoms` : 'nothing'))}>
         {() => (
-          <ViewToolbar label="Kept whole">
-            <Button
-              size="xs"
-              variant="ghost"
-              title="The selected atoms left whole by this cut"
-              onClick={() => void model.keep(cut.value.ref)}
-            >
-              Keep the selection whole
-            </Button>
-            <Show when={derive(cut, (c) => c.kept > 0)}>
-              {() => (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  title="Cut these atoms again"
-                  onClick={() => void model.release(cut.value.ref)}
-                >
-                  Cut them again
-                </Button>
-              )}
-            </Show>
-          </ViewToolbar>
+          <ActionToolbar
+            label="Kept whole"
+            actions={[
+              {
+                id: 'keep',
+                label: 'Keep the selection whole',
+                icon: 'shield',
+                labelled: true,
+                tip: 'The selected atoms left whole by this cut',
+                run: () => void model.keep(cut.value.ref),
+              },
+              {
+                id: 'release',
+                label: 'Cut them again',
+                icon: 'scissors',
+                labelled: true,
+                tip: 'Cut these atoms again',
+                reason: derive(cut, (c) => (c.kept > 0 ? undefined : 'Nothing is kept whole')),
+                run: () => void model.release(cut.value.ref),
+              },
+            ]}
+          />
         )}
       </Fold>
       <Show when={model.editor}>
@@ -172,6 +176,8 @@ function CutRow(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo
   const ref = cut.value.ref;
   const open = derive(model.active, (a) => a === ref);
   const drawn = derive(cut, (c) => c.drawn);
+  // the options toggle is a disclosure of the well under the row (aria-expanded, aria-controls)
+  const optionsId = uniqueId('row-options');
   return (
     <div data-cut={ref}>
       <ViewRow
@@ -185,6 +191,16 @@ function CutRow(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo
         aria-expanded={derive(open, (o) => String(o))}
         trailing={
           <>
+            <Button
+              variant="ghost"
+              size="xs"
+              icon="sliders-horizontal"
+              title="Options"
+              aria-expanded={open}
+              aria-controls={optionsId}
+              rowState={open}
+              onClick={() => void model.open(ref, !open.value)}
+            />
             <Button
               variant="ghost"
               size="xs"
@@ -203,7 +219,13 @@ function CutRow(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo
           </>
         }
       />
-      <Show when={open}>{() => <CutEditor model={model} cut={cut} />}</Show>
+      <Show when={open}>
+        {() => (
+          <RowOptions label="Options" id={optionsId}>
+            <CutEditor model={model} cut={cut} />
+          </RowOptions>
+        )}
+      </Show>
     </div>
   );
 }

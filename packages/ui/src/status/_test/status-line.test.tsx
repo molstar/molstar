@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
 import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
@@ -34,7 +36,8 @@ describe('StatusPill', () => {
   it('dismisses a line on its own after its time, held while the pointer is over it', () => {
     const dismissed = vi.fn();
     const host = mount(() => <StatusPill icon={null} text="load 1tqn" onDismiss={dismissed} autoDismiss={1000} />);
-    expect(host.querySelector('svg circle')).not.toBeNull();
+    // its time drawn as the band at its foot (the toast's pattern)
+    expect(host.querySelector('.msui-status-status-line-band')).not.toBeNull();
     vi.advanceTimersByTime(600);
     const line = host.firstElementChild as HTMLElement;
     line.dispatchEvent(new Event('pointerenter'));
@@ -72,9 +75,46 @@ describe('StatusLine', () => {
     expect(region.getAttribute('aria-live')).toBe('polite');
     expect(region.textContent).toBe('Loaded 1tqn');
     expect(host.querySelector('[data-kind="success"]')?.textContent).toContain('Loaded 1tqn');
-    vi.advanceTimersByTime(4000);
+    // 5 s by default (a setting), its band drained over it
+    expect(host.querySelector('[data-kind="success"] .msui-status-status-line-band')).not.toBeNull();
+    vi.advanceTimersByTime(4900);
+    flush();
+    expect(host.querySelector('[data-kind="success"]')).not.toBeNull();
+    vi.advanceTimersByTime(100);
     flush();
     expect(host.querySelector('[data-kind="success"]')).toBeNull();
+  });
+
+  it('a message is held while hovered or focused (its band with it), then goes on from where it was; an error has no band', () => {
+    const status = new StatusModel({ fadeMs: 1000 });
+    const host = mount(() => <StatusLine status={status} />);
+    status.post('Placed 1TQN', 'success', { actions: [{ label: 'Undo', icon: 'undo-2', run: () => {} }] });
+    flush();
+    const line = () => host.querySelector<HTMLElement>('[data-kind="success"]');
+    // its action is a button with its icon
+    expect(line()!.querySelector('button svg')).not.toBeNull();
+    vi.advanceTimersByTime(600);
+    line()!.dispatchEvent(new Event('pointerenter'));
+    // the band paused by the same state as the timer (`data-held`), not by CSS's :hover (sticky after a touch)
+    expect(line()!.hasAttribute('data-held')).toBe(true);
+    vi.advanceTimersByTime(3000);
+    flush();
+    expect(line()).not.toBeNull();
+    line()!.dispatchEvent(new Event('pointerleave'));
+    expect(line()!.hasAttribute('data-held')).toBe(false);
+    vi.advanceTimersByTime(300);
+    flush();
+    expect(line()).not.toBeNull();
+    vi.advanceTimersByTime(200);
+    flush();
+    expect(line()).toBeNull();
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/status-line.module.css.ts'), 'utf8');
+    expect(css).not.toMatch(/pill:hover [^{]*band|pill:focus-within [^{]*band/);
+    status.post('No entry 9XYZ', 'error');
+    flush();
+    expect(host.querySelector('[data-kind="error"] .msui-status-status-line-band')).toBeNull();
+    status.setFadeMs(2000);
+    expect(status.fadeMs).toBe(2000);
   });
 
   it('keeps an error until its ✕', () => {

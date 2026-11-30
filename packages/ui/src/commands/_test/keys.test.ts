@@ -7,7 +7,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { formatChord } from '../keys.js';
+import { formatChord, keyHint } from '../keys.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
 
@@ -174,5 +174,25 @@ describe('chord display', () => {
     expect(formatChord({ key: 'p', mod: true, shift: true }, true)).toBe('⇧⌘P');
     expect(formatChord({ key: 'p', mod: true, shift: true }, false)).toBe('Ctrl+Shift+P');
     expect(formatChord({ key: 'ArrowRight', alt: true }, false)).toBe('Alt+→');
+  });
+
+  // its consumers: the shared menu's key hints (Snapshots' Move up and down, `Alt+↑`) and any text a view writes
+  it('keyHint: "mod" resolved in a hint written as text, never shown; a plain key or shown text kept', () => {
+    expect(keyHint('mod+S', true)).toBe('⌘S');
+    expect(keyHint('mod+S', false)).toBe('Ctrl+S');
+    expect(keyHint('Shift+mod+Z', true)).toBe('⇧⌘Z');
+    expect(keyHint('Alt+↑', true)).toBe('⌥↑');
+    expect(keyHint('Alt+↑', false)).toBe('Alt+↑');
+    expect(keyHint('F2', true)).toBe('F2');
+    expect(keyHint('ArrowUp', false)).toBe('↑');
+    expect(keyHint('50 %', false)).toBe('50 %');
+    expect(keyHint('⌘K', true)).toBe('⌘K');
+    expect(keyHint('Hyper+K', true)).toBe('Hyper+K');
+    // a real Control chord is ⌃ on macOS, never ⌘; ARIA's Meta is ⌘; the + key written last
+    expect(keyHint('Control+Shift+Z', true)).toBe('⌃⇧Z');
+    expect(keyHint('Control+Shift+Z', false)).toBe('Ctrl+Shift+Z');
+    expect(keyHint('Meta+Z', true)).toBe('⌘Z');
+    expect(keyHint('mod++', true)).toBe('⌘+');
+    expect(keyHint('mod++', false)).toBe('Ctrl++');
   });
 });

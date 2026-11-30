@@ -185,6 +185,12 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   }
 }
 
+.msui-stage-bottom:has( > .msui-stage-corner > .msui-stage-row > *) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "status status"
+                       "chips corner";
+}
+
 .msui-stage-stage[data-compact] {
   & .msui-stage-bottom {
     grid-template-columns: minmax(0, 1fr) auto;

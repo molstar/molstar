@@ -9,11 +9,11 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
-import { Popover } from '../components/popover/popover.js';
+import { type ContextMenuItem, openMenuBelow } from '../components/context-menu/context-menu.js';
 import { TextInput } from '../components/text-input/text-input.js';
 import { RecycledList, type VirtualSlot } from '../components/virtual-list/recycled-list.js';
 import type { VirtualListHandle } from '../components/virtual-list/virtual-list.js';
-import { effect, For, frames, on, setAttr, Show } from '../dom/index.js';
+import { effect, frames, on, onCleanup, setAttr, Show } from '../dom/index.js';
 import { ViewEmpty, ViewRow, ViewToolbar } from '../shell/view-frame.js';
 import { classes } from './_generated/log-view.module.css.js';
 import { LogKindIcons } from './log-icons.js';
@@ -34,10 +34,10 @@ const logTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2
 
 /**
  * The kinds with an icon in the toolbar (log §3): the problems a person opens a log for, then the runs' results (what
- * a status line said, logged at info); the rest in the More filters popover (`MoreKinds`).
+ * a status line said, logged at info); the rest in the More filters menu (`MoreKinds`).
  */
 const ShownKinds = ['error', 'warning', 'info'] as const;
-/** The kinds in the More filters popover: what succeeded, and the debug entries an app keeps when asked. */
+/** The kinds in the More filters menu: what succeeded, and the debug entries an app keeps when asked. */
 const MoreKinds = ['success', 'debug'] as const;
 type ToggledKind = (typeof ShownKinds)[number] | (typeof MoreKinds)[number];
 
@@ -53,7 +53,7 @@ export interface LogViewLabels {
   readonly kind: Readonly<Record<ToggledKind, { readonly label: string; readonly tip: string }>>;
   /** A toggle's tooltip with its count of entries (none: the tip alone). */
   readonly counted: (tip: string, count: number) => string;
-  /** The More filters button: its name, and the popover's title. */
+  /** The More filters button: its name (`moreTitle`: kept for a host's labels; the shared menu has no title). */
   readonly more: string;
   readonly moreTitle: string;
   readonly messages: string;
@@ -124,7 +124,7 @@ export interface LogViewProps {
 
 /**
  * A log (log §3): the filters as icons for what a person looks for (All, Errors, Warnings, Info, each with its count; a
- * status line opens it at `LogProblems`, the warnings and errors toggled), the rest in a More filters popover (Success,
+ * status line opens it at `LogProblems`, the warnings and errors toggled), the rest in a More filters menu (Success,
  * Debug; Messages and one per source), each named in its tooltip, a choice told to `onFilter` (the app keeps it); a text
  * filter (Escape empties it) over a recycled list of one-line rows (a kind icon, the text fading where cut, the detail,
  * source and time as its description, the whole in the row's side tooltip). Newest last, kept at the bottom while
@@ -182,12 +182,40 @@ export function LogView(props: LogViewProps) {
       )}
     </Button>
   );
-  // The popover's choices are in force: its button reads pressed, so a filter it hides is never out of sight.
+  // The menu's choices are in force: its button reads pressed, so a filter it hides is never out of sight.
   const moreOn = derive(
     log.filter,
     (f) => f.source !== undefined || !!f.kinds?.some((k) => (MoreKinds as readonly LogKind[]).includes(k)),
   );
   const more = new State<HTMLElement | undefined>(undefined);
+  let closeMenu: (() => void) | undefined;
+  const closeMore = () => closeMenu?.();
+  // More filters' rows: the other kinds, then the sources (a group), each checkable with its state; a press runs it and
+  // closes the menu (the shared menu's rule). No counts: a row's end is a key's place (and a check's), and the rows are
+  // read at the open, so a count would be a snapshot; the toolbar's toggles carry the live counts
+  const moreItems = (): ContextMenuItem[] => {
+    const f = log.filter.value;
+    return [
+      ...MoreKinds.map((kind) => ({
+        id: kind,
+        label: l.kind[kind].label,
+        icon: LogKindIcons[kind],
+        toggle: true,
+        checked: !!f.kinds?.includes(kind),
+        run: () => chose(() => log.toggleKind(kind)),
+      })),
+      ...sources.value.map((c, i) => ({
+        id: `source:${c.source ?? ''}`,
+        label: c.label,
+        icon: c.icon,
+        toggle: true,
+        checked: f.source === c.source,
+        ...(i === 0 ? { separated: true } : {}),
+        run: () => chose(() => log.setSource(log.filter.value.source === c.source ? undefined : c.source)),
+      })),
+    ];
+  };
+  onCleanup(closeMore);
   // Kept at the bottom (log §3): while the list ends in view, a change scrolls to its new end, once a frame; scrolled
   // up, it stays where it is.
   let handle: VirtualListHandle | undefined;
@@ -235,50 +263,23 @@ export function LogView(props: LogViewProps) {
             aria-label={l.more}
             aria-expanded={derive(more, (a) => !!a)}
             pressed={moreOn}
-            onClick={(e) => more.set(more.value ? undefined : (e.currentTarget as HTMLElement))}
+            onClick={(e) => {
+              if (more.value) return closeMore();
+              const anchor = e.currentTarget as HTMLElement;
+              more.set(anchor);
+              // the shared menu (styles §5): under its button inside the panel, checkable rows, the sources a group
+              closeMenu = openMenuBelow(
+                (anchor.closest('.msui-root') as HTMLElement | null) ?? document.body,
+                anchor,
+                moreItems(),
+                () => {
+                  closeMenu = undefined;
+                  more.set(undefined);
+                },
+              );
+            }}
           />
         </div>
-        <Show when={more}>
-          {(anchor) => (
-            <Popover
-              anchor={anchor}
-              title={l.moreTitle}
-              onClose={(refocus) => {
-                more.set(undefined);
-                if (refocus) anchor.focus();
-              }}
-            >
-              <div class={classes.more}>
-                <div class={classes.moreGroup} role="group" aria-label={l.kinds}>
-                  {MoreKinds.map((kind) => kindToggle(kind, true))}
-                </div>
-                <Show when={derive(sources, (list) => list.length > 0)}>
-                  {() => (
-                    <div class={classes.moreGroup} role="group" aria-label={l.sources}>
-                      <For each={sources} by={(c) => c.source ?? ''}>
-                        {(c) => (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            icon={<Icon name={c.icon} />}
-                            title={c.tip}
-                            aria-label={c.label}
-                            pressed={derive(log.filter, (f) => f.source === c.source)}
-                            onClick={() =>
-                              chose(() => log.setSource(log.filter.value.source === c.source ? undefined : c.source))
-                            }
-                          >
-                            {c.label}
-                          </Button>
-                        )}
-                      </For>
-                    </div>
-                  )}
-                </Show>
-              </div>
-            </Popover>
-          )}
-        </Show>
         <TextInput
           search
           size="sm"

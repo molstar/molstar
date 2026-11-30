@@ -70,7 +70,8 @@ describe('the summary (F-SEL-11)', () => {
     flush();
     expect(model.hint.value).toBeUndefined();
     expect(model.summary.value).toMatchObject({ empty: false, label: '8 residues', more: 0 });
-    expect(model.summary.value.lines).toEqual([expect.stringMatching(/ · 8 residues$/)]);
+    // the count once: the one structure's line names it only
+    expect(model.summary.value.lines).toEqual([expect.not.stringMatching(/residues/)]);
   });
 
   it('its menu: what is kept (the history, named selections, Save as…), then Subtract; each row its command', async () => {

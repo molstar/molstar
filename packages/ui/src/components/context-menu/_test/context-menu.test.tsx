@@ -287,6 +287,16 @@ describe('a submenu (a flyout)', () => {
     expect(cells.indexOf(color.querySelector('span:not([data-submenu-arrow])')!)).toBeLessThan(cells.indexOf(last));
   });
 
+  it('a key hint written with "mod" shows as this platform says it (never "mod"), at the row\'s end', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    openContextMenu(root, { x: 0, y: 0 }, [{ id: 'a', label: 'Save', shortcut: 'mod+S', run: () => {} }]);
+    const kbd = root.querySelector('[role="menuitem"] kbd')!;
+    expect(kbd.textContent).not.toContain('mod');
+    expect(['⌘S', 'Ctrl+S']).toContain(kbd.textContent);
+    expect(kbd.parentElement!.lastElementChild).toBe(kbd);
+  });
+
   it('a row with a key and a submenu shows both: the key, then the arrow, in one trailing cell', () => {
     const root = document.createElement('div');
     document.body.append(root);

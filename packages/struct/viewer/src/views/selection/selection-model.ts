@@ -204,10 +204,13 @@ export class SelectionPanelModel {
     this.structures = derive(selection.summary, (s) => s.structures);
     this.summary = derive([selection.summary, selection.byStructure, selection.nodes], (s, by, nodes) => {
       // a line per structure, then per node of another kind ("EMD-1832 · 14 volume cells")
-      const parts = [
-        ...[...by].filter(([, p]) => p.count.atoms > 0).map(([ref, p]) => `${label(ref)} · ${words(p.count)}`),
-        ...[...nodes].map(([ref, n]) => `${label(ref)} · ${n.words}`),
+      const counted = [
+        ...[...by].filter(([, p]) => p.count.atoms > 0).map(([ref, p]) => [label(ref), words(p.count)] as const),
+        ...[...nodes].map(([ref, n]) => [label(ref), n.words] as const),
       ];
+      // the count said once (styles §8.5, actions vs content): one part's line names where only, the summary's label
+      // already says how many; several parts each say theirs
+      const parts = counted.map(([name, count]) => (counted.length === 1 ? name : `${name} · ${count}`));
       return {
         empty: s.empty,
         label: s.label,

@@ -27,18 +27,28 @@ import { type HomeModel, type HomeWell, HomeModel as Model } from './home-model.
 /** Home's own place in the rail (the spec's `layout.start` names the same part). */
 export const HomeId = 'core.tab.home';
 
-/** One load action as a well: its title with its description muted, its form, its action. Open files takes drops. */
+/**
+ * One load action as a well: its title (its description the header's tooltip: a header has no room for it), opened its
+ * description a short muted line over its form, then its action. Open files takes drops.
+ */
 function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean }) {
   const { model, well } = props;
   const form = well.form;
   const el = (
     <Expandable
       title={
-        well.files ? <span data-tip={`Readable: ${model.formats()}.`}>{well.action.title}</span> : well.action.title
+        <span
+          data-tip={
+            well.files
+              ? `${well.action.description} Readable: ${model.formats()}.`
+              : well.action.description || undefined
+          }
+        >
+          {well.action.title}
+        </span>
       }
       fixedTitle
       onToggle={(o) => well.setOpen(o)}
-      trailing={<span class="msui-muted">{well.action.description}</span>}
       open={well.open}
       footer={
         well.label
@@ -46,7 +56,16 @@ function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean })
           : undefined
       }
     >
-      {() => <ViewStack>{form ? <ParamsForm form={form} /> : null}</ViewStack>}
+      {() => (
+        <ViewStack>
+          {well.action.description ? (
+            <p class="msui-muted msui-block" data-home-description="">
+              {well.action.description}
+            </p>
+          ) : null}
+          {form ? <ParamsForm form={form} /> : null}
+        </ViewStack>
+      )}
     </Expandable>
   ) as HTMLElement;
   // Open files: a drop on the well opens the files (one step for all of them)

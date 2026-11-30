@@ -100,13 +100,13 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
             ? menu
             : (menu as ReadonlyState<readonly ToolbarMenuRow[]>).value;
       more.push({
-        // the menu's heading names the button (it has no tooltip: the menu opens in its place)
-        ...(more.length === 0 ? { heading: MoreLabel } : {}),
+        // no heading: the button names the menu (the author, 2026-11-30); its groups apart by dividers only
         id: p.id,
         label: p.label,
         icon: p.icon,
         group: p.group,
         ...(p.pressed ? { pressed: p.pressed(v) } : {}),
+        ...(p.shortcut ? { keys: p.shortcut } : {}),
         ...(rows?.length ? { items: rows } : { run }),
       });
       continue;

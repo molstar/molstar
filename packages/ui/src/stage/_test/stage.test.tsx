@@ -210,6 +210,13 @@ describe('Stage', () => {
     computed.mockRestore();
   });
 
+  // its consumers: the viewer's status line (a toast with Undo) and its selection bar (the row's `selection` slot)
+  it("a bar in the corner's row puts the status on a line of its own above it: a message never under the bar", () => {
+    const rule = css.slice(css.indexOf('.msui-stage-bottom:has('));
+    expect(rule).not.toBe(css);
+    expect(rule.slice(0, 300)).toMatch(/"status status"\s*"chips corner"/);
+  });
+
   it('layers the canvas, then the chrome; the slots hold the app’s content', () => {
     const stage = new StageModel({ empty: false });
     const { root, canvas, ink } = mount(stage, () => ({

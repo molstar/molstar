@@ -128,6 +128,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
 .msui-params-params-form-label {
   min-width: min(var(--msui-label), 40cqi);
+  max-width: var(--msui-params-label-cap, none);
   padding-block: var(--msui-space-1);
   color: var(--msui-text-muted);
   white-space: nowrap;
@@ -545,11 +546,16 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
       max-width: none;
     }
 
+    & > .msui-params-params-form-control {
+      margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
+    }
+
     &:has( > .msui-params-params-form-control > .msui-params-params-form-switch) {
       grid-template-columns: minmax(0, 1fr) auto;
 
       & > .msui-params-params-form-control {
         grid-column: 2;
+        margin-inline-start: 0;
       }
     }
   }

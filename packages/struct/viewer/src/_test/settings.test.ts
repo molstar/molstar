@@ -8,7 +8,9 @@ import { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
+import { StatusModel } from '@molstar/ui/status/status-model';
 import { DefaultStructViewerSpec } from '../spec.js';
+import { followMessageSeconds, MessageSeconds, messageSeconds } from '../status.js';
 import { DeviceSettingsGroups, SettingsViewModel } from '../views/settings/settings-model.js';
 import { defaultPlugin } from './fixture.js';
 
@@ -41,6 +43,22 @@ describe('the grouped forms (viewer › Settings)', () => {
     // a change from elsewhere (a host, Forget) shows in the form
     await plugin.commands.run('settings.set', { area: 'device', values: { pixelScale: 0.75 } });
     expect(group('performance').form.values.value.pixelScale).toBe(0.75);
+  });
+
+  it("Appearance › Messages: a message's seconds (5 by default, 2 to 15), kept in layout, followed by the status line", async () => {
+    const status = new StatusModel();
+    const stop = followMessageSeconds(plugin, status);
+    expect(group('appearance').form.values.value.messageSeconds).toBe(MessageSeconds.default);
+    expect(status.fadeMs).toBe(5000);
+    group('appearance').form.set('messageSeconds', 8);
+    await settle();
+    expect(plugin.models.settings.group('layout').value.messageSeconds).toBe(8);
+    expect(status.fadeMs).toBe(8000);
+    // a kept value out of range (a host's, an older store's) is clamped
+    expect(messageSeconds({ messageSeconds: 60 })).toBe(MessageSeconds.max);
+    expect(messageSeconds({ messageSeconds: 'x' })).toBe(MessageSeconds.default);
+    stop();
+    await plugin.commands.run('settings.set', { area: 'layout', values: { messageSeconds: MessageSeconds.default } });
   });
 
   it('a row held by its press: one transaction on its setting (the canvas card’s same row the same key), the later write shown once released', async () => {

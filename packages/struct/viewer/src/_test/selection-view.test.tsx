@@ -261,29 +261,27 @@ describe('the Selection panel (F-SEL-11)', () => {
     await plugin.api.representation.clearLayers({});
   });
 
-  it('Color: the kind a select, never a strip that wraps (ui styles §5); the swatches one line of nine columns', async () => {
+  it("Color: the kind a strip of icons (its name in the heading and each tooltip, as Scene's Type); the swatches one line of nine columns", async () => {
     await open();
     const body = section('color');
-    // the one radio group is the swatches' (tiles, no names)
     const groups = [...body.querySelectorAll<HTMLElement>('[role="radiogroup"]')];
-    expect(groups).toHaveLength(1);
-    expect(groups[0].querySelectorAll('[role="radio"]')).toHaveLength(9);
-    expect(groups[0].textContent).toBe('');
-    expect(groups[0].style.getPropertyValue('--msui-swatches-columns')).toBe('9');
-    const kind = body.querySelector<HTMLButtonElement>('button[aria-label="Kind"]')!;
-    expect(kind.getAttribute('aria-haspopup')).toBe('listbox');
-    expect(kind.textContent).toContain('Color');
-    kind.click();
+    expect(groups).toHaveLength(2);
+    // the kind: four icons, no names on them (they would wrap: ui styles §5), each named for its tooltip
+    const kind = groups[0];
+    const kinds = [...kind.querySelectorAll<HTMLElement>('[role="radio"]')];
+    expect(kinds.map((k) => k.getAttribute('aria-label'))).toEqual(['Color', 'Transparency', 'Glow', 'Material']);
+    expect(kinds.every((k) => k.querySelector('svg'))).toBe(true);
+    expect(body.textContent).toContain('Kind');
+    // the swatches (tiles, no names)
+    const swatches = groups[1];
+    expect(swatches.querySelectorAll('[role="radio"]')).toHaveLength(9);
+    expect(swatches.textContent).toBe('');
+    expect(swatches.style.getPropertyValue('--msui-swatches-columns')).toBe('9');
+    kinds[1].click();
     await settle();
-    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
-      .find((o) => o.textContent === 'Transparency')!
-      .click();
-    await settle();
-    expect(
-      m!.el.querySelector<HTMLButtonElement>('[data-section="color"] button[aria-label="Kind"]')!.textContent,
-    ).toContain('Transparency');
+    expect(m!.viewer.root.querySelector('[data-section="color"]')!.textContent).toContain('Transparency');
     // the amount's form in the swatches' place
-    expect(section('color').querySelector('[role="radiogroup"]')).toBeNull();
+    expect(section('color').querySelectorAll('[role="radiogroup"]')).toHaveLength(1);
     expect(section('color').querySelector('input[type="range"]')).not.toBeNull();
   });
 
@@ -331,12 +329,14 @@ describe('the Selection panel (F-SEL-11)', () => {
     // the section has no Apply: a kind's row adds it
     expect(section('measure').querySelector('footer, [data-action-footer]')).toBeNull();
     expect(buttons(section('measure')).some((b) => b.textContent?.trim() === 'Add')).toBe(false);
-    const kind = (k: string) => section('measure').querySelector<HTMLElement>(`[data-kind="${k}"]`)!;
-    expect(kind('distance').getAttribute('role')).toBe('button');
+    // the kinds are actions: a toolbar of buttons, each named by its kind, what it takes in its tooltip
+    const kind = (k: string) => section('measure').querySelector<HTMLElement>(`[data-kinds] [data-action="${k}"]`)!;
+    expect(kind('distance').tagName).toBe('BUTTON');
+    expect(kind('distance').closest('[role="toolbar"]')?.getAttribute('aria-label')).toBe('Measure');
+    expect(kind('distance').getAttribute('aria-label')).toBe('Distance');
     expect(kind('distance').getAttribute('aria-disabled')).toBe('true');
-    expect(kind('distance').textContent).toContain('needs 2 points');
     expect(kind('distance').dataset.tip).toBe('A distance needs 2 points, 1 picked');
-    expect(kind('label').textContent).toContain('of the selection');
+    expect(kind('label').dataset.tip).toContain('of the selection');
     // greyed: a press runs nothing
     kind('distance').click();
     await settle();
@@ -346,8 +346,8 @@ describe('the Selection panel (F-SEL-11)', () => {
     await settle();
     expect(rows().map((r) => r.querySelector('[data-point-number]')?.textContent)).toEqual(['1', '2', '3']);
     expect(kind('distance').hasAttribute('aria-disabled')).toBe(false);
-    expect(kind('distance').textContent).toContain('points 2–3');
-    expect(kind('angle').textContent).toContain('points 1–3');
+    expect(kind('distance').dataset.tip).toContain('points 2–3');
+    expect(kind('angle').dataset.tip).toContain('points 1–3');
     const atoms = plugin.models.selection.summary.value.count.atoms;
     button(rows()[0], 'Remove').click();
     await settle();
@@ -369,8 +369,8 @@ describe('the Selection panel (F-SEL-11)', () => {
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
     await settle();
     const steps = plugin.models.history.steps.value.length;
-    const distance = section('measure').querySelector<HTMLElement>('[data-kind="distance"]')!;
-    distance.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const distance = section('measure').querySelector<HTMLElement>('[data-kinds] [data-action="distance"]')!;
+    distance.click();
     await settle();
     expect(ran.filter((r) => r.id === 'measurement.add').map((r) => r.args)).toEqual([{ kind: 'distance' }]);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
@@ -421,32 +421,37 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(rows().some((r) => r.hasAttribute('data-drop') || r.hasAttribute('data-dragging'))).toBe(false);
   });
 
-  it('a measurement’s "…": Options under its row (each field one `set-options { ref }`), Hide, Focus, Remove', async () => {
+  it('a measurement’s row: its options toggle opens them under it in a well (each field one `set-options { ref }`); its "…": Hide, Focus, Remove', async () => {
     await plugin.api.selection.set({ target: 'A:1.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:2.CA', granularity: 'element' });
     await plugin.api.selection.add({ target: 'A:3.CA', granularity: 'element' });
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
     await settle();
-    section('measure').querySelector<HTMLElement>('[data-kind="angle"]')!.click();
+    section('measure').querySelector<HTMLElement>('[data-kinds] [data-action="angle"]')!.click();
     await settle();
     const row = () => section('measure').querySelector<HTMLElement>('[data-measurement]')!;
     expect(row().textContent).toMatch(/Angle \d+\.\d\d°/);
     const ref = row().dataset.measurement!;
-    // the row's menu button, by its role: it names what the menu holds
+    // the row's menu button, by its role: it names what the menu holds; Options is the row's own toggle
     const more = row().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
-    expect(more.getAttribute('aria-label')).toBe('More: options, hide, focus, select, remove');
+    expect(more.getAttribute('aria-label')).toBe('More: hide, focus, select, remove');
     more.click();
     flush();
-    expect(menuRows().map((r) => r.textContent?.trim())).toEqual([
-      'Options',
-      'Hide',
-      'Focus',
-      'Select its points',
-      'Remove',
-    ]);
-    menuRows()[0].click();
+    expect(menuRows().map((r) => r.textContent?.trim())).toEqual(['Hide', 'Focus', 'Select its points', 'Remove']);
+    closeMenus();
+    const toggle = button(row(), 'Options');
+    // a disclosure: aria-expanded and aria-controls (the well's id), never aria-pressed too
+    expect(toggle.hasAttribute('aria-pressed')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    toggle.click();
     await settle();
+    expect(button(row(), 'Options').getAttribute('aria-expanded')).toBe('true');
+    const well = row().querySelector('[data-row-options]')!;
+    expect(button(row(), 'Options').getAttribute('aria-controls')).toBe(well.id);
+    // shown while open: it says the row's state
+    expect(button(row(), 'Options').dataset.rowState).toBe('');
+    expect(row().querySelector('[data-row-options] [data-measure-form]')).not.toBeNull();
     // its own options, the angle's: under its row
     const form = () => row().querySelector<HTMLElement>('[data-measure-form]')!;
     expect(form().textContent).toContain('Label');
@@ -521,18 +526,30 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(button(panel(), 'Save')).toBeDefined();
   });
 
-  it('the summary’s row: Select all, Invert, Expand to, Around as buttons; the menus open their choices', async () => {
+  it('the summary’s actions: one toolbar, Focus, Clear, Select all, Invert as icon buttons, Expand to and Around as menus', async () => {
     await open();
     const row = () => panel().querySelector<HTMLElement>('[data-selection-summary] [role="toolbar"]')!;
     expect(row().getAttribute('aria-label')).toBe('Selection actions');
-    expect(buttons(row()).map((b) => b.textContent?.trim())).toEqual(['Select all', 'Invert', 'Expand to', 'Around']);
-    // nothing selected: the two that need a selection greyed with the reason
-    expect(buttons(row()).map((b) => b.disabled)).toEqual([false, false, true, true]);
+    expect(buttons(row()).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Focus',
+      'Clear',
+      'Select all',
+      'Invert',
+      'Expand to',
+      'Around',
+    ]);
+    // the plain ones are icon buttons (their label only where the toolbar is wide); the menus keep a short label
+    expect(buttons(row()).map((b) => b.hasAttribute('data-icon-tool'))).toEqual([true, true, true, true, false, false]);
+    expect(button(row(), 'Expand to').textContent?.trim()).toBe('Expand');
+    // nothing selected: the ones that need a selection greyed with the reason, still focusable
+    const blocked = () => buttons(row()).map((b) => b.getAttribute('aria-disabled') === 'true');
+    expect(blocked()).toEqual([true, true, false, false, true, true]);
+    expect(buttons(row()).every((b) => !b.disabled)).toBe(true);
     expect(button(row(), 'Around').dataset.tip).toBe('Select something first');
     button(row(), 'Select all').click();
     await settle();
     expect(ran.some((r) => r.id === 'selection.all')).toBe(true);
-    expect(buttons(row()).map((b) => b.disabled)).toEqual([false, false, false, false]);
+    expect(blocked()).toEqual([false, false, false, false, false, false]);
     const around = button(row(), 'Around');
     expect(around.getAttribute('aria-haspopup')).toBe('menu');
     around.click();
@@ -572,8 +589,13 @@ describe('the selection bar (F-SEL-10)', () => {
     expect(ran.at(-1)).toMatchObject({ id: 'view.show-section', args: { section: 'color' } });
     button(bar()!, 'Clear the selection').click();
     await settle();
-    expect(bar()?.textContent).toContain('Selection cleared · Restore');
-    button(bar()!, 'Restore the selection').click();
+    // a toast (ui's StatusPill): the words, Restore a button with its icon (never text after a dot), its time a band
+    expect(bar()?.textContent).toContain('Selection cleared');
+    expect(bar()?.textContent).not.toContain('·');
+    expect(bar()!.querySelector('.msui-status-status-line-band')).not.toBeNull();
+    const restore = [...bar()!.querySelectorAll('button')].find((b) => b.textContent === 'Restore')!;
+    expect(restore.querySelector('svg')).not.toBeNull();
+    restore.click();
     await settle();
     expect(plugin.models.selection.summary.value.count.atoms).toBeGreaterThan(0);
     await plugin.api.representation.show({ target: 'ligand' });
@@ -621,6 +643,38 @@ describe('the selection bar (F-SEL-10)', () => {
     await plugin.api.selection.clear();
     expect(model.state.value).toEqual({ kind: 'restore' });
     timers.shift()?.();
+    expect(model.state.value).toBeUndefined();
+    model.dispose();
+  });
+
+  it("Restore's toast held on hover and focus: its time stops, and the rest runs on leaving", async () => {
+    const timers = new Map<number, { fn: () => void; ms: number }>();
+    let n = 0;
+    let clock = 0;
+    const model = new SelectionBarModel({
+      plugin,
+      run: (id, args) => (plugin.commands as never as { run: (i: string, a?: object) => never }).run(id, args),
+      restoreMs: 5000,
+      timers: {
+        setTimeout: (fn, ms) => (timers.set(++n, { fn, ms }), n),
+        clearTimeout: (id) => timers.delete(id as number),
+        now: () => clock,
+      },
+    });
+    await plugin.api.selection.set({ target: 'ligand' });
+    await plugin.api.selection.clear();
+    expect(model.restoreMs).toBe(5000);
+    expect([...timers.values()].map((t) => t.ms)).toEqual([5000]);
+    // 2 s pass, then the pointer holds it for 10 s: the 3 s left run on leaving, not 5 s again nor 0
+    clock = 2000;
+    model.holdRestore(true);
+    expect(timers.size).toBe(0);
+    clock = 12000;
+    expect(model.state.value).toEqual({ kind: 'restore' });
+    model.holdRestore(false);
+    const [rest] = [...timers.values()];
+    expect(rest.ms).toBe(3000);
+    rest.fn();
     expect(model.state.value).toBeUndefined();
     model.dispose();
   });

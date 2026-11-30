@@ -178,6 +178,16 @@
   }
 }
 
+/* A bar in the corner's row (the selection bar, stage §2): the status on a row of its own above it, as compact, so a
+   message and its actions are never under the bar at any width (the shared rule: the status never shares a line with
+   the row). */
+.bottom:has(> .corner > .row > *) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "status status"
+    "chips corner";
+}
+
 /* Compact (`StageModel.compact`, its `compactWidth`): the status on a row of its own above the chips and the corner. */
 .stage[data-compact] {
   .bottom {

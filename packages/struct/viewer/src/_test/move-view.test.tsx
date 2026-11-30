@@ -80,8 +80,12 @@ describe('the Move section (viewer › Selection › Panel, Move)', () => {
     expect(ran.filter((r) => r.id === 'tool.set').map((r) => r.args)).toEqual([{ tool: 'move', args: { ref } }]);
     expect(plugin.models.move.active.value?.ref).toBe(ref);
     expect(byHand.getAttribute('aria-pressed')).toBe('true');
-    button(section('move'), 'Done').click();
+    // Done from the keyboard: it goes with the mode, the focus to Move by hand first (never the body)
+    const done = button(section('move'), 'Done');
+    done.focus();
+    done.click();
     await settle();
+    expect(document.activeElement).toBe(byHand);
     expect(plugin.models.tool.value).toBeUndefined();
     expect(plugin.models.move.active.value).toBeUndefined();
     button(section('move'), 'Reset').click();

@@ -34,6 +34,9 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   in capitals, names spelled their own way (`nameToLabel`, `forms/labels.ts`: "Pixel scale", "XR", "Target FPS",
   "Hi-Z"). Why: title case reads as a heading on every row, and a name's raw form ("Xr") is no word.
 - Tabular figures wherever numbers stack (`.msui-num`).
+- **Numbers at a fixed precision** where a field is narrower than its value (a vector's three fields: 2 decimals,
+  `Vec3Control`; `NumberInput`'s `digits`, `showNumber`), the full value while the field is focused, so what is typed
+  starts from what is held. Why: "-19.0573" was cut mid-digit in Move's Position (the author's review, 2026-11-30).
 - **Overflow**: text that is cut off fades at its end (`msui-fade-overflow`, no ellipsis), but only variable content (a
   name, data in a row, a file name). The UI's own labels (buttons, choices, options, menu items, tabs) are never cut:
   they fit, their control grows, or their group wraps. Why: a cut label hides what an action does; a cut name is still
@@ -179,8 +182,10 @@ Things that belong together visually share a column; each column is a token, so 
   settings (params §2). `Choices` is a form row of primary picks with their icons (Show as's types) or of one-click
   actions, on columns it declares. Why: strips everywhere made forms tall and a long name wrapped one segment alone onto
   a second line (the author, 2026-11-27: "I think going with dropdowns for these is better. The 'segmented' … select
-  should prolly be used in a more targettted way"). ui's uses: the tool chip's modes (Measure's four kinds: a strip);
-  the command menu's second control (a query's language: a `Select`).
+  should prolly be used in a more targettted way"). A strip of modes carries an icon on each (with its name where the
+  names fit: Export's Image | Animation; alone where they would wrap, its name in the heading and the tooltip: Color's
+  Kind, Scene's Type). ui's uses: the tool chip's modes (Measure's four kinds: a strip); the command menu's second
+  control (a query's language: a `Select`).
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
   `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);
@@ -436,6 +441,24 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row is dragged, its slot kept, always without hover (the foundations). Why: a list reads as its things, not as a
   column of icons (the author: "also only show drag grips on hover too?"); a state must be seen without a pointer over
   it; a touch has no hover, and the picked row is the one being acted on.
+- **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
+  a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
+  lost its place.
+- **An action is a button, content is a row** (`ActionToolbar`, `components/button`): a block's actions are one toolbar
+  row on the text column at a control's height, never text rows nor ghost text: a plain action an icon button named by
+  its verb (its tooltip; its label shown where the toolbar is 400 px or wider, a container query), a menu action its
+  short label and a chevron, an action whose icon says too little alone `labelled`; groups a gap apart from 300 px; it
+  wraps by whole buttons. An action that cannot run now keeps its place, greyed and focusable (`Button`'s `reason`:
+  `aria-disabled`, the reason its tooltip and description), never hidden or `disabled` silently. Why: the author, "the
+  UI feels like 'all text' and it's not clear which is action"; a grid of labelled buttons took too much room ("just
+  using an icon toolbar wouldn't be better?").
+- **A row with options** (the row pattern): its trailing column the options toggle (`sliders-horizontal`, pressed and
+  shown while open: it says the row's state), the eye, ⋯ (its menu: no Options item); its options unfold under it in
+  `RowOptions`, a well a form level in from the row's start, its content at the normal inner padding, a form in it on
+  the section's value column (its labels a level in). A sub-panel's fold is `Expandable` `concise`: its label muted, the
+  chevron right after it, what differs after that ("2 changed", never the accent nor the chevron at the far end), its
+  body a form level in. Why: options behind ⋯ › Options took two presses and sat flush with the panel; full-width accent
+  folds read as a card's header (the author).
 - **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
   control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); a row of facts does
   neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.

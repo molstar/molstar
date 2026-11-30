@@ -132,6 +132,26 @@ function within(list: readonly ListedTask[], x: ListedTask, rootId: string): boo
   return false;
 }
 
+/** How long a message stays, in seconds (Settings › Appearance; styles §8.5): its least, most and default. */
+export const MessageSeconds = { min: 2, max: 15, default: 5 } as const;
+
+/** A message's seconds from the `layout` settings: the kept value in range, else the default. */
+export function messageSeconds(layout: Record<string, unknown>): number {
+  const v = layout.messageSeconds;
+  return typeof v === 'number' && Number.isFinite(v)
+    ? Math.min(MessageSeconds.max, Math.max(MessageSeconds.min, v))
+    : MessageSeconds.default;
+}
+
+/** A message's time from the `layout` settings, followed (Settings › Appearance › Messages); returns the unsubscribe. */
+export function followMessageSeconds(plugin: StructPlugin, status: StatusModel): () => void {
+  const layout = plugin.models.settings.group('layout');
+  const apply = () => status.setFadeMs(messageSeconds(layout.value) * 1000);
+  apply();
+  const sub = layout.subscribe(apply);
+  return () => sub.unsubscribe();
+}
+
 /** The status model over the plugin; `dispose` stops listening. */
 export function statusBridge(
   plugin: StructPlugin,
@@ -160,9 +180,13 @@ export function statusBridge(
     if (r.ok) {
       const effect = def?.effect ?? 'commit';
       if (e.id === 'history.undo') {
-        status.post(r.message ?? 'Undone', 'info', { actions: [{ label: 'Redo', run: () => run('history.redo') }] });
+        status.post(r.message ?? 'Undone', 'info', {
+          actions: [{ label: 'Redo', icon: 'redo-2', run: () => run('history.redo') }],
+        });
       } else if (e.id === 'history.redo') {
-        status.post(r.message ?? 'Redone', 'info', { actions: [{ label: 'Undo', run: () => run('history.undo') }] });
+        status.post(r.message ?? 'Redone', 'info', {
+          actions: [{ label: 'Undo', icon: 'undo-2', run: () => run('history.undo') }],
+        });
       } else if (r.message && Recorded.has(effect)) {
         if (e.gesture !== undefined && said?.gesture === e.gesture && said.text === r.message) return;
         said = e.gesture !== undefined ? { gesture: e.gesture, text: r.message } : undefined;
@@ -170,11 +194,12 @@ export function statusBridge(
         // a load that skipped what is loaded already offers a copy of those (EC-50), beside Undo when others committed
         const skipped = loadedAlready(r.value);
         const actions = [
-          ...(undo ? [{ label: 'Undo', run: () => run('history.undo') }] : []),
+          ...(undo ? [{ label: 'Undo', icon: 'undo-2' as const, run: () => run('history.undo') }] : []),
           ...(skipped.length
             ? [
                 {
                   label: 'Load a copy',
+                  icon: 'copy' as const,
                   // by ids, only the skipped ones; a url load has no ids
                   run: () =>
                     run(e.id, { ...e.args, copy: true, ...('ids' in (e.args as object) ? { ids: skipped } : {}) }),
@@ -192,8 +217,8 @@ export function statusBridge(
       return;
     }
     const actions = [
-      ...(r.code === 'failed' ? [{ label: 'Retry', run: () => run(e.id, e.args) }] : []),
-      ...(options.showLog ? [{ label: 'Show', run: () => options.showLog?.() }] : []),
+      ...(r.code === 'failed' ? [{ label: 'Retry', icon: 'refresh-cw' as const, run: () => run(e.id, e.args) }] : []),
+      ...(options.showLog ? [{ label: 'Show', icon: 'scroll-text' as const, run: () => options.showLog?.() }] : []),
     ];
     status.post(r.message, r.code === 'blocked' ? 'warning' : 'error', {
       ...(r.hint ? { detail: r.hint } : {}),

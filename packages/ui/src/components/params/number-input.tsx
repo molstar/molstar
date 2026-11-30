@@ -53,6 +53,21 @@ export function formatNumber(v: number | undefined, step?: number): string {
   return v.toFixed(Math.max(digits, Math.min(MaxDigits, getPrecision(round(v, MaxDigits)))));
 }
 
+/**
+ * A number shown at a fixed precision while its field is not focused (`digits` decimals, trailing zeros kept so a column
+ * of them aligns: "-19.06"), the full value (`formatNumber`) while it is: a coordinate fits its field, and what is typed
+ * starts from what is held (styles §5, numbers). Without `digits`, always the full value.
+ */
+export function showNumber(el: HTMLInputElement, v: number | undefined, step?: number, digits?: number) {
+  const focused = el.ownerDocument?.activeElement === el;
+  setValue(
+    el,
+    digits === undefined || focused || v === undefined || !Number.isFinite(v)
+      ? formatNumber(v, step)
+      : v.toFixed(digits),
+  );
+}
+
 /** An input's value ('' for none), written only when it differs (a write moves the caret). */
 export function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: unknown) {
   const v = value === null || value === undefined ? '' : String(value);
@@ -75,11 +90,16 @@ export function NumberInput(props: {
   'aria-label'?: string;
   'aria-labelledby'?: string;
   'data-tip'?: string;
+  /** Shown at this many decimals while not focused, the full value while it is (`showNumber`). */
+  digits?: number;
 }): HTMLInputElement {
   // Enter applies at once (a keydown some ancestor handles never reaches the browser's own `change`); the `change` that
   // follows it, if any, is the same text: skipped, until the next typing
   let applied = false;
+  // typed and not yet applied (a window's blur keeps it: no change came)
+  let dirty = false;
   const apply = (input: HTMLInputElement) => {
+    dirty = false;
     const range = typeof props.range === 'function' ? props.range() : props.range;
     const n = parseNumber(input.value);
     const current = props.current();
@@ -87,6 +107,7 @@ export function NumberInput(props: {
     if (v !== undefined && Number.isFinite(v) && !Object.is(v, current)) props.commit(v);
     input.value = formatNumber(v, range?.step);
   };
+  const step = () => (typeof props.range === 'function' ? props.range() : props.range)?.step;
   return (
     <input
       class={props.class}
@@ -97,6 +118,22 @@ export function NumberInput(props: {
       data-tip={props['data-tip']}
       onInput={() => {
         applied = false;
+        dirty = true;
+      }}
+      onFocus={(e) => {
+        if (props.digits === undefined) return;
+        // the full value in: a whole selection (Tab selects all) stays whole, so typing replaces it; else the caret
+        // stays where the press put it (the shown text is the full one's start)
+        const el = e.currentTarget;
+        const whole = el.value.length > 0 && el.selectionStart === 0 && el.selectionEnd === el.value.length;
+        const at = el.selectionStart ?? el.value.length;
+        showNumber(el, props.current(), step(), props.digits);
+        if (whole) el.select();
+        else el.setSelectionRange(Math.min(at, el.value.length), Math.min(at, el.value.length));
+      }}
+      onBlur={(e) => {
+        // the short value back, unless typed text waits (a window's blur: no change came to apply it)
+        if (props.digits !== undefined && !dirty) showNumber(e.currentTarget, props.current(), step(), props.digits);
       }}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' || e.isComposing) return;

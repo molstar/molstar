@@ -166,5 +166,47 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
     padding-block: 0 var(--msui-space-2);
   }
 }
+
+.msui-expandable-expandable[data-variant="concise"] {
+  & .msui-expandable-header {
+    gap: var(--msui-space-1);
+    height: var(--msui-row);
+    color: var(--msui-text-muted);
+    font-weight: var(--msui-weight-regular);
+
+    &:hover {
+      color: var(--msui-text);
+      background: none;
+    }
+  }
+
+  & .msui-expandable-title {
+    flex: 0 auto;
+  }
+
+  & .msui-expandable-chevron {
+    order: 1;
+  }
+
+  & .msui-expandable-trailing {
+    color: var(--msui-text-subtle);
+    order: 2;
+  }
+
+  & .msui-expandable-body {
+    padding-block: 0 var(--msui-space-1);
+    padding-inline-start: var(--msui-form-indent);
+
+    & > :where(.msui-params-params-form-form, .msui-params-params-form-group), & > :where(div:not([class])) > .msui-params-params-form-form {
+      --msui-params-level: 1;
+      --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
+      margin-inline-start: calc(-1 * var(--msui-form-indent));
+    }
+
+    & > :where(.msui-params-params-form-group) > * {
+      --msui-params-level: 1;
+    }
+  }
+}
 }
 `);

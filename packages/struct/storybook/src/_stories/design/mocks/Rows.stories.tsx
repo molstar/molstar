@@ -41,7 +41,7 @@ type Story = StoryObj;
 const decides = [
   'one row pattern for a thing with options: icon, name, muted facts, then on the trailing column the options toggle, the eye, ⋯ (the eye last but one: the toggle sits where hover-only actions sit).',
   'the options toggle (sliders icon) opens the row’s own options under it in one press, pressed while open and always shown while open (it says the row’s state); the ⋯ menu keeps Hide, Focus, Select its points, Remove (no Options item).',
-  'unfolded options are grouped under their row in a well (the author, 2026-11-30: the well is better): the well offset, its start edge on the row’s text column (under the label, mirrored right to left), its content at the normal inner padding; its forms keep the section’s value column.',
+  'unfolded options are grouped under their row in a well (`RowOptions`), a form level in from the row’s start, under its icon (the author, 2026-11-30: the margin smaller), mirrored right to left; its content at the normal inner padding; its forms keep the section’s value column.',
   'a sub-panel’s fold is the concise expander: its label muted, a chevron right after it, a muted meta after that (what differs: “nothing”, “2 changed”); never the accent, never full width with the chevron at the far end.',
   'an unfolded child is inset one form level (12) from the fold’s label; its own rows and forms keep their columns inside.',
   'an action inside options (Cut away the outside instead) is a button on the text column, inside the padding.',

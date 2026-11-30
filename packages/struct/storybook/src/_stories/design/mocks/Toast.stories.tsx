@@ -36,14 +36,11 @@ const toastDecides = [
   'hovering or focusing the toast holds the band and the timer together; leaving starts both from where they were.',
   'under reduced motion the band stays still (full) and the toast still closes on time: the timer is not motion.',
   'its action is a Button (an icon and the verb: Restore, Undo), never text after a dot; the ✕ last.',
-  'the band replaces today’s ring around the ✕: one sign, under the whole toast, read at a glance.',
-  'a toast closes after 5 s by default (the author, 2026-11-30: 8 s too long), a setting (Settings › Toasts close after, 2–15 s; the story’s Seconds control); an error ignores it and stays until closed.',
+  'the band replaces the ring around the ✕: one sign, under the whole toast, read at a glance (built: StatusPill’s `band`, the status model’s `fadeMs` and `hold`).',
+  'a toast closes after 5 s by default (the author, 2026-11-30: 8 s too long), a setting (built: Settings › Appearance › Messages, 2–15 s; the story’s Seconds control); an error ignores it and stays until closed.',
 ];
 
-const toastQuestions = [
-  'the band’s ink: text-subtle (the mock) or the kind’s color (success, info)?',
-  'the band as StatusPill’s `autoDismiss` look in @molstar/ui (replacing the ring), or an option beside it?',
-];
+const toastQuestions = ['the band’s ink: text-subtle (the mock) or the kind’s color (success, info)?'];
 
 interface ToastSpec {
   readonly icon: IconName;
@@ -58,13 +55,14 @@ interface ToastSpec {
   readonly still?: boolean;
 }
 
-/** A toast (proposed: StatusPill's timer band): icon, text, its action as a button, ✕; the band at its foot. */
+/** A toast: @molstar/ui's StatusPill with its timer band (`band`, `onHold`), its action a button with an icon, ✕. */
 function Toast(props: { spec: ToastSpec; onDismiss(): void }) {
   const t = props.spec;
   let left = t.ms ?? 0;
   let since = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let held = !!t.held;
+  // the owner's timer (the status model's fade in the viewer), held as the pill says
   const run = () => {
     if (timer) clearTimeout(timer);
     timer = undefined;
@@ -84,31 +82,16 @@ function Toast(props: { spec: ToastSpec; onDismiss(): void }) {
   run();
   onCleanup(() => timer && clearTimeout(timer));
   return (
-    <div
-      class="mk-toast"
-      role={t.kind === 'error' ? 'alert' : 'status'}
-      data-mk-held={t.held ? '' : undefined}
-      data-mk-still={t.still ? '' : undefined}
-      onPointerEnter={() => hold(true)}
-      onPointerLeave={() => hold(false)}
-      onFocusIn={() => hold(true)}
-      onFocusOut={(e: FocusEvent) => {
-        if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) hold(false);
-      }}
-    >
-      <span class="mk-toast-icon">
-        <Icon name={t.icon} />
-      </span>
-      <span class="mk-toast-text" data-tip-overflow="">
-        {t.text}
-      </span>
-      {t.action ? (
-        <Button size="sm" icon={t.action.icon}>
-          {t.action.label}
-        </Button>
-      ) : null}
-      <Button variant="ghost" size="sm" icon="x" title="Dismiss" onClick={() => props.onDismiss()} />
-      {t.ms ? <span class="mk-toast-band" style={`--mk-ms: ${t.ms}ms;`} aria-hidden="true" /> : null}
+    <div class="mk-pill" data-mk-held={t.held ? '' : undefined} data-mk-still={t.still ? '' : undefined}>
+      <StatusPill
+        icon={<Icon name={t.icon} />}
+        text={t.text}
+        {...(t.kind ? { kind: t.kind } : {})}
+        actions={t.action ? [{ label: t.action.label, icon: t.action.icon, run: () => props.onDismiss() }] : []}
+        onDismiss={() => props.onDismiss()}
+        band={t.ms}
+        onHold={hold}
+      />
     </div>
   );
 }
@@ -130,7 +113,7 @@ function ToastStage(props: { toasts: readonly ToastSpec[]; seconds: State<number
         <div style="flex: 1; display: grid; place-items: center;">
           <Molecule size={160} />
         </div>
-        <div style="position: absolute; inset-inline: var(--msui-space-3); bottom: var(--msui-space-3); display: grid; gap: var(--msui-space-2); justify-items: center;">
+        <div style="position: absolute; inset-inline: var(--msui-space-3); bottom: var(--msui-space-3); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); justify-items: center;">
           <For each={shown}>
             {(item) => (
               <Toast spec={item.spec} onDismiss={() => shown.set(shown.value.filter((x) => x.id !== item.id))} />
@@ -155,7 +138,7 @@ const restore: ToastSpec = {
 /** The setting the toasts read (Settings › Toasts close after), in seconds. */
 function ToastSetting(props: { seconds: State<number> }) {
   const form = new ParamsFormModel({
-    toastSeconds: PD.Numeric(props.seconds.value, { min: 2, max: 15, step: 1 }, { label: 'Toasts close after' }),
+    toastSeconds: PD.Numeric(props.seconds.value, { min: 2, max: 15, step: 1 }, { label: 'Messages' }),
   } as PD.Params);
   const sub = form.values.subscribe((v) => props.seconds.set(v.toastSeconds as number));
   onCleanup(() => sub.unsubscribe());
@@ -182,19 +165,19 @@ export const Toasts: StoryObj<{ seconds: number }> = {
         <MockPage decides={toastDecides} questions={toastQuestions}>
           {(column) => (
             <>
-              <Place label="Proposed: the setting (5 s by default)">
+              <Place label="Built: the setting (5 s by default)">
                 <ToastSetting seconds={seconds(column.theme)} />
               </Place>
-              <Place label="Proposed: running (hover to hold it)">
+              <Place label="Built: running (hover to hold it)">
                 <ToastStage seconds={seconds(column.theme)} toasts={[restore]} />
               </Place>
-              <Place label="Proposed: held while hovered or focused">
+              <Place label="Built: held while hovered or focused">
                 <ToastStage seconds={seconds(column.theme)} toasts={[{ ...restore, held: true }]} />
               </Place>
-              <Place label="Proposed: reduced motion (the band still)">
+              <Place label="Built: reduced motion (the band still)">
                 <ToastStage seconds={seconds(column.theme)} toasts={[{ ...restore, still: true }]} />
               </Place>
-              <Place label="Proposed: two at once, long text">
+              <Place label="Built: two at once, long text">
                 <ToastStage
                   seconds={seconds(column.theme)}
                   toasts={[
@@ -208,7 +191,7 @@ export const Toasts: StoryObj<{ seconds: number }> = {
                   ]}
                 />
               </Place>
-              <Place label="Proposed: an error stays (no band)">
+              <Place label="Built: an error stays (no band)">
                 <ToastStage
                   seconds={seconds(column.theme)}
                   toasts={[
@@ -344,7 +327,7 @@ export const InspectorReset: Story = {
       <MockPage decides={resetDecides} questions={resetQuestions}>
         {() => (
           <>
-            <Place label="Proposed: a representation, 2 changed (reset shown)">
+            <Place label="Built: a representation, 2 changed (reset shown)">
               {inspector(280, () => (
                 <Inspector
                   icon="cartoon"
@@ -354,7 +337,7 @@ export const InspectorReset: Story = {
                 />
               ))}
             </Place>
-            <Place label="Proposed: at its defaults (no reset; change one)">
+            <Place label="Built: at its defaults (no reset; change one)">
               {inspector(280, () => (
                 <Inspector
                   icon="volume"
@@ -364,7 +347,7 @@ export const InspectorReset: Story = {
                 />
               ))}
             </Place>
-            <Place label="Proposed: long name, narrowest (180)">
+            <Place label="Built: long name, narrowest (180)">
               {inspector(180, () => (
                 <Inspector
                   icon="cartoon"

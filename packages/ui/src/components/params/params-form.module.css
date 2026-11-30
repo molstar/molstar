@@ -107,6 +107,10 @@
   /* At most 40% of a narrow form (a container query unit: the form is its labels' container), so a docked group at its
      least keeps room for the values; the text fades past it (styles §5). */
   min-width: min(var(--msui-label), 40cqi);
+  /* A form a level in on its section's columns (a fold's, a row's options: --msui-params-label-cap set) keeps its labels
+     to the least width, the level's indent included, so its values stay on the section's column; a longer text fades
+     (styles §5). */
+  max-width: var(--msui-params-label-cap, none);
   padding-block: var(--msui-space-1);
   padding-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
   color: var(--msui-text-muted);
@@ -579,11 +583,17 @@
       max-width: none;
     }
 
+    /* the value under its label, at the label's level (a fold's, a row's options': the shared rule, styles §5) */
+    & > .control {
+      margin-inline-start: calc(var(--msui-params-level, 0) * var(--msui-form-indent));
+    }
+
     &:has(> .control > .switch) {
       grid-template-columns: minmax(0, 1fr) auto;
 
       & > .control {
         grid-column: 2;
+        margin-inline-start: 0;
       }
     }
   }

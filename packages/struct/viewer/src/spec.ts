@@ -133,6 +133,8 @@ export interface ToolbarPart extends PartBase {
   badge?(viewer: StructViewer): ReadonlyState<IconRef | undefined>;
   /** The command it runs: absent from the plugin, the button is not shown. */
   readonly command?: string;
+  /** Its key (`M`, `mod+E`): the view menu's key hint at the row's end (ui's `keyHint`), never in the label. */
+  readonly shortcut?: string;
 }
 
 /**
