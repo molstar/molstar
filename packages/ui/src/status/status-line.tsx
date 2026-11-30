@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
   type Child,
@@ -25,7 +26,7 @@ import {
 } from '../dom/index.js';
 import { LogAll, LogProblems } from '../log/log-model.js';
 import { LogKindIcons } from '../log/log-icons.js';
-import { state } from '../state.js';
+import { held as held2, state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
 import type { StatusAction, StatusKind, StatusModel, StatusTask } from './status-model.js';
 
@@ -116,6 +117,9 @@ export function StatusLine(props: StatusLineProps) {
             text={m.text}
             detail={m.detail}
             actions={m.actions}
+            // a message that fades (not an error) shows its time as the band, held with the model's timer
+            band={m.kind === 'error' ? undefined : status.fadeMs}
+            onHold={(on) => status.hold(m.id, on)}
             tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
             onClick={openLog ? () => openLog(m.kind) : undefined}
             // An error stays until its ✕ (the others fade, the model's timer).
@@ -154,6 +158,13 @@ export interface StatusPillProps {
    * over the line or the focus in it holds the time. Undefined: it stays.
    */
   autoDismiss?: MaybeReactive<number | undefined>;
+  /**
+   * The time a message has before it goes (ms), when its owner keeps the timer (a status model's fade, a bar's Restore):
+   * the band at the line's foot drains over it; `onHold` tells when the pointer or the focus holds it.
+   */
+  band?: MaybeReactive<number | undefined>;
+  /** The pointer is over the line or the focus in it (true), or gone (false): its owner holds the timer meanwhile. */
+  onHold?(on: boolean): void;
 }
 
 /**
@@ -184,6 +195,7 @@ export function StatusPill(props: StatusPillProps) {
   const hold = (on: boolean) => {
     if (on === held) return;
     held = on;
+    props.onHold?.(on);
     if (on) {
       if (running) left -= DomHost.now() - since;
       timer.cancel();
@@ -235,9 +247,9 @@ export function StatusPill(props: StatusPillProps) {
         <span class={classes.main}>{body}</span>
       )}
       {props.actions?.map((a) => (
-        <button type="button" class={classes.action} onClick={() => a.run()}>
+        <Button size="sm" icon={a.icon} onClick={() => a.run()}>
           {a.label}
-        </button>
+        </Button>
       )) ?? null}
       {props.onDismiss ? (
         <button
@@ -248,21 +260,15 @@ export function StatusPill(props: StatusPillProps) {
           onClick={() => props.onDismiss?.()}
         >
           <Icon name="x" />
-          <Show when={ring}>
-            {(ms) => (
-              // The time left, drawn down around the ✕ (held as the timer is, by the line's hover and focus).
-              <svg
-                class={classes.countdown}
-                viewBox="0 0 20 20"
-                aria-hidden="true"
-                style={{ '--msui-countdown': `${ms}ms` }}
-              >
-                <circle cx="10" cy="10" r="9" pathLength="100" />
-              </svg>
-            )}
-          </Show>
         </button>
       ) : null}
+      <Show when={derive([ring, held2(props.band, undefined)], (r, b) => r ?? b)}>
+        {(ms) => (
+          // the time left, drained at the line's foot (held as the timer is, by the line's hover and focus; still under
+          // reduced motion)
+          <span class={classes.band} style={{ '--msui-countdown': `${ms}ms` }} aria-hidden="true" />
+        )}
+      </Show>
     </span>
   );
 }

@@ -36,6 +36,8 @@
 .pill {
   --msui-icon-size: var(--msui-icon);
 
+  position: relative;
+
   display: inline-flex;
   align-items: center;
   gap: var(--msui-space-1);
@@ -202,38 +204,37 @@
   }
 }
 
-/* A line that goes on its own: a ring around its ✕, drawn down over the time left; held with the line's hover or
-   focus (as its timer). */
-.countdown {
+/* A line that goes on its own (status §2, the toast's band): a thin band at its foot draining to its close, from the
+   start (mirrored right to left); held with the line's hover or focus, as its timer; still under reduced motion. */
+.band {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--msui-icon-lg);
-  height: var(--msui-icon-lg);
-  transform: translate(-50%, -50%) rotate(-90deg);
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: currentcolor;
+  opacity: 0.4;
+  transform-origin: left center;
   pointer-events: none;
+  animation: drain var(--msui-countdown, 5s) linear forwards;
 
-  & circle {
-    fill: none;
-    stroke: currentcolor;
-    stroke-width: 1.5;
-    stroke-dasharray: 100;
-    stroke-dashoffset: 0;
-    opacity: 0.6;
-    animation: countdown var(--msui-countdown, 8s) linear forwards;
+  &:dir(rtl) {
+    transform-origin: right center;
   }
 
   .pill:hover &,
   .pill:focus-within & {
-    & circle {
-      animation-play-state: paused;
-    }
+    animation-play-state: paused;
   }
 }
 
-@keyframes countdown {
+@keyframes drain {
+  from {
+    transform: scaleX(1);
+  }
+
   to {
-    stroke-dashoffset: 100;
+    transform: scaleX(0);
   }
 }
 
@@ -269,8 +270,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .countdown {
-    display: none;
+  .band {
+    animation: none;
   }
 
   .spin {

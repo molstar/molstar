@@ -5,6 +5,7 @@
  */
 
 import { batch, KeyedState, type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
+import type { IconRef } from '../components/icon/icon.js';
 import { type LogEntry, LogModel } from '../log/log-model.js';
 
 // What a status line shows (status §1): the latest message (it fades; an error stays until dismissed), the running
@@ -19,6 +20,8 @@ export type StatusKind = 'info' | 'success' | 'warning' | 'error';
  */
 export interface StatusAction {
   readonly label: string;
+  /** Its icon on its button (Undo: `undo-2`, Retry: `refresh-cw`). */
+  readonly icon?: IconRef;
   run(): void;
 }
 
@@ -83,7 +86,7 @@ export interface StatusTimers {
 }
 
 export interface StatusModelOptions {
-  /** How long a message stays on show (4000 ms); errors stay until dismissed. */
+  /** How long a message stays on show (5000 ms, a setting: `setFadeMs`); errors stay until dismissed. */
   readonly fadeMs?: number;
   /** The log its messages are written into (one is made when absent). */
   readonly log?: LogModel;
@@ -101,7 +104,11 @@ const GlobalTimers: StatusTimers = {
  * by id (`taskIds`, `task(id)`) so a progress event tells one pill; `chips`.
  */
 export class StatusModel extends ReactiveModel {
-  readonly fadeMs: number;
+  #fadeMs: number;
+  /** When the message on show started fading, and how long it had then (its timer held while hovered or focused). */
+  #fadeFrom = 0;
+  #fadeLeft = 0;
+  #held = false;
   /** The log its messages go into (the status line's history; a Log view shows it). */
   readonly log: LogModel;
   readonly #timers: StatusTimers;
@@ -122,10 +129,42 @@ export class StatusModel extends ReactiveModel {
 
   constructor(options: StatusModelOptions = {}) {
     super();
-    this.fadeMs = options.fadeMs ?? 4000;
+    this.#fadeMs = options.fadeMs ?? 5000;
     this.#ownsLog = !options.log;
     this.log = options.log ?? new LogModel();
     this.#timers = options.timers ?? GlobalTimers;
+  }
+
+  /** How long a message stays on show (ms); errors stay. */
+  get fadeMs(): number {
+    return this.#fadeMs;
+  }
+
+  /** The person's setting (status §1: 5 s by default): the next message takes it. */
+  setFadeMs(ms: number): void {
+    this.#fadeMs = Math.max(0, ms);
+  }
+
+  /**
+   * Holds the fade of the message on show while it is hovered or focused (status §1, the toast's band held with it);
+   * released, it goes on from where it was. Only that message (`id`); an error never fades.
+   */
+  hold(id: number, on: boolean): void {
+    if (this.#current.value?.id !== id || this.#current.value.kind === 'error' || on === this.#held) return;
+    this.#held = on;
+    if (on) {
+      if (this.#fade === undefined) return;
+      this.#fadeLeft = Math.max(0, this.#fadeLeft - (Date.now() - this.#fadeFrom));
+      this.#timers.clearTimeout(this.#fade);
+      this.#fade = undefined;
+    } else this.#startFade(id, this.#fadeLeft);
+  }
+
+  #startFade(id: number, ms: number): void {
+    this.#timers.clearTimeout(this.#fade);
+    this.#fadeFrom = Date.now();
+    this.#fadeLeft = ms;
+    this.#fade = this.#timers.setTimeout(() => this.dismiss(id), ms);
   }
 
   /** The message on show, if any. */
@@ -197,6 +236,7 @@ export class StatusModel extends ReactiveModel {
       ? options.actions.map(
           (a): StatusAction => ({
             label: a.label,
+            ...(a.icon ? { icon: a.icon } : {}),
             run: () => {
               a.run();
               // Only this message: a run that posted again (a Retry failing anew) keeps its new one.
@@ -218,7 +258,9 @@ export class StatusModel extends ReactiveModel {
       this.announce(text);
     });
     this.#timers.clearTimeout(this.#fade);
-    this.#fade = kind === 'error' ? undefined : this.#timers.setTimeout(() => this.dismiss(message.id), this.fadeMs);
+    this.#fade = undefined;
+    this.#held = false;
+    if (kind !== 'error') this.#startFade(message.id, this.#fadeMs);
     return message;
   }
 
