@@ -2975,7 +2975,10 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   (`config.snapshot.include` on Add) and its content: a patch over the session's `data` level, or a full state past
   `config.session.fullRatio` of the base (`config.session.stepForm`); the rest of the engine's snapshot in its `engine`
   record; a transition's frames with their data as data levels. A patch whose base moved is stale
-  (`struct.session.stale-step`, retake it).
+  (`struct.session.stale-step`, retake it). A step that keeps a camera keeps v5's camera transition (`cameraMs`: how
+  long the camera eases into it, v5's `animate` and its duration, 250 ms by v5's default; 0, `instant`, it jumps):
+  `snapshot.set-camera-transition { key, ms }` (0–10,000; a step without a camera: unchanged, said). Why: the person
+  sets how a story moves between views (the author: "the camera eases from one to the next").
 - **Commands** (`snapshot.*`, all `view`): list edits are saved, not undone; `set-key` renames `#key` and
   `apply-snapshot=` links in every description in the same edit; the last removal restores within
   `config.snapshot.restoreMs` (the plugin's: a headless plugin decides "too late"; a viewer writes its one restore time

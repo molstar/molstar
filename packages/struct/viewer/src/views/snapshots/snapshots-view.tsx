@@ -6,18 +6,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Snapshots tab (viewer › Snapshots): its toolbar (Add with what it includes, Play, the Story card, the list's
-// view, More: Save, Open, Share), the share link once made, "Removed … · Restore", the numbered rows in their compact or expanded view (click or Enter applies;
-// Retake and "…" on hover; drag or Alt+↑/↓ reorders), and the current step's editor under them (name, key, show for,
-// the description with its preview, whose links run nothing). A chunk of its own (`snapshots-tab.ts`).
+// The Snapshots tab (viewer › Snapshots): its toolbar (Add with what it includes, Play, the Story, the list's view,
+// More: Save, Open, Share), the share link once made, "Removed … · Restore"; then split as Scene (ui's `ViewSplit`,
+// the lower part's height kept: `keptSplit`): the numbered rows above in their compact or expanded view (a click or
+// Enter picks a row and shows it, a second unpicks; Retake and "…" on hover; drag or Alt+↑/↓ reorders), the picked
+// step's editor below (name, key, show for, the camera's ease into it, the description). A chunk of its own
+// (`snapshots-tab.ts`).
 
 import { derive, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
-import { Expandable } from '@molstar/ui/components/expandable/expandable';
+import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { Markdown, type MarkdownHost } from '@molstar/ui/components/markdown/markdown';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
@@ -25,24 +25,14 @@ import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { domView, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import {
-  PinnedHeader,
-  ViewDivider,
-  ViewEmpty,
-  ViewPart,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
-import { createMarkdownHost } from '../../markdown.js';
 import type { StructViewContext } from '../../spec.js';
+import { keptSplit } from '../kept-split.js';
+import { ViewSplit } from '@molstar/ui/shell/view-split';
 import { browserPorts } from '../export/browser-ports.js';
 import { readFiles } from '../home/home-model.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
-
-/** The editor's height under the list (the list as tall as its rows, up to the rest). */
-export const EditorHeightPx = 360;
 
 const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
@@ -75,7 +65,7 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       role="option"
       tabIndex={0}
       data-id={key}
-      aria-selected={derive(model.current, (c) => String(c === key))}
+      aria-selected={derive(model.picked, (c) => String(c === key))}
       size={derive(model.listView, (v) => (v === 'expanded' ? 'lg' : 'md'))}
       // compact: the slot kept, the grip in it; expanded: the picture, or the grip where there is none (every name on one
       // column, viewer › Snapshots)
@@ -92,7 +82,7 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       }
       label={derive(row, (r) => `${r.number}. ${title(r)}`)}
       description={derive(row, (r) => (r.line ? `#${r.key} · ${r.line}` : `#${r.key}`))}
-      onClick={() => void model.apply(key)}
+      onClick={() => void model.pick(key)}
       onKeyDown={(e: KeyboardEvent) => {
         // the row's own keys only: Enter and Space on Retake or "…" are those buttons'
         if (e.target !== e.currentTarget) return;
@@ -104,7 +94,7 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
           });
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          void model.apply(key);
+          void model.pick(key);
         }
       }}
       trailing={
@@ -262,7 +252,7 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
           variant="ghost"
           size="sm"
           icon={<Icon name="book-open" />}
-          title="Open the Story card"
+          title="Open the Story"
           onClick={() => void model.openStory()}
         />
         <Segmented<ListView>
@@ -284,11 +274,14 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
           aria-label="Save, open, share"
           aria-haspopup="menu"
           disabled={derive(model.busy, (b) => b !== undefined)}
+          // the toolbar's menu (ui's shared menu): under its button, flipped at the window's edge, its button's state
+          // `aria-expanded`
           onClick={(e: MouseEvent) => {
-            const at = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            openContextMenu(
-              rootOf(e.currentTarget as HTMLElement),
-              { x: at.left, y: at.bottom },
+            e.stopPropagation();
+            const button = e.currentTarget as HTMLElement;
+            openMenuBelow(
+              rootOf(button),
+              button,
               moreMenu(model, () => file.click()),
             );
           }}
@@ -378,22 +371,35 @@ const editorParams = {
     { min: 0, max: 600, step: 0.5 },
     { label: 'Show for', description: 'While the story plays' },
   ),
+  hasCamera: PD.Boolean(false, { isHidden: true }),
+  camera: PD.Numeric(
+    0.25,
+    { min: 0, max: 10, step: 0.05 },
+    {
+      label: 'Camera',
+      description: 'How long the camera eases into it (0: it jumps)',
+      hideIf: (p: { hasCamera?: boolean }) => !p.hasCamera,
+    },
+  ),
   description: PD.Text('', { label: 'Description', multiline: true, description: 'Markdown, with links' }),
 };
 
-/** The current step's editor: name, key (checked as typed, EC-181), show for, the description and its preview. */
-function Editor(props: { model: SnapshotsPanelModel; host: MarkdownHost }) {
+/** The picked step's editor: name, key (checked as typed, EC-181), show for, the camera's ease, the description. */
+function Editor(props: { model: SnapshotsPanelModel }) {
   const { model } = props;
   const values = (v = model.editor.value) => ({
     name: v?.name ?? '',
     key: v?.key ?? '',
     showFor: v?.showFor ?? 1.5,
+    hasCamera: v?.camera !== undefined,
+    camera: v?.camera ?? 0.25,
     description: v?.description ?? '',
   });
   const form = new ParamsFormModel(editorParams, values(), {
     onChange(v, changed) {
       if (changed === 'name') void model.rename(v.name);
       else if (changed === 'showFor') void model.setShowFor(v.showFor);
+      else if (changed === 'camera') void model.setCamera(v.camera);
       else if (changed === 'description') void model.setDescription(v.description);
       else if (changed === 'key') {
         const problem = model.keyProblem(v.key);
@@ -409,23 +415,22 @@ function Editor(props: { model: SnapshotsPanelModel; host: MarkdownHost }) {
     form.setError('key', undefined);
     form.load(values());
   });
-  const description = derive(model.editor, (v) => v?.description ?? '');
   return (
     <section
       aria-label="Snapshot"
       data-snapshots-editor=""
-      style={`height: ${EditorHeightPx}px; box-sizing: border-box; flex: none; display: flex; flex-direction: column; min-height: 0;`}
+      style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0;"
     >
       <PinnedHeader
         header={
           <div class="msui-list">
             <ViewRow
               icon="camera"
-              label={derive([model.rows, model.current], (rows, c) => {
+              label={derive([model.rows, model.picked], (rows, c) => {
                 const r = rows.find((x) => x.key === c);
                 return r ? r.title || r.key : '';
               })}
-              description={derive([model.rows, model.current], (rows, c) => {
+              description={derive([model.rows, model.picked], (rows, c) => {
                 const i = rows.findIndex((x) => x.key === c);
                 return i < 0 ? '' : `${i + 1} of ${rows.length}`;
               })}
@@ -452,20 +457,8 @@ function Editor(props: { model: SnapshotsPanelModel; host: MarkdownHost }) {
               });
             }}
           >
-            <ParamsForm form={form} units={{ showFor: 's' }} />
+            <ParamsForm form={form} units={{ showFor: 's', camera: 's' }} />
           </div>
-          <Expandable title="Preview" open>
-            {() => (
-              <div class="msui-block" data-snapshots-preview="">
-                <Show
-                  when={derive(description, (d) => d.trim().length > 0)}
-                  fallback={() => <ViewEmpty>Nothing to preview yet.</ViewEmpty>}
-                >
-                  {() => <Show when={description}>{(source) => <Markdown source={source} host={props.host} />}</Show>}
-                </Show>
-              </div>
-            )}
-          </Expandable>
         </ViewStack>
       </PinnedHeader>
     </section>
@@ -489,8 +482,7 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
     page: () => (typeof location !== 'undefined' ? location.href : undefined),
   });
   onCleanup(() => model.dispose());
-  // the preview draws links and runs none (viewer › Markdown, `inert`)
-  const preview = createMarkdownHost(ctx.plugin, { inert: true });
+  const split = keptSplit(ctx, 'snapshots');
   return (
     <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;" data-snapshots-panel="">
       <Toolbar model={model} />
@@ -510,22 +502,25 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
           </ViewEmpty>
         )}
       >
-        {() => (
-          <>
-            {/* the list as tall as its rows, the editor right under it (styles §8.4, a stacked part) */}
-            <ViewPart>
-              <List model={model} />
-            </ViewPart>
-            <Show when={derive(model.editor, (e) => e !== undefined)}>
-              {() => (
-                <>
-                  <ViewDivider />
-                  <Editor model={model} host={preview} />
-                </>
-              )}
-            </Show>
-          </>
-        )}
+        {() =>
+          // split as Scene (styles §8.4): the list above, the picked step's editor below, a divider between
+          ViewSplit({
+            top: (<List model={model} />) as HTMLElement,
+            bottom: (
+              <div style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+                <Show
+                  when={derive(model.editor, (e) => e !== undefined)}
+                  fallback={() => <ViewEmpty>Pick a snapshot to edit it here.</ViewEmpty>}
+                >
+                  {() => <Editor model={model} />}
+                </Show>
+              </div>
+            ) as HTMLElement,
+            size: split.size,
+            onResize: (px) => split.onResize(px),
+            label: 'Resize the snapshot',
+          })
+        }
       </Show>
     </div>
   );

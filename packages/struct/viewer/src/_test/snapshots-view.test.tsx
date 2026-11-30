@@ -147,7 +147,7 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(panel().querySelector('[data-snapshots-restore]')).toBeNull();
   });
 
-  it('the editor: a taken key is said at the field as typed and never set (EC-181); the preview runs no link', async () => {
+  it('the editor: a taken key is said at the field as typed and never set (EC-181); no Preview', async () => {
     rows()[2].click();
     await settle();
     const editor = panel().querySelector<HTMLElement>('[data-snapshots-editor]')!;
@@ -165,15 +165,24 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     // the refused text goes with the focus: the field says the step's key again
     expect(keyInput.value).toBe('site');
     expect(editor.textContent).not.toContain('is taken by');
-    // the preview: the link drawn, a click runs nothing
-    const link = editor.querySelector<HTMLAnchorElement>('[data-snapshots-preview] a')!;
-    expect(link.textContent).toBe('the start');
-    ran.length = 0;
-    link.click();
-    link.dispatchEvent(new Event('pointerenter'));
-    await settle();
-    expect(ran).toEqual([]);
+    // no Preview: the snapshot is shown by picking it
+    expect(editor.querySelector('[data-snapshots-preview]')).toBeNull();
+    expect(editor.textContent).not.toContain('Preview');
     expect(plugin.models.snapshots.current.value).toBe('site');
+  });
+
+  it('split as Scene: the list above, the editor below, a divider; a second click on the picked row unpicks it', async () => {
+    expect(panel().querySelector('[role="separator"][aria-label="Resize the snapshot"]')).not.toBeNull();
+    const picked = () => rows().findIndex((r) => r.getAttribute('aria-selected') === 'true');
+    expect(picked()).toBe(2);
+    rows()[2].click();
+    await settle();
+    expect(picked()).toBe(-1);
+    expect(panel().querySelector('[data-snapshots-editor]')).toBeNull();
+    expect(panel().textContent).toContain('Pick a snapshot to edit it here.');
+    rows()[2].click();
+    await settle();
+    expect(picked()).toBe(2);
   });
 
   it('a key typed letter by letter is one rename, set when the field commits (Enter or leaving it)', async () => {
@@ -197,8 +206,11 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
   });
 
   it('More: Save session, Save state, Open session…, Share a link (greyed with why without a state server)', () => {
-    button(panel(), 'Save, open, share')!.click();
+    const more = button(panel(), 'Save, open, share')!;
+    more.click();
     flush();
+    // the toolbar's menu under its button, which says it is open
+    expect(more.getAttribute('aria-expanded')).toBe('true');
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
     expect(items.map((i) => i.textContent?.trim().split('No state')[0])).toEqual([

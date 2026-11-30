@@ -1189,17 +1189,20 @@ Spin), the layout the shell's.
 DOM-free (`snapshots-model.ts`, tested in Node). Every action is a `snapshot.*` command as the person's; the list's
 edits are saved, never undone (plugin › Session › Snapshots).
 
-- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied, so its editor shows),
-  what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include` until the
-  person picks), Play (from two steps; none with none: EC-180), the Story card, the list's view (an icon-only
-  `Segmented`, compact or expanded). The view and what Add includes are kept per viewer in the `layout` store
+- **Split as Scene** (the author, 2026-11-30; ui's `ViewSplit`): the rows above, the picked step's editor below ("Pick a
+  snapshot to edit it here." with none), the lower part's height kept (`keptSplit`, `splits.snapshots`).
+- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied and picked, so its
+  editor shows), what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include`
+  until the person picks), Play (from two steps; none with none: EC-180), the Story (docked: Story), the list's view (an
+  icon-only `Segmented`, compact or expanded). The view and what Add includes are kept per viewer in the `layout` store
   (`snapshots.view`, `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only
-  (`snapshot.clear`).
+  (`snapshot.clear`). More (⋯) opens its menu under the button (ui's `openMenuBelow`, its `aria-expanded`).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line with the grip
   in the slot; expanded, ui's `ViewRow` `lg` with the step's picture (`snapshots.image(key)`), the grip where it has
-  none (the names on one column). Click or Enter applies (`snapshot.apply`); Retake and "…" on hover ("…": Retake, Move
-  up, Move down greyed at the ends with why, Remove); drag (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves
-  (`snapshot.move`), the focus kept on the row. The view switches in place: no row is made again.
+  none (the names on one column). A click or Enter picks the row and shows it (`snapshot.apply`); on the picked row it
+  unpicks (the scene stays), as Scene's rows; the picked step gone, nothing is picked; Retake and "…" on hover ("…":
+  Retake, Move up, Move down greyed at the ends with why, Remove); drag (`reorderRows`, the whole row the handle) or
+  Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row. The view switches in place: no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
@@ -1209,13 +1212,13 @@ edits are saved, never undone (plugin › Session › Snapshots).
   `when`: no state server, not https, nothing loaded), then the page with `?snapshot-url=` (the app opens it first),
   copied where the page has a clipboard and shown under the toolbar (Copy, Close). While one runs, More is greyed with
   what runs.
-- **Editor** (the current step's, right under the list at a fixed height, the list as tall as its rows: ui styles §8.4,
-  `ViewPart`, its header the step and "n of N"): Name (`snapshot.rename`), Key (`snapshot.set-key`: the `#key` and
-  `apply-snapshot=` links to it renamed in every description in the same edit), Show for in seconds
-  (`snapshot.set-duration`; the list's delay is `null`), Description in Markdown (`snapshot.set-description`) and its
-  Preview, whose links are drawn and run nothing (no click, no highlight). The key is checked as it is typed (EC-181:
-  empty, not a key, another step's), said at the field, never set; the form follows the step unless a refused key is
-  being typed.
+- **Editor** (the picked step's, the split's lower part, its header the step and "n of N"): Name (`snapshot.rename`),
+  Key (`snapshot.set-key`: the `#key` and `apply-snapshot=` links to it renamed in every description in the same edit),
+  Show for in seconds (`snapshot.set-duration`; the list's delay is `null`), Camera in seconds where the step keeps a
+  camera (v5's camera transition: how long the camera eases into it as the story plays or the step is shown; 0 jumps;
+  `snapshot.set-camera-transition`), Description in Markdown (`snapshot.set-description`). No Preview: the step is shown
+  by picking it, and the Story shows its description. The key is checked as it is typed (EC-181: empty, not a key,
+  another step's), said at the field, never set; the form follows the step unless a refused key is being typed.
 
 ## Story
 
@@ -1232,7 +1235,8 @@ first load in flight started, so an edit or an undo before it never counts, and 
   Markdown host, images at most `viewerSpec.markdown.maxImageHeight` (320); its footer the narration's bar
   (`plugin.models.audio`: play or pause, the time, stop, close) while a link opened audio. Hiding the panel (its ✕)
   closes the narration (`audio.close`, `closeNarrationWhenHidden`: its body is kept while hidden).
-- **Empty** (EC-180): "There is no story. Add snapshots to tell one." with a way to the Snapshots tab.
+- **Empty** (EC-180): "There is no story. Add snapshots to tell one." with a way to the Snapshots tab. A step with no
+  description says "This snapshot has no description. Write one in Snapshots." with the same way.
 
 ## Markdown
 

@@ -49,6 +49,8 @@ export interface SnapshotStep {
   readonly form: 'patch' | 'full';
   /** Whether it has a transition. */
   readonly transition: boolean;
+  /** The camera's ease into it (ms; 0: it jumps); none: the step keeps no camera (v5's camera transition). */
+  readonly cameraMs?: number;
 }
 
 type Entry = PluginStateSnapshotManager.Entry;
@@ -164,6 +166,12 @@ export class SnapshotsModel {
       include: meta.include,
       form: meta.form ?? this.config.session.stepForm,
       transition: !!e.snapshot.transition,
+      ...(e.snapshot.camera
+        ? {
+            cameraMs:
+              e.snapshot.camera.transitionStyle === 'animate' ? (e.snapshot.camera.transitionDurationInMs ?? 0) : 0,
+          }
+        : {}),
     };
   }
 
@@ -363,6 +371,27 @@ export class SnapshotsModel {
       });
     } else this.entry(key).snapshot.durationInMs = ms ?? undefined;
     this.sync();
+  }
+
+  /**
+   * How long the camera eases into a step (v5's camera transition: `animate` for `ms` > 0, else `instant`); a step
+   * without a camera has none to ease. Saved, not undone, as the other edits.
+   */
+  setCameraTransition(key: string, ms: number) {
+    const e = this.entry(key);
+    const camera = e.snapshot.camera;
+    if (!camera) return false;
+    // a new snapshot object, as `setTransition`
+    e.snapshot = {
+      ...e.snapshot,
+      camera: {
+        ...camera,
+        transitionStyle: ms > 0 ? 'animate' : 'instant',
+        transitionDurationInMs: ms > 0 ? ms : undefined,
+      },
+    };
+    this.sync();
+    return true;
   }
 
   setTransition(key: string, transition: PluginState.StateTransition | null) {

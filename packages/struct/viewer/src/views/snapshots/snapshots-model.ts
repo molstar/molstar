@@ -45,6 +45,8 @@ export interface EditorValues {
   readonly description: string;
   /** Seconds it shows while the story plays: its own, or the list's. */
   readonly showFor: number;
+  /** Seconds the camera eases into it (v5's camera transition); none: the step keeps no camera. */
+  readonly camera?: number;
 }
 
 /** The last removal while it can be restored. */
@@ -106,6 +108,7 @@ export class SnapshotsPanelModel {
   readonly #share = new State<string | undefined>(undefined);
   readonly #busy = new State<string | undefined>(undefined);
   #timer: unknown;
+  readonly #stopPicked: () => void;
   readonly #timers: NonNullable<SnapshotsHost['timers']>;
 
   readonly steps: ReadonlyState<readonly SnapshotStep[]>;
@@ -117,7 +120,12 @@ export class SnapshotsPanelModel {
   readonly playing: ReadonlyState<boolean>;
   readonly listView: ReadonlyState<ListView>;
   readonly include: ReadonlyState<readonly SessionLevel[]>;
-  /** The current step, as the editor shows it; none: no editor. */
+  /**
+   * The picked step (viewer › Snapshots, as Scene's rows): a click picks it and shows it, a second click unpicks; the
+   * editor is its. Gone with its step; follows its key's rename.
+   */
+  readonly picked = new State<string | undefined>(undefined);
+  /** The picked step, as the editor shows it; none: no editor. */
   readonly editor: ReadonlyState<EditorValues | undefined>;
   /** "Removed … · Restore" while it can be restored (`viewerSpec.restoreMs`). */
   readonly removed: ReadonlyState<Removed | undefined> = this.#removed.asReadonly;
@@ -154,11 +162,23 @@ export class SnapshotsPanelModel {
     this.listView = derive(kept, (k) => (k.view === 'expanded' ? 'expanded' : 'compact'));
     const fallback = host.plugin.config.snapshot.include;
     this.include = derive(kept, (k) => k.include ?? fallback);
+    // the picked step gone (removed, the list replaced): nothing picked
+    const sub = snaps.steps.subscribe((steps) => {
+      const p = this.picked.value;
+      if (p !== undefined && !steps.some((x) => x.key === p)) this.picked.set(undefined);
+    });
+    this.#stopPicked = () => sub.unsubscribe();
     const delay = host.plugin.config.snapshot.playDelayMs;
-    this.editor = derive([snaps.steps, snaps.current], (steps, key) => {
+    this.editor = derive([snaps.steps, this.picked], (steps, key) => {
       const s = steps.find((x) => x.key === key);
       return s
-        ? { name: s.title, key: s.key, description: s.description, showFor: (s.durationMs ?? delay) / 1000 }
+        ? {
+            name: s.title,
+            key: s.key,
+            description: s.description,
+            showFor: (s.durationMs ?? delay) / 1000,
+            ...(s.cameraMs !== undefined ? { camera: s.cameraMs / 1000 } : {}),
+          }
         : undefined;
     });
   }
@@ -197,6 +217,7 @@ export class SnapshotsPanelModel {
     });
     if (r.ok) {
       const key = (r.value as { key: string }).key;
+      this.picked.set(key);
       await this.#run('snapshot.apply', { key });
     }
     return r;
@@ -208,6 +229,16 @@ export class SnapshotsPanelModel {
   }
 
   apply = (key: string) => this.#run('snapshot.apply', { key });
+
+  /** A click on a row: picks it and shows it (`snapshot.apply`); on the picked one, unpicks it (the scene stays). */
+  pick(key: string) {
+    if (this.picked.value === key) {
+      this.picked.set(undefined);
+      return Promise.resolve(undefined);
+    }
+    this.picked.set(key);
+    return this.apply(key);
+  }
   retake = (key: string) => this.#run('snapshot.retake', { key });
   move = (key: string, to: number) => this.#run('snapshot.move', { key, to });
 
@@ -283,11 +314,11 @@ export class SnapshotsPanelModel {
   // --- The editor ---
 
   /**
-   * What is wrong with a key being typed for the current step (EC-181): empty, not a key, or another step's; none
+   * What is wrong with a key being typed for the picked step (EC-181): empty, not a key, or another step's; none
    * when it may be set. The plugin's own check, read before anything runs.
    */
   keyProblem(text: string): string | undefined {
-    const key = this.current.value;
+    const key = this.picked.value;
     const to = text.trim();
     if (!to) return 'A key cannot be empty: links name it';
     if (refToId(to) !== to || to.startsWith('r_')) return `"${to}" is not a key: letters, digits, _, ., + or -`;
@@ -297,31 +328,41 @@ export class SnapshotsPanelModel {
   }
 
   rename(title: string) {
-    const key = this.current.value;
+    const key = this.picked.value;
     return key === undefined ? undefined : this.#run('snapshot.rename', { key, title });
   }
 
   /** A new key, its `#key` links in every description renamed in the same edit; refused when `keyProblem` says so. */
   async setKey(to: string) {
-    const key = this.current.value;
+    const key = this.picked.value;
     if (key === undefined || this.keyProblem(to) || to.trim() === key) return undefined;
-    return this.#run('snapshot.set-key', { key, to: to.trim() });
+    const r = await this.#run('snapshot.set-key', { key, to: to.trim() });
+    // the step keeps its pick under its new key (the old key's going unpicked it)
+    if (r.ok) this.picked.set(to.trim());
+    return r;
   }
 
   setDescription(description: string) {
-    const key = this.current.value;
+    const key = this.picked.value;
     return key === undefined ? undefined : this.#run('snapshot.set-description', { key, description });
   }
 
   /** Seconds it shows while the story plays; the list's (`null`) when it equals it. */
   setShowFor(seconds: number) {
-    const key = this.current.value;
+    const key = this.picked.value;
     if (key === undefined || !Number.isFinite(seconds) || seconds < 0) return undefined;
     const ms = Math.round(seconds * 1000);
     return this.#run('snapshot.set-duration', {
       key,
       ms: ms === this.#host.plugin.config.snapshot.playDelayMs ? null : ms,
     });
+  }
+
+  /** Seconds the camera eases into the picked step (`snapshot.set-camera-transition`; 0: it jumps). */
+  setCamera(seconds: number) {
+    const key = this.picked.value;
+    if (key === undefined || !Number.isFinite(seconds) || seconds < 0) return undefined;
+    return this.#run('snapshot.set-camera-transition', { key, ms: Math.round(seconds * 1000) });
   }
 
   // --- The session: Save, Open, share ---
@@ -382,5 +423,6 @@ export class SnapshotsPanelModel {
 
   dispose() {
     this.#dropRestore();
+    this.#stopPicked();
   }
 }

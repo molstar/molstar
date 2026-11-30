@@ -162,6 +162,20 @@ describe('the Story card (viewer › Story)', { shuffle: false }, () => {
     expect(card()!.querySelector('h3')?.textContent).toBe('Ligand');
   });
 
+  it('a step with no description says so, with a way to Snapshots; a described one shows its description', async () => {
+    expect(card()!.textContent).not.toContain('This snapshot has no description.');
+    await plugin.commands.run('snapshot.add', { title: 'Plain' });
+    await plugin.commands.run('snapshot.apply', { key: 'plain' });
+    await settle();
+    flush();
+    expect(card()!.textContent).toContain('This snapshot has no description. Write one in Snapshots.');
+    await plugin.commands.run('snapshot.apply', { key: 'ligand' });
+    await settle();
+    flush();
+    expect(card()!.textContent).toContain('Bound in the pocket.');
+    expect(card()!.textContent).not.toContain('This snapshot has no description.');
+  });
+
   it('tells a story with two steps or one described', () => {
     expect(tellsAStory([{ description: '' }])).toBe(false);
     expect(tellsAStory([{ description: 'x' }])).toBe(true);
