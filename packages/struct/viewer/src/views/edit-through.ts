@@ -4,8 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 
 /**
  * A transaction seen through a mapping (a form's row over a model's field, or a part of one: a cut's scale, a pose's
@@ -64,6 +67,25 @@ export function settingEdit(
         { origin: 'person', gesture },
       ),
   });
+}
+
+/** This device's settings as shown: the stored ones over the defaults (a row never stored reads its default). */
+export function deviceValues(device: object): Record<string, unknown> {
+  return { ...PD.getDefaultValues(DeviceParams), ...device } as Record<string, unknown>;
+}
+
+/**
+ * A device row's edit (`setting:device/<key>`), its read the shown value (`deviceValues`): the canvas card's This
+ * device and Settings make it alike, so a never-stored row's cancel puts its default back, not nothing.
+ */
+export function deviceEdit(plugin: StructPlugin, key: string): Transaction<unknown> {
+  const device = plugin.models.settings.device;
+  return settingEdit(
+    plugin,
+    'device',
+    key,
+    derive(device, (d) => deviceValues(d)[key]),
+  );
 }
 
 /** A form path's top-level name (a flat form's row: its param's key). */

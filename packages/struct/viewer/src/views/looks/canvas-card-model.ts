@@ -11,10 +11,10 @@
 // row's on its setting (`settings.set { area: 'device' }`, a preference, no step). The forms load in place when the look
 // changes (committed ⊕ pending: an undo, a session, another view); a row held by its press keeps what is being edited.
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Transaction } from '@molstar/ui/commands/transactions';
 import { parsePath, valueAt, withValueAt } from '@molstar/ui/forms/params-paths';
-import { settingEdit, through, topName } from '../edit-through.js';
+import { deviceEdit, deviceValues, through, topName } from '../edit-through.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -138,11 +138,10 @@ export class CanvasCardModel {
       }),
     }));
     const device = plugin.models.settings.device;
-    const deviceValues = () => ({ ...PD.getDefaultValues(DeviceParams), ...device.value }) as Record<string, unknown>;
     const all = DeviceParams as unknown as PD.Params;
     const forms: CanvasCardForm[] = DeviceGroups.map(([id, title, keys]) => {
       const params = Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params;
-      const values = deviceValues();
+      const values = deviceValues(device.value);
       const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
         transactions: { begin: (path) => this.#deviceEdit(path) },
       });
@@ -154,7 +153,7 @@ export class CanvasCardModel {
     this.#subs.push(
       this.#look.subscribe(() => this.#follow()),
       device.subscribe(() => {
-        const values = deviceValues();
+        const values = deviceValues(device.value);
         for (const [id, , keys] of DeviceGroups)
           this.#device.get(id)!.load(Object.fromEntries(keys.map((k) => [k, values[k]])) as never);
       }),
@@ -191,14 +190,7 @@ export class CanvasCardModel {
 
   /** A device row's edit: a transaction on its setting (`settings.set { area: 'device' }`: a preference, no step). */
   #deviceEdit(path: string): Transaction<unknown> {
-    const key = topName(path);
-    const device = this.plugin.models.settings.device;
-    return settingEdit(
-      this.plugin,
-      'device',
-      key,
-      derive(device, (d) => (d as Record<string, unknown>)[key]),
-    );
+    return deviceEdit(this.plugin, topName(path));
   }
 
   /** The look loaded into the forms, in place (committed ⊕ pending; a held row keeps what is being edited). */

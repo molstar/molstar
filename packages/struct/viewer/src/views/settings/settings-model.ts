@@ -21,7 +21,7 @@ import { canvasLookParams, canvasLookValues } from '@molstar/struct-plugin/featu
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import { UiThemes } from '../../spec.js';
 import { CanvasCardLayout } from '../looks/canvas-card-model.js';
-import { settingEdit, topName } from '../edit-through.js';
+import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
 export interface SettingsFormGroup {
@@ -160,22 +160,11 @@ export class SettingsViewModel {
       },
     });
     const all = DeviceParams as unknown as PD.Params;
-    const deviceValues = () => ({ ...PD.getDefaultValues(DeviceParams), ...device.value }) as Record<string, unknown>;
     const deviceForms = DeviceSettingsGroups.map(([id, title, keys]) => {
       const params = Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params;
-      const values = deviceValues();
+      const values = deviceValues(device.value);
       const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
-        transactions: {
-          begin: (path) => {
-            const key = topName(path);
-            return settingEdit(
-              plugin,
-              'device',
-              key,
-              derive(device, () => deviceValues()[key]),
-            );
-          },
-        },
+        transactions: { begin: (path) => deviceEdit(plugin, topName(path)) },
       });
       return { id, title, area: 'device' as const, form, keys };
     });
@@ -186,7 +175,7 @@ export class SettingsViewModel {
     this.#subs.push(
       layout.subscribe(() => appearance.load(appearanceValues() as never)),
       device.subscribe(() => {
-        const values = deviceValues();
+        const values = deviceValues(device.value);
         for (const g of deviceForms) g.form.load(Object.fromEntries(g.keys.map((k) => [k, values[k]])) as never);
       }),
     );
