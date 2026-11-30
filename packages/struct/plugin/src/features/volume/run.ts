@@ -577,10 +577,9 @@ async function setStreamingNow(
     };
     let failure: string | undefined;
     try {
-      // under its conformation transform when it has one (a moved structure's): the density moves with it, and is found
-      await engine.runTask(
-        engine.state.data.applyAction(InitVolumeStreaming, params, decoratedParent(engine, structure.id)),
-      );
+      // under a moved structure's conformation transform: it moves with it, and is found there
+      const at = decoratedParent(engine, structure.id);
+      await engine.runTask(engine.state.data.applyAction(InitVolumeStreaming, params, at));
     } catch (e) {
       failure = e instanceof Error ? e.message : String(e);
     }

@@ -13,7 +13,8 @@ import type { State as EngineState, StateObjectCell, StateTransform } from '@mol
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { EngineDataChange } from '../engine/bridge.js';
-import { parsePath, valueAt, withValueAt } from '@molstar/ui/forms/params-paths';
+import { parsePath, valueAt } from '@molstar/ui/forms/params-paths';
+import { cellKey, partedAt } from './overlay.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
@@ -84,29 +85,7 @@ interface Survey {
   readonly survey: StructureSurvey;
 }
 
-/**
- * A scene node's key for a transaction (ui commands §4.8): its ref and a form path (`type:cartoon/alpha`, ui params §4:
- * the paths a `ParamsFormModel` edits, so a form's key is the cell's) or `visible`.
- */
-export const cellKey = (ref: Ref, path: string) => `cell:${ref}/${path}`;
-
-/**
- * A node's params with each open transaction on `cell:<ref>/<path>` laid over (plugin › Models › Overlay): what
- * `scene.read-node` returns and a form loads. `params` itself while none is open; only the records on a key's path
- * copied.
- */
-export function composeCell(transactions: Transactions | undefined, ref: Ref, params: object): object {
-  if (!transactions || transactions.optimistic.size === 0) return params;
-  const prefix = cellKey(ref, '');
-  let out = params;
-  for (const [key, v] of transactions.optimistic) {
-    if (!key.startsWith(prefix)) continue;
-    const path = key.slice(prefix.length);
-    if (path === 'visible') continue;
-    out = withValueAt(out, parsePath(path), v);
-  }
-  return out;
-}
+export { cellKey, composeCell } from './overlay.js';
 
 export class StructSceneModel implements SceneModel {
   private readonly nodes = new KeyedState<Ref, SceneNode>(sameNode);
@@ -799,30 +778,4 @@ function sameRefs(a: readonly Ref[], b: readonly Ref[]) {
 
 function sameGroup(a: SceneGroupState, b: SceneGroupState) {
   return a.state === b.state && a.count === b.count;
-}
-
-/**
- * Where two values of one param part: the deepest key (dotted keys from the param) and the value there; a mapped value
- * whose case changed parts at itself; undefined when they part in more than one place (sent whole) or not at all.
- */
-function partedAt(a: unknown, b: unknown): { keys: string[]; value: unknown } | undefined {
-  const plain = (v: unknown): v is Record<string, unknown> =>
-    !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
-  const keys: string[] = [];
-  let x = a;
-  let y = b;
-  for (;;) {
-    const p = x;
-    const q = y;
-    if (!plain(p) || !plain(q)) break;
-    if ('name' in p && 'params' in p && p.name !== q.name) break;
-    const differ = [...new Set([...Object.keys(p), ...Object.keys(q)])].filter(
-      (k) => JSON.stringify(p[k]) !== JSON.stringify(q[k]),
-    );
-    if (differ.length !== 1) return keys.length ? { keys, value: q } : undefined;
-    keys.push(differ[0]);
-    x = p[differ[0]];
-    y = q[differ[0]];
-  }
-  return keys.length ? { keys, value: y } : undefined;
 }
