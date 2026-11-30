@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
 import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
@@ -93,16 +95,21 @@ describe('StatusLine', () => {
     expect(line()!.querySelector('button svg')).not.toBeNull();
     vi.advanceTimersByTime(600);
     line()!.dispatchEvent(new Event('pointerenter'));
+    // the band paused by the same state as the timer (`data-held`), not by CSS's :hover (sticky after a touch)
+    expect(line()!.hasAttribute('data-held')).toBe(true);
     vi.advanceTimersByTime(3000);
     flush();
     expect(line()).not.toBeNull();
     line()!.dispatchEvent(new Event('pointerleave'));
+    expect(line()!.hasAttribute('data-held')).toBe(false);
     vi.advanceTimersByTime(300);
     flush();
     expect(line()).not.toBeNull();
     vi.advanceTimersByTime(200);
     flush();
     expect(line()).toBeNull();
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/status-line.module.css.ts'), 'utf8');
+    expect(css).not.toMatch(/pill:hover [^{]*band|pill:focus-within [^{]*band/);
     status.post('No entry 9XYZ', 'error');
     flush();
     expect(host.querySelector('[data-kind="error"] .msui-status-status-line-band')).toBeNull();

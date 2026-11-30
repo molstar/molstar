@@ -193,9 +193,12 @@ export function StatusPill(props: StatusPillProps) {
     running = true;
     timer.start(left);
   };
+  let pill: HTMLElement | undefined;
   const hold = (on: boolean) => {
     if (on === held) return;
     held = on;
+    // the band's pause from the same state as the timer (a touch's sticky :hover would hold the band, not the time)
+    if (pill) setAttr(pill, 'data-held', on ? '' : false);
     props.onHold?.(on);
     if (on) {
       if (running) left -= DomHost.now() - since;
@@ -227,6 +230,7 @@ export function StatusPill(props: StatusPillProps) {
     <span
       class={classes.pill}
       data-kind={props.kind}
+      ref={(el: HTMLElement) => (pill = el)}
       onPointerEnter={() => hold(true)}
       onPointerLeave={() => hold(false)}
       onFocusIn={() => hold(true)}

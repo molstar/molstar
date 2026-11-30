@@ -230,7 +230,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
     transform-origin: 100%;
   }
 
-  .msui-status-status-line-pill:hover &, .msui-status-status-line-pill:focus-within & {
+  .msui-status-status-line-pill[data-held] & {
     animation-play-state: paused;
   }
 }

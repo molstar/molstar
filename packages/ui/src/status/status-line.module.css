@@ -222,8 +222,8 @@
     transform-origin: right center;
   }
 
-  .pill:hover &,
-  .pill:focus-within & {
+  /* held as the timer is (`data-held`, set with `onHold`), never by CSS's own :hover (sticky after a touch) */
+  .pill[data-held] & {
     animation-play-state: paused;
   }
 }
