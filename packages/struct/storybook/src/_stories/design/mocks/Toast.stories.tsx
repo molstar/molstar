@@ -119,7 +119,7 @@ function ToastStage(props: { toasts: readonly ToastSpec[]; width?: number }) {
   const replay = () => shown.set(props.toasts.map((spec) => ({ id: n++, spec })));
   replay();
   return (
-    <div style="display: grid; gap: var(--msui-space-2); justify-items: start; min-width: 0; max-width: 100%;">
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); justify-items: start; min-width: 0; max-width: 100%;">
       <Stage width={props.width ?? 420} height={240}>
         <div style="flex: 1; display: grid; place-items: center;">
           <Molecule size={160} />

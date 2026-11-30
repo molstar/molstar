@@ -49,7 +49,7 @@ struct-mocks-root .mk-band-thumb::after { right: -5px; }
 struct-mocks-root .mk-band-rail[data-hover] .mk-band-thumb { background: var(--msui-text-muted); }
 struct-mocks-root .mk-band-rail[data-faint] .mk-band-thumb { display: none; }
 struct-mocks-root .mk-band-track { display: block; width: 100%; height: 12px; }
-struct-mocks-root .mk-band-split { height: 6px; margin-block: -3px; cursor: row-resize; }
+struct-mocks-root .mk-band-split { flex: none; height: 6px; cursor: row-resize; }
 struct-mocks-root .mk-band-split[data-hover] { background: linear-gradient(var(--msui-line-strong), var(--msui-line-strong)) center / 32px 2px no-repeat; }
 struct-mocks-root .mk-band-label { position: absolute; z-index: 1; padding: 0 var(--msui-space-2); border-radius: var(--msui-radius-md); background: var(--msui-surface-raised); box-shadow: var(--msui-shadow-float); font-size: var(--msui-text-xs); line-height: var(--msui-leading-sm); white-space: nowrap; }
 `;

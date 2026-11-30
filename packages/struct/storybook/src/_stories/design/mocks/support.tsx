@@ -7,7 +7,8 @@
  */
 
 // The stage of the design mocks (Struct*/Viewer/Design/Mocks/…): the walk's patterns drawn before they are built. A
-// mock page shows its places (the states: a view, empty, long text, narrow) in light, in dark and right to left, then
+// mock page shows its places (the states: a view, empty, long text, narrow) in light and in dark (right to left is the
+// document's: the layout check's pass, Storybook's direction), then
 // what it decides and what it asks, one line each. Inside a place only `@molstar/ui` draws, except the parts this file
 // draws as proposals (each `Proposed` where shown, its look in `proposedStyles`): the action bar, the concise fold, a
 // row's options, the toast's timer band. Stub models only, no plugin. The pages wrap to a phone's width (no frame of a
@@ -51,6 +52,8 @@ struct-mocks-root button[data-mk-hover] { background: var(--msui-control-hover);
 struct-mocks-root button[data-mk-focus] { outline: 2px solid var(--msui-focus); outline-offset: 1px; }
 
 struct-mocks-root .mk-fold { display: grid; min-width: 0; }
+struct-mocks-root .mk-fold-line { display: flex; align-items: center; gap: var(--msui-space-1); min-width: 0; }
+struct-mocks-root .mk-fold-head { flex: 0 1 auto; }
 struct-mocks-root .mk-fold-head {
   --msui-icon-size: var(--msui-icon-sm);
   display: flex; align-items: center; gap: var(--msui-space-1); min-width: 0;
@@ -58,25 +61,30 @@ struct-mocks-root .mk-fold-head {
 }
 struct-mocks-root .mk-fold-head:hover { color: var(--msui-text); }
 struct-mocks-root .mk-fold-chevron { display: inline-flex; flex: none; color: var(--msui-text-subtle); transition: transform var(--msui-motion-fast) var(--msui-ease); }
-struct-mocks-root [dir="rtl"] .mk-fold-chevron { transform: scaleX(-1); }
+struct-mocks-root .mk-fold-chevron:dir(rtl) { transform: scaleX(-1); }
 struct-mocks-root .mk-fold-head[aria-expanded="true"] .mk-fold-chevron { transform: rotate(90deg); }
 struct-mocks-root .mk-fold-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 struct-mocks-root .mk-fold-meta { flex: 1 1 0; color: var(--msui-text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 struct-mocks-root .mk-fold-body { display: grid; gap: var(--msui-space-1); padding-inline-start: var(--msui-form-indent); min-width: 0; }
+struct-mocks-root .mk-fold-body > .msui-params-params-form-form { margin-inline-start: calc(-1 * (var(--msui-inner) + var(--msui-form-indent))); --msui-params-level: 1; }
+struct-mocks-root .mk-fold-body > .msui-params-params-form-form { margin-inline-end: calc(-1 * var(--msui-inner)); }
+struct-mocks-root .mk-row-options[data-kind="indent"] > .msui-params-params-form-form { margin-inline-start: calc(-1px - var(--msui-inner) - var(--msui-icon-slot) / 2); --msui-params-level: 1; }
+struct-mocks-root .mk-row-options[data-kind="well"] > .msui-params-params-form-form { --msui-params-level: 1; }
+struct-mocks-root .mk-row-options[data-kind="indent"] .mk-fold-body > .msui-params-params-form-form { margin-inline-start: calc(-1px - 2 * var(--msui-inner) - var(--msui-icon-slot) / 2 - var(--msui-form-indent)); --msui-params-level: 2; }
+struct-mocks-root .mk-row-options[data-kind="well"] .mk-fold-body > .msui-params-params-form-form { --msui-params-level: 2; }
 
 struct-mocks-root .mk-row-options { display: grid; gap: var(--msui-space-1); min-width: 0; margin-block: var(--msui-space-1) var(--msui-space-2); }
 struct-mocks-root .mk-row-options[data-kind="indent"] {
   margin-inline-start: calc(var(--msui-inner) + var(--msui-icon-slot) / 2);
-  padding-inline-start: calc(var(--msui-icon-slot) / 2 + var(--msui-icon-gap) - var(--msui-inner));
   border-inline-start: 1px solid var(--msui-line-strong);
 }
 struct-mocks-root .mk-row-options[data-kind="well"] {
-  margin-inline: var(--msui-inner);
+  margin-inline: var(--msui-space-1);
   padding-block: var(--msui-space-1);
   border-radius: var(--msui-radius-md);
   background: var(--msui-surface);
 }
-struct-mocks-root .mk-row-options[data-kind="well"] > * { margin-inline: calc(-1 * var(--msui-inner) + var(--msui-space-2)); }
+struct-mocks-root .mk-row-options[data-kind="well"] > * { margin-inline: calc(-1 * var(--msui-space-1)); }
 
 struct-mocks-root .mk-hint { color: var(--msui-text-muted); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); min-width: 0; }
 struct-mocks-root .mk-hint button { color: var(--msui-text); text-decoration: underline dotted var(--msui-accent); text-underline-offset: 2px; }
@@ -93,7 +101,7 @@ struct-mocks-root .mk-toast-band {
   position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--msui-text-subtle);
   transform-origin: left center; animation: mk-drain var(--mk-ms, 8s) linear forwards;
 }
-struct-mocks-root [dir="rtl"] .mk-toast-band { transform-origin: right center; }
+struct-mocks-root .mk-toast-band:dir(rtl) { transform-origin: right center; }
 struct-mocks-root .mk-toast:is(:hover, :focus-within, [data-mk-held]) .mk-toast-band { animation-play-state: paused; }
 struct-mocks-root .mk-toast[data-mk-still] .mk-toast-band { animation: none; }
 @media (prefers-reduced-motion: reduce) { struct-mocks-root .mk-toast-band { animation: none; } }
@@ -128,7 +136,7 @@ const listStyle =
   'margin: 0; padding: var(--msui-space-4); display: grid; gap: var(--msui-space-1); list-style: none; max-width: 960px; color: var(--msui-text-muted); font-size: var(--msui-text-xs); line-height: var(--msui-leading-xs); border-top: 1px solid var(--msui-line); overflow-wrap: anywhere;';
 
 /**
- * A mock page: its places in light, in dark and right to left (light), each column its own instance; then what the
+ * A mock page: its places in light and in dark, each column its own instance; then what the
  * mock decides and what it asks the author, one line each.
  */
 export function MockPage(props: {
@@ -139,7 +147,6 @@ export function MockPage(props: {
   const columns: { label: string; column: MockColumn }[] = [
     { label: 'Light', column: { theme: 'light', rtl: false } },
     { label: 'Dark', column: { theme: 'dark', rtl: false } },
-    { label: 'Right to left', column: { theme: 'light', rtl: true } },
   ];
   return (
     <div style="display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;">
@@ -169,10 +176,16 @@ export function MockPage(props: {
   );
 }
 
-/** A labelled place: a caption (the state it shows) over what it holds. */
+/**
+ * A labelled place: a caption (the state it shows) over what it holds. Today's look, drawn for compare, is a
+ * counter-example: the layout check skips it (`data-layout-skip`), as the do-and-don't pages.
+ */
 export function Place(props: { label: string; children: Child }) {
   return (
-    <figure style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); margin: 0; align-content: start; min-width: 0; max-width: 100%;">
+    <figure
+      data-layout-skip={props.label.startsWith('Today') ? '' : undefined}
+      style="display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); margin: 0; align-content: start; min-width: 0; max-width: 100%;"
+    >
       <figcaption style={headingStyle}>{props.label}</figcaption>
       {props.children}
     </figure>
@@ -322,20 +335,26 @@ export function ConciseFold(props: {
   const open = new State(!!props.open);
   return (
     <div class={props.block === false ? 'mk-fold' : 'mk-fold msui-block'}>
-      <button
-        type="button"
-        class="mk-fold-head"
-        aria-expanded={derive(open, (o) => String(o))}
-        onClick={() => open.set(!open.value)}
-      >
-        <span class="mk-fold-title" data-tip-overflow="">
-          {props.title}
-        </span>
-        <span class="mk-fold-chevron">
-          <Icon name="chevron-right" />
-        </span>
-        {props.meta ? <span class="mk-fold-meta">{props.meta}</span> : null}
-      </button>
+      <div class="mk-fold-line">
+        <button
+          type="button"
+          class="mk-fold-head"
+          aria-expanded={derive(open, (o) => String(o))}
+          onClick={() => open.set(!open.value)}
+        >
+          <span class="mk-fold-title" data-tip-overflow="">
+            {props.title}
+          </span>
+          <span class="mk-fold-chevron">
+            <Icon name="chevron-right" />
+          </span>
+        </button>
+        {props.meta ? (
+          <span class="mk-fold-meta" data-tip-overflow="">
+            {props.meta}
+          </span>
+        ) : null}
+      </div>
       <Show when={open}>{() => <div class="mk-fold-body">{props.children()}</div>}</Show>
     </div>
   );

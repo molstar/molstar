@@ -75,7 +75,20 @@ const positionOptions = {
   height: PD.Numeric(18, { min: 1, max: 100, step: 0.5 }, { label: 'Height' }),
 };
 
-const units = { textSize: 'Å', lineWidth: 'Å', depth: 'Å', x: 'Å', width: 'Å', height: 'Å' };
+const clipSettings = {
+  ghost: PD.Boolean(true, { label: 'Ghost of what is cut' }),
+  opacity: PD.Numeric(20, { min: 0, max: 100, step: 1 }, { label: 'Ghost opacity' }),
+};
+
+const units = {
+  opacity: '%',
+  textSize: 'Å',
+  lineWidth: 'Å',
+  depth: 'Å',
+  x: 'Å',
+  width: 'Å',
+  height: 'Å',
+};
 
 const form = (params: PD.Params) => <ParamsForm form={new ParamsFormModel(params)} units={units} />;
 
@@ -205,7 +218,7 @@ function ClippingBody(props: { kind: 'indent' | 'well' }) {
               <ConciseFold title="Position and size" meta="2 changed" open>
                 {() => form(positionOptions)}
               </ConciseFold>
-              <ConciseFold title="Settings">{() => form(everyOptions)}</ConciseFold>
+              <ConciseFold title="Settings">{() => form(clipSettings)}</ConciseFold>
             </>
           )}
         />

@@ -329,7 +329,7 @@ function GestureFrame(props: { frame: Frame }) {
     if (l.made) handles = [[mx, my]];
   }
   return (
-    <div style="position: relative; display: grid; gap: var(--msui-space-2); min-width: 0; max-width: 100%;">
+    <div style="position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--msui-space-2); min-width: 0; max-width: 100%;">
       <Stage width={W} height={H}>
         <div style="flex: 1; display: grid; place-items: center;">
           <Molecule size={200} />
