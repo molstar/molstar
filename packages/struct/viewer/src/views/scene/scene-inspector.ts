@@ -6,15 +6,18 @@
 
 // Scene's inspector as data (viewer › Scene › Inspector), headless: the picked node (the tree's), its header (title,
 // kind), facts, the quick section (the common types and color themes with their swatches, opacity, size) and the full
-// form (a `ParamsFormModel` over the node's own params and definition, read by `scene.read-node`). Every edit runs the
-// node kind's update command with the changed path, a drag's as one gesture; an edit in flight is never overwritten
-// (EC-42); a new node, a new form.
+// form (a `ParamsFormModel` over the node's own params and definition, read by `scene.read-node`). Every edit is a
+// transaction on the node's param at its form path (`models.scene.editParam`: `cell:<ref>/<path>`, sent through the
+// node kind's update command): a slider's drag live and one step, a row held by its press never overwritten (params
+// §4), the full form and the quick section one value; a new node, a new form.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
+import type { Transaction } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { through } from '../edit-through.js';
 import type { Ref, SceneNode, SceneNodeParams, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { ParticleListInfo } from '@molstar/struct-plugin/default';
 import { isEntitiesRow } from './scene-labels.js';
@@ -135,15 +138,12 @@ export class NodeInspector {
   readonly #inspection: State<Inspection>;
   readonly #quick = new State<ParamsFormModel | undefined>(undefined);
   readonly #update: string | undefined;
-  /** The focus is in the inspector's controls: a change from elsewhere waits (EC-42). */
-  #focused = false;
-  /** A press in progress (a slider's drag): its runs are one gesture, one step; a change from elsewhere waits. */
+  /** A press on a control that is no form row (a picker's drag, a view's own marker): its runs are one gesture. */
   #gesture: string | undefined;
-  #pending = false;
+  /** The press's transactions, by form path: the swatches' picker dragged is one transaction, committed at release. */
+  #press: Map<string, Transaction<unknown>> | undefined;
   /** The type the quick section was made for. */
   #quickType: string | undefined;
-  /** The full form's values as last loaded or edited: an edit's path is found against them. */
-  #last: unknown;
   #disposed = false;
 
   constructor(
@@ -159,9 +159,10 @@ export class NodeInspector {
     const params = first.params as Values | undefined;
     this.form =
       this.#update && definition && params
-        ? new ParamsFormModel(definition, params as never, { onChange: (next) => this.#edit(next) })
+        ? new ParamsFormModel(definition, params as never, {
+            transactions: { begin: (path) => this.#param(path) },
+          })
         : undefined;
-    this.#last = this.form?.values.value;
     const values = derive(this.#inspection, (i) => i.params as Values | undefined);
     this.values = values;
     const volume = first.node.kind === 'volume-representation';
@@ -211,11 +212,24 @@ export class NodeInspector {
     // a volume representation's quick section is Opacity only: its size factor is a line's, in the full form
     if (quick.size !== undefined && i.node.kind !== 'volume-representation')
       params.size = PD.Numeric(1, { min: 0.1, max: 3, step: 0.05 }, { label: 'Size' });
+    // each the node's type param (the full form's `type` row: one key, `cell:<ref>/type`, so both show one value)
+    const key = (path: string) => (path === 'opacity' ? 'alpha' : 'sizeFactor');
+    const scale = (path: string) => (path === 'opacity' ? 100 : 1);
     return new ParamsFormModel(params, quick as never, {
-      onChange: (next, changed) => {
-        const v = (next as Values)[changed] as number;
-        if (changed === 'opacity') this.#run('type.params.alpha', v / 100);
-        else this.#run('type.params.sizeFactor', v);
+      transactions: {
+        begin: (path) => {
+          const tx = this.#param('type');
+          const base = tx.base as Mapped;
+          const k = key(path);
+          return through<unknown, unknown>(
+            tx,
+            (v) => ({ ...base, params: { ...base.params, [k]: (v as number) / scale(path) } }),
+            (t) => {
+              const v = (t as Mapped | undefined)?.params?.[k];
+              return typeof v === 'number' ? (path === 'opacity' ? Math.round(v * 100) : v) : undefined;
+            },
+          );
+        },
       },
     });
   }
@@ -272,31 +286,28 @@ export class NodeInspector {
     if (!this.#disposed) this.swatches.set(painted);
   }
 
-  get #held() {
-    return this.#focused || this.#gesture !== undefined;
-  }
-
   /** What is shown now. */
   get inspection(): Inspection {
     return this.#inspection.value;
   }
 
-  /** The node was read again (an edit, an undo, another command): the forms follow unless held (EC-42). */
+  /**
+   * The node was read again (an edit, an undo, another command): the forms load in place, committed ⊕ pending (the
+   * node's own drag loads back as itself); a row held by its press keeps what is being edited (params §4).
+   */
   follow(next: Inspection) {
     this.#inspection.set(next);
     this.source?.follow(next);
-    if (this.#held) {
-      this.#pending = true;
-      return;
-    }
     this.#load(next);
   }
 
+  /** The node alone, as the scene has it now (its header, its eye); the forms load with the params read after. */
+  takeNode(node: SceneNode) {
+    this.#inspection.set({ ...this.#inspection.value, node });
+  }
+
   #load(i: Inspection) {
-    if (i.params && this.form) {
-      this.form.load(i.params as never);
-      this.#last = this.form.values.value;
-    }
+    if (i.params && this.form) this.form.load(i.params as never);
     const quick = this.#quick.value;
     if (!quick) return;
     const type = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
@@ -305,27 +316,44 @@ export class NodeInspector {
     else quick.load({ ...quick.values.value, ...this.#quickValues(i) } as never);
   }
 
-  #release() {
-    if (this.#held || !this.#pending) return;
-    this.#pending = false;
-    this.#load(this.#inspection.value);
+  /** The node's param at a form path as a transaction (plugin › Scene, `editParam`), sent as the person's run. */
+  #param(path: string): Transaction<unknown> {
+    const update = this.#update;
+    if (!update) throw new Error(`'${this.node.value.label}' has no update command`);
+    return this.host.plugin.models.scene.editParam(this.node.value.id, path, update, () => ({
+      run: (id: string, args: object, o: { gesture?: string }) => this.host.run(id, args, o),
+    }));
   }
 
-  /** The focus entered (true) or left the inspector's controls: while in them, a change from elsewhere waits (EC-42). */
-  setEditing(on: boolean) {
-    this.#focused = on;
-    this.#release();
+  /**
+   * One edit that is no form row's (a type from the strip, a swatch, the picker): a transaction at its path, committed
+   * at once, or within a press (the picker dragged) one transaction kept until the press ends.
+   */
+  #once(path: string, value: unknown) {
+    if (!this.#update) return;
+    const held = this.#press?.get(path);
+    if (held && held.phase === 'open') {
+      held.update(value);
+      return;
+    }
+    const tx = this.#param(path);
+    tx.update(value);
+    if (this.#press) this.#press.set(path, tx);
+    else void tx.commit();
   }
 
-  /** A press began (a slider's drag): the runs until it ends are one gesture, one undo step (`coalesce`). */
+  /** A press began (a picker's drag, a view's own marker): what it edits is one gesture, one undo step. */
   beginGesture() {
     this.#gesture = `scene-inspector:${++gestures}`;
+    this.#press = new Map();
   }
 
-  /** The press ended: what came from elsewhere meanwhile loads. */
+  /** The press ended: its transactions commit (one step each). */
   endGesture() {
     this.#gesture = undefined;
-    this.#release();
+    const press = this.#press;
+    this.#press = undefined;
+    for (const tx of press?.values() ?? []) void tx.commit();
   }
 
   /**
@@ -336,12 +364,15 @@ export class NodeInspector {
     return this.#run(path, value);
   }
 
-  /** A type from the strip (EC-38: the form is the same, its rows made again in place). */
+  /** A type from the strip (EC-38: the form is the same, its rows made again in place; EC-249: what carries kept). */
   setType(type: string) {
-    if (type !== this.type.value) this.#run('type.name', type);
+    if (type === this.type.value) return;
+    const carried = this.#carry(type);
+    if (carried) this.#once('type', carried);
+    else this.#run('type.name', type);
   }
 
-  /** A color theme from the swatches. */
+  /** A color theme from the swatches (its case's defaults: the update command's for a mapped `name`). */
   setTheme(theme: string) {
     if (theme !== this.theme.value) this.#run('colorTheme.name', theme);
   }
@@ -351,17 +382,26 @@ export class NodeInspector {
    * a pick or an entered value one step). Uniform is picked first (the tile's first press), so its value is set.
    */
   setUniform(color: number) {
-    if (this.theme.value === 'uniform') this.#run('colorTheme.params.value', color);
-    else this.#run('colorTheme', { name: 'uniform', params: { value: color } });
+    if (this.theme.value === 'uniform') this.#once('colorTheme:uniform/value', color);
+    else this.#once('colorTheme', { name: 'uniform', params: { value: color } });
   }
 
-  /** The eye in the header: a node's, an entity's or chain's (`contents.set-visibility`). */
+  /**
+   * The eye in the header: a node's through `models.scene.edit` (every row of it flips in the flush it is pressed),
+   * an entity's or chain's `contents.set-visibility`.
+   */
   toggleVisible() {
     const n = this.node.value;
     if (isEntitiesRow(n.kind)) {
       const structure = this.host.plugin.models.scene.structureOf(n.id);
       void this.host.run('contents.set-visibility', { structure, target: `@${n.id}`, visible: !n.visible });
-    } else void this.host.run('scene.set-visibility', { node: n.id, visible: !n.visible });
+      return;
+    }
+    const tx = this.host.plugin.models.scene.edit(n.id, 'visible', () => ({
+      run: (id: string, args: object, o: { gesture?: string }) => this.host.run(id, args, o),
+    }));
+    tx.update(!n.visible);
+    void tx.commit();
   }
 
   /** A component's new name (its header title). */
@@ -397,24 +437,10 @@ export class NodeInspector {
     return { name, params };
   }
 
-  /** The full form's edit: its changed path through the kind's update command. */
-  #edit(next: unknown) {
-    const path = changedPath(this.#last, next);
-    this.#last = next;
-    if (path)
-      this.#run(
-        path,
-        path.split('.').reduce<unknown>((v, k) => (v as Values)?.[k], next),
-      );
-  }
-
+  /** A run by a dotted command path (a mapped `name`: its case's defaults, the command's), within the press's gesture. */
   #run(path: string, value: unknown): Promise<StructResult> | undefined {
     if (!this.#update) return undefined;
-    // EC-249: a type switched keeps what carries over (opacity, quality, …: the params both types have)
-    const carried = path === 'type.name' ? this.#carry(value as string) : undefined;
-    const args = carried
-      ? { ref: this.node.value.id, path: 'type', value: carried }
-      : { ref: this.node.value.id, path, value };
+    const args = { ref: this.node.value.id, path, value };
     const done = this.host.run(this.#update, args, this.#gesture ? { gesture: this.#gesture } : undefined);
     // a refused edit puts the form back to the node's values
     void done.then((r) => {
@@ -477,11 +503,11 @@ export class SceneInspectorModel {
         return;
       }
       const now = this.#current.value;
-      if (n.version === version && now?.node.value.id === n.id) {
-        // the same derivation, another state of it (a lazy row's eye): the node follows, its params stay
-        now.follow({ ...now.inspection, node: n });
-        return;
+      if (now?.node.value.id === n.id && now.node.value !== n) {
+        // the node itself at once (an eye's transaction flips every reader in its flush); its params read after
+        now.takeNode(n);
       }
+      if (n.version === version && now?.node.value.id === n.id) return;
       version = n.version;
       this.reading = this.#read(n);
     };

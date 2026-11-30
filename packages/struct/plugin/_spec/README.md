@@ -462,8 +462,8 @@ extension's under `ext[id]`). Each area adds its names to `StructModels` where i
 - **Keys from the model's identity**, one key function per area beside its model: `cell:<ref>/<form path>` (a
   `ParamsFormModel`'s path, `type:cartoon/alpha`: a form's key is the cell's) and `cell:<ref>/visible` (`cellKey`: the
   scene's nodes, `composeCell` for a node's params), `density:<structure>/<channel>/ <field>` (`densityKey`). A view
-  begins an edit through the model (`models.density.edit`, `models.scene.edit`), which makes the key, the send and
-  whether it is live (from its command: one that re-makes is not).
+  begins an edit through the model (`models.density.edit`, `models.scene.edit`, `models.scene.editParam`), which makes
+  the key, the send and whether it is live (from its command: one that re-makes is not).
 - **Composed**: `models.scene` (a node's `visible`), `scene.read-node` (a node's params), `models.density` (Volumes ›
   Streaming), `models.canvas.look` (`look:<view>/<section>.<item>`, `edit`, `committedLook`: what the engine draws, the
   checkpoint, the export and the marks read), `models.looks.layers` (`layer:<ref>`, `editLayer`, `committedLayers`),
@@ -1386,7 +1386,10 @@ transaction's value at its param path laid over, Models › Overlay), the engine
 node without params; a ref that is no node is `struct.scene.not-found`. A read: safe, not recorded, no step. Why: a view
 never reaches the engine, and an inspector's full form is the cell's own params. What is picked is the view's, never the
 plugin's: two panes pick apart, and a host's or an agent's run never replaces a person's pick (`scene.pick` is the
-canvas's: what is under a point).
+canvas's: what is under a point). A param's edit is `models.scene.editParam(ref, path, update)`: a transaction on
+`cell:<ref>/<form path>` sent through the kind's update command (`{ ref, path, value }`, the path dotted), each send
+naming only where it parts from the one before (the deepest key; a mapped value whose case changed, whole). Why: a row
+of a mapped param sets the param whole (its form path is the param's), and the command records one changed path.
 
 ### Kinds
 

@@ -13,7 +13,7 @@ import type { State as EngineState, StateObjectCell, StateTransform } from '@mol
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { EngineDataChange } from '../engine/bridge.js';
-import { parsePath, withValueAt } from '@molstar/ui/forms/params-paths';
+import { parsePath, valueAt, withValueAt } from '@molstar/ui/forms/params-paths';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
@@ -212,6 +212,40 @@ export class StructSceneModel implements SceneModel {
       read: derive(this.source.data, () => !this.source.state.cells.get(id)?.state.isHidden),
       label: 'Show or hide',
       send: (visible, { gesture }) => commands().run('scene.set-visibility', { node: id, visible }, { gesture }),
+    });
+  }
+
+  /**
+   * A node's param at a form path (`type`, `type:cartoon/alpha`, ui params §4) as a transaction (ui commands §4.8): its
+   * key the cell's (`cell:<ref>/<path>`, what `scene.read-node` composes, so the inspector's full form and its quick
+   * section are one value), sent through the kind's update command (`{ ref, path, value }`, the path dotted) with the
+   * transaction's gesture: a drag live, one step. Each send names only what changed since the last one (the deepest
+   * key where they part; a mapped value whose case changed, whole), as a row of a mapped param sets the param whole.
+   */
+  editParam(
+    id: Ref,
+    path: string,
+    update: string,
+    commands: () => { run(id: string, args: object, o: object): Promise<TxSent> },
+  ) {
+    const transactions = this.#transactions;
+    if (!transactions) throw new Error('The scene model has no transactions');
+    const steps = parsePath(path);
+    const dotted = steps.flatMap((s) => (s.case === undefined ? [s.name] : [s.name, 'params'])).join('.');
+    const read = derive(this.source.data, () => valueAt(this.source.state.cells.get(id)?.transform.params, steps));
+    let last = read.value;
+    return transactions.begin<unknown>({
+      key: cellKey(id, path),
+      // the cell's param after each engine write
+      read,
+      equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+      label: 'Change a representation',
+      send: (value, { gesture }) => {
+        const part = partedAt(last, value);
+        last = value;
+        const at = part ? [dotted, ...part.keys].filter(Boolean).join('.') : dotted;
+        return commands().run(update, { ref: id, path: at, value: part ? part.value : value }, { gesture });
+      },
     });
   }
 
@@ -760,4 +794,30 @@ function sameRefs(a: readonly Ref[], b: readonly Ref[]) {
 
 function sameGroup(a: SceneGroupState, b: SceneGroupState) {
   return a.state === b.state && a.count === b.count;
+}
+
+/**
+ * Where two values of one param part: the deepest key (dotted keys from the param) and the value there; a mapped value
+ * whose case changed parts at itself; undefined when they part in more than one place (sent whole) or not at all.
+ */
+function partedAt(a: unknown, b: unknown): { keys: string[]; value: unknown } | undefined {
+  const plain = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+  const keys: string[] = [];
+  let x = a;
+  let y = b;
+  for (;;) {
+    const p = x;
+    const q = y;
+    if (!plain(p) || !plain(q)) break;
+    if ('name' in p && 'params' in p && p.name !== q.name) break;
+    const differ = [...new Set([...Object.keys(p), ...Object.keys(q)])].filter(
+      (k) => JSON.stringify(p[k]) !== JSON.stringify(q[k]),
+    );
+    if (differ.length !== 1) return keys.length ? { keys, value: q } : undefined;
+    keys.push(differ[0]);
+    x = p[differ[0]];
+    y = q[differ[0]];
+  }
+  return keys.length ? { keys, value: y } : undefined;
 }

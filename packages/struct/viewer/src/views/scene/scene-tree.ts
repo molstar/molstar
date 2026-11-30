@@ -41,6 +41,8 @@ import { densityKey, densityOf } from '../volume/volume-words.js';
 import { SceneVolumes } from './scene-density.js';
 import { SceneParticles } from '../particles/scene-particles.js';
 import { nodeMenu } from './scene-menus.js';
+import { delayed, type WaitTimers } from '../delayed.js';
+import { BusyAfterMs } from '../../status.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 export { shareScenePicked } from './scene-picked.js';
@@ -88,6 +90,10 @@ export interface SceneTreeHost extends SceneOtherHost {
   rows?(node: SceneNode): ContextMenuItem[];
   /** Extensions' parts of a node's row, before its eye (viewer › Places, Scene row part). */
   parts?(node: SceneNode): Child;
+  /** How long a node is pending before its row says "loading" (the status bridge's `busyAfterMs`, 1,000 ms). */
+  readonly pendingAfterMs?: number;
+  /** The timers that wait runs on (a test's fake ones). */
+  readonly timers?: WaitTimers;
 }
 
 /**
@@ -618,15 +624,30 @@ export class SceneTreeModel {
             : [plural(f.atoms, 'atom'), plural(f.chains.length, 'chain')].join(' · '),
       );
     }
-    return derive(node, (n) =>
+    // pending says "loading" only past the wait (a hide, a show, a quick update never flash it)
+    const loading = this.#pending(row.id!);
+    return derive([node, loading], (n, l) =>
       n?.fetch
         ? `${n.fetch.label} · ${n.fetch.state}`
         : n?.state === 'error'
           ? 'failed'
-          : n?.state === 'pending'
+          : n?.state === 'pending' && l
             ? 'loading'
             : '',
     );
+  }
+
+  readonly #pendings = new Map<Ref, { readonly state: ReadonlyState<boolean>; stop(): void }>();
+
+  /** Whether a node has been pending past the wait (`pendingAfterMs`): one per node, kept while the model is. */
+  #pending(id: Ref): ReadonlyState<boolean> {
+    let p = this.#pendings.get(id);
+    if (!p) {
+      const pending = derive(this.#scene.node(id), (n) => n?.state === 'pending');
+      p = delayed(pending, this.host.pendingAfterMs ?? BusyAfterMs, this.host.timers);
+      this.#pendings.set(id, p);
+    }
+    return p.state;
   }
 
   /** Whether what the row stands for is shown; undefined for a row with no eye. */
@@ -764,5 +785,7 @@ export class SceneTreeModel {
     this.#stopPicked?.();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();
+    for (const p of this.#pendings.values()) p.stop();
+    this.#pendings.clear();
   }
 }

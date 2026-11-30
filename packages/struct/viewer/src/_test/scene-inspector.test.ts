@@ -184,8 +184,16 @@ describe('the scene inspector', () => {
     const id = await inspectCartoon();
     const i = m.current.value!;
     i.quick.value!.setAt('opacity', 40);
+    // shown at once in the full form too (one value: the node's `type`)
+    expect(
+      (
+        (await run('scene.read-node', { node: id })) as unknown as {
+          value: { params: { type: { params: { alpha: number } } } };
+        }
+      ).value.params.type.params.alpha,
+    ).toBe(0.4);
     await read();
-    expect(ran.at(-1)).toEqual({
+    expect(ran.at(-1)).toMatchObject({
       id: 'representation.update',
       args: { ref: id, path: 'type.params.alpha', value: 0.4 },
     });
@@ -199,22 +207,30 @@ describe('the scene inspector', () => {
     const type = form.values.value.type as { name: string; params: Record<string, unknown> };
     form.setAt('type', { ...type, params: { ...type.params, alpha: 0.7 } });
     await read();
-    expect(ran.at(-1)).toEqual({
+    expect(ran.at(-1)).toMatchObject({
       id: 'representation.update',
       args: { ref: id, path: 'type.params.alpha', value: 0.7 },
     });
   });
 
-  it('EC-42: a change from elsewhere waits while the person edits, then lands', async () => {
+  it('a change from elsewhere lands at once on a row not held; a row held by its press keeps what is being edited', async () => {
     const m = make();
     const id = await inspectCartoon();
     const i = m.current.value!;
-    i.setEditing(true);
     await run('representation.update', { ref: id, path: 'type.params.alpha', value: 0.3 });
     await read();
-    expect(i.quick.value!.values.value).toMatchObject({ opacity: 100 });
-    i.setEditing(false);
     expect(i.quick.value!.values.value).toMatchObject({ opacity: 30 });
+    i.quick.value!.begin('opacity');
+    i.quick.value!.setAt('opacity', 60);
+    await run('representation.update', { ref: id, path: 'type.params.alpha', value: 0.2 });
+    await read();
+    expect(i.quick.value!.values.value).toMatchObject({ opacity: 60 });
+    i.quick.value!.cancel('opacity');
+    await plugin.commands.transactions.idle();
+    await read();
+    await run('representation.update', { ref: id, path: 'type.params.alpha', value: 1 });
+    await read();
+    expect(i.quick.value!.values.value).toMatchObject({ opacity: 100 });
   });
 
   it('F-REPR-2: the swatches list the common themes that apply, painted; a theme runs colorTheme.name', async () => {
@@ -342,35 +358,21 @@ describe('the scene inspector', () => {
     expect(i.node.value.label).toBe('Protein');
   });
 
-  it('bug 1: a slider drag is one gesture: 20 updates are one undo step', async () => {
+  it('bug 1: a slider drag is one transaction: 20 updates are one undo step', async () => {
     const m = make();
     const id = await inspectCartoon();
     const i = m.current.value!;
     const steps = plugin.models.history.steps.value.length;
-    i.beginGesture();
+    i.quick.value!.begin('opacity');
     for (let k = 1; k <= 20; k++) i.quick.value!.setAt('opacity', 100 - k);
     await plugin.settle();
-    i.endGesture();
-    // the next run ends the gesture's group
-    await run('scene.describe', {});
+    i.quick.value!.commit('opacity');
+    await plugin.commands.transactions.idle();
     await read();
-    expect(ran.filter((r) => r.id === 'representation.update').every((r) => r.gesture === ran.at(-1)?.gesture)).toBe(
-      true,
-    );
+    const updates = ran.filter((r) => r.id === 'representation.update');
+    expect(updates.every((r) => r.gesture === updates.at(-1)?.gesture)).toBe(true);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     expect((plugin.models.scene.get(id) && (await readAlpha(id))) as number).toBeCloseTo(0.8);
-  });
-
-  it('bug 3, EC-42: a lagging update does not move the quick section while a press is held; it lands at release', async () => {
-    const m = make();
-    const id = await inspectCartoon();
-    const i = m.current.value!;
-    i.beginGesture();
-    await run('representation.update', { ref: id, path: 'type.params.alpha', value: 0.25 });
-    await read();
-    expect(i.quick.value!.values.value).toMatchObject({ opacity: 100 });
-    i.endGesture();
-    expect(i.quick.value!.values.value).toMatchObject({ opacity: 25 });
   });
 
   it('bug 2: the quick section follows the type: Cartoon → Ball & Stick → Cartoon, made again (Size only with a size factor; the default plugin registers no surface type)', async () => {
@@ -390,6 +392,25 @@ describe('the scene inspector', () => {
     await read();
     expect(i.quick.value).not.toBe(surface);
     expect(Object.keys(i.quick.value!.params)).toEqual(['opacity', 'size']);
+  });
+
+  it('the eye through `models.scene.edit`: every reader of the node flips in the flush it is pressed, one step', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    const steps = plugin.models.history.steps.value.length;
+    i.toggleVisible();
+    // before any run ended: the scene's node (the tree's row, the inspector's header) and the inspector's own
+    expect(plugin.models.scene.get(id)?.visible).toBe(false);
+    expect(i.node.value.visible).toBe(false);
+    await plugin.commands.transactions.idle();
+    await read();
+    expect(ran.at(-1)).toMatchObject({ id: 'scene.set-visibility', args: { node: id, visible: false } });
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    i.toggleVisible();
+    expect(plugin.models.scene.get(id)?.visible).toBe(true);
+    await plugin.commands.transactions.idle();
+    await read();
   });
 
   it('an entity row: its header and eye (`contents.set-visibility`), no form', async () => {

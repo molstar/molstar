@@ -446,17 +446,18 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   and makes the rows again once per burst of changes (a microtask), keeping a row whose shape is the same, so its
   element stays; what a pass did not read is let go.
 - **Labels** are `sceneDisplayLabels` per list (EC-32: "1CBS", "1CBS (2)"), never stored.
-- **A row**: its kind icon, label, facts on the label's line (B6), a Loading mark while pending, the own-look dot (a
-  representation with its own values of the look's defaults, `looks.overrides`), the eye (`scene.set-visibility`; the
-  Components group's `<structure>/components`; an Entities row's `contents.set-visibility`), "…" (a node with a menu). A
-  saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`@molstar/ui`'s `SnfgGlyph` from the
-  node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
-  (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden node's row dims.
-  The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's),
-  leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no
-  listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making
-  the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s
-  row, styles §8.5).
+- **A row**: its kind icon, label, facts on the label's line (B6), a Loading mark once pending past the wait (the busy
+  overlay's, `viewerSpec.busy.showAfterMs`, 1,000 ms; `delayed`: a hide, a show or a quick update never flash it), the
+  own-look dot (a representation with its own values of the look's defaults, `looks.overrides`), the eye
+  (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's
+  `contents.set-visibility`), "…" (a node with a menu). A saccharide's row (a branched entity's leaf) draws its SNFG
+  symbol for its icon (`@molstar/ui`'s `SnfgGlyph` from the node's `saccharide`: the plugin maps the residue to its
+  symbol), its name in the icon's tooltip (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would
+  appreciate that". A hidden node's row dims. The pointer over a row runs
+  `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it `hover.clear`: one
+  pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
+  follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
+  hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, Escape unpicks, a node that
   goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never replaces a
   person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation: its
@@ -609,18 +610,22 @@ one look, and a row's buttons are where every row has them.
   it belongs where a theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
-  `color-theme:<name>`, `size-theme:<name>`); an edit runs the kind's update command with the changed path
-  (`changedPath`: the deepest key the values part at, a mapped value's `name`); Color theme's help is the viewer's
-  (`help`, ui's param help over the engine's: `representationThemeHelp`). Representations have one, and a node whose
-  kind names its update command (`SceneNode.update`, plugin › Scene › Kinds: Assembly symmetry's axes).
-- **A press is a gesture**: from a press in the quick section or the full form to its release, the runs carry one
-  `gesture`, so a slider's drag is one undo step (`coalesce`).
-- **Following** (EC-42): a change from elsewhere loads into the forms, sharing what is equal (`keepSame`), so only the
-  changed rows render (the representative: a representation's full form, over 100 controls open at three levels, renders
-  in one frame; an edit typed into a field renders that one row, with at most two writes); while the focus is in the
-  full form, or a press is held, the load waits until it ends. The quick section's edits are whole runs (a tile, a
-  type), so the focus on one holds nothing: the full form shows their result at once, one state (L1, the author's look).
-  A refused edit loads the node's values back.
+  `color-theme:<name>`, `size-theme:<name>`); Color theme's help is the viewer's (`help`, ui's param help over the
+  engine's: `representationThemeHelp`). Representations have one, and a node whose kind names its update command
+  (`SceneNode.update`, plugin › Scene › Kinds: Assembly symmetry's axes).
+- **Every edit is a transaction** (ui commands §4.8, params §2–4): a row's edit is one on the node's param at its form
+  path (`models.scene.editParam`, `cell:<ref>/<path>`, sent through the kind's update command naming only what changed:
+  plugin › Scene › Read a node), a slider's drag live from press to release, one step. The quick section's Opacity
+  (÷ 100) and Size are the full form's `type` (one key), so both show one value at once; a type from the strip, the
+  Uniform tile's picker the same (the picker's drag, a press on what is no form row, one transaction kept until its
+  release). The header's eye is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it
+  is pressed (the inspector takes the node at once and reads its params after).
+- **Following**: a change from elsewhere loads into the forms at once, committed ⊕ pending, sharing what is equal
+  (`keepSame`), so only the changed rows render (the representative: a representation's full form, over 100 controls
+  open at three levels, renders in one frame; an edit typed into a field renders that one row, with at most two writes);
+  a row held by its press keeps what is being edited (params §4), every other row follows. A refused edit rolls back
+  with its reason. Why no whole-form hold (EC-42's): each row's transaction keeps its own value, so the rest of the form
+  needs no wait.
 - **The form's rows** are `@molstar/ui`'s: past two levels a group opens as a page with a way back (EC-251); a param no
   editor claims shows its value with "Open where it lives" (EC-248), which opens the state tree at the node and path
   (`view.open { view: 'state-tree', context: { node, path } }`), offered only with the state tree's commands.
