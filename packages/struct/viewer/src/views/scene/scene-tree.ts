@@ -29,13 +29,12 @@ import {
   placeBodyKey,
   placeKey,
   placeOf,
-  placeOfBody,
   SceneOther,
   type SceneOtherHost,
   sameItem,
 } from './scene-other.js';
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
-import { FramedStructures, isPickedGroup, pickedGroup } from '../trajectory/frame-rows.js';
+import { FramedStructures, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
 import { densityKey, densityOf } from '../volume/volume-words.js';
 import { SceneVolumes } from './scene-density.js';
@@ -43,6 +42,7 @@ import { SceneParticles } from '../particles/scene-particles.js';
 import { nodeMenu } from './scene-menus.js';
 import { delayed, type WaitTimers } from '../delayed.js';
 import { BusyAfterMs } from '../../status.js';
+import { pickedOf } from './scene-pick.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 export { shareScenePicked } from './scene-picked.js';
@@ -119,9 +119,6 @@ const count = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
 
 /** The tree's model (viewer › Scene › Tree). */
-/** How long a click on the picked row waits for a double-click's second click before it unpicks. */
-export const DoubleClickMs = 300;
-
 export class SceneTreeModel {
   readonly #rows = new State<readonly SceneRow[]>([]);
   readonly #expanded = new State<ReadonlySet<string>>(new Set());
@@ -244,11 +241,7 @@ export class SceneTreeModel {
   #flatten() {
     this.#touched = new Set();
     // a node gone takes its pending wait with it (its subscription and timer), not kept until dispose
-    for (const [id, p] of this.#pendings) {
-      if (this.#scene.node(id).value) continue;
-      p.stop();
-      this.#pendings.delete(id);
-    }
+    for (const [id, p] of this.#pendings) if (!this.#scene.node(id).value && this.#pendings.delete(id)) p.stop();
     const out: SceneRow[] = [];
     const open = new Set<string>();
     const labels = new Map<Ref, string>();
@@ -442,18 +435,12 @@ export class SceneTreeModel {
    * (`toggle`; the view waits out a double-click, which activates: `unpicks`); Show all shows the rest; `add`: Shift.
    */
   pick(row: SceneRow, add = false, toggle = true) {
-    const pickNode = (id: Ref) => (toggle && id === this.#picked.value ? this.unpick() : this.pickNode(id));
-    if (row.type === 'show-all') this.showAll(row.list!);
-    else if (row.type === 'node') pickNode(row.id!);
-    else if (row.type === 'density') pickNode(row.key);
-    else if (row.type === 'place') {
-      if (toggle && row.key === this.#picked.value) return this.unpick();
-      this.pickNode(row.key);
-      this.other.rows?.picked(row);
-    } else if (row.type === 'place-body') pickNode(placeOfBody(row.key));
-    else if (row.type === 'group' && isPickedGroup(row.group)) pickNode(row.key);
-    // a list's frame row: its list (the playback is in the list's inspector)
-    else if (row.type === 'group' && row.group === 'frames') pickNode(row.structure!);
+    const id = pickedOf(row);
+    if (id !== undefined) {
+      if (toggle && id === this.#picked.value) return this.unpick();
+      this.pickNode(id);
+      if (row.type === 'place') this.other.rows?.picked(row);
+    } else if (row.type === 'show-all') this.showAll(row.list!);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {
@@ -465,18 +452,7 @@ export class SceneTreeModel {
 
   /** Whether a click on the row unpicks it (its node is the picked one): the view waits out a double-click first. */
   unpicks(row: SceneRow): boolean {
-    const id =
-      row.type === 'node'
-        ? row.id
-        : row.type === 'density' || row.type === 'place'
-          ? row.key
-          : row.type === 'place-body'
-            ? placeOfBody(row.key)
-            : row.type === 'group' && isPickedGroup(row.group)
-              ? row.key
-              : row.type === 'group' && row.group === 'frames'
-                ? row.structure
-                : undefined;
+    const id = pickedOf(row);
     return id !== undefined && id === this.#picked.value;
   }
 

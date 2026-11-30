@@ -8,7 +8,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DoubleClickMs } from '../views/scene/scene-tree.js';
+import { DoubleClickMs } from '../views/scene/scene-pick.js';
 import { DomProbe, flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
