@@ -12,7 +12,9 @@ at Gate 1.
 
 ## In progress
 
-- PATTERNS (`briefs/patterns.md`) and STATE (`briefs/state.md`): starting (2026-11-30, "start the next step").
+- PATTERNS (`briefs/patterns.md`) and STATE (`briefs/state.md`): running (2026-11-30, "start the next step").
+- SEQUENCE (`briefs/sequence.md`): started beside them (2026-11-30, "Yes, start SEQUENCE"); worktree
+  `.claude/worktrees/sequence`, branch `struct/sequence` at `373880a1d`.
 
 - TX: merged (`77599a6f4`; merge checks green: 6,425 tests, layout 915 pages 0).
 - MOCKS: merged (`18589a784`); its questions wait for Gate 1.

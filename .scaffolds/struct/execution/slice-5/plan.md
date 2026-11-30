@@ -106,7 +106,9 @@ state tree and Animation panels, Snapshots and Story, the view menu and layout m
 Extras and Unit cell, the quick Types, Export's session form, the command menu, Select mode's squeeze. **SEQUENCE**
 (strong): the band's entries.
 
-Order: PATTERNS with STATE first (every other lane uses both), then SELECTION with SHELL, then SEQUENCE.
+Order: PATTERNS with STATE first (every other lane uses both), then SELECTION with SHELL, then SEQUENCE. SEQUENCE moved
+up beside PATTERNS and STATE (the author, 2026-11-30: "Yes, start SEQUENCE"): neither touches the band; SELECTION and
+SHELL wait on both (`briefs/sequence.md`).
 
 ### Last: measure, finalize
 
