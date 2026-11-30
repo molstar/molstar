@@ -1533,11 +1533,13 @@ every path edit refuses the same malformed calls, a host's or an agent's as a fo
   parts read now, held compiled as a one-part union `expression`: a place of its own, so it never replaces a person's
   transparency layer); only layers at 1 (and a show's `clear`) count as hides. Show removes the hides at the target's
   place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
-  step. One step each (a group of the layer commands: a lane run never runs another directly); a target that selects
-  nothing is `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is
-  `struct.selection.empty` with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume
-  or a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why
-  layers: hide then show restores the same look, a hide never splits a component.
+  step. One step each (a group of the layer commands: a lane run never runs another directly), said in words: the step
+  "Hide 1 residue", the message "Hidden: 1 residue, transparency 100 %" ("Shown: …"; the selection's part as its summary
+  words, else the target's), so the status toast says what was done with Undo; a target that selects nothing is
+  `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is `struct.selection.empty`
+  with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume or a shape hides from
+  its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why layers: hide then show
+  restores the same look, a hide never splits a component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.

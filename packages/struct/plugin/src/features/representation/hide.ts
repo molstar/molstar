@@ -21,6 +21,7 @@ import type { ScriptExpression, Target, TargetInput } from '../../selection/type
 import type { StructFeatureContext } from '../../spec.js';
 import { compileTarget } from '../component/index.js';
 import { componentKey, lociOf } from '../component/target.js';
+import { nodeWords, targetWords } from '../../commands/step-words.js';
 
 /** A hide's transparency: none of the target is drawn. */
 const Hidden = 1;
@@ -83,7 +84,22 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
    * The layer commands in one group joined by this run's signal: one step (plugin › Commands, Runner). A plain run of
    * them from this lane run would be refused (a lane run never waits for another, ui's commands §4.7).
    */
-  const inGroup = async (label: string, signal: AbortSignal, runs: readonly (readonly [string, object])[]) => {
+  /**
+   * What a hide or show acted on, in the person's words (the status toast's, plugin › Commands › Results): the
+   * selection's part ("1 residue"), else the target's words.
+   */
+  const words = (target: TargetInput) => {
+    const sel = (ctx.models as { selection?: { summary: { value: { atoms?: string } } } }).selection;
+    if (target === 'selection' && sel?.summary.value.atoms) return sel.summary.value.atoms;
+    return targetWords(target, nodeWords(ctx.models.scene));
+  };
+
+  const inGroup = async (
+    label: string,
+    signal: AbortSignal,
+    runs: readonly (readonly [string, object])[],
+    message = label,
+  ) => {
     const r = await ctx.commands.group(
       label,
       async (scope) => {
@@ -97,7 +113,7 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
     );
     if (!r.ok)
       throw codedError((r as { detail?: { code?: string } }).detail?.code ?? 'struct.layer.bad-value', r.message);
-    return { ...Changed(label), label };
+    return { ...Changed(message), label };
   };
 
   const hide: StructCommand<{ target: TargetInput }>['run'] = async (args, _c, signal, options) => {
@@ -105,10 +121,13 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
     // hidden already where every structure has a hide at its place
     if (parts.every((p) => hides(p.structure).some((h) => !h.clear && h.key === p.key)))
       return Unchanged('It is hidden already');
+    const what = words(args.target);
     return inGroup(
-      'Hide',
+      `Hide ${what}`,
       options.signal ?? signal,
       byPlace(parts).map((target) => ['representation.add-layer', { target, kind: 'transparency', value: Hidden }]),
+      // a hide is a transparency layer at 100 %: said so, with Undo (the status toast's)
+      `Hidden: ${what}, transparency 100 %`,
     );
   };
 
@@ -133,7 +152,8 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
     const runs: [string, object][] = own.map((h) => ['representation.remove-layer', { ref: h.ref }]);
     for (const target of byPlace(wider))
       runs.push(['representation.add-layer', { target, kind: 'transparency', value: 'clear' }]);
-    return inGroup('Show', options.signal ?? signal, runs);
+    const what = words(args.target);
+    return inGroup(`Show ${what}`, options.signal ?? signal, runs, `Shown: ${what}`);
   };
 
   return { 'representation.hide': hide, 'representation.show': show } as unknown as CommandRuns;

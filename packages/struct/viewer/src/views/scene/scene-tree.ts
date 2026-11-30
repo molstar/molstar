@@ -428,18 +428,23 @@ export class SceneTreeModel {
     this.search('');
   }
 
-  /** A click on a row: its node is picked (the inspector shows it); Show all shows the rest; `add`: Shift held. */
-  pick(row: SceneRow, add = false) {
+  /**
+   * A click on a row: its node is picked (the inspector shows it), and a second click on the picked row unpicks it
+   * (`toggle`; not the second click of a double-click, which activates); Show all shows the rest; `add`: Shift held.
+   */
+  pick(row: SceneRow, add = false, toggle = true) {
+    const pickNode = (id: Ref) => (toggle && id === this.#picked.value ? this.unpick() : this.pickNode(id));
     if (row.type === 'show-all') this.showAll(row.list!);
-    else if (row.type === 'node') this.pickNode(row.id!);
-    else if (row.type === 'density') this.pickNode(row.key);
+    else if (row.type === 'node') pickNode(row.id!);
+    else if (row.type === 'density') pickNode(row.key);
     else if (row.type === 'place') {
+      if (toggle && row.key === this.#picked.value) return this.unpick();
       this.pickNode(row.key);
       this.other.rows?.picked(row);
-    } else if (row.type === 'place-body') this.pickNode(placeOfBody(row.key));
-    else if (row.type === 'group' && isPickedGroup(row.group)) this.pickNode(row.key);
+    } else if (row.type === 'place-body') pickNode(placeOfBody(row.key));
+    else if (row.type === 'group' && isPickedGroup(row.group)) pickNode(row.key);
     // a list's frame row: its list (the playback is in the list's inspector)
-    else if (row.type === 'group' && row.group === 'frames') this.pickNode(row.structure);
+    else if (row.type === 'group' && row.group === 'frames') pickNode(row.structure!);
     else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
     else if (row.focus === 'recent') void this.focus?.pick(row);
     else if (row.type === 'focus') {

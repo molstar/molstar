@@ -116,15 +116,15 @@ describe('createHistoryRows', () => {
     ]);
   });
 
-  it('lists a group’s latest runs, a row for the earlier ones, all of them kept when expanded', () => {
+  it('a group’s runs collapsed: the first shown, "+N more" for the rest (those no longer kept too), all when opened', () => {
     const runs = Array.from({ length: 30 }, (_, i) => `run ${i}`);
     const folded = createHistoryRows({ runs: 3 })([step(1, runs, 5)], []);
-    expect(folded.map((x) => x.key)).toEqual(['start', 's1', 'm1', 'r1:32', 'r1:33', 'r1:34']);
-    expect(folded[2]).toMatchObject({ kind: 'more', earlier: 32, expandable: true, expanded: false });
+    expect(folded.map((x) => x.key)).toEqual(['start', 's1', 'r1:0', 'r1:1', 'r1:2', 'm1']);
+    expect(folded[2]).toMatchObject({ label: 'run 0' });
+    expect(folded[5]).toMatchObject({ kind: 'more', earlier: 32, expandable: true, expanded: false });
     const open = createHistoryRows({ runs: 3 })([step(1, runs, 5)], [], new Set([1]));
-    expect(open).toHaveLength(3 + 30);
-    expect(open[2]).toMatchObject({ kind: 'more', earlier: 5, expanded: true });
-    expect(open[3]).toMatchObject({ key: 'r1:5', label: 'run 0' });
+    expect(open).toHaveLength(2 + 30 + 1);
+    expect(open.at(-1)).toMatchObject({ kind: 'more', earlier: 5, expanded: true });
     // Few runs: no row of more.
     expect(createHistoryRows({ runs: 3 })([step(2, ['a', 'b'])], []).map((x) => x.kind)).toEqual([
       'start',
@@ -132,6 +132,16 @@ describe('createHistoryRows', () => {
       'run',
       'run',
     ]);
+  });
+
+  it('repeats in a row merged ("Remove component ×3"); a first run saying the step’s title left out', () => {
+    const s = { ...step(1, ['s1', 'Remove component', 'Remove component', 'Remove component', 'Hide']) };
+    const r = createHistoryRows({ runs: 3 })([s], []);
+    expect(r.filter((x) => x.kind === 'run').map((x) => (x as { label: string }).label)).toEqual([
+      'Remove component ×3',
+      'Hide',
+    ]);
+    expect(r.some((x) => x.kind === 'more')).toBe(false);
   });
 });
 
@@ -276,14 +286,14 @@ describe('HistoryView', () => {
     document.body.append(el);
     dispose = render(() => <HistoryView history={history} runs={4} />, el);
     flush();
-    expect(labels(el)).toEqual(['Start', 'Turn', '11 earlier runs', 'call 11', 'call 12', 'call 13', 'call 14']);
+    expect(labels(el)).toEqual(['Start', 'Turn', 'call 0', 'call 1', 'call 2', 'call 3', '+11 more']);
     const more = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Show all')!;
     expect(more.getAttribute('aria-pressed')).toBe('false');
     expect(more.getAttribute('aria-label')).toBe('Show all runs of Turn');
     more.click();
     flush();
-    expect(labels(el)).toHaveLength(2 + 1 + 15);
-    expect(labels(el)[2]).toBe('All 15 runs');
+    expect(labels(el)).toHaveLength(2 + 15 + 1);
+    expect(labels(el).at(-1)).toBe('All 15 runs');
     const pressed = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Show all');
     expect(pressed?.getAttribute('aria-pressed')).toBe('true');
   });

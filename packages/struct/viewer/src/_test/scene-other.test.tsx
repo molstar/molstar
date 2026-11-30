@@ -241,7 +241,7 @@ describe("Scene's other rows", () => {
     await settle();
     const row = placeRow('marker.row.main', lazyPlugin);
     expect(row.textContent).toContain('one mark');
-    await click(row);
+    // still picked: its body over the stub (a second click would unpick it)
     expect(inspector().querySelector('[data-marker="body"]')).toBeTruthy();
   });
 

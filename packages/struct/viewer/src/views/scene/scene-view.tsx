@@ -217,7 +217,8 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       expanded={model.expanded}
       onToggle={(r, open) => model.setOpen(r, open)}
       selected={model.picked}
-      onPick={(r, e) => model.pick(r, e.shiftKey)}
+      // a second click on the picked row unpicks it; the second click of a double-click is the activation's
+      onPick={(r, e) => model.pick(r, e.shiftKey, !(e instanceof MouseEvent && e.detail > 1))}
       onActivate={(r) => model.activate(r)}
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"

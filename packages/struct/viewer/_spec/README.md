@@ -458,11 +458,11 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
   follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
   hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
-- **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, Escape unpicks, a node that
-  goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never replaces a
-  person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation: its
-  component; an Entities row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the
-  picked component.
+- **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
+  row unpicks it (not a double-click's second click: that one activates), Escape unpicks, a node that goes is unpicked
+  (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never replaces a person's pick.
+  Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation: its component; an Entities
+  row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the picked component.
 - **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33; what the earlier viewer offered for these
   nodes stays reachable): a structure: Preset › (the representation presets, by group: `structure.apply-preset`), Focus,
   Select (`selection.set` of its atoms), Add a component of the selection (`component.add`), Move… (the move tool on it,

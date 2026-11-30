@@ -61,6 +61,10 @@ export interface HistoryViewLabels {
   readonly empty: string;
   /** A group's runs above those shown (folded, or no longer kept). */
   readonly earlierRuns: (count: number) => string;
+  /** A group's runs past the first shown ("+7 more": folded, or no longer kept). */
+  readonly moreRuns: (count: number) => string;
+  /** A run repeated in a row, merged ("Remove component ×3"). */
+  readonly repeated: (label: string, count: number) => string;
   /** A group's every kept run shown. */
   readonly allRuns: (count: number) => string;
   /** The toggle's text (pressed: every kept run listed). */
@@ -93,6 +97,8 @@ export const DefaultHistoryViewLabels: HistoryViewLabels = {
   list: 'Steps',
   empty: 'Nothing has happened yet. Each change shows here; Undo takes the latest back.',
   earlierRuns: (n) => `${n} earlier run${n === 1 ? '' : 's'}`,
+  moreRuns: (n) => `+${n} more`,
+  repeated: (label, n) => `${label} ×${n}`,
   allRuns: (n) => `All ${n} runs`,
   showRuns: 'Show all',
   showRunsName: (step) => `Show all runs of ${step}`,
@@ -137,7 +143,7 @@ export type HistoryRow =
       readonly kind: 'more';
       readonly key: string;
       readonly step: HistoryStep;
-      /** Runs above those shown: folded, or past the model's `maxRuns`. */
+      /** Runs past those shown ("+N more"): folded, or past the model's `maxRuns`. */
       readonly earlier: number;
       /** Every kept run is listed. */
       readonly expanded: boolean;
@@ -166,14 +172,18 @@ interface CachedStep {
 }
 
 /**
- * History's rows (history §4), kept between calls: the start, the steps done oldest first (a group's latest `runs` (10)
- * runs under it, a row for the earlier ones), the position at the latest, then the undone steps Redo would put back, the
+ * History's rows (history §4), kept between calls: the start, the steps done oldest first (a group's runs under it,
+ * collapsed: repeats in a row merged ("Remove component ×3", `repeated`), a first run that says the step's own title
+ * left out, the first `runs` (3) shown and "+N more" for the rest, opened by its toggle), the position at the latest, then the undone steps Redo would put back, the
  * next first. A step whose object and place are unchanged keeps its rows as they were, and a changed one keeps those of
  * its rows that are the same: a long turn published per run rebuilds its own step's rows and the list's order, not
  * every row (a row is `lastRuns`' at most `runs`, never the whole list). DOM-free: a headless host lists the same.
  */
-export function createHistoryRows(options: { readonly runs?: number } = {}): HistoryRows {
-  const cap = Math.max(1, options.runs ?? 10);
+export function createHistoryRows(
+  options: { readonly runs?: number; readonly repeated?: (label: string, count: number) => string } = {},
+): HistoryRows {
+  const cap = Math.max(1, options.runs ?? 3);
+  const repeated = options.repeated ?? DefaultHistoryViewLabels.repeated;
   let cache = new Map<number, CachedStep>();
   let start: Extract<HistoryRow, { kind: 'start' }> | undefined;
   return (steps, redoable, expanded = NoneExpanded) => {
@@ -209,7 +219,7 @@ export function createHistoryRows(options: { readonly runs?: number } = {}): His
           current,
           reachable,
           expanded: open,
-          rows: stepRows(step, undone, current, reachable, open, cap, c?.rows),
+          rows: stepRows(step, undone, current, reachable, open, cap, repeated, c?.rows),
         };
       }
       next.set(step.id, c);
@@ -222,6 +232,20 @@ export function createHistoryRows(options: { readonly runs?: number } = {}): His
   };
 }
 
+/** The runs a folded step reads at most to find its first rows (repeats merged: a long run of one label). */
+const FoldedScan = 64;
+
+/** Runs in order with repeats in a row merged: each label and how many times it ran in a row. */
+export function mergedRuns(runs: readonly string[]): { label: string; count: number }[] {
+  const out: { label: string; count: number }[] = [];
+  for (const r of runs) {
+    const last = out[out.length - 1];
+    if (last && last.label === r) last.count++;
+    else out.push({ label: r, count: 1 });
+  }
+  return out;
+}
+
 /** A step's rows, those the same as before (`previous`, by key) kept as they were. */
 function stepRows(
   step: HistoryStep,
@@ -230,20 +254,45 @@ function stepRows(
   reachable: boolean,
   open: boolean,
   cap: number,
+  repeated: (label: string, count: number) => string,
   previous: readonly HistoryRow[] | undefined,
 ): HistoryRow[] {
   const made: HistoryRow[] = [{ kind: 'step', key: `s${step.id}`, step, undone, current, reachable }];
-  const count = step.runCount;
-  if (count > 1) {
-    const kept = count - step.droppedRuns;
-    const expanded = kept > cap && open;
-    const shown = step.lastRuns(expanded ? kept : cap);
-    const first = count - shown.length;
-    if (first > 0 || expanded) {
-      made.push({ kind: 'more', key: `m${step.id}`, step, earlier: first, expanded, expandable: kept > cap, undone });
+  if (step.runCount > 1) {
+    const kept = step.runCount - step.droppedRuns;
+    // folded, a prefix is enough (a long turn republishes its step per run: never every run per publish); open, all
+    const scan = open ? kept : Math.min(kept, FoldedScan);
+    const raw = step.firstRuns ? step.firstRuns(scan) : step.lastRuns(kept).slice(0, scan);
+    const runs = mergedRuns(raw);
+    // the first run saying the step's own title says nothing new ("VMD: mol pdbload 1cbs" under itself)
+    if (runs[0]?.label === step.label) {
+      if (runs[0].count > 1) runs[0] = { label: runs[0].label, count: runs[0].count - 1 };
+      else runs.shift();
     }
+    const expandable = runs.length > cap || raw.length < kept;
+    const shown = expandable && !open ? runs.slice(0, cap) : runs;
     for (let i = 0; i < shown.length; i++) {
-      made.push({ kind: 'run', key: `r${step.id}:${first + i}`, label: shown[i], undone });
+      const r = shown[i];
+      made.push({
+        kind: 'run',
+        key: `r${step.id}:${i}`,
+        label: r.count > 1 ? repeated(r.label, r.count) : r.label,
+        undone,
+      });
+    }
+    // the rest: those folded and those past the scan, and those no longer kept (past the model's `maxRuns`)
+    let hidden = step.droppedRuns + (kept - raw.length);
+    for (let i = shown.length; i < runs.length; i++) hidden += runs[i].count;
+    if (hidden > 0 || (expandable && open)) {
+      made.push({
+        kind: 'more',
+        key: `m${step.id}`,
+        step,
+        earlier: hidden,
+        expanded: open && expandable,
+        expandable,
+        undone,
+      });
     }
   }
   if (!previous?.length) return made;
@@ -344,7 +393,7 @@ export function HistoryView(props: HistoryViewProps) {
     if (!next.delete(id)) next.add(id);
     expanded.set(next);
   };
-  const list = createHistoryRows({ runs: props.runs });
+  const list = createHistoryRows({ runs: props.runs, repeated: l.repeated });
   const rows = derive([history.steps, history.redoable, expanded], list);
   const busy = derive(history.running, (n) => n > 0);
   const undoTip = derive(
@@ -418,7 +467,7 @@ export function HistoryView(props: HistoryViewProps) {
           class={classes.row}
           role="listitem"
           level={1}
-          label={r.earlier ? l.earlierRuns(r.earlier) : l.allRuns(r.step.runCount)}
+          label={r.earlier ? l.moreRuns(r.earlier) : l.allRuns(r.step.runCount)}
           data-state={r.undone ? 'undone' : 'run'}
           data-more=""
           trailing={

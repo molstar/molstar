@@ -131,6 +131,24 @@ const nodeOf = (kind: string) =>
   ].find((n) => n.kind === kind)!;
 
 describe('Scene', () => {
+  it('a second click on the picked row unpicks it (the inspector back to "Pick a row"); a double-click keeps it picked', async () => {
+    await open();
+    const node = nodeOf('component');
+    const r = rowOfNode(node.id);
+    await click(r);
+    expect(r.getAttribute('aria-selected')).toBe('true');
+    expect(inspector().textContent).not.toContain('Pick a row to see it here.');
+    await click(rowOfNode(node.id));
+    expect(rowOfNode(node.id).getAttribute('aria-selected')).not.toBe('true');
+    expect(inspector().textContent).toContain('Pick a row to see it here.');
+    // a double-click: its first click picks, its second (detail 2) is the activation's
+    const again = rowOfNode(node.id);
+    again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    await settle();
+    expect(rowOfNode(node.id).getAttribute('aria-selected')).toBe('true');
+  });
+
   it('F-SCENE-1: nothing loaded says so, with Open Home', async () => {
     await open(false);
     expect(scene().textContent).toContain('Nothing loaded. Open Home or drop a file here.');
