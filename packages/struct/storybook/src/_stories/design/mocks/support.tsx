@@ -89,7 +89,7 @@ struct-mocks-root .mk-row-options .msui-params-params-form-label { padding-inlin
 struct-mocks-root .mk-row-options .mk-fold-body > .msui-params-params-form-form { margin-inline: calc(-1 * (var(--mk-row-text) + var(--msui-inner) + var(--msui-form-indent))) calc(-2 * var(--msui-inner)); }
 struct-mocks-root .mk-row-options .mk-fold-body .msui-params-params-form-label { padding-inline-start: calc(var(--mk-row-text) + var(--msui-form-indent)); }
 @container (width < 220px) {
-  struct-mocks-root .mk-row-options .msui-params-params-form-control { margin-inline: var(--mk-row-text) var(--msui-inner); }
+  struct-mocks-root .mk-row-options .msui-params-params-form-control { margin-inline-start: var(--mk-row-text); }
   struct-mocks-root .mk-row-options .mk-fold-body .msui-params-params-form-control { margin-inline-start: calc(var(--mk-row-text) + var(--msui-form-indent)); }
 }
 
