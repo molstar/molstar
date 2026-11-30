@@ -100,7 +100,8 @@ describe('the app: a selection of volume cells', () => {
     await openPanel();
     const actions = el.querySelector<HTMLElement>('[aria-label="Selection actions"]')!;
     const button = (text: string) =>
-      [...actions.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text)!;
+      // the actions toolbar names each button by its verb (its shown label may be shorter: Expand to's "Expand")
+      [...actions.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === text)!;
     const rows = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')];
     expect(button('Expand to').getAttribute('aria-disabled')).not.toBe('true');
     button('Expand to').click();
