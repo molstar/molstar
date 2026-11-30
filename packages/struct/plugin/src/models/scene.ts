@@ -13,6 +13,7 @@ import type { State as EngineState, StateObjectCell, StateTransform } from '@mol
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { EngineDataChange } from '../engine/bridge.js';
+import { withDotted } from './overlay.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { DefaultSceneConfig, type SceneConfig } from './scene-config.js';
 import { type CurrentSources, currentStructures } from './scene-current.js';
@@ -99,17 +100,9 @@ export function composeCell(transactions: Transactions | undefined, ref: Ref, pa
     if (!key.startsWith(prefix)) continue;
     const path = key.slice(prefix.length);
     if (path === 'visible') continue;
-    out = withPathValue(out, path.split('.'), v);
+    out = withDotted(out, path.split('.'), v) as object;
   }
   return out;
-}
-
-function withPathValue(value: unknown, path: readonly string[], v: unknown): object {
-  if (!path.length) return v as object;
-  const record = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-  const [head, ...rest] = path;
-  const next = withPathValue(record[head], rest, v);
-  return Object.is(record[head], next) ? record : { ...record, [head]: next };
 }
 
 export class StructSceneModel implements SceneModel {

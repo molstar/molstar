@@ -160,18 +160,31 @@ export function moveRuns(ctx: StructFeatureContext) {
     if (!r.ok) throw codedError(r.detail?.code ?? 'struct.move.not-movable', r.message);
   };
 
+  /** What can be moved and where each is now: the poses' read model reads them so (`models.move.poses`). */
+  const listNow = (): MoveInfo[] => {
+    const data: MoveInfo[] = [];
+    for (const n of ctx.models.scene.roots.value) {
+      if (!(Kinds as string[]).includes(n.kind)) continue;
+      try {
+        const { kind, placement } = placementOf(n.id);
+        data.push({ ref: n.id, kind, label: n.label, pose: readPose(placement) });
+      } catch {
+        // not movable (streamed, not drawn yet, its command not composed): not listed
+      }
+    }
+    return data;
+  };
+  const poses = ctx.models.move.read;
+  if (!poses.reader) {
+    poses.reader = listNow;
+    poses.refresh();
+  }
+
   return {
     async list() {
-      const data: MoveInfo[] = [];
-      for (const n of ctx.models.scene.roots.value) {
-        if (!(Kinds as string[]).includes(n.kind)) continue;
-        try {
-          const { kind, placement } = placementOf(n.id);
-          data.push({ ref: n.id, kind, label: n.label, pose: readPose(placement) });
-        } catch {
-          // not movable (streamed, not drawn yet, its command not composed): not listed
-        }
-      }
+      // read now, returned as it composes (committed ⊕ pending)
+      poses.refresh();
+      const data = ctx.models.move.poses.value;
       return { data, message: data.length === 1 ? '1 model can be moved' : `${data.length} models can be moved` };
     },
     async pose(args: { ref: Ref }) {

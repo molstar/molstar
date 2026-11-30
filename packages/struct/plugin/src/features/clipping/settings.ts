@@ -10,12 +10,15 @@
 // (`clipping.ghost`, its look kept while off, with the look's undo and session); the arrow's fade is this area's own
 // state (`ClippingModel`: a checkpoint level and the engine's custom state, so Undo and a snapshot keep it).
 
-import { State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Clip } from '@molstar/core/util/clip';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
+import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import type { StructCommand } from '../../commands/types.js';
+import { EngineRead, overlay } from '../../models/overlay.js';
+import type { Ref } from '../../models/scene-types.js';
 import { Changed, optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
@@ -23,6 +26,7 @@ import type { LookEffect } from '../canvas/look.js';
 import { patchLook } from '../canvas/look.js';
 import type { CanvasModel } from '../canvas/model.js';
 import { clippableCells } from './cuts.js';
+import type { CutInfo } from './params.js';
 
 /** How the cuts cut and what they leave: what `clipping.settings` sets and answers. */
 export interface ClipSettings {
@@ -42,8 +46,80 @@ export interface ClipSettings {
 
 export type ClipSettingsPatch = { -readonly [K in keyof ClipSettings]?: ClipSettings[K] };
 
-/** `models.clipping`: the area's own state (the arrow's fade, the active cut), read by the handles. */
+/** A cut's fields a transaction edits (`cut:<ref>/<field>`, plugin › Models › Overlay): `clipping.update`'s params. */
+export type CutField = 'invert' | 'position' | 'normal' | 'twist' | 'scale' | 'angle' | 'representations';
+
+/** A cut field's key (ui commands §4.8): the cut's ref and the field. */
+export const cutKey = (ref: Ref, field: CutField) => `cut:${ref}/${field}`;
+
+/** The ports the cuts' read model reads: the engine's writes, the transactions, the commands. */
+export interface CutsPorts {
+  readonly data: ReadonlyState<unknown>;
+  readonly transactions: Transactions;
+  readonly commands: () => { run(id: string, args: object, options: object): Promise<TxSent> };
+}
+
+/**
+ * `models.clipping`: the area's own state (the arrow's fade, the active cut), read by the handles, and the cuts as
+ * `clipping.list` reads them, committed ⊕ pending (plugin › Tools › Clipping, Models › Overlay).
+ */
 export class ClippingModel {
+  /** The cuts' engine read (`clipping.list`'s reader, set by the commands). */
+  readonly read: EngineRead<readonly CutInfo[]>;
+  /** The cuts, committed ⊕ pending: an open edit of a cut's field shows in every reader at once. */
+  readonly cuts: ReadonlyState<readonly CutInfo[]>;
+  readonly #ports: CutsPorts | undefined;
+
+  constructor(ports?: CutsPorts) {
+    this.#ports = ports;
+    const empty: readonly CutInfo[] = [];
+    this.read = new EngineRead(ports?.data ?? new State(0), empty);
+    this.cuts = ports
+      ? overlay(this.read.value, ports.transactions, 'cut:', (cuts, key, v) => {
+          const [ref, field] = key.slice(4).split('/');
+          const i = cuts.findIndex((c) => c.ref === ref);
+          if (i < 0 || Object.is((cuts[i] as unknown as Record<string, unknown>)[field], v)) return cuts;
+          const out = cuts.slice();
+          out[i] = { ...cuts[i], [field]: v } as CutInfo;
+          return out;
+        })
+      : this.read.value;
+  }
+
+  /** The cuts as the engine has them, no edit laid over. */
+  committed(): readonly CutInfo[] {
+    return this.read.value.value;
+  }
+
+  /**
+   * A cut field's edit (ui commands §4.8): `clipping.update { ref, params: { [field] } }` with the transaction's gesture
+   * (it coalesces: a drag is one step). What it cuts is a choice judged at its end (`live: false`, an empty set
+   * refused, EC-97); the rest live.
+   */
+  edit(ref: Ref, field: CutField): Transaction<unknown> {
+    const ports = this.#ports;
+    if (!ports) throw new Error('The clipping model has no transactions');
+    const choice = field === 'representations';
+    return ports.transactions.begin<unknown>({
+      key: cutKey(ref, field),
+      read: derive(
+        this.read.value,
+        (cuts) => (cuts.find((c) => c.ref === ref) as Record<string, unknown> | undefined)?.[field],
+      ),
+      equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+      live: !choice,
+      label: 'Change a cut',
+      ...(choice
+        ? {
+            validate: (v: unknown) =>
+              Array.isArray(v) && v.length ? undefined : 'That is all the cut is on: remove the cut instead',
+          }
+        : {}),
+      send: (value, { gesture }) =>
+        ports.commands().run('clipping.update', { ref, params: { [field]: value } }, { gesture }),
+    });
+  }
+
   readonly fadeNormal = new State(false);
   /** The active cut: its handles shown (the clip tool's, `clipping.handles`), by its ref. */
   readonly active = new State<string | undefined>(undefined);
@@ -168,7 +244,7 @@ export function settingsCommand(
         const canvas = (ctx.models as { canvas?: CanvasModel }).canvas;
         if (!canvas)
           throw codedError('struct.clipping.bad-params', 'The ghost is the canvas look’s: no canvas feature');
-        const look = canvas.look().value;
+        const look = canvas.committedLook().value;
         const params: Record<string, unknown> = {
           ...PD.getDefaultValues(Ghost),
           ...(look.clipping.ghost.params ?? {}),

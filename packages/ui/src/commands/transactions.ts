@@ -90,8 +90,6 @@ class Tx<T> implements Transaction<T> {
   readonly equals: (a: T, b: T) => boolean;
   sent = false;
   last: T | undefined;
-  /** The authoritative value when the latest send began: a settle waits until it moved (or equals the value). */
-  readAtSend: T | undefined;
   inflight: Promise<void> | undefined;
   hasQueued = false;
   queued: T | undefined;
@@ -134,7 +132,6 @@ class Tx<T> implements Transaction<T> {
     this.queued = undefined;
     this.sent = true;
     this.last = value;
-    this.readAtSend = this.spec.read.value;
     let sent: Promise<TxSent>;
     try {
       sent = this.spec.send(value, { gesture: this.gesture });
@@ -184,21 +181,9 @@ class Tx<T> implements Transaction<T> {
     }
     await this.drain();
     if (this.failure !== undefined) return this.#ended('failed', this.failure);
-    await this.#settled();
+    // settled at the last send's end (commands §4.8): a host's read models move inside its runs, so the read holds
+    // what the engine made of the value by then (the value itself, or what it normalised it to, unchanged included)
     return this.#ended('settled');
-  }
-
-  /** Settled: the authoritative value equals the sent one, or moved since the latest send began (§4.5). */
-  #settled(): Promise<void> {
-    const read = this.spec.read;
-    const now = () => !this.sent || this.equals(read.value, this.value) || read.value !== this.readAtSend;
-    if (now()) return Promise.resolve();
-    return new Promise((resolve) => {
-      const stop = read.listen(() => {
-        stop();
-        resolve();
-      });
-    });
   }
 
   cancel(reason = Cancelled): Promise<TxOutcome> {

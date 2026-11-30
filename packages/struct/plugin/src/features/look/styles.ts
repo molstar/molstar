@@ -136,7 +136,7 @@ export function ownedKeys(engine: PluginContext, keys: readonly LookKey[]): bool
 export const LastStyle = new WeakMap<object, QuickStyleId>();
 
 export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
-  const look = () => ctx.models.canvas.look().value;
+  const look = () => ctx.models.canvas.committedLook().value;
 
   const applyStyle: StructCommand<{ style: QuickStyleId }> = {
     id: 'structure.apply-style',

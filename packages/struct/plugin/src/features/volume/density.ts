@@ -54,13 +54,20 @@ export class DensityStreams {
   /** Reads a structure's streaming from the engine: set by the commands' chunk when it loads. */
   reader: ((structure: Ref) => Promise<StreamingState | undefined>) | undefined;
   #refreshing = false;
+  readonly #parsed = new Map<string, [Ref, string, string]>();
 
   constructor(
     private readonly transactions: Transactions,
     private readonly commands: () => StructCommandManager,
   ) {
     this.state = overlay(this.#committed, transactions, Prefix, (value, key, v) => {
-      const [structure, channel, field] = key.slice(Prefix.length).split('/');
+      // a key parsed once (a drag's every frame composes it again)
+      let parsed = this.#parsed.get(key);
+      if (!parsed) {
+        parsed = key.slice(Prefix.length).split('/') as [Ref, string, string];
+        this.#parsed.set(key, parsed);
+      }
+      const [structure, channel, field] = parsed;
       const s = value.get(structure);
       if (!s) return value;
       const next = withField(s, channel, field, v);

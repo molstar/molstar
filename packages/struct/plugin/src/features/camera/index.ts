@@ -219,7 +219,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     }),
     async run(args) {
       const id = viewId(args);
-      const look = ctx.models.canvas.look(id).value;
+      const look = ctx.models.canvas.committedLook(id).value;
       const fov = args.fov ?? look.camera.fov;
       if (look.camera.projection === args.projection && look.camera.fov === fov)
         return Unchanged(`The projection is already ${args.projection}`);

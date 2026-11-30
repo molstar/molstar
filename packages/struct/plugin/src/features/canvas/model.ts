@@ -8,7 +8,9 @@
 // `canvas.set`, undone, saved as the session's `look` per view) and the background shown over it (a view effect: never
 // saved, no undo step). A second view starts with a copy of the first's look.
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
+import { atDotted, overlay, withDotted } from '../../models/overlay.js';
 import { type CanvasLook, type MarkTones, markTonesOf } from './look.js';
 
 /** The selection's mark drawn over the look's (plugin › Selection › Marks): never saved, no undo step. */
@@ -20,6 +22,8 @@ export interface ShownMark {
 
 interface ViewLook {
   readonly look: State<CanvasLook>;
+  /** Committed ⊕ pending (plugin › Models › Overlay): made at the first read once the transactions are set. */
+  composed?: ReadonlyState<CanvasLook>;
   /** The look's mark tones, moved only when they change. */
   readonly tones: State<MarkTones>;
   readonly shown: State<number | undefined>;
@@ -59,9 +63,52 @@ export class CanvasModel {
     return this.initial();
   }
 
-  /** The look of view `id` (default the main one): `StructView.canvas`. */
+  /**
+   * The look of view `id` (default the main one): `StructView.canvas`, committed ⊕ pending (an open edit of a look's
+   * item, `look:<view>/<section>.<item>`, laid over: plugin › Models › Overlay).
+   */
   look(id?: string): ReadonlyState<CanvasLook> {
+    const v = this.of(id);
+    const t = this.#transactions;
+    if (!t) return v.look.asReadonly;
+    v.composed ??= overlay(v.look.asReadonly, t, `look:${id ?? this.defaultView}/`, (look, key, value) => {
+      const path = key.slice(key.indexOf('/') + 1).split('.');
+      return withDotted(look, path, value) as CanvasLook;
+    });
+    return v.composed;
+  }
+
+  /** The look the engine draws and a checkpoint keeps: no edit laid over. */
+  committedLook(id?: string): ReadonlyState<CanvasLook> {
     return this.of(id).look.asReadonly;
+  }
+
+  #transactions: Transactions | undefined;
+  #commands: (() => { run(id: string, args: object, options: object): Promise<TxSent> }) | undefined;
+
+  /** The transactions and commands a look's edit runs through (set once by the feature). */
+  attach(transactions: Transactions, commands: () => { run(id: string, args: object, o: object): Promise<TxSent> }) {
+    this.#transactions = transactions;
+    this.#commands = commands;
+  }
+
+  /**
+   * A look item's edit (ui commands §4.8): `look:<view>/<section>.<item>`, sent as `canvas.set { view, look: patch }`
+   * with the transaction's gesture (it coalesces: a drag is one step).
+   */
+  edit(view: string | undefined, path: string): Transaction<unknown> {
+    const t = this.#transactions;
+    const commands = this.#commands;
+    if (!t || !commands) throw new Error('The canvas model has no transactions');
+    const id = view ?? this.defaultView;
+    const steps = path.split('.');
+    return t.begin<unknown>({
+      key: `look:${id}/${path}`,
+      read: derive(this.of(id).look, (look) => atDotted(look, steps)),
+      label: 'Look',
+      send: (value, { gesture }) =>
+        commands().run('canvas.set', { view: id, look: withDotted({}, steps, value) }, { gesture }),
+    });
   }
 
   /**

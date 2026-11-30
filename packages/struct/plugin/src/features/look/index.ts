@@ -43,7 +43,12 @@ export type { StyleLayer, StyleLayerKind } from '../../models/looks.js';
 /** `plugin.models.looks`: the scene's palette, style layers per structure, a representation's overrides of the look. */
 export interface StructLooksModel {
   readonly palette: PaletteLevel['palette'];
+  /** A structure's style layers, committed ⊕ pending (plugin › Models › Overlay). */
   layers: StructLayersModel['layers'];
+  /** The layers as the engine has them. */
+  committedLayers: StructLayersModel['committed'];
+  /** A layer value's edit (`layer:<ref>`, `representation.update-layer`, one step). */
+  editLayer: StructLayersModel['edit'];
   /** The look's values a representation has its own value of (F-LOOK-2). */
   overrides(representation: Ref): readonly string[];
 }
@@ -132,6 +137,9 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
         scene,
         () => (ctx.models as { selection?: SelectionParts }).selection,
       );
+      // a layer's open edit is every reader's at once (plugin › Models › Overlay)
+      layers.transactions = ctx.commands.transactions;
+      layers.commands = () => ctx.commands as never;
       const deps: ApplyDeps = {
         presets,
         wrapped: byId,
@@ -143,6 +151,8 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
       const looks: StructLooksModel = {
         palette: palette.palette,
         layers: (s) => layers.layers(s),
+        committedLayers: (s) => layers.committed(s),
+        editLayer: (ref) => layers.edit(ref),
         overrides: (r) => lookOverrides(ctx.engine, r),
       };
       return { presets, themes, looks };

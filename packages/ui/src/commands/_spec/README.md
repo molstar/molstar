@@ -385,8 +385,10 @@ the host and an agent reach it.
   drag at 60 Hz over a 200 ms run sends a handful, ending on the last). Not live: one send at commit (a command that
   re-makes its object). The sends are ordinary runs: the lane serialises them, the manager adds no lock.
 - **`commit`**: `validate` judged on the last value only (an intermediate value, None mid-choice, is allowed), the value
-  sent if it was not, the sends awaited, the gesture ended (`endGesture`, one step), then **settled**: the read equals
-  the sent value, or moved after the last send began (until then the optimistic value shows: no flash back).
+  sent if it was not, the sends awaited, the gesture ended (`endGesture`, one step), then **settled** at the last send's
+  end: the optimistic value goes and the read shows what the engine made of it (the value, or its normalised one). Why
+  at the send's end: a host's read models move inside its runs, and a send the engine left unchanged moves no read, so
+  waiting for a move never ended.
 - **A failure rolls back**: a refused or thrown send, or a refused `validate`, ends it `failed` with the reason
   (`state(key).reason`, `failures`); the optimistic value goes in one flush. **`cancel`** drops it; a live one that sent
   puts `base` back within its gesture and ends it discarded (no step).

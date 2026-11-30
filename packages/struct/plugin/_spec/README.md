@@ -465,7 +465,12 @@ extension's under `ext[id]`). Each area adds its names to `StructModels` where i
   (`models.density.edit`, `models.scene.edit`), which makes the key, the send and whether it is live (from its command:
   one that re-makes is not).
 - **Composed**: `models.scene` (a node's `visible`), `scene.read-node` (a node's params), `models.density` (Volumes ›
-  Streaming).
+  Streaming), `models.canvas.look` (`look:<view>/<section>.<item>`, `edit`, `committedLook`: what the engine draws, the
+  checkpoint, the export and the marks read), `models.looks.layers` (`layer:<ref>`, `editLayer`, `committedLayers`),
+  `models.clipping.cuts` (`cut:<ref>/<field>`, `edit`, `committed`; `clipping.list` returns it; what a cut is on, a
+  choice: `live: false`, an empty set refused at its end, EC-97) and `models.move.poses` (`pose:<ref>`, `edit`,
+  `committed`; `move.list` returns it). A model read by its own command reads the engine again after each engine write
+  and each run of that command (`EngineRead`): an equal read keeps the value.
 - **The committed value, by name**: `models.<area>.committed(…)`, `scene.read-node { committed: true }`. History and
   checkpoints read the engine's tree (committed by construction); a save waits for the open edits first (Persistence).
 - **The engine reads sends, not the overlay**: the canvas follows a live edit a send behind, a `live: false` one at its

@@ -157,3 +157,96 @@ describe('models.scene and scene.read-node, committed ⊕ pending', () => {
     await tx.cancel();
   });
 });
+
+describe('the other read models, committed ⊕ pending', () => {
+  /** A read model's one value followed by a second reader: each change it is told. */
+  const follow = <T, V>(state: { value: T; listen(fn: (v: T) => void): () => void }, pick: (v: T) => V) => {
+    const seen: V[] = [];
+    const stop = derive(state as never, pick).listen((v: V) => seen.push(v));
+    return { seen, stop };
+  };
+
+  it('the canvas look: an item dragged shows in the look at once, the engine draws the committed one, one step', async () => {
+    const canvas = plugin.models.canvas;
+    const before = canvas.committedLook().value.background.color;
+    const { seen, stop } = follow(canvas.look(), (l) => l.background.color);
+    const steps = plugin.models.history.steps.value.length;
+    const tx = canvas.edit(undefined, 'background.color');
+    tx.update(0x112233);
+    tx.update(0x223344);
+    expect(seen.slice(0, 2)).toEqual([0x112233, 0x223344]);
+    expect(await tx.commit()).toEqual({ ok: true });
+    await plugin.settle();
+    expect(canvas.committedLook().value.background.color).toBe(0x223344);
+    expect(seen.at(-1)).toBe(0x223344);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect(before).not.toBe(0x223344);
+    stop();
+  });
+
+  it('a style layer’s value: every reader of the layers sees it, committed stays the engine’s until the commit', async () => {
+    await commands().run('representation.add-layer', { target: 'polymer', kind: 'transparency', value: 0.5 });
+    await plugin.settle();
+    const looks = plugin.models.looks;
+    const layer = looks.layers(structure).value.find((l) => l.kind === 'transparency')!;
+    const { seen, stop } = follow(looks.layers(structure), (ls) => ls.find((l) => l.ref === layer.ref)?.value);
+    const tx = looks.editLayer(layer.ref);
+    tx.update(0.25);
+    expect(seen).toEqual([0.25]);
+    expect(looks.committedLayers(structure).value.find((l) => l.ref === layer.ref)?.value).toBe(0.5);
+    // the layer as overlaid keeps its own words
+    expect(looks.layers(structure).value.find((l) => l.ref === layer.ref)?.where).toBeTruthy();
+    await tx.commit();
+    await plugin.settle();
+    expect(looks.committedLayers(structure).value.find((l) => l.ref === layer.ref)?.value).toBe(0.25);
+    stop();
+  });
+
+  it('models.clipping.cuts: a cut flipped in the flush it is set, clipping.list returns it; an empty choice refused at the end', async () => {
+    const add = await commands().run('clipping.add', { target: 'polymer' });
+    expect(add.ok).toBe(true);
+    const ref = add.value.ref as string;
+    const clipping = plugin.models.clipping;
+    const start = (await commands().run('clipping.list', {})).value.find((c: { ref: string }) => c.ref === ref);
+    const { seen, stop } = follow(clipping.cuts, (cs) => cs.find((c) => c.ref === ref)?.invert);
+    const tx = clipping.edit(ref, 'invert');
+    tx.update(!start.invert);
+    expect(seen).toEqual([!start.invert]);
+    const listed = (await commands().run('clipping.list', {})).value.find((c: { ref: string }) => c.ref === ref);
+    expect(listed.invert).toBe(!start.invert);
+    expect(clipping.committed().find((c) => c.ref === ref)?.invert).toBe(start.invert);
+    await tx.commit();
+    await plugin.settle();
+    expect(clipping.committed().find((c) => c.ref === ref)?.invert).toBe(!start.invert);
+
+    const choice = clipping.edit(ref, 'representations');
+    choice.update([]);
+    expect(clipping.cuts.value.find((c) => c.ref === ref)?.representations).toEqual([]);
+    const out = await choice.commit();
+    expect(out.ok).toBe(false);
+    expect(clipping.cuts.value.find((c) => c.ref === ref)?.representations).toEqual(start.representations);
+    stop();
+    await commands().run('clipping.remove', { ref });
+  });
+
+  it('models.move.poses: a pose dragged shows at once, move.list returns it, one step at its commit', async () => {
+    const list = await commands().run('move.list', {});
+    const model = list.value.find((m: { ref: string }) => m.ref === structure);
+    const move = plugin.models.move;
+    const { seen, stop } = follow(move.poses, (ps) => ps.find((p) => p.ref === structure)?.pose.position[0]);
+    const steps = plugin.models.history.steps.value.length;
+    const tx = move.edit(structure);
+    const x = model.pose.position[0] + 5;
+    tx.update({ ...model.pose, position: [x, model.pose.position[1], model.pose.position[2]] });
+    expect(seen).toEqual([x]);
+    expect(
+      (await commands().run('move.list', {})).value.find((m: { ref: string }) => m.ref === structure).pose.position[0],
+    ).toBe(x);
+    expect(move.committed().find((m) => m.ref === structure)?.pose.position[0]).toBeCloseTo(model.pose.position[0], 5);
+    await tx.commit();
+    await plugin.settle();
+    expect(move.committed().find((m) => m.ref === structure)?.pose.position[0]).toBeCloseTo(x, 4);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    stop();
+  });
+});
