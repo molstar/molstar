@@ -399,7 +399,7 @@ the host and an agent reach it.
   subject open), `pending` (open and committing), `failures`, `idle(key?)`; for overlays `has(key)`, `optimistic` (the
   values by key), `value(key)`, `revision` (moves with every change of them). Settle and rollback change these in one
   `batch`. `retire` (the manager's) ends them all cancelled, sending nothing.
-- **Amendment** (a public API, pending the author's yes): `CommandDefinition.awaitsEdits`.
+- **Amendment** (a public API, approved by the author, 2026-11-30): `CommandDefinition.awaitsEdits`.
 - `latestWins(read)`: one read at a time, a call meanwhile reads once more after (the views' refreshes).
 
 ## 5. The command menu
