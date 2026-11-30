@@ -395,12 +395,23 @@ export class StructSceneModel implements SceneModel {
     const p = kind.parent(view);
     const parent = p === 'skip-to-parent' ? this.nodeAncestor(view.parent) : p;
     const prev = this.nodes.get(ref);
-    const next = this.makeNode(cell, view, kind, parent);
+    let next = this.makeNode(cell, view, kind, parent);
+    // a cell cleared below a Null object (an emptied component's representation) keeps the name it had: its object
+    // gone, its kind's generic name would replace "Ball & Stick" while the entity is hidden
+    if (!cell.obj && cell.status === 'ok' && prev && prev.kind === next.kind && prev.label !== next.label)
+      next = { ...next, label: prev.label };
     const stamp = this.stamps.get(ref);
-    // the hidden contents are a flag without a version: a change of them is a new node (its Entities rows read again)
+    // the hidden contents are a flag without a version: their change reads the Entities rows again in place, from the
+    // survey the node has (no new version, so no lazy group made pending: no "Loading…" row for an eye)
     const hidden = cell.state.hiddenParts;
-    const sameStamp = stamp?.transform === cell.transform.version && stamp.obj === cell.obj && stamp.hidden === hidden;
-    if (prev && sameStamp && sameNodeContent(prev, next)) return;
+    const sameStamp = stamp?.transform === cell.transform.version && stamp.obj === cell.obj;
+    if (prev && sameStamp && sameNodeContent(prev, next)) {
+      if (stamp.hidden !== hidden) {
+        this.stamps.set(ref, { ...stamp, hidden });
+        this.refreshEntities(prev);
+      }
+      return;
+    }
     this.stamps.set(ref, { transform: cell.transform.version, obj: cell.obj, hidden });
     const node = { ...next, version: ++this.version } as SceneNode;
     if (prev && (prev.parent !== node.parent || prev.group !== node.group)) this.leave(prev, dirty);
@@ -654,6 +665,17 @@ export class StructSceneModel implements SceneModel {
         this.groups.set(key, { state: 'ready', count: rows.entities.length });
       });
     });
+  }
+
+  /** A structure's Entities rows, when made, read again with its hidden contents now (the survey kept). */
+  private refreshEntities(node: SceneNode) {
+    const key = `${node.id}\0entities`;
+    const survey = this.surveys.get(node.id);
+    if (this.groups.get(key)?.state !== 'ready' || !survey || survey.version !== node.version) return;
+    const hidden = hiddenContentsOf(this.source.state.cells.get(node.id));
+    const rows = entityRows(node, survey.survey, new Set(hidden.flatMap((h) => (h.id ? [h.id] : []))));
+    this.lists.set(key, rows.entities);
+    for (const [entity, chains] of rows.chains) this.lists.set(entity, chains);
   }
 
   private lazy(work: () => void) {

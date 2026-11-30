@@ -29,6 +29,7 @@ import { EngineTransformers } from '../../models/scene-kinds.js';
 import type { Ref, SceneFacts } from '../../models/scene-types.js';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { nodeWords, targetWords } from '../../commands/step-words.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import {
@@ -400,7 +401,13 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
         if (tag && !targetFromTags(cell.transform.tags)) b.to(c.id).tag(tag);
       }
       await b.commit();
-      return Changed(`${args.visible ? 'Shown' : 'Hidden'} in '${node.label}'`);
+      // the step in words (plugin › History, Step labels): "Hide <entity>", never the row's ref
+      const what = contentWords(ctx, node, content, args.target);
+      return {
+        ...Changed(`${args.visible ? 'Shown' : 'Hidden'} in '${node.label}'`),
+        label: `${args.visible ? 'Show' : 'Hide'} ${what}`,
+        target: node.label,
+      };
     },
   };
 
@@ -420,6 +427,26 @@ function holds(
   } catch {
     return true;
   }
+}
+
+/** What a hidden content is called: an Entities row's label (an entity's name, a chain's), else the target's words. */
+function contentWords(
+  ctx: StructFeatureContext,
+  node: { readonly id: Ref; readonly label: string },
+  content: HiddenContent,
+  input: TargetInput,
+): string {
+  const scene = ctx.models.scene;
+  if (content.id) {
+    const data = scene.structureData(node.id);
+    const n = scene.get(node.id);
+    if (data && n) {
+      const rows = entityRows(n, surveyStructure(data), new Set());
+      const row = [...rows.entities, ...[...rows.chains.values()].flat()].find((r) => r.id === content.id);
+      if (row?.label) return row.label;
+    }
+  }
+  return targetWords(input, nodeWords(scene));
 }
 
 /** The target tags of a cell (a modify replaces them). */

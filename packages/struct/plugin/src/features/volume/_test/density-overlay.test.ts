@@ -319,6 +319,34 @@ describe('an entity hidden: Undo and a session (plugin › Scene › Visibility)
     await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: true });
   });
 
+  it('a hide in words; the emptied ligand’s representation keeps its name; no Entities row goes loading', async () => {
+    const scene = plugin.models.scene;
+    const e = await ligandEntity();
+    // the Entities rows read (made), and the ligand's representation named by its object
+    const rows = scene.children(structure, 'entities');
+    for (let i = 0; i < 50 && scene.group(structure, 'entities').value.state !== 'ready'; i++)
+      await new Promise((r) => setTimeout(r, 5));
+    const ligand = scene.children(structure, 'components').value.find((c) => c.label === 'Ligand')!;
+    const repr = scene.children(ligand.id).value[0];
+    const name = repr.label;
+    const groups: string[] = [];
+    const stop = scene.group(structure, 'entities').listen((g) => groups.push(g.state));
+    await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: false });
+    await plugin.settle();
+    expect(scene.get(repr.id)?.label).toBe(name);
+    expect(groups).not.toContain('pending');
+    expect(rows.value.find((r) => r.id === e.id)?.visible).toBe(false);
+    const step = plugin.models.history.steps.value[0];
+    expect(step.label).toMatch(/^Hide /);
+    expect(step.label).not.toContain('@');
+    expect(step.label).not.toContain('/entities/');
+    await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: true });
+    await plugin.settle();
+    expect(plugin.models.history.steps.value[0].label).toMatch(/^Show /);
+    expect(groups).not.toContain('pending');
+    stop();
+  });
+
   it('a saved session keeps what is hidden, and opens with it hidden', async () => {
     const e = await ligandEntity();
     await commands().run('contents.set-visibility', { structure, target: `@${e.id}`, visible: false });
