@@ -106,6 +106,8 @@ export interface SceneFacts {
   readonly entities: readonly { readonly id: string; readonly label: string; readonly kind: string }[];
   readonly ligands: readonly { readonly name: string; readonly label: string; readonly count: number }[];
   readonly models: number;
+  /** The crystal cell's space group, when the structure has one (what a unit cell row is offered by). */
+  readonly spaceGroup?: string;
 }
 
 export interface SceneGroupState {

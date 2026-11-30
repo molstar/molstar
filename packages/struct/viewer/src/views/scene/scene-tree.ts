@@ -97,12 +97,12 @@ export interface SceneTreeHost extends SceneOtherHost {
 }
 
 /**
- * Rows open until the person closes them: a structure, its Components, each component, a section, a volume, a particle
+ * Rows open until the person closes them: a structure, its Components and Extras, each component, a section, a volume, a particle
  * list, a Density.
  */
 const OpenByDefault = (r: SceneRow) =>
   (r.type === 'section' && r.section !== 'focus') ||
-  (r.type === 'group' && r.group === 'components') ||
+  (r.type === 'group' && (r.group === 'components' || r.group === 'other')) ||
   (r.type === 'node' && r.level === 0) ||
   (r.type === 'node' && (r.kind === 'component' || r.kind === 'volume' || r.kind === 'particles')) ||
   r.type === 'density';

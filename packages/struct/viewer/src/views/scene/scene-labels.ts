@@ -22,7 +22,7 @@ export const GroupLabels: Readonly<Record<SceneGroup, string>> = {
   entities: 'Entities',
   sequence: 'Sequence',
   components: 'Components',
-  other: 'Other',
+  other: 'Extras',
   frames: 'Frames',
 };
 export const SectionLabels: Readonly<Record<SceneSection, string>> = {

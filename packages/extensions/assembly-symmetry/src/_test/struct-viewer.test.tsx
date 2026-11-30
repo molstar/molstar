@@ -65,8 +65,6 @@ async function open(cif: string, answer?: readonly object[], given?: Parameters<
   if (!r.ok) throw new Error(r.message);
   await viewer.run('view.open', { view: 'scene' });
   await settle();
-  rowOf(`${structure()}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
-  await settle();
   return { assets };
 }
 
@@ -244,8 +242,6 @@ describe("assembly symmetry's Scene other row", () => {
       extensions: [{ ...AssemblySymmetryViews, stub: { places: [counted] } }],
     });
     await viewer.run('view.open', { view: 'scene' });
-    await settle();
-    rowOf(`${structure()}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
     await settle();
     const after = asked;
     for (let i = 0; i < 5; i++) await settle();

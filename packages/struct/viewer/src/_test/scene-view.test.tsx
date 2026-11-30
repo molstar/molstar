@@ -170,6 +170,12 @@ describe('Scene', () => {
     }
   });
 
+  it('the tree is as tall as its rows (a fit part that shrinks to scroll), the inspector under it, never a band between', async () => {
+    await open();
+    const tree = scene().querySelector('[role="tree"]')!.closest('[data-view-part]')!;
+    expect(tree.getAttribute('data-view-part')).toBe('fit');
+  });
+
   it('F-SCENE-1: nothing loaded says so, with Open Home', async () => {
     await open(false);
     expect(scene().textContent).toContain('Nothing loaded. Open Home or drop a file here.');

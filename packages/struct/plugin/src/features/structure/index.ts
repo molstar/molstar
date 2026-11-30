@@ -89,6 +89,9 @@ export interface StructurePropertyRow {
 
 type RootParams = { type: { name: string; params?: Record<string, unknown> } };
 
+/** The tag of a structure's unit cell shape (one per structure: its row in Scene finds it by this). */
+export const UnitCellTag = (structure: Ref) => `unit-cell:${structure}`;
+
 export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
   const structure = (ref: Ref) => nodeOf(ctx.models.scene, ref, ['structure'], 'structure');
@@ -469,7 +472,8 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       const state = engine.state.data;
       let cell: Ref | undefined;
       for (const c of state.tree.children.get(modelRef)?.values() ?? []) {
-        if (state.cells.get(c)?.transform.transformer === ModelUnitcell3D) cell = c;
+        const t = state.cells.get(c)?.transform;
+        if (t?.transformer === ModelUnitcell3D && t.tags?.includes(UnitCellTag(args.structure))) cell = c;
       }
       if (cell) {
         if (!setCellVisible(engine, cell, args.visible)) {
@@ -477,7 +481,11 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
         }
       } else {
         if (!args.visible) return Unchanged('The unit cell is already hidden');
-        await engine.build().to(modelRef).apply(ModelUnitcell3D).commit();
+        await engine
+          .build()
+          .to(modelRef)
+          .apply(ModelUnitcell3D, {}, { tags: [UnitCellTag(args.structure)] })
+          .commit();
       }
       return Changed(`${args.visible ? 'Shown' : 'Hidden'} the unit cell of '${node.label}'`);
     },

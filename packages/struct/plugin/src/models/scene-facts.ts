@@ -9,7 +9,9 @@
 
 import { Column } from '@molstar/core/data/db/column';
 import { Segmentation } from '@molstar/core/data/int';
+import { SpacegroupCell } from '@molstar/core/math/geometry';
 import { Color } from '@molstar/core/util/color';
+import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import {
   SaccharideColors,
   type SaccharideComponent,
@@ -180,10 +182,17 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       chains: chainList.map((c) => ({ id: c.id, label: c.label, entity: c.entity })),
       entities: [...entityKeys.values()],
       ligands: [...ligands].map(([name, count]) => ({ name, label: name, count })),
+      ...crystal(structure),
     },
     chains: chainList.map((c) => ({ ...c, entityLabel: entityLabels.get(c.entity) ?? c.entity })),
     leaves: [...leaves.values()],
   };
+}
+
+/** The structure's crystal cell, when it has one (`spaceGroup`: its name). */
+function crystal(structure: Structure): { spaceGroup?: string } {
+  const symmetry = structure.models[0] && ModelSymmetry.Provider.get(structure.models[0]);
+  return symmetry && !SpacegroupCell.isZero(symmetry.spacegroup.cell) ? { spaceGroup: symmetry.spacegroup.name } : {};
 }
 
 /** A branched entity's name from its saccharides (`Man3GlcNAc2`): the most first, then by abbreviation. */

@@ -1544,7 +1544,8 @@ every path edit refuses the same malformed calls, a host's or an agent's as a fo
   component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
-  its eye.
+  its eye; tagged `unit-cell:<structure>` (`UnitCellTag`) and found by it, so a structure's row follows its own cell;
+  `SceneFacts.spaceGroup` says which structures have a crystal cell.
 
 ## Properties
 
@@ -3107,7 +3108,9 @@ no engine import. Its provider and registry entry load on first apply (`import()
 `register`, taken out at disposal); why: the minimal bundle carries none of them. It applies for real inside the run
 (the run's checkpoint is its undo); the components and representations it made under the structure are tagged as the
 preset's afterwards. It has no preview and no dry run (`struct.preset.wrapped`); its params are the engine's. The ported
-presets' extra representation types (line, carbohydrate) load the same way on first use.
+presets' extra representation types (line, carbohydrate) load the same way on first use, and so do the surfaces
+(molecular, gaussian): `representation.set` and `.update` of a type register it first (`ensureLookNames`), so the Scene
+inspector's type strip offers them before any preset ran.
 
 ### Menu
 

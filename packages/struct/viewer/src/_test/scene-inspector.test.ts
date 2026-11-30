@@ -132,6 +132,25 @@ describe('the scene inspector', () => {
     expect((i.form!.values.value.type as { name: string }).name).toBe('spacefill');
   });
 
+  it('the strip offers the surfaces too, before they are registered, and a press switches to one (viewer › Scene › Inspector)', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const i = m.current.value!;
+    expect(i.types.map((t) => t.value)).toEqual([
+      'cartoon',
+      'ball-and-stick',
+      'spacefill',
+      'molecular-surface',
+      'gaussian-surface',
+    ]);
+    expect(i.types.at(-1)?.label).toBe('Gaussian surface');
+    i.setType('gaussian-surface');
+    await read();
+    await plugin.settle();
+    expect(i.type.value).toBe('gaussian-surface');
+    expect(ran.at(-1)).toMatchObject({ id: 'representation.update', args: { ref: id } });
+  });
+
   // the types the default spec registers at start (a surface's comes with its chunk)
   for (const type of ['spacefill', 'ball-and-stick']) {
     it(`a switch from the cartoon to ${type} draws as Show as ${type} does (its own scale, never the cartoon's)`, async () => {

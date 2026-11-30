@@ -19,7 +19,7 @@ import { railGroup } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { DefaultStructViewerSpec, type SceneOtherRowContext, type StructViewerSpec } from '../index.js';
+import { DefaultStructViewerSpec, type SceneOtherRowContext, type StructViewerSpec, UnitCellRow } from '../index.js';
 import { key, load1cbs, microtasks, mountViewer } from './fixture.js';
 import {
   lazyMarker,
@@ -74,10 +74,8 @@ async function open(p = plugin, spec: Partial<StructViewerSpec> = {}) {
   });
   await m.viewer.run('view.open', { view: 'scene' });
   await settle();
-  // the structure's Other group opened, as the person opens it
-  const other = rowOf(`${structure(p)}/other`);
-  other.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
-  await settle();
+  // the structure's Extras group is open by itself (viewer › Scene › Extras)
+  expect(rowOf(`${structure(p)}/other`).getAttribute('aria-expanded')).toBe('true');
   return m;
 }
 
@@ -119,6 +117,21 @@ describe("Scene's other rows", () => {
     on.line.set('3 marks');
     flush();
     expect(placeRow('stand.row.other').textContent).toContain('3 marks');
+  });
+
+  it('the group is Extras; a crystal structure gets a Unit cell row, off until its eye, the cell made by `structure.show-unit-cell` (viewer › Scene › Extras)', async () => {
+    await open(plugin, { places: [...DefaultStructViewerSpec().places, UnitCellRow] });
+    expect(rowOf(`${structure()}/other`).textContent).toContain('Extras');
+    expect(rowOf(`${structure()}/other`).textContent).not.toContain('Other');
+    for (let i = 0; i < 50 && !placeRow('core.other.unit-cell'); i++) await settle();
+    const cell = placeRow('core.other.unit-cell');
+    expect(cell.textContent).toContain('Unit cell');
+    expect(cell.textContent).toContain('P 21 21 21');
+    expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape')).toBe(false);
+    await click(button(cell, 'Show or hide Unit cell')!);
+    expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(true);
+    await click(button(placeRow('core.other.unit-cell'), 'Show or hide Unit cell')!);
+    expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(false);
   });
 
   it('EC-222, EC-40: not shown while `when` is false, shown again when its outside state turns', async () => {
@@ -344,8 +357,6 @@ describe('A click on a Scene row right after a load', () => {
       expect(rail().collapsed, `a double-click on ${k}`).toBeFalsy();
     }
     await loading;
-    await settle();
-    rowOf(`${s}/other`).querySelector<HTMLElement>('[data-tree-toggle]')!.click();
     await settle();
     press(placeRow('marker.row.main'));
     twice(placeRow('marker.row.main'));

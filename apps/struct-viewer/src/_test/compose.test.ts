@@ -196,7 +196,7 @@ describe('the app', () => {
       const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
       const rowOf = (key: string) =>
         el.querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]');
-      rowOf(`${structure}/other`)!.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
+      await viewer.settle();
       flush();
       const probe = rowOf(`${structure}/place:probe.row.main`)!;
       expect(probe.textContent).toContain('Probe');
@@ -300,7 +300,6 @@ describe("the app's assembly symmetry (lazy)", () => {
       await viewer.run('view.open', { view: 'scene' });
       await settle();
       const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
-      rowOf(`${structure}/other`)!.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
       await settle();
       const row = () => rowOf(`${structure}/place:assembly-symmetry.row.symmetry`);
       expect(row()!.textContent).toContain('Assembly symmetry');
@@ -350,7 +349,6 @@ describe("the app's assembly symmetry (lazy)", () => {
         await viewer.run('view.open', { view: 'scene' });
         await settle();
         const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
-        rowOf(`${structure}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
         await settle();
         return () => rowOf(`${structure}/place:assembly-symmetry.row.symmetry`);
       };

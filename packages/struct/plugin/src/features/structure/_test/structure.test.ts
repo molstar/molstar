@@ -15,6 +15,7 @@ import {
   type SceneTestPlugin,
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
+import { UnitCellTag } from '../index.js';
 import { countingProperty } from '../../../models/_test/property-fixture.js';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -259,6 +260,15 @@ describe('structure.show-unit-cell (F-STRUCT-4)', () => {
     expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(false);
     expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: false })).changed).toBe(true);
     expect(p.models.scene.get(cell!.id)?.visible).toBe(false);
+  });
+
+  it('the cell is tagged with its structure (its Scene row finds it), and a structure with a crystal cell says so in its facts', async () => {
+    await p.run('structure.show-unit-cell', { structure: one.structure, visible: true });
+    const cell = p.models.scene.roots.value.find((n) => n.kind === 'shape');
+    expect(cell?.tags).toContain(UnitCellTag(one.structure));
+    const facts = p.models.scene.facts(one.structure);
+    await p.settle();
+    expect(facts.value).toMatchObject({ spaceGroup: expect.any(String) });
   });
 
   it('a model without a cell has none', async () => {

@@ -35,6 +35,7 @@ import {
   type StructViewer,
   type StructViewerSpec,
   type ThemeStorage,
+  UnitCellRow,
 } from '@molstar/struct-viewer';
 import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
@@ -78,7 +79,9 @@ export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): Str
     VideoExportViews,
   ];
   const theme = readStoredTheme(themeStorage);
-  const spec = { ...base, extensions, ...(theme ? { theme } : {}) };
+  // Scene's Extras: the unit cell of a crystal beside the extensions' rows
+  const places = [...(base.places ?? []), UnitCellRow];
+  const spec = { ...base, places, extensions, ...(theme ? { theme } : {}) };
   return url.embedded ? { ...spec, layout: { ...spec.layout, mode: 'embedded' } } : spec;
 }
 

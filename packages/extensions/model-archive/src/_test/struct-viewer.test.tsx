@@ -480,7 +480,6 @@ describe('Scene\'s other row "PAE"', () => {
     await open([cif], assets, security);
     await viewer!.run('view.open', { view: 'scene' });
     await settle();
-    rowOf(`${structures()[0]}/other`)?.querySelector<HTMLElement>('[data-tree-toggle]')?.click();
     await settle();
   }
   /** Picks the row: the stub's pick loads both parts (its first use); the stub stays picked, the loaded row over it. */

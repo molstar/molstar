@@ -35,6 +35,16 @@ describe('representation.set: show a target as a type (F-REPR-1)', () => {
     expect((await p.run('representation.set', { target: 'ligand', type: 'ball-and-stick' })).changed).toBe(false);
   });
 
+  it('a surface type loads on first use: `set` and `update` register it, no preset needed (viewer › Scene › Inspector)', async () => {
+    const r = await p.run('representation.set', { target: `@${one.polymer}`, type: 'gaussian-surface' });
+    expect(r.changed, r.message).toBe(true);
+    expect(reprsOf(one.polymer).map((n) => params(n.id).type.name)).toContain('gaussian-surface');
+    const cartoon = reprsOf(one.polymer).find((n) => params(n.id).type.name === 'cartoon')!;
+    const u = await p.run('representation.update', { ref: cartoon.id, path: 'type.name', value: 'molecular-surface' });
+    expect(u.changed, u.message).toBe(true);
+    expect(params(cartoon.id).type.name).toBe('molecular-surface');
+  });
+
   it('`replace`: the component shows only the type (the others removed, one step)', async () => {
     await p.run('representation.set', { target: `@${one.polymer}`, type: 'spacefill' });
     expect(reprsOf(one.polymer)).toHaveLength(2);

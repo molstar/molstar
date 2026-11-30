@@ -29,6 +29,7 @@ import {
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyCommands } from '../../commands/lazy.js';
+import { ensureLookNames } from '../look/index.js';
 import { childDefinition, currentDefinition, optional, setParamPath } from '../../models/scene-edit.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import type { Ref } from '../../models/scene-types.js';
@@ -95,6 +96,8 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     }),
     reshapes: ['type'],
     async run(args) {
+      // a type that loads on first use (the surfaces) is registered before it is asked for
+      await ensureLookNames(ctx.config, { representations: [args.type] });
       if (!engine.representation.structure.registry.has(args.type)) {
         throw codedError('struct.representation.unknown-type', `No representation type '${args.type}'`);
       }
@@ -160,6 +163,14 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     params: () => ({ ref: PD.Text(''), path: PD.Text(''), value: PD.Value<unknown>(undefined) }),
     async run(args) {
       const node = nodeOf(scene(), args.ref, ['representation'], 'representation');
+      // a type chosen in the strip may load on first use (the surfaces): registered before its option is looked up
+      const chosen =
+        args.path === 'type.name'
+          ? args.value
+          : args.path === 'type'
+            ? (args.value as { name?: string })?.name
+            : undefined;
+      if (typeof chosen === 'string') await ensureLookNames(ctx.config, { representations: [chosen] });
       const cell = cellOf(engine, args.ref);
       const definition = currentDefinition(engine, args.ref);
       const next = setPath(cell.transform.params as object, definition, args.path, args.value);

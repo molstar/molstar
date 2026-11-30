@@ -274,7 +274,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   };
   return (
     <div
-      {...viewPart(true)}
+      {...viewPart(false)}
       ref={(el: HTMLElement) => (host = el)}
       onPointerOver={over}
       onPointerLeave={leave}
@@ -677,7 +677,7 @@ function Inspector(props: {
   );
 }
 
-/** The default Scene (a `rail-tab` part's view, `fill`: the tree fills, the inspector keeps its height). */
+/** The default Scene (a `rail-tab` part's view, `fill`: the tree as tall as its rows, shrinking to scroll; the inspector keeps its height). */
 export const SceneView = domView<StructViewContext>(({ ctx }) => {
   // as the person's, a drag's runs one gesture (one undo step, `coalesce`)
   const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
