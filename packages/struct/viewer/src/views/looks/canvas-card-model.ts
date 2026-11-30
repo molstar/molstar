@@ -6,16 +6,20 @@
 
 // The canvas settings card's model (viewer › Looks › Canvas settings), with no DOM: the look's sections as the one form
 // each (the engine's params, `canvasLookParams`), in the design's order (Background, Lighting and effects, Marking,
-// Camera, Clipping), then This device (the device's settings, folded). A look edit is `canvas.set` (a commit; a drag one
-// gesture, one step), a device edit `settings.set { area: 'device' }` (a preference, no step). The forms follow the
-// canvas when it changes elsewhere (an undo, a session), never mid-edit (EC-42).
+// Camera, Clipping), then This device (the device's settings, folded). Every edit is a transaction (ui commands §4.8): a
+// look row's on its section of `models.canvas` (`look:<view>/<section>`, `canvas.set`, a drag live, one step), a device
+// row's on its setting (`settings.set { area: 'device' }`, a preference, no step). The forms load in place when the look
+// changes (committed ⊕ pending: an undo, a session, another view); a row held by its press keeps what is being edited.
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import type { Transaction } from '@molstar/ui/commands/transactions';
+import { parsePath, valueAt, withValueAt } from '@molstar/ui/forms/params-paths';
+import { settingEdit, through, topName } from '../edit-through.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { StructPlugin } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
-import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
+import { type CanvasLook, patchLook } from '@molstar/struct-plugin/features/canvas/look';
 import {
   type CanvasLookSection,
   canvasLookParams,
@@ -106,22 +110,12 @@ export function readLookFocus(focus: string): { section: string; words?: string 
   return at < 0 ? { section: focus } : { section: focus.slice(0, at), words: focus.slice(at + 1) };
 }
 
-interface PersonRun {
-  run(id: string, args: object, options: { origin: 'person'; gesture?: string }): Promise<StructResult>;
-}
-
-let gestures = 0;
-
 export class CanvasCardModel {
   readonly sections: readonly CanvasCardSection[];
   readonly #look: ReadonlyState<CanvasLook>;
   readonly #forms = new Map<CanvasLookSection, ParamsFormModel>();
   readonly #device = new Map<DeviceGroup, ParamsFormModel>();
   readonly #subs: { unsubscribe(): void }[] = [];
-  /** A press in progress (a slider's drag): its runs are one gesture, one step; a change from elsewhere waits. */
-  #gesture: string | undefined;
-  #editing = false;
-  #pending = false;
 
   constructor(
     private readonly plugin: StructPlugin,
@@ -136,8 +130,8 @@ export class CanvasCardModel {
       open: s.open,
       device: false,
       forms: s.parts.map(([id, title]) => {
-        const form = new ParamsFormModel(params[id], canvasLookValues(look, id) as never, {
-          onChange: (values) => void this.#run('canvas.set', { view, look: canvasLookPatch(id, values as never) }),
+        const form: ParamsFormModel = new ParamsFormModel(params[id], canvasLookValues(look, id) as never, {
+          transactions: { begin: (path) => this.#lookEdit(view, id, form, path) },
         });
         this.#forms.set(id, form);
         return { id, title, form };
@@ -150,11 +144,7 @@ export class CanvasCardModel {
       const params = Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params;
       const values = deviceValues();
       const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
-        onChange: (next, changed) =>
-          void this.#run('settings.set', {
-            area: 'device',
-            values: { [changed]: (next as Record<string, unknown>)[changed] },
-          }),
+        transactions: { begin: (path) => this.#deviceEdit(path) },
       });
       this.#device.set(id, form);
       return { id, title, form };
@@ -164,7 +154,6 @@ export class CanvasCardModel {
     this.#subs.push(
       this.#look.subscribe(() => this.#follow()),
       device.subscribe(() => {
-        if (this.#editing) return;
         const values = deviceValues();
         for (const [id, , keys] of DeviceGroups)
           this.#device.get(id)!.load(Object.fromEntries(keys.map((k) => [k, values[k]])) as never);
@@ -177,36 +166,43 @@ export class CanvasCardModel {
     return (this.#forms.get(section as CanvasLookSection) ?? this.#device.get(section as DeviceGroup))!;
   }
 
-  /** A press began (a slider's drag): its runs are one gesture until `endGesture`. */
-  beginGesture() {
-    this.#gesture = `canvas-card-${++gestures}`;
+  /**
+   * A look row's edit: a transaction on its section of the look (`models.canvas.edit(view, section)`), the section as
+   * the row's value makes it (`canvasLookPatch` laid over the look shown), so every reader of the look has it at once.
+   */
+  #lookEdit(view: string, section: CanvasLookSection, form: ParamsFormModel, path: string): Transaction<unknown> {
+    const tx = this.plugin.models.canvas.edit(view, section);
+    const steps = parsePath(path);
+    return through<unknown, unknown>(
+      tx,
+      (v) => {
+        const look = this.#look.value;
+        const values = withValueAt(form.values.value, steps, v);
+        return (patchLook(look, canvasLookPatch(section, values as never)) as unknown as Record<string, unknown>)[
+          section
+        ];
+      },
+      (s) =>
+        s === undefined
+          ? undefined
+          : valueAt(canvasLookValues({ ...this.#look.value, [section]: s } as CanvasLook, section), steps),
+    );
   }
 
-  endGesture() {
-    this.#gesture = undefined;
-    if (this.#pending) this.#follow();
+  /** A device row's edit: a transaction on its setting (`settings.set { area: 'device' }`: a preference, no step). */
+  #deviceEdit(path: string): Transaction<unknown> {
+    const key = topName(path);
+    const device = this.plugin.models.settings.device;
+    return settingEdit(
+      this.plugin,
+      'device',
+      key,
+      derive(device, (d) => (d as Record<string, unknown>)[key]),
+    );
   }
 
-  /** The focus is in a form: a change from elsewhere waits until it leaves (EC-42). */
-  setEditing(editing: boolean) {
-    this.#editing = editing;
-    if (!editing && this.#pending) this.#follow();
-  }
-
-  #run(id: string, args: object) {
-    return (this.plugin.commands as unknown as PersonRun).run(id, args, {
-      origin: 'person',
-      ...(this.#gesture ? { gesture: this.#gesture } : {}),
-    });
-  }
-
-  /** The look loaded into the forms, unless an edit is in flight. */
+  /** The look loaded into the forms, in place (committed ⊕ pending; a held row keeps what is being edited). */
   #follow() {
-    if (this.#gesture || this.#editing) {
-      this.#pending = true;
-      return;
-    }
-    this.#pending = false;
     const look = this.#look.value;
     for (const [id, form] of this.#forms) form.load(canvasLookValues(look, id) as never);
   }

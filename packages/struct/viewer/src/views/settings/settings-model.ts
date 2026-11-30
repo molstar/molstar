@@ -21,6 +21,7 @@ import { canvasLookParams, canvasLookValues } from '@molstar/struct-plugin/featu
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import { UiThemes } from '../../spec.js';
 import { CanvasCardLayout } from '../looks/canvas-card-model.js';
+import { settingEdit, topName } from '../edit-through.js';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
 export interface SettingsFormGroup {
@@ -97,7 +98,7 @@ function triggerText(t: BehaviorInfo['triggers'][number]): string {
 }
 
 interface PersonRun {
-  run(id: string, args: object, options: { origin: 'person' }): Promise<StructResult>;
+  run(id: string, args: object, options: { origin: 'person'; gesture?: string }): Promise<StructResult>;
 }
 
 /** Whether `q`'s words are all in `text` (the search's words, normalized). */
@@ -143,12 +144,20 @@ export class SettingsViewModel {
       theme: typeof layout.value.theme === 'string' ? layout.value.theme : 'auto',
       legends: typeof layout.value.legends === 'boolean' ? layout.value.legends : true,
     });
+    // each row's edit a transaction on its setting (`setting:<area>/<key>`): the canvas card's This device and these
+    // rows are one value
     const appearance = new ParamsFormModel(AppearanceParams, appearanceValues() as never, {
-      onChange: (v, changed) =>
-        void this.#run('settings.set', {
-          area: 'layout',
-          values: { [changed]: (v as Record<string, unknown>)[changed] },
-        }),
+      transactions: {
+        begin: (path) => {
+          const key = topName(path);
+          return settingEdit(
+            plugin,
+            'layout',
+            key,
+            derive(layout, () => (appearanceValues() as never)[key]),
+          );
+        },
+      },
     });
     const all = DeviceParams as unknown as PD.Params;
     const deviceValues = () => ({ ...PD.getDefaultValues(DeviceParams), ...device.value }) as Record<string, unknown>;
@@ -156,11 +165,17 @@ export class SettingsViewModel {
       const params = Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params;
       const values = deviceValues();
       const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
-        onChange: (next, changed) =>
-          void this.#run('settings.set', {
-            area: 'device',
-            values: { [changed]: (next as Record<string, unknown>)[changed] },
-          }),
+        transactions: {
+          begin: (path) => {
+            const key = topName(path);
+            return settingEdit(
+              plugin,
+              'device',
+              key,
+              derive(device, () => deviceValues()[key]),
+            );
+          },
+        },
       });
       return { id, title, area: 'device' as const, form, keys };
     });
@@ -259,7 +274,15 @@ export class SettingsViewModel {
     const on = (i: BehaviorInfo) => i.enabled && i.state !== 'failed';
     const params = { on: PD.Boolean(on(b), { label: b.label, description: b.description ?? '' }) };
     const form = new ParamsFormModel(params, { on: on(b) } as never, {
-      onChange: (v) => void this.setEnabled(id, (v as { on: boolean }).on),
+      transactions: {
+        begin: () =>
+          this.plugin.commands.transactions.begin<unknown>({
+            key: `behavior:${id}/on`,
+            read: derive(info, on),
+            label: 'Behaviors',
+            send: (v, { gesture }) => this.#run('behavior.set-enabled', { id, on: v }, gesture),
+          }),
+      },
     });
     this.#subs.push(info.subscribe((i) => i && form.load({ on: on(i) } as never)));
     row = { id, info, switch: form, runsOn: b.triggers.map(triggerText).join(', ') };
@@ -267,8 +290,11 @@ export class SettingsViewModel {
     return row;
   }
 
-  #run(id: string, args: object) {
-    return (this.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person' });
+  #run(id: string, args: object, gesture?: string) {
+    return (this.plugin.commands as unknown as PersonRun).run(id, args, {
+      origin: 'person',
+      ...(gesture ? { gesture } : {}),
+    });
   }
 
   /** A behavior on or off (`behavior.set-enabled`); a failed one's switch tries it again. */
@@ -306,12 +332,19 @@ export class SettingsViewModel {
         const info = this.#row(id).info;
         const values = { ...PD.getDefaultValues(params), ...(info.value.params as object) };
         const form = new ParamsFormModel(params, values as never, {
-          // the changed param only: a patch over its layers (the rest stays as composed)
-          onChange: (v, changed) =>
-            void this.#run('behavior.update', {
-              id,
-              params: { [changed]: (v as Record<string, unknown>)[changed] },
-            }),
+          // each param's edit a transaction: the changed param only, a patch over its layers (the rest as composed)
+          transactions: {
+            begin: (path) => {
+              const key = topName(path);
+              return this.plugin.commands.transactions.begin<unknown>({
+                key: `behavior:${id}/params/${key}`,
+                read: derive(info, (i) => (i.params as Record<string, unknown> | undefined)?.[key]),
+                equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+                label: 'Behaviors',
+                send: (v, { gesture }) => this.#run('behavior.update', { id, params: { [key]: v } }, gesture),
+              });
+            },
+          },
         });
         this.#subs.push(
           info.subscribe((i) => i && form.load({ ...PD.getDefaultValues(params), ...(i.params as object) } as never)),

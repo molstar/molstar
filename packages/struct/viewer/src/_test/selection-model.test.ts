@@ -373,22 +373,27 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     for (const [key, value] of edits) {
       const steps = plugin.models.history.steps.value.length;
       form.set(key as never, value as never);
+      await plugin.commands.transactions.idle();
       await plugin.settle();
       await m.refresh();
-      expect(runs.at(-1)).toEqual({ id: 'measurement.set-options', args: { ref: d.ref, values: { [key]: value } } });
+      expect(runs.filter((x) => x.id === 'measurement.set-options').at(-1)).toEqual({
+        id: 'measurement.set-options',
+        args: { ref: d.ref, values: { [key]: value } },
+      });
       expect(plugin.models.history.steps.value.length).toBe(steps + 1);
       expect((m.added.value[0].style.values as Record<string, unknown>)[key]).toBe(value);
     }
     expect(m.added.value[0].value).toMatch(/ pm$/);
-    // a slider's drag: one gesture, one step; the form follows an undo
+    // a slider's drag: one transaction, one step; the form follows an undo
     const steps = plugin.models.history.steps.value.length;
-    m.beginGesture();
+    form.begin('textSize');
     form.set('textSize' as never, 2 as never);
     await plugin.settle();
     form.set('textSize' as never, 2.5 as never);
     await plugin.settle();
-    m.endGesture();
-    await run('measurement.list');
+    form.commit('textSize');
+    await plugin.commands.transactions.idle();
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     await plugin.api.history.undo();
     await m.refresh();
     expect(m.added.value[0].style.values.textSize).toBe(1.5);

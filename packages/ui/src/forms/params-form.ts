@@ -204,14 +204,17 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   }
 
   /**
-   * A transaction ended: a rollback (failed, cancelled) shows the authoritative value at its path, a failure is the
-   * field's error. A settle loads nothing here: the read-back is the owner's `load`.
+   * A transaction ended: the path shows the authoritative value (`committed`): a rollback's (failed, cancelled), a
+   * failure the field's error; a settle's too, which is what was sent unless a write from elsewhere came after it (the
+   * owner loaded that while the row was held, and loads nothing new now).
    */
   #ended(path: string, tx: Transaction<unknown>, o: { ok: boolean; reason?: string }): void {
-    if (o.ok || this.held(path)) return;
-    if (tx.phase === 'failed') this.setError(path, o.reason);
+    if (this.held(path)) return;
+    if (!o.ok && tx.phase === 'failed') this.setError(path, o.reason);
     const steps = parsePath(path);
     const current = this.#values.value;
+    // a settle: only while the row still shows this transaction's value (a newer edit of the row is its own)
+    if (o.ok && (tx.committed === undefined || !sameJson(valueAt(current, steps), tx.value))) return;
     const next = withValueAt(current, steps, keepSame(valueAt(current, steps), tx.committed));
     if (next !== current) this.#values.set(next);
   }
@@ -478,4 +481,9 @@ export function paramSections(params: PD.Params): { essentials: ParamSection[]; 
     return plain.names.length ? [plain, ...categories] : categories;
   };
   return { essentials: split(true), advanced: split(false) };
+}
+
+/** Equal as data (a row's value: numbers, strings, vectors, records). */
+function sameJson(a: unknown, b: unknown): boolean {
+  return Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
 }

@@ -142,11 +142,16 @@ export class MoveSectionModel {
         (p) => p?.rotation.angle,
       );
     }
-    // the axis: the one typed is the turn's from now on
+    // the axis: the one typed is the turn's from now on (at a turn of 0 the pose reads back the default axis: the
+    // typed one is shown)
     return through<MovePose | undefined, unknown>(
       tx,
       (v) => base && { ...base, rotation: { axis: vec(v as Vec3), angle: this.pose.values.value.angle } },
-      (p) => p && Vec3.create(...vec(p.rotation.axis)),
+      (p) => {
+        if (!p) return p;
+        const typed = this.#typed?.ref === ref && p.rotation.angle === 0 ? this.#typed.axis : undefined;
+        return typed ?? Vec3.create(...vec(p.rotation.axis));
+      },
     );
   }
 

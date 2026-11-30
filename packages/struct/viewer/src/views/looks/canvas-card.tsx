@@ -31,19 +31,7 @@ import { type CanvasCardForm, CanvasCardModel, type CanvasCardSection, readLookF
 type FormSearches = ReadonlyMap<CanvasCardForm, ReadonlyState<ParamsSearch | undefined>>;
 
 function Forms(props: { model: CanvasCardModel; section: CanvasCardSection; searches: FormSearches }) {
-  const { model } = props;
-  // a press is a gesture until its release (a slider's drag: one undo step); the focus in a form holds what comes
-  // from elsewhere (EC-42)
-  const begin = () => {
-    model.beginGesture();
-    const end = () => {
-      window.removeEventListener('pointerup', end, true);
-      window.removeEventListener('pointercancel', end, true);
-      model.endGesture();
-    };
-    window.addEventListener('pointerup', end, true);
-    window.addEventListener('pointercancel', end, true);
-  };
+  // each row's edit is a transaction of its own (a slider's drag: one step); what comes from elsewhere loads in place
   // a section's forms on one pair of columns (viewer › Visual language › Layout, L2), each titled by ui's heading on the
   // text column (L1) where the section has several
   // a form of one row draws no heading (styles §8): the row's own label names it (Occlusion, Fog)
@@ -64,13 +52,7 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection; sear
   };
 
   return (
-    <div
-      onPointerDown={begin}
-      onFocusIn={() => model.setEditing(true)}
-      onFocusOut={(e: FocusEvent) => {
-        if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) model.setEditing(false);
-      }}
-    >
+    <div>
       <FormGroup>
         {props.section.device ? (
           <div class="msui-block" data-canvas-device-note="">

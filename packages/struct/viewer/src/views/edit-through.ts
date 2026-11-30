@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Transaction } from '@molstar/ui/commands/transactions';
+import type { ReadonlyState } from '@molstar/core/reactive';
+import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
 
 /**
  * A transaction seen through a mapping (a form's row over a model's field, or a part of one: a cut's scale, a pose's
@@ -35,4 +36,40 @@ export function through<T, U>(tx: Transaction<T>, to: (u: U) => T, from: (t: T) 
     cancel: (reason) => tx.cancel(reason),
     outcome: tx.outcome,
   };
+}
+
+/** The plugin's commands as a transaction's send runs them (as the person's, with the transaction's gesture). */
+interface PersonRun {
+  run(id: string, args: object, options: { origin: 'person'; gesture?: string }): Promise<TxSent>;
+}
+
+/**
+ * A setting as a transaction (`setting:<area>/<key>`): `settings.set { area, values: { [key] } }`, a preference (no
+ * step). Every view of one setting (the canvas card's This device, Settings) edits one key, so both show one value.
+ */
+export function settingEdit(
+  plugin: { readonly commands: { readonly transactions: Transactions } },
+  area: string,
+  key: string,
+  read: ReadonlyState<unknown>,
+): Transaction<unknown> {
+  return plugin.commands.transactions.begin<unknown>({
+    key: `setting:${area}/${key}`,
+    read,
+    label: 'Settings',
+    send: (value, { gesture }) =>
+      (plugin.commands as unknown as PersonRun).run(
+        'settings.set',
+        { area, values: { [key]: value } },
+        { origin: 'person', gesture },
+      ),
+  });
+}
+
+/** A form path's top-level name (a flat form's row: its param's key). */
+export function topName(path: string): string {
+  const slash = path.indexOf('/');
+  const top = slash < 0 ? path : path.slice(0, slash);
+  const colon = top.indexOf(':');
+  return colon < 0 ? top : top.slice(0, colon);
 }

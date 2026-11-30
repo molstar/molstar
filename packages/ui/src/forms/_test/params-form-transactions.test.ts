@@ -47,6 +47,30 @@ function setup() {
 }
 
 describe('a form under edit (params §4)', () => {
+  it('a settle shows the committed value: a write from elsewhere after the send is the row’s once released', async () => {
+    const { form, committed, tx } = setup();
+    form.begin('alpha');
+    form.set('alpha', 0.5);
+    await flush();
+    // another source writes later, while the row is held: the owner loads it, the held row keeps 0.5
+    committed.set({ ...committed.value, alpha: 0.9 });
+    form.load({ ...committed.value });
+    expect(form.values.value.alpha).toBe(0.5);
+    form.commit('alpha');
+    await tx.idle();
+    await flush();
+    expect(form.values.value.alpha).toBe(0.9);
+  });
+
+  it('a settle leaves a newer edit of the row alone (a second set sent meanwhile)', async () => {
+    const { form, tx } = setup();
+    form.set('alpha', 0.4);
+    form.set('alpha', 0.3);
+    await tx.idle();
+    await flush();
+    expect(form.values.value.alpha).toBe(0.3);
+  });
+
   it('load during an open transaction leaves that path and loads the others; the untouched fields keep their identity', async () => {
     const { form, committed } = setup();
     const sizes = form.field('sizes');

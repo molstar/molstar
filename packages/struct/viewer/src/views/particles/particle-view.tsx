@@ -22,32 +22,15 @@ import type { ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import type { RunCommand } from '../trajectory/frames.js';
 import { ParticleFrameWord, particleTimeline } from './particle-frames.js';
 import {
-  type FormGesture,
   ParticleCellInspector,
   type ParticleInspectorHost,
   ParticleListInspector,
   targetLineText,
 } from './particle-inspector.js';
 
-/** A press in the forms is one gesture until its release (a slider's drag: one undo step). */
-function Pressed(props: { gesture: FormGesture; children: Child }) {
-  return (
-    <div
-      style="display: grid;"
-      onPointerDown={() => {
-        props.gesture.begin();
-        const end = () => {
-          window.removeEventListener('pointerup', end, true);
-          window.removeEventListener('pointercancel', end, true);
-          props.gesture.end();
-        };
-        window.addEventListener('pointerup', end, true);
-        window.addEventListener('pointercancel', end, true);
-      }}
-    >
-      {props.children}
-    </div>
-  );
+/** The forms' grid: each row's edit a transaction of its own (a slider's drag: one step). */
+function Pressed(props: { children: Child }) {
+  return <div style="display: grid;">{props.children}</div>;
 }
 
 /** A target's mark: a spinner while it loads, the warning when it failed, else its kind. */
@@ -187,7 +170,7 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
           ) : null
         }
       </Show>
-      <Pressed gesture={i.gesture}>
+      <Pressed>
         <FormGroup>
           <Show when={i.source}>
             {(f) => (
@@ -226,7 +209,7 @@ export function ParticleCellBody(props: {
   const sub = props.values.subscribe((v) => cell.follow(v));
   onCleanup(() => sub.unsubscribe());
   return (
-    <Pressed gesture={cell.gesture}>
+    <Pressed>
       <ParamsForm form={cell.form} units={{ opacity: '%' }} />
     </Pressed>
   );

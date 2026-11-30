@@ -768,8 +768,9 @@ code: `@molstar/struct-plugin/testing-picks`).
   engine does not list for it greyed with why: EC-375), the swatches the common particle themes its definition lists
   (`particle-index`, `-entity`, `-compartment`, `-hierarchy`, Uniform), Opacity and Size; then the full form.
 - **A cell's inspector**: its kind "Unit cell", Color and Opacity (`particles.set-unit-cell` on its list, a step).
-- **A drag is one step**: a press in a list's forms or a cell's carries one gesture until its release (`FormGesture`),
-  which the commands coalesce (`set-source`, `set-tiles`, `set-unit-cell`).
+- **Every edit is a transaction**: a row of a list's forms or a cell's is one (`particles:<ref>/<form>/<key>`, sent as
+  `set-source`, `set-tiles`, `set-options`, `set-unit-cell` with its gesture: a drag one step); the source form is made
+  again only for another shape of params (a definition read anew is a new object), else loaded in place.
 
 ## Sequence
 
@@ -908,10 +909,10 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     while hidden); its "…" (named for what it holds, "More: options, hide, focus, select, remove"): Options (the
     measurement's own, v5's per-measurement params, under the row: Label (text), Unit, Text color, Text size, Line color
     or Color, Line width, an orientation's and a plane's Size; each change one
-    `measurement.set-options { ref, values }`, a press on the form a gesture until its release: a slider's drag one
-    step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its points (v5's:
-    `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance
-    unit, text color: each change one `measurement.set-options`).
+    `measurement.set-options { ref, values }`, each row's edit a transaction (`measurement:<ref>/<key>`): a slider's
+    drag one step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its
+    points (v5's: `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's
+    two (distance unit, text color: each change one `measurement.set-options`).
   - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`; no Apply: its kinds are its actions,
     Measure's shape). Built from the core tasks (a ligand's pocket, a slab through an assembly, a volume's inside, the
     front half off for a figure), each in the fewest presses. **Cut**: the kinds, a row each (a press, Enter or Space
@@ -1121,9 +1122,11 @@ one row draws no heading), in the design's order: Background, Lighting and effec
 outline, fog, illumination, depth of field, bloom), Marking, Camera, Clipping, then This device (folded, marked: a
 preference, neither undone nor saved; its groups as the canvas's design: Performance, Graphics backend, XR, then Camera
 and controls), then extensions' `canvas-section` parts. Each look section is the one form over the engine's params
-(`canvasLookParams`, plugin › Canvas › Look and device): an edit runs `canvas.set` with its section's patch (a press a
-gesture: a drag one step); the device's is `settings.set { area: 'device' }` per key. The forms follow the look and the
-device when they change elsewhere (an undo), never mid-edit (EC-42). Every v5 canvas setting is a row (a test reads v5's
+(`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a transaction on its section of the look
+(`models.canvas.edit(view, section)`, `canvas.set` with the section as the row makes it: every reader of the look has it
+at once, a drag one step); a device row's on its setting (`setting:device/<key>`, `settings.set`, no step; Settings'
+rows of the same setting are the same key). The forms load in place when the look and the device change (an undo,
+another view); a row held by its press keeps what is being edited. Every v5 canvas setting is a row (a test reads v5's
 `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near beside Far, the
 engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
 Spin), the layout the shell's. The shell's card chrome holds its title, Close and Back.
@@ -1225,19 +1228,21 @@ tested in Node.
 - **Image** (`ExportImageModel`): the request, its plan and the preview's state are the plugin's `models.export` (its
   `edit` on each change, with the whole request: `edit` merges, so what the view leaves out is cleared; its `plan`
   re-resolved with the look and the view's size, its `preview`); the preview (the same `export.image` path run quiet: no
-  status message, no task, no busy overlay; raw RGBA at 320 px on its long side, again 300 ms after the request, the
-  look, the camera or the plan changed, only while Export › Image is shown: `watch`, its subscriptions to the look, the
-  camera and the plan made then and dropped when the tab is hidden (the view's scope inactive, `onActive`) or the
-  section folds; shown again, one render, at once (not after the 300 ms: the section opening resizes the stage, and each
-  step of it restarted the wait, so the first picture came seconds late; what changes meanwhile renders once after it);
-  paused too while a task holds the app (a video on the shared pass: `stale`, again when it ends); hidden, no render,
-  run or message: why, a hidden preview would render on every scene change): a change marks a settled preview `stale`, a
-  render that saw one ends `stale` and renders once more after it (a pending flag: a change mid-render is shown)
-  (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a drag outside it draws
-  one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the opposite edges kept; a drag
-  of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it a frame pixel (Shift: 10),
-  Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its default prevented, the preview
-  `user-select: none`): the page's selection over the picture was a "selected" tint; v5's Crop fits the settled
+  status message, no task, no busy overlay; raw RGBA at 320 px on its long side, with the request's overlays as the
+  download draws them (Axes, Scale, Legend: a toggle shows in it; without them each toggle rendered the same picture
+  again, the flicker measured: one render and one canvas commit a toggle, nothing drawn new), again 300 ms after the
+  request, the look, the camera or the plan changed, only while Export › Image is shown: `watch`, its subscriptions to
+  the look, the camera and the plan made then and dropped when the tab is hidden (the view's scope inactive, `onActive`)
+  or the section folds; shown again, one render, at once (not after the 300 ms: the section opening resizes the stage,
+  and each step of it restarted the wait, so the first picture came seconds late; what changes meanwhile renders once
+  after it); paused too while a task holds the app (a video on the shared pass: `stale`, again when it ends); hidden, no
+  render, run or message: why, a hidden preview would render on every scene change): a change marks a settled preview
+  `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change mid-render is
+  shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a drag outside it
+  draws one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the opposite edges kept; a
+  drag of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it a frame pixel (Shift:
+  10), Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its default prevented, the
+  preview `user-select: none`): the page's selection over the picture was a "selected" tint; v5's Crop fits the settled
   preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'`
   (the content box with `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the
   render's), on for a new export (why: an image without the empty frame around it); Auto-crop and Crop say which crop is

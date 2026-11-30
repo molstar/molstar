@@ -76,7 +76,9 @@ code's comments.
 - **`transactions`** (`ParamsFormOptions`): `begin(path)` opens the area's transaction on the value at a path. With it
   the form opens one per path at a press (`begin`, `commit`, `cancel`), a set without a press is a one-shot one, and
   **`load` leaves a held path alone** (open or committing) and loads the rest; a rollback shows the authoritative value
-  at the path, a failure is the field's error (cleared by its next edit). Without it, `onChange` as before, the hold
-  still kept from press to release. A press whose transaction ended before its release (a send refused, Undo) ignores
-  the rest of its sets until the release: a drag's later frames are never edits of their own. Why per path: EC-42's hold
-  of a whole form froze the rows beside the one dragged.
+  at the path, a failure is the field's error (cleared by its next edit); a settle shows it too while the row still
+  shows the transaction's value (a write from elsewhere after the send, which the owner loaded while the row was held,
+  is the row's once released; a newer edit of the row is left alone). Without it, `onChange` as before, the hold still
+  kept from press to release. A press whose transaction ended before its release (a send refused, Undo) ignores the rest
+  of its sets until the release: a drag's later frames are never edits of their own. Why per path: EC-42's hold of a
+  whole form froze the rows beside the one dragged.

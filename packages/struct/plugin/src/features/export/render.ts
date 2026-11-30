@@ -17,6 +17,7 @@ import type { CanvasConfig } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
 import type { ExportPlan, ImageRequest, ImageResult } from './plan.js';
 import { gridOf, type PlanEnv } from './plan.js';
+import { drawLegends, type ImageLegend } from './legend-overlay.js';
 
 /** The image pass of each canvas, made once and kept (its targets are released after each render). */
 const Passes = new WeakMap<Canvas3D, ImagePass>();
@@ -29,6 +30,8 @@ export interface RenderEnv extends PlanEnv {
   onTile?(done: number, of: number): void;
   /** An effect turned off for a tiled render: one warning. */
   warn?(off: readonly string[]): void;
+  /** The legends of the themes in use (the canvas corner's): drawn in when the request asks for its Legend. */
+  readonly legends?: readonly ImageLegend[];
 }
 
 /** The image pass's props: the canvas's (the image as the canvas draws it), the look's background, the request's. */
@@ -221,6 +224,8 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
     width = r.width;
     height = r.height;
   }
+  // the Legend over the picture as framed (inside a crop)
+  if (req.overlays?.legend && env.legends?.length) data = drawLegends(data, width, height, env.legends);
   return { image: await encode(data, width, height, req), width, height, tiles: pixels.grid.tiles.length, off };
 }
 
@@ -291,7 +296,10 @@ export async function frameRenderer(req: FrameRequest, plan: ExportPlan, env: Re
           if (signal?.aborted) throw new Error('Aborted');
         },
       });
-      return pixels.data;
+      // every frame with the Legend when asked (the legends as the run started: a video's themes stay)
+      return req.overlays?.legend && env.legends?.length
+        ? drawLegends(pixels.data, region.width, region.height, env.legends)
+        : pixels.data;
     },
   };
 }
