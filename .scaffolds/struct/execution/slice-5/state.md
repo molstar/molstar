@@ -37,7 +37,7 @@ from the design. Slice-4's agents are cold.
 
 ## Blockers and open questions
 
-- Gate 1's questions (`plan.md` › Gate 1).
+- Gate 1's questions (`plan.md` › Gate 1): item 2 answered (the mocks approved, 2026-11-30); 1 (TX in the app), 3, 4, 5 open.
 - TX's public API amendments approved (the author, 2026-11-30: "Yes, keep them"): ui commands' `awaitsEdits`,
   `HistoryModel.beginGroup`'s end `{ discard }`, core `StateTransform.State.hiddenParts` (saved as an array),
   `FieldBinding.gesture`; each goes into `.v6/plans/breaking-v6-changes.md` if it breaks, and the changelog, at the

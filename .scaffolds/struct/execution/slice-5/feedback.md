@@ -512,6 +512,12 @@ decided are marked (d); `question`s go to the review gate (Gate 1) unless answer
 
 ### Design questions for the author (Gate 1, the review)
 
+- **The mocks approved** (the author, 2026-11-30: "otherwise i think the mocks are fine"), with the notes below; the
+  mocks' own open questions keep MOCKS' recommendations (New component in an Action select, Draw off after one cut, one
+  block per entity, the band's well as text at 8 %, the toast band's colour, the command chips' inline params, the
+  toolbar in the control fill, Focus and Clear first in the toolbar, the node's actions under one heading, the filter
+  by labels).
+
 - MOCKS › actions vs content, Selection's action grid (the author, 2026-11-30: "i wonder if this is taking too much
   space just using an icon toolbar wouldn't be better?") — the orchestrator's take: one row, the shared toolbar
   pattern: Focus, Clear, Select all, Invert as icon buttons (tooltip and accessible name, the verb), Expand to and
@@ -529,6 +535,12 @@ decided are marked (d); `question`s go to the review gate (Gate 1) unless answer
   text column, under the row's label, not the panel's edge) instead of a full-width well with extra inner padding
   ("maybe the well should be 'offset' on the left instead of having the extra padding inside?"); the well becomes the
   shared row pattern's.
+- MOCKS-2 › rows and folds: the well's start margin smaller (the author, 2026-11-30: "i think the margin of the well could
+  be smaller"): about one spacing step in from the row's start (under the row's icon), not the full text column; applied
+  by PATTERNS when it builds the row pattern, the story updated with it. `shots/mock-well-margin.png`
+- MOCKS-2 › the state tree's +: dropped, and no root row; the root's actions are loading, and loading is Home's
+  (decided by the author, 2026-11-30: "i dont think we need that, since the root will always get populated from
+  Home?"); an empty tree points to Home. `shots/state-tree-plus.png`
 - MOCKS › Show as (`show-as--card`): the Add / Replace / Component control gets a row label, "Action" (the author,
   2026-11-30: "maybe the add / replace / component needs a header? something like 'Action'?"), a form row like Type's;
   seen with it by the orchestrator: Type said twice (the strip's "Type Cartoon" and the Type select's row): one of the
