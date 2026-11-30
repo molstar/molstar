@@ -57,7 +57,18 @@ export {
 } from './spec.js';
 export { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 export { statusBridge } from './status.js';
-export { nextTheme, setTheme, themeState, ViewerCss, ViewerRoot } from './theme.js';
+export {
+  keepTheme,
+  nextTheme,
+  readStoredTheme,
+  setTheme,
+  ThemeStorageKey,
+  type ThemeStorage,
+  themeState,
+  ViewerCss,
+  ViewerRoot,
+  writeStoredTheme,
+} from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
 export { CornerOverlays, cornerOverlays } from './overlays.js';
 export { conditionalTabs } from './layout.js';

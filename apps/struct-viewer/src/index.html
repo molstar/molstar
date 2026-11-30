@@ -4,6 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Struct* Viewer</title>
+    <!-- The kept theme (`localStorage`, key `struct-viewer/theme`: `ThemeStorageKey`) before the first paint: its
+         attribute and background on the root, so a dark theme never flashes white. The viewer sets the same attribute
+         on its own root from the same key (tested in `_test/theme-script.test.ts`). -->
+    <script id="early-theme">
+      try {
+        var t = localStorage.getItem('struct-viewer/theme');
+        var c = { light: '#f1efea', dark: '#121419', blue: '#2c3d4f', contrast: '#000', auto: 0 };
+        if (Object.prototype.hasOwnProperty.call(c, t)) {
+          var d = document.documentElement;
+          d.setAttribute('data-msui-theme', t);
+          d.style.background =
+            c[t] || (matchMedia('(prefers-color-scheme: dark)').matches ? c.dark : c.light);
+        }
+      } catch (e) {}
+    </script>
     <style>
       html,
       body {

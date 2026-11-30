@@ -6,7 +6,7 @@
 
 // The composition root (viewer › The app): the default plugin spec, the page's ports and the default viewer
 // spec, with the URL's options. The app is a composition, never a place for features: anything it does a host can do
-// with the same calls. Tested headless (`_test/compose.test.ts`).
+// with the same calls (the theme kept in `localStorage` is the page's). Tested headless (`_test/compose.test.ts`).
 
 import {
   type CanvasHost,
@@ -30,8 +30,11 @@ import {
   DefaultStructViewerSpec,
   domCanvasHost,
   domPorts,
+  keepTheme,
+  readStoredTheme,
   type StructViewer,
   type StructViewerSpec,
+  type ThemeStorage,
 } from '@molstar/struct-viewer';
 import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
@@ -61,8 +64,11 @@ export function appPorts(): StructPluginOptions {
   return { ...domPorts(), persistKey: 'struct-viewer' };
 }
 
-/** The app's viewer spec: the default one with the extensions' viewer parts, embedded by the URL's option only. */
-export function appViewerSpec(url: UrlOptions): StructViewerSpec {
+/**
+ * The app's viewer spec: the default one with the extensions' viewer parts, embedded by the URL's option only, and the
+ * theme the browser kept (`localStorage`; the page's inline script has set the same one before the first paint).
+ */
+export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): StructViewerSpec {
   const base = DefaultStructViewerSpec();
   const extensions = [
     ...(base.extensions ?? []),
@@ -71,7 +77,8 @@ export function appViewerSpec(url: UrlOptions): StructViewerSpec {
     ModelArchiveViews,
     VideoExportViews,
   ];
-  const spec = { ...base, extensions };
+  const theme = readStoredTheme(themeStorage);
+  const spec = { ...base, extensions, ...(theme ? { theme } : {}) };
   return url.embedded ? { ...spec, layout: { ...spec.layout, mode: 'embedded' } } : spec;
 }
 
@@ -80,6 +87,8 @@ export interface ComposeOptions {
   readonly ports?: StructPluginOptions;
   /** The canvas host for the stage; default the page's (`domCanvasHost`), `null` none (a test in jsdom). */
   readonly canvasHost?: ((element: HTMLElement) => CanvasHost) | null;
+  /** Where the theme is kept; default the page's `localStorage` (a test's own). */
+  readonly themeStorage?: ThemeStorage;
 }
 
 /** The app in `element`: the plugin, the viewer over it, then the URL's loads (after ready). */
@@ -92,9 +101,10 @@ export async function composeApp(
   const plugin = await createStructPlugin(appPluginSpec(), options.ports ?? appPorts());
   try {
     const canvasHost = options.canvasHost === undefined ? domCanvasHost : options.canvasHost;
-    const viewer = await createStructViewer(plugin, element, appViewerSpec(url), {
+    const viewer = await createStructViewer(plugin, element, appViewerSpec(url, options.themeStorage), {
       ...(canvasHost ? { canvasHost } : {}),
     });
+    keepTheme(viewer.theme, options.themeStorage);
     return { plugin, viewer, loaded: runUrlLoads(plugin, url) };
   } catch (e) {
     await plugin.dispose();

@@ -1471,6 +1471,12 @@ the listener, disposes `Canvas3D` and the context and removes the canvas. Why in
   (`StructViewerSpec.backgroundFollowsTheme`, default on: the viewer sets the host's layer as its spec says, so the
   person's switch in Settings wins), never over one the person set; the chrome over the canvas follows the canvas's own
   color (F-SHELL-14).
+- **The kept theme** (the app's page): the browser keeps the theme in `localStorage` under `ThemeStorageKey`
+  (`readStoredTheme`, `writeStoredTheme`, `keepTheme`: every read and write in try/catch, the spec's default when the
+  storage is unavailable). The app's spec starts from it and keeps each change; its `index.html` reads the same key in a
+  tiny inline script before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so
+  a dark theme never flashes white (the viewer's root sets the same attribute from the same value, never another). Why:
+  the plugin's stores are memory in the app (no browser storage port), and the first paint cannot wait for the app.
 - **Isolation** (F-THEME-2): the viewer's CSS (`ViewerCss`) is in `@molstar/ui`'s cascade layers (`msui.components`),
   every rule under `[data-struct-viewer]`; registered with the UI's styles and adopted by the document or shadow root
   the viewer is connected in, when it is (a hidden `struct-viewer-styles` element), never as a `<style>` in the host's
