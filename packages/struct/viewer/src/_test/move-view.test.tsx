@@ -70,8 +70,10 @@ describe('the Move section (viewer › Selection › Panel, Move)', () => {
     // its model and view load the first time it opens (their own chunk)
     for (let i = 0; i < 20 && !section('move').querySelector('[data-move-form]'); i++) await settle();
     const ref = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
-    // one model: no list, its row and its numbers
-    expect(section('move').querySelector('[data-move-models]')).toBeNull();
+    // one structure and its components: one compact picker (a select, its value the model shown), its numbers
+    const picker = section('move').querySelector('[data-move-models]')!;
+    expect(picker.querySelectorAll('button')).toHaveLength(1);
+    expect(picker.textContent).toContain(plugin.models.scene.get(ref)!.label);
     expect(section('move').querySelector('[data-move-form]')!.textContent).toContain('Position');
     const byHand = button(section('move'), 'Move it by hand: drag its arrows and rings on the canvas · Esc stops');
     expect(byHand.getAttribute('aria-pressed')).toBe('false');

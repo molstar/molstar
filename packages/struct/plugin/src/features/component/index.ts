@@ -7,6 +7,7 @@
 // The `component` feature (plugin › Scene › Components): a component is what it selects, a target with a label and
 // tags, compiled into the engine's component cell so a switch re-resolves it.
 
+import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
@@ -47,7 +48,7 @@ import {
   targetTag,
   withoutTargetTag,
 } from './target.js';
-import { decoratedParent } from '../../engine/decorators.js';
+import { decoratedParent, setConformation } from '../../engine/decorators.js';
 
 export { readTarget, type Address, type Target, type TargetInput } from './target.js';
 
@@ -71,6 +72,9 @@ declare module '../../commands/table.js' {
     'component.rename': Cmd<{ ref: Ref; label: string }>;
     'component.set-visibility': Cmd<{ ref: Ref; visible: boolean }>;
     'component.remove': Cmd<{ ref: Ref }>;
+    /** Moves a component apart from its structure (v5's conformation transform on any structure node). */
+    'component.transform': Cmd<{ ref: Ref; matrix: Mat4 }>;
+    'component.reset-transform': Cmd<{ ref: Ref }>;
     'component.list': Cmd<{ structure?: Ref }, readonly { ref: Ref; label: string; target: Target }[]>;
     'contents.get': Cmd<{ structure: Ref }, StructureContents>;
     /** An entity or chain hidden from the structure's components, not removed (F-COMP-5). */
@@ -398,7 +402,49 @@ export function componentCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  return [add, modify, rename, setVisibility, remove, list, contentsGet, contentsSetVisibility];
+  // a component moved apart from its structure (plugin › Tools › Move: a ligand's own pose): its conformation
+  // transform, the decorator between it and its representations (`setConformation`)
+  const transform: StructCommand<{ ref: Ref; matrix: Mat4 }> = {
+    id: 'component.transform',
+    needs: ['loaded-structure'],
+    title: 'Transform component',
+    category: 'Component',
+    effect: 'commit',
+    // a drag with a `gesture` is one step (F-MOVE-1)
+    coalesce: 'component.transform',
+    params: () => ({ ref: PD.Text(''), matrix: PD.Mat4(Mat4.identity()) }),
+    async run(args) {
+      const node = nodeOf(scene(), args.ref, ['component'], 'component');
+      if (!(await setConformation(engine, args.ref, args.matrix))) return Unchanged(`'${node.label}' is already there`);
+      return Changed(`Moved '${node.label}'`);
+    },
+  };
+  const resetTransform: StructCommand<{ ref: Ref }> = {
+    id: 'component.reset-transform',
+    needs: ['loaded-structure'],
+    title: 'Reset component transform',
+    category: 'Component',
+    effect: 'commit',
+    params: () => ({ ref: PD.Text('') }),
+    async run(args) {
+      const node = nodeOf(scene(), args.ref, ['component'], 'component');
+      if (!(await setConformation(engine, args.ref, Mat4.identity()))) return Unchanged(`'${node.label}' is not moved`);
+      return Changed(`Reset '${node.label}'`);
+    },
+  };
+
+  return [
+    add,
+    modify,
+    rename,
+    setVisibility,
+    remove,
+    list,
+    contentsGet,
+    contentsSetVisibility,
+    transform,
+    resetTransform,
+  ];
 }
 
 /** Whether a component's target selects any of `atoms` in the structure (a target that fails to read: assumed so). */

@@ -1868,7 +1868,9 @@ representations under the provider keep their refs); a shape with no provider (t
 ### Move
 
 The `move` feature (in the default spec; none of it in the minimal): a model moved by hand or by numbers, through its
-own transform decorator: a structure's conformation transform (`structure.transform`), a shape's
+own transform decorator: a structure's conformation transform (`structure.transform`), a component's
+(`component.transform`, `component.reset-transform`: the same decorator between the component and its representations,
+v5's transform on any structure node; a representation added to a moved component goes under it), a shape's
 `TransformShapeProvider` (`shape.transform`), a volume's `VolumeTransform` (`volume.transform`), a particle list's
 `TransformParticleList` (`particles.transform`). The move area adds no state of its own: the engine's decorator is the
 record. Why: one record for a move by hand, by v5's transform, by a file or a session. The definitions load at start;
@@ -1880,15 +1882,18 @@ run and the first model shown with a canvas (plugin › Commands › Lazy).
   degrees, read as 0–180°; no turn: about +Z, 0). What a matrix has beyond a rigid move (a scale or shear given as v5's
   matrix) is kept under a new pose. The center: a structure's boundary, a volume's grid, a list's particles; a shape's
   is known once drawn (its representation's bounds, its matrix taken back).
-- **What can be moved** (`move.list`: `ref`, `kind`, `label`, `pose`; read): the structures, the shapes with a provider
-  of their own, the volumes loaded on their own, the particle lists not read in tiles. Refused, said why
-  (`struct.move.not-movable`): a kind whose transform command is not composed, a volume streamed for a structure
-  (`volume.transform`'s own refusal, found by a structure or model above the volume; its structure named: "move the
-  structure"; a streamed density's `density` and `density-channel` nodes alike, EC-102), a shape without its provider (a
-  unit cell), a list read in tiles, a shape not drawn yet. Why the streamed volume: streamed density is fetched for the
-  structure in its frame, a region at a time; moved apart it no longer fits, and what is fetched next is placed by the
-  structure.
+- **What can be moved** (`move.list`: `ref`, `kind`, `label`, `pose`; read): the structures, each followed by its
+  components ("Ligand of 1TQN": each moves apart from it), the shapes with a provider of their own, the volumes loaded
+  on their own, the particle lists not read in tiles. Refused, said why (`struct.move.not-movable`): a kind whose
+  transform command is not composed, a volume streamed for a structure (`volume.transform`'s own refusal, found by a
+  structure or model above the volume; its structure named: "move the structure"; a streamed density's `density` and
+  `density-channel` nodes alike, EC-102), a shape without its provider (a unit cell), a list read in tiles, a shape not
+  drawn yet. Why the streamed volume: streamed density is fetched for the structure in its frame, a region at a time;
+  moved apart it no longer fits, and what is fetched next is placed by the structure.
 - `move.pose { ref }` (read): the pose, the center, the matrix (16 numbers, column-major: v5's).
+- `move.closest { target? }` (read; the selection by default): the closest movable node holding every atom of the target
+  in one structure, the smallest component holding them all, else the structure; none past one structure. Why: a ligand
+  selected moves its component, not the protein (decided by the author, 2026-11-30).
 - `move.set { ref, position?, rotation?, matrix? }`: a pose (what is not given stays) or v5's matrix from as loaded (not
   beside a pose); `move.nudge { ref, by?, turn? }`: a move by `by` (the scene's axes) and a turn about the center as
   placed now; `move.reset { ref }`: back to as loaded (the kind's reset; a volume's the identity). Each writes through

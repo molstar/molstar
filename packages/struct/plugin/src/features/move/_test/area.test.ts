@@ -51,11 +51,56 @@ const close = (a: readonly number[], b: readonly number[], digits = 3) =>
 describe('where a model is (move.list, move.pose)', () => {
   it('a structure as loaded: its center where it was, no turn', async () => {
     const list = (await p.run<readonly MoveInfo[]>('move.list')).data!;
-    expect(list.map((m) => [m.ref, m.kind])).toEqual([[one.structure, 'structure']]);
+    // the structure, then its components (each moves apart from it)
+    expect(list.map((m) => [m.ref, m.kind])).toEqual([
+      [one.structure, 'structure'],
+      [one.polymer, 'component'],
+    ]);
+    expect(list[1].label).toMatch(/ of /);
     const now = await pose();
     close(now.position, now.center);
     expect(now.rotation).toEqual({ axis: [0, 0, 1], angle: 0 });
     expect(Mat4.isIdentity(Mat4.fromArray(Mat4(), now.matrix as number[], 0))).toBe(true);
+  });
+});
+
+describe('a component moved apart (v5’s transform on any structure node; plugin › Tools › Move)', () => {
+  const identity = (m: MovePlacement) => Mat4.isIdentity(Mat4.fromArray(Mat4(), m.matrix as number[], 0));
+
+  it('a ligand’s atoms move their component, not the structure: one step, the polymer stays, undone', async () => {
+    const ligand = (await p.run<{ ref: string }>('component.add', { target: 'ligand', label: 'Ligand' })).data!.ref;
+    await p.settle();
+    // the closest movable node holding the target: the smallest component holding every atom
+    const closest = (target: unknown) => p.run<MoveInfo | null>('move.closest', { target });
+    expect((await closest('ligand')).data).toMatchObject({ ref: ligand, kind: 'component', label: /^Ligand of / });
+    expect((await closest('polymer')).data?.ref).toBe(one.polymer);
+    // atoms of both: no component holds them, the structure
+    expect(
+      (await closest({ select: { combine: 'union', of: [{ keyword: 'ligand' }, { keyword: 'polymer' }] } })).data?.ref,
+    ).toBe(one.structure);
+    const { center } = await pose(ligand);
+    const before = steps();
+    const to = [center[0] + 10, center[1], center[2]];
+    expect((await p.run('move.set', { ref: ligand, position: to })).changed).toBe(true);
+    expect(steps()).toBe(before + 1);
+    close((await pose(ligand)).position, to);
+    expect(identity(await pose())).toBe(true);
+    expect(identity(await pose(one.polymer))).toBe(true);
+    // a representation added to the moved component goes under its transform (it moves with it)
+    await p.run('representation.set', { target: 'ligand', type: 'ball-and-stick' });
+    const state = p.engine.state.data;
+    const decorator = [...(state.tree.children.get(ligand)?.values() ?? [])].find(
+      (c) => state.cells.get(c)?.transform.transformer.definition.isDecorator,
+    );
+    expect(decorator).toBeDefined();
+    expect(state.tree.children.get(decorator!)?.size).toBeGreaterThan(0);
+    await p.run('history.undo');
+    await p.run('history.undo');
+    close((await pose(ligand)).position, center);
+    // reset: as loaded
+    await p.run('move.set', { ref: ligand, position: to });
+    await p.run('move.reset', { ref: ligand });
+    expect(identity(await pose(ligand))).toBe(true);
   });
 });
 
@@ -143,7 +188,7 @@ describe('move.nudge and move.reset', () => {
     await provider.commit();
     await p.settle();
     const list = (await p.run<readonly MoveInfo[]>('move.list')).data!;
-    expect(list.map((m) => m.kind)).toEqual(['structure', 'shape']);
+    expect(list.map((m) => m.kind)).toEqual(['structure', 'component', 'shape']);
     const { center } = await pose(repr.ref);
     await p.run('move.nudge', { ref: repr.ref, by: [0, 2, 0] });
     close((await pose(repr.ref)).position, [center[0], center[1] + 2, center[2]]);
@@ -162,7 +207,7 @@ describe('a session saved after a move (plugin › Session)', () => {
     await q.run('session.open', { file: { name: saved.data!.name, bytes: saved.data!.bytes }, confirm: true });
     await q.settle();
     const list = (await q.run<readonly MoveInfo[]>('move.list')).data!;
-    expect(list.map((m) => m.kind)).toEqual(['structure']);
+    expect(list.map((m) => m.kind)).toEqual(['structure', 'component']);
     const back = (await q.run<MovePlacement>('move.pose', { ref: list[0].ref })).data!;
     close(back.position, to);
     close(back.rotation.axis, turned.axis);

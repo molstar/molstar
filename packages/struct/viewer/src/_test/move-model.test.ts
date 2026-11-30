@@ -51,16 +51,26 @@ afterEach(async () => {
 const close = (a: ArrayLike<number>, b: readonly number[]) => b.forEach((x, i) => expect(a[i]).toBeCloseTo(x, 3));
 
 describe('Move (viewer › Selection › Panel, Move)', () => {
-  it('the models that can be moved; the one shown the selection’s structure, else the first; a pick shows another', async () => {
+  it('the models that can be moved; the one shown the closest holding the selection, else the first; a pick shows another', async () => {
     const m = move;
-    expect(m.models.value.map((x) => x.kind)).toEqual(['structure', 'structure']);
-    const [a, b] = m.models.value;
+    // the structures, each followed by its components (each moves apart from it)
+    const roots = m.models.value.filter((x) => x.kind === 'structure');
+    expect(roots).toHaveLength(2);
+    expect(m.models.value[1].kind).toBe('component');
+    const [a, b] = roots;
     expect(m.shown.value?.ref).toBe(a.ref);
+    // a ligand selected: its component shown, not its structure (decided by the author, 2026-11-30)
     await plugin.api.selection.set({ target: { structures: [b.ref], select: { keyword: 'ligand' } } });
-    expect(m.shown.value?.ref).toBe(b.ref);
+    for (let i = 0; i < 20 && m.shown.value?.kind !== 'component'; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(m.shown.value).toMatchObject({ kind: 'component' });
+    expect(m.shown.value?.label).toMatch(/ of /);
+    const component = plugin.models.scene.get(m.shown.value!.ref)!;
+    expect(component.parent === b.ref || plugin.models.scene.get(component.parent!)?.parent === b.ref).toBe(true);
     await m.pick(a.ref);
     expect(m.shown.value?.ref).toBe(a.ref);
     m.picked.set(undefined);
+    await plugin.api.selection.clear();
+    for (let i = 0; i < 20 && m.shown.value?.ref !== a.ref; i++) await new Promise((r) => setTimeout(r, 0));
   });
 
   it('the pose as numbers: a position typed is one `move.set`, the form follows; Reset is one `move.reset`', async () => {
@@ -91,7 +101,7 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
   });
 
   it('the copies are told apart as Scene tells them (sceneDisplayLabels), not both by the plain label', () => {
-    const [a, b] = move.models.value;
+    const [a, b] = move.models.value.filter((x) => x.kind === 'structure');
     expect(a.label).toBe(b.label);
     const la = move.labels.value.get(a.ref);
     const lb = move.labels.value.get(b.ref);

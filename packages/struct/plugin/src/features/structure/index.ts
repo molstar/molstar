@@ -20,10 +20,10 @@ import {
   PerUnitBondProvider,
 } from '@molstar/model/model/structure/structure/unit/bonds/providers';
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
 import { ModelUnitcell3D } from '@molstar/plugin/state/transforms/structure/unitcell';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
+import { setConformation } from '../../engine/decorators.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 import {
   Changed,
@@ -524,26 +524,8 @@ function ancestorBy(engine: PluginContext, ref: Ref, transformer: string): Ref |
   return undefined;
 }
 
-/**
- * The structure's conformation transform: the decorator under it, made the first time (so what hangs from the
- * structure moves with it), its matrix written after; false when it is already `matrix`.
- */
-async function setTransform(engine: PluginContext, structure: Ref, matrix: Mat4): Promise<boolean> {
-  const state = engine.state.data;
-  let existing: Ref | undefined;
-  for (const c of state.tree.children.get(structure)?.values() ?? []) {
-    if (state.cells.get(c)?.transform.transformer === TransformStructureConformation) existing = c;
-  }
-  const params = { transform: { name: 'matrix' as const, params: { data: matrix, transpose: false } } };
-  if (existing) return updateCellParams(engine, existing, params);
-  if (Mat4.areEqual(matrix, Mat4.identity(), 0)) return false;
-  await engine
-    .build()
-    .to(structure)
-    .insert(TransformStructureConformation, params as never)
-    .commit();
-  return true;
-}
+/** A structure's conformation transform (`setConformation`: its decorator, inserted the first time it moves). */
+const setTransform = setConformation;
 
 /** What removing a structure removes: its plumbing up to the first ancestor that holds anything else. */
 function removalRoot(engine: PluginContext, structure: Ref): Ref {

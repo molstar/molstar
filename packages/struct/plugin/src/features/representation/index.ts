@@ -26,6 +26,7 @@ import {
   Unchanged,
   updateCellParams,
 } from '../../models/scene-edit.js';
+import { decoratedParent } from '../../engine/decorators.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyCommands } from '../../commands/lazy.js';
@@ -128,9 +129,10 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
           if (await updateCellParams(engine, existing.id, next)) updated++;
           continue;
         }
+        // under its conformation transform when the component was moved (a decorator: what hangs from it moves)
         await engine
           .build()
-          .to(component)
+          .to(decoratedParent(engine, component))
           .apply(StructureRepresentation3D, desired as never)
           .commit();
         added++;

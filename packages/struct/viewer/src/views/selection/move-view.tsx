@@ -6,16 +6,34 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Move's body (viewer › Selection › Panel, Move): the models when several (a row each, a press shows it), the model
+// Move's body (viewer › Selection › Panel, Move): the models when several (one compact picker grouped by kind, however
+// many are loaded), the model
 // shown with Move by hand (its handles: the move tool, pressed while on), its pose as numbers (position, turn: each a
 // transaction), Reset and Done. All state is `MoveSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
 import { ActionToolbar, passFocus } from '@molstar/ui/components/button/button';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
-import { For, Show } from '@molstar/ui/dom';
+import { Select, type SelectOption } from '@molstar/ui/components/select/select';
+import { Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
-import { MoveKindIcons, type MoveSectionModel } from './move-model.js';
+import type { MoveInfo } from '@molstar/struct-plugin/default';
+import type { MoveSectionModel } from './move-model.js';
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The picker's options: each model by its name, grouped by its kind (a structure's components as "Ligand of 1TQN"). */
+function pickerOptions(models: readonly MoveInfo[], labels: ReadonlyMap<string, string>): SelectOption[] {
+  return models.map((m) => [m.ref, labels.get(m.ref) ?? m.label, MoveKindGroups[m.kind]] as const);
+}
+
+const MoveKindGroups: Readonly<Record<MoveInfo['kind'], string>> = {
+  structure: 'Structures',
+  component: 'Components',
+  shape: 'Shapes',
+  volume: 'Volumes',
+  particles: 'Particle lists',
+};
 
 /** The pose's form: each row's edit a transaction (a Turn dragged: live, one step at its release). */
 function PoseForm(props: { model: MoveSectionModel }) {
@@ -34,30 +52,19 @@ export function MoveBody(props: { model: MoveSectionModel }) {
       <Show when={model.empty}>{(why) => <ViewEmpty>{why}</ViewEmpty>}</Show>
       <Show when={several}>
         {() => (
-          <div class="msui-list" data-move-models="">
-            <For each={derive(model.models, (l) => l.map((m) => m.ref))} by={(r) => r}>
-              {(ref) => {
-                const m = derive(model.models, (l) => l.find((x) => x.ref === ref));
-                const selected = derive(model.shown, (s) => s?.ref === ref);
-                return (
-                  <ViewRow
-                    role="option"
-                    tabIndex={0}
-                    data-move-model={ref}
-                    aria-selected={derive(selected, (s) => String(s))}
-                    icon={MoveKindIcons[m.value?.kind ?? 'structure']}
-                    label={derive([m, model.labels], (x, l) => (x ? (l.get(x.ref) ?? x.label) : ''))}
-                    description={derive(m, (x) => x?.kind ?? '')}
-                    onClick={() => void model.pick(ref)}
-                    onKeyDown={(e: KeyboardEvent) => {
-                      if (e.key !== 'Enter' && e.key !== ' ') return;
-                      e.preventDefault();
-                      void model.pick(ref);
-                    }}
-                  />
-                );
-              }}
-            </For>
+          <div data-move-models="">
+            {/* one compact picker, however many are loaded: grouped by kind (a structure's components under
+                Components), the model shown its value; remade only when the list's names or kinds change */}
+            <Show when={derive([model.models, model.labels], pickerOptions, sameJson)}>
+              {(options) => (
+                <Select
+                  options={options}
+                  value={derive(model.shownRef, (r) => r ?? '')}
+                  onChange={(ref) => void model.pick(ref)}
+                  title="What moves"
+                />
+              )}
+            </Show>
           </div>
         )}
       </Show>

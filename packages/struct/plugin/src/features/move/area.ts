@@ -5,22 +5,26 @@
  */
 
 // The move area (plugin › Tools › Move): what can be moved and where it is (`move.list`, `move.pose`), set by a pose or
-// v5's matrix (`move.set`), nudged (`move.nudge`), reset to as loaded (`move.reset`). Every write is the model's own
-// transform command (`structure.transform`, `shape.transform`, `volume.transform`, `particles.transform`, through its
-// decorator), run in a group joined by the run's signal: one step, a drag's gesture coalescing them. The definitions
-// here, the runs a lazy chunk (`area-run.ts`).
+// v5's matrix (`move.set`), nudged (`move.nudge`), reset to as loaded (`move.reset`), the closest movable node holding
+// a target (`move.closest`: a ligand's component, not its structure). Every write is the model's own transform command
+// (`structure.transform`, `component.transform`, `shape.transform`, `volume.transform`, `particles.transform`, through
+// its decorator), run in a group joined by the run's signal: one step, a drag's gesture coalescing them. The
+// definitions here, the runs a lazy chunk (`area-run.ts`).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Ref, SceneNodeKind } from '../../models/scene-types.js';
+import type { TargetInput } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
 import type { MovePose } from './pose.js';
 
 /** The kinds that can be moved, and the commands that write each one's matrix. */
 export const MoveCommands = {
   structure: { transform: 'structure.transform', reset: 'structure.reset-transform' },
+  /** A component moved apart from its structure (v5's conformation transform on any structure node). */
+  component: { transform: 'component.transform', reset: 'component.reset-transform' },
   shape: { transform: 'shape.transform', reset: 'shape.reset-transform' },
   /** A volume has no reset of its own: Reset writes the identity through `volume.transform`. */
   volume: { transform: 'volume.transform', reset: 'volume.transform' },
@@ -67,6 +71,8 @@ declare module '../../commands/table.js' {
     'move.set': Cmd<MoveSetArgs>;
     'move.nudge': Cmd<MoveNudgeArgs>;
     'move.reset': Cmd<{ ref: Ref }>;
+    /** The closest movable node holding every atom of a target (the selection by default): a component, else its structure. */
+    'move.closest': Cmd<{ target?: TargetInput }, MoveInfo | null>;
   }
 }
 
@@ -164,5 +170,15 @@ export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
     run: async (args, _c, signal, options) => (await runs()).reset(args, signal, options),
   };
 
-  return [list, pose, set, nudge, reset];
+  const closest: StructCommand<{ target?: TargetInput }, MoveInfo | null> = {
+    id: 'move.closest',
+    title: 'What moves with a target',
+    category: 'Move',
+    effect: 'read',
+    safe: true,
+    params: () => ({ target: optional(PD.Value<TargetInput>('selection')) }),
+    run: async (args) => (await runs()).closest(args),
+  };
+
+  return [list, pose, set, nudge, reset, closest];
 }
