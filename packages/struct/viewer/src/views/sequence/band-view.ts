@@ -98,7 +98,13 @@ function legendRow(
 export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: StageModel): () => void {
   const el = host.ownerDocument.createElement('div');
   el.setAttribute(BandAttribute, '');
-  Object.assign(el.style, { height: '100%', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' });
+  Object.assign(el.style, {
+    height: '100%',
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    boxSizing: 'border-box',
+    padding: 'var(--msui-space-1) var(--msui-space-2) 0',
+  });
   host.append(el);
   const offs: (() => void)[] = [];
   let container: Element | undefined;
@@ -131,8 +137,10 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       // as its content) and the legend row, told at each frame drawn and each legend change
       const wanted = bandContentHeight(plugin);
       let legend = 0;
+      // the band's own inset over its tracks (its padding, as laid out; none in a DOM with no layout)
+      const inset = () => Number.parseFloat(el.ownerDocument.defaultView?.getComputedStyle(el).paddingTop ?? '') || 0;
       const tell = () => {
-        if (viewer.height > 0) wanted.set(viewer.height + legend);
+        if (viewer.height > 0) wanted.set(viewer.height + legend + inset());
       };
       offs.push(
         legendRow(plugin, viewer, el, (px) => {

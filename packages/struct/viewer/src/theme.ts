@@ -70,6 +70,21 @@ export const ViewerCss = `@layer msui.components {
     position: absolute;
     inset: 0;
   }
+  /* The sequence band joins the canvas seamlessly (viewer › Sequence, Join): the band is the canvas's, not a pane of
+     its own, so no hairline between them and no active-pane line on either; the splitter still resizes it. */
+  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band])::after,
+  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band]) + [data-pane]::before,
+  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band]) + [data-pane]::after {
+    display: none;
+  }
+  /* …its pane drawn by the band alone (the canvas's color edge to edge): no surface, shadow or padding of a panel */
+  [${ViewerRoot}] [data-group]:has([data-struct-sequence-band]) {
+    background: none;
+    box-shadow: none;
+  }
+  [${ViewerRoot}] [data-view-body] :has(> * > [data-struct-sequence-band]) {
+    padding: 0;
+  }
   [${ViewerRoot}] [data-struct-looks] {
     display: grid;
     justify-items: end;
