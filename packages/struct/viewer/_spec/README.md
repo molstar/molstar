@@ -786,15 +786,17 @@ code: `@molstar/struct-plugin/testing-picks`).
   text, accent and residue colors of that theme); Seq\* reads its token table from them at the mount and again at each
   ink. Why a tint, not a token: the well is the canvas's color a little lifted, whatever the background (the author,
   Gate 1: text at 8 %).
-- **Join**: seamless with the canvas below it: no hairline between their panes, no active-pane line on either, its pane
-  no panel's surface, shadow or padding (the viewer's styles, by the band's element); the band's own inset is its
-  element's padding (counted in `bandContentHeight`). The splitter between them still resizes it. Why: the band is the
-  canvas's, as the stage's overlaid band is (`@molstar/ui`'s Stage › Split › Sequence Overlay).
+- **Join**: seamless with the canvas below it: no hairline on either side of its pane, no active-pane line on it or its
+  split's other panes (whatever their order), its pane no panel's surface, shadow or padding (the viewer's styles, by
+  the band's element); the band's own inset is its element's padding (counted in `bandContentHeight`). The splitter
+  between them still resizes it. Why: the band is the canvas's, as the stage's overlaid band is (`@molstar/ui`'s Stage ›
+  Split › Sequence Overlay).
 - **Hover label**: a residue hovered in the band shows the canvas's hover label (its lines the plugin's hover from the
   `sequence` surface), at the stage's corner or beside the pointer as the label's setting says (beside it: kept inside
-  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed (`relayHover`):
-  its moves and leaving dispatched from a hidden hover source in the stage (`data-struct-hover-relay`), as the stage's
-  own. Why one label: the band and the canvas name a residue the same way, in one place.
+  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed (`hoverRelay`):
+  its moves (the last one a frame) and its leaving dispatched from a hidden hover source in its stage
+  (`data-struct-hover-relay`, found once a mount), as the stage's own; the band unmounted relays a leave. Why one label:
+  the band and the canvas name a residue the same way, in one place.
 - **Brush** (`BandBrush`): the ruler's rail, always shown (Seq\*'s `navigator.rail.atFit: shown`, the plugin's viewer's
   config: drawn at the fit as at any zoom, a hover growing it), is the band's range brush: a sweep along it zooms to
   that range, its window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on
@@ -804,8 +806,12 @@ code: `@molstar/struct-plugin/testing-picks`).
   over it is the page's otherwise (Seq\*'s `pointer.verticalWheel: page`, the plugin's viewer's config), the horizontal
   and Shift wheels pan it, the modified zoom. Why: a band that fits never takes the page's wheel (the author: scroll
   past a height only).
-- **Text** (the Sequence node's Style): the text view at about the tracks' height (its section's `height`, plugin ›
-  Sequence, Band), its lines scrolling inside it: one scrollbar, Seq\*'s; the legend row takes no room while off.
+- **Text** (the Sequence node's Style: Tracks, Text, Compact; the row's "…" Style too): the text wraps whole groups of
+  10 across the band's width, its column centred, and fills the band's height as it is resized (its pane's height less
+  its inset and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar,
+  Seq\*'s; a text shorter than the room is its own height (one line, one line's). Compact is the same text in Seq\*'s
+  compact density (shorter lines). The inset is read at the mount and at each ink, never a frame; the legend row takes
+  no room while off.
 - **Legend**: off by default (`plugin.models.sequence.legend`; the author: legends off by default); while the Sequence
   node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a row under the tracks
   (`mountLegend`, compact, horizontal), in the band's ink; off, the row is empty.

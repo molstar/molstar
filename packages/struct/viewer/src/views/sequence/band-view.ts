@@ -19,7 +19,7 @@ import { defineViewerExtension } from '@molstar/seqx-viewer/extension';
 import { mountCanvas } from '@molstar/seqx-viewer/mount';
 import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { relayHover } from '../../stage.js';
+import { hoverRelay } from '../../stage.js';
 import { bandContentHeight } from './sequence-band.js';
 import type {} from '@molstar/struct-plugin/default';
 
@@ -117,15 +117,24 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   let container: Element | undefined;
   let gone = false;
   let viewerOf: { setTokens(t: ReturnType<typeof readCssTokens>): boolean } | undefined;
+  // the band's own inset over its tracks (its padding, as laid out; none in a DOM with no layout): read at the mount
+  // and at each ink, never a frame
+  const readInset = () => Number.parseFloat(el.ownerDocument.defaultView?.getComputedStyle(el).paddingTop ?? '') || 0;
+  let inset = readInset();
+  /** Says the band's room again (its inset or its pane moved): set once the viewer is mounted. */
+  let roomChanged = () => {};
   if (stage) {
-    // the canvas's hover label for the band's hover too (viewer › Sequence, Hover label): its pointer relayed to the stage
-    const move = (e: PointerEvent) => relayHover(el, e);
-    const leave = () => relayHover(el, undefined);
+    // the canvas's hover label for the band's hover too (viewer › Sequence, Hover label): its pointer relayed to the
+    // stage; a leave relayed when the band goes under the pointer
+    const relay = hoverRelay(el);
+    const move = (e: PointerEvent) => relay.move(e.clientX, e.clientY, e.buttons);
+    const leave = () => relay.leave();
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerleave', leave);
     offs.push(() => {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerleave', leave);
+      relay.dispose();
     });
     // the canvas's color and ink: Seq* reads its tokens from the nearest `data-msui-theme` (its theme's source), and
     // again here at each ink (a color of the same theme moves no attribute it watches)
@@ -135,6 +144,8 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       for (const [k, v] of Object.entries(inkProperties(ink))) el.style.setProperty(k, v);
       el.setAttribute('data-msui-theme', ink.theme);
       if (container && viewerOf) viewerOf.setTokens(readCssTokens(container));
+      inset = readInset();
+      roomChanged();
     });
     offs.push(() => sub.unsubscribe());
   }
@@ -153,14 +164,27 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       // as its content) and the legend row, told at each frame drawn and each legend change
       const wanted = bandContentHeight(plugin);
       let legend = 0;
-      // the band's own inset over its tracks (its padding, as laid out; none in a DOM with no layout)
-      const inset = () => Number.parseFloat(el.ownerDocument.defaultView?.getComputedStyle(el).paddingTop ?? '') || 0;
       const tell = () => {
-        if (viewer.height > 0) wanted.set(viewer.height + legend + inset());
+        if (viewer.height > 0) wanted.set(viewer.height + legend + inset);
       };
+      // the band's room (its pane's height, else its host's) less its inset and legend: what a text fills (Seq*'s
+      // `setFillHeight`: its lines wrap across the width and scroll inside past it, one scrollbar)
+      const pane = host.closest('[data-pane]') ?? host;
+      roomChanged = () => {
+        const room = (pane as HTMLElement).clientHeight;
+        viewer.setFillHeight(room > 0 ? Math.max(0, room - inset - legend) : undefined);
+      };
+      const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => roomChanged()) : undefined;
+      resized?.observe(pane);
+      roomChanged();
+      offs.push(() => {
+        resized?.disconnect();
+        viewer.setFillHeight(undefined);
+      });
       offs.push(
         legendRow(plugin, viewer, el, (px) => {
           legend = px;
+          roomChanged();
           tell();
         }),
       );
