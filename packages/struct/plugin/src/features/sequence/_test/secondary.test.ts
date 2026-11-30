@@ -163,6 +163,27 @@ describe('which assignment', () => {
   });
 });
 
+/** `chains` distinct chains of one entity (a deposited model, no assembly), `residues` alanines each (CA only). */
+function chainsCif(chains: number, residues = 20): string {
+  const l = ['data_CHN', '_entry.id CHN', 'loop_', '_entity.id', '_entity.type', '_entity.pdbx_description'];
+  l.push("1 polymer 'coat protein'", 'loop_', '_entity_poly_seq.entity_id', '_entity_poly_seq.num');
+  l.push('_entity_poly_seq.mon_id', '_entity_poly_seq.hetero');
+  for (let i = 1; i <= residues; i++) l.push(`1 ${i} ALA n`);
+  l.push('loop_');
+  for (const c of ['group_PDB', 'id', 'type_symbol', 'label_atom_id', 'label_comp_id', 'label_asym_id'])
+    l.push(`_atom_site.${c}`);
+  for (const c of ['label_entity_id', 'label_seq_id', 'Cartn_x', 'Cartn_y', 'Cartn_z', 'auth_asym_id', 'auth_seq_id'])
+    l.push(`_atom_site.${c}`);
+  l.push('_atom_site.pdbx_PDB_model_num');
+  let id = 1;
+  for (let c = 0; c < chains; c++) {
+    const name = String.fromCharCode(65 + c);
+    for (let i = 1; i <= residues; i++)
+      l.push(`ATOM ${id++} C CA ALA ${name} 1 ${i} ${(i * 3.8).toFixed(1)} ${c * 20}.0 0.0 ${name} ${i} 1`);
+  }
+  return `${l.join('\n')}\n`;
+}
+
 describe('copies', () => {
   /** The units the band's hover of `loc` lights in 3D: their count. */
   async function litUnits(q: StructPluginInternals, ref: string, loc: Location): Promise<number> {
@@ -199,6 +220,13 @@ describe('copies', () => {
     const unit = '/data/structure/u0';
     expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [5, 6] }] }))).toBe(1);
     expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [2, 12] }] }))).toBe(1);
+  });
+
+  it('twelve distinct chains of one entity (no assembly): a block each, named by its chain, never one ×12 block', async () => {
+    const q = await plugin();
+    await loadCif(q, chainsCif(12));
+    const root = (q.models.sequence.current as SeqViewer).spec.root.value;
+    expect(nodes(root, 'unit').map((n) => n.params?.label)).toEqual('ABCDEFGHIJKL'.split(''));
   });
 
   it('copies under `CollapsedCopies`: a block each, its secondary structure on its unit (a helix hovered lights its copy alone)', async () => {

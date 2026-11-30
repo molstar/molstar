@@ -61,16 +61,17 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
 }
 
 /**
- * The copies of one polymer entity from which the band shows its first copy alone (plugin › Sequence, Band): one
- * block, labelled with the count (`A ×60 · copy 1`), its hover and selection on that copy.
+ * The copies of one polymer chain (its units under an assembly's operators) from which the band shows its first copy
+ * alone (plugin › Sequence, Band): one block, labelled with the chain's count (`A ×60 · copy 1`), its hover and
+ * selection on that copy. Distinct chains of one entity stay blocks of their own.
  */
 export const CollapsedCopies = 10;
 
 /**
  * A structure as a SeqViewSpec: each polymer entity a sequence (position `p` its `label_seq_id` `p + 1`, an id the
  * sequence lacks an `X`), each polymer chain a unit of the complex `structure` (its chain, its author chain, its
- * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. An entity
- * of `CollapsedCopies` units or more is its first unit alone, named with its copies and its operator.
+ * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. A chain
+ * of `CollapsedCopies` copies or more is its first unit alone, named with its copies and its operator.
  */
 export function describeStructure(
   structure: Structure,
@@ -81,19 +82,18 @@ export function describeStructure(
   const b = createSeqSpec({ title: name });
   const shown = band.chains === 'all' ? undefined : new Set(band.chains);
   const all = polymerUnits(structure).filter((u) => !shown || shown.has(chainOf(u)));
-  // an entity of many copies: its first unit alone, the count said once (plugin › Sequence, Band)
-  const ofEntity = new Map<number, number>();
-  for (const u of all) ofEntity.set(entityOf(u), (ofEntity.get(entityOf(u)) ?? 0) + 1);
-  const collapsed = new Set<number>();
-  const units = all.filter((u) => {
-    const e = entityOf(u);
-    if (ofEntity.get(e)! < CollapsedCopies) return true;
-    if (collapsed.has(e)) return false;
-    collapsed.add(e);
-    return true;
-  });
+  // a chain of many copies: its first unit alone, the count said once (plugin › Sequence, Band)
+  // an assembly's copies of a chain (one chain under its operators); distinct chains of one entity stay blocks
   const copies = new Map<string, number>();
   for (const u of all) copies.set(chainOf(u), (copies.get(chainOf(u)) ?? 0) + 1);
+  const collapsed = new Set<string>();
+  const units = all.filter((u) => {
+    const c = chainOf(u);
+    if (copies.get(c)! < CollapsedCopies) return true;
+    if (collapsed.has(c)) return false;
+    collapsed.add(c);
+    return true;
+  });
   const entities = new Map<number, ReturnType<typeof b.data.sequence>>();
   for (const u of units) {
     const e = entityOf(u);
@@ -113,7 +113,7 @@ export function describeStructure(
     units.forEach((u, i) => {
       const chain = chainOf(u);
       const observed = observedRuns(u);
-      const n = collapsed.has(entityOf(u)) ? ofEntity.get(entityOf(u))! : 0;
+      const n = collapsed.has(chain) ? copies.get(chain)! : 0;
       addresses[i] = c.unit(`u${i}`, {
         of: entities.get(entityOf(u))!,
         chain,
