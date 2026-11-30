@@ -6,14 +6,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The state tree page (viewer › State tree): the plugin's cells as a virtual tree (a row: the kind's icon, the label,
-// its marks, the eye, "…"; no transformer id) beside the picked cell's column (its label and kind, the eye, "…", its
-// error with Retry, its params as a draft committed by Update, its details), or the form of what is being added under a
-// cell. The toolbar: the filter, the failed count, Add (under the root). Below `viewerSpec.stateTree.splitBelowPx` of
-// the page the column is a sheet over the tree. All state is `StateTreePageModel`'s; every action a command. A chunk
-// of its own (`state-tree-view.ts`).
+// The state tree panel (viewer › State tree): a docked rail tab split as Scene (ui's `ViewSplit`, the lower part's
+// height kept: `keptSplit`): above, the toolbar (the filter, the failed count; no Add: the root is filled from Home) and
+// the plugin's cells as a virtual tree (a row: the kind's icon, the label, its marks, the eye, "…"; no transformer id,
+// no root row); below, the picked cell (its label and kind, the eye, "…", its error with Retry, its params as a draft
+// committed by Update, its details), or the form of what is being added under a cell. Empty, it points to Home. All
+// state is `StateTreePageModel`'s; every action a command. A chunk of its own (`state-tree-view.ts`).
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
@@ -22,49 +22,29 @@ import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
-import { domView, observeResize, onCleanup, Show } from '@molstar/ui/dom';
+import { domView, onCleanup, Show } from '@molstar/ui/dom';
+import { ViewSplit } from '@molstar/ui/shell/view-split';
 import { PinnedHeader, ViewEmpty, ViewError, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StateNode } from '@molstar/struct-plugin/default';
-import { DefaultStateTreeSpec, type StructViewContext } from '../../spec.js';
+import type { StructViewContext } from '../../spec.js';
+import { keptSplit } from '../kept-split.js';
 import { ViewerRoot } from '../../theme.js';
 import { Eye } from '../scene/scene-eye.js';
 import { scenePickedCell } from '../scene/scene-picked.js';
 import { type ApplyDraft, type CellDraft, RootRef, type StateRow, StateTreePageModel } from './state-tree-model.js';
 
-// The page's layout (viewer › Visual language): the tree beside the column, the column a sheet over the tree when
-// narrow; the failed mark in the danger ink.
+// The failed mark in the danger ink (viewer › Visual language).
 const R = `[${ViewerRoot}]`;
 defineStyles(
   'struct-viewer/state-tree',
   `@layer msui.components {
-  ${R} [data-state-tree-page] {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(240px, 38%, 380px);
-    height: 100%;
-    min-height: 0;
-    min-width: 0;
-    overflow: hidden;
-  }
-  ${R} [data-state-tree-page][data-narrow="true"] { grid-template-columns: minmax(0, 1fr); }
   ${R} [data-state-tree-main], ${R} [data-state-tree-cell] {
     display: flex;
     flex-direction: column;
+    flex: 1;
     min-width: 0;
     min-height: 0;
-  }
-  ${R} [data-state-tree-cell] { border-inline-start: 1px solid var(--msui-border); }
-  ${R} [data-state-tree-page][data-narrow="true"] [data-state-tree-cell] {
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    max-height: 70%;
-    height: 70%;
-    border-inline-start: 0;
-    border-top: 1px solid var(--msui-border);
-    background: var(--msui-surface);
-    box-shadow: var(--msui-shadow-md, 0 -4px 16px rgb(0 0 0 / 0.15));
   }
   ${R} [data-state-tree-failed] { color: var(--msui-danger); }
 }`,
@@ -207,7 +187,15 @@ function CellTree(props: { model: StateTreePageModel }) {
               <Button size="sm" onClick={() => model.query.set('')}>
                 Clear
               </Button>
-            ) : undefined,
+            ) : (
+              <Button
+                size="sm"
+                icon="molstar"
+                onClick={() => void model.host.run('view.open', { view: 'core.tab.home' })}
+              >
+                Home
+              </Button>
+            ),
           )}
         >
           {derive(model.query, (q) =>
@@ -267,33 +255,7 @@ function Toolbar(props: { model: StateTreePageModel }) {
           </Button>
         )}
       </Show>
-      <Button
-        variant="ghost"
-        size="xs"
-        title="Add under the root"
-        aria-label="Add under the root"
-        icon={<Icon name="plus" />}
-        onClick={(e) => openMenu(model, RootRef, e.currentTarget as HTMLElement)}
-      />
     </ViewToolbar>
-  );
-}
-
-/** The sheet's close (narrow only): the column goes, the tree stays. */
-function CloseSheet(props: { model: StateTreePageModel; onClose(): void }) {
-  return (
-    <Show when={props.model.narrow}>
-      {() => (
-        <Button
-          variant="ghost"
-          size="xs"
-          title="Close"
-          aria-label="Close"
-          icon={<Icon name="x" />}
-          onClick={() => props.onClose()}
-        />
-      )}
-    </Show>
   );
 }
 
@@ -407,7 +369,6 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
                   onClick={() => void model.toggleVisible(ref)}
                 />
                 <MoreButton model={model} ref={ref} label={label} />
-                <CloseSheet model={model} onClose={() => model.pick(undefined)} />
               </>
             }
           />
@@ -500,7 +461,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
   );
 }
 
-/** The column: what is being added, else the picked cell, else a hint (none while narrow: the sheet closes). */
+/** The lower part: what is being added, else the picked cell, else a hint. */
 function Column(props: { model: StateTreePageModel }) {
   const { model } = props;
   const picked = derive([model.picked, model.nodes], (p) =>
@@ -520,7 +481,7 @@ function Column(props: { model: StateTreePageModel }) {
   );
 }
 
-/** The page (a `page` part's view, `fill`). */
+/** The panel (a `rail-tab` part's view, `fill`). */
 export const StateTreePage = domView<StructViewContext>(({ ctx }) => {
   const model = new StateTreePageModel({
     plugin: ctx.plugin,
@@ -528,48 +489,43 @@ export const StateTreePage = domView<StructViewContext>(({ ctx }) => {
     editors: ctx.viewer.editors,
   });
   onCleanup(() => model.dispose());
-  const split = ctx.viewer.spec.stateTree?.splitBelowPx ?? DefaultStateTreeSpec.splitBelowPx;
   // opened at the node it is about (`view.open`'s context), else at the cell of Scene's picked row
   const openAt = (subject: unknown) =>
     void model.openAt((subject as { node?: string } | undefined)?.node ?? scenePickedCell(ctx.viewer));
   openAt(ctx.subject.value);
   onCleanup(ctx.subject.listen(openAt));
-  return <StateTreeBody model={model} splitBelowPx={split} />;
+  return <StateTreeBody model={model} split={keptSplit(ctx, 'stateTree')} />;
 });
 
 /**
- * The page's body over its model: the toolbar and tree beside the column (a sheet over the tree below `splitBelowPx`
- * of its own width). Mounted by the page; a test or a host may mount it over a model of its own.
+ * The panel's body over its model: the toolbar and the tree above, the cell below, split as Scene (`ViewSplit`; the
+ * lower part `split.size` high, half the panel until moved). Mounted by the panel; a test or a host may mount it over a
+ * model of its own.
  */
-export function StateTreeBody(props: { model: StateTreePageModel; splitBelowPx: number }) {
+export function StateTreeBody(props: {
+  model: StateTreePageModel;
+  split?: { readonly size: ReadonlyState<number | undefined>; onResize(px: number): void };
+}) {
   const { model } = props;
-  // narrow, the column is a sheet over the tree, shown while something is picked or being added
-  const sheet = derive(
-    [model.narrow, model.picked, model.adding],
-    (narrow, picked, adding) => !narrow || !!picked || !!adding,
-  );
+  const split = props.split ?? { size: new State<number | undefined>(undefined), onResize: () => {} };
   return (
-    <div
-      data-state-tree-page=""
-      data-narrow={derive(model.narrow, String)}
-      ref={(el: HTMLElement) =>
-        observeResize(el, (entries) => {
-          const width = entries[entries.length - 1]?.contentRect.width ?? 0;
-          if (width > 0) model.narrow.set(width < props.splitBelowPx);
-        })
-      }
-    >
-      <div data-state-tree-main="">
-        <Toolbar model={model} />
-        <CellTree model={model} />
-      </div>
-      <Show when={sheet}>
-        {() => (
+    <div data-state-tree-page="" style="display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0;">
+      {ViewSplit({
+        top: (
+          <div data-state-tree-main="">
+            <Toolbar model={model} />
+            <CellTree model={model} />
+          </div>
+        ) as HTMLElement,
+        bottom: (
           <section data-state-tree-cell="" aria-label="Cell">
             <Column model={model} />
           </section>
-        )}
-      </Show>
+        ) as HTMLElement,
+        size: split.size,
+        onResize: (px) => split.onResize(px),
+        label: 'Resize the cell',
+      })}
     </div>
   );
 }

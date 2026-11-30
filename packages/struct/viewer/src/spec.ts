@@ -233,6 +233,13 @@ export interface SceneOtherRowPart {
   readonly label: string;
   readonly icon?: IconRef;
   when?(on: SceneOtherRowOn): boolean | ReadonlyState<boolean>;
+  /**
+   * Why the row has nothing for this structure, an answer found only by running (a service's, a refused read): the row
+   * stays, muted, the reason ("RCSB PDB has no symmetry for this entry") its description after "Not available:", its
+   * Open and eye disabled with it, the status line saying it once; its ⋯ › Hide dismisses it (ui tree spec §4). What can
+   * be known cheaply stays in `when`: such a row is never offered.
+   */
+  unavailable?(on: SceneOtherRowOn): ReadonlyState<string | undefined>;
   /** The line after the label (its state now: "4 operators", "fetched"). */
   line?(on: SceneOtherRowOn): ReadonlyState<string>;
   /** An eye: whether it shows, and the command a press runs (`args(on, visible)`, default `{ structure, visible }`). */
@@ -406,7 +413,7 @@ export interface StructViewerSpec {
   readonly bottomRow?: { readonly reservePx?: number };
   /** The canvas overlays (viewer › Places, Canvas overlay): how many a corner shows before its "N more" (2). */
   readonly overlay?: { readonly maxPerCorner?: number };
-  /** The state tree page (viewer › State tree): below this width of the page (px, 560) the cell's column is a sheet. */
+  /** @deprecated The state tree is a docked panel split as Scene (viewer › State tree): ignored. */
   readonly stateTree?: { readonly splitBelowPx?: number };
   /** The stage pane: in the panel's place (default) or floating, and the floating box (F-SHELL-17). */
   readonly stagePane?: {
@@ -428,9 +435,6 @@ export const DefaultStagePaneBox = { width: 420, height: 480, inset: 12 } as con
 
 export const DefaultViewerLayout = { compactBelowPx: 720, cornerRowBelowPx: 560 } as const;
 
-/** The state tree page's split by default: the tree beside the cell's column from 560 px of the page. */
-export const DefaultStateTreeSpec = { splitBelowPx: 560 } as const;
-
 /** The default viewer (viewer › Composition): every built-in part, the rail, cards and pill in their order. */
 export function DefaultStructViewerSpec(): StructViewerSpec {
   return {
@@ -443,7 +447,9 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
       'core.tab.home',
       'core.tab.scene',
       'core.tab.selection',
+      'core.tab.state-tree',
       'core.tab.snapshots',
+      'core.tab.animation',
       'core.tab.export',
       '...',
       'core.tab.history',
@@ -463,6 +469,5 @@ export function DefaultStructViewerSpec(): StructViewerSpec {
     bottomRow: { reservePx: 160 },
     overlay: { maxPerCorner: 2 },
     stagePane: { open: 'panel', floating: { ...DefaultStagePaneBox } },
-    stateTree: { ...DefaultStateTreeSpec },
   };
 }

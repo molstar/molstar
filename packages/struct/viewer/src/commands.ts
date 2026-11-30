@@ -19,7 +19,7 @@ declare module '@molstar/struct-plugin' {
   interface StructCommandTable {
     /** A tab, a card, a page or a stage pane, at a section; `context` what it is about (the shell's subject). */
     'view.open': { args: { view: string; section?: string; context?: object }; result: void };
-    /** The state tree page (viewer › State tree), at a node (a ref or a selector of one), else at Scene's pick. */
+    /** The state tree panel (viewer › State tree), at a node (a ref or a selector of one), else at Scene's pick. */
     'view.state-tree': { args: { node?: string }; result: void };
     'view.show-section': { args: { view: string; section: string }; result: void };
     /** A card or a pane in the panel's place returns to where it came from. */
@@ -73,8 +73,8 @@ export interface ViewCommandHost {
 
 const Category = 'View';
 
-/** The state tree page's part id (viewer › State tree). */
-export const StateTreePageId = 'core.page.state-tree';
+/** The state tree panel's part id (viewer › State tree). */
+export const StateTreePageId = 'core.tab.state-tree';
 
 function unknownView(name: string): never {
   throw codedError('struct.viewer.unknown-view', `There is no view '${name}'.`, undefined, undefined, { view: name });
@@ -127,8 +127,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       safe: true,
       icon: 'list-tree',
       alias: ['cells', 'state actions'],
-      // the page is the viewer's when the plugin has the state tree (viewer › State tree)
-      when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree page'),
+      // the panel is the viewer's when the plugin has the state tree (viewer › State tree)
+      when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree panel'),
       async run(args) {
         const node =
           args.node !== undefined ? ((await host.resolveNode?.(args.node)) ?? args.node) : host.scenePicked?.();

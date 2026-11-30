@@ -1,0 +1,99 @@
+/** @vitest-environment jsdom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The Animation panel (viewer › Animation): a rail tab; Play (the animation, its params, Play and Stop) and Wiggle
+// (mode, amplitude, Apply and Clear), every action a command.
+
+import { flush } from '@molstar/ui/dom';
+import { viewOpen } from '@molstar/ui/shell/layout';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { StructViewer } from '../viewer.js';
+import { AnimationModel } from '../views/animation/animation-model.js';
+import { loadAnimationPanel } from '../views/animation/animation-tab.js';
+import { loadStateTreePage } from '../views/state-tree/state-tree-view.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+let plugin: StructPlugin;
+let el: HTMLElement;
+let viewer: StructViewer;
+let close: () => Promise<void>;
+let ran: { id: string; args: Record<string, unknown> }[] = [];
+let stop: () => void;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  await load1cbs(plugin);
+  ({ el, close, viewer } = await mountViewer(plugin));
+  const sub = plugin.events.command.subscribe((e) => ran.push({ id: e.id, args: e.args as Record<string, unknown> }));
+  stop = () => sub.unsubscribe();
+});
+afterAll(async () => {
+  stop();
+  await close();
+  await plugin.dispose();
+});
+
+const animate = () => (plugin.models.settings.device.value.animate as { name?: string } | undefined)?.name ?? 'off';
+
+describe('the Animation panel (viewer › Animation)', () => {
+  it('a rail tab: Play (the animation, its params) and Wiggle, each with its actions', async () => {
+    await loadAnimationPanel();
+    expect((await plugin.commands.run('view.open', { view: 'animation' })).ok).toBe(true);
+    await microtasks();
+    await loadAnimationPanel();
+    flush();
+    expect(el.querySelector('nav button[aria-label="Animation"]')).not.toBeNull();
+    expect(viewOpen(viewer.shell.layout.value, 'core.tab.animation')).toBe(true);
+    const view = el.querySelector<HTMLElement>('[data-msui-view="core.tab.animation"]')!;
+    expect(view.querySelector('[data-animation-part="play"]')!.textContent).toContain('Animation');
+    expect(view.querySelector('[data-animation-part="wiggle"]')!.textContent).toContain('Mode');
+    const names = [...view.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    for (const n of ['Play', 'Stop', 'Apply', 'Clear']) expect(names).toContain(n);
+  });
+
+  it('every animation this plugin plays is a choice: the camera spin and rock (their v5 params), the frames, the snapshots', () => {
+    const m = new AnimationModel(plugin);
+    expect(m.choices.map((c) => c.id)).toEqual(['spin', 'rock', 'frames', 'snapshots']);
+    expect(Object.keys(m.choice('spin').form.params)).toEqual(['speed', 'axis']);
+    expect(Object.keys(m.choice('rock').form.params)).toContain('angle');
+    expect(Object.keys(m.choice('frames').form.params)).toEqual(['mode', 'secondsPerPass']);
+  });
+
+  it('Play runs the trackball as the device setting, Stop turns it off; one plays at a time', async () => {
+    const m = new AnimationModel(plugin);
+    m.picked.set('rock');
+    await m.play();
+    expect(animate()).toBe('rock');
+    expect(m.playing.value).toBe('rock');
+    m.picked.set('spin');
+    await m.play();
+    expect(animate()).toBe('spin');
+    await m.stop();
+    expect(animate()).toBe('off');
+    expect(m.playing.value).toBeUndefined();
+  });
+
+  it('Wiggle: Apply runs representation.wiggle with the mode (and the amplitude for Uncertainty); Clear clears', async () => {
+    const m = new AnimationModel(plugin);
+    ran = [];
+    m.wiggle.set('mode', 'uncertainty' as never);
+    m.wiggle.set('amplitude', 0.5 as never);
+    await m.applyWiggle();
+    await m.clearWiggle();
+    const wiggles = ran.filter((r) => r.id === 'representation.wiggle').map((r) => r.args);
+    expect(wiggles).toEqual([{ mode: 'uncertainty', scale: 0.5 }, { mode: 'clear' }]);
+  });
+
+  it('view.state-tree still opens the state tree, now a docked panel', async () => {
+    await loadStateTreePage();
+    expect((await plugin.commands.run('view.state-tree', {})).ok).toBe(true);
+    await plugin.settle();
+    await microtasks();
+    expect(viewOpen(viewer.shell.layout.value, 'core.tab.state-tree')).toBe(true);
+  });
+});

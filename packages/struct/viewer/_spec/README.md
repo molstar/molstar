@@ -108,7 +108,6 @@ are `config.<area>.<item>` (plugin › Configuration).
 | `busy.showAfterMs`                                                   | 1,000                                                                                                            | Stage                      |
 | `bottomRow.reservePx`                                                | 160                                                                                                              | Stage                      |
 | `overlay.maxPerCorner`                                               | 2 (1 on a narrow stage)                                                                                          | Places                     |
-| `stateTree.splitBelowPx`                                             | 560                                                                                                              | State tree                 |
 | `stagePane.open`, `floating`                                         | `panel`; 420 × 480 px, 12 px in                                                                                  | Layout                     |
 
 ## Layout
@@ -151,7 +150,7 @@ are `config.<area>.<item>` (plugin › Configuration).
   shown before it opens (`conditionalTabs`, EC-209); its place in a kept layout stays (EC-202).
 - **Pages** (`page` parts): the full main area, opaque, over the stage (the shell's page layer), off the rail; opened by
   a command (`view.open` names one, its `context` the shell's subject); a page whose `command` the plugin lacks is not
-  made. The default is the state tree's (State tree).
+  made. The default viewer has none (the state tree is a docked panel: State tree).
 - **The rail's corner** (`rail-item` parts): an item with `corner` is the rail's last button in the shell's bottom-right
   corner, kept when the rail runs short: the command menu's place (`core.rail.commands`, Command menu); other items sit
   under the foot (the Theme item's place).
@@ -1329,13 +1328,16 @@ tested in Node.
 
 ## State tree
 
-The plugin's cells for experts (F-TREE-1), a page (`core.page.state-tree`, a chunk loaded at its first open). Opened by
-`view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands do: not found and
-ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
-`context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
-mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
-folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
-run as the person's.
+The plugin's cells for experts (F-TREE-1), a docked rail tab (`core.tab.state-tree`, list-tree, after Selection, while
+the plugin has `state.get`; a chunk loaded at its first open; `core.page.state-tree` its retired name), **split as
+Scene** (the author, 2026-11-30; ui's `ViewSplit`): the toolbar and the tree above, the picked cell below, the lower
+part's height kept (`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it
+is about, and had no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as
+the state commands do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives",
+`view.open` with `context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared
+while Scene is mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks
+it, opens the folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every
+change a command run as the person's.
 
 - **The tree** (`@molstar/ui`'s `Tree`, virtual): `plugin.models.stateTree`'s nodes, a level a step (12 px), the kind's
   icon (a scene kind's, else the object's type class), the label, the object's description muted, no transformer id; a
@@ -1344,28 +1346,43 @@ run as the person's.
   folds were the cells', and a session keeps them.
 - **The toolbar**: the filter (a plain text over label, transformer and ref, ignoring case: the matches and the cells
   above them, shown open, the folds untouched; nothing matching says so with Clear), the failed count (shown while any
-  failed; a press picks the next failed cell), Add (what goes under the root).
+  failed; a press picks the next failed cell). No Add under the root and no root row (the author: "the root will always
+  get populated from Home"); an empty tree says "Nothing is loaded yet. Open an entry from Home." with Home.
 - **"…"** (a row's, the column's, a right-click; read as it opens: `state.applicable`): v5's actions that apply (each
   `Name…`), Add (a submenu of every transformer that applies, by name), Retry when failed, Remove. Under a failed cell
   nothing can be added (greyed with why). Choosing an action or a transformer opens its form in the column
   (`state.read-params`, at its defaults): Apply (`state.run-action`) or Add (`state.apply`, the new cell picked),
   Cancel. Why: v5's state actions stay usable here (the author: "details should be accessible").
-- **The cell's column**: a pinned header (the kind's icon, the label, the kind in a word, the eye, "…"), the error with
-  **Retry** (`state.update { ref, force: true }`, no step) when failed, Parameters, Details (transformer, reference,
-  tags, flags). **Parameters are a draft** (`CellDraft`, `state.read-params`): edits stay in the form; **Update** runs
-  one `state.update` with the changed top-level params (one step); Reset loads the cell's values. A change of the cell
-  from elsewhere (an undo, a command) loads into an unedited form; an edited one keeps the edit and says the cell
-  changed elsewhere; while the focus is in the form a load waits until it leaves (EC-42). A draft left with edits is
-  kept until its cell goes or it is reset, its row marked edited, and picked again it resumes (an unedited one goes);
-  what is being added is kept the same way until Apply or Cancel (a pick leaves it; the same choice resumes it); the
-  latest read wins. Why: an edit is never dropped silently. A refused Update keeps the draft, the reason in the status
-  line (the plugin keeps the cell's values). A failed cell's Update is greyed with why. The form is `@molstar/ui`'s
-  `ParamsForm` with an editor registry (`ParamsEditors`; a representation's choices by provider, as Scene's inspector).
-- **Narrow** (below `viewerSpec.stateTree.splitBelowPx`, 560 px of the page's own width): the column is a sheet over the
-  lower part of the tree, shown while a cell is picked or something is being added, with Close (unpicks). Why: the tree
-  cut to a strip beside a 240 px column is unreadable.
+- **The cell** (the part below): a pinned header (the kind's icon, the label, the kind in a word, the eye, "…"), the
+  error with **Retry** (`state.update { ref, force: true }`, no step) when failed, Parameters, Details (transformer,
+  reference, tags, flags). **Parameters are a draft** (`CellDraft`, `state.read-params`): edits stay in the form;
+  **Update** runs one `state.update` with the changed top-level params (one step); Reset loads the cell's values. A
+  change of the cell from elsewhere (an undo, a command) loads into an unedited form; an edited one keeps the edit and
+  says the cell changed elsewhere; while the focus is in the form a load waits until it leaves (EC-42). A draft left
+  with edits is kept until its cell goes or it is reset, its row marked edited, and picked again it resumes (an unedited
+  one goes); what is being added is kept the same way until Apply or Cancel (a pick leaves it; the same choice resumes
+  it); the latest read wins. Why: an edit is never dropped silently. A refused Update keeps the draft, the reason in the
+  status line (the plugin keeps the cell's values). A failed cell's Update is greyed with why. The form is
+  `@molstar/ui`'s `ParamsForm` with an editor registry (`ParamsEditors`; a representation's choices by provider, as
+  Scene's inspector).
 - **A failed cell** stays only from outside a command (a session's, a run that completed): a command's failed apply or
   update is put back (plugin › Tools › State tree).
+
+## Animation
+
+`views/animation/`: the Animation rail tab (`core.tab.animation`, clapperboard, after Snapshots, while the plugin has
+`representation.wiggle` or `trajectory.play`), a chunk (`animation-tab.ts`); its model is DOM-free
+(`animation-model.ts`). Every action a command run as the person's; a refusal said on the status line.
+
+- **Play**: the animation (a choice of what this plugin plays: Camera spin and Camera rock, v5's trackball animations
+  with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with the mode
+  and seconds a pass, `trajectory.set-options` then `trajectory.play`, with the trajectory feature; Snapshots,
+  `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop stops what plays; Play stops
+  another first: one at a time); the footer says what plays.
+- **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
+  (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
+- Not yet: v5's engine animations (Unwind assembly, Spin structure, Animate time, state interpolation) need the plugin's
+  animation commands (plugin › Canvas › Animation, F-ANIM-3); they join Play's choice then.
 
 ## Settings
 

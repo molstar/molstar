@@ -334,6 +334,8 @@ export const RetiredParts: Readonly<Record<string, string>> = {
   // the canvas settings are Settings' first part (viewer › Settings)
   'core.card.canvas': 'core.tab.settings',
   canvas: 'core.tab.settings',
+  // the state tree is a docked panel (viewer › State tree)
+  'core.page.state-tree': 'core.tab.state-tree',
 };
 
 /**

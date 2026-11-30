@@ -87,7 +87,7 @@ describe('the shell', () => {
     const m = await mountViewer(plugin);
     close = m.close;
     const labels = railLabels(m.el);
-    expect(labels.slice(0, 4)).toEqual(['Home', 'Scene', 'Selection', 'Snapshots']);
+    expect(labels.slice(0, 6)).toEqual(['Home', 'Scene', 'Selection', 'State tree', 'Snapshots', 'Animation']);
     const foot = ['History', 'Settings', 'Help'].map((l) => labels.indexOf(l));
     expect(foot.every((i, k) => i > labels.indexOf('Snapshots') && (k === 0 || i > foot[k - 1]))).toBe(true);
     expect(labels.indexOf('Theme')).toBeGreaterThan(labels.indexOf('Help'));

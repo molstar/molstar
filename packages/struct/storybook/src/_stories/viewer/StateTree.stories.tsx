@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The state tree page as the viewer builds it (viewer › State tree), over the real plugin: the page on 1CBS opened at
+// The state tree panel as the viewer builds it (viewer › State tree), over the real plugin: the panel on 1CBS opened at
 // Scene's pick, a cell's form, an update, a failed cell with Retry, a long tree, narrow. They replaced the
 // `Mocks/State tree` design mock. The plugin reads fixtures only (the stories' read policy). A failed cell stays only
 // from outside a command (a command's failed apply or update is put back), so that story fails one through the engine,
@@ -65,9 +65,9 @@ const engineOf = (r: RealPlugin) => (r.plugin as unknown as { host: { engine: En
 interface StateTreeOptions {
   readonly width?: string;
   readonly height?: string;
-  /** The page opened at the representation (else at the structure). */
+  /** The panel opened at the representation (else at the structure). */
   readonly pick?: 'representation' | 'structure';
-  /** The cartoon made half transparent by a `state.update`, before the page opens. */
+  /** The cartoon made half transparent by a `state.update`, before the panel opens. */
   readonly update?: boolean;
   /** A cell failed outside a command (Retry builds it). */
   readonly failed?: boolean;
@@ -145,11 +145,11 @@ const common = [
   'check: every control is a command (the ran strip): a fold state.set-collapsed (no step), the eye state.set-visibility, Update state.update, Retry state.update { force }, an action state.run-action, Add state.apply, Remove state.remove; the menus read state.applicable, the forms state.read-params.',
 ];
 
-/** The page on 1CBS: opened at the structure, as `view.state-tree` opens it at Scene's pick. */
+/** The panel on 1CBS: opened at the structure, as `view.state-tree` opens it at Scene's pick. */
 export const ThePage: StoryObj = {
-  name: 'The page',
+  name: 'The panel',
   ...stateTreeStory({}, [
-    'check: the page fills the main area over the stage (no rail tab: the command menu’s State tree, or "Open where it lives" in Scene’s inspector, opens it): the toolbar (Filter, Add under the root), the tree, the picked structure’s column.',
+    'check: a docked side panel with its rail icon (list-tree, after Selection), resizable as Scene, split as Scene: the toolbar (Filter; no +, no root row: the root is filled from Home) and the tree above, the picked structure’s cell below, a divider between (it keeps its height).',
     'check: rows a step (12 px) a level, the kind’s icon or the chevron, the label and the object’s description muted, no transformer id; the parse step dimmed (a ghost); each row’s eye and "…".',
     'gesture: type "cartoon" in the filter: the representation and the cells above it, open; clear it: the folds as they were (each the cell’s cell:collapsed, saved with the session).',
     'gesture: fold the structure by its chevron (state.set-collapsed, no undo step); open it again.',
@@ -162,17 +162,17 @@ export const ThePage: StoryObj = {
 export const CellForm: StoryObj = {
   name: 'A cell’s form',
   ...stateTreeStory({ pick: 'representation' }, [
-    'check: the column: the cartoon’s label and kind (representation), the eye and "…" in its header (pinned), Parameters open (its type and its params, the color and size themes as choices), Details folded (transformer, reference, tags, flags).',
+    'check: the part below: the cartoon’s label and kind (representation), the eye and "…" in its header (pinned), Parameters open (its type and its params, the color and size themes as choices), Details folded (transformer, reference, tags, flags).',
     'gesture: change Alpha: "1 changed" beside Parameters and in the footer; nothing runs until Update; Reset puts the cell’s values back.',
     'gesture: Update: one state.update with the changed param (type), one undo step; the footer back to nothing changed.',
     ...common,
   ]),
 };
 
-/** An update made, then the page opened: the step in History, the form following an undo. */
+/** An update made, then the panel opened: the step in History, the form following an undo. */
 export const Update: StoryObj = {
   ...stateTreeStory({ update: true, pick: 'representation' }, [
-    'check: the cartoon half transparent (a state.update at type.params.alpha before the page opened): its form shows Alpha 0.5; the status line said "Updated ’Cartoon’" with Undo.',
+    'check: the cartoon half transparent (a state.update at type.params.alpha before the panel opened): its form shows Alpha 0.5; the status line said "Updated ’Cartoon’" with Undo.',
     'gesture: mod+Z: the form follows the cell back to 1 (it was not edited); edit Alpha, then mod+Z again: the edit stays and the footer says the cell changed elsewhere; Reset loads the cell’s values.',
     'gesture: an Update whose values make the cell fail is refused: the cell keeps its values, the form the edit, the reason in the status line.',
     ...common,
@@ -183,7 +183,7 @@ export const Update: StoryObj = {
 export const FailedCell: StoryObj = {
   name: 'A failed cell with Retry',
   ...stateTreeStory({ failed: true }, [
-    'check: the toolbar’s "1 failed" (a press picks the next failed cell); the row’s danger mark with its reason as its tooltip; the column: the error with Retry, Parameters with Update greyed ("It failed: Retry it, or remove it").',
+    'check: the toolbar’s "1 failed" (a press picks the next failed cell); the row’s danger mark with its reason as its tooltip; the part below: the error with Retry, Parameters with Update greyed ("It failed: Retry it, or remove it").',
     'gesture: Retry (state.update { force }, no step): the cell builds ("Downloaded"), the count goes; the row’s "…" had Retry too.',
     ...common,
   ]),
@@ -198,11 +198,10 @@ export const LongTree: StoryObj = {
   ]),
 };
 
-/** A narrow viewer: the column a sheet over the tree. */
+/** A narrow viewer: the panel as the sheet. */
 export const Narrow: StoryObj = {
   ...stateTreeStory({ pick: 'representation', width: '380px', height: '720px' }, [
-    'check: at 380 px (below viewerSpec.stateTree.splitBelowPx, 560) the tree takes the page and the picked cell’s column is a sheet over its lower part, with Close; nothing past the page; long labels fade.',
-    'gesture: Close: the sheet goes, the tree whole; pick a row: the sheet again.',
+    'check: at 380 px the panel is the sheet: the tree above, the picked cell below, split; nothing past the panel; long labels fade.',
     ...common,
   ]),
 };

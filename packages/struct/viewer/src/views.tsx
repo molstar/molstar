@@ -7,8 +7,8 @@
  */
 
 // The default viewer's parts (viewer › Layout, Stage): the rail's tabs, the cards and the toolbar's buttons, each
-// panel its `views/` folder's (Home, Scene, Selection, Snapshots, Export, History, Settings with the canvas's settings,
-// Help); the toolbar's buttons are the shell's and the stage's own, each a command.
+// panel its `views/` folder's (Home, Scene, Selection, State tree, Snapshots, Animation, Export, History, Settings with
+// the canvas's settings, Help); the toolbar's buttons are the shell's and the stage's own, each a command.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatChord } from '@molstar/ui/commands/keys';
@@ -20,6 +20,7 @@ import type {} from '@molstar/struct-plugin/default';
 import type { PlaceContribution } from './spec.js';
 import { HistoryTabView } from './views/history/history-tab.js';
 import { HomeView } from './views/home/home-view.js';
+import { AnimationView } from './views/animation/animation-tab.js';
 import { ExportView } from './views/export/export-view.js';
 import { HelpView } from './views/help/help-tab.js';
 import { SettingsView } from './views/settings/settings-tab.js';
@@ -167,6 +168,25 @@ export function DefaultParts(): PlaceContribution[] {
       fill: true,
       view: SnapshotsView,
     },
+    // the state tree (viewer › State tree): a docked panel split as Scene; with the state commands
+    {
+      place: 'rail-tab',
+      id: 'core.tab.state-tree',
+      label: 'State tree',
+      icon: 'list-tree',
+      fill: true,
+      when: (v) => new State(has(v, 'state.get')).asReadonly,
+      view: StateTreeView,
+    },
+    // Animation (viewer › Animation): Play and Wiggle
+    {
+      place: 'rail-tab',
+      id: 'core.tab.animation',
+      label: 'Animation',
+      icon: 'clapperboard',
+      when: (v) => new State(has(v, 'representation.wiggle') || has(v, 'trajectory.play')).asReadonly,
+      view: AnimationView,
+    },
     // Export (viewer › Export): the image, the camera, the session and the state, the models; the panels' width
     {
       place: 'rail-tab',
@@ -201,15 +221,6 @@ export function DefaultParts(): PlaceContribution[] {
       // a fill view: its search stays over the scroll (viewer › Help)
       fill: true,
       view: HelpView,
-    },
-    // the state tree (viewer › State tree): a page, off the rail, opened by `view.state-tree`; with the state commands
-    {
-      place: 'page',
-      id: 'core.page.state-tree',
-      label: 'State tree',
-      icon: 'list-tree',
-      command: 'state.get',
-      view: StateTreeView,
     },
     // the Story card (viewer › Story): the current step, its links, the playback bar as its step row; stays on a press
     // outside
