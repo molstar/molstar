@@ -153,8 +153,10 @@ export function describeStructure(
     }
     return nodes;
   };
-  const tracks = (s: SectionBuilder) => {
+  const tracks = (s: SectionBuilder, text = false) => {
     for (const t of band.tracks) {
+      // the text numbers its lines and each group's end (one numbering, matching the wrap): no ruler's ticks too
+      if (text && t === 'ruler') continue;
       if (t in BandTracks) {
         const track = s.track(t, { label: BuiltInTrackLabels[t as BandTrack] });
         if (t === 'secondary') secondary.forEach((data, i) => track.layer(`ss${i}`, { type: 'secondary', data }));
@@ -192,7 +194,9 @@ export function describeStructure(
   b.views.view('main', sections);
   // the text wraps whole groups of 10 (Seq*'s default `group`) across the width, its column centred; its height the
   // host's room (Seq*'s `setFillHeight`: the band's pane), its lines scrolling inside past it
-  b.views.view('text', { layout: 'text' }, (v) => v.section('structure', { of: complex, align: 'center' }, tracks));
+  b.views.view('text', { layout: 'text' }, (v) =>
+    v.section('structure', { of: complex, align: 'center' }, (s) => tracks(s, true)),
+  );
   return b.build();
 }
 
