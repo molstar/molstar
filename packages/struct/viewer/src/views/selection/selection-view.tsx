@@ -263,7 +263,8 @@ function ColorSection(props: { model: SelectionPanelModel }) {
       id="color"
       label="Apply"
       apply={() => model.applyLayer()}
-      secondary={{ label: 'Reset', onClick: () => void model.resetLayer() }}
+      // no Reset (it added an entry): each entry its own ✕, Clear all at the footer's start (the author, 2026-11-30)
+      secondary={{ label: 'Clear all', onClick: () => void model.clearLayers() }}
       trailing={count(model.layers)}
     >
       {() => (
@@ -308,7 +309,24 @@ function ColorSection(props: { model: SelectionPanelModel }) {
             </Show>
             <Show when={model.layerOn}>{(form) => <ParamsForm form={form} labels={RepresentationsWords} />}</Show>
           </FormGroup>
-          <LayerList model={model.layerList} />
+          {/* v5's erase on the selection, its own action, named so (a `clear` layer of the kind on what is selected) */}
+          <ActionToolbar
+            label="Color actions"
+            actions={[
+              {
+                id: 'erase',
+                label: derive(
+                  model.layerKind,
+                  (k) => `Clear ${LayerKinds.find(([v]) => v === k)?.[1].toLowerCase() ?? k} on the selection`,
+                ),
+                icon: 'squares-subtract',
+                labelled: true,
+                tip: 'Erase this kind on the selected atoms: an entry that clears what the ones above put there',
+                run: () => void model.resetLayer(),
+              },
+            ]}
+          />
+          <LayerList model={model.layerList} clearAll={false} />
         </>
       )}
     </Section>

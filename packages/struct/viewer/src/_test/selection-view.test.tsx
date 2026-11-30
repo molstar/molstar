@@ -261,6 +261,33 @@ describe('the Selection panel (F-SEL-11)', () => {
     await plugin.api.representation.clearLayers({});
   });
 
+  it("Color: no Reset; each entry its ✕, Clear all at the footer's start (one step), the erase on the selection its own named action", async () => {
+    await plugin.api.representation.clearLayers({});
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'color', value: 0xe5484d });
+    await plugin.api.representation.addLayer({ target: 'selection', kind: 'transparency', value: 0.4 });
+    await open();
+    await settle();
+    const body = section('color');
+    const buttons = () => [...body.querySelectorAll<HTMLButtonElement>('button')].map((b) => b.textContent?.trim());
+    expect(buttons()).not.toContain('Reset');
+    // one Clear all: the footer's, at its start (before Apply), none under the list
+    expect(buttons().filter((t) => t === 'Clear all')).toHaveLength(1);
+    const footer = [...body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Clear all')!;
+    expect(body.querySelector('[data-layers] [role="toolbar"]')).toBeNull();
+    expect(footer.nextElementSibling?.textContent).toContain('Apply');
+    // each entry its ✕
+    expect(body.querySelectorAll('[data-layers] [data-id] button[aria-label=Remove]')).toHaveLength(2);
+    // v5's erase on the selection: named for the kind
+    const erase = body.querySelector<HTMLButtonElement>('[data-action="erase"]')!;
+    expect(erase.getAttribute('aria-label')).toBe('Clear color on the selection');
+    const steps = plugin.models.history.steps.value.length;
+    footer.click();
+    await settle();
+    expect(body.querySelectorAll('[data-layers] [data-id]')).toHaveLength(0);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+  });
+
   it("Color: the kind a strip of icons (its name in the heading and each tooltip, as Scene's Type); the swatches one line of nine columns", async () => {
     await open();
     const body = section('color');
