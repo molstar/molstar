@@ -299,6 +299,7 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
         unit={m.unit}
         onChange={(id, value) => m.moveLevel(id, value)}
         onCommit={() => void m.commitLevels(group)}
+        onCancel={() => void m.cancelLevels(group)}
       />
       <div class="msui-list" data-volume-level="">
         {group.channels.map((c) => {

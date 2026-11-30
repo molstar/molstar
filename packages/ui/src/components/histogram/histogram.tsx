@@ -251,13 +251,19 @@ export interface PlotPoint {
 /**
  * A drag on a plot (the volume controls' shared gesture): `start` picks what a press drags (its key; undefined: none),
  * `move` takes each place, once a frame (the moves a frame state, dom §3) and where it is let go (and the press's own,
- * with `snap`: the dragged thing jumps to the pointer), `end` the end of the
- * gesture however it ends (a step: `onCommit`). The plot's box is read at each step, not once at the press: a panel that
+ * with `snap`: the dragged thing jumps to the pointer), `end` its release (a step: `onCommit`), `cancel` a pointercancel
+ * (nothing kept; `end` when not given; a scope paused or gone ends with `end`). The plot's box is read at each step, not once at the press: a panel that
  * scrolls under a drag does not shift the values (one read a frame).
  */
 export function plotGesture<K>(
   plot: HTMLElement,
-  handlers: { start(e: PointerEvent, at: PlotPoint): K | undefined; move(key: K, at: PlotPoint): void; end(): void },
+  handlers: {
+    start(e: PointerEvent, at: PlotPoint): K | undefined;
+    move(key: K, at: PlotPoint): void;
+    end(): void;
+    /** A gesture the system ended (a pointercancel): nothing kept; without it, `end`. */
+    cancel?(): void;
+  },
   options: { snap?: boolean } = {},
 ): void {
   let px = 0;
@@ -298,7 +304,9 @@ export function plotGesture<K>(
         handlers.move(k, at());
       }
       key = undefined;
-      handlers.end();
+      // a pointercancel (the system took the pointer): nothing kept; any other end closes the step
+      if (how === 'cancel' && e?.type === 'pointercancel' && handlers.cancel) handlers.cancel();
+      else handlers.end();
     },
   });
 }

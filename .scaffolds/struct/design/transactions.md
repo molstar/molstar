@@ -18,8 +18,9 @@ UI's source of truth: every read model is committed ⊕ pending, so a value show
 - **One step per transaction**: its sends carry its own gesture, the command coalesces, and its commit ends the gesture
   (`endGesture`); a cancelled live edit puts `base` back and its group is discarded (no step).
 - **Validation at commit**, never per update: an intermediate value (None mid-choice) is allowed and shown.
-- **Settled** means the read equals the sent value or moved after the last send began; until then the optimistic value
-  shows. Settle and rollback are one flush.
+- **Settled** at the last send's end: the host's read models move inside its runs, so the read then holds what the
+  engine made of the value (a send it left unchanged moves nothing, so waiting for a move never ended). Settle and
+  rollback are one flush.
 - **Undo while one is open** cancels it first, then moves. **A save waits** for the open edits before it queues.
 - **The overlay is the plugin's**: the read models compose committed ⊕ pending; History, saving and agents read the
   committed value by name. The engine reads sends, so a `live: false` edit's canvas is on the committed value until

@@ -246,6 +246,8 @@ interface Entry<C> {
   log: string[];
   /** Runs dropped before `log[0]` (past `maxRuns`, history §5). */
   base: number;
+  /** An open group's entry: the redo list its first run cleared, given back if the group is discarded (history §1). */
+  redoBefore?: { entry: Entry<C>; after: C }[];
 }
 
 interface OpenGroup {
@@ -615,9 +617,14 @@ export class HistoryModel<C = unknown> {
     return (options) => {
       if (this.#open.get(key) !== group) return;
       this.#open.delete(key);
-      if (options?.discard && this.#entries[0]?.openKey === key) {
-        this.#setEntries(this.#entries.slice(1));
-        this.#publish();
+      const top = this.#entries[0];
+      if (options?.discard && top?.openKey === key) {
+        batch(() => {
+          this.#setEntries(this.#entries.slice(1));
+          // no step was made: what Undo took back can be put back as before
+          if (top.redoBefore) this.#setRedo(top.redoBefore);
+          this.#publish();
+        });
       }
       for (const e of this.#entries) if (e.openKey === key) e.openKey = undefined;
     };
@@ -974,10 +981,18 @@ export class HistoryModel<C = unknown> {
       maxRuns,
     );
     batch(() => {
+      const redoBefore = this.#redo;
       // A new step: what Undo took back can no longer be put back.
       this.#setRedo([]);
       this.#setEntries([
-        { step, checkpoint: checkpoint.value, openKey: group ? key : undefined, log, base },
+        {
+          step,
+          checkpoint: checkpoint.value,
+          openKey: group ? key : undefined,
+          log,
+          base,
+          ...(group && redoBefore.length ? { redoBefore } : {}),
+        },
         ...this.#entries,
       ]);
       this.#publish();

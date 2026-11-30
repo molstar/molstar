@@ -572,6 +572,13 @@ export class DensityModel {
     await Promise.all(open.map(([, tx]) => tx.commit()));
   }
 
+  /** A drag that ended without a release (a pointercancel): its levels' transactions cancelled, nothing kept. */
+  async cancelLevels(group: DensityGroup): Promise<void> {
+    const open = [...this.#levels].filter(([name]) => groupOf(name) === group.id);
+    for (const [name] of open) this.#levels.delete(name);
+    await Promise.all(open.map(([, tx]) => tx.cancel()));
+  }
+
   /**
    * A channel's params (v5's): shown, level in σ, color, opacity, wireframe. Made once per channel and loaded in place
    * by its view (`loadChannel`); each path's edit one transaction on `models.density` (a drag live, one step).
