@@ -113,39 +113,280 @@ hosts.
 
 ### Home and loading
 
+- Home's actions (Download structure, Open files, Download density, …) — saw: each header carries a long description,
+  cut off with an ellipsis ("From PDB, PDB-IHM, SWI…", "Structures, sessions, MolViewSpec a…") — expected: much shorter
+  descriptions, or none, or behind a `?` icon's tooltip (`question`: which) — minor —
+  shots/home-action-descriptions.png
+
 ### Scene
+
+- Scene › Entities, an entity's eye (1TQN, the heme) — saw: the whole tree flashes; the Ligand's "Ball & Stick" row
+  turns into "3D Representation loading" with a spinner, then back (the toggle seems to rebuild the representation, not
+  hide it) — expected: only the eye changes; visibility toggled without a rebuild, the rows kept — major —
+  shots/scene-entity-visible.png, shots/scene-entity-hidden-flash.png
+- Scene, the Ligand's representation after hiding its only entity (1TQN, the heme) — saw: the row stays "3D
+  Representation loading" with a spinner for good; the inspector shows "Ligand Representation" with no body —
+  expected: the representation keeps its name and settles (empty, or hidden with its entity) — major (likely the same
+  cause as the flash above: the toggle rebuilds the component, and an empty one never resolves) —
+  shots/scene-rep-stuck-loading.webp
+- Scene, a selected row — saw: clicking it again keeps it selected — expected: a second click unselects it (the
+  inspector back to "Pick a row") — minor — shots/scene-row-selected.png
+- Scene › Other (1TQN, a crystal structure) — saw: only Density; no Unit cell row (Prism's tree had it) — expected: a
+  Unit cell row for a structure with a cell, off by default, as v5 — major — shots/scene-other-no-unit-cell.png
+- Scene › Other: renamed "Extras" and open by default (decided by the author, 2026-11-30: "go with Extras, open by
+  default"; "features" already means sequence features) — minor
+- Scene, a representation's inspector, the quick Type choices — saw: three (Cartoon, Ball & Stick, Spacefill) —
+  expected: Gaussian surface and Molecular surface among them too — minor — shots/rep-inspector-quick-types.png
+- Scene, an inspector's header, a "reset to default" button: beside the eye, shown only when a param differs from its
+  default, one shared header pattern for every inspector (decided by the author, 2026-11-30: "yes, add reset as you
+  suggest") — minor —
+  shots/rep-inspector-header.png
+
+### Selection: the header
+
+- Selection's header (Focus, Clear, Select all, Invert, Expand to, Around) — saw: the actions read as plain text, not
+  controls; the rows break the vertical lines (the actions row starts left of the summary rows' edge); "8 residues"
+  said twice — expected: the selection's management at a higher UX fidelity: icon buttons (with labels where room) in
+  one shared action-bar pattern, every row on the panel's start edge, the count said once; mocked in Storybook first,
+  the author approves the look before the fix (the author, 2026-11-30: "yes, mock it in storybook first") — major —
+  shots/selection-header.png
 
 ### Selection: Color
 
+- Selection › Color, "Clear all" — saw: off the card's padding, flush left under the list — expected: the card's
+  padding; better in the footer at the start, opposite Apply — minor — shots/color-32.png
+- Selection › Color, Kind (Color, Transparency, Glow) — saw: a dropdown — expected: a segmented control with icons and
+  labels — minor — shots/color-32.png
+- Selection › Color, Reset — saw: it resets only the latest entry's selection, and adds an entry ("1TQN A:178-185 color
+  reset") instead of removing one; it reads redundant beside Clear all (it applies v5's "reset on the selection") —
+  expected: drop the footer's Reset; each entry gets its own ✕ (remove one), Clear all removes every one; v5's erase on
+  the selection stays reachable as its own clear action, named so (decided by the author, 2026-11-30: "yes, go with
+  your suggestion") — major — shots/color-33.png,
+  shots/color-35.png, shots/color-36.png
+
 ### Selection: Show as
+
+- Selection › Show as — saw: Type and Replace, no word on removing a representation — expected: a hint that a
+  representation is removed from Scene (a link to it) — minor — shots/show-as.png
+- Selection › Make a component, Name — saw: "Nothing selected" as the default name with residues selected — expected:
+  the name filled from the selection's short description, as Scene's rows already label nodes — major —
+  shots/make-component-name.webp
+- The canvas's selection bar › Show as — saw: opens the command menu's Show as form — expected: opens the Selection
+  panel at its Show as card (the merged card below), as Color already opens its card — minor —
+  shots/selection-bar-show-as.png
+- The canvas's selection bar › Hide — saw: the selection disappears with no word of what happened — expected: the
+  status toast says what was done ("Hidden: 1 residue, transparency 100 %"), with Undo, as Move's "Placed" toast —
+  minor — shots/selection-bar-show-as.png
+- Selection › Show as and Make a component as one panel: one "Show as" card: Type, then where it goes as a segmented
+  choice (Add, Replace, New component; New component shows the Name field, its Type may be None as v5's Add
+  component); one Apply (decided by the author, 2026-11-30: "yes, go with your suggestion") — minor — shots/show-as.png, shots/make-component-name.webp
 
 ### Selection: Clipping
 
+- Selection › Clipping, a cut's shape — saw: the Cut presets (Front away, Slab, Around it) and then a
+  Plane/Sphere/Box/Cylinder/Cone switch on every added cut; the presets only pre-pick a shape — expected: the shape
+  chosen once, in Cut, when the cut is made; an added cut keeps its shape (decided by the author, 2026-11-30: "yes,
+  merge the clipping shape into Cut") — major —
+  shots/clipping-45.png
+- Selection › Clipping, drawing a cut in the scene — saw: not intuitive — expected: a designed gesture (what to press,
+  what the drag does, what is shown while drawing), mocked before it is built — major — shots/clipping-46.png
+- Selection › Clipping, "Cut away the outside instead" — saw: a full-width button past the card's padding — expected:
+  inside the padding, as an action (Anywhere else › actions vs content) — minor — shots/clipping-45.png,
+  shots/clipping-47.png
+- Selection › Clipping, Depth and the other sliders — saw: a drag loses focus after one move, scrubbing breaks —
+  expected: a drag runs to its end (the same cause as Density's inspector: the form redrawn on each change) — major —
+  shots/clipping-47.png
+- Selection › Clipping, Representations › None — saw: refused ("that is all in the cut, use remove instead"), so one of
+  many can't be picked by None, then the one — expected: None is a valid step while choosing; the empty set is judged
+  at apply (or a cut with none is allowed and does nothing) — major — shots/clipping-48.png
+- Selection › Clipping, Representations' list (seen in the shot by the orchestrator) — saw: "Distance of Distance" —
+  expected: a measurement named once ("Distance 15.97 Å") — polish — shots/clipping-48.png
+- Selection › Clipping, Kept whole, Position and size, Settings — saw: an unfolded child's content flush with the card's
+  edge ("Keep the selection whole") — expected: the expander rule (Anywhere else) insets a child's content — minor —
+  shots/clipping-49.png
+
 ### Selection: Measure
+
+- Selection › Measure and label, an added measurement's options — saw: they unfold in place, but only through the
+  row's ⋯ menu › Options (two clicks); unfolded, they sit flush with the panel, not grouped under their row — expected:
+  an options icon on the row beside the eye (one click, pressed while open), the menu keeps Hide, Focus, Select its
+  points, Remove; the unfolded options grouped under the row (a well or an indent); one shared row pattern (rows with
+  an eye, options and ⋯ anywhere) — minor — shots/measure.png, shots/measure-options.png
+- Selection › Measure and label, the actions (Distance, Angle, Dihedral, Label, Orientation, Plane) — saw: drawn like
+  the points and the Added rows; nothing says which is a button — expected: actions look like actions (see Anywhere
+  else › actions vs content) — major — shots/measure.png
+
+### Selection: Move
+
+- Selection › Move, moving by hand — saw: the handles are a small unlabelled icon at the row's end ("where it is"); very
+  well hidden — expected: an evident action (an icon and a label, as Anywhere else › actions vs content) — major —
+  shots/move-50.png, shots/move-51.png
+- Selection › Move, what moves — saw: with only the ligand selected, the whole structure moves — expected: the closest
+  component holding the selection moves (v5's transform applies to any structure node, a component's included; decided
+  by the author, 2026-11-30: "yes, move the closest component") — major — shots/move-52.webp, shots/move-53.webp
+- Selection › Move, the structure list — saw: one row per loaded structure above the fields; breaks with many loaded —
+  expected: a compact picker (a searchable select) or the target taken from the selection — minor — shots/move-54.png
+- Selection › Move, Turn and the other sliders — saw: scrubbing breaks (the shared cause: the form redrawn on each
+  change; Density, Clipping) — major — shots/move-52.webp
+- Selection › Move, Position's fields (seen in the shots by the orchestrator) — saw: values cut mid-digit
+  ("-19.057", "-23.9288") — expected: a fixed precision that fits (2–3 decimals), the full value on focus — polish —
+  shots/move-50.png
 
 ### Selection: Superpose
 
 ### Focus
 
+- Selection › Focus, the card — saw: a sentence cut off and two actions, Focus and "Keep this view" (the
+  focus made a component); both already elsewhere: Focus in the selection's header, Keep this view on Scene's Focus row
+  and its inspector — expected: the card removed; the header's Focus is the way in, Scene's Focus row the place to keep
+  or unfocus it (decided by the author, 2026-11-30: "yes, remove the focus card") — minor — shots/focus-card.png
+
 ### The sequence band
+
+- The band's join to the canvas — saw: a top border marks the band as the active panel, a visible seam — expected: a
+  seamless transition as mocked in `@molstar/ui`'s Stage › Split › Sequence Overlay story; panels may still resize, no
+  active-panel border — minor — shots/seq-band-border-1tqn.webp, shots/seq-band-border-1tqn-close.webp,
+  shots/seq-overlay-story.webp
+- The navigation bar (chains and indices) — saw: two rows, chain names over the index ticks (1JJ2) — expected: a much
+  more compact bar, chains and indices in one row (as the Prism version) — major — shots/seq-nav-two-rows-1jj2.webp,
+  shots/seq-nav-prism-1jj2.webp
+- The zoom rail — saw: not visible at the default zoom (a dot and a faint line), and hovering it does nothing; a little
+  zoom shows it well — expected: a rail option where it is always shown as when zoomed; hover works — major —
+  shots/seq-rail-hidden.png, shots/seq-rail-zoomed.webp, shots/seq-rail-zoomed-end.png
+- The band's scrolling (`question`) — saw: the area scrolls, and Seq\*'s default blocks the page's vertical scroll —
+  expected: maybe scroll only past a certain height; Seq\*'s wheel handling customised for the band — minor
+- Seq\*'s tracks in wells — saw: tracks drawn bare — expected: Seq\*'s wells (rounded track backgrounds); they look
+  better and give the controls a visible place — polish — shots/seq-wells.webp
+- Hover on a residue in the band — saw: no tooltip — expected: the hover label, at the bottom right or over the cursor
+  per the settings — major
+- Large assemblies (1RB8, 60 copies of A) — saw: the band repeats "A" sixty times with tick rows, reads wrong — expected
+  a band that reads right for many copies of one chain (design it) — major — shots/seq-1rb8-band.webp
+- Hover in a large assembly — saw: hovering a secondary-structure element highlights it in all 60 instances; a residue
+  highlights one (one is right) — expected: one instance for both — major — shots/seq-1rb8-ss-hover.webp,
+  shots/seq-1rb8-residue-hover.webp
+- Text mode — saw: rows taller than the tracks, two scrollbars (the band's and the text's) — expected: the text at the
+  tracks' default height, one scrollbar; the text's rendering iterated — minor — shots/seq-text-scrollbars.webp
+- Shift+click on the band — saw: replaces the selection — expected: extends it — major
 
 ### Volume and density
 
+- Scene › Extras › Density, the inspector's params (levels, opacity) — saw: changing a param scrolls the inspector to
+  another place; a slider can't be scrubbed (opacity), the view jumps under the pointer — expected: the view stays put
+  while editing, a drag runs to its end; likely the inspector redrawn on each change (a shared cause: fix it in the
+  inspector's form, every view gains) — major — shots/density-scroll-23.png … shots/density-scroll-27.png
+- The same inspector, its per-level settings (seen in the shots by the orchestrator) — saw: three runs of Shown, Level,
+  Color, Opacity, Wireframe with no heading saying which level each is — expected: each group under its level's name
+  (2Fo-Fc, Fo-Fc(+ve), Fo-Fc(−ve)) — minor — shots/density-scroll-25.png
+- Scene, moving the selection from one row to another (the density channels) — saw: the inspector flashes its empty
+  state between the two bodies — expected: the old body stays until the new one is ready, then swaps; no empty frame
+  (a shared cause with the scroll above: the inspector's body replaced, not updated) — minor —
+  shots/inspector-switch-a.png, shots/inspector-switch-b.png
+- Scene › Extras › Density, a channel's inspector (2Fo-Fc, Fo-Fc(±ve)) — saw: only the source line and "Edit streaming
+  in Density"; its level, colour, opacity and wireframe live only in Density's own inspector — expected: the channel's
+  own settings edited in its inspector (the author, 2026-11-30: "yes, log that too") — major —
+  shots/inspector-switch-a.png
+
+### State tree
+
+- The state tree (`Viewer/StateTree/The page`) — saw: a wide panel on the canvas's start side, its form beside the
+  tree, no rail icon — expected: a docked side panel with its own rail icon, split as Scene (the tree above, the
+  picked node's form and its actions below), as Prism's — major — shots/state-tree-story.webp,
+  shots/state-tree-prism.png
+
+### Animation
+
+- The Animation tab — saw: missing — expected: a docked panel with its rail icon: Play (the animation, its params, Play
+  and Stop) and Wiggle (mode, amplitude, Clear and Apply), every v5 animation and option reachable, as Prism's — major
+  — shots/animation-prism.png
+
 ### Snapshots and Story
+
+- Snapshots, the layout — saw: the list and the editor stacked without Scene's split — expected: split as Scene is (the
+  list above, the picked snapshot's editor below, the shared `ViewSplit`) — major — shots/snapshots-panel.png
+- Snapshots, picking a snapshot — saw: impossible to select one — expected: a click picks it (its editor below; a
+  second click unpicks, as Scene) — blocker — shots/snapshots-list.png
+- Snapshots, the toolbar's ⋯ (More) — saw: does nothing — expected: its menu opens — major — shots/snapshots-list.png
+- Snapshots, Play — saw: no camera transition between snapshots, the view jumps — expected: the camera eases from one
+  to the next (v5's transition, its duration a setting) — major
+- Snapshots, Preview — saw: a Preview card, "Nothing to preview yet."; redundant — expected: removed (the snapshot is
+  shown by picking it) — minor — shots/snapshots-preview.png
+- Story (the book button) — saw: opens as a panel on top of Snapshots, not docked: it can't be resized, the panel under
+  it can be hidden and the shell ends in a broken state; the Story shows only the arrows and "1 / 3", no title body or
+  description (seen in the shot) — expected: docked as every panel (Anywhere else › panels docked); the snapshot's
+  description shown — major — shots/story-button.png, shots/story-overlay.png, shots/story-over-canvas.webp
 
 ### Export: image
 
+- Export › Image & animation, the Image/Animation switch — saw: labels only — expected: an icon and a label on each, as
+  the other segmented controls — polish — shots/export-tabs.png
+
 ### Export: animation
+
+- Export › Image & animation, Legend — saw: the switch changes nothing (no legend in the preview or the output) —
+  expected: the legends drawn into the exported image and video — major — shots/export-legend.png
+- Export › Image & animation, toggling Legend or Axes — saw: the whole UI flickers, as if unmounted and mounted again —
+  expected: only the switch and the preview change (maybe the shared cause behind Density's scroll, Clipping's and
+  Move's scrubbing, Scene's flash: a change redraws far more than it touches; one investigation) — major —
+  shots/export-legend.png
 
 ### Export: files
 
+- Export › Session & state, "mod+S" in the footer — saw: an unresolved shortcut name — expected: no shortcut shown
+  here, the save has none; wherever a shortcut is shown, the shared key pattern resolves "mod" to ⌘ or Ctrl (decided
+  by the author, 2026-11-30: "remove the shortcut, and point to snapshots") — minor — shots/export-session.png
+- Export › Session & state, Duration (ms) — saw: a snapshot's display time among the save options — expected: removed;
+  a line pointing to Snapshots to prepare the session, saying a snapshot with the default settings is made otherwise
+  (decided by the author, 2026-11-30, as above) — minor — shots/export-session.png
+- Export › Session & state, the first field (seen in the shot by the orchestrator) — saw: an unlabelled field showing
+  "From the loaded entries" — expected: a labelled field (the file's name?), as the rest of the form — polish —
+  shots/export-session.png
+
 ### History and the Log
+
+- History, a step's actions — saw: every action listed under its step (ten under one VMD command): chatty — expected:
+  the first 2–3 shown, the rest behind "+N more"; repeats merged ("Remove component ×3"); the first action not
+  repeating the step's title ("VMD: mol pdbload 1cbs" twice) (decided by the author, 2026-11-30: "yes, collapse history
+  steps as you suggest") — minor —
+  shots/history-chatty.png
+- The Log, the filters button's menu (Success, Debug) — saw: a wide popover hanging off the panel over the canvas, its
+  items centred, no sign of which are on — expected: the shared menu pattern: anchored to its button inside the panel,
+  items on the start edge, each a checkable item showing its state — minor — shots/log-filters-menu.png
 
 ### Help
 
 ### Settings
 
+- Settings › Theme — saw: the choice (Auto, Light, Dark, Blue, High contrast) is forgotten on reload — expected: kept in
+  `localStorage`, every read and write in try/catch (the default when unavailable); `apps/struct-viewer`'s HTML page
+  reads it in an inline script before the app loads and sets the theme and background on the root, so a dark theme
+  never blinks white (the author, 2026-11-30) — major — shots/theme-menu.png
+
+- Settings and Canvas settings as one tab — saw: two panels, two searches (Settings: Appearance, Camera,
+  Performance, Advanced, Behaviors, Storage; Canvas settings: Background, Lighting and effects, …) — expected: one
+  Settings panel, one search over both; the canvas groups first, marked as part of the scene (saved in snapshots and
+  sessions), the app's preferences after (kept per person); the canvas toolbar's button opens it at the canvas groups
+  (decided by the author, 2026-11-30: "yes, merge them into one settings tab") — minor — shots/settings-panel.png, shots/canvas-settings-overlay.png
+
 ### The command menu
+
+- The command menu on an empty plugin — saw: Browse (Preset, Styles, Sequence, Select), History, Behaviors; nothing to
+  load — expected: loading first (Download structure, Open files, …) when nothing is loaded; commands ranked by a
+  declared priority and the plugin's state (`question`: a priority field on a command) — major — shots/cmd-empty.webp
+- The command menu, aliases — saw: "fetch" finds only the extensions' Fetch commands — expected: a command declares
+  aliases ("fetch", "load", "open" find Download structure) — minor — shots/cmd-72.png
+- The command menu, Download structure's form, Enter — saw: sometimes the field loses focus and nothing runs —
+  expected: Enter runs from any field, focus kept — major — shots/cmd-73.png
+- The command menu, a form's chips — saw: bare values ("off", "on", "Label", "Default", "Frames"): which param is
+  "off" is not said — expected: each chip names its param (a label, or the name on hover and focus) — major —
+  shots/cmd-73.png, shots/cmd-74.png, shots/cmd-75.png
+- The command menu, a form's params — saw: every param inline as chips, too complicated — expected: the defaults
+  (the few a person sets: source, ID) inline, the extras under Options — major — shots/cmd-73.png
+- The command menu, the Download commands — saw: Download, Download density, Download file, Download structure, Export
+  side by side with no word on which to use — expected: each result with a short description of what it loads; the
+  data commands' names reviewed — minor — shots/cmd-76.png
+- The command menu › Preset — saw: opening the group previews its first preset at once (the menu fades, "Preview:
+  Automatic") before any choice — expected: preview only once the person moves through the list (an arrow key or a
+  hover) — major — shots/cmd-preset-preview.webp
 
 ### The PyMOL / VMD console
 
@@ -157,22 +398,137 @@ hosts.
 
 ### Embedded, compact and phone
 
+- The Mol* button that brings the hidden panels back — saw: labelled "Show the views" (its tooltip and accessible name)
+  — expected: "Show controls" (v5's `showControls` says the same), the hiding one "Hide controls" (decided by the
+  author, 2026-11-30: "yes, rename it to show controls") — polish — shots/show-controls.png
+
+- The canvas toolbar's Expand menu, Fullscreen — saw: disabled by default — expected: enabled where the browser allows
+  it (disabled only with its reason) — major — shots/canvas-fullscreen.png
+- The layout's modes — saw: Expand viewport and Fullscreen only — expected: v5's layout reachable: expanded (the
+  window), expanded to the browser's fullscreen (`expandToFullscreen`), controls shown or hidden, the controls' display
+  (outside, portrait, landscape, reactive), each region full, collapsed or hidden (`regionState`) — major —
+  shots/canvas-fullscreen.png
+- The canvas toolbar's view menu — saw: a "View options" header (redundant: the button says it); a divider between
+  every item; the shortcut in the label ("Measure (M)"); Spin with no on/off state (seen in the shot by the
+  orchestrator) — expected: no header; dividers between groups only; the shortcut as the shared key hint at the end;
+  Spin a checkable item (decided by the author, 2026-11-30: "yes, drop the view options header") — minor —
+  shots/canvas-view-menu.png
+- The view menu › Sequence — saw: opens the command menu's Sequence group; the view menu stays open behind it (seen in
+  the shot by the orchestrator) — expected: opens Scene with the Sequence row picked, its inspector below; a menu
+  closes when its item runs (decided by the author, 2026-11-30: "yes, open scene with the sequence row") — minor —
+  shots/canvas-view-menu-sequence.webp
+- The view menu, Illumination and XR — saw: missing (v5's viewport has both toggles) — expected: both in the view menu
+  (the author): Illumination a checkable item; XR shown when the browser offers it, entering and leaving the session
+  — major — shots/v5-illumination-xr.png
+- The canvas toolbar's Expand button and its menu — the button stays a one-click toggle (Expand viewport, used often),
+  its menu removed; Fullscreen and the layout's modes (above) move into the view menu as a Layout group (decided by
+  the author, 2026-11-30: "yes, keep expand button, move modes to view menu") — minor — shots/canvas-expand-menu.png
+
 ### Anywhere else
+
+- Every panel, actions vs content (the author, 2026-11-30: the UI feels like "all text", it is not clear which is an
+  action) — saw: actions drawn as text rows beside content rows (Selection's header, Measure's actions, Color's Clear
+  all and Reset) — expected: one shared `@molstar/ui` rule: an action is a button (icon and label, a hover and a press
+  state, disabled with its reason), content is a row; mocked in Storybook with the selection header, approved before
+  the views change — major — shots/selection-header.png, shots/measure.png
+- Every panel, a sub-panel's expander (Measure's "Options for every measurement", Clipping's "Settings", and more) —
+  saw: the full-width expander, its title in the accent colour and the chevron at the far end, the same weight as a
+  card's header — expected: the concise expander (a label and a chevron beside it, as Download structure's Provider and
+  Options) for every sub-panel and options group; an unfolded child's content inset from the card's edge (Clipping's
+  Kept whole, Position and size, Settings show it flush); a rule in the ui `_spec`, every view swept — minor —
+  shots/expander-full-measure.png, shots/expander-full-clipping.png, shots/expander-concise.png
+- The canvas, selecting with Shift held — saw: no preview; only the hovered residue highlights — expected: v5's
+  behaviour: with Shift held, the hover highlights everything a Shift+click would add (the range from the last
+  selected element to the hovered one), then the click extends to it; one shared selection gesture, the same
+  everywhere a selection is made (the canvas, the sequence band and its Shift+click entry above, any list of residues)
+  (the author, 2026-11-30: "it should be consistent across everything") — major — shots/canvas-shift-preview.webp
+- Every toast that closes by itself ("Selection cleared · Restore", "Placed '1TQN' · Undo") — saw: no sign it will go
+  — expected: one shared toast pattern: a thin timer band draining to its close, paused while hovered or focused
+  (and the timer with it), a still band under reduced motion; its action (Restore, Undo) drawn as an action, not text
+  (decided by the author, 2026-11-30: "yes, add the timer band") — minor — shots/toast-restore.png
+- Every edit, an optimistic transaction (`question`, the author, 2026-11-30: "some concept of an 'optimistic
+  transaction' which we use consistently across the entire app where appropriate … combined with 'transaction
+  manager' on the root reactive model") — saw: a family of symptoms where an edit's round trip through the plugin's
+  state shows through: Scene's flash and the representation stuck "loading" after an entity's eye; Density's
+  inspector jumping and its empty frame between rows; scrubbing broken in Density, Clipping, Move; Clipping refusing
+  None mid-choice; the whole UI flickering on Export's Axes and Legend. Measured by the orchestrator on Export's Axes
+  (a mutation and resize observer, the app built at `b24b4ad38`): 12 DOM mutations, no subtree replaced, no resize; so
+  that flicker is not a view remount (the views' reactive use looks right there) but likely the preview's render or
+  the state's round trip — expected: one design, mocked and specified before any fix: an edit shows at once in the UI
+  (the optimistic value), a drag is one transaction (begun on press, updated live, committed on release: one history
+  step), a failure rolls back with its reason; a transaction manager on the root model keys pending transactions
+  (the latest per key wins), tells views pending vs committed, and serialises them against the state; then each
+  symptom above re-checked against it — major — the design: `design-transactions.md` (drafted 2026-11-30; its six
+  questions answered as recommended, the author, 2026-11-30: "yes, answer the questions as recommended"; revised so
+  the optimistic value is the whole UI's source of truth: "the 'optimistic part' should become the source of truth for
+  the entire UI")
+- Every side panel docked (Story, Canvas settings, and any panel opened on top of another) — saw: some open as a layer
+  over the current panel: no resize, the panel under them can be hidden, the shell left in a weird state — expected:
+  one rule: every panel docks in the side slot as Scene does (resizable, one at a time, the rail's state true) — major
+  — shots/story-over-canvas.webp, shots/canvas-settings-overlay.png
 
 ## Categories
 
-Filled by the orchestrator once the walk is done; every entry above (the carried ones included) lands in exactly one,
-with its line kept as written. The plan is written from this section: the shared patterns first (one fix closes many
-entries), then the views, with the design questions answered at Gate 0 and the engine items asked one by one.
+Sorted by the orchestrator, 2026-11-30, after the walk ("i think this is everything for now"). Every entry above lands
+in one bucket, named by its area and a few words; each bucket names its lane in `plan.md`. Entries the author already
+decided are marked (d); `question`s go to the review gate (Gate 1) unless answered.
 
-### Shared `@molstar/ui` patterns
+### Shared patterns (`@molstar/ui`): one rule, every view
 
-### One view's bugs
+- **Transactions and stable identity** (TX): Every edit, an optimistic transaction (d, the design); the symptoms it
+  names are fixed in the views by STATE.
+- **Mocked first** (MOCKS, then PATTERNS): actions vs content (d: mock first); Selection's header (d: mock first);
+  Measure's actions; the row pattern (eye, options, ⋯; Measure's options); the concise expander with its child inset
+  (Clipping's Kept whole and the rest); the toast's timer band (d); the inspector header's reset (d).
+- **Without a mock** (PATTERNS): menus (the Log's filters, the view menu: no header (d), group dividers, checkable
+  items, key hints, a menu closes when its item runs); "mod" resolved in every key hint; Select's segmented controls with
+  icons (Color's Kind, Export's Image/Animation); the multi-select's dialog lazy (slice-4, carried); the docking rule
+  (every side panel docked: Story, Canvas settings, the panel under them; Settings closing the PAE pane, slice-3,
+  carried); numbers at a fixed precision (Move's Position); Home's descriptions (`question`).
 
-### Design questions for the author
+### Views: one view's bugs
+
+- **State and edits** (STATE, after TX): Scene's eye flash and the representation stuck "loading"; Density's
+  inspector (scroll, scrubbing, the empty frame between rows, a channel's own settings, the levels' headings); Clipping's
+  and Move's scrubbing; Clipping's None (d: refused at close); Export's Axes/Legend flicker and Legend doing nothing;
+  History's steps collapsed (d); Scene's second click unpicks; Selection bar › Hide's toast.
+- **Selection** (SELECTION): Color (Reset dropped, ✕ per entry, Clear all in the footer; d); Show as and Make a
+  component one card (d), its Name from the selection, its hint, the bar's Show as opening the card; Clipping (the
+  shape in Cut (d), the draw gesture (mocked), the outside button, "Distance of Distance"); Measure's actions and
+  options (on PATTERNS' rules); Move (the closest component (d), the handles' action, the structure picker, Position's
+  precision); Focus's card removed (d); the Shift preview and extend, one gesture everywhere (d) — the band's
+  Shift+click with it.
+- **The shell** (SHELL): Settings merged with Canvas settings (d); the theme kept and read before load (d); the state
+  tree a docked panel; the Animation panel; Snapshots (the split, picking, ⋯ More, the camera's transition, Preview
+  removed, Story docked with its description); the view menu (Illumination, XR, the layout's modes, Expand kept as
+  one click (d), Sequence opening Scene (d)); Fullscreen enabled; Show controls (d); Scene's Extras (d) and its Unit
+  cell; the quick Types with the surfaces; Export's session form (no shortcut, Snapshots' pointer (d), the unlabelled
+  field); the command menu (loading first by a declared priority, aliases, Enter keeping focus, chips naming their
+  param, defaults inline and extras under Options, the Download commands described, Preset's preview after a move);
+  Select mode squeezing Scene's panel (slice-4, carried).
+- **The sequence band** (SEQUENCE): the seamless join; one-row navigation; the always-shown rail and its hover; the
+  wells; the hover label; large assemblies (mocked); a secondary element's hover in one instance; Text mode; the band's
+  scrolling (`question`).
+
+### Design questions for the author (Gate 1, the review)
+
+- Home's descriptions: on the header's tooltip, a short line inside when open (recommended).
+- The band's scrolling: scroll past a height only, the page's wheel passing through otherwise (recommended).
+- A command's declared priority (recommended: yes, loading first while nothing is loaded).
+- Scene's tree hugging its rows (slice-4; recommended: yes, as Snapshots' list).
+- Escape: an open overlay before a canvas tool (slice-4; recommended: as now).
+- A run's `invalid` before an extension's part loads (slice-4; recommended: keep `failed` with the code).
+- The PAE glyph (slice-3): with the PAE items, slice-6.
 
 ### Engine
 
+- An entity's hidden state a cell flag without a version (d, TX's question 3; built by STATE).
+- Export's preview through the main canvas (suspected cause of the flicker; measured first by STATE).
+- A secondary element's hover in one instance of a large assembly (SEQUENCE asks if it is the engine's loci).
+
 ### Later (slice-6 or after)
-</content>
-</invoke>
+
+- The PAE items (the secondary tone, the faint diagonal, the legend's names, the glyph): with the extensions' pass.
+- `packages/struct/TODO.md`'s list and the extensions' TODOs (above): slice-6's plan picks them.
+- Watched, no lane: the export test, `pairs-filter-bins`, the representative test under load, `webgpu-bundle-frag-
+  depth`, Help's spills under load; a Scene row's click closing the panel (a guard test stands).

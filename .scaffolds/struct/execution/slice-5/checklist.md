@@ -1,0 +1,25 @@
+# Checklist: slice-5
+
+<!-- Stage 0: the plan -->
+- [x] `feedback.md` sorted into Categories (the author, 2026-11-30: "i think this is everything for now")
+- [x] `plan.md` written
+- [x] GATE 0: stage 1 started on the author's words ("start with implementing the transaction pattern … and the UI mocks where needed")
+
+<!-- Stage 1: the pattern and the mocks -->
+- [ ] **TX** (`briefs/tx.md`, strong) ui's transactions on `CommandManager`, `endGesture`, the forms' phases; the cleared cell's status; the plugin's overlay and the three models; the hidden flag; Density's inspector on it; the design into `design/` and the specs
+- [ ] **MOCKS** (`briefs/mocks.md`, strong) actions vs content, Selection's header, Measure's actions, the row pattern, the concise expander, the toast's band, the inspector's reset, Show as merged, Clipping's Cut and draw gesture, the sequence band, the command menu's form
+
+<!-- Gate 1: the review -->
+- [ ] GATE 1: the author reviews TX in the app and the mocks; the design questions and §10 answered; stage 2 scheduled
+
+<!-- Stage 2: the walk's entries (scheduled at Gate 1) -->
+- [ ] **PATTERNS** the approved mocks into ui's patterns and every view; menus, key hints, segmented controls, docking, precision, the dialog lazy
+- [ ] **STATE** the views on transactions (Clipping, Move, Scene, the volume representation, the forms, Export's flicker); History's steps; Scene's second click; Hide's toast
+- [ ] **SELECTION** Color, Show as, Clipping, Measure, Move, Focus, the Shift gesture everywhere
+- [ ] **SHELL** Settings and the theme, the state tree and Animation, Snapshots and Story, the view menu and layouts, Fullscreen, Show controls, Extras and Unit cell, the quick Types, Export's session form, the command menu, Select mode's squeeze
+- [ ] **SEQUENCE** the band's entries
+
+<!-- Last: measure, finalize -->
+- [ ] **the measurements**: the transaction step, the hover, sizes
+- [ ] GATE: the author looks at the fixed entries in the app
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line; slice-6's plan

@@ -1,39 +1,36 @@
 # State: slice-5
 
-Branch: `struct-viewer`   Head: slice-4's close (its record in `records/slice-4/`).
+Branch: `struct-viewer`   Head: slice-5's plan.
 
 ## Where it stands
 
-Not started. The author, 2026-11-30: "there are problems, but we will categorize and fix everything as part of slice
-5. so let's close this and prepare slice 5. maybe we aggregate all the feedback in a separate file first and then
-prepare the plan from that?" `feedback.md` holds what is already known (§ Carried) and waits for the author's walk.
+The author's walk is done (2026-11-30: "i think this is everything for now") and sorted into `feedback.md` ›
+Categories. `plan.md` and `checklist.md` are written; Gate 0 was given by the author's words; stage 1 (TX, MOCKS) is
+briefed. The transaction design (`design-transactions.md`) is revised so the optimistic value is the whole UI's source
+of truth; its six questions are answered, and its three new ones (§10) start on the plan's recommendations, confirmed
+at Gate 1.
 
 ## In progress
 
-None.
+- TX (`briefs/tx.md`, strong): not started.
+- MOCKS (`briefs/mocks.md`, strong): not started.
 
 ## Owners
 
-None yet; slice-4's agents are cold. HOVER-PERF's (the hover, the label manager) and HIST-LOG-2's (History, the Log,
-step words) were the last warm.
+The transaction design's agent drafted `design-transactions.md` (warm, 2026-11-30): TX goes to a fresh agent briefed
+from the design. Slice-4's agents are cold.
 
 ## Next
 
-1. The author walks the UI area by area into `feedback.md` › The author's walk.
-2. The orchestrator sorts every entry into `feedback.md` › Categories, asking the author's design questions.
-3. `plan.md`, `checklist.md`, `loop.md` written from the categories (the shared patterns first); Gate 0.
+1. The worktrees for TX and MOCKS, B5's run of their commands at the base, then both lanes.
+2. Their reviews and the looks; the merges.
+3. Gate 1: the author reviews TX in the app and the mocks; schedules stage 2.
 
 ## Blockers and open questions
 
-- The author's walk.
-- Slice-4's left question: a run's `invalid` before an extension's part loads.
+- Gate 1's questions (`plan.md` › Gate 1).
 
 ## Verify
 
-Slice-4's last merge checks: 8,121 tests, medium 103, layout 835 pages 0 (the real right-to-left pass), `test:perf
-hover` 6 passed; the plugin's minimal +137.3 of +147 kB; the start 4,912,854 B and the single file 8,622,788 B (budgets since reset as
-tripwires: 4,960,000 and 8,710,000 B).
-</content>
-</invoke>
-
-Its `loop.md` carries slice-4's fold-back (B1–B8, as applied to `_method/` and the instance).
+Slice-4's last merge checks: 8,121 tests, medium 103, layout 835 pages 0, `test:perf hover` 6 passed; budgets as
+tripwires (the start 4,960,000 B, the single file 8,710,000 B).
