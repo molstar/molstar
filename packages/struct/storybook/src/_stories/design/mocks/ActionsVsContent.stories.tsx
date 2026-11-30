@@ -16,7 +16,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import type { Child } from '@molstar/ui/dom';
 import { ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { ActionBar, Docked, Hint, type MockAction, MockPage, mocks, Place, View } from './support.js';
+import { ActionBar, ActionToolbar, Docked, Hint, type MockAction, MockPage, mocks, Place, View } from './support.js';
 
 const meta: Meta = { title: 'Viewer/Design/Mocks/Actions vs content', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -24,17 +24,20 @@ type Story = StoryObj;
 
 const decides = [
   'an action is a Button in the control fill with its icon and its verb (a menu’s chevron after it); content is a ViewRow; nothing in between (no ghost text buttons in a body).',
-  'a block’s actions are an action bar under the content they act on: an even grid of whole buttons on the text column (as many on a line as fit, each one width), never in a row’s trailing column.',
+  'a block’s actions are one toolbar row under the content they act on (the shared toolbar pattern, at control height, on the text column): plain actions as icon buttons (the verb their accessible name and tooltip), a menu action as a short labelled button with its chevron; groups a gap apart (the author, 2026-11-30: the grid took too much space).',
+  'the icon buttons gain their labels where the panel is wide enough (the toolbar 400 px or more: a container query); at the narrowest the row wraps by whole buttons.',
+  'the grid of labelled buttons (the first round) stays on the page as “Before” for compare.',
   'Selection’s header: the count once, as the summary row’s label (“8 residues · 64 atoms”); a line per structure says where, never the count again; the ⋯ (history, named selections) stays on the summary row.',
-  'every row and the action bar start on the panel’s text column (the summary’s icon, the structure lines, the buttons’ boxes).',
+  'every row and the toolbar start on the panel’s text column (the summary’s icon, the structure lines, the buttons’ boxes).',
   'a disabled action stays focusable (aria-disabled), greyed, its reason its tooltip and description (“Needs 3 points, 2 picked”): ActionFooter’s rule for every action.',
   'pressed is the control-active fill with the selected edge (a menu open from Expand to, a tool on); hover the hover step; focus the ring.',
   'Measure’s kinds are actions (a press adds the measurement); its points and the measurements made are content rows.',
 ];
 
 const questions = [
-  'the action bar as a @molstar/ui part (`ActionBar`, and `Button`’s `reason` for disabled-with-why): add to ui, or compose ViewToolbar and Button in each view?',
-  'Focus and Clear in the action bar (one place for every action) or kept on the summary row as icon buttons: the mock puts them first in the bar.',
+  'the action toolbar as a @molstar/ui part (`ViewToolbar` taking actions: icon buttons with a label from a width, menu buttons, groups; `Button`’s `reason` for disabled-with-why), or each view composing it?',
+  'the toolbar’s buttons in the control fill (the mock) or ghost (a canvas toolbar’s look)?',
+  'Focus and Clear in the toolbar (one place for every action), first, or on the summary row: the mock keeps them first in the toolbar.',
 ];
 
 const selectionActions = (none: boolean): MockAction[] => {
@@ -42,9 +45,18 @@ const selectionActions = (none: boolean): MockAction[] => {
   return [
     { id: 'focus', label: 'Focus', icon: 'focus', reason, tip: 'Frame the selection and show what is around it' },
     { id: 'clear', label: 'Clear', icon: 'x', reason, tip: 'Clear the selection (Restore brings it back)' },
-    { id: 'all', label: 'Select all', icon: 'squares-unite', tip: 'Select every structure’s atoms' },
+    { id: 'all', label: 'Select all', icon: 'squares-unite', groupStart: true, tip: 'Select every structure’s atoms' },
     { id: 'invert', label: 'Invert', icon: 'squares-exclude', reason, tip: 'Select what is not selected' },
-    { id: 'expand', label: 'Expand to', icon: 'maximize-2', menu: true, reason, tip: 'Residue, chain, entity, …' },
+    {
+      id: 'expand',
+      label: 'Expand to',
+      short: 'Expand',
+      icon: 'maximize-2',
+      menu: true,
+      groupStart: true,
+      reason,
+      tip: 'Residue, chain, entity, …',
+    },
     { id: 'around', label: 'Around', icon: 'scan', menu: true, reason, tip: 'Within 5 Å, 8 Å, …' },
   ];
 };
@@ -68,7 +80,7 @@ function Sections(props: { open?: () => Child }) {
 }
 
 /** Selection's header as proposed: the summary (content), then the action bar. */
-function SelectionHeader(props: { label: string; lines: readonly [string, string][]; more?: number }) {
+function SelectionHeader(props: { label: string; lines: readonly [string, string][]; more?: number; grid?: boolean }) {
   return (
     <ViewStack>
       <div class="msui-list">
@@ -78,7 +90,11 @@ function SelectionHeader(props: { label: string; lines: readonly [string, string
         ))}
         {props.more ? <ViewRow plain label={`and ${props.more} more structures`} /> : null}
       </div>
-      <ActionBar label="Selection actions" actions={selectionActions(false)} />
+      {props.grid ? (
+        <ActionBar label="Selection actions" actions={selectionActions(false)} />
+      ) : (
+        <ActionToolbar label="Selection actions" actions={selectionActions(false)} />
+      )}
       <Sections />
     </ViewStack>
   );
@@ -90,7 +106,7 @@ function SelectionEmpty() {
       <ViewEmpty action={<Button icon="mouse-pointer-click">Switch to Select</Button>}>
         <strong>Nothing selected</strong> Clicks on the canvas focus now. Switch to Select to pick atoms and residues.
       </ViewEmpty>
-      <ActionBar label="Selection actions" actions={selectionActions(true)} />
+      <ActionToolbar label="Selection actions" actions={selectionActions(true)} />
       <Sections />
     </ViewStack>
   );
@@ -151,7 +167,7 @@ const measureActions = (picked: number): MockAction[] => {
 };
 
 /** Measure's body as proposed: the points (content), the kinds (actions), the measurements (content). */
-function MeasureBody(props: { points: readonly string[]; added: readonly [string, string][] }) {
+function MeasureBody(props: { points: readonly string[]; added: readonly [string, string][]; grid?: boolean }) {
   return (
     <ViewStack>
       <ViewHeading>Points</ViewHeading>
@@ -162,7 +178,11 @@ function MeasureBody(props: { points: readonly string[]; added: readonly [string
         ))}
       </div>
       <ViewHeading>Measure</ViewHeading>
-      <ActionBar label="Measure" actions={measureActions(props.points.length)} />
+      {props.grid ? (
+        <ActionBar label="Measure" actions={measureActions(props.points.length)} />
+      ) : (
+        <ActionToolbar label="Measure" actions={measureActions(props.points.length)} />
+      )}
       {props.added.length ? <ViewHeading>Added</ViewHeading> : null}
       {props.added.length ? (
         <div class="msui-list">
@@ -253,6 +273,16 @@ export const Selection: Story = {
                 <SelectionHeader label="8 residues · 64 atoms" lines={[['1TQN', 'A 178–185']]} />
               ))}
             </Place>
+            <Place label="Proposed: a wide panel (labels on the icons)">
+              {selection(520, () => (
+                <SelectionHeader label="8 residues · 64 atoms" lines={[['1TQN', 'A 178–185']]} />
+              ))}
+            </Place>
+            <Place label="Before: the grid (for compare)">
+              {selection(280, () => (
+                <SelectionHeader label="8 residues · 64 atoms" lines={[['1TQN', 'A 178–185']]} grid />
+              ))}
+            </Place>
             <Place label="Today (for compare)">
               {selection(280, () => (
                 <SelectionToday />
@@ -297,6 +327,24 @@ export const Measure: Story = {
                 560,
               )}
             </Place>
+            <Place label="Proposed: a wide panel (labels on the icons)">
+              {selection(
+                520,
+                () => (
+                  <Sections open={() => <MeasureBody points={twoPoints} added={added} />} />
+                ),
+                560,
+              )}
+            </Place>
+            <Place label="Before: the grid (for compare)">
+              {selection(
+                280,
+                () => (
+                  <Sections open={() => <MeasureBody points={twoPoints} added={added} grid />} />
+                ),
+                560,
+              )}
+            </Place>
             <Place label="Today (for compare)">
               {selection(
                 280,
@@ -325,12 +373,12 @@ export const States: Story = {
     mocks(() => (
       <MockPage decides={decides} questions={questions}>
         {() => (
-          <Place label="An action’s states (hover the last: its reason)">
+          <Place label="An action’s states: rest, hovered, pressed (a menu open), focused, disabled (its reason on hover)">
             {selection(
               280,
               () => (
                 <ViewStack>
-                  <ActionBar label="States" actions={states} />
+                  <ActionToolbar label="States" actions={states} />
                 </ViewStack>
               ),
               160,
