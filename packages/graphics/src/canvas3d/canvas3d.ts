@@ -1997,6 +1997,8 @@ namespace Canvas3D {
       const poll = pickHelper.query(points, cam, frame);
       return new Promise((resolve) => {
         const check = () => {
+          // the context lost meanwhile (and not restored, which disposes the helper and ends the poll): no read comes
+          if (isContextLost || graphics.isContextLost) return resolve(none());
           const result = poll();
           if (result !== 'pending') return resolve(result ?? none());
           if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(check);
