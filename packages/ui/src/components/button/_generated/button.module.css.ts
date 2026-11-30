@@ -43,22 +43,17 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     color var(--msui-motion-fast) var(--msui-ease);
   display: inline-flex;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--msui-control-hover);
   }
 
-  &:active:not(:disabled), &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"] {
     background: var(--msui-control-active);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
   &:disabled, &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
-  }
-
-  &[aria-disabled="true"]:is(:hover, :active) {
-    background: var(--msui-control);
-    box-shadow: none;
   }
 }
 
@@ -67,11 +62,11 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 76%);
   }
 
-  &:active:not(:disabled), &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"] {
     background: color-mix(in oklab, var(--msui-accent), transparent 70%);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
@@ -90,7 +85,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   background: none;
 }
 
-.msui-button-danger:hover:not(:disabled) {
+.msui-button-danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--msui-danger);
   color: var(--msui-on-accent);
 }

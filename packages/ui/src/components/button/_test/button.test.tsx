@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
@@ -129,5 +131,15 @@ describe('ActionToolbar', () => {
     expect(pressed).toBe('');
     all.click();
     expect(pressed).toBe('all');
+  });
+});
+
+// its consumers: ActionToolbar's actions with a reason (Selection's Clear, Clipping's Cut them again) in every variant
+describe('a button with a reason (aria-disabled) has no hover or press look in any variant', () => {
+  const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/button.module.css.ts'), 'utf8');
+  it('every hover and press rule of a variant skips it (a ghost never fills, a danger never turns red)', () => {
+    const rules = css.match(/:(hover|active):not\([^)]*\)/g) ?? [];
+    expect(rules.length).toBeGreaterThanOrEqual(5);
+    for (const r of rules) expect(r).toContain('[aria-disabled="true"]');
   });
 });

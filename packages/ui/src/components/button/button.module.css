@@ -26,26 +26,22 @@
     background var(--msui-motion-fast) var(--msui-ease),
     color var(--msui-motion-fast) var(--msui-ease);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--msui-control-hover);
   }
 
-  &:active:not(:disabled),
+  &:active:not(:disabled, [aria-disabled="true"]),
   &[aria-pressed="true"] {
     background: var(--msui-control-active);
     /* Marked by more than a shade where contrast matters (--msui-selected-edge). */
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
+  /* An action that cannot run now (`reason`, aria-disabled): greyed; no hover or press look in any variant (each one's
+     hover and press skip it), still focusable, its reason its tooltip. */
   &:disabled,
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
-  }
-
-  /* An action that cannot run now (`reason`): greyed, no hover or press look; still focusable, its reason its tooltip. */
-  &[aria-disabled="true"]:is(:hover, :active) {
-    background: var(--msui-control);
-    box-shadow: none;
   }
 }
 
@@ -55,11 +51,11 @@
   color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 76%);
   }
 
-  &:active:not(:disabled),
+  &:active:not(:disabled, [aria-disabled="true"]),
   &[aria-pressed="true"] {
     background: color-mix(in oklab, var(--msui-accent), transparent 70%);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
@@ -80,7 +76,7 @@
   background: transparent;
 }
 
-.danger:hover:not(:disabled) {
+.danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--msui-danger);
   color: var(--msui-on-accent);
 }
