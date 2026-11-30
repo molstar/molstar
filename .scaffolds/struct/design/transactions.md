@@ -29,6 +29,12 @@ UI's source of truth: every read model is committed ⊕ pending, so a value show
 - **A form is its subject's, made once and loaded in place**; nothing that holds a control is keyed or shown by a value
   it edits; `load` leaves a path with an open transaction alone.
 - **A row's control says its phase** (press, live, release, cancel); the checklist is one transaction from open to close.
+- **A form's settle keeps what was sent**: the owner's next load is the read-back and may land late; only a write from
+  elsewhere loaded while the row was held (neither the press's base nor one of its sends) shows at release. A rollback
+  shows `committed`; a rollback of an edit that is no form row's re-reads its node. A press whose transaction ended
+  ignores the rest of its frames until release (STATE, slice-5).
+- **Lists iterate refs**: `For` remakes an entry when its item changes, so a list holding controls is keyed by
+  identity, never by the value it edits.
 - **An entity's eye rewrites only what changes**: the hidden contents are a cell state flag without a version
   (`hiddenParts`), and only the components whose target holds the content are rewritten.
 - **A cell cleared below a Null object ends `ok`**, with no object (not a Null one: a dependent would read it as a

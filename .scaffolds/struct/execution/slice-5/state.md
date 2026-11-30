@@ -12,9 +12,13 @@ at Gate 1.
 
 ## In progress
 
-- PATTERNS (`briefs/patterns.md`) and STATE (`briefs/state.md`): running (2026-11-30, "start the next step").
+- STATE: merged (`60e3a53ba`; merge checks green: 6,448 tests, layout 915 pages 0).
+- PATTERNS (`briefs/patterns.md`): its second round done; merging STATE's merge, then its final checks. Docking (its
+  item 6) moved to SHELL with PATTERNS' diagnosis; the layout check's popup pass reloads a page it changed (the Help
+  flake).
 - SEQUENCE (`briefs/sequence.md`): started beside them (2026-11-30, "Yes, start SEQUENCE"); worktree
-  `.claude/worktrees/sequence`, branch `struct/sequence` at `373880a1d`.
+  `.claude/worktrees/sequence`, branch `struct/sequence` at `373880a1d`; its fix round running (the review, and the
+  author's Text mode: wrapped, centred, a compact density; the ×N collapse per chain's copies).
 
 - TX: merged (`77599a6f4`; merge checks green: 6,425 tests, layout 915 pages 0).
 - MOCKS: merged (`18589a784`); its questions wait for Gate 1.

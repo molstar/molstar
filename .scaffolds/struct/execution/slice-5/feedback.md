@@ -266,6 +266,13 @@ hosts.
   shots/seq-1rb8-residue-hover.webp
 - Text mode — saw: rows taller than the tracks, two scrollbars (the band's and the text's) — expected: the text at the
   tracks' default height, one scrollbar; the text's rendering iterated — minor — shots/seq-text-scrollbars.webp
+  - SEQUENCE built it as a fixed 80 px text area (about 1.5 lines; dragging the band taller shows no more). The author,
+    2026-11-30: "i think the text move should wrap around the lines, no? and perhaps have a 'compact mode' as well with
+    not as tall rows?" — so: the text wraps into lines across the band's width, filling the band's height as it is
+    resized (one scrollbar past it); a compact density with shorter rows as an option. The author, 2026-11-30: "and i
+    think the 'column' should be alined to center .. since it wraps at 40 (? or 20? or ??) residue segments, no?" — so:
+    a line holds a whole number of fixed segments (the segment length Seq*'s text uses), and the column of lines is
+    centred in the band's width. To SEQUENCE's fix round.
 - Shift+click on the band — saw: replaces the selection — expected: extends it — major
 
 ### Volume and density
@@ -518,7 +525,9 @@ decided are marked (d); `question`s go to the review gate (Gate 1) unless answer
   field); the command menu (loading first by a declared priority, aliases, Enter keeping focus, chips naming their
   param, defaults inline and extras under Options, the Download commands described, Preset's preview after a move);
   Select mode squeezing Scene's panel (slice-4, carried); an unavailable async row stays with its reason (the rule,
-  decided), Assembly symmetry's applicability, PAE's compact body's label.
+  decided), Assembly symmetry's applicability, PAE's compact body's label; the docking rule (PATTERNS' item 6, moved 2026-11-30:
+  cards a shell layer, stage panes persistent cards; the fix: hidden docked views); the "Density streaming" command's
+  Structure field taking a ref, not a name (STATE's look).
 - **The sequence band** (SEQUENCE): the seamless join; one-row navigation; the always-shown rail and its hover; the
   wells; the hover label; large assemblies (mocked); a secondary element's hover in one instance; Text mode; the band's
   scrolling (`question`).

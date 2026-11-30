@@ -42,6 +42,9 @@ review; the review aimed; a lane commits as it goes. Slice-4's "headroom kept" i
 - **Mocks before wiring**: a mocked entry is built only after Gate 1 approves its story; the story stays as the
   pattern's reference.
 - **Transactions first**: after TX merges, a live edit that does not go through the manager is a review finding.
+- **One full layout run per lane**: a lane checks its own stories with `--filter` while it works and runs the full
+  check once, at its end; the merge's run is the other. Three lanes and a merge running it at once made a run 25–45
+  min (the author, 2026-11-30: "60m for a layout check?").
 
 ## Checks
 
