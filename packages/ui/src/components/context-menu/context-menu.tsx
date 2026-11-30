@@ -70,6 +70,11 @@ export interface ContextMenuOptions {
   readonly restMs?: number;
   /** A flyout closed alone (← or Escape, or the rest on another row), the menu still open. */
   readonly onSubmenuClose?: () => void;
+  /**
+   * The button it opened from (`openMenuBeside`, `openMenuBelow` set it): a press on it is not outside (its click toggles
+   * the menu: closing it on the press, then reopening on the click, kept it open).
+   */
+  readonly anchor?: Element;
 }
 
 /** The default rest, ms. */
@@ -128,6 +133,7 @@ export function openMenuBeside(
       : { x: r.right + gap, y: r.top, bottom: r.bottom },
     items,
     onClose,
+    { anchor },
   );
 }
 
@@ -154,7 +160,7 @@ export function openMenuBelow(
       : { x: r.left, y: r.bottom + gap, bottom: r.top - gap },
     items,
     onClose,
-    options,
+    { ...options, anchor },
   );
 }
 
@@ -412,6 +418,7 @@ function openMenu(
     dismissable({
       layer: () => menu,
       root,
+      ...(options.anchor ? { anchor: options.anchor } : {}),
       tab: true,
       close,
     });

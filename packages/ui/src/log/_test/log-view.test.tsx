@@ -286,6 +286,19 @@ describe('LogView', () => {
     expect(button(el, 'More filters').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('a press on More filters while its menu is open closes it (the press is not outside: no close-then-reopen)', async () => {
+    const log = new LogModel();
+    const { el } = mount(log);
+    more(el);
+    await new Promise((r) => setTimeout(r, 0));
+    const b = button(el, 'More filters');
+    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    b.click();
+    flush();
+    expect(document.querySelector('[role=menu]')).toBeNull();
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('the menu closes on Escape (the focus back on its button) and on a press outside (the shared rule)', async () => {
     const log = new LogModel();
     const { el } = mount(log);
