@@ -25,7 +25,8 @@ import {
 import { SeqCoreConfig } from '@molstar/seqx-core/context';
 import { type DrawLists, SlimRailPx } from '@molstar/seqx-core/render';
 import type { NavigatorRenderer } from '@molstar/seqx-core/render/navigator';
-import { afterEach, describe, expect, it } from 'vitest';
+import { DomHost } from '@molstar/ui/dom/host';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
@@ -987,6 +988,28 @@ describe('the ruler rail on the canvas', () => {
     expect(wheel(page, 0, 40)).toBe(false);
     expect(wheel(page, 40, 0)).toBe(true);
     expect(wheel(page, 0, 40, true)).toBe(true);
+  });
+
+  it('`pointer.verticalWheel: page` latches a gesture’s axis: a diagonal swipe never alternates between the page and a pan', async () => {
+    let t = 1000;
+    const now = vi.spyOn(DomHost, 'now').mockImplementation(() => t);
+    try {
+      const v = await make(spec({ ruler: true, strip: false }), [[viewerItem('pointer.verticalWheel'), 'page']]);
+      const s = v.frame!.layout.sections[0];
+      const wheel = (dx: number, dy: number) => {
+        t += 16;
+        return v.input.wheel(s.tracks[0].box.x + 50, s.tracks[0].box.y + 2, { deltaX: dx, deltaY: dy, deltaMode: 0 });
+      };
+      // a swipe starting sideways: the view's, its slightly vertical wheels too
+      expect([wheel(30, 25), wheel(25, 30), wheel(28, 29)]).toEqual([true, true, true]);
+      // a pause, then a vertical swipe: the page's, its slightly sideways wheels too
+      t += 400;
+      expect([wheel(2, 40), wheel(30, 28), wheel(1, 40)]).toEqual([false, false, false]);
+      // clearly sideways (four times the other axis) turns it
+      expect(wheel(40, 2)).toBe(true);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('hidden by the host (`navigator.form: none`) or the reader (the corner button)', async () => {

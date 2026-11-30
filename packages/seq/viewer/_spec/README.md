@@ -1147,7 +1147,9 @@ binding table; per move one hit record and one modifiers record are reused.
   (no modifier, mostly vertical) that nothing of the view scrolled by (a rows band, lanes, a section past its cap, a
   text) pans the view (`pointer.verticalWheel: pan`, the default) or, with `page`, is given back to the page; the
   horizontal and the modified wheels stay the view's, a plot's stays the plot's. Why `page`: a view embedded in a
-  scrolling host (a band over a canvas) that is not past its height keeps the page's wheel.
+  scrolling host (a band over a canvas) that is not past its height keeps the page's wheel. The axis is a gesture's, not
+  a wheel's: its first wheel's, kept until a pause of 150 ms or a wheel four times larger on the other axis. Why: a
+  diagonal swipe decided wheel by wheel alternated between the page and a pan.
 - **The ring's zoom is a cut** (`ring-cut.ts`, `RingCut`; the block under the pointer is the placement's `blockAt`): a
   zoom (wheel with the zoom modifier, or a pinch) inside the box of a ring nobody follows (a polar placement, blocks; no
   follow on its resolved section, as `ViewModel`'s idle ring reads it, and no section following it) is not its window's
