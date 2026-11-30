@@ -99,10 +99,3 @@
   Everything mode (ligands and water in the band).
 - **`packages/sequences` to be deleted** (the author, 2026-11-27; slice-4, with Prism): Struct\* and Prism move to seqx;
   a feature seqx lacks is added to seqx, never taken from `packages/sequences`.
-- **Trim before the next raise** (slice-2's close, 2026-11-27): the plugin's minimal bundle is at +145.9 of +147 kB and
-  the app's start at 4,914,127 of 4,930,000 B; the named trims are the eager reporting catalog (`reporting/codes.ts`,
-  1,402 lines: its messages could load with the first report) and `behaviors/registry.ts` (806 lines). Owner: a TRIM
-  lane in slice-4, or first the next lane that grows either bound.
-- **Files past 800 lines** (`file-size`, slice-2's close): `features/clipping/index.ts` (806, CLIPPING-3's split,
-  slice-4), `behaviors/registry.ts` and `reporting/codes.ts` (the trim above), the Storybook's
-  `visual-language.stories.tsx` (1,287): each split or its reason in the baseline.

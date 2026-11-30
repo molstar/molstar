@@ -13,11 +13,11 @@ slice-4's Open, carried, frozen but for bugs that block slice-3.
 
 ### Slice-4, carried
 
-- **The hover allocates ~4.25 kB a step more** (PAE-BOX's bench, 2026-11-29; the author: "slice-4 for the hover perf"): struct-plugin's `hover.quick` fails "through the engine" and "with the engine highlight" by about +4.25 kB a step, the same at the merge base `5fff0fd66` and already at slice-2 (`d0b8b5481`, `packages/struct/TODO.md`). Bisect, trim to the baseline. Owner: HOVER.
+- ✓ (HOVER-PERF, HOVER-PERF-2, slice-4) **The hover allocates ~4.25 kB a step more** (PAE-BOX's bench, 2026-11-29; the author: "slice-4 for the hover perf"): struct-plugin's `hover.quick` fails "through the engine" and "with the engine highlight" by about +4.25 kB a step, the same at the merge base `5fff0fd66` and already at slice-2 (`d0b8b5481`, `packages/struct/TODO.md`). Bisect, trim to the baseline. Owner: HOVER.
 
-- **A Select's unavailable options** (the orchestrator's look at VIDEO, 2026-11-29): video export's animations that cannot play are selectable, their reason in the label; the shared Select needs disabled options with a reason. Owner: a `@molstar/ui` pattern lane.
+- ✓ (UI-FIX, slice-4) **A Select's unavailable options** (the orchestrator's look at VIDEO, 2026-11-29): video export's animations that cannot play are selectable, their reason in the label; the shared Select needs disabled options with a reason. Owner: a `@molstar/ui` pattern lane.
 
-- **The busy card covers the panel** (the orchestrator's look at VIDEO, 2026-11-29): the shell's busy overlay is centred on the window and covers Export's form while it renders; centre it on the canvas. Owner: the shell's owner.
+- ✓ (UI-FIX, slice-4) **The busy card covers the panel** (the orchestrator's look at VIDEO, 2026-11-29): the shell's busy overlay is centred on the window and covers Export's form while it renders; centre it on the canvas. Owner: the shell's owner.
 
 - ✓ (DATA-FIX, 9f6234d89) **The confidence track's band edges** (MODEL-ARCHIVE-2, 2026-11-29): the track's binned palette puts a score of exactly 90, 70 or 50 one band higher than the 3D theme's "above 90" rule. One rule for both. Owner: MODEL-ARCHIVE's agent.
 
@@ -25,9 +25,9 @@ slice-4's Open, carried, frozen but for bugs that block slice-3.
 
 - ✓ (DATA-FIX, 9f6234d89) **A level drag's end says "'Isosurface' is so already"** (the orchestrator's look at VOLUME-2, 2026-11-27): the status line reports the release's own run as a no-op after the drag moved the level. The gesture's last run should be silent, or the drag's one result said. Owner: the fix stage, or VOLUME-2's agent beside a later lane.
 
-- **Clipping's Through chips don't scale and have no All or None** (the author, 2026-11-27, with a screenshot of New cuts: "this might not work very well if there are many representations; and also missing select none/all options"); they show raw type ids ("ball-and-stick"). Owner: CLIPPING-3 (CLIPPING-2's agent): one shared representations field, a summary ("Cartoon, Ball & Stick", "All representations", "2 of 7") opening a checklist with All and None, the registry's labels and a search past a few, the chain picker's pattern; used by New cuts' Through, a cut's Cuts through, and Selection's Representations wherever a list of representations is picked.
+- ✓ (CLIPPING-3, slice-4) **Clipping's Through chips don't scale and have no All or None** (the author, 2026-11-27, with a screenshot of New cuts: "this might not work very well if there are many representations; and also missing select none/all options"); they show raw type ids ("ball-and-stick"). Owner: CLIPPING-3 (CLIPPING-2's agent): one shared representations field, a summary ("Cartoon, Ball & Stick", "All representations", "2 of 7") opening a checklist with All and None, the registry's labels and a search past a few, the chain picker's pattern; used by New cuts' Through, a cut's Cuts through, and Selection's Representations wherever a list of representations is picked.
 
-- **The plugin's minimal bundle has no headroom** (the orchestrator, 2026-11-27, at SELECT-3's merge): +145.1 kB on LEGENDS' and SELECT-3's eager wiring, the bound raised to +147 kB. The next trim: the reporting catalog (`reporting/codes.ts`, 1,397 lines, all eager: its messages could load with the first report), and `behaviors/registry.ts` (806 lines). Owner: a TRIM lane after the fix stage, or the next lane in reporting.
+- ✓ (TRIM, slice-4) **The plugin's minimal bundle has no headroom** (the orchestrator, 2026-11-27, at SELECT-3's merge): +145.1 kB on LEGENDS' and SELECT-3's eager wiring, the bound raised to +147 kB. The next trim: the reporting catalog (`reporting/codes.ts`, 1,397 lines, all eager: its messages could load with the first report), and `behaviors/registry.ts` (806 lines). Owner: a TRIM lane after the fix stage, or the next lane in reporting.
 
 - `state.run-action`/`state.apply` with bad params before the lazy part has loaded are refused as `failed` (`struct.state.bad-params`), not `invalid` (STATE-TREE's fix round, 2026-11-27): `check` reads the part's definitions. Owner: the next lane in the state tree.
 
@@ -37,17 +37,17 @@ slice-4's Open, carried, frozen but for bugs that block slice-3.
 
 - `packages/struct/plugin/src/behaviors/registry.ts` is 806 lines (`file-size`, at EXPORT-2's merge): split or say why it stays whole. Owner: the next lane in behaviors.
 
-- **`canvas-marks.test.ts` › a hovered bond lights and labels its atoms … failed once in an unshuffled full run** (on SEQ-BAND-3's merged tree, 2026-11-27): passes alone and in two full reruns; a cross-file leak or a timing dependency in the hover feature's tests. Owner: the fix stage (slice-4), unless it recurs.
+- ✓ (HOVER-PERF: not reproduced, the fixture's clock fixed, slice-4) **`canvas-marks.test.ts` › a hovered bond lights and labels its atoms … failed once in an unshuffled full run** (on SEQ-BAND-3's merged tree, 2026-11-27): passes alone and in two full reruns; a cross-file leak or a timing dependency in the hover feature's tests. Owner: the fix stage (slice-4), unless it recurs.
 
-- **The Log apart from History** (the author: "the log we should show together with history i think"; "we should simplify the log categories. maybe few icons for the most important stuff, rest a popover with extra options"; Prism's History: Steps above, the Log below in one panel). HIST-LOG made the Log a card of its own with nine filter icons. Owner: HIST-LOG-2.
+- ✓ (HIST-LOG-2, slice-4) **The Log apart from History** (the author: "the log we should show together with history i think"; "we should simplify the log categories. maybe few icons for the most important stuff, rest a popover with extra options"; Prism's History: Steps above, the Log below in one panel). HIST-LOG made the Log a card of its own with nine filter icons. Owner: HIST-LOG-2.
 
-- **A gap between Snapshots' list and its editor** (the orchestrator's look, 2026-11-27, `Viewer/Snapshots/Editor`): about 80 px empty under eight rows before the editor; the list should take its rows' height (or the editor sit at the foot on purpose, said in the spec). Owner: FIX stage B.
+- ✓ (UI-FIX, slice-4) **A gap between Snapshots' list and its editor** (the orchestrator's look, 2026-11-27, `Viewer/Snapshots/Editor`): about 80 px empty under eight rows before the editor; the list should take its rows' height (or the editor sit at the foot on purpose, said in the spec). Owner: FIX stage B.
 
-- **An empty band under the closed Superpose header** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): the foot's slot kept while closed (its strip half fixed by FORMS-2). Owner: slice-4's fix stage.
+- ✓ (UI-FIX: not reproduced at 048e23462, slice-4) **An empty band under the closed Superpose header** (the orchestrator's look, 2026-11-27, `Viewer/Selection/Superpose`): the foot's slot kept while closed (its strip half fixed by FORMS-2). Owner: slice-4's fix stage.
 
-- **Help's clicks table overlaps** (the orchestrator's look, 2026-11-27, `Viewer/Help/Conflict`): "Double click on nothing" runs into the Interact column (its cell neither wraps nor cuts); "⌘ Click on nothing" wraps the key apart from its words; the cells' words are long ("Focus; The tool's pick, while one is on"). The layout check missed a cell overlapping its neighbour: an L-rule for table cells. Owner: FIX stage B.
+- ✓ (UI-FIX, slice-4) **Help's clicks table overlaps** (the orchestrator's look, 2026-11-27, `Viewer/Help/Conflict`): "Double click on nothing" runs into the Interact column (its cell neither wraps nor cuts); "⌘ Click on nothing" wraps the key apart from its words; the cells' words are long ("Focus; The tool's pick, while one is on"). The layout check missed a cell overlapping its neighbour: an L-rule for table cells. Owner: FIX stage B.
 
-- **History's and the legends' words** (the orchestrator's look, 2026-11-27, `Viewer/History/After work`): a color step reads "Color by all" (the target where the theme should be: "Color all by secondary structure"); the Secondary Structure legend shows raw names ("alphaHelix", "threeTenHelix"), through `nameToLabel` or the theme's own labels. Owner: FIX stage B (or the next looks lane).
+- ✓ (HIST-LOG-2, slice-4) **History's and the legends' words** (the orchestrator's look, 2026-11-27, `Viewer/History/After work`): a color step reads "Color by all" (the target where the theme should be: "Color all by secondary structure"); the Secondary Structure legend shows raw names ("alphaHelix", "threeTenHelix"), through `nameToLabel` or the theme's own labels. Owner: FIX stage B (or the next looks lane).
 
 - ✓ (DATA-FIX, 9f6234d89) A refused read past the policy's `maxBytes` says "The load failed: nothing was read", losing the bound's reason (HOME-2's finding, 2026-11-27). Owner: a later data lane.
 
