@@ -518,7 +518,7 @@
   & > :where(.msui-params-params-form-form, .msui-params-params-form-group),
   & > :where(div:not([class])) > .msui-params-params-form-form {
     --msui-params-level: 1;
-    --msui-params-label-cap: min(var(--msui-label), 40cqi);
+    --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
     margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
   }
 
@@ -532,7 +532,7 @@
     > :where(.msui-params-params-form-form, .msui-params-params-form-group),
   & [data-variant="concise"][data-open] > [role="region"] > :where(div:not([class])) > .msui-params-params-form-form {
     --msui-params-level: 2;
-    --msui-params-label-cap: min(var(--msui-label), 40cqi);
+    --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(4 * var(--msui-form-indent)));
     margin-inline: calc(-2 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
   }
 }

@@ -215,12 +215,20 @@
     & > :where(.msui-params-params-form-form, .msui-params-params-form-group),
     & > :where(div:not([class])) > .msui-params-params-form-form {
       --msui-params-level: 1;
-      --msui-params-label-cap: min(var(--msui-label), 40cqi);
+      --msui-params-label-cap: max(min(var(--msui-label), 40cqi), calc(3 * var(--msui-form-indent)));
       margin-inline-start: calc(-1 * var(--msui-form-indent));
     }
 
     & > :where(.msui-params-params-form-group) > * {
       --msui-params-level: 1;
     }
+  }
+}
+
+/* A narrow form in a concise body (its labels over their values): the values a level in too, under the fold's label,
+   as a row's options' (view.module.css). */
+@container (width < 220px) {
+  .expandable[data-variant="concise"] > .body :where(.msui-params-params-form-control) {
+    margin-inline-start: var(--msui-form-indent);
   }
 }
