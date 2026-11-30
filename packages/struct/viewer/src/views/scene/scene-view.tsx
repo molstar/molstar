@@ -34,7 +34,7 @@ import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
 import { FocusKey, type SceneFocusHost } from './scene-focus.js';
-import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
+import { DoubleClickMs, nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
 import { frameRowContent } from '../trajectory/frame-row.js';
@@ -208,6 +208,8 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   const { model, ctx } = props;
   let host!: HTMLElement;
   const anchor = derive(model.renaming, (id) => (id ? (MenuRows.get(model) ?? host) : undefined));
+  let unpicking: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(unpicking));
   const tree = () => (
     <Tree
       rows={model.rows}
@@ -217,8 +219,21 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       expanded={model.expanded}
       onToggle={(r, open) => model.setOpen(r, open)}
       selected={model.picked}
-      // a second click on the picked row unpicks it; the second click of a double-click is the activation's
-      onPick={(r, e) => model.pick(r, e.shiftKey, !(e instanceof MouseEvent && e.detail > 1))}
+      // a second click on the picked row unpicks it once no double-click follows (a pointer's click, detail 1); the
+      // second click of a double-click is the activation's, a no-op here; Space toggles at once
+      onPick={(r, e) => {
+        clearTimeout(unpicking);
+        unpicking = undefined;
+        if (e instanceof MouseEvent && e.detail > 1) return;
+        if (e instanceof MouseEvent && e.detail === 1 && model.unpicks(r)) {
+          unpicking = setTimeout(() => {
+            unpicking = undefined;
+            model.pick(r, e.shiftKey);
+          }, DoubleClickMs);
+          return;
+        }
+        model.pick(r, e.shiftKey);
+      }}
       onActivate={(r) => model.activate(r)}
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"

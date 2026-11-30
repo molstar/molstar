@@ -119,6 +119,9 @@ const count = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
 
 /** The tree's model (viewer › Scene › Tree). */
+/** How long a click on the picked row waits for a double-click's second click before it unpicks. */
+export const DoubleClickMs = 300;
+
 export class SceneTreeModel {
   readonly #rows = new State<readonly SceneRow[]>([]);
   readonly #expanded = new State<ReadonlySet<string>>(new Set());
@@ -430,7 +433,7 @@ export class SceneTreeModel {
 
   /**
    * A click on a row: its node is picked (the inspector shows it), and a second click on the picked row unpicks it
-   * (`toggle`; not the second click of a double-click, which activates); Show all shows the rest; `add`: Shift held.
+   * (`toggle`; the view waits out a double-click, which activates: `unpicks`); Show all shows the rest; `add`: Shift.
    */
   pick(row: SceneRow, add = false, toggle = true) {
     const pickNode = (id: Ref) => (toggle && id === this.#picked.value ? this.unpick() : this.pickNode(id));
@@ -452,6 +455,23 @@ export class SceneTreeModel {
       this.pickNode(FocusKey);
       void this.focus?.frame();
     }
+  }
+
+  /** Whether a click on the row unpicks it (its node is the picked one): the view waits out a double-click first. */
+  unpicks(row: SceneRow): boolean {
+    const id =
+      row.type === 'node'
+        ? row.id
+        : row.type === 'density' || row.type === 'place'
+          ? row.key
+          : row.type === 'place-body'
+            ? placeOfBody(row.key)
+            : row.type === 'group' && isPickedGroup(row.group)
+              ? row.key
+              : row.type === 'group' && row.group === 'frames'
+                ? row.structure
+                : undefined;
+    return id !== undefined && id === this.#picked.value;
   }
 
   /** Picks a node by id (`undefined`: none); it is unpicked when it goes (EC-37). */

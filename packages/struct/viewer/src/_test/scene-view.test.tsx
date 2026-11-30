@@ -7,7 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DoubleClickMs } from '../views/scene/scene-tree.js';
 import { DomProbe, flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -147,6 +148,26 @@ describe('Scene', () => {
     again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
     await settle();
     expect(rowOfNode(node.id).getAttribute('aria-selected')).toBe('true');
+    // a double-click on the picked row keeps it picked and its inspector (never torn down and made again)
+    const shown = inspector().firstElementChild;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+      vi.advanceTimersByTime(DoubleClickMs + 1);
+      flush();
+      expect(rowOfNode(node.id).getAttribute('aria-selected')).toBe('true');
+      expect(inspector().firstElementChild).toBe(shown);
+      // a pointer's single click on it: unpicked once no second click follows
+      rowOfNode(node.id).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      flush();
+      expect(rowOfNode(node.id).getAttribute('aria-selected')).toBe('true');
+      vi.advanceTimersByTime(DoubleClickMs + 1);
+      flush();
+      expect(rowOfNode(node.id).getAttribute('aria-selected')).not.toBe('true');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('F-SCENE-1: nothing loaded says so, with Open Home', async () => {
