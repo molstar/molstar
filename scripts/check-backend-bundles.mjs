@@ -8,8 +8,9 @@
 // (full, and its variants with one backend, see `esbuild/backend-sets.mjs`) with esbuild (the resolution of the app
 // builds) and checks the modules in the output by their metafile, `gl/webgl/` (including the GLSL
 // sources) and `gl/webgpu/` (including the WGSL sources). Likewise a bundle listing one antialiasing mode contains no
-// code of the other (FXAA's or SMAA's pass and programs). Prints the bundle sizes; fails listing the modules of an
-// excluded part and the imports that pulled them in.
+// code of the other (FXAA's or SMAA's pass and programs), and a bundle of one backend no program module of the other
+// (`*.glsl-programs.ts`, `*.wgsl-programs.ts`: the passes', the extensions', the shader backgrounds' presets). Prints
+// the bundle sizes; fails listing the modules of an excluded part and the imports that pulled them in.
 //
 // usage: node scripts/check-backend-bundles.mjs [--list]
 //
@@ -33,6 +34,9 @@ const Parts = {
   // the antialiasing modes' passes and programs (`effects/fxaa-mode.ts`, `effects/smaa-mode.ts`)
   fxaa: (file) => /[\\/]canvas3d[\\/](passes[\\/](programs[\\/])?fxaa|effects[\\/]fxaa-mode)/.test(file),
   smaa: (file) => /[\\/]canvas3d[\\/](passes[\\/](programs[\\/])?smaa|effects[\\/]smaa-mode)/.test(file),
+  // the program modules of each backend, wherever they are (stubbed in a build of the other: `getBackendSetPlugin`)
+  'glsl-programs': (file) => /\.glsl-programs\.ts$/.test(file),
+  'wgsl-programs': (file) => /\.wgsl-programs\.ts$/.test(file),
 };
 
 const Cases = [
@@ -42,7 +46,9 @@ const Cases = [
       import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
       import { WebGPUBackend } from '@molstar/graphics/gl/webgpu/backend';
       console.log(Canvas3D, Canvas3DContext, WebGPUBackend);`,
-    excludes: ['webgl'],
+    // the program modules of the other backend stubbed, as in an app build of one (the built-in passes' programs)
+    set: 'webgpu',
+    excludes: ['webgl', 'glsl-programs'],
   },
   {
     name: 'Canvas3D with the WebGL backends',
@@ -51,7 +57,8 @@ const Cases = [
       import { createWebGLCanvas3DContext } from '@molstar/graphics/canvas3d/webgl';
       import { WebGL2Backend, WebGLBackend } from '@molstar/graphics/gl/webgl/backend';
       console.log(Canvas3D, createWebGLCanvas3DContext, WebGL2Backend, WebGLBackend);`,
-    excludes: ['webgpu'],
+    set: 'webgl',
+    excludes: ['webgpu', 'wgsl-programs'],
   },
   {
     name: 'Canvas3D with the WebGPU backend and FXAA only',
@@ -75,6 +82,24 @@ const Cases = [
       console.log(Canvas3D, createAntialiasingEffect([SmaaMode]), createWebGLCanvas3DContext);`,
     set: 'webgl',
     excludes: ['webgpu', 'fxaa'],
+  },
+  {
+    name: 'shader backgrounds with WebGL only',
+    contents: `
+      import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
+      console.log(ShaderBackground);`,
+    alias: getBackendSetAlias('webgl'),
+    set: 'webgl',
+    excludes: ['webgpu', 'wgsl-programs'],
+  },
+  {
+    name: 'shader backgrounds with WebGPU only',
+    contents: `
+      import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
+      console.log(ShaderBackground);`,
+    alias: getBackendSetAlias('webgpu'),
+    set: 'webgpu',
+    excludes: ['webgl', 'glsl-programs'],
   },
   {
     name: 'plugin with the default backends (all)',
@@ -111,14 +136,14 @@ const Cases = [
     entry: 'apps/viewer/src/index.ts',
     alias: getBackendSetAlias('webgl'),
     set: 'webgl',
-    excludes: ['webgpu'],
+    excludes: ['webgpu', 'wgsl-programs'],
   },
   {
     name: 'Viewer with WebGPU only (variant webgpu)',
     entry: 'apps/viewer/src/index.ts',
     alias: getBackendSetAlias('webgpu'),
     set: 'webgpu',
-    excludes: ['webgl'],
+    excludes: ['webgl', 'glsl-programs'],
   },
 ];
 

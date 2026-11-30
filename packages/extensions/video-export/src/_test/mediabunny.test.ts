@@ -5,7 +5,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { VideoControls } from '../controls.js';
 import { CustomVideoEncoder, registerEncoder, type VideoCodec } from 'mediabunny';
@@ -173,5 +173,28 @@ it.each(['mp4', 'webm'])('keeps the selected format/codec when a preset FPS is u
     expect(controls.behaviors.encoder.value.canApply).toBe(true);
   } finally {
     controls.dispose();
+  }
+});
+
+it('closes a frame on the GPU the encoder refuses (a time it cannot take)', async () => {
+  class FakeVideoFrame {
+    closed = false;
+    format = 'RGBA';
+    codedWidth = 32;
+    codedHeight = 32;
+    close() {
+      this.closed = true;
+    }
+  }
+  vi.stubGlobal('VideoFrame', FakeVideoFrame);
+  const session = await MediabunnyBackend.create({ width: 288, height: 288, fps: 30 }, values('avc'));
+  try {
+    const frame = new FakeVideoFrame();
+    await expect(session.addVideoFrame!(frame as unknown as VideoFrame, Number.NaN, 1 / 30)).rejects.toThrow(
+      /timestamp/,
+    );
+    expect(frame.closed).toBe(true);
+  } finally {
+    await session.dispose();
   }
 });

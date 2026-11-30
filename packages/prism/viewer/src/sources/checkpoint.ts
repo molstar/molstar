@@ -4,10 +4,12 @@
  * Developed in collaboration with Anyfold <https://anyfold.ai/>
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { type StateObjectCell, StateTransform, StateTree } from '@molstar/core/state';
 import { StructureFocusRepresentationTags } from '@molstar/plugin/behavior/dynamic/selection/structure-focus-representation';
+import type { DisplayRangeSetting } from '@molstar/graphics/canvas3d/canvas3d';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { PluginState } from '@molstar/plugin/state';
 import type { HistoryManager, HistoryPort } from '@molstar/prism-ui/core';
@@ -16,13 +18,19 @@ import { isViewing } from './trajectory.js';
 
 // The history's checkpoints (sequence.md §7.2): the plugin's state directly, never its snapshot manager (whose
 // `getStateSnapshot` adds entries and whose restore clears). What undo restores: the data tree, behavior
-// settings, canvas props, interactivity, the selection mode, and every owner's custom state (the sequence's, through
-// `registerCustomState`). What it never touches: the camera, the selection and the focus (view state, not steps).
+// settings, canvas props and the canvas context's display range (the light mode's, with the canvas props), and every
+// owner's custom state (the sequence's, through `registerCustomState`). What it never touches: the camera, the
+// selection and the focus (view state, not steps).
 
 export interface ViewerCheckpoint {
   readonly plugin: PluginState.Snapshot;
   /** The snapshot (a story's) shown with this scene: showing one is no step, so Undo brings it back with the scene. */
   readonly snapshot?: string;
+  /**
+   * The canvas context's display range: of the light mode, with the canvas props (the context's other props are not
+   * steps, so the snapshot's `canvas3dContext` is left out)
+   */
+  readonly displayRange?: DisplayRangeSetting;
 }
 
 /** The snapshot's parts a checkpoint holds; `camera: false` keeps it from reading the canvas (headless). */
@@ -47,6 +55,7 @@ export function createCheckpointPort(plugin: PluginContext): HistoryPort<ViewerC
       // The trees from the cache (unchanged transforms shared with earlier checkpoints), the rest from the plugin.
       const snapshot = plugin.state.getSnapshot(TreelessParams);
       const current = plugin.managers.snapshot.state.current;
+      const displayRange = plugin.canvas3dContext?.props.displayRange;
       return {
         plugin: withoutViewState({
           ...snapshot,
@@ -54,12 +63,17 @@ export function createCheckpointPort(plugin: PluginContext): HistoryPort<ViewerC
           behaviour: { tree: trees.serialize(plugin.state.behaviors.tree) },
         }),
         ...(current ? { snapshot: current } : {}),
+        ...(displayRange ? { displayRange } : {}),
       };
     },
     restore: async (c) => {
       // The focus is view state: a restore leaves it (and the camera, which the checkpoint does not hold); so is the
       // frame a trajectory shows (sequence.md §7.3).
       await plugin.state.setSnapshot({ ...keepFrames(plugin, c.plugin), structureFocus: undefined });
+      // the light mode's display range, with the canvas props just restored
+      if (c.displayRange && plugin.canvas3dContext && plugin.canvas3dContext.props.displayRange !== c.displayRange) {
+        plugin.setCanvas3DContextProps({ displayRange: c.displayRange });
+      }
       // The story's snapshot this scene was shown with, when the list still has it (the list is not undone).
       // A scene shown with none (before a story was shown, or a snapshot added) marks none.
       const snapshots = plugin.managers.snapshot;

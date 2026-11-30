@@ -79,6 +79,7 @@ import { createCanvas3DContextParts, disposeCanvas3DContextParts } from './conte
 import { createCanvas3DFrameRender } from './frame-render.js';
 import type { PickQueryHit } from './helper/pick-helper.js';
 import { getJitterOffsets } from './passes/jitter.js';
+import { OverlayPass } from './passes/overlay.js';
 import type { Canvas3DLayers } from './layers.js';
 import { type Canvas3DFrame, createCanvas3DFrameEvents } from './frame-events.js';
 import type { Canvas3DParts } from './parts.js';
@@ -1053,9 +1054,15 @@ namespace Canvas3DContext {
     const contextRestored = new Subject<now.Timestamp>();
     const contextChanged = new Subject<ContextChange>();
     let released = false;
+    /** set by `dispose`: a replacement finishing afterwards is destroyed, not installed */
+    let disposed = false;
     const replace = (lost: GraphicsContext) =>
       lost.recreate().then(
         (next) => {
+          if (disposed) {
+            next?.destroy();
+            return false;
+          }
           if (!next || lost !== current) {
             next?.destroy({ lost: true });
             return false;
@@ -1123,10 +1130,16 @@ namespace Canvas3DContext {
         return released;
       },
       dispose: () => {
+        disposed = true;
         contextLostSub.unsubscribe();
         passSetSub.unsubscribe();
         input.dispose();
-        if (owned || current !== graphics) current.destroy();
+        if (owned || current !== graphics) {
+          current.destroy();
+        } else {
+          // the caller's context outlives the passes: their targets freed on it
+          passes.destroy();
+        }
         contextLost.complete();
         contextRestored.complete();
         contextChanged.complete();
@@ -1926,6 +1939,9 @@ namespace Canvas3D {
       if (!camera.transition.inTransition && !graphics.isContextLost) {
         interactionHelper.tick(currentTime);
       }
+      // a host's frame after a `manualDraw` tick found it idle: work it gave the next tick (a forced frame restarting an
+      // accumulation) wakes the loop
+      if (idle && wantsFrames()) busy();
       return drawn;
     }
 
@@ -1980,6 +1996,8 @@ namespace Canvas3D {
     function getAccumulation() {
       const { illumination } = passes;
       if (illumination?.supported && p.illumination.enabled) {
+        // converged: none accumulates (as temporal multi-sampling's samples all in)
+        if (!illumination.shouldRender(p.illumination, history)) return undefined;
         const total = illumination.getMaxIterations(p.illumination);
         return { done: Math.min(illumination.getIteration(history), total), total };
       }
@@ -2432,7 +2450,9 @@ namespace Canvas3D {
 
     /** a move of the pointer: the frame the effects reading it ask for (`readsPointer`) */
     function pointerMoved() {
-      const reads = readsPointer(effects.screen, p.postprocessing, scene);
+      // in the chain's order, the helpers' overlay as drawn: it decides which effects run per sample
+      const screen = effects.screenFor(p.postprocessing.priority);
+      const reads = readsPointer(screen, p.postprocessing, scene, OverlayPass.isEnabled(helper));
       if (reads === 'frame') {
         requestDraw();
       } else if (reads === 'output') {

@@ -63,6 +63,11 @@ export const PostprocessingSchema = {
   tBloom: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   /** the bloom blurred in display values, decoded where added (the linear colour space) */
   uBloomLinear: UniformSpec('b'),
+  /**
+   * the background left transparent (not composited beneath here): the bloom over it a premultiplied glow in the
+   * linear colour space, its colour decoded, not its premultiplied value
+   */
+  uBloomTransparent: UniformSpec('b'),
   dBloomEnable: DefineSpec('boolean'),
   /** the light emissive objects cast on the opaque scene (`GlowLightProducer`), added */
   tGlowLight: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -130,6 +135,7 @@ function getPostprocessingRenderable(
     tOutlines: ValueCell.create(outlinesTexture),
     tBloom: ValueCell.create(bloomTexture),
     uBloomLinear: ValueCell.create(false),
+    uBloomTransparent: ValueCell.create(false),
     dBloomEnable: ValueCell.create(false),
     tGlowLight: ValueCell.create(bloomTexture),
     dGlowLightEnable: ValueCell.create(false),
@@ -382,6 +388,7 @@ export class PostprocessingPass {
     // premultiplied-over — keeps transparency weight (vs SRC_ALPHA's color*a^2) and lets bloom occlude
     const compositeBackground =
       this.background.isEnabled(props) || (this.producers.compositesBackground && !this.transparentBackground);
+    ValueCell.updateIfChanged(this.renderable.values.uBloomTransparent, !compositeBackground);
 
     const { x, y, width, height } = camera.viewport;
 

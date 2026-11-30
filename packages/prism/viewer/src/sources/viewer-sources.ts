@@ -335,6 +335,20 @@ function underlayLuminanceOf(effects: EffectList, props: Canvas3DProps): number 
   return undefined;
 }
 
+/**
+ * The luminance of the underlay that shows (`CanvasState.underlayLuminance`), for a theme: none while an underlay waits
+ * or fails (`ApiSources.effectStatus`: a shader background compiling, its code's errors), drawing nothing yet, so that
+ * the theme follows the background's own colour then
+ */
+export function drawnUnderlayLuminance(
+  canvas: Pick<CanvasState, 'underlays' | 'underlayLuminance'>,
+  status: Readonly<Record<string, EffectStatus>>,
+): number | undefined {
+  if (canvas.underlayLuminance === undefined) return undefined;
+  for (const id of Object.keys(canvas.underlays)) if (status[id]) return undefined;
+  return canvas.underlayLuminance;
+}
+
 const NoStatus: Readonly<Record<string, EffectStatus>> = {};
 
 /**

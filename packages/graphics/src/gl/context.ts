@@ -160,10 +160,13 @@ export type OutsideTarget =
   | {
       /**
        * WebGL: an rgba texture of this context, attached as color 0 of a framebuffer the wrapping makes; WebGPU: a 2d
-       * texture of this device with `RENDER_ATTACHMENT` usage
+       * texture of this device with `RENDER_ATTACHMENT` usage, single-sampled, of one mip level and one layer
        */
       readonly color: WebGLTexture | GPUTexture;
-      /** WebGL: a depth (or depth-stencil, `stencil`) renderbuffer or texture; WebGPU: a depth texture */
+      /**
+       * WebGL: a depth (or depth-stencil, `stencil`) renderbuffer or texture; WebGPU: a depth texture as `color` is, of
+       * its size
+       */
       readonly depth?: WebGLRenderbuffer | WebGLTexture | GPUTexture;
       /** WebGL: the textures' size (WebGPU takes the texture's own) */
       readonly width?: number;

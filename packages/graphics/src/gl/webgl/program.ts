@@ -417,6 +417,33 @@ function normalizeVariant(variant: any): ProgramVariant {
   return variant as ProgramVariant;
 }
 
+/**
+ * A program that failed before linking (a runtime program's source the preprocessor rejects): ready with its errors
+ * (`getErrors`), it never draws (`render-item.ts`) and holds nothing
+ */
+export function createFailedProgram(variant: string, errors: readonly ProgramError[]): Program {
+  const noop = () => {};
+  return {
+    id: getNextProgramId(),
+    variant: normalizeVariant(variant),
+    isReady: () => true,
+    isCompiled: () => true,
+    getErrors: () => errors,
+    link: noop,
+    finalize: () => true,
+    use: noop,
+    setUniforms: noop,
+    uniform: noop,
+    bindAttributes: noop,
+    offsetAttributes: noop,
+    readsAnyAttribute: () => false,
+    bindTextures: noop,
+    unbindTextures: noop,
+    bindTexture: noop,
+    destroy: noop,
+  };
+}
+
 export function createProgram(
   gl: GLRenderingContext,
   state: WebGLState,

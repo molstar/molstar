@@ -68,7 +68,9 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     for (var y = 0; y < 8; y++) {
         for (var x = 0; x < 8; x++) {
             let uv = (cell * uObject.uCellSize + (vec2<f32>(f32(x), f32(y)) + 0.5) * uObject.uStride) * uObject.uTexSizeInv;
-            if (uv.x > 1.0 || uv.y > 1.0) {
+            // within the view's rectangle (\`uBounds\`): a cell at a stereo seam holds its own view's emitters alone
+            let b = uObject.uBounds;
+            if (uv.x < b.x || uv.y < b.y || uv.x > b.z || uv.y > b.w) {
                 continue;
             }
             let e = read_tEmissive(uv).rgb;
@@ -181,7 +183,9 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     // the cells around the pixel (the 7x7 about its own), each read once at its centre: a light per cell, faded by its
     // distance to the pixel (in cells, from 2 to 3): no cell enters or leaves at once, so no edge anywhere; those not
     // overlapping the view's rectangle skipped (a stereo eye its own; the last cells partly past the image kept)
-    let cellCount = 1.0 / uObject.uCellTexSizeInv;
+    // the cells' count, whole: the inverse of the inverse lands above an integer (61.0000038 for 61), a phantom cell past
+    // the last when the image is a multiple of the cell's size
+    let cellCount = round(1.0 / uObject.uCellTexSizeInv);
     let cellPos = uv * uObject.uCellScale * cellCount;
     let cell0 = floor(cellPos);
     let boundsMin = b.xy * uObject.uCellScale * cellCount;

@@ -165,6 +165,7 @@ export class DofPass {
 
   dispose() {
     for (const r of this.renderables) r.dispose();
+    this.blurTarget?.destroy();
   }
 }
 

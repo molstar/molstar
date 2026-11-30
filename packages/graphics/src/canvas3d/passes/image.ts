@@ -275,7 +275,14 @@ export class ImagePass {
     try {
       return await work();
     } finally {
-      targets.scheduleRelease(() => targets.releaseAll());
+      targets.scheduleRelease(() => {
+        targets.releaseAll();
+        // the canvas video frames are copied into (`getVideoFrame`, at the export's size): made again by the next one
+        // (an export's frames come within the delay); not one of a context made since (`init`)
+        if (this.targets !== targets) return;
+        this.canvasOutput?.destroy();
+        this.canvasOutput = undefined;
+      });
     }
   }
 

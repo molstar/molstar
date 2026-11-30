@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
+import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import { PluginCommands } from '@molstar/plugin/commands';
 import { PluginContext } from '@molstar/plugin/context';
 import { AnimateStateSnapshotTransition } from '@molstar/plugin/state/animation/built-in/state-snapshots';
@@ -138,6 +139,32 @@ describe('canvas props emit settingsUpdated', () => {
     await plugin.clear(true);
     expect(canvas3d.setProps).toHaveBeenCalledTimes(1);
     expect(updated).toHaveBeenCalledTimes(1);
+  });
+
+  it("ResetSettings resets the listed effects not built in and the context's display range, emitting once", async () => {
+    const { plugin, canvas3d, canvas3dContext, updated } = await createPlugin();
+    const glow = {
+      id: 'glow',
+      param: PD.MappedStatic('off', { on: PD.Group({ strength: PD.Numeric(1) }), off: PD.Group({}) }),
+      stage: 'look',
+      order: 0,
+      reads: [],
+      programs: [],
+      isEnabled: (p: { name: string }) => p.name === 'on',
+      create: () => ({}),
+    } as unknown as ScreenEffect;
+    plugin.canvas3dEffects.add(glow);
+    try {
+      updated.mockClear();
+      await PluginCommands.Canvas3D.ResetSettings(plugin, {});
+      expect(canvas3d.setProps).toHaveBeenCalledTimes(1);
+      const set = canvas3d.setProps.mock.calls[0][0] as { postprocessing: Record<string, unknown> };
+      expect(set.postprocessing.glow).toEqual({ name: 'off', params: {} });
+      expect(canvas3dContext.setProps).toHaveBeenCalledWith({ displayRange: 'standard' });
+      expect(updated).toHaveBeenCalledTimes(1);
+    } finally {
+      plugin.canvas3dEffects.remove(glow);
+    }
   });
 
   it('clear() leaves the canvas alone', async () => {

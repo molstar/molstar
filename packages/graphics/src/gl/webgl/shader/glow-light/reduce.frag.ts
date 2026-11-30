@@ -48,7 +48,8 @@ void main(void) {
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
             vec2 uv = (cell * uCellSize + (vec2(float(x), float(y)) + 0.5) * uStride) * uTexSizeInv;
-            if (uv.x > 1.0 || uv.y > 1.0) continue;
+            // within the view's rectangle (\`uBounds\`): a cell at a stereo seam holds its own view's emitters alone
+            if (uv.x < uBounds.x || uv.y < uBounds.y || uv.x > uBounds.z || uv.y > uBounds.w) continue;
             vec3 e = texture2D(tEmissive, uv).rgb;
             float w = dot(e, vec3(0.2126, 0.7152, 0.0722));
             if (w > 0.0) addLight(e, w, uv, getDepth(uv), sum, distanceSum, positionSum);

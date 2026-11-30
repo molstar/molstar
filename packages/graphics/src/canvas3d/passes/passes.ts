@@ -92,6 +92,16 @@ export class Passes {
     this.draw.postprocessing.background.dispose();
   }
 
+  /**
+   * `dispose`, and frees the passes' targets and pick buffers on the context, which outlives them (a caller's,
+   * `Canvas3DContext.fromGraphicsWithoutCanvas` not owning it); the passes are not drawn after
+   */
+  destroy() {
+    this.dispose();
+    this.pick.dispose();
+    this.targets.destroyAll();
+  }
+
   getByteCount() {
     return (
       this.draw.getByteCount() +

@@ -36,16 +36,7 @@ describe("the shader background's presets from registry entries", () => {
     let changes = 0;
     plugin.canvas3dEffects.changed.subscribe(() => changes++);
     const undoDefaults = plugin.register(ShaderBackground);
-    expect(offered(plugin)).toEqual([
-      'sky',
-      'stars',
-      'clouds',
-      'spotlight',
-      'waves',
-      'cell',
-      'tissue',
-      'blood',
-    ]);
+    expect(offered(plugin)).toEqual(['sky', 'stars', 'clouds', 'spotlight', 'waves', 'cell', 'tissue', 'blood']);
     const mine = [preset('mine'), preset('ours')];
     const undoMine = plugin.register(ShaderBackgroundPresets(mine));
     expect(offered(plugin)).toEqual([
@@ -93,6 +84,11 @@ describe("the shader background's presets from registry entries", () => {
     const bad = { ...preset('bad'), params: { mode: PD.Select('a', [['a', 'A']]) as any } };
     expect(() => plugin.register(ShaderBackgroundPresets([bad]))).toThrow(
       "Shader background preset 'bad': the param 'mode' is of a kind",
+    );
+    // code in neither language
+    const empty = { ...preset('empty'), glsl: undefined, wgsl: undefined };
+    expect(() => plugin.register(ShaderBackgroundPresets([empty]))).toThrow(
+      "Shader background preset 'empty': the preset 'empty' has no code (GLSL, WGSL or both)",
     );
     expect(offered(plugin)).toEqual(['mine']);
 

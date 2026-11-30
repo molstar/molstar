@@ -250,8 +250,17 @@ function createSample(
     // in the WebCodecs spec, not yet in TypeScript's DOM types
     transfer: whole ? [buffer] : undefined,
   };
-  const frame = new VideoFrame(data, init);
-  return new VideoSample(frame, { timestamp, duration });
+  return sampleOf(new VideoFrame(data, init), timestamp, duration);
+}
+
+/** A sample of `frame`, which closes it; `frame` closed where the sample cannot be made (a time it refuses) */
+function sampleOf(frame: VideoFrame, timestamp: number, duration: number) {
+  try {
+    return new VideoSample(frame, { timestamp, duration });
+  } catch (e) {
+    frame.close();
+    throw e;
+  }
 }
 
 /** Includes custom encoders registered with Mediabunny, including server-side ProRes encoders. */
@@ -413,7 +422,7 @@ export const MediabunnyBackend: VideoRendererBackend = {
         }
       },
       async addVideoFrame(frame, timestamp, duration) {
-        const sample = new VideoSample(frame, { timestamp, duration });
+        const sample = sampleOf(frame, timestamp, duration);
         try {
           await source.add(sample);
         } finally {

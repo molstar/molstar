@@ -21,7 +21,10 @@ function context() {
       releaseStorage() {
         bytes = 0;
       },
-      destroy() {},
+      destroyed: false,
+      destroy() {
+        texture.destroyed = true;
+      },
     };
     return { texture, getWidth: () => width, getHeight: () => height };
   };
@@ -60,5 +63,13 @@ describe('PassTargets', () => {
     // all released (an image pass between renders)
     targets.releaseAll();
     expect(ofA.texture.getByteCount()).toBe(0);
+  });
+
+  it('destroys every target it made (`destroyAll`), none counted after', () => {
+    const targets = new PassTargets(context());
+    const made = [targets.createRenderTarget(4, 4), targets.ownedBy({}, () => targets.createRenderTarget(4, 4))];
+    targets.destroyAll();
+    expect(made.map((t) => (t.texture as unknown as { destroyed: boolean }).destroyed)).toEqual([true, true]);
+    expect(targets.getByteCount()).toBe(0);
   });
 });

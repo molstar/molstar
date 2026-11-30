@@ -209,14 +209,19 @@ export class VideoControls extends PluginComponent {
     this.behaviors.animations.next(params);
   }
 
-  private init() {
-    if (!this.plugin.canvas3d) {
-      // made before the canvas (the panel mounts before the viewer creates it): set up once it is there
-      this.subscribe(this.plugin.behaviors.canvas3d.initialized, () => {
-        if (!this.disposed) this.init();
-      });
+  private init(waited = false) {
+    if (!waited && (!this.plugin.canvas3d || !this.plugin.helpers.viewportScreenshot)) {
+      // made before the canvas (the panel mounts before the viewer creates it) or its screenshot helper (made after
+      // `behaviors.canvas3d.initialized` emits): set up once both are there, as `canvas3dInitialized` resolves
+      this.plugin.canvas3dInitialized.then(
+        () => {
+          if (!this.disposed) this.init(true);
+        },
+        () => {},
+      );
       return;
     }
+    if (!this.plugin.canvas3d) return;
 
     this.subscribe(this.plugin.managers.animation.events.updated.pipe(debounceTime(16)), () => {
       this.sync();

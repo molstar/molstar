@@ -42,6 +42,10 @@ import { createRenderPassAttachments, type RenderPassAttachments } from '@molsta
 import type { ViewHistoryEntry } from '../view-history.js';
 import type { PassTargets } from './pass-targets.js';
 import { TracingParams, type TracingProps } from './params.js';
+// the programs of tracing, its denoiser and the illumination pass's compose, per backend (`programs/*.glsl-programs.ts`,
+// `*.wgsl-programs.ts`): imported with the pass that makes the first of them, not only with the illumination pass
+import './programs/illumination.glsl-programs.js';
+import './programs/illumination.wgsl-programs.js';
 
 export { TracingParams, type TracingProps };
 

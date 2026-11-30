@@ -100,8 +100,12 @@ it be an extension on what exists? And what does a live background cost a frame,
 5. **Live only where the code reads time.** A preset that names no time input (checked on its code, comments
    stripped) draws once; one that reads `pointer` draws on moves only. Otherwise the effect asks for frames, capped
    (`frameRate`, default 30) and switchable (`animate`, `speed`, a frozen `time` for exports and tests).
-6. **Two languages, no translator.** A preset has GLSL for WebGL and WGSL for WebGPU (both required). No GLSL↔WGSL
-   translation, as for Mol\*'s own programs (wgsl-strategy.md).
+6. **Two languages, no translator.** A preset has GLSL for WebGL and WGSL for WebGPU, either or both (none refused):
+   a backend without its language's code says so in the status and does not draw it. No GLSL↔WGSL translation, as for
+   Mol\*'s own programs (wgsl-strategy.md). The built-in presets' code is in program modules
+   (`presets.{glsl,wgsl}-programs.ts`, `biology-presets.{glsl,wgsl}-programs.ts`, registered by id: `preset-code.ts`),
+   so that a build of one backend, which stubs the other's program modules, carries only its own
+   (`check:backend-bundles`).
 7. **Errors are state.** The effect exposes the compile status of its preset (decision 2) for the settings, the errors
    in the preset's lines (for an app writing its own presets); a failing preset draws nothing (the background
    underneath shows) and never throws out of the draw.
@@ -150,8 +154,10 @@ it be an extension on what exists? And what does a live background cost a frame,
    gives compiling, ready or the errors (an unknown preset, the compile's in the preset's lines), per props: a plan
    for other props (`Canvas3D.prepare`, a snapshot's precompile) writes its own state and makes its own program, never
    in place of the live one's (the programs kept per code and composite, those the views drew last pinned, a few
-   more kept). Per view: its timer, frame count and last time (two canvases on one context each animate); an image
-   pass draws at the time and pointer of the last view frame. A speed change goes on from the time reached. Graphics: a runtime
+   more kept); a state marked with the instance that set it last, which removes only its own when disposed. Per view:
+   its timer, frame count, last time and speed (two canvases on one context each animate, the time from one origin
+   per context); an image pass draws at the time and pointer of the last view frame. A speed change goes on from the
+   time reached. Graphics: a runtime
    program's WebGPU module compile is pending work (the frame after it draws). Tests: unit (reads, the wrapper's
    lines); Dawn (headless, `webgpu-shader-background.test.ts`): the sky around the block, the block as it was, a frozen
    time, an app's preset failing on its line and drawing nothing, an unknown preset said so. Not as the plan said:

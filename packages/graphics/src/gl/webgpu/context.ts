@@ -2073,6 +2073,13 @@ export function createWebGPUContext(device: GPUDevice, options: WebGPUContextOpt
         if (texture.dimension !== '2d' || !(texture.usage & TextureUsage.RENDER_ATTACHMENT)) {
           throw new Error('wrapTarget on WebGPU: the textures must be 2d with RENDER_ATTACHMENT usage');
         }
+        // the attachment is the texture's default view: one level of one layer, and the passes draw single-sampled
+        if (texture.sampleCount !== 1 || texture.mipLevelCount !== 1 || texture.depthOrArrayLayers !== 1) {
+          throw new Error('wrapTarget on WebGPU: the textures must be single-sampled, of one mip level and one layer');
+        }
+      }
+      if (depth && (depth.width !== color.width || depth.height !== color.height)) {
+        throw new Error('wrapTarget on WebGPU: the depth texture must be of the color texture size');
       }
       const set = createWebGPUAttachmentSet();
       set.attach('color0', createOutsideAttachment(color));

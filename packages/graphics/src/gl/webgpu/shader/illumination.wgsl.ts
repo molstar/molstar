@@ -460,13 +460,25 @@ fn smartDeNoise(uv: vec2<f32>) -> vec4<f32> {
 `;
 
 const compose_fragment_wgsl = /* wgsl */ `
-// the bloom, blurred in display values, decoded to linear light (uBloomLinear)
-fn bloomFromDisplay(c: vec3<f32>) -> vec3<f32> {
+fn bloomDecode(x: vec3<f32>) -> vec3<f32> {
+    return select(pow(x * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), x * 0.0773993808, x <= vec3<f32>(0.04045));
+}
+
+// the bloom, blurred in display values, decoded to linear light (uBloomLinear): over the scene (its \`alpha\`) and a
+// background composited beneath light added; over one left transparent (\`uBloomTransparent\`) a premultiplied glow,
+// its colour decoded and premultiplied again by its cover (the output step's unpremultiply then gives back the display
+// value, as without the linear colour space)
+fn bloomFromDisplay(c: vec3<f32>, alpha: f32) -> vec3<f32> {
     if (uObject.uBloomLinear == 0u) {
         return c;
     }
     let x = max(c, vec3<f32>(0.0));
-    return select(pow(x * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), x * 0.0773993808, x <= vec3<f32>(0.04045));
+    if (uObject.uBloomTransparent == 0u) {
+        return bloomDecode(x);
+    }
+    let a = min(max(x.r, max(x.g, x.b)), 1.0);
+    let under = select(vec3<f32>(0.0), bloomDecode(x / max(a, 1e-6)) * a, a > 0.0);
+    return mix(under, bloomDecode(x), clamp(alpha, 0.0, 1.0));
 }
 
 @fragment
@@ -567,7 +579,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         let bloomDisplay = read_tBloom(coords);
         // the glow's cover of the background by its display value (as in display, whatever the colour space)
         let bloomCover = max(bloomDisplay.r, max(bloomDisplay.g, bloomDisplay.b));
-        let bloom = vec4<f32>(bloomFromDisplay(bloomDisplay.rgb), 0.0);
+        let bloom = vec4<f32>(bloomFromDisplay(bloomDisplay.rgb, alpha), 0.0);
         // additive glow over geometry and background alike; alpha just covers the premultiplied rgb
         color = vec4<f32>(color.rgb + bloom.rgb, color.a);
         alpha = min(max(max(alpha, bloomCover), max(color.r, max(color.g, color.b))), 1.0);

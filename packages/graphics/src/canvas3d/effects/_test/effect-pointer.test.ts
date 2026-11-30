@@ -88,4 +88,18 @@ describe('the pointer of the effects', () => {
     expect(readsPointer([background, sampled], props, scene)).toBe('frame');
     expect(readsPointer([background, sampled], { ...props, sampled: false }, scene)).toBe('output');
   });
+
+  it("asks for a whole frame where the helpers' overlay puts an output-phase effect per sample", () => {
+    // of an image stage: under the helpers, per sample with the overlay drawn
+    const background = effect('background', true, 'output');
+    const props = { enabled: true, background: true, image: true };
+    expect(readsPointer([background], props, scene)).toBe('output');
+    expect(readsPointer([background], props, scene, true)).toBe('frame');
+    // after the image stages: per sample only where an effect under the helpers after it draws
+    const late: ScreenEffect<boolean> = { ...background, stage: 'antialias' };
+    const below: ScreenEffect<boolean> = { ...effect('image'), stage: 'antialias', belowHelpers: true };
+    expect(readsPointer([late], props, scene, true)).toBe('output');
+    expect(readsPointer([late, below], props, scene, true)).toBe('frame');
+    expect(readsPointer([late, below], { ...props, image: false }, scene, true)).toBe('output');
+  });
 });

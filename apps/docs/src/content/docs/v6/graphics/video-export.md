@@ -63,12 +63,15 @@ const video = await plugin.runTask(
       },
       width: 1920,
       height: 1080,
+      // the part of the image encoded (the screenshot's crop: `viewportScreenshot.getSizeAndViewport()`)
+      viewport: { x: 0, y: 0, width: 1920, height: 1080 },
       fps: 30,
       backend: MediabunnyBackend,
       // the backend's settings; omitted values take their defaults (H.264, High, hardware where available)
       backendParams: { container: 'mp4' },
       pass: plugin.helpers.viewportScreenshot!.imagePass,
-      // antialiasing samples: 2^level renders a frame (default `DefaultVideoSampleLevel`, 2); 0 for one
+      // antialiasing samples: 2^level renders a frame (the video panel's `DefaultVideoSampleLevel`, 2); 0 for one;
+      // omitted, the pass's own (the screenshot's)
       sampleLevel: 2,
     }),
   ),

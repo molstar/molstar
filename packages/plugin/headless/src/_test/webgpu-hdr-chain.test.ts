@@ -611,16 +611,18 @@ describe.skipIf(!WebGPU.module)('the HDR colour chain on WebGPU', () => {
     try {
       const bloom = (p: Canvas3DProps) => ({
         ...p.postprocessing,
-        bloom: { name: 'on' as const, params: PD.getDefaultValues(BloomParams) },
+        // the widest reach: a halo of the small image to compare
+        bloom: { name: 'on' as const, params: { ...PD.getDefaultValues(BloomParams), reach: 0.25 } },
       });
-      /** the middle row's rgb, left to right */
+      /** the middle row's rgba, left to right */
       const row = async () => {
         const img = await screen();
         const start = (Size >> 1) * Size * 4;
-        return Array.from({ length: Size }, (_, x) => Array.from(img.subarray(start + x * 4, start + x * 4 + 3)));
+        return Array.from({ length: Size }, (_, x) => Array.from(img.subarray(start + x * 4, start + x * 4 + 4)));
       };
-      const draw = async (colorSpace: 'display' | 'linear', background: number) => {
+      const draw = async (colorSpace: 'display' | 'linear', background: number, transparentBackground = false) => {
         await frame((p) => ({
+          transparentBackground,
           renderer: { ...p.renderer, colorSpace, backgroundColor: Color(background) },
           postprocessing: bloom(p),
         }));
@@ -636,6 +638,19 @@ describe.skipIf(!WebGPU.module)('the HDR colour chain on WebGPU', () => {
         if (display[x][0] === 255) continue;
         for (let i = 0; i < 3; ++i) {
           expect(Math.abs(linear[x][i] - display[x][i]), `x ${x}, channel ${i}`).toBeLessThanOrEqual(2);
+        }
+      }
+      // over a transparent background: the glow's colour and cover the same (a premultiplied glow, not its value
+      // decoded: a dimmer fringe over the page)
+      const displayTransparent = await draw('display', 0x000000, true);
+      const linearTransparent = await draw('linear', 0x000000, true);
+      const fringe = displayTransparent.filter(([, , , a]) => a > 8 && a < 250).length;
+      expect(fringe, 'a fringe to compare').toBeGreaterThan(8);
+      for (let x = 0; x < Size; ++x) {
+        if (displayTransparent[x][3] > 250) continue;
+        for (let i = 0; i < 4; ++i) {
+          const d = Math.abs(linearTransparent[x][i] - displayTransparent[x][i]);
+          expect(d, `transparent: x ${x}, channel ${i}`).toBeLessThanOrEqual(2);
         }
       }
       expect(graphics.takeErrors()).toEqual([]);

@@ -42,9 +42,7 @@ import type { ComposeIO } from '../effects/compose.js';
 import { IlluminationParams, type IlluminationProps } from './params.js';
 import { isBloomActive } from '../effects/params.js';
 import { getHdrColorType, isHdrRequired } from './hdr.js';
-// its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
-import './programs/illumination.glsl-programs.js';
-import './programs/illumination.wgsl-programs.js';
+// its programs, per backend: with the tracing pass's (`tracing.ts`), in one module per backend
 
 export { IlluminationParams, type IlluminationProps };
 
@@ -726,6 +724,7 @@ export class IlluminationPass {
     // premultiplied-over — keeps transparency weight (vs SRC_ALPHA's color*a^2) and lets bloom occlude
     const backgroundVariant = this.drawPass.postprocessing.background.isEnabled(props.postprocessing);
     const compositeBackground = backgroundVariant || (producers.compositesBackground && !sceneTransparent);
+    ValueCell.updateIfChanged(this.composeRenderable.values.uBloomTransparent, !compositeBackground);
     ValueCell.updateIfChanged(
       this.composeRenderable.values.uTransparentBackground,
       sceneTransparent || compositeBackground,
@@ -796,6 +795,7 @@ export class IlluminationPass {
       samples: 1,
       shading: this.markingShading,
       transparentDepth: null,
+      sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
   }
 
@@ -915,6 +915,7 @@ export class IlluminationPass {
       samples,
       shading: this.markingShading,
       transparentDepth: null,
+      sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
     if (timing) graphics.timer.groupEnd('IlluminationPass.renderMultiSample');
   }
@@ -958,6 +959,7 @@ export class IlluminationPass {
       samples: 0,
       shading: this.markingShading,
       transparentDepth: null,
+      sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props),
     });
     this._products.copyFrom(this.planned);
     return true;
@@ -1082,6 +1084,11 @@ export const ComposeSchema = {
   tBloom: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
   /** the bloom blurred in display values, decoded where added (the linear colour space) */
   uBloomLinear: UniformSpec('b'),
+  /**
+   * the background left transparent (not composited beneath here): the bloom over it a premultiplied glow in the
+   * linear colour space, its colour decoded, not its premultiplied value
+   */
+  uBloomTransparent: UniformSpec('b'),
   dBloomEnable: DefineSpec('boolean'),
   uTexSize: UniformSpec('v2'),
   /** the view's rectangle in uv (`updateBounds`): the outlines' gather stays within it */
@@ -1138,6 +1145,7 @@ function getComposeRenderable(
     tOutlines: ValueCell.create(outlinesTexture),
     tBloom: ValueCell.create(bloomTexture),
     uBloomLinear: ValueCell.create(false),
+    uBloomTransparent: ValueCell.create(false),
     dBloomEnable: ValueCell.create(false),
     uTexSize: ValueCell.create(Vec2.create(colorTexture.getWidth(), colorTexture.getHeight())),
     uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),

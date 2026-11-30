@@ -16,6 +16,7 @@ import type { DrawPass } from '../passes/draw.js';
 import type { PassBuilder } from '../passes/pass-builder.js';
 import type { PostprocessingProps } from '../passes/postprocessing.js';
 import type { FrameProductKey } from '../passes/products.js';
+import { type CanvasEffect, type EffectHolder, listenUnlisted, unlisten } from './effect-list.js';
 
 /**
  * A producer of the compose program (internal, not a `ScreenEffect`): its result is folded into the scene colour by
@@ -185,19 +186,26 @@ interface ComposeEntry {
   instance?: ComposeProducerInstance;
   /** whether it drew in the last plan (`plan`) */
   active: boolean;
+  /** whether no list holds its producer any more (`ComposeProducers.drop`): its instance disposed, bound off only */
+  dropped?: boolean;
 }
 
 /**
  * The compose producers of a draw pass: planned per path, bound into the path's compose program. The producers are
  * the view's (`use`: its `EffectList.producers`), the instances the draw pass's, one per descriptor
  */
-export class ComposeProducers {
+export class ComposeProducers implements EffectHolder {
   /** the producers drawn (`use`), in the order listed */
   private producers: readonly ComposeProducer[];
   /** every producer used so far: an instance of one no longer listed has its slots bound off */
   private readonly entries = new Map<ComposeProducer, ComposeEntry>();
-  /** `entries`' values, iterated per frame without an iterator allocated */
+  /**
+   * `entries`' values, iterated per frame without an iterator allocated; and the entries of descriptors no list holds
+   * any more (`drop`: their instances disposed, kept to bind their slots off)
+   */
   private readonly all: ComposeEntry[] = [];
+  /** listening for descriptors no list holds any more (`listenUnlisted`), until disposed */
+  private readonly ref: WeakRef<EffectHolder>;
 
   /** the context instances are made with, its size kept by `setSize` */
   private readonly ctx: { -readonly [K in keyof ComposeContext]: ComposeContext[K] };
@@ -205,6 +213,7 @@ export class ComposeProducers {
   constructor(producers: readonly ComposeProducer[], ctx: Omit<ComposeContext, 'emissive'>) {
     this.producers = producers;
     this.ctx = { ...ctx, emissive: new EmissiveRenders(ctx.drawPass, ctx.width, ctx.height) };
+    this.ref = listenUnlisted(this);
   }
 
   /** Draws `producers` (`EffectList.producers`) from now on: the view's */
@@ -223,7 +232,16 @@ export class ComposeProducers {
   }
 
   private instanceOf(entry: ComposeEntry) {
-    return (entry.instance ??= entry.producer.create(this.ctx));
+    if (!entry.instance) {
+      entry.instance = entry.producer.create(this.ctx);
+      // a dropped entry of its id no longer needed: the new instance binds its slots
+      const { id } = entry.producer;
+      for (let i = this.all.length - 1; i >= 0; --i) {
+        const e = this.all[i];
+        if (e.dropped && e.producer.id === id) this.all.splice(i, 1);
+      }
+    }
+    return entry.instance;
   }
 
   /** Whether a producer draws with `props` in `scope` */
@@ -262,13 +280,42 @@ export class ComposeProducers {
     }
   }
 
-  /** Binds the results of the last plan into `values`; returns whether the program must be updated */
+  /** Whether a producer of `id` is drawn (`use`) */
+  private listsId(id: string) {
+    for (const producer of this.producers) if (producer.id === id) return true;
+    return false;
+  }
+
+  /**
+   * Binds the results of the last plan into `values`; returns whether the program must be updated. A slot is bound by
+   * the listed producer of its id (`ComposeProducer.id`): an instance of another descriptor of that id (replaced, or
+   * another view's) is left out, not binding it off in turn
+   */
   bind(values: ComposeValues) {
     let needsUpdate = false;
-    for (const { instance, active } of this.all) {
-      if (instance?.bind(values, active)) needsUpdate = true;
+    for (const { producer, instance, active, dropped } of this.all) {
+      if (!instance || ((dropped || !this.producers.includes(producer)) && this.listsId(producer.id))) continue;
+      if (instance.bind(values, active)) needsUpdate = true;
     }
     return needsUpdate;
+  }
+
+  /**
+   * Drops the instance of producer `effect` (no list holds it any more, `EffectUnlisted`): disposed, made again on its
+   * next use. Its entry is kept to bind its slots off (`bind`: the compose programs are bound as they draw, after this),
+   * where no other producer of its id binds them
+   */
+  drop(effect: CanvasEffect) {
+    const entry = this.entries.get(effect as ComposeProducer);
+    if (!entry) return;
+    this.entries.delete(entry.producer);
+    entry.active = false;
+    entry.dropped = true;
+    if (!entry.instance) {
+      this.all.splice(this.all.indexOf(entry), 1);
+      return;
+    }
+    entry.instance.dispose();
   }
 
   /** Whether a producer compositing the background (`ComposeProducer.compositesBackground`) draws with `props` */
@@ -289,17 +336,19 @@ export class ComposeProducers {
     this.ctx.width = width;
     this.ctx.height = height;
     this.ctx.emissive.setSize(width, height);
-    for (const { instance } of this.all) instance?.setSize(width, height);
+    for (const { instance, dropped } of this.all) if (!dropped) instance?.setSize(width, height);
   }
 
   getByteCount() {
     let count = this.ctx.emissive.getByteCount();
-    for (const { instance } of this.all) if (instance) count += instance.getByteCount();
+    for (const { instance, dropped } of this.all) if (instance && !dropped) count += instance.getByteCount();
     return count;
   }
 
   dispose() {
-    for (const entry of this.all) entry.instance?.dispose();
+    unlisten(this.ref);
+    // the dropped ones disposed already
+    for (const entry of this.entries.values()) entry.instance?.dispose();
     this.entries.clear();
     this.all.length = 0;
   }

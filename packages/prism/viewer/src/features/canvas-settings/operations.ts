@@ -119,8 +119,6 @@ export function canvasSectionParams(
   section: CanvasSection,
   effects: readonly string[] | undefined,
   passes?: readonly string[],
-  /** the display range in effect, said (`CanvasState.hdr`): in the light mode's description */
-  hdr?: string,
 ): PD.Params {
   const params = CanvasSections[section].params as PD.Params;
   const hidden = effects ? (EffectFields[section] ?? []).filter((id) => !effects.includes(id)) : [];
@@ -129,14 +127,12 @@ export function canvasSectionParams(
       if (!passes.includes(kind)) hidden.push(field);
     }
   }
-  const said = section === 'lighting' && hdr ? hdr : '';
-  if (!hidden.length && !said) return params;
-  const key = `${section}:${hidden.join(',')}:${said}`;
+  if (!hidden.length) return params;
+  const key = `${section}:${hidden.join(',')}`;
   let out = sectionParamsCache.get(key);
   if (!out) {
     out = { ...params };
     for (const id of hidden) out[id] = { ...params[id], isHidden: true };
-    if (said) out.light = { ...params.light, description: `${params.light.description} (${said})` };
     sectionParamsCache.set(key, out);
   }
   return out;
@@ -305,8 +301,15 @@ export function sectionValues(
   }
 }
 
-/** The canvas props a section's values set. */
-export function sectionProps(section: CanvasSection, v: Record<string, any>): PartialCanvas3DProps {
+/**
+ * The canvas props a section's values set; `before`: the section's values before (`sectionValues`), the light mode's
+ * preset then set only where the mode changed (another writer's colour space or tone mapping kept)
+ */
+export function sectionProps(
+  section: CanvasSection,
+  v: Record<string, any>,
+  before?: Record<string, unknown>,
+): PartialCanvas3DProps {
   switch (section) {
     case 'background': {
       // the underlays' values (an extension's: their keys in the post-processing props)
@@ -318,9 +321,9 @@ export function sectionProps(section: CanvasSection, v: Record<string, any>): Pa
       };
     }
     case 'lighting': {
-      // the light mode's canvas props (a preset: set again as they are where it is unchanged; none for custom); its
-      // display range the context's (`sectionContextProps`)
-      const light = lightModeProps(v.light ?? 'custom')?.canvas;
+      // the light mode's canvas props (a preset: set again as they are where it is unchanged and there is no `before`;
+      // none for custom); its display range the context's (`sectionContextProps`)
+      const light = lightModeProps(lightChange(v, before))?.canvas;
       return {
         ...(light ? { renderer: light.renderer } : {}),
         postprocessing: {
@@ -353,13 +356,23 @@ export function sectionProps(section: CanvasSection, v: Record<string, any>): Pa
   }
 }
 
-/** The canvas context's props a section's values set: the light mode's display range (`lightModeProps`) */
+/** The light mode the Lighting section's values `v` set: none (`custom`) where it is the one of `before` */
+function lightChange(v: Record<string, any>, before: Record<string, unknown> | undefined) {
+  const light = v.light ?? 'custom';
+  return before && before.light === light ? 'custom' : light;
+}
+
+/**
+ * The canvas context's props a section's values set: the light mode's display range (`lightModeProps`); `before` as
+ * in `sectionProps`
+ */
 export function sectionContextProps(
   section: CanvasSection,
   v: Record<string, any>,
+  before?: Record<string, unknown>,
 ): { displayRange: DisplayRangeSetting } | undefined {
   if (section !== 'lighting') return undefined;
-  const context = lightModeProps(v.light ?? 'custom')?.context;
+  const context = lightModeProps(lightChange(v, before))?.context;
   return context ? { displayRange: context.displayRange } : undefined;
 }
 
@@ -520,11 +533,11 @@ export const canvasSettingsOperations = (): {
         const said = changeWords(params, current, next, SectionNames);
         const done = set(
           ctx,
-          sectionProps(section, next),
+          sectionProps(section, next, current),
           `Changed the ${section} settings${said.length ? `: ${said.join(', ')}` : ''}.`,
         );
         // the light mode's display range: the canvas context's
-        const context = sectionContextProps(section, next);
+        const context = sectionContextProps(section, next, current);
         if (context && context.displayRange !== range) ctx.plugin.setCanvas3DContextProps(context);
         return done;
       },

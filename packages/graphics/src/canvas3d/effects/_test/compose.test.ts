@@ -12,6 +12,7 @@ import type { DrawPass } from '../../passes/draw.js';
 import type { PassBuilder } from '../../passes/pass-builder.js';
 import type { PostprocessingProps } from '../../passes/postprocessing.js';
 import { type ComposeIO, type ComposeProducer, ComposeProducers, EmissiveRenders } from '../compose.js';
+import { EffectList } from '../effect-list.js';
 
 const scene = {} as Scene;
 // the emissive renders of the scene's colour type (`typeOf` its colour target), 8-bit here
@@ -95,6 +96,59 @@ describe('ComposeProducers', () => {
     producers.bind(values);
     expect(values.da.ref.value).toBe(true);
     expect(made).toBe(1);
+  });
+
+  it('drops the instance of a producer no list holds any more: a replacement binds its slots alone, a removed one off', () => {
+    const planned: string[] = [];
+    const disposed: string[] = [];
+    /** a producer of id `a` binding `tag` into `ta` where active */
+    const tagged = (tag: string): ComposeProducer<boolean> => {
+      const base = producer('a', planned);
+      return {
+        ...base,
+        create: (c) => {
+          const instance = base.create(c);
+          return {
+            ...instance,
+            bind(values, active) {
+              const changed = instance.bind(values, active);
+              if (!active || values.ta.ref.value === tag) return changed;
+              ValueCell.update(values.ta, tag);
+              return true;
+            },
+            dispose: () => disposed.push(tag),
+          };
+        },
+      };
+    };
+    const first = tagged('first');
+    const list = new EffectList([first]);
+    const producers = new ComposeProducers(list.producers, ctx);
+    const values = { da: ValueCell.create(false), ta: ValueCell.create('') };
+    producers.plan(builder, io, props({ a: true }));
+    producers.bind(values);
+    expect(values.ta.ref.value).toBe('first');
+
+    // replaced: the old instance disposed, the new one binds the slots, nothing toggled per frame
+    list.replace(tagged('second'));
+    expect(disposed).toEqual(['first']);
+    producers.use(list.producers);
+    producers.plan(builder, io, props({ a: true }));
+    expect(producers.bind(values)).toBe(true);
+    expect(values.ta.ref.value).toBe('second');
+    expect(values.da.ref.value).toBe(true);
+    producers.plan(builder, io, props({ a: true }));
+    expect(producers.bind(values)).toBe(false);
+
+    // removed: disposed, its slot bound off
+    list.remove('a');
+    expect(disposed).toEqual(['first', 'second']);
+    producers.use(list.producers);
+    producers.plan(builder, io, props({ a: true }));
+    expect(producers.bind(values)).toBe(true);
+    expect(values.da.ref.value).toBe(false);
+    producers.dispose();
+    expect(disposed).toEqual(['first', 'second']);
   });
 });
 

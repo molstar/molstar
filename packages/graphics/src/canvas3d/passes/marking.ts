@@ -109,6 +109,11 @@ export type MarkingPresentOptions = {
   /** draw as if all objects were marked, to prepare the pipelines of marking ahead (see `DrawPass.plan`) */
   asIfMarked?: boolean;
   /**
+   * the base composed with a transparent background where the canvas's is not (`Props.transparentBackground`): an
+   * underlay beneath the scene (`DrawPass.isSceneTransparent`); the tinted and dimmed objects' shading undone as there
+   */
+  sceneTransparent?: boolean;
+  /**
    * the stereo camera whose eye the context's camera is: the samples jittered through it (`setJitter`: its eyes take its
    * view offset when it updates), an eye having no jitter of its own
    */
@@ -173,6 +178,9 @@ export class MarkingPass {
   private baseShading: MarkingShading | null = null;
   private baseTransparentDepth: Texture | null = null;
   private baseOpaqueDepth: Texture | null = null;
+  private baseSceneTransparent = false;
+  /** whether the base being marked was composed with a transparent background (`MarkingPresentOptions.sceneTransparent`) */
+  private sceneTransparent = false;
   private readonly baseOpaqueDepthJitter = Vec2();
 
   private readonly renderBuilder: PassBuilder;
@@ -389,7 +397,7 @@ export class MarkingPass {
         overlayValues.uFogColor,
         Color.toVec3Normalized(overlayValues.uFogColor.ref.value, backgroundColor),
       );
-      ValueCell.updateIfChanged(overlayValues.uTransparentBackground, props.transparentBackground);
+      ValueCell.updateIfChanged(overlayValues.uTransparentBackground, this.sceneTransparent);
     }
   }
 
@@ -400,6 +408,7 @@ export class MarkingPass {
     this.baseShading = null;
     this.baseTransparentDepth = null;
     this.baseOpaqueDepth = null;
+    this.baseSceneTransparent = false;
   }
 
   /** Whether `redraw` draws: a frame stored its base */
@@ -444,6 +453,7 @@ export class MarkingPass {
       this.baseShading = shading;
       this.baseTransparentDepth = transparentDepth;
       this.baseOpaqueDepth = options.opaqueDepth ?? null;
+      this.baseSceneTransparent = !!options.sceneTransparent;
       if (options.opaqueDepthJitter) Vec2.copy(this.baseOpaqueDepthJitter, options.opaqueDepthJitter);
       else Vec2.set(this.baseOpaqueDepthJitter, 0, 0);
     } else {
@@ -477,6 +487,7 @@ export class MarkingPass {
       transparentDepth: this.baseTransparentDepth,
       opaqueDepth: this.baseOpaqueDepth,
       opaqueDepthJitter: this.baseOpaqueDepthJitter,
+      sceneTransparent: this.baseSceneTransparent,
     });
     this.graphics.flush();
     if (isTimingMode) this.graphics.timer.groupEnd('MarkingPass.redraw');
@@ -498,6 +509,8 @@ export class MarkingPass {
     const dim = colorMarker && dimStrength > 0 && scene.markerAverage < 1;
     // dimming needs to know where marked objects are visible
     const depthTest = props.marking.ghostEdgeStrength < 1 || dim;
+    // the base's background transparent as it was composed (an underlay beneath it), not only where the canvas's is
+    this.sceneTransparent = props.transparentBackground || !!options.sceneTransparent;
     const depthJitter = options.opaqueDepthJitter;
     // the scene's depth read shifted (a sample's jitter other than the one it was drawn with)
     // a camera, or a stereo eye jittered through its stereo camera

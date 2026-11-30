@@ -66,6 +66,27 @@ describe('the screenshot helper’s format', () => {
     helper.dispose();
   });
 
+  it('is read once a capture, and kept while it runs: a light mode changed meanwhile followed after', async () => {
+    const { helper, set } = standIn('classic');
+    let drawn!: () => void;
+    const draw = vi.fn(() => new Promise<undefined>((resolve) => (drawn = () => resolve(undefined))));
+    const h = helper as unknown as { draw: typeof draw; canvas: HTMLCanvasElement };
+    h.draw = draw;
+    h.canvas.toBlob = (cb, type) => cb(new Blob([], { type }));
+    const blob = helper.getImageBlob();
+    await vi.waitFor(() => expect(draw).toHaveBeenCalled());
+    // the light mode changed while the image is drawn: the format as the capture read it
+    set('hdr');
+    expect(helper.values.format.name).toBe('png');
+    drawn();
+    expect((await blob).type).toBe('image/png');
+    expect(helper.values.format.name).toBe('png');
+    // the values set again (an export putting back what it changed): the light mode followed
+    helper.behaviors.values.next({ ...helper.values });
+    expect(helper.values.format.name).toBe('jpeg-hdr');
+    helper.dispose();
+  });
+
   it('copies a PNG in the HDR mode, the standard image only', async () => {
     const { helper } = standIn('hdr');
     const draw = vi.fn(async () => undefined);
@@ -85,7 +106,7 @@ describe('the screenshot helper’s format', () => {
       },
     });
     await helper.copyToClipboard();
-    expect(draw).toHaveBeenCalledWith(expect.anything(), false);
+    expect(draw).toHaveBeenCalledWith(expect.anything(), { name: 'png', params: {} });
     expect(written.map((i) => Object.keys(i))).toEqual([['image/png']]);
     expect(written[0]['image/png'].type).toBe('image/png');
     helper.dispose();

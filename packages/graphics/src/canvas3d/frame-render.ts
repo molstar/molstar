@@ -102,6 +102,8 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
   };
   /** what the last scene frame drew: what a marking redraw is over */
   let lastProducts: FrameProducts | undefined;
+  /** whether this view's last frame was a host's (`renderView` with a plan): its image and depth not the view's own */
+  let lastFramePlanned = false;
   const drawing = { drawing: true };
 
   /** the host's layer over the output after marking (`afterFrame`), per eye; again after each marking redraw */
@@ -231,8 +233,9 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     passes.draw.setExtended(parts.output === 'drawing-buffer' && graphics.getDisplayRange?.() === 'extended');
     // the accumulating passes where the context's set has them (`PassRegistry`)
     const { illumination, multiSample } = passes;
-    // the context's targets as this view's last frame left them: not where another view drew since (`Passes.lastView`)
-    const ownsTargets = passes.lastView === history;
+    // the context's targets as this view's last frame left them: not where another view drew since (`Passes.lastView`),
+    // nor where its last frame was a host's, drawn into them (an accumulation or marking over it would keep its image)
+    const ownsTargets = passes.lastView === history && !lastFramePlanned;
     // what this view's frame leaves to finish before another view draws (`Passes.claim`): its marking's samples, where
     // marking is redrawn at all (not a host's frame, XR or stereo)
     const finish = !plan && !xrFrame && parts.props.camera.stereo.name !== 'on' ? finishMarking : undefined;
@@ -273,6 +276,20 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         illumination!.getIteration(history) === 0 ||
         p.userInteractionReleaseMs === 0);
 
+    // marking-only changes are redrawn over the image of the last render, avoiding a full
+    // re-render; the per-object color marker is part of that image, so it needs a re-render
+    const markingRedrawable =
+      !plan &&
+      ownsTargets &&
+      !host.isMarkingHelperUpdated() &&
+      !isMaterialColorMarker(renderer.props, p.marking) &&
+      !xrFrame &&
+      p.camera.stereo.name !== 'on' &&
+      (!illuminationEnabled || illumination.getIteration(history) > 0);
+    /** marking's samples added over the settled image, as many per frame as temporal multi-sampling adds */
+    const addMarkingSamples = () =>
+      redrawMarking(illuminationEnabled, markingOffsets, false, getTemporalSamplesPerFrame(p.multiSample.sampleLevel));
+
     // the output-phase effects again over the kept image (a live background): while multi-sampling or illumination
     // accumulate, their next frame draws them with the rest; once done or paused, over their average. Not a host's
     // frame, XR or stereo, and a single sample keeps no image before its effects: a whole frame, but never in place of
@@ -283,24 +300,18 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         ? illuminationIterates()
         : multiSampleEnabled && p.multiSample.mode === 'temporal' && multiSampleHelper.nextSample !== -2;
       if (kept && (illuminationEnabled || multiSampleEnabled) && !accumulating) {
-        if (presentOutput(illuminationEnabled)) return true;
+        if (presentOutput(illuminationEnabled)) {
+          // the marking's samples left go on (a live background's frames would else keep it at the samples it had)
+          if (markingRedrawable && passes.draw.marking.needsMoreSamples) addMarkingSamples();
+          return true;
+        }
         shouldRender = true;
       } else if (!accumulating) {
         shouldRender = true;
       }
     }
 
-    // marking-only changes are redrawn over the image of the last render, avoiding a full
-    // re-render; the per-object color marker is part of that image, so it needs a re-render
-    const canRedrawMarking =
-      !plan &&
-      ownsTargets &&
-      !host.isMarkingHelperUpdated() &&
-      !shouldRender &&
-      !isMaterialColorMarker(renderer.props, p.marking) &&
-      !xrFrame &&
-      p.camera.stereo.name !== 'on' &&
-      (!illuminationEnabled || illumination.getIteration(history) > 0);
+    const canRedrawMarking = markingRedrawable && !shouldRender;
 
     if (canRedrawMarking && markingUpdated) {
       // illumination multi-samples are expensive (full depth pass each), so add them over frames
@@ -356,6 +367,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         pickHelper.dirty = pickHelper.dirty || shouldRender;
         didRender = true;
         lastProducts = products;
+        lastFramePlanned = !!plan;
         history.setDrawn(camera, host.time());
         host.didDrawFrame(products);
         drawAfterFrame(camera);
@@ -438,6 +450,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
         pickHelper.dirty = pickHelper.dirty || shouldRender;
         didRender = true;
         lastProducts = products;
+        lastFramePlanned = !!plan;
         history.setDrawn(camera, host.time());
         host.didDrawFrame(products);
         drawAfterFrame(cam);
@@ -447,12 +460,7 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
 
     // keep accumulating marking samples after the scene has settled
     if (!didRender && !markingUpdated && canRedrawMarking && passes.draw.marking.needsMoreSamples) {
-      didRender = redrawMarking(
-        illuminationEnabled,
-        markingOffsets,
-        false,
-        getTemporalSamplesPerFrame(p.multiSample.sampleLevel),
-      );
+      didRender = addMarkingSamples();
     }
     return didRender;
   };

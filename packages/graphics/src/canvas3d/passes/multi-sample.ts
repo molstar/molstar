@@ -304,8 +304,9 @@ export class MultiSamplePass {
     // the output gets a copy of the compose target (`MarkingPass.present`); in place, marking needs a copy of
     // its own. The chain's `output` effects draw the average into the color target
     const effects = this.planOutputEffects(b, ctx, props, composeTarget);
-    // the host's layer over the average (`afterChain`) goes into a copy: never into the compose target
-    const host = b.drawing && ctx.helper.layers.has('afterChain');
+    // the host's layer over the average (`afterChain`) goes into a copy: never into the compose target. Also while
+    // preparing (the copy's pipeline) and collecting the targets used (the copy's target), though the layer is drawn only
+    const host = ctx.helper.layers.has('afterChain');
     if (!effects && (!output || host)) this.copyToColorTarget(b, camera.viewport);
 
     const base = effects || !output || host ? this.colorTarget : composeTarget;
@@ -342,6 +343,8 @@ export class MultiSamplePass {
 
     if (sampleIndex === -2 || sampleIndex >= offsetList.length) return -2;
 
+    // another view drew the shared passes since this view's last frame: their marking layer is that view's
+    const inputStale = b.drawing && this.current.inputStale;
     const { x, y, width, height } = camera.viewport;
     // preparing: one sample draws as all of them
     const samplesPerFrame = b.drawing ? getTemporalSamplesPerFrame(props.multiSample.sampleLevel) : 1;
@@ -351,7 +354,8 @@ export class MultiSamplePass {
     // compose target only when sample 1 follows: a moving frame writes none (its color target stays until then, the
     // next draw of this draw pass being that sample's)
     // not with the host's layer over the image (`afterChain`): drawn into the color target, the seed would keep it
-    const host = b.drawing && ctx.helper.layers.has('afterChain');
+    // also while preparing and collecting the targets used, as in `planMultiSample`
+    const host = ctx.helper.layers.has('afterChain');
     const lazy = firstFrame && !!output && !host;
     const firstColor = drawPass.getColorTarget(ctx, props.postprocessing, 'sample');
 
@@ -443,8 +447,9 @@ export class MultiSamplePass {
       base,
       output,
       offsets: offsetList,
-      restart: firstFrame,
-      samples: firstFrame ? 1 : samplesPerFrame,
+      // the marking layer of another view drawn since: this view's samples so far drawn again
+      restart: firstFrame || inputStale,
+      samples: firstFrame ? 1 : inputStale ? sampleIndex : samplesPerFrame,
       shading: drawPass.getMarkingShading(ctx.scene, props.postprocessing),
       transparentDepth: drawPass.getMarkingTransparentDepth(ctx.scene, props.postprocessing),
       opaqueDepth: drawPass.getMarkingOpaqueDepth(),
@@ -495,9 +500,11 @@ export class MultiSamplePass {
    * view once per eye (`present` marks one camera), each over its half, with all its samples at once (no per-eye counts
    * for temporal mode's samples over frames), its redraws off (the base forgotten, as `present` does for a stereo view)
    */
-  private presentMarking(b: PassBuilder, ctx: RenderContext, props: Props, options: MarkingPresentOptions) {
+  private presentMarking(b: PassBuilder, ctx: RenderContext, props: Props, presentOptions: MarkingPresentOptions) {
     const { camera } = ctx;
     const { marking } = this.drawPass;
+    // composed as if transparent under an underlay, not only with a transparent background
+    const options = { ...presentOptions, sceneTransparent: this.drawPass.isSceneTransparent(ctx.scene, props) };
     if (!StereoCamera.is(camera)) {
       marking.present(b, ctx, props, options);
       return;

@@ -22,9 +22,20 @@ function context() {
     DEPTH_STENCIL_ATTACHMENT: 5,
     TEXTURE_2D: 6,
     RENDERBUFFER: 7,
-    createFramebuffer: () => ({}),
+    status: 2,
+    created: 0,
+    deleted: 0,
+    createFramebuffer() {
+      this.created += 1;
+      return {};
+    },
+    deleteFramebuffer() {
+      this.deleted += 1;
+    },
     bindFramebuffer() {},
-    checkFramebufferStatus: () => 2,
+    checkFramebufferStatus() {
+      return this.status;
+    },
     isRenderbuffer(o: unknown) {
       if (!(o instanceof Renderbuffer)) throw new TypeError('not a WebGLRenderbuffer');
       return true;
@@ -32,7 +43,7 @@ function context() {
     framebufferTexture2D: (_: number, attachment: number) => attached.push(`texture ${attachment}`),
     framebufferRenderbuffer: (_: number, attachment: number) => attached.push(`renderbuffer ${attachment}`),
   };
-  return { gl: gl as unknown as GLRenderingContext, attached };
+  return { gl: gl as unknown as GLRenderingContext, mock: gl, attached };
 }
 
 describe('createOutsideFramebuffer', () => {
@@ -47,5 +58,18 @@ describe('createOutsideFramebuffer', () => {
       fb.bind();
       expect(attached).toEqual(['texture 3', `${kind} 4`]);
     }
+  });
+
+  it('keeps no incomplete framebuffer: every bind checks again until the target is complete', () => {
+    const { gl, mock } = context();
+    mock.status = 0;
+    const fb = createOutsideFramebuffer(gl, { color: new Texture() as WebGLTexture });
+    expect(() => fb.bind()).toThrow(/Framebuffer status/);
+    expect(() => fb.bind()).toThrow(/Framebuffer status/);
+    expect([mock.created, mock.deleted]).toEqual([2, 2]);
+    mock.status = 2;
+    fb.bind();
+    fb.bind();
+    expect([mock.created, mock.deleted]).toEqual([3, 2]);
   });
 });

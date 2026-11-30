@@ -100,9 +100,12 @@ float getSsaoTransparent(vec2 coords, float viewZ) {
 }
 
 #ifdef dGlowLightEnable
-    // one texel of the glow light for \`getGlowLight\`: its light times its weight, the weight added to \`weightSum\`
+    // one texel of the glow light for \`getGlowLight\`: its light times its weight, the weight added to \`weightSum\`;
+    // within the view's rectangle (\`uBounds\`, the texels its gather drew): no light of another view sharing the target
     vec3 glowLightTexel(const in sampler2D tex, vec2 texel, const in float bilinear, const in float z, inout float weightSum) {
-        texel = clamp(texel, vec2(0.0), uGlowLightTexSize - 1.0);
+        vec2 lo = max(floor(uBounds.xy * uGlowLightTexSize), vec2(0.0));
+        vec2 hi = min(ceil(uBounds.zw * uGlowLightTexSize) - 1.0, uGlowLightTexSize - 1.0);
+        texel = clamp(texel, lo, hi);
         vec4 v = texture2D(tex, (texel + 0.5) / uGlowLightTexSize);
         float weight = bilinear / (0.001 + abs(uNear + v.a * (uFar - uNear) - z));
         weightSum += weight;
@@ -237,8 +240,17 @@ void main(void) {
         vec4 bloom = texture2D(tBloom, coords);
         // the glow's cover of the background by its display value (as in display, whatever the colour space)
         float bloomCover = max(bloom.r, max(bloom.g, bloom.b));
-        // blurred in display values in linear light: decoded to light
-        if (uBloomLinear) bloom.rgb = sRGBToLinear(vec4(max(bloom.rgb, 0.0), 1.0)).rgb;
+        // blurred in display values in linear light: decoded to light over the scene and a background composited
+        // beneath; over one left transparent (\`uBloomTransparent\`) a premultiplied glow, its colour decoded and
+        // premultiplied again by its cover (the output step's unpremultiply then gives back the display value, as
+        // without the linear colour space)
+        if (uBloomLinear) {
+            vec3 v = max(bloom.rgb, 0.0);
+            vec3 over = sRGBToLinear(vec4(v, 1.0)).rgb;
+            float a = min(bloomCover, 1.0);
+            vec3 under = a > 0.0 ? sRGBToLinear(vec4(v / a, 1.0)).rgb * a : vec3(0.0);
+            bloom.rgb = uBloomTransparent ? mix(under, over, clamp(color.a, 0.0, 1.0)) : over;
+        }
         // additive glow over geometry and background alike; alpha just covers the premultiplied rgb
         color.rgb += bloom.rgb;
         color.a = min(max(max(color.a, bloomCover), max(color.r, max(color.g, color.b))), 1.0);

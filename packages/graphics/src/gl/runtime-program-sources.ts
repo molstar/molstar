@@ -55,3 +55,11 @@ export function countLineBreaks(text: string) {
   for (let i = 0; i < text.length; ++i) if (text.charCodeAt(i) === 10) n += 1;
   return n;
 }
+
+/**
+ * `source` without its comments, every character of them a space but their line breaks: the lines and columns kept
+ * (a runtime program's errors are in its lines), a `#` in a comment not read as a directive by the preprocessor
+ */
+export function blankComments(source: string) {
+  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
+}

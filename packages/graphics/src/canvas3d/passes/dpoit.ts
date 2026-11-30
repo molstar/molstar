@@ -163,6 +163,17 @@ export class DpoitPass {
     b.quad(this.blendBackRenderable, RenderState.Alpha);
   }
 
+  /** Frees its programs and textures (not the shared stencil) */
+  dispose() {
+    if (!this._supported) return;
+    this.blendBackRenderable.dispose();
+    this.renderable.dispose();
+    for (const target of [...this.depthTargets, ...this.colorTargets]) target.destroy();
+    for (const texture of [...this.depthTextures, ...this.colorFrontTextures]) texture.destroy();
+    this.colorBackTexture.destroy();
+    this._supported = false;
+  }
+
   render(b: PassBuilder) {
     ValueCell.update(this.renderable.values.tDpoitFrontColor, this.colorFrontTextures[this.writeId]);
 

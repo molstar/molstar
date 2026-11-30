@@ -7,7 +7,7 @@
 // The GLSL programs by name, without the package's own (`programs.ts` registers those): what an extension registers
 // into (`gl/extend/webgl`) imports none of the built-in sources; a runtime program's (`gl/runtime-program`) read by name
 
-import { getRuntimeProgramSources } from '../runtime-program-sources.js';
+import { blankComments, getRuntimeProgramSources } from '../runtime-program-sources.js';
 import { quad_vert } from './shader/quad.vert.js';
 
 /** Fragment shader output types, only applicable for WebGL2 */
@@ -39,14 +39,6 @@ function normalizeSource(text: string) {
     .replace(reSingleLineComment, '\n')
     .replace(reMultiLineComment, '\n')
     .replace(reMultipleLinebreaks, '\n');
-}
-
-/**
- * `source` without its comments, every character of them a space but their line breaks: the lines and columns kept
- * (a runtime program's errors are in its lines), a `#` in a comment not read as a directive by the preprocessor
- */
-function blankComments(source: string) {
-  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
 }
 
 /**

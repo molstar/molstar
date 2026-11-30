@@ -10,14 +10,20 @@ import type { GraphicsContext, HostDrawDepth, RenderPassTarget, RenderTargetType
 import type { LayerPoint } from '../layers.js';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import { type ColorSpace, getDisplayLight, type Renderer, type RendererProps } from '@molstar/graphics/gl/renderer';
+import {
+  type ColorSpace,
+  getDisplayLight,
+  getTransformedLightDirection,
+  type Renderer,
+  type RendererProps,
+} from '@molstar/graphics/gl/renderer';
 import type { Color } from '@molstar/core/util/color';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import type { ICamera } from '../camera.js';
 import { Viewport } from '../camera/util.js';
 import { ValueCell } from '@molstar/core/util';
-import { Vec2 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec2 } from '@molstar/core/math/linear-algebra';
 
 import { StereoCamera } from '../camera/stereo.js';
 import type { WboitPass } from './wboit.js';
@@ -336,9 +342,18 @@ export class DrawPass {
       const Pass = passes.get(kind);
       return !!pass && !(Pass && pass instanceof Pass);
     };
-    if (stale(this._wboit, 'wboit')) this._wboit = undefined;
-    if (stale(this._dpoit, 'dpoit')) this._dpoit = undefined;
-    if (stale(this._volume, 'volume')) this._volume = undefined;
+    if (stale(this._wboit, 'wboit')) {
+      this._wboit!.dispose();
+      this._wboit = undefined;
+    }
+    if (stale(this._dpoit, 'dpoit')) {
+      this._dpoit!.dispose();
+      this._dpoit = undefined;
+    }
+    if (stale(this._volume, 'volume')) {
+      this._volume!.dispose();
+      this._volume = undefined;
+    }
     if (stale(this._clipGhost, 'clipGhost')) {
       this._clipGhost!.dispose();
       this._clipGhost = undefined;
@@ -1211,6 +1226,8 @@ export class DrawPass {
         restart: true,
         samples: 1,
         shading: this.getMarkingShading(scene, props.postprocessing),
+        // composed as if transparent under an underlay, not only with a transparent background
+        sceneTransparent: this.isSceneTransparent(scene, props),
         transparentDepth: this.getMarkingTransparentDepth(scene, props.postprocessing),
         opaqueDepth: this.markingOpaqueDepth,
         opaqueDepthJitter: this.markingOpaqueDepthJitter,
@@ -1398,17 +1415,34 @@ export class DrawPass {
   }
 
   /** the effects' lights (`EffectIO.light`), of the renderer props they were made of: made again when these change */
-  private effectLight: { of: RendererProps['light']; color: Color; intensity: number; light: EffectLight } | undefined;
+  private effectLight:
+    | { of: RendererProps['light']; color: Color; intensity: number; light: ReturnType<typeof getDisplayLight> }
+    | undefined;
+  /** `effectLight` turned by the inverse of a head's rotation (`headRotation`, XR), for the rotation it was made for */
+  private rotatedLight: { of: EffectLight; head: Mat4; light: EffectLight } | undefined;
 
-  /** The renderer's lights in display values (`getDisplayLight`), for the effects */
-  private lightOf(renderer: Renderer): EffectLight {
+  /**
+   * The renderer's lights in display values (`getDisplayLight`), for the effects; their directions as the renderer
+   * shades with them under `camera`'s head rotation (XR: turned by its inverse)
+   */
+  private lightOf(renderer: Renderer, camera: ICamera): EffectLight {
     const { light, ambientColor, ambientIntensity } = renderer.props;
-    const last = this.effectLight;
-    if (last && last.of === light && last.color === ambientColor && last.intensity === ambientIntensity)
-      return last.light;
-    const made = getDisplayLight(light, ambientColor, ambientIntensity);
-    this.effectLight = { of: light, color: ambientColor, intensity: ambientIntensity, light: made };
-    return made;
+    let last = this.effectLight;
+    if (!last || last.of !== light || last.color !== ambientColor || last.intensity !== ambientIntensity) {
+      last = this.effectLight = {
+        of: light,
+        color: ambientColor,
+        intensity: ambientIntensity,
+        light: getDisplayLight(light, ambientColor, ambientIntensity),
+      };
+    }
+    const head = camera.headRotation;
+    if (!head || Mat4.isZero(head)) return last.light;
+    const rotated = this.rotatedLight;
+    if (rotated && rotated.of === last.light && Mat4.areEqual(rotated.head, head, 0)) return rotated.light;
+    const direction = getTransformedLightDirection(last.light, Mat4.invert(Mat4(), head));
+    this.rotatedLight = { of: last.light, head: Mat4.copy(Mat4(), head), light: { ...last.light, direction } };
+    return this.rotatedLight.light;
   }
 
   private planChainOver(
@@ -1441,7 +1475,7 @@ export class DrawPass {
       phase,
       overlay,
       view: ctx.view,
-      light: this.lightOf(ctx.renderer),
+      light: this.lightOf(ctx.renderer, camera),
       time: ctx.time,
     };
     const result = this.chain.plan(b, io, props, undefined, overlay ? this.drawOverlay : undefined);

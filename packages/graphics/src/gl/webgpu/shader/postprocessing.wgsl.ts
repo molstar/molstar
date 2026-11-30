@@ -38,8 +38,12 @@ function getTextures(d: DefineLookup) {
  * far plane), so it does not bleed across depth edges
  */
 const glow_light_upsample_wgsl = /* wgsl */ `
+// within the view's rectangle (\`uBounds\`, the texels its gather drew): no light of another view sharing the target
 fn glowLightTexel(tex: texture_2d<f32>, size: vec2<i32>, texel: vec2<i32>, bilinear: f32, z: f32) -> vec4<f32> {
-    let v = textureLoad(tex, clamp(texel, vec2<i32>(0), size - 1), 0);
+    let fs = vec2<f32>(size);
+    let lo = max(vec2<i32>(floor(uObject.uBounds.xy * fs)), vec2<i32>(0));
+    let hi = min(vec2<i32>(ceil(uObject.uBounds.zw * fs)) - 1, size - 1);
+    let v = textureLoad(tex, clamp(texel, lo, hi), 0);
     let weight = bilinear / (0.001 + abs(uObject.uNear + v.a * (uObject.uFar - uObject.uNear) - z));
     return vec4<f32>(v.rgb * weight, weight);
 }
@@ -88,13 +92,25 @@ fn getFogFactor(depth: f32) -> f32 {
     return smoothstep(uObject.uFogNear, uObject.uFogFar, abs(getViewZ(depth)));
 }
 
-// the bloom, blurred in display values, decoded to linear light (uBloomLinear)
-fn bloomFromDisplay(c: vec3<f32>) -> vec3<f32> {
+fn bloomDecode(x: vec3<f32>) -> vec3<f32> {
+    return select(pow(x * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), x * 0.0773993808, x <= vec3<f32>(0.04045));
+}
+
+// the bloom, blurred in display values, decoded to linear light (uBloomLinear): over the scene (its \`alpha\`) and a
+// background composited beneath light added; over one left transparent (\`uBloomTransparent\`) a premultiplied glow,
+// its colour decoded and premultiplied again by its cover (the output step's unpremultiply then gives back the display
+// value, as without the linear colour space)
+fn bloomFromDisplay(c: vec3<f32>, alpha: f32) -> vec3<f32> {
     if (uObject.uBloomLinear == 0u) {
         return c;
     }
     let x = max(c, vec3<f32>(0.0));
-    return select(pow(x * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), x * 0.0773993808, x <= vec3<f32>(0.04045));
+    if (uObject.uBloomTransparent == 0u) {
+        return bloomDecode(x);
+    }
+    let a = min(max(x.r, max(x.g, x.b)), 1.0);
+    let under = select(vec3<f32>(0.0), bloomDecode(x / max(a, 1e-6)) * a, a > 0.0);
+    return mix(under, bloomDecode(x), clamp(alpha, 0.0, 1.0));
 }
 
 @fragment
@@ -206,7 +222,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         let bloomDisplay = read_tBloom(coords);
         // the glow's cover of the background by its display value (as in display, whatever the colour space)
         let bloomCover = max(bloomDisplay.r, max(bloomDisplay.g, bloomDisplay.b));
-        let bloom = vec4<f32>(bloomFromDisplay(bloomDisplay.rgb), 0.0);
+        let bloom = vec4<f32>(bloomFromDisplay(bloomDisplay.rgb, color.a), 0.0);
         // additive glow over geometry and background alike; alpha just covers the premultiplied rgb
         color = vec4<f32>(color.rgb + bloom.rgb, min(max(max(color.a, bloomCover), max(color.r + bloom.r, max(color.g + bloom.g, color.b + bloom.b))), 1.0));
     #endif

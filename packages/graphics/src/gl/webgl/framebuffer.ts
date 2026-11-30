@@ -243,8 +243,8 @@ export function createOutsideFramebuffer(gl: GLRenderingContext, outside: Outsid
   const getGLFramebuffer = () => {
     if ('framebuffer' in outside) return outside.framebuffer;
     if (own) return own;
-    own = getFramebuffer(gl);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, own);
+    const fb = getFramebuffer(gl);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, outside.color, 0);
     const { depth } = outside;
     if (depth) {
@@ -259,7 +259,15 @@ export function createOutsideFramebuffer(gl: GLRenderingContext, outside: Outsid
         gl.framebufferTexture2D(gl.FRAMEBUFFER, attachment, gl.TEXTURE_2D, depth as WebGLTexture, 0);
       }
     }
-    checkFramebufferStatus(gl, 'a target from outside');
+    try {
+      checkFramebufferStatus(gl, 'a target from outside');
+    } catch (e) {
+      // not kept: a later bind checks (and throws) again, not draws into an incomplete framebuffer
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fb);
+      throw e;
+    }
+    own = fb;
     return own;
   };
   return {

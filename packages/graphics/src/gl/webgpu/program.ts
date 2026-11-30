@@ -313,7 +313,11 @@ export function createWebGPUProgram(
   // where the fragment source starts in `code`: its lines kept, the body not wrapped (a full-screen program, not culled)
   const fragmentOffset = fragmentLines ? countLineBreaks(before) + fragmentLines.offset : 0;
 
+  // a runtime program's invalid source raises a validation error: caught in a scope, not the device's uncaptured
+  // errors (`onError`), its messages its status from the compilation info below
+  if (fragmentLines) device.pushErrorScope('validation');
   const module = device.createShaderModule({ code, label: name });
+  if (fragmentLines) device.popErrorScope().catch(() => {});
   const status: { compiled: boolean; errors?: readonly ProgramError[] } = { compiled: false };
   const whenCompiled = module.getCompilationInfo().then((info) => {
     const lines = code.split('\n');

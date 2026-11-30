@@ -73,6 +73,7 @@ import { downloadBlob } from './download.js';
 import { decodeColor } from '@molstar/core/util/color/utils';
 import { FrameGlideMs, frameBelowTop } from '../sources/framing.js';
 import { watchToasts } from '../sources/toasts.js';
+import { drawnUnderlayLuminance } from '../sources/viewer-sources.js';
 import { createXrSource } from '../sources/xr.js';
 
 import { createRoot, getScope, runInScope } from '@molstar/prism-ui/dom/scope';
@@ -213,12 +214,13 @@ export async function mountShell(core: ViewerCore, target: HTMLElement): Promise
       });
 
     // The ink follows the plugin's canvas props (the background, an underlay's luminance where it tells it); white until
-    // the canvas exists.
+    // the canvas exists; not while it waits or fails (`drawnUnderlayLuminance`).
     const inkProps = observableState<CanvasBackgroundProps>({ renderer: { backgroundColor: 0xffffff } });
-    const inkSub = sources.canvas.subscribe((c) => {
+    const inkSub = combineLatest([sources.canvas, sources.effectStatus]).subscribe(([c, status]) => {
       if (!c) return;
       const props = c.props as unknown as CanvasBackgroundProps;
-      inkProps.set(c.underlayLuminance === undefined ? props : { ...props, underlayLuminance: c.underlayLuminance });
+      const underlayLuminance = drawnUnderlayLuminance(c, status);
+      inkProps.set(underlayLuminance === undefined ? props : { ...props, underlayLuminance });
     });
     const ink = canvasInk(inkProps.asReadonly);
 

@@ -380,6 +380,58 @@ describe('canvas settings', () => {
     expect(props.transparentBackground).toBe(before.transparentBackground);
   });
 
+  /** A stand-in canvas context that keeps its display range */
+  function withContext(v: PrismViewer) {
+    const context = {
+      props: { displayRange: 'standard' as string },
+      setProps(p: { displayRange?: string }) {
+        Object.assign(context.props, p);
+      },
+      dispose() {},
+    };
+    Object.defineProperty(v.plugin, 'canvas3dContext', { value: context, configurable: true });
+    return context;
+  }
+
+  it("sets a light mode's preset only where the mode changes: another writer's colour space and tone mapping kept", async () => {
+    const { v, props, sets } = await withCanvas();
+    const context = withContext(v);
+    expectOk(await v.api.run('canvas.settings', { section: 'lighting', values: { light: 'natural' } }));
+    expect(props.renderer.colorSpace).toBe('linear');
+    expect(props.postprocessing.toneMapping.name).toBe('on');
+    expect(context.props.displayRange).toBe('standard');
+    // the whole section sent again, the mode as it is, another field changed: the preset not set again
+    const values = sectionValues('lighting', props, undefined, 'standard');
+    expect(values.light).toBe('natural');
+    sets.length = 0;
+    expectOk(
+      await v.api.run('canvas.settings', {
+        section: 'lighting',
+        values: { ...values, fog: { name: 'off', params: {} } },
+      }),
+    );
+    expect(sets).toHaveLength(1);
+    expect(sets[0].renderer).toBeUndefined();
+    expect(sets[0].postprocessing?.toneMapping).toBeUndefined();
+  });
+
+  it('undoes a light mode change with its display range', async () => {
+    const { v, props } = await withCanvas();
+    const context = withContext(v);
+    expectOk(await v.api.run('canvas.settings', { section: 'lighting', values: { light: 'natural' } }));
+    expectOk(await v.api.run('canvas.settings', { section: 'lighting', values: { light: 'hdr' } }));
+    expect(context.props.displayRange).toBe('auto');
+    expectOk(await v.api.history.undo());
+    expect(context.props.displayRange).toBe('standard');
+    expect(props.renderer.colorSpace).toBe('linear');
+    expectOk(await v.api.history.redo());
+    expect(context.props.displayRange).toBe('auto');
+    expectOk(await v.api.history.undo());
+    expectOk(await v.api.history.undo());
+    expect(context.props.displayRange).toBe('standard');
+    expect(props.renderer.colorSpace).toBe('display');
+  });
+
   it("hides the passes the context does not compose, refusing them; disables what the device can't draw", async () => {
     const { v, props } = await withCanvas();
     const passes = v.plugin.canvas3dPasses;

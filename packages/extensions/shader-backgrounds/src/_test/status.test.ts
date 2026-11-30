@@ -7,8 +7,10 @@
 import { describe, expect, it } from 'vitest';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { EffectContext } from '@molstar/graphics/canvas3d/effects/effect';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
+  createShaderBackgroundEffect,
   ShaderBackgroundEffect,
   type ShaderBackgroundProps,
   type ShaderBackgroundValues,
@@ -48,6 +50,43 @@ describe('the shader background for the settings', () => {
     const graphics = {} as GraphicsContext;
     expect(ShaderBackgroundEffect.status!(graphics, on({}))).toBeUndefined();
     expect(ShaderBackgroundEffect.status!(graphics, off)).toBeUndefined();
+  });
+
+  it('keeps the states of the other instances on a context when one is disposed', () => {
+    const graphics = { capabilities: { backend: 'webgl' } } as unknown as GraphicsContext;
+    const ctx = { graphics, targets: {}, width: 1, height: 1, input: {} } as unknown as EffectContext;
+    const gone = on({ preset: { name: 'gone', params: {} } });
+    const missing = on({ preset: { name: 'missing', params: {} } });
+    const a = ShaderBackgroundEffect.create(ctx);
+    const b = ShaderBackgroundEffect.create(ctx);
+    // a preset not listed: an error, without a program
+    expect(a.isSupported!(gone)).toBe(false);
+    expect(b.isSupported!(missing)).toBe(false);
+    expect(ShaderBackgroundEffect.status!(graphics, gone)?.state).toBe('error');
+    b.dispose();
+    expect(ShaderBackgroundEffect.status!(graphics, gone)?.state).toBe('error');
+    expect(ShaderBackgroundEffect.status!(graphics, missing)).toBeUndefined();
+    a.dispose();
+    expect(ShaderBackgroundEffect.status!(graphics, gone)).toBeUndefined();
+  });
+
+  it("says a preset without its backend's code cannot be drawn, without a program (a build of the other backend)", () => {
+    const graphics = { capabilities: { backend: 'webgl' } } as unknown as GraphicsContext;
+    const ctx = { graphics, targets: {}, width: 1, height: 1, input: {} } as unknown as EffectContext;
+    const effect = createShaderBackgroundEffect([{ ...SkyPreset, id: 'wgsl-only', glsl: undefined }]);
+    const props: ShaderBackgroundProps = {
+      name: 'on',
+      params: { ...Defaults, preset: { name: 'wgsl-only', params: {} } },
+    };
+    const instance = effect.create(ctx);
+    expect(instance.isSupported!(props)).toBe(false);
+    expect(effect.status!(graphics, props)).toEqual({
+      state: 'error',
+      message: "the preset 'wgsl-only' has no GLSL code.",
+    });
+    // what it reads: the code it has
+    expect(effect.readsPointer!(props)).toBe(false);
+    instance.dispose();
   });
 
   it("tells a preset's luminance, of its colours' values, none for a preset not listed or while off", () => {

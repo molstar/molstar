@@ -74,7 +74,9 @@ void main(void) {
     // the cells around the pixel (the 7x7 about its own), each read once at its centre: a light per cell, faded by its
     // distance to the pixel (in cells, from 2 to 3): no cell enters or leaves at once, so no edge anywhere; those not
     // overlapping the view's rectangle skipped (a stereo eye its own; the last cells partly past the image kept)
-    vec2 cellCount = 1.0 / uCellTexSizeInv;
+    // the cells' count, whole: the inverse of the inverse lands above an integer (61.0000038 for 61), a phantom cell past
+    // the last when the image is a multiple of the cell's size
+    vec2 cellCount = floor(1.0 / uCellTexSizeInv + 0.5);
     vec2 cellPos = uv * uCellScale * cellCount;
     vec2 cell0 = floor(cellPos);
     vec2 boundsMin = uBounds.xy * uCellScale * cellCount;

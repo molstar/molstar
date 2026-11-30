@@ -198,11 +198,12 @@ The code is the truth for how.
   restore; README decision 24): `createCheckpointPort` (`sources/checkpoint.ts`) takes
   `getSnapshot({ data, behavior, componentManager, canvas3d })`, leaving out interactivity, selection, camera, canvas
   context and animation, minus the followed structure; restore applies it without the focus and keeps each trajectory's
-  current frame.
-- **Undo restores**: the data tree, behavior settings, canvas props, the sequence's style, colors, rail, override and
-  edits (each structure's tracks and chain filter), the hidden contents. **Never**: the camera, the selection, the
-  selection mode and picking level, the focus, which structure the sequence follows, hover, a trajectory's frame, the
-  Snapshots list, open panels.
+  current frame. Of the canvas context it holds the display range alone: the light mode's, with the canvas props (a
+  light mode undone whole), the rest of the context (Performance) not a step.
+- **Undo restores**: the data tree, behavior settings, canvas props and the display range, the sequence's style, colors,
+  rail, override and edits (each structure's tracks and chain filter), the hidden contents. **Never**: the camera, the
+  selection, the selection mode and picking level, the focus, which structure the sequence follows, hover, a
+  trajectory's frame, the Snapshots list, open panels.
 - **Headless**: `camera: false` keeps the checkpoint from reading the canvas.
 - **A lazy extension's load** stays across a restore to before it (its registrations stay; its cells go).
 

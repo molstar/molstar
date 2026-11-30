@@ -41,16 +41,21 @@ function fixture(
   };
   const resized = new Subject<void>();
   const canvas3d = { resized, props: { illumination: { enabled: false, maxIterations: 5 } } };
+  const viewportScreenshot = {
+    viewport: { width: 16, height: 16 },
+    getSizeAndViewport() {
+      return { viewport: this.viewport };
+    },
+    values: { illumination: { extraIterations: 1 } },
+    events: { previewed: new Subject<void>() },
+  };
+  const later = deferred<void>();
   const plugin: Record<string, any> = {
     canvas3d: options.canvasLater ? undefined : canvas3d,
+    canvas3dInitialized: options.canvasLater ? later.promise : Promise.resolve(),
     events: { canvas3d: { settingsUpdated: new Subject<void>() } },
-    helpers: {
-      viewportScreenshot: {
-        getSizeAndViewport: () => ({ viewport: { width: 16, height: 16 } }),
-        values: { illumination: { extraIterations: 1 } },
-        events: { previewed: new Subject<void>() },
-      },
-    },
+    // as the plugin's: the screenshot helper made after the canvas is told as initialized
+    helpers: { viewportScreenshot: options.canvasLater ? undefined : viewportScreenshot },
     managers: {
       animation: { animations: [], events: { updated: new Subject<void>() } },
       snapshot: { events: { changed: new Subject<void>() } },
@@ -63,7 +68,13 @@ function fixture(
   options.canvasLater?.subscribe(() => {
     plugin.canvas3d = canvas3d;
   });
-  return new VideoControls(plugin as any, backend);
+  const controls = new VideoControls(plugin as any, backend);
+  // after those told the canvas is initialized, as the plugin makes it
+  options.canvasLater?.subscribe(() => {
+    plugin.helpers.viewportScreenshot = viewportScreenshot;
+    later.resolve();
+  });
+  return controls;
 }
 
 it('sets up once the canvas is there when made before it (the panel mounting first)', async () => {
@@ -78,6 +89,12 @@ it('sets up once the canvas is there when made before it (the panel mounting fir
   expect(controls.behaviors.info.value).toEqual({ width: 16, height: 16 });
   expect(getParams).toHaveBeenCalledTimes(1);
   expect(controls.behaviors.encoder.value.canApply).toBe(true);
+  // the screenshot's size followed, its helper made after the canvas
+  const helper = (controls as any).plugin.helpers.viewportScreenshot;
+  helper.viewport = { width: 32, height: 24 };
+  helper.events.previewed.next();
+  await flush();
+  expect(controls.behaviors.info.value).toEqual({ width: 32, height: 24 });
   controls.dispose();
 });
 

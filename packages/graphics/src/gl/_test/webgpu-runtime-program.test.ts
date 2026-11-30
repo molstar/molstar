@@ -74,4 +74,43 @@ describe('a runtime program on WebGPU', () => {
     ok.release();
     ctx.destroy();
   });
+
+  it("reads no directive in its source's comments, as on WebGL", async () => {
+    const ctx = createWebGPUContext(createDevice(), { width: 16, height: 16 });
+    const commented = acquireRuntimeProgram('test-webgpu', {
+      wgsl: ['/* a comment of lines,', '#bogus', '#if dNothing', '*/', good].join('\n'),
+    });
+    const item = ctx.createComputeRenderItem('triangles', commented.shaderCode, QuadSchema, { ...QuadValues });
+    ctx.resources.linkPrograms(['compute']);
+    await settled();
+    expect(ctx.getProgramStatus(commented.shaderCode)).toEqual({ state: 'ready' });
+    item.destroy();
+    commented.release();
+    ctx.destroy();
+  });
+
+  it('compiles its module in an error scope: an invalid source is its status, not an uncaptured device error', () => {
+    const calls: string[] = [];
+    const inner = createDevice();
+    const device = new Proxy(inner, {
+      get: (target, key) => {
+        const value = target[key as keyof GPUDevice];
+        if (key !== 'pushErrorScope' && key !== 'popErrorScope' && key !== 'createShaderModule') return value;
+        return (...args: unknown[]) => {
+          calls.push(key);
+          return (value as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+    const ctx = createWebGPUContext(device, { width: 16, height: 16 });
+    const failing = acquireRuntimeProgram('test-webgpu', { wgsl: bad });
+    calls.length = 0;
+    const item = ctx.createComputeRenderItem('triangles', failing.shaderCode, QuadSchema, { ...QuadValues });
+    ctx.resources.linkPrograms(['compute']);
+    const at = calls.indexOf('createShaderModule');
+    expect(calls.slice(at - 1, at + 2)).toEqual(['pushErrorScope', 'createShaderModule', 'popErrorScope']);
+    item.destroy();
+    failing.release();
+    ctx.destroy();
+  });
 });

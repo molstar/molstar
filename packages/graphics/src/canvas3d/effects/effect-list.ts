@@ -43,6 +43,42 @@ const ListedBy = new WeakMap<CanvasEffect, number>();
  */
 export const EffectUnlisted = new Subject<CanvasEffect>();
 
+/** What holds instances of descriptors (`EffectChain`, `ComposeProducers`): drops one no list holds any more */
+export interface EffectHolder {
+  drop(effect: CanvasEffect): void;
+}
+
+/**
+ * The holders listening (`listenUnlisted`), held weakly: a holder its pass dropped without disposing it (a context
+ * replaced, a pass made again) is collected with what it holds, not kept by the module-level signal (`EffectUnlisted`)
+ */
+const Holders = new Set<WeakRef<EffectHolder>>();
+let listening = false;
+
+/**
+ * Drops from `holder` the descriptors no list holds any more (`EffectUnlisted`), until `unlisten` with the returned
+ * ref (its dispose). One subscription for every holder, the collected ones forgotten
+ */
+export function listenUnlisted(holder: EffectHolder): WeakRef<EffectHolder> {
+  const ref = new WeakRef(holder);
+  Holders.add(ref);
+  if (!listening) {
+    listening = true;
+    EffectUnlisted.subscribe((effect) => {
+      for (const r of Holders) {
+        const h = r.deref();
+        if (h) h.drop(effect);
+        else Holders.delete(r);
+      }
+    });
+  }
+  return ref;
+}
+
+export function unlisten(ref: WeakRef<EffectHolder>) {
+  Holders.delete(ref);
+}
+
 function listedBy(effect: CanvasEffect) {
   ListedBy.set(effect, (ListedBy.get(effect) ?? 0) + 1);
 }

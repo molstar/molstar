@@ -74,7 +74,15 @@ async function withCanvas() {
 describe('the Canvas card', () => {
   it('sends an edit after its debounce as one step, and keeps the form while the edit is on its way', async () => {
     const { v, props } = await withCanvas();
-    const ui = canvasSettingsUI({ api: v.api.as({ kind: 'person' }), sources: v.sources, managers: v.managers });
+    // what the card sends: the fields edited only (the others may be older than the canvas's)
+    const api = v.api.as({ kind: 'person' });
+    const sent: unknown[] = [];
+    const run = api.run.bind(api);
+    api.run = ((id: string, args: unknown, ...rest: unknown[]) => {
+      sent.push(args);
+      return (run as (...a: unknown[]) => unknown)(id, args, ...rest);
+    }) as typeof api.run;
+    const ui = canvasSettingsUI({ api, sources: v.sources, managers: v.managers });
     const host = document.createElement('div');
     document.body.append(host);
     ui.sections![0].render.mount(host, { shell: new ShellModel() } as never, undefined as never);
@@ -92,6 +100,7 @@ describe('the Canvas card', () => {
     await until(() => v.managers.history.running.value === 0);
     expect(v.managers.history.steps.value).toHaveLength(1);
     expect(v.managers.history.steps.value[0].label).toMatch(/Transparent background on/);
+    expect(sent).toEqual([{ section: 'background', values: { transparent: true } }]);
 
     // Landed: the form follows the canvas again (Undo, a command).
     props.transparentBackground = false;

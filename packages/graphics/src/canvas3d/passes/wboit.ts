@@ -83,6 +83,16 @@ export class WboitPass {
     b.quad(this.renderable, RenderState.Alpha);
   }
 
+  /** Frees its program and accumulation textures (not the shared depth-stencil) */
+  dispose() {
+    if (!this._supported) return;
+    this.renderable.dispose();
+    this.target.destroy();
+    this.textureA.destroy();
+    this.textureB.destroy();
+    this._supported = false;
+  }
+
   setSize(width: number, height: number) {
     const [w, h] = this.renderable.values.uTexSize.ref.value;
     if (width !== w || height !== h) {

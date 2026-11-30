@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { GraphicsContext } from '../../../gl/context.js';
-import { getBloomLevelCount, getBloomReach, getBloomTargetType } from '../bloom.js';
+import { getBloomGain, getBloomLevelCount, getBloomReach, getBloomTargetType } from '../bloom.js';
 
 describe('bloom', () => {
   it('takes as many levels as halve the height to about 4 texels, at most 7', () => {
@@ -40,6 +40,15 @@ describe('bloom', () => {
     }
     // the default about five levels at 1080p, as before the reach was in heights of the image
     expect(getBloomReach(0.035, 7, 1080).levels).toBe(5);
+  });
+
+  it('scales the levels by the reach, not their count: no step in brightness where a level is added', () => {
+    // each level about as much light as the next: the sum is the average by the levels drawn, continuous in `x`
+    const below = getBloomReach(1 / 16 - 1e-6, 7, 512);
+    const at = getBloomReach(1 / 16, 7, 512);
+    expect(below.levels).toBe(at.levels - 1);
+    expect(getBloomGain(1, below.x)).toBeCloseTo(getBloomGain(1, at.x), 4);
+    expect(getBloomGain(2, at.x)).toBeCloseTo(2 * getBloomGain(1, at.x));
   });
 
   it('draws into half-float targets where the context renders into and filters them, else 8-bit', () => {

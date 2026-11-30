@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { createShaderBackgroundEffect } from '../effect.js';
 import { checkBackgroundParams, paramsSchema } from '../params.js';
+import { getPresetCode } from '../preset-code.js';
 import { DefaultShaderBackgroundPresets, SkyPreset, WavesPreset } from '../presets.js';
 import { getSourceReads, toUserLine, userLineOffset, wrapSource } from '../wrapper.js';
 
@@ -31,19 +32,24 @@ describe('the presets', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids[0]).toBe('sky');
     for (const p of DefaultShaderBackgroundPresets) {
-      expect(p.glsl, p.id).toMatch(/vec4 background\(BackgroundInput i\)/);
-      expect(p.wgsl, p.id).toMatch(/fn background\(i: BackgroundInput\) -> vec4<f32>/);
-      expect(getSourceReads(p.glsl), p.id).toEqual(getSourceReads(p.wgsl));
+      // both registered by their program modules (a build of one backend stubs the other's)
+      expect(p.glsl, p.id).toBe(getPresetCode(p.id, 'glsl'));
+      expect(p.wgsl, p.id).toBe(getPresetCode(p.id, 'wgsl'));
+      const glsl = p.glsl!;
+      const wgsl = p.wgsl!;
+      expect(glsl, p.id).toMatch(/vec4 background\(BackgroundInput i\)/);
+      expect(wgsl, p.id).toMatch(/fn background\(i: BackgroundInput\) -> vec4<f32>/);
+      expect(getSourceReads(glsl), p.id).toEqual(getSourceReads(wgsl));
       const luminance = typeof p.luminance === 'function' ? p.luminance({}) : p.luminance;
       expect(luminance, p.id).toBeGreaterThanOrEqual(0);
       // its params usable, each read by both languages' code, no other read
       expect(checkBackgroundParams(p.params), p.id).toBeUndefined();
       const names = Object.keys(p.params ?? {}).sort();
       const read = (code: string) => [...new Set([...code.matchAll(/i\.params\.(\w+)/g)].map((m) => m[1]))].sort();
-      expect(read(p.glsl), p.id).toEqual(names);
-      expect(read(p.wgsl), p.id).toEqual(names);
+      expect(read(glsl), p.id).toEqual(names);
+      expect(read(wgsl), p.id).toEqual(names);
     }
-    const reads = Object.fromEntries(DefaultShaderBackgroundPresets.map((p) => [p.id, getSourceReads(p.wgsl)]));
+    const reads = Object.fromEntries(DefaultShaderBackgroundPresets.map((p) => [p.id, getSourceReads(p.wgsl!)]));
     // still ones draw once, the spotlight on pointer moves only
     expect(reads).toEqual({
       sky: { time: false, pointer: false },

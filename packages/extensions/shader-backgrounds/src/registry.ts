@@ -15,14 +15,17 @@ import { checkBackgroundParams } from './params.js';
 import type { ShaderBackgroundPreset } from './presets.js';
 
 /**
- * The shader backgrounds' presets as an extension kind: a preset of params a shader cannot read refused, a different
+ * The shader backgrounds' presets as an extension kind: a preset without code or of params a shader cannot read refused, a different
  * preset of a listed id a conflict (plugin core's); the effect (`ShaderBackgroundId`) of the plugin's presets, in the
  * order registered (the first the default), listed while there is one
  */
 export const ShaderBackgroundPresetKind = definePluginExtensionKind<ShaderBackgroundPreset>({
   id: 'shader-background-preset',
   label: 'Shader background preset',
-  validate: (preset) => checkBackgroundParams(preset.params),
+  validate: (preset) =>
+    preset.glsl === undefined && preset.wgsl === undefined
+      ? `the preset '${preset.id}' has no code (GLSL, WGSL or both)`
+      : checkBackgroundParams(preset.params),
   derive: (presets) => ({ canvas3d: { effects: [createShaderBackgroundEffect(presets)] } }),
 });
 

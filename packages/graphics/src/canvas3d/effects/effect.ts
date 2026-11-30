@@ -321,22 +321,31 @@ export function releasePointer(pointer: MutableEffectPointer) {
 }
 
 /**
- * The frame a move of the pointer asks for with `props`: none where no effect of `effects` reading it
- * (`ScreenEffect.readsPointer`) draws, `'output'` where only output-phase ones do (`EffectView.requestOutputFrame`),
- * else `'frame'`
+ * The frame a move of the pointer asks for with `props`: none where no effect of `effects` (in the chain's order)
+ * reading it (`ScreenEffect.readsPointer`) draws, `'output'` where only output-phase ones do
+ * (`EffectView.requestOutputFrame`), else `'frame'`. `overlay`: whether the helpers' overlay is drawn, the effects up to
+ * the last under it then per sample whatever they declare (`EffectChain`)
  */
 export function readsPointer(
   effects: readonly ScreenEffect[],
   props: { readonly enabled: boolean },
   scene: Scene,
+  overlay = false,
 ): false | 'output' | 'frame' {
   if (!props.enabled) return false;
+  const values = props as unknown as Record<string, unknown>;
+  const isOn = (effect: ScreenEffect) => {
+    const value = values[effect.id];
+    return value !== undefined && effect.isEnabled(value, scene);
+  };
+  let cut = -1;
+  if (overlay) for (let i = 0; i < effects.length; ++i) if (underHelpers(effects[i]) && isOn(effects[i])) cut = i;
   let reads: false | 'output' | 'frame' = false;
-  for (const effect of effects) {
-    if (!effect.readsPointer) continue;
-    const value = (props as unknown as Record<string, unknown>)[effect.id];
-    if (value === undefined || !effect.isEnabled(value, scene) || !effect.readsPointer(value)) continue;
-    if (effect.phase !== 'output') return 'frame';
+  for (let i = 0; i < effects.length; ++i) {
+    const effect = effects[i];
+    if (!effect.readsPointer || !isOn(effect) || !effect.readsPointer(values[effect.id])) continue;
+    const perSample = i <= cut && !effect.underlay;
+    if (perSample || effect.phase !== 'output') return 'frame';
     reads = 'output';
   }
   return reads;

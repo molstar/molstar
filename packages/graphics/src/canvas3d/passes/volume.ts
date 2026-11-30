@@ -82,6 +82,12 @@ export class VolumePass {
     return this.target.getByteCount() + this.wboit.getByteCount();
   }
 
+  dispose() {
+    this.composite.dispose();
+    this.target.destroy();
+    this.wboit.dispose();
+  }
+
   private setSize(width: number, height: number, scale: number) {
     if (width === this.width && height === this.height && scale === this.scale) return;
     this.width = width;

@@ -12,7 +12,7 @@ import { debounceTime, filter, take, throttleTime } from 'rxjs/operators';
 import {
   Canvas3D,
   Canvas3DContext,
-  DefaultCanvas3DParams,
+  getCanvas3DParams,
   type PartialCanvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
 import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
@@ -58,6 +58,7 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
 import { fetchData } from '@molstar/core/util/data-source';
 import { isDebugMode, isProductionMode } from '@molstar/core/util/debug';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { EmptyKeyInput, type KeyInput, ModifiersKeys } from '@molstar/core/util/input/input-observer';
 import { LogEntry } from '@molstar/core/util/log-entry';
 import { objectForEach } from '@molstar/core/util/object';
@@ -355,6 +356,20 @@ export class PluginContext {
   setCanvas3DProps(props: PartialCanvas3DProps) {
     if (!this.canvas3d) return;
     this.canvas3d.setProps(props);
+    this.events.canvas3d.settingsUpdated.next(void 0);
+  }
+
+  /**
+   * Sets the canvas props to their defaults, those of the effects it lists too (an extension's effects, not only the
+   * built-in ones: `getCanvas3DParams`), and its context's display range to its default (the light mode then the
+   * default one); emits `events.canvas3d.settingsUpdated` once
+   */
+  resetCanvas3DProps() {
+    if (!this.canvas3d) return;
+    this.canvas3d.setProps(PD.getDefaultValues(getCanvas3DParams(this.canvas3dEffects)));
+    if (this.canvas3dContext) {
+      this.setOwnContextProps({ displayRange: Canvas3DContext.Params.displayRange.defaultValue });
+    }
     this.events.canvas3d.settingsUpdated.next(void 0);
   }
 
@@ -668,7 +683,7 @@ export class PluginContext {
   }
 
   clear(resetViewportSettings = false) {
-    if (resetViewportSettings) this.setCanvas3DProps(DefaultCanvas3DParams);
+    if (resetViewportSettings) this.resetCanvas3DProps();
     return PluginCommands.State.RemoveObject(this, { state: this.state.data, ref: StateTransform.RootRef });
   }
 

@@ -61,7 +61,7 @@ function viewOf(section: CanvasSection, canvas: CanvasState | undefined): Sectio
       ? (canvas?.outsideEffects ?? {})
       : section === 'background'
         ? backgroundSectionParams(canvas?.underlays ?? {})
-        : canvasSectionParams(section, canvas?.effects, canvas?.passes, canvas?.hdr);
+        : canvasSectionParams(section, canvas?.effects, canvas?.passes);
   const disabled: Record<string, string> = {};
   // the effects not built in (the Effects section's, the Background section's underlays): what the device can't draw
   const outside = section === 'effects' ? params : section === 'background' ? (canvas?.underlays ?? {}) : {};
@@ -124,6 +124,19 @@ function UnderlayStatus(props: { ctx: ViewerUIContext }) {
 }
 
 /**
+ * The display range in effect, said under the Lighting section's form (`CanvasState.hdr`): not in its params, so the
+ * form stays as it is when the range or the screen changes
+ */
+function HdrStatus(props: { ctx: ViewerUIContext }) {
+  const said = derive(props.ctx.sources.canvas, (c) => c?.hdr ?? '');
+  return (
+    <div class={classes.status} role="status">
+      <span>{said}</span>
+    </div>
+  );
+}
+
+/**
  * The graphics backend's section: a choice of the backends the viewer has (shown only with more than one), switched
  * through `canvas.backend` as the person; it follows the canvas (a fallback, a command).
  */
@@ -170,14 +183,18 @@ function backendSection(ctx: ViewerUIContext, order: number) {
 export function canvasSettingsUI(ctx: ViewerUIContext): ViewerExtensionUI {
   // A section's form: edits wait for the debounce, then go through `canvas.settings`; what the canvas has is loaded
   // into the form unless the person's edit is still on its way (waiting, or sent and not yet applied), so a drag is
-  // not pulled back to the value of a moment ago.
+  // not pulled back to the value of a moment ago. Only the fields edited are sent: the others, as the form last
+  // loaded them, may be older than the canvas's (another writer's change meanwhile), and are kept as the canvas has them.
   const form = (section: CanvasSection, { params, disabled }: SectionView) => {
     let sending = 0;
+    let edited: Record<string, unknown> = {};
     const show = () => {
       const c = ctx.sources.canvas.value;
       if (c) f.load(sectionValues(section, c.props, params, c.displayRange) as never);
     };
-    const send = debounce((values: Record<string, unknown>) => {
+    const send = debounce(() => {
+      const values = edited;
+      edited = {};
       sending++;
       void ctx.api.run('canvas.settings', { section, values }).finally(() => {
         sending--;
@@ -190,7 +207,10 @@ export function canvasSettingsUI(ctx: ViewerUIContext): ViewerExtensionUI {
       params,
       (c ? sectionValues(section, c.props, params, c.displayRange) : undefined) as never,
       {
-        onChange: (values) => send(values),
+        onChange: (values, changed) => {
+          edited[changed] = values[changed];
+          send();
+        },
         disabled,
       },
     );
@@ -250,6 +270,15 @@ export function canvasSettingsUI(ctx: ViewerUIContext): ViewerExtensionUI {
               <>
                 <Dynamic component={component} />
                 <UnderlayStatus ctx={ctx} />
+              </>
+            );
+          }
+          // the Lighting section's display range in effect, under the form
+          if (s.id === 'lighting') {
+            return (
+              <>
+                <Dynamic component={component} />
+                <HdrStatus ctx={ctx} />
               </>
             );
           }

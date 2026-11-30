@@ -181,6 +181,15 @@ export class PassTargets {
     this.drawn.clear();
   }
 
+  /** Destroys every target (the passes go, their context stays: a caller's); none can be drawn into after */
+  destroyAll() {
+    this.cancelRelease();
+    // copied: a destroy removes it from the set
+    for (const texture of [...this.textures]) texture.destroy();
+    for (const renderbuffer of [...this.renderbuffers]) renderbuffer.destroy();
+    this.drawn.clear();
+  }
+
   /** Frees the storage of all targets (e.g. an image pass between renders) */
   releaseAll() {
     for (const texture of this.textures.values()) texture.releaseStorage();

@@ -20,7 +20,7 @@ const Size = 128;
 describe.skipIf(!WebGPU.module)('bloom on WebGPU', () => {
   // a canvas drawn at the size it was created with (never resized: headless, an export), its luminosity read at that
   // size, not the placeholder's
-  it('glows around a bright atom on black, farther the larger the radius', { timeout: 60_000 }, async () => {
+  it('glows around a bright atom on black, farther the larger the reach', { timeout: 60_000 }, async () => {
     const plugin = await HeadlessPluginContext.create(
       { webgpu: WebGPU.module! },
       DefaultPluginSpec(),
@@ -69,9 +69,9 @@ describe.skipIf(!WebGPU.module)('bloom on WebGPU', () => {
       };
       // the red of the center row at x
       const red = (img: Uint8Array, x: number) => img[((Size >> 1) * Size + x) * 4];
-      const on = (radius: number): { name: 'on'; params: BloomProps } => ({
+      const on = (reach: number): { name: 'on'; params: BloomProps } => ({
         name: 'on',
-        params: { ...PD.getDefaultValues(BloomParams), mode: 'luminosity', threshold: 0, radius },
+        params: { ...PD.getDefaultValues(BloomParams), mode: 'luminosity', threshold: 0, reach },
       });
       const off = await image({ name: 'off', params: {} });
       // the atom's edge on the center row, then a pixel a little and one far outside it
@@ -80,8 +80,9 @@ describe.skipIf(!WebGPU.module)('bloom on WebGPU', () => {
       const near = edge + 3;
       const far = Math.min(Size - 1, edge + 20);
       expect(red(off, near)).toBe(0);
-      const mid = await image(on(0.5));
-      const wide = await image(on(1));
+      // in heights of the image: about four levels of the 128-pixel image's five, and all five
+      const mid = await image(on(0.11));
+      const wide = await image(on(0.25));
       expect(red(mid, near)).toBeGreaterThan(30);
       expect(red(wide, far)).toBeGreaterThan(red(mid, far));
       expect(graphics.takeErrors()).toEqual([]);

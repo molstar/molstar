@@ -58,4 +58,23 @@ describe('a runtime program on WebGL', () => {
       ctx.destroy();
     },
   );
+
+  (ctx ? it : it.skip)(
+    'fails with its error where the preprocessor rejects its source, its render item made and never drawing',
+    { tags: ['medium'] },
+    () => {
+      const ctx = getGLContext(16, 16);
+      const rejected = acquireRuntimeProgram('test-webgl', { glsl: ['#bogus', good].join('\n') });
+      let item: ReturnType<typeof ctx.createComputeRenderItem> | undefined;
+      expect(() => {
+        item = ctx.createComputeRenderItem('triangles', rejected.shaderCode, QuadSchema, { ...QuadValues });
+      }).not.toThrow();
+      const status = ctx.getProgramStatus(rejected.shaderCode);
+      expect(status.state === 'error' && status.errors.some((e) => /bogus/.test(e.message))).toBe(true);
+      expect(() => item!.render('compute')).not.toThrow();
+      item!.destroy();
+      rejected.release();
+      ctx.destroy();
+    },
+  );
 });

@@ -321,8 +321,10 @@ export class GlowLightPass {
     const state = RenderState.Default;
     const { x, y, width, height } = viewport;
 
-    // the cells of the whole target (a view's, side by side, among them: the gather reads within its own), at the
-    // reduction's level, then halved up to this frame's
+    // the cells of the whole target (a view's, side by side, among them: the gather reads within its own) of this
+    // view's emitters alone (a cell at the seam none of the other view's), at the reduction's level, then halved up to
+    // this frame's
+    if (b.drawing) updateBounds(this.reduceRenderable.values.uBounds, viewport, this.width, this.height);
     const cells = (target: RenderTarget, label: string, renderable: ComputeRenderable<any>) => {
       if (b.drawing) {
         graphics.setViewport(0, 0, target.getWidth(), target.getHeight());
@@ -397,6 +399,8 @@ export const ReduceSchema = {
   /** the emission-weighted position (rg) instead of the light */
   dPosition: DefineSpec('boolean'),
   uTexSizeInv: UniformSpec('v2'),
+  /** the view's rectangle: its pixels alone reduced (no other view's emitters in a cell at a stereo seam) */
+  uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
   /** a cell's side in pixels */
   uCellSize: UniformSpec('f'),
   /** the pixels between a cell's 8x8 reads */
@@ -418,6 +422,7 @@ function getReduceRenderable(ctx: GraphicsContext, texture: Texture): ReduceRend
     dTransparency: ValueCell.create(false),
     dPosition: ValueCell.create(false),
     uTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
+    uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
     uCellSize: ValueCell.create(MinCellSize),
     uStride: ValueCell.create(1),
     uNear: ValueCell.create(1),

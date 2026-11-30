@@ -20,6 +20,8 @@ import { EffectList } from '../effect-list.js';
 import { ToneMappingEffect } from '../tone-mapping.js';
 
 let nextTarget = 0;
+/** the ids of the targets destroyed */
+const destroyed: number[] = [];
 /** a target of `type` (`createRenderTarget`'s fourth argument) */
 function fakeTarget(_w = 8, _h = 8, _depth = 'none', type: RenderTargetType = 'uint8'): RenderTarget {
   const id = nextTarget++;
@@ -35,6 +37,7 @@ function fakeTarget(_w = 8, _h = 8, _depth = 'none', type: RenderTargetType = 'u
     setType: (t: RenderTargetType) => {
       type = t;
     },
+    destroy: () => destroyed.push(id),
   } as any;
 }
 
@@ -137,6 +140,15 @@ describe('EffectChain', () => {
     expect(disposed).toEqual(['first', 'second']);
     chain.dispose();
     expect(disposed).toEqual(['first', 'second']);
+  });
+
+  it('destroys its own targets when disposed', () => {
+    const first = nextTarget;
+    const chain = new EffectChain(targets, [], 8, 8);
+    const made = nextTarget - first;
+    chain.dispose();
+    expect(made).toBe(5);
+    expect(destroyed.filter((id) => id >= first).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4].map((i) => first + i));
   });
 
   it('runs the enabled effects in stage order, each over the last one, the last into the output', () => {
@@ -517,6 +529,42 @@ describe('EffectChain', () => {
       // in the chains of the first stage (`optics`), not in those of its declared one
       expect(chain.isEnabled({ enabled: true, sky: true }, scene, ['final'])).toBe(false);
       expect(chain.isEnabled({ enabled: true, sky: true }, scene, ['optics'])).toBe(true);
+    } finally {
+      create.mockRestore();
+    }
+  });
+
+  it("places the output step by the class constraints of its stage's effects, and clamps where its id is another's", () => {
+    const draws: Draw[] = [];
+    const values: unknown[] = [];
+    const create = vi.spyOn(ToneMappingEffect, 'create').mockImplementation(() => ({
+      plan: (_b, io, value) => {
+        values.push(value);
+        draws.push({ id: 'toneMapping', input: io.input, output: io.output });
+      },
+      setSize: () => {},
+      getByteCount: () => 0,
+      dispose: () => {},
+    }));
+    try {
+      const on = { name: 'on', params: {} };
+      // of the colour stage, ordered after the output step but declared before it
+      const early: ScreenEffect<boolean> = { ...effect('early', 'color', draws, { order: 0 }), before: ['tone'] };
+      const chain = new EffectChain(targets, new EffectList([early]).screen, 8, 8);
+      chain.setHdr(true);
+      const io = { input: fakeTarget(8, 8, 'none', 'fp16'), products: new FrameProductTable(), camera, scene };
+      chain.plan(builder, io, { enabled: true, early: true, toneMapping: on });
+      expect(draws.map((d) => d.id)).toEqual(['early', 'toneMapping']);
+
+      // a descriptor of its own id in its place (a replacement): drawn with that value, the output step a clamp
+      draws.length = 0;
+      values.length = 0;
+      const custom = effect('toneMapping', 'color', draws, { order: -20 });
+      chain.use(new EffectList([custom]).screen);
+      chain.plan(builder, io, { enabled: true, toneMapping: true });
+      expect(draws.map((d) => d.id)).toEqual(['toneMapping', 'toneMapping']);
+      expect(values).toEqual([{ name: 'off', params: {} }]);
+      chain.dispose();
     } finally {
       create.mockRestore();
     }

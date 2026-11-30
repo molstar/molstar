@@ -44,7 +44,8 @@ export function getBloomLevelCount(height: number) {
  * (`BloomParams.reach`, a quantity of the image, not of this chain: graphics spec, effects.md §1), in an image `height`
  * pixels high of `levelCount` levels. Level `k` spans about `2^k` pixels: `x = log2(reach · height)`, from 1 (a single
  * level) to `levelCount` (the chain's depth: a large image may reach less than asked); the levels `floor(x)`, the spread
- * `0.75 + 0.75 * fract(x)` texels (the reach continuous between level counts); `x` too, the chain's sum divided by it
+ * `0.75 + 0.75 * fract(x)` texels (the reach continuous between level counts); `x` too, the chain's average scaled by
+ * it (`getBloomGain`)
  */
 export function getBloomReach(reach: number, levelCount: number, height: number) {
   const x = Math.max(1, Math.min(levelCount, Math.log2(Math.max(1, reach * height))));
@@ -57,6 +58,14 @@ export function getBloomReach(reach: number, levelCount: number, height: number)
  * the near glow kept as the reach grows (the coarse levels add a wide, faint halo)
  */
 const LevelWeight = 0.6;
+
+/**
+ * The last up pass's scale of the chain's average (`getBloomReach`'s `x`): the levels' sum by `x`, not by their count,
+ * so the brightness grows with the reach, no step where a level is added (each level about as much light as the next)
+ */
+export function getBloomGain(strength: number, x: number) {
+  return strength * LevelWeight * x;
+}
 
 /**
  * Bloom: the bright (luminosity, with a soft knee) or emissive parts, then a dual-filter chain (Bjørge 2015) whose reach
@@ -223,7 +232,8 @@ export class BloomPass {
       this.luminosityRenderable.update();
     }
 
-    const height = this.luminosityTarget.getHeight();
+    // the view's height, not the target's: a view of a part of it (a relative frame) reaches a part of its own
+    const height = Math.min(camera.viewport.height, this.luminosityTarget.getHeight());
     this.reach = getBloomReach(props.reach, getBloomLevelCount(height), height);
     this.strength = props.strength;
   }
@@ -280,12 +290,12 @@ export class BloomPass {
       coarse = target.texture;
     }
 
-    // to the full size, by the strength: the levels' sum (their average by their count), each weighted
+    // to the full size, by the strength: the levels' average by `x` (`getBloomGain`), each weighted
     if (b.drawing) {
       graphics.setViewport(x, y, width, height);
       graphics.setScissor(x, y, width, height);
     }
-    this.setUp(coarse, coarse, this.compositeTarget.texture, this.strength * LevelWeight * levels, 0);
+    this.setUp(coarse, coarse, this.compositeTarget.texture, getBloomGain(this.strength, this.reach.x), 0);
     b.begin(this.compositeTarget, { label: 'bloom composite' });
     b.quad(up, state);
 

@@ -25,6 +25,7 @@ import { type ComputeRenderable, createComputeRenderable } from '@molstar/graphi
 import { MaxLightCount, TextureSpec, UniformSpec, type Values } from '@molstar/graphics/gl/renderable/schema';
 import { acquireRuntimeProgram, type RuntimeProgram } from '@molstar/graphics/gl/runtime-program';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
+import { BackgroundClocks } from './clock.js';
 import { checkBackgroundParams, createParamsValues, paramsSchema, updateParamsValues } from './params.js';
 import { DefaultShaderBackgroundPresets, type ShaderBackgroundPreset } from './presets.js';
 import {
@@ -95,9 +96,10 @@ export type ShaderBackgroundState =
 const Off: ShaderBackgroundState = { state: 'off' };
 /**
  * The states per context, by the props they are of (`stateKey`): a plan for other props (`Canvas3D.prepare`, a
- * snapshot's precompile) writes its own, not the live one's
+ * snapshot's precompile) writes its own, not the live one's. Each with the instance that set it last (`owner`: the
+ * canvases and image passes on a context each have one), which removes only its own when disposed
  */
-const States = new WeakMap<GraphicsContext, Map<string, ShaderBackgroundState>>();
+const States = new WeakMap<GraphicsContext, Map<string, { state: ShaderBackgroundState; owner: object }>>();
 
 /** what a state is of: the preset, and whether drawn at a fraction of the view (another program) */
 function stateKey(props: ShaderBackgroundProps) {
@@ -130,55 +132,29 @@ export function getShaderBackgroundState(
   props: ShaderBackgroundProps,
 ): ShaderBackgroundState {
   if (props.name !== 'on') return Off;
-  return States.get(graphics)?.get(stateKey(props)) ?? Off;
+  return States.get(graphics)?.get(stateKey(props))?.state ?? Off;
 }
 
 function setShaderBackgroundState(
   graphics: GraphicsContext,
   props: ShaderBackgroundProps,
   state: ShaderBackgroundState,
+  owner: object,
 ) {
   let states = States.get(graphics);
   if (!states) States.set(graphics, (states = new Map()));
-  states.set(stateKey(props), state);
+  states.set(stateKey(props), { state, owner });
 }
 
-/**
- * The background's time per context, in s since it first drew there (the canvas's clock is absolute: its ms since the
- * page or process started, past single precision's steps in a shader after a while): its origin, the clock and the
- * background's time of the last frame of a view, which an image pass (no view) draws at; and where the speed last
- * changed, so that the time goes on from there, not jumps (`offsetClock`, `offsetTime`)
- */
-interface Clock {
-  origin: number;
-  last: number;
-  time: number;
-  speed: number;
-  offsetClock: number;
-  offsetTime: number;
+/** the states on `graphics` that `owner` set last removed */
+function deleteShaderBackgroundStates(graphics: GraphicsContext, owner: object) {
+  const states = States.get(graphics);
+  if (!states) return;
+  for (const [key, s] of states) if (s.owner === owner) states.delete(key);
 }
-const Clocks = new WeakMap<GraphicsContext, Clock>();
 
-/**
- * The background's time of a frame of `graphics` at `speed` (`viewTime`: the view's, in ms; undefined: an image
- * pass's, the last view frame's)
- */
-function getClockTime(graphics: GraphicsContext, viewTime: number | undefined, speed: number) {
-  let clock = Clocks.get(graphics);
-  if (viewTime === undefined) return clock?.time ?? 0;
-  if (!clock) {
-    clock = { origin: viewTime, last: 0, time: 0, speed, offsetClock: 0, offsetTime: 0 };
-    Clocks.set(graphics, clock);
-  }
-  if (clock.speed !== speed) {
-    clock.offsetTime += (clock.last - clock.offsetClock) * clock.speed;
-    clock.offsetClock = clock.last;
-    clock.speed = speed;
-  }
-  clock.last = (viewTime - clock.origin) / 1000;
-  clock.time = clock.offsetTime + (clock.last - clock.offsetClock) * speed;
-  return clock.time;
-}
+/** The background's time per context and view (`BackgroundClocks`) */
+const Clocks = new BackgroundClocks();
 
 /** The pointer of the last view frame per context (uv of its view, bottom-left), which an image pass draws with */
 const LastPointers = new WeakMap<GraphicsContext, Vec2>();
@@ -382,13 +358,6 @@ interface Drawn {
   readonly values: SchemaValues;
 }
 
-/** a code whose render item could not be made (its source not preprocessed): its errors, not made again */
-interface Failed {
-  readonly code: string;
-  readonly composite: boolean;
-  readonly failed: readonly { readonly message: string }[];
-}
-
 /** the programs kept of codes not drawn by a view (a snapshot's precompile, the last preset) beyond those drawn */
 const KeptPrograms = 4;
 
@@ -428,9 +397,9 @@ export function createShaderBackgroundEffect(
   );
 
   const byId = new Map(presets.map((p) => [p.id, p]));
-  /** what each preset's code reads per language, made once (the pointer's asked per move) */
+  /** what each preset's code reads per language, made once (the pointer's asked per move); nothing without the code */
   const readsOf = new Map(
-    presets.map((p) => [p, { glsl: getSourceReads(p.glsl), wgsl: getSourceReads(p.wgsl) }] as const),
+    presets.map((p) => [p, { glsl: getSourceReads(p.glsl ?? ''), wgsl: getSourceReads(p.wgsl ?? '') }] as const),
   );
   const presetOf = (props: ShaderBackgroundProps) =>
     props.name === 'on' ? byId.get(props.params.preset.name) : undefined;
@@ -469,12 +438,14 @@ export function createShaderBackgroundEffect(
        * (`drawnBy`) kept, the others up to `KeptPrograms` (a plan for other props makes its own, never in place of the
        * live one's)
        */
-      const entries = new Map<string, Drawn | Failed>();
+      const entries = new Map<string, Drawn>();
       /** the entry each view drew last (an image pass: `undefined`) */
       const drawnBy = new Map<EffectView | undefined, string>();
       const views = new WeakMap<EffectView, ViewFrames>();
       const imageFrames: ViewFrames = { code: undefined, frame: 0, lastTime: undefined, timer: undefined };
       const timers = new Set<ReturnType<typeof setTimeout>>();
+      /** what the states this instance set are marked with (`States`) */
+      const owner = {};
       /** the background's target at a fraction of the view, and the composite reading it (made on first use) */
       let low: RenderTarget | undefined;
       let compositor: { renderable: ComputeRenderable<CompositeValues>; values: CompositeValues } | undefined;
@@ -489,8 +460,7 @@ export function createShaderBackgroundEffect(
       const entryKey = (preset: ShaderBackgroundPreset, code: string, composite: boolean) =>
         `${composite ? 1 : 0}|${paramsKey(preset)}|${code}`;
 
-      const dispose = (entry: Drawn | Failed) => {
-        if ('failed' in entry) return;
+      const dispose = (entry: Drawn) => {
         entry.renderable.dispose();
         entry.program.release();
       };
@@ -507,41 +477,36 @@ export function createShaderBackgroundEffect(
         }
       };
 
-      const make = (preset: ShaderBackgroundPreset, reads: SourceReads, composite: boolean): Drawn | Failed => {
-        const code = preset[language];
+      const make = (preset: ShaderBackgroundPreset, code: string, reads: SourceReads, composite: boolean): Drawn => {
         const source = wrapSource(language, code, composite, preset.params);
         const program = acquireRuntimeProgram('shader-background', { [language]: source });
         const values = createValues(ctx.input, width, height, preset);
         const schema = { ...BaseSchema, ...paramsSchema(preset.params) };
-        try {
-          const item = graphics.createComputeRenderItem('triangles', program.shaderCode, schema, values);
-          return {
-            code,
-            preset,
-            composite,
-            language,
-            lineCount: code.split('\n').length,
-            lineOffset: userLineOffset(language, preset.params),
-            reads,
-            program,
-            renderable: createComputeRenderable(item, values),
-            values,
-          };
-        } catch (e) {
-          // WebGL makes its program with the item: a source it cannot preprocess (a directive it does not know) throws
-          program.release();
-          return { code, composite, failed: [{ message: e instanceof Error ? e.message : String(e) }] };
-        }
+        // a runtime program's render item is made whatever its source: one that cannot be preprocessed or compiled
+        // tells its errors in its status (`getProgramStatus`) and draws nothing
+        const item = graphics.createComputeRenderItem('triangles', program.shaderCode, schema, values);
+        return {
+          code,
+          preset,
+          composite,
+          language,
+          lineCount: code.split('\n').length,
+          lineOffset: userLineOffset(language, preset.params),
+          reads,
+          program,
+          renderable: createComputeRenderable(item, values),
+          values,
+        };
       };
 
-      /** the entry of `preset`'s code and `composite`, made where there is none; now the most recently used */
-      const getEntry = (preset: ShaderBackgroundPreset, reads: SourceReads, composite: boolean) => {
-        const key = entryKey(preset, preset[language], composite);
+      /** the entry of `preset`'s `code` and `composite`, made where there is none; now the most recently used */
+      const getEntry = (preset: ShaderBackgroundPreset, code: string, reads: SourceReads, composite: boolean) => {
+        const key = entryKey(preset, code, composite);
         let entry = entries.get(key);
         if (entry) {
           entries.delete(key);
         } else {
-          entry = make(preset, reads, composite);
+          entry = make(preset, code, reads, composite);
         }
         entries.set(key, entry);
         trim();
@@ -550,7 +515,7 @@ export function createShaderBackgroundEffect(
 
       /** the drawn program of `props` where it is ready to draw; else why not, as the state of `props` */
       const prepare = (props: ShaderBackgroundProps): Drawn | undefined => {
-        const setState = (state: ShaderBackgroundState) => setShaderBackgroundState(graphics, props, state);
+        const setState = (state: ShaderBackgroundState) => setShaderBackgroundState(graphics, props, state, owner);
         if (props.name !== 'on') return undefined;
         const preset = byId.get(props.params.preset.name);
         if (!preset) {
@@ -558,13 +523,16 @@ export function createShaderBackgroundEffect(
           setState({ state: 'error', errors: [{ message: `no preset '${props.params.preset.name}'` }] });
           return undefined;
         }
-        // at a fraction of the view where its composite is there (both backends have it): else at full size
-        const composite = props.params.resolution >= 1 || !getCompositor();
-        const entry = getEntry(preset, readsOf.get(preset)![language], composite);
-        if ('failed' in entry) {
-          setState({ state: 'error', language, errors: entry.failed });
+        const code = preset[language];
+        if (code === undefined) {
+          // a preset of the other backend only, or a build of the other backend (its presets without this code)
+          const id = props.params.preset.name;
+          setState({ state: 'error', errors: [{ message: `the preset '${id}' has no ${Languages[language]} code` }] });
           return undefined;
         }
+        // at a fraction of the view where its composite is there (both backends have it): else at full size
+        const composite = props.params.resolution >= 1 || !getCompositor();
+        const entry = getEntry(preset, code, readsOf.get(preset)![language], composite);
         const { shaderCode } = entry.program;
         const compositeStatus = () => (composite ? 'ready' : graphics.getProgramStatus(CompositeShaderCode).state);
         let status = graphics.getProgramStatus(shaderCode);
@@ -699,9 +667,9 @@ export function createShaderBackgroundEffect(
             // image has a time of its own (a video's frame, `EffectIO.time`) that much further on
             const time = !p.animate
               ? p.time
-              : view || io.time === undefined
-                ? getClockTime(graphics, view?.time, p.speed)
-                : getClockTime(graphics, undefined, p.speed) + (io.time / 1000) * p.speed;
+              : view
+                ? Clocks.viewTime(graphics, view, view.time, p.speed)
+                : Clocks.imageTime(graphics) + ((io.time ?? 0) / 1000) * p.speed;
             const { lastTime } = frames;
             ValueCell.updateIfChanged(values.uBgDelta, lastTime === undefined ? 0 : Math.max(0, time - lastTime));
             ValueCell.updateIfChanged(values.uBgTime, time);
@@ -747,7 +715,6 @@ export function createShaderBackgroundEffect(
           width = w;
           height = h;
           for (const entry of entries.values()) {
-            if ('failed' in entry) continue;
             const v = entry.values.uTexSizeInv;
             ValueCell.update(v, Vec2.set(v.ref.value, 1 / w, 1 / h));
           }
@@ -763,7 +730,7 @@ export function createShaderBackgroundEffect(
           compositor = undefined;
           low?.destroy();
           low = undefined;
-          States.delete(graphics);
+          deleteShaderBackgroundStates(graphics, owner);
         },
       };
     },

@@ -7,7 +7,7 @@
 
 import { Subject } from 'rxjs';
 import type { SegmentedArray } from '../segmented-array.js';
-import { type ProgramProps, createProgram, type Program } from './program.js';
+import { type ProgramProps, createFailedProgram, createProgram, type Program } from './program.js';
 import { type ShaderType, createShader, type Shader, type ShaderProps } from './shader.js';
 import { type GLRenderingContext, isWebGL2 } from './compat.js';
 import { createFramebuffer } from './framebuffer.js';
@@ -319,11 +319,13 @@ export function createResources(
       try {
         program = createProgram(gl, state, extensions, parameters, getShader, props, uniformBlocks);
       } catch (e) {
-        // its status (`getProgramStatus`): a runtime program's code is not the app's to fix at runtime
-        if (getRuntimeProgramSources(props.shaderCode.name)) {
-          programFailures.set(props.shaderCode.name, e instanceof Error ? e.message : String(e));
-        }
-        throw e;
+        if (!getRuntimeProgramSources(props.shaderCode.name)) throw e;
+        // its status (`getProgramStatus`), not a throw: a runtime program's code is not the app's to fix at runtime, and
+        // its render item is made as any (a failed program never draws)
+        const message = e instanceof Error ? e.message : String(e);
+        programFailures.set(props.shaderCode.name, message);
+        const variant = (props.defineValues.dRenderVariant?.ref.value || '') as string;
+        program = createFailedProgram(variant, [{ message }]);
       }
       if (program.variant !== 'compute') {
         pendingPrograms.add(program);

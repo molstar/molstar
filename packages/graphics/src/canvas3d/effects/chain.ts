@@ -27,7 +27,7 @@ import {
   EffectStages,
   underHelpers,
 } from './effect.js';
-import { type CanvasEffect, EffectUnlisted } from './effect-list.js';
+import { type CanvasEffect, type EffectHolder, listenUnlisted, unlisten } from './effect-list.js';
 import { ToneMappingEffect } from './tone-mapping.js';
 
 /** The output step's value where it draws though off: a clamp (`EffectChain.setHdr`) */
@@ -74,7 +74,18 @@ function stageOf(effect: ScreenEffect): EffectStage {
   return effect.underlay ? EffectStages[0] : effect.stage;
 }
 
-/** `effects` (in stage order) with the output step where they lack it: at its stage, by its order, after the underlays */
+/** whether `a` declares a class constraint putting it before `b` (`ScreenEffect.after`, `before`, as `orderEffects`) */
+function precedes(a: ScreenEffect, b: ScreenEffect) {
+  return !!(
+    (b.after && a.classes?.some((c) => b.after!.includes(c))) ||
+    (a.before && b.classes?.some((c) => a.before!.includes(c)))
+  );
+}
+
+/**
+ * `effects` (in stage order) with the output step where they lack it: at its stage, after the underlays, by the class
+ * constraints of the effects of its stage (`orderEffects`), what they leave open by its order
+ */
 function withOutputStep(effects: readonly ScreenEffect[]): readonly ScreenEffect[] {
   if (effects.includes(ToneMappingEffect)) return effects;
   const stage = EffectStages.indexOf(ToneMappingEffect.stage);
@@ -89,7 +100,22 @@ function withOutputStep(effects: readonly ScreenEffect[]): readonly ScreenEffect
     if (s > stage || (s === stage && e.order > ToneMappingEffect.order)) break;
     at++;
   }
+  // after the last effect of its stage to precede it, before the first to follow it (the former where they contradict)
+  let lower = 0;
+  let upper = effects.length;
+  for (let i = 0; i < effects.length; ++i) {
+    const e = effects[i];
+    if (e.underlay || EffectStages.indexOf(e.stage) !== stage) continue;
+    if (precedes(e, ToneMappingEffect)) lower = i + 1;
+    if (upper === effects.length && precedes(ToneMappingEffect, e)) upper = i;
+  }
+  at = Math.max(lower, Math.min(at, upper));
   return [...effects.slice(0, at), ToneMappingEffect, ...effects.slice(at)];
+}
+
+/** Whether `effects` list another descriptor of the output step's id (`ToneMappingEffect` replaced) */
+function isOutputStepReplaced(effects: readonly ScreenEffect[]) {
+  return effects.some((e) => e.id === ToneMappingEffect.id && e !== ToneMappingEffect);
 }
 
 /** A mutable `EffectIO`: one per chain, no allocation per frame */
@@ -100,7 +126,7 @@ type MutableIO = { -readonly [K in keyof EffectIO]: EffectIO[K] };
  * reading the last one's result; the last draws into the output, the others into the chain's targets (alternating).
  * The effects are the view's (`use`: its `EffectList.screen`), the instances the chain's, one per descriptor
  */
-export class EffectChain {
+export class EffectChain implements EffectHolder {
   /** the result where no output is given */
   readonly target: RenderTarget;
   /**
@@ -130,6 +156,11 @@ export class EffectChain {
    * light above 1 whatever the view lists (`setHdr`), the encode to sRGB of linear light
    */
   private withOutputStep: readonly ScreenEffect[];
+  /**
+   * whether another descriptor of the output step's id is listed (a replacement, `EffectList.replace`): the value of
+   * that id its, the output step drawn as a clamp (`OutputStepOff`)
+   */
+  private outputStepReplaced = false;
   /**
    * made when an effect first draws or is checked for support (`collect`), kept after: its programs then linked
    * only for effects that draw, its targets' storage released by `PassTargets` when unused
@@ -179,10 +210,9 @@ export class EffectChain {
     };
     this.effects = effects;
     this.withOutputStep = withOutputStep(effects);
+    this.outputStepReplaced = isOutputStepReplaced(effects);
     this.builder = new PassEffectBuilder(graphics);
-    this.ref = new WeakRef(this);
-    Chains.add(this.ref);
-    listenUnlisted();
+    this.ref = listenUnlisted(this);
     this.io = {
       input: this.target.texture,
       output: this.target,
@@ -239,6 +269,12 @@ export class EffectChain {
   use(effects: readonly ScreenEffect[]) {
     this.effects = effects;
     this.withOutputStep = withOutputStep(effects);
+    this.outputStepReplaced = isOutputStepReplaced(effects);
+  }
+
+  /** the value `effect` draws with in `props` (enabled): its id's, but the output step's where its id is another's */
+  private valueOf(effect: ScreenEffect, props: EffectChainProps) {
+    return effect === ToneMappingEffect && this.outputStepReplaced ? OutputStepOff : props[effect.id];
   }
 
   /**
@@ -282,7 +318,7 @@ export class EffectChain {
     // or the view lists none (what is shown is never linear light, nor clipped by an 8-bit target unmapped)
     if (!props.enabled && !this.hdr) return active;
     for (const effect of this.hdr ? this.withOutputStep : this.effects) {
-      const value = props[effect.id];
+      const value = this.valueOf(effect, props);
       const outputStep = this.hdr && effect === ToneMappingEffect;
       if (!props.enabled && !outputStep) continue;
       if (!outputStep && (value === undefined || !effect.isEnabled(value, scene))) continue;
@@ -403,7 +439,7 @@ export class EffectChain {
       // linear light up to and into the output step (a chain without it: the samples' already encoded)
       effectIO.linear = this.colorSpace === 'linear' && (keepLight || i <= outputStep);
       effectIO.output = target;
-      const value = props.enabled ? props[effect.id] : undefined;
+      const value = props.enabled ? this.valueOf(effect, props) : undefined;
       instance.plan(builder, effectIO, value ?? (effect === ToneMappingEffect ? OutputStepOff : undefined));
       if (overlay) afterImage!(b, target as RenderTarget);
       if (last) return target === output ? 'output' : (target as RenderTarget);
@@ -429,8 +465,8 @@ export class EffectChain {
     return count;
   }
 
-  /** in `Chains`, until disposed */
-  private readonly ref: WeakRef<EffectChain>;
+  /** listening for descriptors no list holds any more (`listenUnlisted`), until disposed */
+  private readonly ref: WeakRef<EffectHolder>;
 
   /** Drops the instance of `effect` (no list holds it any more, `EffectUnlisted`): made again on its next use */
   drop(effect: CanvasEffect) {
@@ -441,28 +477,12 @@ export class EffectChain {
   }
 
   dispose() {
-    Chains.delete(this.ref);
+    unlisten(this.ref);
     for (const instance of this.instances.values()) instance.dispose();
     this.instances.clear();
+    // the chain's own targets, made through the passes' targets: freed with it, not kept registered there
+    this.target.destroy();
+    for (const target of this.internal) target.destroy();
+    for (const target of this.internalHdr) target.destroy();
   }
-}
-
-/**
- * The chains not disposed, held weakly: a chain its pass dropped without disposing it (a context replaced, a pass made
- * again) is collected with what it holds, not kept by the module-level signal (`EffectUnlisted`)
- */
-const Chains = new Set<WeakRef<EffectChain>>();
-let listening = false;
-
-/** One subscription for every chain: a descriptor no list holds any more dropped from each, the collected ones forgotten */
-function listenUnlisted() {
-  if (listening) return;
-  listening = true;
-  EffectUnlisted.subscribe((effect) => {
-    for (const ref of Chains) {
-      const chain = ref.deref();
-      if (chain) chain.drop(effect);
-      else Chains.delete(ref);
-    }
-  });
 }
