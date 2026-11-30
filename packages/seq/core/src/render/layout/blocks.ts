@@ -165,6 +165,7 @@ function thinLabels(
   text: TextMetrics,
   config: RenderConfig,
   prefix: string,
+  inset = 0,
 ): void {
   const strips = p.strips;
   const n = strips.n;
@@ -193,7 +194,8 @@ function thinLabels(
       for (let j = i + k; j <= e; j += k) if (j !== last) return strips.axes[j].x0;
       return limit;
     };
-    const room = (i: number, k: number) => nextAt(i, k) - strips.axes[i].x0;
+    // a label on the ruler's line starts `inset` into its block
+    const room = (i: number, k: number) => nextAt(i, k) - strips.axes[i].x0 - inset;
     for (let k = 1; k <= 2 * (e - a + 1); k *= 2) {
       last = a + Math.floor((e - a) / k) * k;
       if (text.measure(font, want(last)) + StrideGap <= room(last, k)) last = -1;
@@ -558,6 +560,9 @@ export class BlockPlacement extends StripPlacement {
    * that band's top, NaN otherwise; each label's x span (`[start, end, …]`), what the ruler's numbers clear.
    */
   rulerLabelY = Number.NaN;
+  rulerLabelH = 0;
+  /** The label font's size as the layout read it (a draw parses no font). */
+  labelSize = 0;
   rulerLabels = new Float64Array(8);
   rulerLabelN = 0;
   /** Each strip's block's label (and the block's first unit: `strips.first`). */
@@ -746,12 +751,12 @@ const RulerLabelInset = 2;
  */
 function rulerLabelSpans(p: BlockPlacement, text: TextMetrics, config: RenderConfig): void {
   const strips = p.strips;
-  p.rulerLabelY = strips.bandY[0];
   if (p.rulerLabels.length < 2 * strips.n) p.rulerLabels = new Float64Array(2 * strips.n);
   let n = 0;
   for (let i = 0; i < strips.n; i++) {
     const label = p.shown[i];
-    if (!label) continue;
+    // a chip's label is in its pill, never on the line
+    if (!label || strips.chip[i]) continue;
     const x = strips.axes[i].x0 + RulerLabelInset;
     p.rulerLabels[2 * n] = x;
     p.rulerLabels[2 * n + 1] = x + text.measure(config.labelFont, label);
@@ -780,10 +785,13 @@ export function placeBlocks(
   // row whose first track draws a ruler, `blocks.labels: ruler`): none either, the labels drawn on that line
   const named = section.params.labels !== 'none';
   const onRuler = named && !p.stacked && config.blocks.labels === 'ruler' && nb > 0 && drawsRuler(ctx.bands[0].layers);
-  p.labelRow = named && !onRuler ? fontSize(config.labelFont) + 4 : 0;
-  p.rulerLabelY = Number.NaN;
+  p.labelSize = fontSize(config.labelFont);
+  p.labelRow = named && !onRuler ? p.labelSize + 4 : 0;
   p.rulerLabelN = 0;
   const top = ctx.box.y;
+  // the ruler band's top and height (its row's first band, below no label row): where the labels and the runs' are
+  p.rulerLabelY = onRuler ? top + (ctx.pads ? ctx.pads[0] : 0) : Number.NaN;
+  p.rulerLabelH = onRuler ? ctx.heights[0] : 0;
   const u0 = axis.u0;
   const u1 = axis.u1;
   const x0 = axis.x0;
@@ -915,7 +923,7 @@ export function placeBlocks(
         ? fitLabel(ctx.text, config, label, Math.min(a.width, slots[b]))
         : inRun
           ? ''
-          : fitBlockLabel(ctx.text, config, block, a.width, prefix);
+          : fitBlockLabel(ctx.text, config, block, onRuler ? a.width - RulerLabelInset : a.width, prefix);
       p.labelRoom[i] = a.width;
       p.strideable[i] = chip || inRun || p.stacked ? 0 : 1;
       strips.top[i] = rowTop;
@@ -939,7 +947,8 @@ export function placeBlocks(
         by += pt + ctx.heights[j] + pb;
       }
     }
-  if (!p.stacked && (p.labelRow || onRuler)) thinLabels(p, blocks, ctx.text, config, prefix);
+  if (!p.stacked && (p.labelRow || onRuler))
+    thinLabels(p, blocks, ctx.text, config, prefix, onRuler ? RulerLabelInset : 0);
   if (onRuler && strips.n) rulerLabelSpans(p, ctx.text, config);
   // past its cap its tracks scroll (_spec/README.md "Render", Section scroll): a row's below its label row and ruler,
   // its foot kept below the box; a stack's rows whole
@@ -1070,12 +1079,16 @@ export function blockChrome(
     drawRuns(s, p, out);
     return;
   }
+  if (pass !== 'labels') return;
   const onRuler = !Number.isNaN(p.rulerLabelY);
-  if (pass !== 'labels' || (!p.labelRow && !onRuler)) return;
   const g = out.args;
   // the label font's size as the layout read it (its row less 4 px): a draw parses no font (a regex's match allocates)
   const size = p.labelRow - 4;
-  if (strip < 0 && p.labelRow) drawRunLabels(s, p, out, size);
+  // `labels: none`: nothing of the labels (a navigator's zoom strip)
+  if (!p.labelRow && !onRuler) return;
+  // the runs' labels in the label row, or on the ruler's line; the foot's brackets and closing run either way
+  if (strip < 0)
+    drawRunLabels(s, p, out, onRuler ? rulerBaseline(p.rulerLabelY, p.rulerLabelH) : p.tracksTop - p.labelRow + size);
   for (let i = 0; i < strips.n; i++) {
     // a chip's label is in its letters' pill where the pill is drawn
     if (strips.chip[i] && hasPill(s, i)) continue;
@@ -1088,7 +1101,7 @@ export function blockChrome(
       ? rulerBaseline(strips.bandY[i * strips.bands], strips.bandH[i * strips.bands])
       : strips.top[i] + size;
     g[2] = 0;
-    g[3] = Math.max(0, p.labelRoom[i] - (onRuler ? RulerLabelInset : 0));
+    g[3] = Math.max(0, p.labelRoom[i] - (onRuler && !strips.chip[i] ? RulerLabelInset : 0));
     g[4] = s.tokens.colors[onRuler ? 'msui-text' : 'msui-text-muted'];
     out.textArgs(label, AnchorStart, s.config.labelFont);
   }
@@ -1128,15 +1141,16 @@ function drawRuns(s: SectionLayout, p: BlockPlacement, out: PassWriter): void {
  * The runs' labels in the label row, the groups' brackets with their assemblies' names and the closing run's label in
  * the row under the tracks (the labels pass, once a section).
  */
-function drawRunLabels(s: SectionLayout, p: BlockPlacement, out: PassWriter, size: number): void {
+function drawRunLabels(s: SectionLayout, p: BlockPlacement, out: PassWriter, labelY: number): void {
   const g = out.args;
   const muted = s.tokens.colors['msui-text-muted'];
   const font = s.config.labelFont;
+  const size = p.labelSize;
   for (let r = 0; r < p.runN; r++) {
     const text = p.runText[r];
     if (!text) continue;
     g[0] = p.runX[r] + 4;
-    g[1] = p.tracksTop - p.labelRow + size;
+    g[1] = labelY;
     g[2] = 0;
     g[3] = Math.max(0, p.runW[r] - 8);
     g[4] = muted;

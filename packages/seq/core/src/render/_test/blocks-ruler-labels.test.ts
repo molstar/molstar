@@ -10,9 +10,9 @@
 
 import { createSeqSpec } from '@molstar/seqx-core/lang';
 import { describe, expect, it } from 'vitest';
-import type { BlockPlacement, RulerLay } from '../index.js';
+import { type BlockPlacement, type Frame, recordDrawLists, type RulerLay } from '../index.js';
+import { genomeSpec, toyGenome, twoGenomesSpec } from './genome-fixtures.js';
 import { settle } from './helpers.js';
-import { layerLay } from './small-helpers.js';
 
 const Size = { width: 800, height: 400 };
 
@@ -39,6 +39,23 @@ function tickLabels(lay: RulerLay): [number, number][] {
   return out;
 }
 
+/** Every strip's ruler lay (the first band's first layer), in strip order. */
+function rulerLays(f: Frame): RulerLay[] {
+  const s = f.layout.sections[0];
+  const bands = s.placement.strips.bands;
+  return s.lays.filter((_, k) => k % bands === 0).map((l) => l[0].lay as RulerLay);
+}
+
+/** The labels pass's texts: `[text, y]`. */
+const texts = (f: Frame): [string, number][] =>
+  recordDrawLists(f.lists, ['labels'])
+    .split('\n')
+    .filter((l) => l.startsWith('text '))
+    .map((l) => {
+      const m = /^text "((?:[^"\\]|\\.)*)" ([-\d.]+) ([-\d.]+)/.exec(l)!;
+      return [m[1], Number(m[3])];
+    });
+
 describe('block labels on the ruler line', () => {
   it('the default: a label row above the tracks, none on the ruler', async () => {
     const f = await (await settle(spec())).frame({ size: Size });
@@ -57,10 +74,18 @@ describe('block labels on the ruler line', () => {
     expect(p.rulerLabelN).toBe(2);
     expect(p.rulerLabels[0]).toBeGreaterThanOrEqual(p.strips.axes[0].x0);
     expect(p.rulerLabels[2]).toBeGreaterThanOrEqual(p.strips.axes[1].x0);
-    // the first block's numbers clear its label (and still number it)
-    const ticks = tickLabels(layerLay<RulerLay>(f, 0));
-    expect(ticks.length).toBeGreaterThan(0);
-    for (const [a] of ticks) expect(a).toBeGreaterThan(p.rulerLabels[1]);
+    // each block's numbers clear its label (and still number it): both blocks
+    const lays = rulerLays(f);
+    expect(lays).toHaveLength(2);
+    lays.forEach((lay, i) => {
+      const ticks = tickLabels(lay);
+      expect(ticks.length).toBeGreaterThan(0);
+      for (const [a] of ticks) expect(a).toBeGreaterThan(p.rulerLabels[2 * i + 1]);
+    });
+    // each label drawn on the ruler's line, at its block's start
+    const drawn = texts(f).filter(([t]) => t === 'Heavy chain' || t === 'Light chain');
+    expect(drawn.map(([t]) => t)).toEqual(['Heavy chain', 'Light chain']);
+    expect(new Set(drawn.map(([, y]) => y)).size).toBe(1);
     const before = row.layout.sections[0].placement as BlockPlacement;
     expect(p.contentHeight).toBeLessThan(before.contentHeight);
   });
@@ -70,5 +95,28 @@ describe('block labels on the ruler line', () => {
     const p = f.layout.sections[0].placement as BlockPlacement;
     expect(p.labelRow).toBeGreaterThan(0);
     expect(p.rulerLabelN).toBe(0);
+  });
+
+  it('`ruler` with runs and groups: the runs’ labels on the ruler’s line, the brackets and their names in the foot', async () => {
+    const runs = await (await settle(genomeSpec(toyGenome(25, 3000)), [], { blocks: { labels: 'ruler' } })).frame({
+      size: { width: 1200, height: 300 },
+    });
+    const p = runs.layout.sections[0].placement as BlockPlacement;
+    expect(p.labelRow).toBe(0);
+    expect(p.runN).toBeGreaterThan(0);
+    const run = p.runText.slice(0, p.runN).find((t) => /contigs$/.test(t))!;
+    const line = texts(runs).find(([t]) => t === run);
+    expect(line).toBeDefined();
+    // on the ruler band (its top to its foot)
+    expect(line![1]).toBeGreaterThan(p.rulerLabelY);
+    expect(line![1]).toBeLessThanOrEqual(p.rulerLabelY + p.rulerLabelH);
+    const groups = await (await settle(twoGenomesSpec(), [], { blocks: { labels: 'ruler' } })).frame({
+      size: { width: 1200, height: 300 },
+    });
+    const g = groups.layout.sections[0].placement as BlockPlacement;
+    expect(g.footRow).toBeGreaterThan(0);
+    const names = texts(groups).map(([t]) => t);
+    expect(names).toContain('peach');
+    expect(names).toContain('grape');
   });
 });
