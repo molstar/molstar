@@ -676,25 +676,18 @@ export class SequenceRuntime {
     const hasHover = 'hover' in ctx.models;
     const loci = (t: Location) => lociOfTarget(table, t);
     const person = { origin: 'person' as const };
-    // what the band's pointer is over: a click's atoms (Seq*'s hover comes before its click)
-    let hovered: StructureElement.Loci | undefined;
+    let hovered: StructureElement.Loci | undefined; // under the band's pointer: a click's atoms (its hover is first)
     return {
       highlight: (t) => {
         if (!hasHover) return;
-        const l = t && loci(t);
-        hovered = l || undefined;
+        const l = (hovered = (t && loci(t)) || undefined);
         if (l) void run('hover.set', { target: bundleTarget(ref, l), surface: 'sequence' }, person);
         else void run('hover.clear', { surface: 'sequence' }, person);
       },
-      // the band's one click path: a click sets the selection; with Shift held (the one Shift gesture, the hover's
-      // `shift`) it extends it from the last pick to the residue under the pointer, as on the canvas (plugin ›
-      // Selection › Extend), never Seq*'s own range alone in place of the rest
       select: (t) => {
-        const shift = hasHover && (ctx.models.hover as HoverModel).shift.value;
-        if (shift && hovered) {
-          void run('selection.extend', { target: bundleTarget(ref, hovered) }, person);
-          return;
-        }
+        // the band's one click path; Shift held: extended to the residue under it (plugin › Selection › Extend)
+        if (hovered && hasHover && (ctx.models.hover as HoverModel).shift.value)
+          return void run('selection.extend', { target: bundleTarget(ref, hovered) }, person);
         const l = t && loci(t);
         if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
         // a click on nothing clears the selection of any kind (plugin › Selection › A selection of any kind)

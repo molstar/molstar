@@ -133,10 +133,11 @@ export const Clipping = selectionStory(
     },
   },
   [
-    'check: Cut lists Front away, Slab and Around it, each saying what it does; the front cut away through the ligand, the ligand kept whole (its pocket open; "Kept whole" says its atoms); the row "Plane 1" with what it cuts, Draw in the scene and Remove; its editor open: the shape strip, Cut away the other side, the folds.',
+    'check: Cut: the shape strip (Plane, Sphere, Box, Cylinder, Cone) once, then Through the middle, Around the selection (greyed for a plane: it has no inside) and Draw, each saying what it makes for the shape; the front cut away through the ligand, the ligand kept whole (its pocket open; "Kept whole" says its atoms); the row "Plane 1" with what it cuts, Draw in the scene and Remove; its editor open (no shape switch: a cut keeps its shape): Cut away the other side, the folds.',
+    'check: Draw (pick Sphere first): the chip says how to drag, the cursor a crosshair, the camera’s drag off; press on the ligand and drag: a dashed circle, the rest dimmed; release: a sphere kept around the press at the ligand’s depth (one undo step), its handles on, Draw no longer pressed; Esc during a drag cancels it; a Box drag a rectangle, a Plane drag a line and its arrow.',
     'check: the clip tool’s chip over the canvas ("Clip", "Drag a handle to move, turn or size the cut", Esc, Done); the cut’s handles in 3D: drag an arrow (it moves; one undo step on release), a ring (it turns), a knob (it sizes); a click on a handle never selects nor focuses; Esc or Done hides them.',
     'check: fold Clipping, open Color or switch to Scene: the handles and their translucent body go, the cut stays; open Clipping again: they come back.',
-    'check: Slab: a box keeping a slice through the ligand, its Depth slider under the flip; Around it: a sphere keeping the pocket, its Diameter; Settings › Ghost on shows what the cut removes as a faint tint; Cut by Instance says "whole copies".',
+    'check: Box › Through the middle: a slab keeping a slice through the ligand, its Depth slider under the flip; Sphere › Around the selection: a sphere keeping the pocket, its Diameter (a box or a cylinder around it alike); Settings › Ghost on shows what the cut removes as a faint tint; Cut by Instance says "whole copies".',
     'check: New cuts › Representations narrowed to one type cuts only that type; Scene’s row menu “Clip this…” on the polymer makes a plane, active.',
     ...gestures,
   ],
@@ -177,7 +178,7 @@ export const Move = selectionStory(
     },
   },
   [
-    'check: Move lists the two structures (a row each, the second picked); Move it by hand is pressed and its handles are on the second copy at a fixed size on screen: drag an arrow (it slides), a ring (it turns), the center (it moves in the screen’s plane); the release is one undo step and the numbers follow.',
+    'check: Move: one compact picker (Structures, then Components: "Polymer of 1CBS"), the second copy picked; select a ligand: its component ("Ligand of 1CBS") is shown and moves alone; Move it by hand is pressed and its handles are on the second copy at a fixed size on screen: drag an arrow (it slides), a ring (it turns), the center (it moves in the screen’s plane); the release is one undo step and the numbers follow.',
     'check: type a turn (Turn axis 0 1 0, Turn 90): the copy turns about its center; Reset puts it back where it was loaded; Done hides the handles; Esc during a drag cancels it, a second Esc ends the tool.',
     'check: Scene’s row menu Move… on the first structure puts the handles on it and opens this section.',
     ...gestures,
