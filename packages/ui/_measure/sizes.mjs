@@ -27,8 +27,8 @@ const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefi
 
 /** Bound and entry of each case, bytes (minified). */
 const AllCases = [
-  { name: 'headless models', entry: 'models.ts', target: 203_000 },
-  { name: 'commands alone', entry: 'commands.ts', target: 180_000 },
+  { name: 'headless models', entry: 'models.ts', target: 214_000 },
+  { name: 'commands alone', entry: 'commands.ts', target: 188_000 },
 ];
 
 const Cases = only ? AllCases.filter((c) => c.entry === only) : AllCases;

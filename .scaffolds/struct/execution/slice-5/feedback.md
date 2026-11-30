@@ -571,6 +571,8 @@ decided are marked (d); `question`s go to the review gate (Gate 1) unless answer
 
 - The PAE items (the secondary tone, the faint diagonal, the legend's names, the glyph): with the extensions' pass.
 - `packages/struct/TODO.md`'s list and the extensions' TODOs (above): slice-6's plan picks them.
+- `move.set` drops a structure's streamed density channels; moving it back and turning streaming on again does not
+  restore them (found by TX, 2026-11-30; older behaviour, the move command untouched): to STATE's Move item.
 - Watched, no lane (B6, each with its seed): `video-export/src/_test/struct-viewer.test.tsx` › "the stub adds the
   output only…" red at the base with `--sequence.shuffle --sequence.seed=4711` (`expected 'loaded' to be 'stub'`: an
   earlier file loads the extension; found by TX, confirmed by the orchestrator, 2026-11-30); the export test, `pairs-filter-bins`, the representative test under load, `webgpu-bundle-frag-

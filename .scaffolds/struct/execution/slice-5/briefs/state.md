@@ -19,7 +19,8 @@ and edits (your bucket) and the entries it names.
    per cut; Depth and every slider scrub (one step, the same element); the Representations checklist one transaction
    judged at close (refused empty, rolled back with its reason). Proof: view tests red on the parent.
 2. **Move on transactions**: `Show` keyed by the pose's ref, reading `models.move.poses`; Turn and Position scrub.
-   Proof: view tests red on the parent.
+   `move.set` no longer drops the structure's streamed density channels (TX's find: moved and moved back, streaming on
+   again, the channels gone). Proof: view and plugin tests red on the parent.
 3. **Scene's inspector on transactions**: from EC-42's whole-form hold and the capture wrapper to the form's
    transactions; the pick switch without an empty frame; the eye through `models.scene.edit`; the pending wait
    (`delayed`, the status bridge's `busyAfterMs`) for a row's "loading". Proof: tests red on the parent; the look.

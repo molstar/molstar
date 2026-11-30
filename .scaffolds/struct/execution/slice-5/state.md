@@ -12,9 +12,7 @@ at Gate 1.
 
 ## In progress
 
-- TX (`briefs/tx.md`, strong, a fresh agent): items 1–3, 5–6 and item 4 in part committed (7 commits); resumed for
-  item 4's rest (looks, the canvas look, cuts, poses) and the skipped checks; running in `.claude/worktrees/tx` (base: 4,782 tests green; tsc, lint,
-  format green; `check:workspace` red at the base in a fresh worktree: `registry-dump.mjs` reads built `lib/`).
+- TX: merged (`77599a6f4`; merge checks green: 6,425 tests, layout 915 pages 0).
 - MOCKS: merged (`18589a784`); its questions wait for Gate 1.
 
 TX's look (the orchestrator, 2026-11-30, 1TQN at `43f06ef75`): Density's opacity scrubbed by a real drag (the same

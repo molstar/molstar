@@ -6,7 +6,7 @@
 - [x] GATE 0: stage 1 started on the author's words ("start with implementing the transaction pattern … and the UI mocks where needed")
 
 <!-- Stage 1: the pattern and the mocks -->
-- [ ] **TX** (`briefs/tx.md`, strong) ui's transactions on `CommandManager`, `endGesture`, the forms' phases; the cleared cell's status; the plugin's overlay and the three models; the hidden flag; Density's inspector on it; the design into `design/` and the specs
+- [x] **TX** (`briefs/tx.md`, strong, `77599a6f4`) ui's transactions on `CommandManager`, `endGesture`, the forms' phases; the cleared cell's status; the plugin's overlay and the three models; the hidden flag; Density's inspector on it; the design into `design/` and the specs
 - [x] **MOCKS** (`briefs/mocks.md`, strong, `18589a784`) actions vs content, Selection's header, Measure's actions, the row pattern, the concise expander, the toast's band, the inspector's reset, Show as merged, Clipping's Cut and draw gesture, the sequence band, the command menu's form
 
 <!-- Gate 1: the review -->

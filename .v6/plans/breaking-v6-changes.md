@@ -1640,3 +1640,19 @@ built-in feature's behavior may take its params from the engine (read on first a
 the function or calls `plugin.behaviors.params(id)` (new, a Promise). `BehaviorInfo.category` is new and required.
 Why: the focus surroundings' params are the engine's own representation params (Struct\* slice-2, FOCUS).
 
+
+## State: a cell cleared below a Null object; `StateObjectSelector.isOk`
+
+A cell whose parent became a Null object now ends with status `ok` and no object (before: it stayed `pending`, and a
+whole subtree with it). `StateObjectSelector.isOk` requires a non-Null object, so it is false for such a cell, and
+`checkValid()` throws for it; code that read `isOk` as `status === 'ok'` checks the object too. Why: an emptied
+component (an entity hidden) left its rows "loading" for good (Struct\* slice-5, TX; core `reconcile.md` §5).
+
+## Struct\*'s optimistic transactions: ui commands' `awaitsEdits`, `beginGroup`'s `{ discard }`, `hiddenParts`
+
+Additions, approved by the author (2026-11-30): a ui command's `awaitsEdits` (the run waits for open edits before its
+lane, as saving does); `HistoryModel.beginGroup`'s end takes `{ discard }` (a cancelled gesture leaves no step, the
+redo stack kept); core `StateTransform.State.hiddenParts` (a flag without a version, saved as an array; a session's
+`cell:hidden-parts` key); `FieldBinding.gesture`. `ParamsFormModel.load` keeps parts equal to the current values
+(`keepSame`): loading an equal copy no longer notifies the rows. Why: edits are optimistic transactions, one step per
+gesture (Struct\* slice-5, TX).
