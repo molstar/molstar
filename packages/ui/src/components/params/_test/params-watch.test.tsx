@@ -125,7 +125,8 @@ describe('the params form rows as views of their field', () => {
     const container = mount(form);
     const vec = () =>
       [...container.querySelectorAll<HTMLInputElement>('input[aria-label^="Vector"]')].map((i) => i.value);
-    expect(vec()).toEqual(['1', '2', '3']);
+    // at the fixed precision while not focused (styles §5, numbers)
+    expect(vec()).toEqual(['1.00', '2.00', '3.00']);
     expect(container.textContent).toContain('0.2–0.6');
     expect(container.textContent).toContain('Identity');
 
@@ -138,7 +139,7 @@ describe('the params form rows as views of their field', () => {
         form.set('i', [0.1, 0.9]);
       }),
     ).toBe(3);
-    expect(vec()).toEqual(['4', '5', '6']);
+    expect(vec()).toEqual(['4.00', '5.00', '6.00']);
     expect(container.textContent).toContain('4 × 4 matrix');
     expect(container.textContent).toContain('0.1–0.9');
   });

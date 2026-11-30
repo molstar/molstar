@@ -43,7 +43,7 @@ import { classes } from './_generated/extra-controls.module.css.js';
 import { classes as form } from './_generated/params-form.module.css.js';
 import type { FieldBinding } from './field-binding.js';
 import type { ParamsFormLabels } from './labels.js';
-import { formatNumber, frameInput, holdNumber, NumberInput, setValue } from './number-input.js';
+import { formatNumber, frameInput, holdNumber, NumberInput, setValue, showNumber } from './number-input.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
 /** A form row: the label (its text and help) on the label column, the control on the value column (styles §5). */
@@ -376,6 +376,9 @@ export function MultiSelectRow(props: {
 }
 
 /** Three numbers in a row (x, y, z), each its own small field, sharing the value column; each keeps to the range. */
+/** A coordinate's decimals while its field is not focused (three fields share a row: "-19.06" fits, "-19.0573" not). */
+const Vec3Digits = 2;
+
 export function Vec3Control(props: {
   param: PD.Vec3;
   binding: FieldBinding;
@@ -383,8 +386,11 @@ export function Vec3Control(props: {
   labels: ParamsFormLabels;
 }) {
   const { param, binding } = props;
+  // a coordinate without a step at a fixed precision that fits its field, the full value on focus (styles §5, numbers)
+  const digits = param.step === undefined ? Vec3Digits : undefined;
   const inputs = (['x', 'y', 'z'] as const).map((axis, i) => (
     <NumberInput
+      digits={digits}
       class={form.number}
       aria-label={props.labels.axis(props.label, axis)}
       data-tip={props.labels.axis(undefined, axis)}
@@ -399,7 +405,7 @@ export function Vec3Control(props: {
   )) as HTMLInputElement[];
   watch([binding.value], () => {
     const v = binding.value.value as number[] | undefined;
-    for (let i = 0; i < inputs.length; i++) setValue(inputs[i], formatNumber(v?.[i], param.step));
+    for (let i = 0; i < inputs.length; i++) showNumber(inputs[i], v?.[i], param.step, digits);
   });
   return <div class={classes.vec}>{inputs}</div>;
 }

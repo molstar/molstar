@@ -261,29 +261,27 @@ describe('the Selection panel (F-SEL-11)', () => {
     await plugin.api.representation.clearLayers({});
   });
 
-  it('Color: the kind a select, never a strip that wraps (ui styles §5); the swatches one line of nine columns', async () => {
+  it("Color: the kind a strip of icons (its name in the heading and each tooltip, as Scene's Type); the swatches one line of nine columns", async () => {
     await open();
     const body = section('color');
-    // the one radio group is the swatches' (tiles, no names)
     const groups = [...body.querySelectorAll<HTMLElement>('[role="radiogroup"]')];
-    expect(groups).toHaveLength(1);
-    expect(groups[0].querySelectorAll('[role="radio"]')).toHaveLength(9);
-    expect(groups[0].textContent).toBe('');
-    expect(groups[0].style.getPropertyValue('--msui-swatches-columns')).toBe('9');
-    const kind = body.querySelector<HTMLButtonElement>('button[aria-label="Kind"]')!;
-    expect(kind.getAttribute('aria-haspopup')).toBe('listbox');
-    expect(kind.textContent).toContain('Color');
-    kind.click();
+    expect(groups).toHaveLength(2);
+    // the kind: four icons, no names on them (they would wrap: ui styles §5), each named for its tooltip
+    const kind = groups[0];
+    const kinds = [...kind.querySelectorAll<HTMLElement>('[role="radio"]')];
+    expect(kinds.map((k) => k.getAttribute('aria-label'))).toEqual(['Color', 'Transparency', 'Glow', 'Material']);
+    expect(kinds.every((k) => k.querySelector('svg'))).toBe(true);
+    expect(body.textContent).toContain('Kind');
+    // the swatches (tiles, no names)
+    const swatches = groups[1];
+    expect(swatches.querySelectorAll('[role="radio"]')).toHaveLength(9);
+    expect(swatches.textContent).toBe('');
+    expect(swatches.style.getPropertyValue('--msui-swatches-columns')).toBe('9');
+    kinds[1].click();
     await settle();
-    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
-      .find((o) => o.textContent === 'Transparency')!
-      .click();
-    await settle();
-    expect(
-      m!.el.querySelector<HTMLButtonElement>('[data-section="color"] button[aria-label="Kind"]')!.textContent,
-    ).toContain('Transparency');
+    expect(m!.viewer.root.querySelector('[data-section="color"]')!.textContent).toContain('Transparency');
     // the amount's form in the swatches' place
-    expect(section('color').querySelector('[role="radiogroup"]')).toBeNull();
+    expect(section('color').querySelectorAll('[role="radiogroup"]')).toHaveLength(1);
     expect(section('color').querySelector('input[type="range"]')).not.toBeNull();
   });
 

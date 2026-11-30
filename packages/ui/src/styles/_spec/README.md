@@ -34,6 +34,9 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   in capitals, names spelled their own way (`nameToLabel`, `forms/labels.ts`: "Pixel scale", "XR", "Target FPS",
   "Hi-Z"). Why: title case reads as a heading on every row, and a name's raw form ("Xr") is no word.
 - Tabular figures wherever numbers stack (`.msui-num`).
+- **Numbers at a fixed precision** where a field is narrower than its value (a vector's three fields: 2 decimals,
+  `Vec3Control`; `NumberInput`'s `digits`, `showNumber`), the full value while the field is focused, so what is typed
+  starts from what is held. Why: "-19.0573" was cut mid-digit in Move's Position (the author's review, 2026-11-30).
 - **Overflow**: text that is cut off fades at its end (`msui-fade-overflow`, no ellipsis), but only variable content (a
   name, data in a row, a file name). The UI's own labels (buttons, choices, options, menu items, tabs) are never cut:
   they fit, their control grows, or their group wraps. Why: a cut label hides what an action does; a cut name is still
@@ -179,8 +182,10 @@ Things that belong together visually share a column; each column is a token, so 
   settings (params §2). `Choices` is a form row of primary picks with their icons (Show as's types) or of one-click
   actions, on columns it declares. Why: strips everywhere made forms tall and a long name wrapped one segment alone onto
   a second line (the author, 2026-11-27: "I think going with dropdowns for these is better. The 'segmented' … select
-  should prolly be used in a more targettted way"). ui's uses: the tool chip's modes (Measure's four kinds: a strip);
-  the command menu's second control (a query's language: a `Select`).
+  should prolly be used in a more targettted way"). A strip of modes carries an icon on each (with its name where the
+  names fit: Export's Image | Animation; alone where they would wrap, its name in the heading and the tooltip: Color's
+  Kind, Scene's Type). ui's uses: the tool chip's modes (Measure's four kinds: a strip); the command menu's second
+  control (a query's language: a `Select`).
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
   `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);

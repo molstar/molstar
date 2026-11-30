@@ -53,6 +53,21 @@ export function formatNumber(v: number | undefined, step?: number): string {
   return v.toFixed(Math.max(digits, Math.min(MaxDigits, getPrecision(round(v, MaxDigits)))));
 }
 
+/**
+ * A number shown at a fixed precision while its field is not focused (`digits` decimals, trailing zeros kept so a column
+ * of them aligns: "-19.06"), the full value (`formatNumber`) while it is: a coordinate fits its field, and what is typed
+ * starts from what is held (styles §5, numbers). Without `digits`, always the full value.
+ */
+export function showNumber(el: HTMLInputElement, v: number | undefined, step?: number, digits?: number) {
+  const focused = el.ownerDocument?.activeElement === el;
+  setValue(
+    el,
+    digits === undefined || focused || v === undefined || !Number.isFinite(v)
+      ? formatNumber(v, step)
+      : v.toFixed(digits),
+  );
+}
+
 /** An input's value ('' for none), written only when it differs (a write moves the caret). */
 export function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: unknown) {
   const v = value === null || value === undefined ? '' : String(value);
@@ -75,6 +90,8 @@ export function NumberInput(props: {
   'aria-label'?: string;
   'aria-labelledby'?: string;
   'data-tip'?: string;
+  /** Shown at this many decimals while not focused, the full value while it is (`showNumber`). */
+  digits?: number;
 }): HTMLInputElement {
   // Enter applies at once (a keydown some ancestor handles never reaches the browser's own `change`); the `change` that
   // follows it, if any, is the same text: skipped, until the next typing
@@ -87,6 +104,7 @@ export function NumberInput(props: {
     if (v !== undefined && Number.isFinite(v) && !Object.is(v, current)) props.commit(v);
     input.value = formatNumber(v, range?.step);
   };
+  const step = () => (typeof props.range === 'function' ? props.range() : props.range)?.step;
   return (
     <input
       class={props.class}
@@ -98,6 +116,8 @@ export function NumberInput(props: {
       onInput={() => {
         applied = false;
       }}
+      onFocus={(e) => props.digits !== undefined && showNumber(e.currentTarget, props.current(), step(), props.digits)}
+      onBlur={(e) => props.digits !== undefined && showNumber(e.currentTarget, props.current(), step(), props.digits)}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' || e.isComposing) return;
         applied = true;

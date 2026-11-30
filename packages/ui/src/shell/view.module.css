@@ -526,7 +526,10 @@
     --msui-params-level: 1;
   }
   /* A concise fold in it (a cut's Position and size): its form two levels in, still on the section's column. */
-  & [data-variant="concise"][data-open] > [role="region"] > :where(.msui-params-params-form-form, .msui-params-params-form-group),
+  &
+    [data-variant="concise"][data-open]
+    > [role="region"]
+    > :where(.msui-params-params-form-form, .msui-params-params-form-group),
   & [data-variant="concise"][data-open] > [role="region"] > :where(div:not([class])) > .msui-params-params-form-form {
     --msui-params-level: 2;
     --msui-params-label-cap: min(var(--msui-label), 40cqi);

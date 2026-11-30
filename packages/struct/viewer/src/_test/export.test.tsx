@@ -571,6 +571,8 @@ describe('the section ready for Animation: an `export-output` part (viewer › E
       expect(image().textContent).toContain('Image & animation');
       const options = () => [...switchOf()!.querySelectorAll<HTMLElement>('[role="radio"], button')];
       expect(options().map((o) => o.textContent?.trim())).toEqual(['Image', 'Animation']);
+      // an icon and a label on each, as the other strips (Color's Kind, Scene's Type)
+      expect(options().every((o) => o.querySelector('svg'))).toBe(true);
       expect(image().querySelector('[data-export-preview]')).not.toBeNull();
       const text = () => image().textContent ?? '';
       for (const row of ['Resolution', 'Axes', 'Legend', 'Format', 'Name']) expect(text()).toContain(row);

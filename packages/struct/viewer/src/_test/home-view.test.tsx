@@ -143,7 +143,7 @@ describe('the session line (F-HOME-1)', () => {
 });
 
 describe('the wells (F-LOAD-9, F-HOME-2)', () => {
-  it('one per load action of the registry, titled with the description muted, the first open, the rest folded', async () => {
+  it("one per load action of the registry, titled, its description the header's tooltip and a line inside when open; the first open", async () => {
     await open();
     const wells = [...home().querySelectorAll('[data-well]')];
     expect(wells.map((w) => w.getAttribute('data-well'))).toEqual(
@@ -153,8 +153,12 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
       const head = w.querySelector('[role="heading"] button')!;
       const action = plugin.models.loadActions.value[i];
       expect(head.textContent).toContain(action.title);
-      expect(head.textContent).toContain(action.description);
+      // the header has no room for it: the title's tooltip says it (Home's descriptions, cut before)
+      expect(head.textContent).not.toContain(action.description);
+      expect(head.querySelector('[data-tip]')?.getAttribute('data-tip')).toContain(action.description);
       expect(head.getAttribute('aria-expanded')).toBe(i === 0 ? 'true' : 'false');
+      // opened, a short muted line over the form
+      if (i === 0) expect(w.querySelector('[data-home-description]')?.textContent).toBe(action.description);
     }
     // Home is open at start on an empty viewer (F-HOME-2)
     expect(findView(m.viewer.shell.layout.value, 'core.tab.home')?.group.active).toBe('core.tab.home');

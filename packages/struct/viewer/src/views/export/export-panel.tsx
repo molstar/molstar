@@ -18,6 +18,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { segmentedFits } from '@molstar/ui/components/segmented/fits';
+import type { IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, effect, onActive, onCleanup, Show } from '@molstar/ui/dom';
@@ -317,7 +318,12 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
  * select.
  */
 function OutputSwitch(props: { options: readonly (readonly [string, string])[]; value: State<string> }) {
-  const options = props.options.map(([value, label]) => ({ value, label }));
+  // an icon and a label on each, as the other strips (the image's; an output's a film: an animation, a turntable)
+  const options = props.options.map(([value, label]) => ({
+    value,
+    label,
+    icon: (value === 'image' ? 'image' : 'film') as IconName,
+  }));
   return segmentedFits(options) ? (
     <Segmented options={options} value={props.value} aria-label="Output" />
   ) : (

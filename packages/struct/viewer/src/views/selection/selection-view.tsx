@@ -15,7 +15,8 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { Icon } from '@molstar/ui/components/icon/icon';
+import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
+import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
@@ -33,6 +34,7 @@ import { MeasureBody } from './measure-view.js';
 import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
 import {
   LayerColors,
+  type LayerKind,
   LayerKinds,
   SectionTitles,
   type SelectionPanelModel,
@@ -41,6 +43,14 @@ import {
   ShowTypes,
 } from './selection-model.js';
 import { hexOf as hex } from '../volume/volume-words.js';
+
+/** Color's kinds as icons (the strip's; their names in its heading and tooltips). */
+const LayerKindIcons: Readonly<Record<LayerKind, IconName>> = {
+  color: 'palette',
+  transparency: 'squares-intersect',
+  emissive: 'lightbulb',
+  substance: 'sparkles',
+};
 
 /** Selection's own place in the rail. */
 export const SelectionId = 'core.tab.selection';
@@ -259,15 +269,19 @@ function ColorSection(props: { model: SelectionPanelModel }) {
     >
       {() => (
         <>
-          {/* one label column for the kind and its forms (L2); the kind a select: four names, one long, wrapped as a
-              strip (ui styles §5, when a strip fits) */}
+          {/* the kind a strip of icons, its name in the heading and each tooltip (ui styles §5: four names, one long,
+              wrap as a strip; four icons fit), as Scene's Type */}
+          <Segmented
+            label="Kind"
+            options={LayerKinds.map(([value, label]) => ({ value, label, icon: LayerKindIcons[value] }))}
+            iconOnly
+            value={model.layerKind}
+            valueLabel={derive(model.layerKind, (k) => LayerKinds.find(([v]) => v === k)?.[1] ?? '')}
+            onChange={(k) => model.layerKind.set(k)}
+            class="msui-block"
+          />
+          {/* one label column for the kind's forms (L2) */}
           <FormGroup>
-            <Choice
-              label="Kind"
-              options={LayerKinds}
-              value={model.layerKind}
-              onChange={(k) => model.layerKind.set(k as typeof model.layerKind.value)}
-            />
             <Show when={derive(model.layerKind, (k) => k)}>
               {(kind) =>
                 kind === 'color' ? (
