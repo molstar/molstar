@@ -2682,13 +2682,14 @@ and SeqViewSpec loading work with no UI (a host, a test).
   waits). Why: the band shows what the cartoon draws, and a file without helices and sheets is not left blank. Why the
   complex on one row: Seq\*'s complex layout is the band's point (the author: chains on one track as a complex, not a
   line each). The text view (the `text` and `compact` styles) is one section of the complex, its column centred
-  (`align: center`), its lines whole groups of 10 (Seq\*'s default `group`) across the width; it has no `height`: the
-  host's room fills it (Seq\*'s `setFillHeight`), and `compact` shows it in Seq\*'s compact density (`setTextDensity`),
-  the view's choice as the style is. `plugin.models.sequence.chains(structure)`: its polymer chains (`label_asym_id`,
-  author id, entity description), each once in its order, what `set-chains` takes (a checklist's rows; cached by the
-  structure's data); `chainsOf(structure)` the same as a state, read again at each write of the engine's data (one asked
-  before its data waits for it; a structure gone leaves none held), and `shownChains` the shown structure's. The band's
-  commands are the command menu's Sequence group (`sequence`).
+  (`align: center`), its lines whole groups of 10 (Seq\*'s default `group`) across the width, one numbering (each line's
+  first and each group's end; the band's ruler track left out of it, its ticks would crowd them); it has no `height`:
+  the host's room fills it (Seq\*'s `setFillHeight`), and `compact` shows it in Seq\*'s compact density
+  (`setTextDensity`), the view's choice as the style is. `plugin.models.sequence.chains(structure)`: its polymer chains
+  (`label_asym_id`, author id, entity description), each once in its order, what `set-chains` takes (a checklist's rows;
+  cached by the structure's data); `chainsOf(structure)` the same as a state, read again at each write of the engine's
+  data (one asked before its data waits for it; a structure gone leaves none held), and `shownChains` the shown
+  structure's. The band's commands are the command menu's Sequence group (`sequence`).
   `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the structure's polymers lack: `invalid`),
   `sequence.add-track`, `sequence.remove-track`, `sequence.set-tracks { structure?, tracks }` (the tracks in order, one
   step: Show all; an unknown track: `invalid`), `sequence.set-colors { structure?, theme, params? }`: each a `commit`

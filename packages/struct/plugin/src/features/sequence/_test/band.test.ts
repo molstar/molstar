@@ -335,6 +335,10 @@ describe('the band: style, legend, follow (the view)', () => {
     // the text's column centred, no height of its own (the host's room: the band's pane)
     const text = nodes(q, 'view').find((v) => v.id === 'text')!;
     expect(text.children?.map((c) => [c.params?.align, c.params?.height])).toEqual([['center', undefined]]);
+    // one numbering: the text's lines and group ends, no ruler track (the tracks view keeps its ruler)
+    const trackIds = (v: Node) => (v.children?.[0].children ?? []).filter((c) => c.kind === 'track').map((c) => c.id);
+    expect(trackIds(text)).toEqual(['letters', 'secondary']);
+    expect(trackIds(nodes(q, 'view').find((v) => v.id === 'main')!)).toEqual(['ruler', 'letters', 'secondary']);
     expect(shown()).toBeUndefined();
     const before = steps(q);
     const root = viewerOf(q).spec.root.value;
