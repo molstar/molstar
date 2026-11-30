@@ -47,7 +47,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     background: var(--msui-control-hover);
   }
 
-  &:active:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"], &[aria-expanded="true"]:not([aria-haspopup]) {
     background: var(--msui-control-active);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
@@ -66,7 +66,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     background: color-mix(in oklab, var(--msui-accent), transparent 76%);
   }
 
-  &:active:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"] {
+  &:active:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"], &[aria-expanded="true"]:not([aria-haspopup]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 70%);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }

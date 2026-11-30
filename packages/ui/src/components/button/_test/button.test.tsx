@@ -13,6 +13,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { Icon } from '../../icon/icon.js';
+import { openMenuBelow } from '../../context-menu/context-menu.js';
 import { ActionToolbar, Button, OverlayButton } from '../button.js';
 
 afterEach(() => {
@@ -141,5 +142,39 @@ describe('a button with a reason (aria-disabled) has no hover or press look in a
     const rules = css.match(/:(hover|active):not\([^)]*\)/g) ?? [];
     expect(rules.length).toBeGreaterThanOrEqual(5);
     for (const r of rules) expect(r).toContain('[aria-disabled="true"]');
+  });
+});
+
+// its consumers: Selection's Expand to and Around (ActionToolbar menu actions on the shared menu)
+describe('a menu action says whether its menu is open', () => {
+  it('aria-expanded false, true while its menu (the shared one, anchored to it) is open, false again', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    render(
+      () => (
+        <ActionToolbar
+          label="Actions"
+          actions={[
+            {
+              id: 'expand',
+              label: 'Expand to',
+              icon: 'chevron-down',
+              menu: true,
+              run: (e) => {
+                openMenuBelow(root, e.currentTarget as Element, [{ id: 'a', label: 'A', run: () => {} }]);
+              },
+            },
+          ]}
+        />
+      ),
+      root,
+    );
+    const b = root.querySelector<HTMLButtonElement>('[data-action="expand"]')!;
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+    b.click();
+    expect(b.getAttribute('aria-expanded')).toBe('true');
+    document.querySelector<HTMLElement>('[role="menuitem"]')!.click();
+    expect(b.getAttribute('aria-expanded')).toBe('false');
+    root.remove();
   });
 });

@@ -468,9 +468,9 @@ export function SwitchRow(
  * the section's edge, its labels a level in), so options and the section's forms read as one form. Opened by the row's
  * options toggle (pressed while open); mirrored right to left (logical sides).
  */
-export function RowOptions(props: { children: Child; label?: string }) {
+export function RowOptions(props: { children: Child; label?: string; id?: string }) {
   return (
-    <div class={classes.rowOptions} role="group" aria-label={props.label} data-row-options="">
+    <div class={classes.rowOptions} role="group" aria-label={props.label} id={props.id} data-row-options="">
       {props.children}
     </div>
   );

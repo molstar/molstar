@@ -31,7 +31,9 @@
   }
 
   &:active:not(:disabled, [aria-disabled="true"]),
-  &[aria-pressed="true"] {
+  &[aria-pressed="true"],
+  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button does not */
+    &[aria-expanded="true"]:not([aria-haspopup]) {
     background: var(--msui-control-active);
     /* Marked by more than a shade where contrast matters (--msui-selected-edge). */
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
@@ -56,7 +58,9 @@
   }
 
   &:active:not(:disabled, [aria-disabled="true"]),
-  &[aria-pressed="true"] {
+  &[aria-pressed="true"],
+  /* a disclosure open (a row's options: aria-expanded, never aria-pressed too) looks pressed; a menu button does not */
+    &[aria-expanded="true"]:not([aria-haspopup]) {
     background: color-mix(in oklab, var(--msui-accent), transparent 70%);
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }

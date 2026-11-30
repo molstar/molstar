@@ -228,8 +228,11 @@ export function ActionToolbar(props: { label: string; actions: readonly ToolbarA
           </Button>
         ) as HTMLElement;
         el.dataset.action = a.id;
-        if (a.menu) el.setAttribute('aria-haspopup', 'menu');
-        else if (!a.labelled) el.setAttribute('data-icon-tool', '');
+        if (a.menu) {
+          // a menu button: closed until its menu opens (the shared menu sets it while open, its anchor this button)
+          el.setAttribute('aria-haspopup', 'menu');
+          el.setAttribute('aria-expanded', 'false');
+        } else if (!a.labelled) el.setAttribute('data-icon-tool', '');
         if (a.groupStart) el.setAttribute('data-group-start', '');
         return el;
       })}

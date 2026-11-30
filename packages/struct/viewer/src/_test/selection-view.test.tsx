@@ -441,10 +441,14 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(menuRows().map((r) => r.textContent?.trim())).toEqual(['Hide', 'Focus', 'Select its points', 'Remove']);
     closeMenus();
     const toggle = button(row(), 'Options');
-    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    // a disclosure: aria-expanded and aria-controls (the well's id), never aria-pressed too
+    expect(toggle.hasAttribute('aria-pressed')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
     toggle.click();
     await settle();
-    expect(button(row(), 'Options').getAttribute('aria-pressed')).toBe('true');
+    expect(button(row(), 'Options').getAttribute('aria-expanded')).toBe('true');
+    const well = row().querySelector('[data-row-options]')!;
+    expect(button(row(), 'Options').getAttribute('aria-controls')).toBe(well.id);
     // shown while open: it says the row's state
     expect(button(row(), 'Options').dataset.rowState).toBe('');
     expect(row().querySelector('[data-row-options] [data-measure-form]')).not.toBeNull();
@@ -640,6 +644,7 @@ describe('the selection bar (F-SEL-10)', () => {
   it("Restore's toast held on hover and focus: its time stops, and the rest runs on leaving", async () => {
     const timers = new Map<number, { fn: () => void; ms: number }>();
     let n = 0;
+    let clock = 0;
     const model = new SelectionBarModel({
       plugin,
       run: (id, args) => (plugin.commands as never as { run: (i: string, a?: object) => never }).run(id, args),
@@ -647,18 +652,22 @@ describe('the selection bar (F-SEL-10)', () => {
       timers: {
         setTimeout: (fn, ms) => (timers.set(++n, { fn, ms }), n),
         clearTimeout: (id) => timers.delete(id as number),
+        now: () => clock,
       },
     });
     await plugin.api.selection.set({ target: 'ligand' });
     await plugin.api.selection.clear();
     expect(model.restoreMs).toBe(5000);
     expect([...timers.values()].map((t) => t.ms)).toEqual([5000]);
+    // 2 s pass, then the pointer holds it for 10 s: the 3 s left run on leaving, not 5 s again nor 0
+    clock = 2000;
     model.holdRestore(true);
     expect(timers.size).toBe(0);
+    clock = 12000;
     expect(model.state.value).toEqual({ kind: 'restore' });
     model.holdRestore(false);
     const [rest] = [...timers.values()];
-    expect(rest.ms).toBeLessThanOrEqual(5000);
+    expect(rest.ms).toBe(3000);
     rest.fn();
     expect(model.state.value).toBeUndefined();
     model.dispose();

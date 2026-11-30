@@ -19,7 +19,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
-import { type Child, For, Show } from '@molstar/ui/dom';
+import { type Child, For, Show, uniqueId } from '@molstar/ui/dom';
 import { RowOptions, ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
 import type { MeasurementInfo } from '@molstar/struct-plugin/default';
 import { MeasureKinds, type MeasureKindRow, type MeasureSectionModel } from './measure-model.js';
@@ -144,6 +144,8 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
   const m = derive(model.added, (l) => l.find((x) => x.ref === props.measurement));
   const kind = (x: MeasurementInfo | undefined) => MeasureKinds.find((k) => k[0] === x?.kind);
   const open = derive(model.editing, (e) => e?.ref === props.measurement);
+  // the options toggle is a disclosure of the well under the row (aria-expanded, aria-controls)
+  const optionsId = uniqueId('row-options');
   const more = (
     <Button
       variant="ghost"
@@ -178,8 +180,8 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
               size="xs"
               icon="sliders-horizontal"
               title="Options"
-              pressed={open}
               aria-expanded={open}
+              aria-controls={optionsId}
               rowState={open}
               reason={derive(m, (x) => (x && !Object.keys(x.style.params).length ? 'It has no options' : undefined))}
               onClick={() => model.edit(open.value ? undefined : m.value)}
@@ -205,7 +207,7 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
       />
       <Show when={derive(model.editing, (e) => (e?.ref === props.measurement ? e.form : undefined))}>
         {(form) => (
-          <RowOptions label="Options">
+          <RowOptions label="Options" id={optionsId}>
             <GestureForm model={model}>
               <ParamsForm form={form} />
             </GestureForm>

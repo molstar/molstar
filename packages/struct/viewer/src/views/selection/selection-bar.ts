@@ -33,7 +33,12 @@ export interface SelectionBarHost {
   readonly legends?: ReadonlyState<boolean>;
   /** How long Restore stays after a clear (ms; `viewerSpec.restoreMs`). */
   readonly restoreMs?: number;
-  readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
+  /** The timers and their clock (`now`, ms), one pair: a test's fake timers come with their own clock. */
+  readonly timers?: {
+    setTimeout(fn: () => void, ms: number): unknown;
+    clearTimeout(id: unknown): void;
+    now?(): number;
+  };
   /** Extensions' rows (viewer › Places, Menu rows): the atom menu's after its own, the summary's before More. */
   rows?(place: 'atom-menu' | 'summary-menu', target: TargetInput): ContextMenuItem[];
 }
@@ -50,6 +55,7 @@ export class SelectionBarModel {
   #since = 0;
   #held = false;
   #timers: NonNullable<SelectionBarHost['timers']>;
+  #now: () => number;
   readonly state: ReadonlyState<BarState>;
   /** How long Restore stays after a clear (ms): its toast's band drains over it (styles §8.5). */
   readonly restoreMs: number;
@@ -71,6 +77,7 @@ export class SelectionBarModel {
       clearTimeout: (id) => clearTimeout(id as never),
     };
     this.#timers = timers;
+    this.#now = timers.now ? () => timers.now!() : () => Date.now();
     this.restoreMs = host.restoreMs ?? 8000;
     // any kind: atoms, a volume's cells, a shape (viewer › Selection, the chip by kind)
     let had = !summary.value.empty;
@@ -140,14 +147,14 @@ export class SelectionBarModel {
       if (this.#timer === undefined) return;
       this.#timers.clearTimeout(this.#timer);
       this.#timer = undefined;
-      this.#left = Math.max(0, this.#left - (Date.now() - this.#since));
+      this.#left = Math.max(0, this.#left - (this.#now() - this.#since));
     } else this.#startRestore(this.#left);
   }
 
   #startRestore(ms: number) {
     if (this.#timer !== undefined) this.#timers.clearTimeout(this.#timer);
     this.#left = ms;
-    this.#since = Date.now();
+    this.#since = this.#now();
     this.#timer = this.#timers.setTimeout(() => {
       this.#timer = undefined;
       this.#restore.set(false);

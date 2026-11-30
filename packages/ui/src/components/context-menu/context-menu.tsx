@@ -210,9 +210,12 @@ function openMenu(
     }
     if (tell && was > flyouts.length) options.onSubmenuClose?.();
   };
+  // its button says it is open while it is (`aria-expanded` on the anchor: a menu button's state)
+  options.anchor?.setAttribute('aria-expanded', 'true');
   const close = () => {
     if (closed) return;
     closed = true;
+    options.anchor?.setAttribute('aria-expanded', 'false');
     stopTimer();
     // the focus in a flyout (a choice there, Tab) is lost with it: put back all the same
     const active = menu.ownerDocument.activeElement;

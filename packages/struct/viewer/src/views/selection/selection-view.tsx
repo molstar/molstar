@@ -13,7 +13,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type ContextMenuItem, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
@@ -55,11 +55,10 @@ const LayerKindIcons: Readonly<Record<LayerKind, IconName>> = {
 /** Selection's own place in the rail. */
 export const SelectionId = 'core.tab.selection';
 
-/** A menu opened under the button pressed (its items read at the press). */
+/** A menu opened under the button pressed (its items read at the press; the button its anchor: `aria-expanded`). */
 function openMenuAt(e: MouseEvent, items: ContextMenuItem[]) {
   const el = e.currentTarget as HTMLElement;
-  const r = el.getBoundingClientRect();
-  openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, { x: r.left, y: r.bottom }, items);
+  openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
 }
 
 /** A button that opens a menu (`aria-haspopup`: the layout check opens it too). */

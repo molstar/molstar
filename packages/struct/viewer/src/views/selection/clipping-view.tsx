@@ -19,7 +19,7 @@ import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { type Child, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, For, onActive, onCleanup, Show, uniqueId } from '@molstar/ui/dom';
 import { RowOptions, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
@@ -197,6 +197,8 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
 function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
   const { model, cut } = props;
   const open = derive(model.active, (a) => a === cut.ref);
+  // the options toggle is a disclosure of the well under the row (aria-expanded, aria-controls)
+  const optionsId = uniqueId('row-options');
   return (
     <div data-cut={cut.ref}>
       <ViewRow
@@ -217,8 +219,8 @@ function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
               size="xs"
               icon="sliders-horizontal"
               title="Options"
-              pressed={open}
               aria-expanded={open}
+              aria-controls={optionsId}
               rowState={open}
               onClick={() => void model.open(cut.ref, !open.value)}
             />
@@ -242,7 +244,7 @@ function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
       />
       <Show when={open}>
         {() => (
-          <RowOptions label="Options">
+          <RowOptions label="Options" id={optionsId}>
             <CutEditor model={model} cut={cut} />
           </RowOptions>
         )}
