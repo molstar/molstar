@@ -59,7 +59,7 @@ export interface HistoryViewLabels {
   /** The list's accessible name. */
   readonly list: string;
   readonly empty: string;
-  /** A group's runs above those shown (folded, or no longer kept). */
+  /** A group's earliest runs no longer kept (past the model's `maxRuns`), the only ones not shown. */
   readonly earlierRuns: (count: number) => string;
   /** A group's runs past the first shown ("+7 more": folded, or no longer kept). */
   readonly moreRuns: (count: number) => string;
@@ -96,7 +96,7 @@ export const DefaultHistoryViewLabels: HistoryViewLabels = {
   count: (n) => (n ? `${n} step${n === 1 ? '' : 's'}` : ''),
   list: 'Steps',
   empty: 'Nothing has happened yet. Each change shows here; Undo takes the latest back.',
-  earlierRuns: (n) => `${n} earlier run${n === 1 ? '' : 's'}`,
+  earlierRuns: (n) => `${n} earlier not kept`,
   moreRuns: (n) => `+${n} more`,
   repeated: (label, n) => `${label} ×${n}`,
   allRuns: (n) => `All ${n} runs`,
@@ -261,12 +261,18 @@ function stepRows(
   if (step.runCount > 1) {
     const kept = step.runCount - step.droppedRuns;
     // folded, a prefix is enough (a long turn republishes its step per run: never every run per publish); open, all
-    const scan = open ? kept : Math.min(kept, FoldedScan);
-    const raw = step.firstRuns ? step.firstRuns(scan) : step.lastRuns(kept).slice(0, scan);
-    const runs = mergedRuns(raw);
-    // the first run saying the step's own title says nothing new ("VMD: mol pdbload 1cbs" under itself), its
-    // repeats neither (a drag's "Change a cut ×2" under "Change a cut")
-    if (runs[0]?.label === step.label) runs.shift();
+    const read = (n: number) => (step.firstRuns ? step.firstRuns(n) : step.lastRuns(kept).slice(0, n));
+    let raw = read(open ? kept : Math.min(kept, FoldedScan));
+    let runs = mergedRuns(raw);
+    // the first run kept is the step's first (none dropped) and says its own title: nothing new ("VMD: mol pdbload
+    // 1cbs" under itself), its repeats neither (a drag's "Change a cut ×2" under "Change a cut")
+    const titled = step.droppedRuns === 0 && runs[0]?.label === step.label ? 1 : 0;
+    // a scan cut inside a run it shows (its ×N, or a step all its own title) reads every kept run (at most `maxRuns`)
+    if (raw.length < kept && runs.length - titled <= cap) {
+      raw = read(kept);
+      runs = mergedRuns(raw);
+    }
+    if (titled) runs.shift();
     const expandable = runs.length > cap || raw.length < kept;
     const shown = expandable && !open ? runs.slice(0, cap) : runs;
     for (let i = 0; i < shown.length; i++) {
@@ -465,7 +471,14 @@ export function HistoryView(props: HistoryViewProps) {
           class={classes.row}
           role="listitem"
           level={1}
-          label={r.earlier ? l.moreRuns(r.earlier) : l.allRuns(r.step.runCount)}
+          label={
+            // only runs no longer kept: none can be shown ("12 earlier not kept")
+            r.earlier && r.earlier === r.step.droppedRuns
+              ? l.earlierRuns(r.earlier)
+              : r.earlier
+                ? l.moreRuns(r.earlier)
+                : l.allRuns(r.step.runCount)
+          }
           data-state={r.undone ? 'undone' : 'run'}
           data-more=""
           trailing={

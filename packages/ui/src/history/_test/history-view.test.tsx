@@ -144,6 +144,26 @@ describe('createHistoryRows', () => {
     expect(r.some((x) => x.kind === 'more')).toBe(false);
   });
 
+  it('the collapse’s edges: ×N counts past the folded scan; a step all its own title shows nothing; dropped runs keep the first', () => {
+    const labelsOf = (r: ReturnType<ReturnType<typeof createHistoryRows>>) =>
+      r.filter((x) => x.kind === 'run').map((x) => (x as { label: string }).label);
+    const more = (r: ReturnType<ReturnType<typeof createHistoryRows>>) =>
+      r.find((x) => x.kind === 'more') as { earlier: number } | undefined;
+    // a run of 100 repeats: its count whole, not the scan's 64
+    const long = step(1, [...Array(100).fill('Move'), 'Hide']);
+    expect(labelsOf(createHistoryRows({ runs: 3 })([long], []))).toEqual(['Move ×100', 'Hide']);
+    // every run its title: nothing under it, folded or open
+    const same = { ...step(2, Array(100).fill('Change a cut')), label: 'Change a cut' };
+    const folded = createHistoryRows({ runs: 3 })([same], []);
+    expect(labelsOf(folded)).toEqual([]);
+    expect(more(folded)).toBeUndefined();
+    // runs dropped (past maxRuns): the first kept is not the step's first, so it stays; the rest say they are not kept
+    const dropped = { ...step(3, ['s3', 'Hide'], 5) };
+    const rows = createHistoryRows({ runs: 3 })([dropped], []);
+    expect(labelsOf(rows)).toEqual(['s3', 'Hide']);
+    expect(more(rows)?.earlier).toBe(5);
+  });
+
   it('a first run repeating the step’s title left out whole, its repeats too ("Change a cut" twice under itself)', () => {
     const s = { ...step(1, ['Change a cut', 'Change a cut', 'Change a cut', 'Hide']), label: 'Change a cut' };
     const r = createHistoryRows({ runs: 3 })([s], []);
