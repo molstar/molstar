@@ -65,6 +65,8 @@ export interface Transaction<T> {
   commit(): Promise<TxOutcome>;
   /** Drops the optimistic value; a `live` one that sent puts `base` back within its gesture (no step). */
   cancel(reason?: string): Promise<TxOutcome>;
+  /** How it ended, whoever ended it (a commit, a cancel, a send refused mid-drag, Undo, a retire). */
+  readonly outcome: Promise<TxOutcome>;
 }
 
 /** What the manager asks of its host: a gesture's step ends (`discard`: it was put back, no step). */
@@ -90,18 +92,34 @@ class Tx<T> implements Transaction<T> {
   readonly equals: (a: T, b: T) => boolean;
   sent = false;
   last: T | undefined;
+  /** A send landed (the engine holds `landedValue` of this transaction): a rollback puts `base` back. */
+  landed = false;
+  landedValue: T | undefined;
   inflight: Promise<void> | undefined;
   hasQueued = false;
   queued: T | undefined;
   failure: string | undefined;
   done: Promise<TxOutcome> | undefined;
+  /** Ended (or retired): nothing after it changes the outcome. */
+  ended = false;
+  #resolve!: (o: TxOutcome) => void;
+  readonly outcome = new Promise<TxOutcome>((r) => {
+    this.#resolve = r;
+  });
+
+  /** @internal Ended from outside (a retire). */
+  _retired(): void {
+    this.ended = true;
+    this.#resolve({ ok: false, phase: 'cancelled', reason: Cancelled });
+  }
 
   constructor(
     readonly manager: Transactions,
     readonly spec: TxSpec<T>,
+    base: T,
   ) {
-    this.base = spec.read.value;
-    this.value = this.base;
+    this.base = base;
+    this.value = base;
     this.live = spec.live !== false;
     this.equals = spec.equals ?? Object.is;
   }
@@ -132,32 +150,36 @@ class Tx<T> implements Transaction<T> {
     this.queued = undefined;
     this.sent = true;
     this.last = value;
-    let sent: Promise<TxSent>;
-    try {
-      sent = this.spec.send(value, { gesture: this.gesture });
-    } catch (e) {
-      sent = Promise.reject(e);
-    }
-    this.inflight = sent.then(
-      (r) => {
-        this.inflight = undefined;
-        if (!r.ok) this.fail(r.message ?? 'Failed.');
-        else this.pump();
-      },
-      (e) => {
-        this.inflight = undefined;
-        this.fail(e instanceof Error ? e.message : String(e));
-      },
-    );
+    this.inflight = this.#send(value).then((r) => {
+      this.inflight = undefined;
+      if (r !== undefined) this.fail(r);
+      else this.pump();
+    });
   }
 
-  /** A send refused: the rest is dropped; an open one rolls back now (a commit in progress ends it itself). */
+  /** One send: undefined when it landed, else why not. */
+  async #send(value: T): Promise<string | undefined> {
+    try {
+      const r = await this.spec.send(value, { gesture: this.gesture });
+      if (!r.ok) return r.message ?? 'Failed.';
+      this.landed = true;
+      this.landedValue = value;
+      return undefined;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  /** A send refused: the rest is dropped; an open one rolls back now (a commit in progress rolls back itself). */
   fail(reason: string): void {
     if (this.failure !== undefined) return;
     this.failure = reason;
     this.hasQueued = false;
     this.queued = undefined;
-    if (this.phase === 'open') this.done = this.#ended('failed', reason);
+    if (this.phase !== 'open') return;
+    this.phase = 'committing';
+    this.manager._phase(this);
+    this.done = this.#rollBack('failed', reason);
   }
 
   async drain(): Promise<void> {
@@ -173,14 +195,14 @@ class Tx<T> implements Transaction<T> {
 
   async #commit(): Promise<TxOutcome> {
     const refused = this.spec.validate?.(this.value);
-    if (refused !== undefined) return this.#putBack('failed', refused);
+    if (refused !== undefined) return this.#rollBack('failed', refused);
     if (!this.sent ? !this.equals(this.value, this.base) : !this.equals(this.last as T, this.value)) {
       this.hasQueued = true;
       this.queued = this.value;
       this.pump();
     }
     await this.drain();
-    if (this.failure !== undefined) return this.#ended('failed', this.failure);
+    if (this.failure !== undefined) return this.#rollBack('failed', this.failure);
     // settled at the last send's end (commands §4.8): a host's read models move inside its runs, so the read holds
     // what the engine made of the value by then (the value itself, or what it normalised it to, unchanged included)
     return this.#ended('settled');
@@ -189,29 +211,33 @@ class Tx<T> implements Transaction<T> {
   cancel(reason = Cancelled): Promise<TxOutcome> {
     if (this.done) return this.done;
     this.phase = 'committing';
-    return (this.done = this.#putBack('cancelled', reason));
+    this.manager._phase(this);
+    return (this.done = this.#rollBack('cancelled', reason));
   }
 
-  /** `base` sent back within the gesture when something was sent (no step), then ended. */
-  async #putBack(phase: 'failed' | 'cancelled', reason: string): Promise<TxOutcome> {
+  /**
+   * Rolled back (a cancel, a refusal, a send refused mid-drag): what landed is put back to `base` within the gesture,
+   * so its group is discarded (no step); a put-back that fails leaves the step as the engine has it.
+   */
+  async #rollBack(phase: 'failed' | 'cancelled', reason: string): Promise<TxOutcome> {
     this.hasQueued = false;
     this.queued = undefined;
     await this.drain();
-    if (this.sent && this.failure === undefined && !this.equals(this.last as T, this.base)) {
-      this.hasQueued = true;
-      this.queued = this.base;
-      this.pump();
-      await this.drain();
-    }
-    return this.#ended(phase, reason, this.sent && this.failure === undefined);
+    let restored = !this.landed || this.equals(this.landedValue as T, this.base);
+    if (!restored) restored = (await this.#send(this.base)) === undefined;
+    return this.#ended(phase, reason, this.sent && restored);
   }
 
-  /** Ends it: the overlay goes in one flush, the gesture's step ends. */
+  /** Ends it: the overlay goes in one flush, the gesture's step ends. Once only (a retire ends it first). */
   #ended(phase: 'settled' | 'failed' | 'cancelled', reason?: string, discard = false): Promise<TxOutcome> {
+    if (this.ended) return Promise.resolve({ ok: false, phase: 'cancelled', reason: Cancelled });
+    this.ended = true;
     this.phase = phase;
     if (this.sent) this.manager._endGesture(this.gesture, discard);
     this.manager._end(this, reason);
-    return Promise.resolve(phase === 'settled' ? { ok: true } : { ok: false, phase, reason: reason ?? Cancelled });
+    const out: TxOutcome = phase === 'settled' ? { ok: true } : { ok: false, phase, reason: reason ?? Cancelled };
+    this.#resolve(out);
+    return Promise.resolve(out);
   }
 }
 
@@ -246,9 +272,13 @@ export class Transactions {
   begin<T>(spec: TxSpec<T>): Transaction<T> {
     const old = this.#txs.get(spec.key);
     if (old?.phase === 'open') void old.commit();
-    const tx = new Tx<T>(this, spec);
+    // a second press while the first one's sends finish: its base is what the first one sends (its value), so a
+    // cancel of the second puts the first one's back, never the value from before it
+    const base = old && (old.phase === 'open' || old.phase === 'committing') ? (old.value as T) : spec.read.value;
+    const tx = new Tx<T>(this, spec, base);
     if (this.#retired) {
       tx.phase = 'cancelled';
+      tx._retired();
       tx.done = Promise.resolve({ ok: false, phase: 'cancelled', reason: Cancelled });
       return tx;
     }
@@ -328,10 +358,9 @@ export class Transactions {
     for (const tx of [...this.#live]) {
       tx.failure ??= Cancelled;
       tx.hasQueued = false;
-      if (!tx.done) {
-        tx.phase = 'cancelled';
-        tx.done = Promise.resolve({ ok: false, phase: 'cancelled', reason: Cancelled });
-      }
+      tx.phase = 'cancelled';
+      tx._retired();
+      tx.done ??= Promise.resolve({ ok: false, phase: 'cancelled', reason: Cancelled });
       this._end(tx, Cancelled);
     }
     this.#failures.complete();

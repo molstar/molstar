@@ -125,4 +125,73 @@ describe('a form under edit (params §4)', () => {
     await tx.idle();
     expect(committed.value.color).toBe('blue');
   });
+
+  it('a send refused mid-drag rolls back to base with no step; the rest of the drag is ignored until the release', async () => {
+    const ends: string[] = [];
+    const tx = new Transactions({ endGesture: (_g, o) => ends.push(o.discard ? 'discard' : 'step') });
+    const committed = new State<V>({ alpha: 1, color: 'red', sizes: { a: 1, b: 2 } });
+    const sends: number[] = [];
+    let begun = 0;
+    const form = new ParamsFormModel(Params, committed.value, {
+      transactions: {
+        begin: (path) => {
+          begun++;
+          return tx.begin<unknown>({
+            key: path,
+            read: derive(committed, (v) => (v as Record<string, unknown>)[path]),
+            send: async (value) => {
+              sends.push(value as number);
+              // the second value is refused (the engine's)
+              if (sends.length === 2) return { ok: false, message: 'No.' };
+              committed.set({ ...committed.value, [path]: value });
+              return { ok: true };
+            },
+          });
+        },
+      },
+    });
+    form.begin('alpha');
+    form.set('alpha', 0.1);
+    await flush();
+    form.set('alpha', 0.2);
+    await flush();
+    await flush();
+    // rolled back: base put back, no step, the field shows it, why beside it
+    expect(sends).toEqual([0.1, 0.2, 1]);
+    expect(ends).toEqual(['discard']);
+    expect(form.values.value.alpha).toBe(1);
+    expect(form.error('alpha').value).toBe('No.');
+    // the pointer still down: the later frames are no edits of their own
+    form.set('alpha', 0.3);
+    form.set('alpha', 0.4);
+    form.commit('alpha');
+    await flush();
+    expect(begun).toBe(1);
+    expect(sends).toEqual([0.1, 0.2, 1]);
+    expect(form.values.value.alpha).toBe(1);
+    // the next press is a new edit
+    form.begin('alpha');
+    form.set('alpha', 0.5);
+    form.commit('alpha');
+    await tx.idle();
+    expect(begun).toBe(2);
+    expect(committed.value.alpha).toBe(0.5);
+  });
+
+  it('Undo during a drag cancels its transaction; the rest of the drag is ignored until the release', async () => {
+    const { tx, form, sends, committed } = setup();
+    form.begin('alpha');
+    form.set('alpha', 0.4);
+    await flush();
+    await tx.cancelAll();
+    expect(committed.value.alpha).toBe(1);
+    const before = sends.length;
+    form.set('alpha', 0.3);
+    form.set('alpha', 0.2);
+    form.commit('alpha');
+    await flush();
+    expect(sends.length).toBe(before);
+    expect(tx.pending.value).toBe(0);
+    expect(form.values.value.alpha).toBe(1);
+  });
 });

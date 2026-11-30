@@ -77,4 +77,6 @@ code's comments.
   the form opens one per path at a press (`begin`, `commit`, `cancel`), a set without a press is a one-shot one, and
   **`load` leaves a held path alone** (open or committing) and loads the rest; a rollback shows the authoritative value
   at the path, a failure is the field's error (cleared by its next edit). Without it, `onChange` as before, the hold
-  still kept from press to release. Why per path: EC-42's hold of a whole form froze the rows beside the one dragged.
+  still kept from press to release. A press whose transaction ended before its release (a send refused, Undo) ignores
+  the rest of its sets until the release: a drag's later frames are never edits of their own. Why per path: EC-42's hold
+  of a whole form froze the rows beside the one dragged.

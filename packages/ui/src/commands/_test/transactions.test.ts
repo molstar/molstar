@@ -169,6 +169,51 @@ describe('transactions (commands §4.8)', () => {
     expect(tx.has('k')).toBe(false);
   });
 
+  it('a second press while the first one commits takes its value as base: cancelling it keeps the first one’s', async () => {
+    const { tx } = manager();
+    const s = stub(0);
+    const a = tx.begin({ key: 'k', read: s.read, send: s.send });
+    a.update(5);
+    void a.commit();
+    // the first one's send still in flight: the read still says 0
+    const b = tx.begin({ key: 'k', read: s.read, send: s.send });
+    expect(b.base).toBe(5);
+    b.update(7);
+    await s.resolve();
+    await s.resolve();
+    const out = b.cancel();
+    await flush();
+    await s.resolve();
+    await out;
+    expect(s.sends.map((x) => x.value)).toEqual([5, 7, 5]);
+    expect(s.read.value).toBe(5);
+  });
+
+  it('a retire while a commit drains ends it cancelled, never failed afterwards', async () => {
+    const { tx } = manager();
+    const s = stub(0);
+    const t = tx.begin({ key: 'k', read: s.read, send: s.send });
+    t.update(1);
+    const done = t.commit();
+    tx.retire();
+    s.outcome.next = { ok: false, message: 'late' };
+    await s.resolve();
+    expect(await done).toMatchObject({ ok: false, phase: 'cancelled' });
+    expect(await t.outcome).toMatchObject({ phase: 'cancelled' });
+    expect(t.phase).toBe('cancelled');
+  });
+
+  it('a cancel says its phase: committing until it ends', async () => {
+    const { tx } = manager();
+    const s = stub(0);
+    const t = tx.begin({ key: 'k', read: s.read, send: s.send });
+    t.update(1);
+    void t.cancel();
+    expect(tx.state('k').value?.phase).toBe('committing');
+    await s.resolve();
+    await s.resolve();
+  });
+
   it('under and idle follow a subject’s keys', async () => {
     const { tx } = manager();
     const s = stub(0);

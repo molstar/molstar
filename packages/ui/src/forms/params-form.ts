@@ -124,7 +124,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
 
   set<K extends keyof P & string>(name: K, value: PD.Values<P>[K]): void {
     const current = this.#values.value;
-    if (Object.is(current[name], value)) return;
+    if (Object.is(current[name], value) || this.#spent(name)) return;
     const next = { ...current, [name]: value } as PD.Values<P>;
     this.#values.set(next);
     this.#edited(name, next);
@@ -157,8 +157,12 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     const held = this.#holds.get(path);
     if (held && holding(held) && held.tx?.phase !== 'committing') return;
     const tx = this.options.transactions?.begin(path);
-    if (tx) this.setError(path, undefined);
-    this.#holds.set(path, { path, ...(tx ? { tx } : {}) });
+    const hold: Hold = { path, ...(tx ? { tx } : {}) };
+    this.#holds.set(path, hold);
+    if (!tx) return;
+    this.setError(path, undefined);
+    // however it ends (a release, Escape, a send refused mid-drag, Undo): a rollback shown at once
+    void tx.outcome.then((o) => this.#ended(path, tx, o));
   }
 
   /** The release: the edit's transaction commits (validated, sent, one step); a refusal is the field's error. */
@@ -194,10 +198,8 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
       this.#holds.delete(path);
       return;
     }
-    const tx = h.tx;
-    void end(tx).then((o) => {
+    void end(h.tx).then(() => {
       if (this.#holds.get(path) === h) this.#holds.delete(path);
-      this.#ended(path, tx, o);
     });
   }
 
@@ -214,12 +216,27 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     if (next !== current) this.#values.set(next);
   }
 
+  /** The press held over `path` (its transaction, open or ended: released only by the release). */
+  #holdOver(path: string): Hold | undefined {
+    let hold: Hold | undefined;
+    for (const h of this.#holds.values()) if (under(path, h.path)) hold = h;
+    return hold;
+  }
+
+  /**
+   * A set under a press whose transaction ended before the release (a send refused, Undo): ignored until the release
+   * (params §4), so a drag's later frames never become edits of their own.
+   */
+  #spent(path: string): boolean {
+    const tx = this.#holdOver(path)?.tx;
+    return !!tx && tx.phase !== 'open';
+  }
+
   /** An edit at `path`: the held transaction over it takes the value at its own path, else a one-shot one. */
   #edited(path: string, next: PD.Values<P>): void {
-    let hold: Hold | undefined;
-    for (const h of this.#holds.values()) if (h.tx?.phase === 'open' && under(path, h.path)) hold = h;
-    if (hold) {
-      hold.tx!.update(valueAt(next, parsePath(hold.path)));
+    const hold = this.#holdOver(path);
+    if (hold?.tx) {
+      hold.tx.update(valueAt(next, parsePath(hold.path)));
       return;
     }
     const tx = this.options.transactions?.begin(path);
@@ -288,7 +305,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   /** Sets the value at a path (a group's: all of it), as an edit (`onChange`, with the top-level field). */
   setAt(path: string, value: unknown): void {
     const steps = parsePath(path);
-    if (!steps.length) return;
+    if (!steps.length || this.#spent(path)) return;
     const current = this.#values.value;
     const param = paramAt(this.params, steps);
     if (!param || PD.isParamEqual(param, valueAt(current, steps), value)) return;

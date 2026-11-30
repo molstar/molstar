@@ -379,7 +379,9 @@ the host and an agent reach it.
   (true), `label?`. A `Transaction`: `update(value)`, `commit()`, `cancel(reason?)`, `value`, `committed`, `phase`
   (`open`, `committing`, then `settled`, `failed` or `cancelled`). `edit(spec, value)`: begin, update and commit in one
   (a click, a typed value).
-- **One open per key**: a `begin` on a key with an open one commits the old one first (a second press).
+- **One open per key**: a `begin` on a key with an open one commits the old one first (a second press). Its `base` is
+  the old one's value while that one is open or committing (never a read from before it), so cancelling the second puts
+  the first one's value back.
 - **`update` is synchronous**: the optimistic value is set in the flush of the input; with `live`, a send is asked.
   **One send in flight per key**; updates meanwhile replace the one queued value, sent when it resolves (latest wins: a
   drag at 60 Hz over a 200 ms run sends a handful, ending on the last). Not live: one send at commit (a command that
@@ -389,9 +391,10 @@ the host and an agent reach it.
   end: the optimistic value goes and the read shows what the engine made of it (the value, or its normalised one). Why
   at the send's end: a host's read models move inside its runs, and a send the engine left unchanged moves no read, so
   waiting for a move never ended.
-- **A failure rolls back**: a refused or thrown send, or a refused `validate`, ends it `failed` with the reason
-  (`state(key).reason`, `failures`); the optimistic value goes in one flush. **`cancel`** drops it; a live one that sent
-  puts `base` back within its gesture and ends it discarded (no step).
+- **A failure rolls back**: a refused or thrown send (mid-drag too), or a refused `validate`, ends it `failed` with the
+  reason (`state(key).reason`, `failures`); what landed is put back to `base` within its gesture, which is discarded (no
+  step); the optimistic value goes in one flush. **`cancel`** the same, `cancelled`. `outcome` resolves however it ended
+  (a retire included: `cancelled`, never overwritten by a send that ends after).
 - **History's Undo while one is open** cancels every open one first (its value put back, no step), then moves: a
   `history` run waits for that, before its checks. A command with `awaitsEdits` (a save) waits for every open one to end
   before it queues, so its read never holds a value half dragged and a last send never queues behind it.
