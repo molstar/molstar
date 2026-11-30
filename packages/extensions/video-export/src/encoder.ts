@@ -60,6 +60,8 @@ export interface VideoEncoderParams<A extends PluginStateAnimation = PluginState
      */
     readonly props?: { readonly multiSample: MultiSampleProps; readonly illumination?: IlluminationProps };
     setProps?(props: { multiSample?: MultiSampleProps; illumination?: IlluminationProps }): void;
+    /** the time of its images (an `ImagePass`'s, `EffectIO.time`): each frame's, from the video's start */
+    time?: number;
   };
   customBackground?: Color;
   animation: PluginStateAnimation.Instance<A>;
@@ -159,6 +161,8 @@ export async function encodeVideoAnimation<A extends PluginStateAnimation>(
       });
       const timestamp = i / fps;
       const duration = Math.min(dt, durationMs - i * dt) / 1000;
+      // the effects running with the time (a shader background) at this frame's
+      pass.time = i * dt;
       if (onGpu) {
         const frame = await pass.getVideoFrame!(ctx, width, height, normalizedViewport, {
           timestamp: Math.trunc(timestamp * 1e6),
@@ -187,6 +191,7 @@ export async function encodeVideoAnimation<A extends PluginStateAnimation>(
     try {
       await encoder.dispose();
     } finally {
+      pass.time = undefined;
       if (multiSample) pass.setProps!({ multiSample });
       if (illumination) pass.setProps!({ illumination });
       if (params.customBackground !== void 0) {
