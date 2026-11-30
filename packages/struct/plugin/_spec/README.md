@@ -2652,13 +2652,16 @@ and SeqViewSpec loading work with no UI (a host, a test).
   (`label_asym_id`), apart (a section a chain) or together, the tracks in order (the built-in ones `ruler`, `letters`
   and `secondary`, named Ruler, Residues and Secondary structure; default all three, in that order) and the letters'
   scheme (Seq\*'s, by name; `default` the alphabet's own). Together is one section of the complex, a block a chain
-  (`copies: 'each'`, never one `×N` block of copies) on one row under one ruler. The secondary structure is `ranges`
+  (`copies: 'each'`, never Seq\*'s merged `×N` block, whose hover is every copy's) on one row under one ruler. An entity
+  of `CollapsedCopies` (10) units or more is its first unit alone, with its operator, labelled with the count (`A ×60 ·
+  copy 1`): hover and selection act on that copy. Why: sixty blocks of one chain read wrong, and one copy lit is what
+  a residue hovered means. The secondary structure is `ranges`
   rows (positions `label_seq_id - 1`, `category` helix, strand or turn), an element of Mol\*'s computed assignment where
   the structure has it, else the model's own (`struct_conf`, `struct_sheet_range`; a file's bends are turns, a computed
   one's are not), described only while its track is shown. Rows are computed once a chain's copies (its entity and
-  invariant id): one node on the molecule (`ss-e<entity>`, every block of it draws it) when all its chains share one
-  assignment (an assembly's copies), else a node a chain on its unit (`ss-u<i>`) sharing its copies' rows. Why: an
-  assembly of 60 copies is one node and 6 layers, not 60 nodes and 124 layers (3.1× faster to describe). A structure
+  invariant id), a node a unit on it (`ss-u<i>`), the copies sharing their rows. Why on the unit: a node on the molecule
+  is every unit's of it, so an element hovered would light every copy (a residue lights one); the collapsed copies
+  above keep the nodes few (an assembly of 60 copies is one unit). A structure
   with no computed assignment yet gets one attached (the cartoon's own computation, made once; DSSP where the file has
   none) and is described again with it when it still shows (a settle waits). Why: the band shows what the cartoon draws,
   and a file without helices and sheets is not left blank. Why the complex on one row: Seq\*'s complex layout is the

@@ -15,7 +15,7 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
-import type { SeqViewer } from '@molstar/seqx-viewer/headless';
+import { type Location, location, type SeqViewer } from '@molstar/seqx-viewer/headless';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
@@ -23,8 +23,9 @@ import { testStructPlugin } from '../../../testing.js';
 import { Focus } from '../../focus/index.js';
 import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
-import { describeStructure, secondaryCategory } from '../describe.js';
+import { CollapsedCopies, describeStructure, secondaryCategory } from '../describe.js';
 import { Sequence } from '../index.js';
+import type { StructTargetReader } from '../../../selection/reader.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 
@@ -163,20 +164,58 @@ describe('which assignment', () => {
 });
 
 describe('copies', () => {
-  it("an assembly's 60 copies of a chain: one block each, one ranges node on the molecule, its rows computed once", async () => {
+  /** The units the band's hover of `loc` lights in 3D: their count. */
+  async function litUnits(q: StructPluginInternals, ref: string, loc: Location): Promise<number> {
+    const v = q.models.sequence.current as SeqViewer;
+    v.hover.setLocation(loc, { test: true });
+    await q.settle();
+    const target = q.models.hover.on('sequence').value?.target;
+    const l = target && (q.targets as StructTargetReader).resolveLoci(target).loci.get(ref);
+    v.hover.clear({ test: true });
+    return l ? l.elements.length : 0;
+  }
+
+  async function assembly(copies: number) {
     const q = await plugin();
-    const ref = await loadCif(q, assemblyCif(60));
+    const ref = await loadCif(q, assemblyCif(copies));
     const r = await q.commands.run('structure.set-assembly', { structure: ref, assembly: '1' });
     if (!r.ok) throw new Error(r.message);
     await q.settle();
+    return { q, ref: q.models.sequence.structure.value! };
+  }
+
+  it("an assembly's 60 copies of a chain: one block, its first copy, the count said once; a hover lights that copy", async () => {
+    const { q, ref } = await assembly(60);
     const root = (q.models.sequence.current as SeqViewer).spec.root.value;
-    expect(nodes(root, 'unit')).toHaveLength(60);
+    const units = nodes(root, 'unit');
+    expect(units.map((n) => [n.params?.label, n.params?.operator])).toEqual([['A ×60 · copy 1', 'ASM_1']]);
     const ranges = nodes(root, 'ranges');
-    expect(ranges.map((n) => [n.id, n.params?.target])).toEqual([['ss-e0', '/data/e0']]);
+    expect(ranges.map((n) => [n.id, n.params?.target])).toEqual([['ss-u0', '/data/structure/u0']]);
     expect(rowsOf(ranges[0])).toEqual([
       [2, 12, 'helix'],
       [39, 60, 'helix'],
     ]);
-    expect(nodes(root, 'layer').filter((n) => n.params?.type === 'secondary')).toHaveLength(1);
+    // a residue and a helix of the block: one copy lit, never sixty
+    const unit = '/data/structure/u0';
+    expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [5, 6] }] }))).toBe(1);
+    expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [2, 12] }] }))).toBe(1);
+  });
+
+  it('copies under `CollapsedCopies`: a block each, its secondary structure on its unit (a helix hovered lights its copy alone)', async () => {
+    const { q, ref } = await assembly(3);
+    const root = (q.models.sequence.current as SeqViewer).spec.root.value;
+    expect(nodes(root, 'unit').map((n) => n.params?.label)).toEqual(['A', 'A', 'A']);
+    const ranges = nodes(root, 'ranges');
+    expect(ranges.map((n) => [n.id, n.params?.target])).toEqual([
+      ['ss-u0', '/data/structure/u0'],
+      ['ss-u1', '/data/structure/u1'],
+      ['ss-u2', '/data/structure/u2'],
+    ]);
+    // one assignment for the copies: the same rows
+    expect(rowsOf(ranges[1])).toEqual(rowsOf(ranges[0]));
+    // a helix element's extent is on its node's target: the copy hovered alone
+    const target = ranges[1].params?.target as string;
+    expect(await litUnits(q, ref, location({ parts: [{ system: target, ranges: [2, 12] }] }))).toBe(1);
+    expect(CollapsedCopies).toBe(10);
   });
 });

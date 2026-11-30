@@ -55,9 +55,16 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
 }
 
 /**
+ * The copies of one polymer entity from which the band shows its first copy alone (plugin › Sequence, Band): one
+ * block, labelled with the count (`A ×60 · copy 1`), its hover and selection on that copy.
+ */
+export const CollapsedCopies = 10;
+
+/**
  * A structure as a SeqViewSpec: each polymer entity a sequence (position `p` its `label_seq_id` `p + 1`, an id the
  * sequence lacks an `X`), each polymer chain a unit of the complex `structure` (its chain, its author chain, its
- * operator when the chain has several copies, its observed runs), and a view of the complex with its letters.
+ * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. An entity
+ * of `CollapsedCopies` units or more is its first unit alone, named with its copies and its operator.
  */
 export function describeStructure(
   structure: Structure,
@@ -67,9 +74,20 @@ export function describeStructure(
 ): Node {
   const b = createSeqSpec({ title: name });
   const shown = band.chains === 'all' ? undefined : new Set(band.chains);
-  const units = polymerUnits(structure).filter((u) => !shown || shown.has(chainOf(u)));
+  const all = polymerUnits(structure).filter((u) => !shown || shown.has(chainOf(u)));
+  // an entity of many copies: its first unit alone, the count said once (plugin › Sequence, Band)
+  const ofEntity = new Map<number, number>();
+  for (const u of all) ofEntity.set(entityOf(u), (ofEntity.get(entityOf(u)) ?? 0) + 1);
+  const collapsed = new Set<number>();
+  const units = all.filter((u) => {
+    const e = entityOf(u);
+    if (ofEntity.get(e)! < CollapsedCopies) return true;
+    if (collapsed.has(e)) return false;
+    collapsed.add(e);
+    return true;
+  });
   const copies = new Map<string, number>();
-  for (const u of units) copies.set(chainOf(u), (copies.get(chainOf(u)) ?? 0) + 1);
+  for (const u of all) copies.set(chainOf(u), (copies.get(chainOf(u)) ?? 0) + 1);
   const entities = new Map<number, ReturnType<typeof b.data.sequence>>();
   for (const u of units) {
     const e = entityOf(u);
@@ -89,41 +107,28 @@ export function describeStructure(
     units.forEach((u, i) => {
       const chain = chainOf(u);
       const observed = observedRuns(u);
+      const n = collapsed.has(entityOf(u)) ? ofEntity.get(entityOf(u))! : 0;
       addresses[i] = c.unit(`u${i}`, {
         of: entities.get(entityOf(u))!,
         chain,
         auth_chain: authChainOf(u),
-        label: chain,
-        ...((copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
+        label: n ? `${chain} ×${n} · copy 1` : chain,
+        ...(n || (copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
         observed: { start: observed.start, end: observed.end },
       });
     });
   });
   // the secondary structure (made only when its track is shown), computed once a chain's copies (its entity and
-  // invariant id: an assembly's copies have one assignment): one ranges node on the molecule when all its chains share
-  // one (every block of it draws it), else a node a chain on its unit, the copies sharing their rows
+  // invariant id: an assembly's copies have one assignment), a node a unit on it, the copies sharing their rows: an
+  // element hovered is that copy's alone, never every copy's (a node on the molecule is every unit's of it)
   const secondary: ReturnType<typeof b.data.ranges>[] = [];
   if (band.tracks.includes('secondary')) {
     const rowsOf = new Map<string, SecondaryRows | undefined>();
-    const groups = new Map<number, Set<number>>();
-    for (const u of units) {
-      const e = entityOf(u);
-      const key = `${e}:${u.invariantId}`;
-      if (!rowsOf.has(key)) rowsOf.set(key, secondaryRows(structure, u));
-      const g = groups.get(e);
-      if (g) g.add(u.invariantId);
-      else groups.set(e, new Set([u.invariantId]));
-    }
-    const onMolecule = new Set<number>();
     units.forEach((u, i) => {
-      const e = entityOf(u);
-      const rows = rowsOf.get(`${e}:${u.invariantId}`);
-      if (!rows) return;
-      if (groups.get(e)!.size > 1) secondary.push(b.data.ranges(`ss-u${i}`, { target: addresses[i], rows }));
-      else if (!onMolecule.has(e)) {
-        onMolecule.add(e);
-        secondary.push(b.data.ranges(`ss-e${e}`, { target: entities.get(e)!, rows }));
-      }
+      const key = `${entityOf(u)}:${u.invariantId}`;
+      if (!rowsOf.has(key)) rowsOf.set(key, secondaryRows(structure, u));
+      const rows = rowsOf.get(key);
+      if (rows) secondary.push(b.data.ranges(`ss-u${i}`, { target: addresses[i], rows }));
     });
   }
   // the tracks in the band's order, each named as the band's track list names it; the letters colored by the band's
