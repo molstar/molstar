@@ -392,6 +392,18 @@ hosts.
 
 ### Assembly symmetry
 
+- Scene › Extras › Assembly symmetry on a structure without it (a Model Archive entry, ma-bak-cepc-0003) — saw: a click
+  ("Loads when opened") makes the row disappear, no message — expected (decided by the author, 2026-11-30: "yes, go
+  with that rule"; built by SHELL, the rule in the ui `_spec`): one rule for every lazily checked row or action: (1) what can be known cheaply
+  before (the stub's applicability on the entry's source and kind) is never offered; (2) an answer found only by running
+  never removes the row under the person's hand: the row stays, muted, its reason as its description ("Not available:
+  RCSB PDB has no symmetry for this entry"), its actions disabled with that reason, and the status line says it once;
+  (3) the row can be dismissed (its ⋯ › Hide), and a later load re-checks it — major — shots/symmetry-row-before.webp,
+  shots/symmetry-row-gone.png
+- Scene › Extras › PAE's compact body (seen in the shot by the orchestrator) — saw: a child line "N..  Fetch PAE (Model
+  Archive (modelarchive.org))": a cut label "N.." before the action and the source named twice — expected: the
+  compact body's action alone ("Fetch PAE"), the source once on the row — minor — shots/symmetry-row-gone.png
+
 ### Model Archive and the PAE
 
 ### Video export
@@ -505,7 +517,8 @@ decided are marked (d); `question`s go to the review gate (Gate 1) unless answer
   cell; the quick Types with the surfaces; Export's session form (no shortcut, Snapshots' pointer (d), the unlabelled
   field); the command menu (loading first by a declared priority, aliases, Enter keeping focus, chips naming their
   param, defaults inline and extras under Options, the Download commands described, Preset's preview after a move);
-  Select mode squeezing Scene's panel (slice-4, carried).
+  Select mode squeezing Scene's panel (slice-4, carried); an unavailable async row stays with its reason (the rule,
+  decided), Assembly symmetry's applicability, PAE's compact body's label.
 - **The sequence band** (SEQUENCE): the seamless join; one-row navigation; the always-shown rail and its hover; the
   wells; the hover label; large assemblies (mocked); a secondary element's hover in one instance; Text mode; the band's
   scrolling (`question`).

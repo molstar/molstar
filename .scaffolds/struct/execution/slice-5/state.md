@@ -12,6 +12,8 @@ at Gate 1.
 
 ## In progress
 
+- PATTERNS (`briefs/patterns.md`) and STATE (`briefs/state.md`): starting (2026-11-30, "start the next step").
+
 - TX: merged (`77599a6f4`; merge checks green: 6,425 tests, layout 915 pages 0).
 - MOCKS: merged (`18589a784`); its questions wait for Gate 1.
 
@@ -35,7 +37,7 @@ from the design. Slice-4's agents are cold.
 
 ## Blockers and open questions
 
-- Gate 1's questions (`plan.md` › Gate 1): 2–5 answered (2026-11-30: the mocks approved; "Yes, as recommended"); 1 (TX in the app) after TX's fix round.
+- Gate 1's questions (`plan.md` › Gate 1): 2–5 answered (2026-11-30: the mocks approved; "Yes, as recommended"); 1 too (2026-11-30: TX "seems to work now, worst case we do one more iteration later"). Gate 1 closed.
 - TX's public API amendments approved (the author, 2026-11-30: "Yes, keep them"): ui commands' `awaitsEdits`,
   `HistoryModel.beginGroup`'s end `{ discard }`, core `StateTransform.State.hiddenParts` (saved as an array),
   `FieldBinding.gesture`; each goes into `.v6/plans/breaking-v6-changes.md` if it breaks, and the changelog, at the

@@ -10,7 +10,7 @@
 - [x] **MOCKS** (`briefs/mocks.md`, strong, `18589a784`) actions vs content, Selection's header, Measure's actions, the row pattern, the concise expander, the toast's band, the inspector's reset, Show as merged, Clipping's Cut and draw gesture, the sequence band, the command menu's form
 
 <!-- Gate 1: the review -->
-- [ ] GATE 1: the author reviews TX in the app and the mocks; the design questions and §10 answered; stage 2 scheduled
+- [x] GATE 1: the author reviews TX in the app and the mocks; the design questions and §10 answered; stage 2 scheduled (the author, 2026-11-30: the mocks "fine"; "Yes, as recommended"; TX "seems to work now, worst case we do one more iteration later"; "start the next step")
 
 <!-- Stage 2: the walk's entries (scheduled at Gate 1) -->
 - [ ] **PATTERNS** the approved mocks into ui's patterns and every view; menus, key hints, segmented controls, docking, precision, the dialog lazy
