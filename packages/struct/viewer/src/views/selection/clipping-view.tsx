@@ -33,30 +33,6 @@ import {
   settingsMeta,
 } from './clipping-model.js';
 
-/** A form (or forms) whose press is a gesture until its release (a slider's drag: one undo step), as the canvas card's. */
-function Form(props: {
-  model: ClippingSectionModel;
-  form?: Parameters<typeof ParamsForm>[0]['form'];
-  children?: Child;
-}) {
-  const { model } = props;
-  const begin = () => {
-    model.beginGesture();
-    const end = () => {
-      window.removeEventListener('pointerup', end, true);
-      window.removeEventListener('pointercancel', end, true);
-      model.endGesture();
-    };
-    window.addEventListener('pointerup', end, true);
-    window.addEventListener('pointercancel', end, true);
-  };
-  return (
-    <div onPointerDown={begin} data-clip-form="">
-      {props.form ? <ParamsForm form={props.form} /> : props.children}
-    </div>
-  );
-}
-
 /** A fold closed at first, its meta after the title. */
 function Fold(props: { title: string; meta?: ReadonlyState<string>; children: () => Child }) {
   return (
@@ -122,53 +98,52 @@ function AddOptions(props: { model: ClippingSectionModel; selected: ReadonlyStat
   );
 }
 
-/** The active cut's editor. */
-function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
+/** The active cut's editor: its forms the model's, made once per cut and loaded in place (a drag keeps its slider). */
+function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo> }) {
   const { model, cut } = props;
+  const plane = derive(cut, (c) => c.shape === 'plane');
   return (
     <ViewStack class="msui-cut-editor">
       <Segmented
         options={CutShapeList.map((s) => ({ value: s, label: CutShapeLabels[s] }))}
-        value={cut.shape}
-        onChange={(s) => void model.shape(cut.ref, s)}
+        value={derive(cut, (c) => c.shape)}
+        onChange={(s) => void model.shape(cut.value.ref, s)}
         aria-label="Shape"
       />
       <Button
         size="xs"
         variant="ghost"
         block
-        pressed={cut.invert}
+        pressed={derive(cut, (c) => c.invert)}
         icon={<Icon name="flip-vertical-2" />}
-        title={cut.shape === 'plane' ? 'Which side it cuts away' : 'Its inside cut away, or its outside'}
-        onClick={() => void model.flip(cut)}
+        title={derive(plane, (p) => (p ? 'Which side it cuts away' : 'Its inside cut away, or its outside'))}
+        onClick={() => void model.flip(cut.value)}
       >
-        {cut.shape === 'plane' ? 'Cut away the other side' : 'Cut away the outside instead'}
+        {derive(plane, (p) => (p ? 'Cut away the other side' : 'Cut away the outside instead'))}
       </Button>
       {/* its one size and what it cuts through, on one label column */}
-      <Form model={model}>
-        <FormGroup>
-          <Show when={derive(model.editor, (e) => e?.size)}>{(size) => <ParamsForm form={size} />}</Show>
-          <Show when={model.cutsThrough}>{(f) => <ParamsForm form={f} labels={RepresentationsWords} />}</Show>
-        </FormGroup>
-      </Form>
-      <Fold title="Kept whole" meta={derive(model.cuts, () => (cut.kept ? `${cut.kept} atoms` : 'nothing'))}>
+      <FormGroup>
+        <Show when={derive(model.editor, (e) => e?.size)}>{(size) => <ParamsForm form={size} />}</Show>
+        <Show when={model.cutsThrough}>{(f) => <ParamsForm form={f} labels={RepresentationsWords} />}</Show>
+      </FormGroup>
+      <Fold title="Kept whole" meta={derive(cut, (c) => (c.kept ? `${c.kept} atoms` : 'nothing'))}>
         {() => (
           <ViewToolbar label="Kept whole">
             <Button
               size="xs"
               variant="ghost"
               title="The selected atoms left whole by this cut"
-              onClick={() => void model.keep(cut.ref)}
+              onClick={() => void model.keep(cut.value.ref)}
             >
               Keep the selection whole
             </Button>
-            <Show when={derive(model.cuts, () => cut.kept > 0)}>
+            <Show when={derive(cut, (c) => c.kept > 0)}>
               {() => (
                 <Button
                   size="xs"
                   variant="ghost"
                   title="Cut these atoms again"
-                  onClick={() => void model.release(cut.ref)}
+                  onClick={() => void model.release(cut.value.ref)}
                 >
                   Cut them again
                 </Button>
@@ -180,8 +155,10 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
       <Show when={model.editor}>
         {(e) => (
           <>
-            <Fold title="Position and size">{() => <Form model={model} form={e.form} />}</Fold>
-            {cut.drawn ? <Fold title="In the scene">{() => <Form model={model} form={e.drawing} />}</Fold> : null}
+            <Fold title="Position and size">{() => <ParamsForm form={e.form} />}</Fold>
+            <Show when={derive(cut, (c) => c.drawn)}>
+              {() => <Fold title="In the scene">{() => <ParamsForm form={e.drawing} />}</Fold>}
+            </Show>
           </>
         )}
       </Show>
@@ -189,21 +166,21 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
   );
 }
 
-/** A cut's row: its icon and name open its editor; what it cuts; drawn in the scene; remove. */
-function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
+/** A cut's row, keyed by its ref: its icon and name open its editor; what it cuts; drawn in the scene; remove. */
+function CutRow(props: { model: ClippingSectionModel; cut: ReadonlyState<CutInfo> }) {
   const { model, cut } = props;
-  const open = derive(model.active, (a) => a === cut.ref);
+  const ref = cut.value.ref;
+  const open = derive(model.active, (a) => a === ref);
+  const drawn = derive(cut, (c) => c.drawn);
   return (
-    <div data-cut={cut.ref}>
+    <div data-cut={ref}>
       <ViewRow
-        icon={CutShapeIcons[cut.shape]}
-        label={`${CutShapeLabels[cut.shape]} ${cut.index}`}
-        description={derive([model.names, model.cuts], (n, cs) =>
-          cutsWhat(cs.find((c) => c.ref === cut.ref) ?? cut, n),
-        )}
+        icon={<Show when={derive(cut, (c) => c.shape)}>{(s) => <Icon name={CutShapeIcons[s] as never} />}</Show>}
+        label={derive(cut, (c) => `${CutShapeLabels[c.shape]} ${c.index}`)}
+        description={derive([model.names, cut], (n, c) => cutsWhat(c, n))}
         // the row opens and closes its editor; its buttons are their own
         onClick={(e: MouseEvent) => {
-          if (!(e.target as Element).closest('button')) void model.open(cut.ref, !open.value);
+          if (!(e.target as Element).closest('button')) void model.open(ref, !open.value);
         }}
         aria-expanded={derive(open, (o) => String(o))}
         trailing={
@@ -212,16 +189,16 @@ function CutRow(props: { model: ClippingSectionModel; cut: CutInfo }) {
               variant="ghost"
               size="xs"
               icon={<Icon name="scan" />}
-              pressed={cut.drawn}
-              title={cut.drawn ? 'Drawn in the scene: hide it' : 'Draw it in the scene'}
-              onClick={() => void model.draw(cut)}
+              pressed={drawn}
+              title={derive(drawn, (d) => (d ? 'Drawn in the scene: hide it' : 'Draw it in the scene'))}
+              onClick={() => void model.draw(cut.value)}
             />
             <Button
               variant="ghost"
               size="xs"
               icon={<Icon name="trash-2" />}
               title="Remove the cut"
-              onClick={() => void model.remove(cut.ref)}
+              onClick={() => void model.remove(ref)}
             />
           </>
         }
@@ -248,14 +225,12 @@ export function ClippingBody(props: { model: ClippingSectionModel; selected: Rea
       <AddOptions model={model} selected={props.selected} />
       <Show when={derive(model.cuts, (c) => c.length > 0)}>{() => <ViewHeading>Cuts</ViewHeading>}</Show>
       <div class="msui-list" data-cuts="">
-        {/* a row per cut, made again when the cut changes but for what it cuts through (its editor's forms are the
-            model's, kept; its Representations checklist stays open while picked) */}
-        <For each={model.cuts} by={(c) => JSON.stringify({ ...c, representations: 0 })}>
-          {(c) => <CutRow model={model} cut={c} />}
-        </For>
+        {/* a row per cut, keyed by its ref (nothing that holds a control is keyed by a value it edits): a drag, a
+            flip, a shape changed keep the row, its editor and its slider */}
+        <For each={model.refs}>{(ref) => <CutRow model={model} cut={model.cut(ref)} />}</For>
       </div>
       <Fold title="Settings" meta={derive(model.settings, settingsMeta)}>
-        {() => <Form model={model} form={model.settingsForm} />}
+        {() => <ParamsForm form={model.settingsForm} />}
       </Fold>
     </>
   );

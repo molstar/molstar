@@ -14,18 +14,23 @@
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { latestWins } from '@molstar/ui/commands/transactions';
+import { latestWins, type Transaction } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { IconName } from '@molstar/ui/components/icon/icon';
-import type { ClippableInfo, ClipSettings, CutDrawing, CutInfo, CutShape } from '@molstar/struct-plugin/default';
+import type {
+  ClippableInfo,
+  ClipSettings,
+  CutDrawing,
+  CutField,
+  CutInfo,
+  CutShape,
+} from '@molstar/struct-plugin/default';
 
 export interface ClippingHost {
   readonly plugin: StructPlugin;
   run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
 }
-
-let gestures = 0;
 
 export const CutShapeLabels: Readonly<Record<CutShape, string>> = {
   plane: 'Plane',
@@ -278,42 +283,89 @@ export const NewCutsParams = {
 /** "· whole copies" while cuts leave out whole instances. */
 export const settingsMeta = (s: ClipSettings | undefined) => (s?.variant === 'instance' ? 'whole copies' : '');
 
-/** A form whose edits run one command each, one in flight (fields changed meanwhile go in the next, the latest win). */
-function editForm<P extends PD.Params>(
-  params: P,
-  send: (values: PD.Values<P>, fields: ReadonlySet<string>) => Promise<unknown>,
-  reload: () => PD.Values<P> | undefined,
-) {
-  let running = false;
-  let latest: PD.Values<P> | undefined;
-  const fields = new Set<string>();
-  const flush = async () => {
-    running = true;
-    while (latest) {
-      const values = latest;
-      const changed = new Set(fields);
-      latest = undefined;
-      fields.clear();
-      await send(values, changed);
-    }
-    running = false;
-    // as it is now: an edit refused leaves nothing to follow
-    const now = reload();
-    if (now) form.load(now);
-  };
-  const form: ParamsFormModel<P> = new ParamsFormModel(params, reload(), {
-    onChange: (values, name) => {
-      latest = values;
-      fields.add(name);
-      if (!running) void flush();
+/** A cut's form path as the cut field it edits (`cut:<ref>/<field>`), and how the field's value follows the row's. */
+interface CutPath {
+  readonly field: CutField;
+  /** The field's value for the row's (`base`: the field as the press found it, for a part of it). */
+  to(value: any, base: any): unknown;
+  /** The row's value in the field's. */
+  from(value: any): unknown;
+}
+
+const whole: Omit<CutPath, 'field'> = { to: (v) => [...v], from: (v) => v };
+const same: Omit<CutPath, 'field'> = { to: (v) => v, from: (v) => v };
+/** One of a scale's three, the others as the press found them. */
+const part = (i: number): Omit<CutPath, 'field'> => ({
+  to: (v, base) => Object.assign([...(base as number[])], { [i]: v }),
+  from: (v) => (v as number[])[i],
+});
+
+/** The Position and size form's paths by shape (`cutFormParams`): each one a cut field, or a part of one. */
+function cutPath(shape: CutShape, path: string): CutPath | undefined {
+  if (path === 'position') return { field: 'position', ...whole };
+  if (path === 'normal' || path === 'up' || path === 'axis') return { field: 'normal', ...whole };
+  if (path === 'twist') return { field: 'twist', ...same };
+  if (path === 'angle') return { field: 'angle', ...same };
+  if (path === 'size') return { field: 'scale', ...whole };
+  // a cylinder's scale is [diameter, height, across]
+  if (shape === 'cylinder' && path === 'diameter') return { field: 'scale', ...part(0) };
+  if (shape === 'cylinder' && path === 'height') return { field: 'scale', ...part(1) };
+  if (shape === 'cylinder' && path === 'across') return { field: 'scale', ...part(2) };
+  return undefined;
+}
+
+/**
+ * A transaction seen through a mapping (a form's row over a cut field, or a part of one): the row's value in, the
+ * field's out; its phase, gesture and outcome the field's (ui commands §4.8).
+ */
+function through<T, U>(tx: Transaction<T>, to: (u: U) => T, from: (t: T) => U): Transaction<U> {
+  return {
+    get key() {
+      return tx.key;
     },
-  });
-  return { form, busy: () => running };
+    get gesture() {
+      return tx.gesture;
+    },
+    get base() {
+      return from(tx.base);
+    },
+    get value() {
+      return from(tx.value);
+    },
+    get committed() {
+      return from(tx.committed);
+    },
+    get phase() {
+      return tx.phase;
+    },
+    update: (u) => tx.update(to(u)),
+    commit: () => tx.commit(),
+    cancel: (reason) => tx.cancel(reason),
+    outcome: tx.outcome,
+  };
+}
+
+/** A cut's editor: its forms, made once per cut and shape and loaded in place (params §4). */
+interface CutForms {
+  readonly cut: Ref;
+  readonly shape: CutShape;
+  readonly form: ParamsFormModel<PD.Params>;
+  readonly drawing: ParamsFormModel<typeof DrawingFormParams>;
+  /** Its one size (none for a plane). */
+  readonly size?: ParamsFormModel<PD.Params>;
+  /** What it cuts through (the checklist: one transaction from open to close, judged at close). */
+  readonly through: ParamsFormModel<RepresentationsParams>;
 }
 
 export class ClippingSectionModel {
   readonly #host: ClippingHost;
-  readonly cuts = new State<readonly CutInfo[]>([]);
+  /**
+   * The cuts, committed ⊕ pending (`models.clipping.cuts`, plugin › Models › Overlay): a value being dragged shows in
+   * every reader at once. Rows are keyed by ref (viewer › Selection › Clipping).
+   */
+  readonly cuts: ReadonlyState<readonly CutInfo[]>;
+  /** The cuts' refs, told only when one comes or goes (the rows' list: a row's own edits never remake it). */
+  readonly refs: ReadonlyState<readonly Ref[]>;
   readonly settings = new State<ClipSettings | undefined>(undefined);
   /** Every representation a cut can be on (the editor's Representations), and those the selection is drawn as. */
   readonly representations = new State<readonly ClippableInfo[]>([]);
@@ -339,33 +391,28 @@ export class ClippingSectionModel {
   readonly chosen: ReadonlyState<readonly string[]>;
   /** New cuts' Representations (Through): the types the selection is drawn as, by their names; none past one type. */
   readonly through: ReadonlyState<ParamsFormModel<RepresentationsParams> | undefined>;
-  /** The active cut's Representations (Cuts through): every one a cut can be on, by its name; a change is applied. */
+  /** The active cut's Representations (Cuts through): every one a cut can be on, by its name; judged at close. */
   readonly cutsThrough: ReadonlyState<ParamsFormModel<RepresentationsParams> | undefined>;
   readonly names: ReadonlyState<ReadonlyMap<Ref, string>>;
+  /** Settings: each field's edit a transaction (a slider's drag one step). */
   readonly settingsForm: ParamsFormModel<typeof SettingsFormParams>;
-  /** The active cut's Position and size and In the scene forms (made again for another cut or shape). */
-  readonly editor: ReadonlyState<
-    | {
-        readonly cut: Ref;
-        readonly shape: CutShape;
-        readonly form: ParamsFormModel<PD.Params>;
-        readonly drawing: ParamsFormModel<typeof DrawingFormParams>;
-        /** Its one size (none for a plane). */
-        readonly size?: ParamsFormModel<PD.Params>;
-      }
-    | undefined
-  >;
-  readonly #editor = new State<
-    | {
-        cut: Ref;
-        shape: CutShape;
-        form: ParamsFormModel<PD.Params>;
-        drawing: ParamsFormModel<typeof DrawingFormParams>;
-        size?: ParamsFormModel<PD.Params>;
-        busy: () => boolean;
-      }
-    | undefined
-  >(undefined);
+  /** The active cut's editor: its forms, made once per cut and shape, loaded in place (params §4). */
+  readonly editor: ReadonlyState<CutForms | undefined>;
+  /** The editors made, by cut (its forms kept while the cut is: a drag never makes them again). */
+  readonly #forms = new Map<Ref, CutForms>();
+  readonly #options: ReadonlyState<readonly (readonly [string, string])[]>;
+  readonly #cut = new Map<Ref, ReadonlyState<CutInfo>>();
+
+  /** One cut, committed ⊕ pending, told when it changes (its row's; the last value kept once it is gone). Cached. */
+  cut(ref: Ref): ReadonlyState<CutInfo> {
+    let cut = this.#cut.get(ref);
+    if (!cut) {
+      let last = this.cuts.value.find((c) => c.ref === ref)!;
+      cut = derive(this.cuts, (cs) => (last = cs.find((c) => c.ref === ref) ?? last));
+      this.#cut.set(ref, cut);
+    }
+    return cut;
+  }
 
   /**
    * Whether the section is shown (open, its panel showing, its tab on): the view's to say (`setShown`). The handles
@@ -379,7 +426,10 @@ export class ClippingSectionModel {
 
   constructor(host: ClippingHost) {
     this.#host = host;
-    const tool = host.plugin.models.tool;
+    const plugin = host.plugin;
+    const tool = plugin.models.tool;
+    this.cuts = plugin.models.clipping.cuts;
+    this.refs = derive(this.cuts, (cs) => cs.map((c) => c.ref), sameJson);
     this.active = derive(tool, (t) => (t?.id === 'clip' ? (t.args.ref as Ref | undefined) : undefined));
     // the types by the registry's names, made again only when they change (an open checklist stays open)
     const typeOptions = derive(
@@ -399,19 +449,16 @@ export class ClippingSectionModel {
           )
         : undefined,
     );
-    const options = derive(this.representations, (rs) => rs.map((r) => [r.ref, r.label] as const), sameJson);
-    this.cutsThrough = derive([this.active, options], (ref, o) =>
-      ref === undefined
-        ? undefined
-        : new ParamsFormModel(
-            representationsParams(o),
-            { representations: [...(this.cuts.value.find((c) => c.ref === ref)?.representations ?? [])] },
-            { onChange: (v) => this.#cutThrough(ref, v.representations) },
-          ),
-    );
+    this.#options = derive(this.representations, (rs) => rs.map((r) => [r.ref, r.label] as const), sameJson);
     this.names = derive(this.representations, (rs) => new Map(rs.map((r) => [r.ref, r.label])));
-    const selection = host.plugin.models.selection.summary;
-    const canAdd = host.plugin.commands.get('clipping.add') !== undefined;
+    // the editor: the active cut's forms, kept per cut and shape (a shape changed makes them for it)
+    this.editor = derive([this.active, this.cuts, this.#options], (ref, cuts) => {
+      const cut = cuts.find((c) => c.ref === ref);
+      return cut ? this.#formsOf(cut) : undefined;
+    });
+    this.cutsThrough = derive(this.editor, (e) => e?.through);
+    const selection = plugin.models.selection.summary;
+    const canAdd = plugin.commands.get('clipping.add') !== undefined;
     this.kinds = derive([selection, this.types, this.chosen, this.keepNew], (s, types, chosen, keep) => {
       // any part places a cut (a volume's cells too: viewer › Selection › Clipping)
       const selected = !s.empty;
@@ -425,38 +472,127 @@ export class ClippingSectionModel {
         return { kind, label, icon, hint: hint + kept, ...(disabled ? { disabled } : {}) };
       });
     });
-    const settings = editForm(
-      SettingsFormParams,
-      async (v, fields) => {
-        const r = await this.#edit(
-          'clipping.settings',
-          Object.fromEntries([...fields].map((f) => [f, v[f as keyof typeof v]])),
-        );
-        // the settings as the run left them: what the form reloads from
-        if (r.ok && r.value) this.settings.set(r.value as ClipSettings);
-      },
-      () => this.settings.value as PD.Values<typeof SettingsFormParams> | undefined,
-    );
-    this.settingsForm = settings.form;
-    this.#settingsBusy = settings.busy;
-    this.editor = this.#editor;
-    const max =
-      (host.plugin.config as { clipping?: { keepWholeMaxAtoms?: number } }).clipping?.keepWholeMaxAtoms ?? 300;
+    this.settingsForm = new ParamsFormModel(SettingsFormParams, undefined, {
+      transactions: { begin: (path) => this.#settingsEdit(path as keyof ClipSettings) },
+    });
+    const max = (plugin.config as { clipping?: { keepWholeMaxAtoms?: number } }).clipping?.keepWholeMaxAtoms ?? 300;
     const small = selection.subscribe((s) => this.keepNew.set(s.count.atoms > 0 && s.count.atoms <= max));
     const keep = this.keepNew.subscribe((k) => {
       if (this.newCutsForm.values.value.keepWhole !== k) this.newCutsForm.load({ keepWhole: k });
     });
-    // the cut's checklist follows what it cuts (an undo, a refused None)
-    const cuts = this.cuts.subscribe(() => this.#reloadThrough());
-    const follow = this.active.subscribe(() => this.#follow());
+    // the editors' forms follow their cuts in place (an undo, a refused None, another view's edit); a row held by a
+    // press keeps what is being edited (`load` leaves it); a removed cut's forms go
+    const cutsSub = this.cuts.subscribe((cuts) => this.#load(cuts));
     const track = this.active.subscribe((ref) => this.#track(ref));
     this.#off = () => {
       small.unsubscribe();
       keep.unsubscribe();
-      cuts.unsubscribe();
-      follow.unsubscribe();
+      cutsSub.unsubscribe();
       track.unsubscribe();
     };
+  }
+
+  /** A cut's forms: made once per cut and shape, each row's edit one transaction on `models.clipping`. */
+  #formsOf(cut: CutInfo): CutForms {
+    const kept = this.#forms.get(cut.ref);
+    if (kept && kept.shape === cut.shape) {
+      if (sameJson(kept.through.params.representations.options, this.#options.value)) return kept;
+    }
+    const clipping = this.#host.plugin.models.clipping;
+    const ref = cut.ref;
+    const shape = cut.shape;
+    const now = () => this.cuts.value.find((c) => c.ref === ref);
+    const form = new ParamsFormModel(cutFormParams(shape), cutFormValues(cut) as never, {
+      transactions: {
+        begin: (path) => {
+          const p = cutPath(shape, path);
+          if (!p) throw new Error(`No cut field at '${path}'`);
+          const tx = clipping.edit(ref, p.field);
+          const base = tx.base;
+          return through(
+            tx,
+            (v) => p.to(v, base),
+            (f) => (f === undefined ? f : p.from(f)),
+          );
+        },
+      },
+    });
+    const drawing = new ParamsFormModel(DrawingFormParams, cut.drawing as never, {
+      transactions: {
+        begin: (path) => {
+          const tx = clipping.edit(ref, 'drawing') as Transaction<CutDrawing | undefined>;
+          const base = tx.base;
+          const key = path as keyof CutDrawing;
+          return through(
+            tx,
+            (v: unknown) => ({ ...base, [key]: v }) as CutDrawing,
+            (d) => d?.[key],
+          );
+        },
+      },
+    });
+    const sizeParams = cutSizeParams(cut);
+    const size = sizeParams
+      ? new ParamsFormModel(sizeParams, { value: cutSizeValue(cut) } as never, {
+          transactions: {
+            begin: () => {
+              // the one size: a cone's angle, else the scale with the others kept in proportion to the press's
+              const at = now() ?? cut;
+              const field: CutField = shape === 'infiniteCone' ? 'angle' : 'scale';
+              const tx = clipping.edit(ref, field);
+              return through<unknown, unknown>(
+                tx,
+                (v) => (cutSizeUpdate(at, v as number) as Record<string, unknown>)[field],
+                (f) => (f === undefined ? f : cutSizeValue({ ...at, [field]: f } as CutInfo)),
+              );
+            },
+          },
+        })
+      : undefined;
+    const throughForm = new ParamsFormModel(
+      representationsParams(this.#options.value),
+      { representations: [...cut.representations] },
+      // one transaction from open to close, judged there (an empty set refused with its reason: EC-97)
+      { transactions: { begin: () => clipping.edit(ref, 'representations') } },
+    );
+    const forms: CutForms = { cut: ref, shape, form, drawing, ...(size ? { size } : {}), through: throughForm };
+    this.#forms.set(ref, forms);
+    return forms;
+  }
+
+  /** The editors loaded in place from their cuts (committed ⊕ pending: a drag loads back as itself). */
+  #load(cuts: readonly CutInfo[]) {
+    for (const ref of this.#cut.keys()) if (!cuts.some((c) => c.ref === ref)) this.#cut.delete(ref);
+    for (const [ref, f] of this.#forms) {
+      const cut = cuts.find((c) => c.ref === ref);
+      if (!cut) {
+        this.#forms.delete(ref);
+        this.#cut.delete(ref);
+        continue;
+      }
+      if (cut.shape !== f.shape) continue;
+      f.form.load(cutFormValues(cut) as never);
+      f.size?.load({ value: cutSizeValue(cut) } as never);
+      if (cut.drawing) f.drawing.load(cut.drawing as never);
+      if (!sameSet(f.through.values.value.representations, cut.representations))
+        f.through.load({ representations: [...cut.representations] });
+    }
+  }
+
+  /** A setting's edit: `clipping.settings { [field] }` with the transaction's gesture (it coalesces: one step). */
+  #settingsEdit(field: keyof ClipSettings): Transaction<unknown> {
+    const plugin = this.#host.plugin;
+    return plugin.commands.transactions.begin<unknown>({
+      key: `clipping-settings:${field}`,
+      read: derive(this.settings, (s) => s?.[field]),
+      label: 'Clipping settings',
+      send: async (value, { gesture }) => {
+        const r = await this.#host.run('clipping.settings', { [field]: value }, { gesture });
+        // the settings as the run left them: what the form loads from
+        if (r.ok && r.value) this.settings.set(r.value as ClipSettings);
+        return r;
+      },
+    });
   }
 
   /**
@@ -524,23 +660,6 @@ export class ClippingSectionModel {
     await this.#refresh.idle();
   }
 
-  readonly #settingsBusy: () => boolean;
-  /** A press in progress (a slider's drag): the forms' runs are one gesture, one step; the forms hold. */
-  #gesture: string | undefined;
-
-  /** A press began on a form (a slider's drag): its edits are one gesture until `endGesture`. */
-  beginGesture() {
-    this.#gesture = `clipping-${++gestures}`;
-  }
-  endGesture() {
-    this.#gesture = undefined;
-  }
-
-  /** A form's edit: within a press, one gesture (one step). */
-  #edit(id: string, args: object) {
-    return this.#host.run(id, args, this.#gesture ? { gesture: this.#gesture } : undefined);
-  }
-
   #run(id: string, args: object = {}) {
     return this.#host.run(id, args);
   }
@@ -564,14 +683,13 @@ export class ClippingSectionModel {
   }
 
   async #read_(): Promise<void> {
-    const cuts = await this.#read<readonly CutInfo[]>('clipping.list');
-    if (!cuts) return;
-    this.cuts.set(cuts);
+    // the cuts' read model reads again (`models.clipping.cuts` follows)
+    if (!(await this.#read<readonly CutInfo[]>('clipping.list'))) return;
     const settings = await this.#read<ClipSettings>('clipping.get-settings');
     if (settings) {
       this.settings.set(settings);
-      // mid-edit (an update in flight, a press held) the form keeps what is being edited
-      if (!this.#settingsBusy() && !this.#gesture) this.settingsForm.load(settings as never);
+      // a row held by a press keeps what is being edited (`load` leaves it)
+      this.settingsForm.load(settings as never);
     }
     this.representations.set((await this.#read<readonly ClippableInfo[]>('clipping.representations')) ?? []);
     const selected = !this.#host.plugin.models.selection.summary.value.empty;
@@ -580,70 +698,6 @@ export class ClippingSectionModel {
         ? ((await this.#read<readonly ClippableInfo[]>('clipping.representations', { target: 'selection' })) ?? [])
         : [],
     );
-    this.#follow();
-  }
-
-  /** The editor follows the active cut: made for it (its shape), reloaded when the cut changed elsewhere. */
-  #follow() {
-    const ref = this.active.value;
-    const cut = this.cuts.value.find((c) => c.ref === ref);
-    const now = this.#editor.value;
-    if (!cut) {
-      if (now) this.#editor.set(undefined);
-      return;
-    }
-    if (now && now.cut === cut.ref && now.shape === cut.shape) {
-      if (!now.busy() && !this.#gesture) {
-        now.form.load(cutFormValues(cut) as never);
-        now.size?.load({ value: cutSizeValue(cut) } as never);
-        if (cut.drawing) now.drawing.load(cut.drawing as never);
-      }
-      return;
-    }
-    const shape = cut.shape;
-    const current = () => this.cuts.value.find((c) => c.ref === cut.ref);
-    const { form, busy } = editForm(
-      cutFormParams(shape),
-      async (v, fields) => {
-        await this.#edit('clipping.update', { ref: cut.ref, params: cutUpdate(shape, v, fields) });
-        // the cut as the run left it: what the form reloads from
-        await this.refresh();
-      },
-      () => {
-        const c = current();
-        return c ? (cutFormValues(c) as never) : undefined;
-      },
-    );
-    const drawing = editForm(
-      DrawingFormParams,
-      async (v, fields) => {
-        await this.#edit('clipping.show-cut', {
-          ref: cut.ref,
-          on: true,
-          options: Object.fromEntries([...fields].map((f) => [f, v[f as keyof typeof v]])) as CutDrawing,
-        });
-        await this.refresh();
-      },
-      () => current()?.drawing as never,
-    ).form;
-    const sizeParams = cutSizeParams(cut);
-    const size = sizeParams
-      ? editForm(
-          sizeParams,
-          async (v) => {
-            const c = current();
-            if (!c) return;
-            await this.#edit('clipping.update', { ref: cut.ref, params: cutSizeUpdate(c, v.value as number) });
-            await this.refresh();
-          },
-          () => {
-            const c = current();
-            return c ? ({ value: cutSizeValue(c) } as never) : undefined;
-          },
-        )
-      : undefined;
-    const busyAny = () => busy() || (size?.busy() ?? false);
-    this.#editor.set({ cut: cut.ref, shape, form, drawing, ...(size ? { size: size.form } : {}), busy: busyAny });
   }
 
   /**
@@ -674,60 +728,10 @@ export class ClippingSectionModel {
     return r;
   }
 
-  /** Cuts through picked: the representations added put on, those left out off (never the last: refused, EC-97). */
-  /** The last pick of a cut's Representations, and what the changes so far applied (none between sequences). */
-  #want: { readonly ref: Ref; readonly picked: readonly Ref[] } | undefined;
-  #applied: { readonly ref: Ref; readonly reps: readonly Ref[] } | undefined;
-  /** Picks being applied: the field is not reloaded from a read meanwhile (it holds what is being picked). */
-  #picking = 0;
-  /**
-   * The picks applied one at a time, each against what the one before applied (never a read that may be stale), the
-   * latest pick winning: a quick double toggle ends as picked, each change its own step.
-   */
-  readonly #through = latestWins(async () => {
-    const want = this.#want;
-    if (!want) return;
-    const { ref, picked } = want;
-    let reps =
-      this.#applied?.ref === ref
-        ? this.#applied.reps
-        : (this.cuts.value.find((c) => c.ref === ref)?.representations ?? []);
-    const on = picked.filter((r) => !reps.includes(r));
-    const off = reps.filter((r) => !picked.includes(r));
-    if (on.length && (await this.#run('clipping.apply', { ref, representations: on, on: true })).ok)
-      reps = [...reps, ...on];
-    if (off.length && (await this.#run('clipping.apply', { ref, representations: off, on: false })).ok)
-      reps = reps.filter((r) => !off.includes(r));
-    this.#applied = { ref, reps };
-  });
-
-  /** Cuts through picked: the representations added put on, those left out off (never the last: refused, EC-97). */
-  #cutThrough(ref: Ref, picked: readonly Ref[]) {
-    this.#want = { ref, picked };
-    this.#picking++;
-    void this.#through
-      .run()
-      .then(() => this.refresh())
-      .finally(() => {
-        if (--this.#picking) return;
-        this.#applied = undefined;
-        this.#reloadThrough();
-      });
-  }
-
-  /** The cut's field follows what it cuts (an undo, a refused None), unless picks are being applied. */
-  #reloadThrough() {
-    const form = this.cutsThrough.value;
-    const now = this.cuts.value.find((c) => c.ref === this.active.value)?.representations;
-    if (this.#picking || !form || !now || sameSet(form.values.value.representations, now)) return;
-    form.load({ representations: [...now] });
-  }
-
   /** A cut's editor opened (it becomes the active cut: the clip tool on it, its handles shown) or closed. */
   async open(ref: Ref, on: boolean) {
     if (on) await this.#run('tool.set', { tool: 'clip', args: { ref } });
     else if (this.active.value === ref) await this.#run('tool.clear');
-    this.#follow();
   }
 
   remove = async (ref: Ref) => {

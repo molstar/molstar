@@ -932,28 +932,31 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     run one at a time, each to the latest shown state (a show arriving during a hide's clear is not lost). Esc, Done or
     another tool while shown is the person's end: nothing comes back. The clip tool turned on while the section is
     hidden (a command) opens it (`view.show-section`). Why: handles left over a canvas whose editor is closed claim its
-    clicks with nothing saying why. **Cuts**: a row each, the shape's icon and name ("Plane 1"), what it cuts (a count
-    past three), drawn in the scene (`clipping.show-cut`), remove (the active one's tool ends first). The editor: the
-    shape strip (`clipping.update { shape }`), cut away the other side (or the outside), its one size unfolded (a
-    sphere's and a cylinder's diameter, the others in proportion; a box's depth; a cone's half-angle; a plane none: a
-    slider, one step a drag), its Representations on the same label column (what it cuts through: every representation
-    by its name, the representations field; a change applies what was added and what was left out, `clipping.apply` on
-    then off; the picks applied one at a time, each against what the one before applied, the latest winning, so a quick
-    double toggle ends as picked, a step each; None refused, a cut keeps one, EC-97, and the field puts back what it
-    cuts by itself; it follows the cut after an undo, never while picks are being applied; the row is not made again for
-    it, so the checklist stays open while picked), then folds closed at first: Kept whole (keep the selection, cut them
-    again), Position and size (a box's and an ellipsoid's up, twist and three sizes, a cylinder's axis, twist, two
-    diameters and height, a cone's axis and half-angle; only the fields changed sent, one update in flight, the form
-    following the cut after), In the scene (while drawn: the drawing's options). A Settings fold under the cuts: Cut by
+    clicks with nothing saying why. **Cuts**: a row each, keyed by its ref (the list is the refs: a row's own edits
+    never make it again, so its editor and its slider stay under the pointer), reading `models.clipping.cuts` (committed
+    ⊕ pending: a value being dragged shows in the row, the handles and every reader at once), the shape's icon and name
+    ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`), remove (the active one's
+    tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the other side (or the
+    outside), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion; a box's depth; a
+    cone's half-angle; a plane none: a slider), its Representations on the same label column (what it cuts through:
+    every representation by its name, the representations field: one transaction from open to close,
+    `clipping.update { representations }` at close, one step; None mid-choice shown, refused at close with its reason
+    beside the field, a cut keeps one, EC-97, nothing sent and the field put back), then folds closed at first: Kept
+    whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's up, twist and three sizes,
+    a cylinder's axis, twist, two diameters and height, a cone's axis and half-angle), In the scene (while drawn: the
+    drawing's options). **Every edit is a transaction** (ui commands §4.8, params §2–4): the editor's forms are made
+    once per cut and shape, kept while the cut is, and loaded in place from `models.clipping.cuts`; each row's edit is
+    `models.clipping.edit(ref, field)` (`cut:<ref>/<field>`: a form path is a cut field or a part of one, a cylinder's
+    diameter, height and across the scale's three, the one size the scale with the others kept in proportion to the
+    press's, a drawing's option `drawing` through `clipping.show-cut`): a slider's drag live, one step at its release,
+    the same element throughout; a send refused rolls back with its reason. A Settings fold under the cuts: Cut by
     (pixel or instance; its meta "whole copies"), Solid surface, Fade arrow, Ghost and its look while on
-    (`clipping.settings`; the ghost is the canvas look's: it stays with the section closed, a figure keeps it). A press
-    on a form is a gesture until its release (a slider's drag: one step); a form holds what is being edited (an update
-    in flight, a press held) and reloads from the run's result after. The panel's reads run one at a time, the latest
-    winning; its dispose awaits the one in flight. Its reads are `clipping.list`, `clipping.get-settings`,
-    `clipping.representations` (reads: a refresh never closes a gesture). v5's clipping stays reachable: its clip
-    objects' type, invert, position, rotation (as up and twist; `rotation` by command) and scale here, the variant in
-    Settings, the camera's near, far and radius in the canvas card's Clipping, an object's `transform` in the
-    representation's own params (the state tree).
+    (`clipping.settings`, each field a transaction the same way; the ghost is the canvas look's: it stays with the
+    section closed, a figure keeps it). The panel's reads run one at a time, the latest winning; its dispose awaits the
+    one in flight. Its reads are `clipping.list`, `clipping.get-settings`, `clipping.representations` (reads: a refresh
+    never closes a gesture). v5's clipping stays reachable: its clip objects' type, invert, position, rotation (as up
+    and twist; `rotation` by command) and scale here, the variant in Settings, the camera's near, far and radius in the
+    canvas card's Clipping, an object's `transform` in the representation's own params (the state tree).
   - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
     its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
     moved (`move.list`: the structures, the shapes and volumes loaded on their own, the particle lists; a row each when
