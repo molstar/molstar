@@ -243,6 +243,12 @@ export class SceneTreeModel {
   /** The rows again, now (the view and the tests call it after a change they made). */
   #flatten() {
     this.#touched = new Set();
+    // a node gone takes its pending wait with it (its subscription and timer), not kept until dispose
+    for (const [id, p] of this.#pendings) {
+      if (this.#scene.node(id).value) continue;
+      p.stop();
+      this.#pendings.delete(id);
+    }
     const out: SceneRow[] = [];
     const open = new Set<string>();
     const labels = new Map<Ref, string>();
@@ -664,7 +670,7 @@ export class SceneTreeModel {
 
   readonly #pendings = new Map<Ref, { readonly state: ReadonlyState<boolean>; stop(): void }>();
 
-  /** Whether a node has been pending past the wait (`pendingAfterMs`): one per node, kept while the model is. */
+  /** Whether a node has been pending past the wait (`pendingAfterMs`): one per node, kept while the node is. */
   #pending(id: Ref): ReadonlyState<boolean> {
     let p = this.#pendings.get(id);
     if (!p) {

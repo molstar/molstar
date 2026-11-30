@@ -458,5 +458,12 @@ describe('a row says "loading" only past the wait (viewer › Scene › Tree; th
     node.set({ ...repr });
     expect(facts.value).toBe('');
     sub.unsubscribe();
+    // the node goes: its wait goes with it at the next listing (no timer for a node that is no longer there)
+    const waits = timers.length;
+    node.set(undefined);
+    model.search('x');
+    model.search('');
+    node.set({ ...repr, state: 'pending' });
+    expect(timers.length).toBe(waits);
   });
 });
