@@ -16,7 +16,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ActionToolbar, Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
-import { Icon } from '@molstar/ui/components/icon/icon';
+import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { type Child, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
@@ -128,7 +128,8 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
   return (
     <ViewStack class="msui-cut-editor">
       <Segmented
-        options={CutShapeList.map((s) => ({ value: s, label: CutShapeLabels[s] }))}
+        options={CutShapeList.map((s) => ({ value: s, label: CutShapeLabels[s], icon: CutShapeIcons[s] as IconName }))}
+        iconOnly
         value={cut.shape}
         onChange={(s) => void model.shape(cut.ref, s)}
         aria-label="Shape"

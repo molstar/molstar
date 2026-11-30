@@ -11,10 +11,10 @@
 // and Done. All state is `MoveSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { ActionToolbar, Button } from '@molstar/ui/components/button/button';
+import { ActionToolbar } from '@molstar/ui/components/button/button';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { For, Show } from '@molstar/ui/dom';
-import { ViewEmpty, ViewRow, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
 import { MoveKindIcons, type MoveSectionModel } from './move-model.js';
 
 /** The pose's form, a press on it a gesture until its release (a number dragged: one undo step). */
@@ -98,11 +98,10 @@ export function MoveBody(props: { model: MoveSectionModel }) {
             <PoseForm model={model} />
             <Show when={model.byHand}>
               {() => (
-                <ViewToolbar label="Move actions">
-                  <Button size="sm" variant="primary" onClick={() => void model.done()}>
-                    Done
-                  </Button>
-                </ViewToolbar>
+                <ActionToolbar
+                  label="Move actions"
+                  actions={[{ id: 'done', label: 'Done', icon: 'check', labelled: true, run: () => void model.done() }]}
+                />
               )}
             </Show>
           </>

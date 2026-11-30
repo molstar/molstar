@@ -197,9 +197,14 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
     padding-block: 0 var(--msui-space-1);
     padding-inline-start: var(--msui-form-indent);
 
-    & > :where(.msui-params-params-form-form) {
+    & > :where(.msui-params-params-form-form, .msui-params-params-form-group), & > :where(div:not([class])) > .msui-params-params-form-form {
       --msui-params-level: 1;
+      --msui-params-label-cap: min(var(--msui-label), 40cqi);
       margin-inline-start: calc(-1 * var(--msui-form-indent));
+    }
+
+    & > :where(.msui-params-params-form-group) > * {
+      --msui-params-level: 1;
     }
   }
 }

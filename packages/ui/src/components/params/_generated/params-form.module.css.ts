@@ -128,6 +128,7 @@ defineStyles('components/params/params-form.module.css', `@layer msui.components
 
 .msui-params-params-form-label {
   min-width: min(var(--msui-label), 40cqi);
+  max-width: var(--msui-params-label-cap, none);
   padding-block: var(--msui-space-1);
   color: var(--msui-text-muted);
   white-space: nowrap;

@@ -463,13 +463,19 @@ defineStyles('shell/view.module.css', `@layer msui.components {
     background: var(--msui-surface);
   }
 
-  & > :where(.msui-params-params-form-form) {
+  & > :where(.msui-params-params-form-form, .msui-params-params-form-group), & > :where(div:not([class])) > .msui-params-params-form-form {
     --msui-params-level: 1;
+    --msui-params-label-cap: min(var(--msui-label), 40cqi);
     margin-inline: calc(-1 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
   }
 
-  & [data-variant="concise"][data-open] > [role="region"] > :where(.msui-params-params-form-form) {
+  & > :where(.msui-params-params-form-group) > * {
+    --msui-params-level: 1;
+  }
+
+  & [data-variant="concise"][data-open] > [role="region"] > :where(.msui-params-params-form-form, .msui-params-params-form-group), & [data-variant="concise"][data-open] > [role="region"] > :where(div:not([class])) > .msui-params-params-form-form {
     --msui-params-level: 2;
+    --msui-params-label-cap: min(var(--msui-label), 40cqi);
     margin-inline: calc(-2 * var(--msui-form-indent)) calc(-1 * var(--msui-inner));
   }
 }
