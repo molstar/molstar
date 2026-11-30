@@ -107,6 +107,12 @@ const field = (channel: string) =>
 const marker = (label: string) =>
   inspector().querySelector<HTMLElement>(`[role="slider"][aria-label="${label} iso value"]`)!;
 const steps = () => plugin.models.history.steps.value.length;
+/** The Density row picked (its inspector: the levels and the channels' forms), as the file starts. */
+const pickDensity = async () => {
+  if (inspector()?.querySelector('[data-density-channel]')) return;
+  await click(row('Density'));
+  await until(() => inspector()?.querySelector('[data-density-channel]'));
+};
 const channel = async (name: string) => {
   const r = await (
     plugin.commands as unknown as {
@@ -206,6 +212,7 @@ describe('Density streaming in Scene', () => {
   });
 
   it("a channel's Opacity scrubbed in its form: the same slider through every move, one step, the stream's value", async () => {
+    await pickDensity();
     const form = () => inspector().querySelector<HTMLElement>('[data-density-channel="2fo-fc"]')!;
     // the form's sliders: the level (−10 … 10) and the opacity (0 … 1)
     const opacity = () =>
@@ -233,6 +240,7 @@ describe('Density streaming in Scene', () => {
   });
 
   it("a channel's Level scrubbed in its form: Scene's channel row follows the drag, one step at the release", async () => {
+    await pickDensity();
     // the Density row open: its channels' rows, each with its level in σ
     if (!row('2Fo-Fc')) await click(row('Density').querySelector<HTMLElement>('[data-tree-toggle]')!);
     await until(() => row('2Fo-Fc'));
@@ -281,5 +289,7 @@ describe('Density streaming in Scene', () => {
     watcher.disconnect();
     expect(empty).toBe(false);
     expect(inspector().textContent).toContain('Fo-Fc');
+    // the Density picked again: the tests run in any order
+    await pickDensity();
   });
 });
