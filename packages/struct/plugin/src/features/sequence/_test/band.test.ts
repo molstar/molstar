@@ -19,7 +19,7 @@ import { testStructPlugin } from '../../../testing.js';
 import { Focus } from '../../focus/index.js';
 import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
-import { DescribedComplex } from '../describe.js';
+import { DescribedComplex, TextHeightPx } from '../describe.js';
 import { Sequence } from '../index.js';
 import type { LazyStructExtension, StructFeature } from '../../../spec.js';
 
@@ -332,6 +332,9 @@ describe('the band: style, legend, follow (the view)', () => {
     const shown = () => viewerOf(q).view.view.value;
     // two views of one description: tracks first, lines of letters second
     expect(nodes(q, 'view').map((v) => v.params?.layout ?? 'tracks')).toEqual(['tracks', 'text']);
+    // the text's lines scroll inside a section of about the tracks' height (one scrollbar, Seq*'s)
+    const text = nodes(q, 'view').find((v) => v.id === 'text')!;
+    expect(text.children?.map((c) => c.params?.height)).toEqual([TextHeightPx]);
     expect(shown()).toBeUndefined();
     const before = steps(q);
     const root = viewerOf(q).spec.root.value;

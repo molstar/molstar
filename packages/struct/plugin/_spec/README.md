@@ -2665,7 +2665,8 @@ and SeqViewSpec loading work with no UI (a host, a test).
   with no computed assignment yet gets one attached (the cartoon's own computation, made once; DSSP where the file has
   none) and is described again with it when it still shows (a settle waits). Why: the band shows what the cartoon draws,
   and a file without helices and sheets is not left blank. Why the complex on one row: Seq\*'s complex layout is the
-  band's point (the author: chains on one track as a complex, not a line each).
+  band's point (the author: chains on one track as a complex, not a line each). The text view (the `text` style) is one section of
+  `TextHeightPx` (80 px: the band's default height with Seq\*'s margins), its lines scrolling inside it.
   `plugin.models.sequence.chains(structure)`: its polymer chains (`label_asym_id`, author id, entity description), each
   once in its order, what `set-chains` takes (a checklist's rows; cached by the structure's data); `chainsOf(structure)`
   the same as a state, read again at each write of the engine's data (one asked before its data waits for it; a

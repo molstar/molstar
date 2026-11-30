@@ -800,6 +800,12 @@ code: `@molstar/struct-plugin/testing-picks`).
   window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on the plugin's
   viewer (`viewer.extend`) while a band is mounted and undone when it goes. Why here: the plugin composes Seq\* headless
   (its entry has no navigator), and the gestures are the mounted view's.
+- **Scrolling**: the band scrolls only past its height (its pane's scroll area, one scrollbar); a plain vertical wheel
+  over it is the page's otherwise (Seq\*'s `pointer.verticalWheel: page`, the plugin's viewer's config), the horizontal
+  and Shift wheels pan it, the modified zoom. Why: a band that fits never takes the page's wheel (the author: scroll past
+  a height only).
+- **Text** (the Sequence node's Style): the text view at about the tracks' height (its section's `height`, plugin ›
+  Sequence, Band), its lines scrolling inside it: one scrollbar, Seq\*'s; the legend row takes no room while off.
 - **Legend**: off by default (`plugin.models.sequence.legend`; the author: legends off by default); while the Sequence
   node's Legend is on (`sequence.set-legend`), Seq\*'s legend of the band's colors in a row under the tracks
   (`mountLegend`, compact, horizontal), in the band's ink; off, the row is empty.

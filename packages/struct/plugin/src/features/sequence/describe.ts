@@ -35,6 +35,12 @@ export const DescribedComplex = '/data/structure';
 /** The described text view's address: the band's `text` style shows it, `tracks` the first view. */
 export const TextView = '/views/text';
 
+/**
+ * The text view's height (px, its section's `height`): its lines scroll inside it, so the band keeps about the height
+ * its tracks have (the band's default, 96 px with Seq*'s margins) and one scrollbar, Seq*'s (plugin › Sequence, Band).
+ */
+export const TextHeightPx = 80;
+
 const alphabetOf = (s: Sequence): 'protein' | 'dna' | 'rna' =>
   s.kind === Sequence.Kind.DNA ? 'dna' : s.kind === Sequence.Kind.RNA ? 'rna' : 'protein';
 
@@ -190,7 +196,7 @@ export function describeStructure(
   // is one section of the complex whatever `apart` says (its lines are a chain each already): one more section, never
   // every chain's again (1,000 chains apart: 1,001 sections, not 2,000)
   b.views.view('main', sections);
-  b.views.view('text', { layout: 'text' }, (v) => v.section('structure', { of: complex }, tracks));
+  b.views.view('text', { layout: 'text' }, (v) => v.section('structure', { of: complex, height: TextHeightPx }, tracks));
   return b.build();
 }
 
