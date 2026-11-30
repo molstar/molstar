@@ -22,6 +22,7 @@ import {
   overviewNavigator,
   stripNavigator,
 } from '@molstar/seqx-core/lang';
+import { SeqCoreConfig } from '@molstar/seqx-core/context';
 import { type DrawLists, SlimRailPx } from '@molstar/seqx-core/render';
 import type { NavigatorRenderer } from '@molstar/seqx-core/render/navigator';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -948,6 +949,26 @@ describe('the ruler rail on the canvas', () => {
     v.draw();
     expect(v.input.windowHit).toBeUndefined();
     expect(readRects(v.frame!.lists, 'window').some((x) => x.h === grown)).toBe(false);
+  });
+
+  it('at the fit: quiet by default (a hairline, a hover a place marked); `atFit: shown` drawn and hovered as at any zoom', async () => {
+    const atFit = async (config: readonly (readonly [unknown, unknown])[] = []) => {
+      const v = await make(spec({ ruler: true, strip: false }), config);
+      const r = v.frame!.layout.sections[0].rail!;
+      expect([r.start, r.end]).toEqual([0, r.total]);
+      // at rest: the window's segment's thickness (a hairline's 1 px, or the rest's 2)
+      const rest = Math.max(...readRects(v.frame!.lists, 'window').map((x) => x.h));
+      v.input.move(r.x + r.width / 2, r.bottom - 2);
+      v.draw();
+      const grown = v.context.renderConfig.navigator.rail.grownPx;
+      return { rest, hovered: readRects(v.frame!.lists, 'window').some((x) => x.h === grown) };
+    };
+    const quiet = await atFit();
+    expect(quiet.rest).toBe(1);
+    expect(quiet.hovered).toBe(false);
+    const shown = await atFit([[SeqCoreConfig.render, { navigator: { rail: { atFit: 'shown' } } }]]);
+    expect(shown.rest).toBe(2);
+    expect(shown.hovered).toBe(true);
   });
 
   it('hidden by the host (`navigator.form: none`) or the reader (the corner button)', async () => {

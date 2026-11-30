@@ -393,6 +393,12 @@ export interface RenderConfig {
       readonly grabShare: number;
       /** The rail's tint: `neutral` (the text ink at 55%, the default) or `accent` (the accent at 55%). */
       readonly tint: RailTint;
+      /**
+       * The rail at the fit (its window the whole axis): `quiet` (the default) a hairline with small knobs, a hover a
+       * place marked; `shown` drawn as at any zoom (the window's segment and knobs), a hover over it growing it as over a
+       * window (a host whose rail is its only zoom control, always in view).
+       */
+      readonly atFit: 'quiet' | 'shown';
     };
     readonly overview: { readonly minPlotPx: number; readonly minPx: number };
     /**
@@ -579,7 +585,7 @@ export const DefaultRenderConfig: RenderConfig = {
     trackScale: 0.25,
     trackMinPx: 2,
     marks: ['selection', 'highlights', 'cursor'],
-    rail: { grownPx: 6, grabShare: 0.4, tint: 'neutral' },
+    rail: { grownPx: 6, grabShare: 0.4, tint: 'neutral', atFit: 'quiet' },
     overview: { minPlotPx: 160, minPx: 48 },
     square: { maxCells: 4096 },
   },

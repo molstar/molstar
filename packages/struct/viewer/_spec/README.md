@@ -790,7 +790,8 @@ code: `@molstar/struct-plugin/testing-picks`).
   pane no panel's surface, shadow or padding (the viewer's styles, by the band's element); the band's own inset is its
   element's padding (counted in `bandContentHeight`). The splitter between them still resizes it. Why: the band is the
   canvas's, as the stage's overlaid band is (`@molstar/ui`'s Stage › Split › Sequence Overlay).
-- **Brush** (`BandBrush`): the ruler's rail is the band's range brush: a sweep along it zooms to that range, its
+- **Brush** (`BandBrush`): the ruler's rail, always shown (Seq\*'s `navigator.rail.atFit: shown`, the plugin's
+  viewer's config: drawn at the fit as at any zoom, a hover growing it), is the band's range brush: a sweep along it zooms to that range, its
   window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on the plugin's
   viewer (`viewer.extend`) while a band is mounted and undone when it goes. Why here: the plugin composes Seq\* headless
   (its entry has no navigator), and the gestures are the mounted view's.

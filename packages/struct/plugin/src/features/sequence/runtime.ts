@@ -152,8 +152,14 @@ export class SequenceRuntime {
       ports: { assets: () => ({ reader }) },
       history: () => history,
       // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector); the
-      // chains named on the ruler's line, one compact row of names and numbers
-      config: [[SeqCoreConfig.render, { labelWidth: 0, labelGap: 0, blocks: { labels: 'ruler' } }]],
+      // chains named on the ruler's line, one compact row of names and numbers; the rail, its only zoom control, shown
+      // at the fit as at any zoom
+      config: [
+        [
+          SeqCoreConfig.render,
+          { labelWidth: 0, labelGap: 0, blocks: { labels: 'ruler' }, navigator: { rail: { atFit: 'shown' } } },
+        ],
+      ],
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
     for (const ref of this.#structures()) this.#known.add(ref);
