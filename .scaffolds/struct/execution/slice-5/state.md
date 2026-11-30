@@ -12,8 +12,9 @@ at Gate 1.
 
 ## In progress
 
-- TX (`briefs/tx.md`, strong): not started.
-- MOCKS (`briefs/mocks.md`, strong): not started.
+- TX (`briefs/tx.md`, strong, a fresh agent): running in `.claude/worktrees/tx` (base: 4,782 tests green; tsc, lint,
+  format green; `check:workspace` red at the base in a fresh worktree: `registry-dump.mjs` reads built `lib/`).
+- MOCKS: merged (`18589a784`); its questions wait for Gate 1.
 
 ## Owners
 
@@ -22,9 +23,8 @@ from the design. Slice-4's agents are cold.
 
 ## Next
 
-1. The worktrees for TX and MOCKS, B5's run of their commands at the base, then both lanes.
-2. Their reviews and the looks; the merges.
-3. Gate 1: the author reviews TX in the app and the mocks; schedules stage 2.
+1. Their reviews and the looks; the merges.
+2. Gate 1: the author reviews TX in the app and the mocks; schedules stage 2.
 
 ## Blockers and open questions
 
