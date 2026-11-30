@@ -65,13 +65,16 @@ export interface RailTabPart extends PartBase {
   readonly heading?: () => Child;
 }
 
-/** A short task in the panel's place (F-SHELL-6). */
+/**
+ * A panel opened on demand (F-SHELL-6; viewer › Layout): docked in the panel as every side panel (the shell's
+ * `onDemand`), hidden until opened, on the rail while open; its ✕ goes back to the panel it was opened over.
+ */
 export interface CardPart extends PartBase {
   readonly place: 'card';
   readonly view: ViewRenderer<StructViewContext>;
-  /** Stays on a press outside (the Story card). */
+  /** @deprecated A docked panel stays on a press outside: ignored. */
   readonly persistent?: boolean;
-  /** Its own width (px): at least the panel's, at most half the viewer. */
+  /** @deprecated A docked panel has the panel's width (the person resizes it): ignored. */
   readonly widthPx?: number;
   /** Its content takes the body's height and scrolls its own parts. */
   readonly fill?: boolean;

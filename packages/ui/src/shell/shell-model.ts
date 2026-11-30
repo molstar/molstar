@@ -197,6 +197,12 @@ export interface ShellViewDef {
   /** A card that stays on a press outside it (Escape or its ✕ close it). */
   readonly persistent?: boolean;
   /**
+   * A docked view opened on demand (shell §2, hidden views): a story, a plot, a form opened from another view. Placed
+   * at its home hidden (at registration, restore and reset; a saved layout leaves it out), on its strip only while
+   * shown; its ✕ hides it and its group goes back to the view it was opened over (none: the group folds).
+   */
+  readonly onDemand?: boolean;
+  /**
    * A card's own width (px, shell §3.6): at least the right column's, at most half the shell (an export's preview).
    * Default the column's.
    */
@@ -537,6 +543,8 @@ export class ShellModel {
   readonly #fullscreenAvailable: State<true | string>;
   readonly #hiddenViews: ReadonlyState<readonly ViewRef[]>;
   readonly #railShown: ReadonlyState<boolean>;
+  /** The view an on-demand view was shown over in its group (shell §2, hidden views): its ✕ goes back there. */
+  readonly #over = new Map<ViewRef, ViewRef>();
   /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
   readonly #lastRects = new Map<ViewRef, Rect>();
   /** Several panes show (in the main area's region, none maximized): every pane's `several`. */
@@ -668,6 +676,7 @@ export class ShellModel {
       if ((d.instances ?? 'single') !== 'single' || isLayerHome(d.home) || isShownHome(d.home)) continue;
       if (findView(l, d.id)) continue;
       l = this.#placeAtHome(l, d.id, d, false);
+      if (d.onDemand) l = setHidden(l, d.id, true);
     }
     return l;
   }
@@ -880,7 +889,9 @@ export class ShellModel {
   save(): ShellLayout {
     let l = this.#layout.value;
     for (const ref of allGroups(l).flatMap((g) => g.views)) {
-      if (this.view(ref)?.remember === false) l = removeView(l, ref);
+      // an on-demand view is not opened by a restore (it opens when asked): left out, placed at its home hidden
+      const def = this.view(ref);
+      if (def?.remember === false || def?.onDemand) l = removeView(l, ref);
     }
     return l;
   }
@@ -902,6 +913,7 @@ export class ShellModel {
   resetLayout(): void {
     batch(() => {
       this.#lastRects.clear();
+      this.#over.clear();
       this.#gridPending = undefined;
       this.#maximized.set(undefined);
       const l = this.#placeMissing(this.#defaultLayout, [...this.#views.value.values()]);
@@ -951,6 +963,12 @@ export class ShellModel {
       if (this.#card.value && !options.target) this.#card.set(undefined);
       let l = this.#layout.value;
       const place = findView(l, ref);
+      // An on-demand view shown over its group's open view: its ✕ goes back there (shell §2, hidden views).
+      if (def.onDemand && place && !options.target) {
+        const over = place.group.active;
+        if (over && over !== ref && !place.group.collapsed && !l.hidden.includes(over)) this.#over.set(ref, over);
+        else if (over !== ref || place.group.collapsed) this.#over.delete(ref);
+      }
       if (place && !options.target) {
         l = selectView(l, ref);
         if (place.window) l = raiseWindow(l, place.window.group.id);
@@ -1029,10 +1047,25 @@ export class ShellModel {
       // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
       const docked = !!def && (def.instances ?? 'single') === 'single' && !isShownHome(def.home);
       if (!docked || (!place.window && inRegion(l, place.group.id))) return this.#setLayout(removeView(l, ref));
-      if (!place.window) return this.#setLayout(setHidden(l, ref, true));
+      if (!place.window) return this.#setLayout(this.#hide(l, ref, def));
       // A docked view popped out goes back to its home, hidden (it was closed, not docked).
       this.#setLayout(setHidden(this.#placeAtHome(removeView(l, ref), ref, def, false), ref, true));
     });
+  }
+
+  /**
+   * A docked view hidden (shell §2, close). An on-demand one that was its group's open view gives its place back to the
+   * view it was shown over, while that one still shows in the group; else the group folds (shell §2, hidden views).
+   */
+  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
+    const place = findView(l, ref)!;
+    const over = this.#over.get(ref);
+    this.#over.delete(ref);
+    const next = setHidden(l, ref, true);
+    if (!def.onDemand || place.group.active !== ref || place.group.collapsed) return next;
+    if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.shows(over))
+      return selectView(next, over);
+    return setCollapsed(next, place.group.id, true);
   }
 
   /** What was kept of a view that left the layout and every layer: its subject and section focus (shell §2, close). */

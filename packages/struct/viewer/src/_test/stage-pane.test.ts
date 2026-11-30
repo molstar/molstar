@@ -16,7 +16,7 @@ import { domView } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec, type StagePanePart, type StructViewerSpec } from '../index.js';
 import { DefaultStagePaneBox } from '../spec.js';
-import { findView } from '@molstar/ui/shell/layout';
+import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import { loadPaneChrome } from '../panes.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -72,10 +72,10 @@ describe('the stage pane', () => {
     const m = await mount([pane('ext.pane.pae', 'PAE', { when: () => on })]);
     await run('view.open', { view: 'pae' });
     await microtasks();
-    expect(m.viewer.shell.card.value?.ref).toBe('ext.pane.pae');
+    expect(viewOpen(m.viewer.shell.layout.value, 'ext.pane.pae')).toBe(true);
     on.set(false);
     await microtasks();
-    expect(m.viewer.shell.card.value).toBeUndefined();
+    expect(m.viewer.shell.shows('ext.pane.pae')).toBe(false);
     const r = await run('view.open', { view: 'pae' });
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.view-unavailable' } });
     on.set(true);

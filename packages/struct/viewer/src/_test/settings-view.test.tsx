@@ -189,7 +189,7 @@ describe('Settings’ search reaches the look (viewer › Settings › The look)
     expect(look().querySelector('[data-settings-look="outline/Outline"]')).toBeNull();
     await loadCanvasCard();
     [...row.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Open')!.click();
-    await microtasks();
+    for (let i = 0; i < 10; i++) await microtasks();
     await loadCanvasCard();
     flush();
     // the card at the row: its search set to it, Lighting and effects open, Fog's row shown, Outline's not
@@ -204,6 +204,8 @@ describe('Settings’ search reaches the look (viewer › Settings › The look)
     expect(shownLabels).not.toContain('Outline');
     input.value = '';
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    // the canvas settings docked over Settings (viewer › Layout): Settings back, its search emptied
+    await openTab();
     type('');
     flush();
   });

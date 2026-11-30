@@ -1077,9 +1077,11 @@ function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBodies })
               tabs={tabs}
               open={open}
               headerRef={(el) => (header = el)}
-              // ✕: the rail's group folds (its rail stays to reopen it); a group under it closes the split, its views
-              // back into the rail's group (none folded out of reach).
+              // ✕: an on-demand view hides (its group back to the view it was shown over, shell §2); the rail's group
+              // folds (its rail stays to reopen it); a group under it closes the split, its views back into the rail's
+              // group (none folded out of reach).
               onClose={() => {
+                if (shell.view(ref)?.onDemand) return shell.close(ref);
                 const rail = railGroup(shell.layout.value);
                 if (!rail || rail.id === id) shell.collapse(id);
                 else shell.closeGroup(id);

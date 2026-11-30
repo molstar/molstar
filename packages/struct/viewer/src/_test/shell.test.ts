@@ -8,10 +8,9 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DomCounts, flush } from '@molstar/ui/dom';
-import { findView } from '@molstar/ui/shell/layout';
+import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
-import { loadCanvasCard } from '../views/looks/canvas-card-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The shell (viewer › Layout): a test per F-SHELL row, over a real plugin, every move a command.
@@ -109,23 +108,36 @@ describe('the shell', () => {
     m.viewer.shell.close('core.tab.snapshots');
     expect((await run('view.reset-layout')).ok).toBe(true);
     flush();
-    expect(m.viewer.shell.hiddenViews.value).toHaveLength(0);
+    // nothing the person hid; the on-demand panels (Story, a plot) hidden until asked for (shell §2, hidden views)
+    const shell = m.viewer.shell;
+    expect(shell.hiddenViews.value.filter((id) => !shell.view(id)?.onDemand)).toHaveLength(0);
   });
 
-  it("F-SHELL-6: a card in the panel's place, the panels' width; Escape or ✕ to the panel", async () => {
+  it('F-SHELL-6: every side panel docks as Scene does: on the rail while open, another panel over it keeps it, ✕ back', async () => {
     const m = await mountViewer(plugin);
     close = m.close;
+    const shell = m.viewer.shell;
     await run('view.open', { view: 'scene' });
     await run('view.open', { view: 'canvas' });
     await microtasks();
-    expect(m.viewer.shell.card.value?.ref).toBe('core.card.canvas');
-    // no card asks for its own width now (Export is a tab: viewer › Export)
-    expect(m.el.querySelector('[data-card="core.card.canvas"]')?.getAttribute('style') ?? '').not.toMatch(/width/);
-    key(document.body, 'Escape');
-    await microtasks();
-    expect(m.viewer.shell.card.value).toBeUndefined();
-    // the panel is still there under it
-    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')).toBeTruthy();
+    flush();
+    // docked in the panel (no card layer), on the rail while open
+    expect(shell.card.value).toBeUndefined();
+    expect(viewOpen(shell.layout.value, 'core.card.canvas')).toBe(true);
+    expect(railLabels(m.el)).toContain('Canvas settings');
+    // another panel over it leaves it open on the rail; its button shows it again
+    await run('view.open', { view: 'settings' });
+    flush();
+    expect(shell.shows('core.card.canvas')).toBe(true);
+    await run('view.open', { view: 'canvas' });
+    // ✕ hides it: the panel it was opened over shows again, the rail without it
+    m.el
+      .querySelector<HTMLButtonElement>('[data-msui-view="core.card.canvas"] header button[aria-label^="Close"]')!
+      .click();
+    flush();
+    expect(shell.shows('core.card.canvas')).toBe(false);
+    expect(viewOpen(shell.layout.value, 'core.tab.settings')).toBe(true);
+    expect(railLabels(m.el)).not.toContain('Canvas settings');
   });
 
   it("Export is a tab in the panel's place, the panels' width: the rail, the toolbar's button, mod+E, the canvas menu", async () => {
@@ -179,37 +191,17 @@ describe('the shell', () => {
     }
   });
 
-  it("the Canvas card's search has the Escape first: with text it empties, empty the card closes (shell §4)", async () => {
-    const m = await mountViewer(plugin);
-    close = m.close;
-    await loadCanvasCard();
-    await run('view.open', { view: 'canvas' });
-    for (let i = 0; i < 10; i++) await microtasks();
-    const search = m.el.querySelector<HTMLInputElement>(
-      '[data-card="core.card.canvas"] input[aria-label="Search canvas settings"]',
-    )!;
-    search.focus();
-    search.value = 'occ';
-    search.dispatchEvent(new Event('input', { bubbles: true }));
-    key(search, 'Escape');
-    await microtasks();
-    expect(search.value).toBe('');
-    expect(m.viewer.shell.card.value?.ref).toBe('core.card.canvas');
-    key(search, 'Escape');
-    await microtasks();
-    expect(m.viewer.shell.card.value).toBeUndefined();
-  });
-
   it('F-SHELL-7: Escape closes the innermost thing, one per press', async () => {
     const m = await mountViewer(plugin);
     close = m.close;
     await run('view.expand', { on: true });
-    await run('view.open', { view: 'canvas' });
+    await run('view.open-commands');
     await microtasks();
+    expect(m.viewer.menu.opened.value).toBeDefined();
     expect(m.viewer.shell.expanded.value).toBe(true);
     key(document.body, 'Escape');
     await microtasks();
-    expect(m.viewer.shell.card.value).toBeUndefined();
+    expect(m.viewer.menu.opened.value).toBeUndefined();
     expect(m.viewer.shell.expanded.value).toBe(true);
     key(m.el.querySelector('[data-msui-shell-main]')!, 'Escape');
     await microtasks();

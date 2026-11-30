@@ -30,7 +30,7 @@ import { loadPaneChrome } from '../panes.js';
 import { chunkView, menuRows } from '../places.js';
 import { conditionalTabs } from '../layout.js';
 import { State } from '@molstar/core/reactive';
-import { railGroup } from '@molstar/ui/shell/layout';
+import { railGroup, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel } from '@molstar/ui/shell/shell-model';
 import { toolbarGroups } from '../stage.js';
 import { loadExportPanel } from '../views/export/export-view.js';
@@ -103,10 +103,10 @@ describe('the stand-in in every place', () => {
     await m.open('stand.tab.main');
     expect(m.el.querySelector('[data-stand="stand.tab.main"]')).toBeTruthy();
     await m.open('stand.card.main');
-    expect(shell.card.value?.ref).toBe('stand.card.main');
+    expect(viewOpen(shell.layout.value, 'stand.card.main')).toBe(true);
     expect(m.el.querySelector('[data-stand="stand.card.main"]')).toBeTruthy();
     await m.open('stand.pane.main');
-    expect(shell.card.value?.ref).toBe('stand.pane.main');
+    expect(viewOpen(shell.layout.value, 'stand.pane.main')).toBe(true);
     expect(m.el.querySelector('[data-stand="stand.pane.main"]')).toBeTruthy();
     const groups = toolbarGroups(m.viewer, m.viewer.places.toolbar as ToolbarPart[]);
     expect(groups.find((g) => g.id === 'stand')?.items.map((i) => i.id)).toEqual(['stand.toolbar.pill']);
@@ -437,8 +437,10 @@ describe('an extension that throws never breaks the shell', () => {
     expect(el).toBeTruthy();
     expect(el!.childNodes.length).toBe(0);
     await m.open('bad.pane.view');
-    expect(m.viewer.shell.card.value?.ref).toBe('bad.pane.view');
-    expect(m.el.querySelector('[data-card] button[aria-label="Pop out over the canvas"]')).toBeTruthy();
+    expect(viewOpen(m.viewer.shell.layout.value, 'bad.pane.view')).toBe(true);
+    expect(
+      m.el.querySelector('[data-msui-view="bad.pane.view"] button[aria-label="Pop out over the canvas"]'),
+    ).toBeTruthy();
     expect(warned('struct.place.view-threw', 'bad.overlay.view')).toBe(1);
     expect(warned('struct.place.view-threw', 'bad.pane.view')).toBe(1);
   });

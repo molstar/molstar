@@ -114,9 +114,15 @@ are `config.<area>.<item>` (plugin › Configuration).
 ## Layout
 
 - **The shell is `@molstar/ui`'s** (`ShellModel`, `ShellView`): the right group docked beside the stage, the rail its
-  strip (head: Home; strip: the work; foot: History, Settings, Help; the Theme item under the foot), cards in the
-  panel's place, compact below `layout.compactBelowPx` (720) of the viewer's own width, embedded by `layout.mode` only.
-  A tab's `dock` is its part of the rail; its order the `tabs` list's.
+  strip (head: Home; strip: the work; foot: History, Settings, Help; the Theme item under the foot), compact below
+  `layout.compactBelowPx` (720) of the viewer's own width, embedded by `layout.mode` only. A tab's `dock` is its part of
+  the rail; its order the `tabs` list's.
+- **Every side panel docks as Scene does** (the author, 2026-11-30): the `card` parts (Story, an extension's) and the
+  docked stage panes are the shell's on-demand views (ui shell §2, hidden views): in the panel, hidden until opened, on
+  the rail (after the tabs) while open, resizable with the panel, one at a time; another panel shown over one leaves it
+  open (Settings never closes the PAE pane); its ✕ hides it, the panel it was opened over shown again (none: the panel
+  folds). A saved layout leaves them out (they open when asked). The shell's card layer is unused: a layer over the
+  panel could not be resized and hid the panel under it. A `card` part's `persistent` and `widthPx` are ignored.
 - **Moving between views is a command** (`view.open`, `view.show-section`, `view.back`, `view.close`, `view.pop-out`,
   `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.next-theme`,
   `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over `viewerSpec.legends.show`); effect
@@ -124,11 +130,11 @@ are `config.<area>.<item>` (plugin › Configuration).
   them with itself, so a headless plugin has none. A view is named by its part id or its last segment (`scene`); an
   unknown one fails `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them.
   Why: a host's rail, a key and ours do the same.
-- **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): a card in the panel's place (persistent) or a window
-  over the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the
-  bottom sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a
-  chunk loaded at the first open (`pane-view.tsx`, `loadPaneChrome`): the start carries the list and the commands only.
-  A pane's `when(viewer)` (optional) closes it when it turns false; `view.open` of one whose `when` is false fails
+- **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): docked in the panel (on-demand, above) or a window over
+  the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the bottom
+  sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk
+  loaded at the first open (`pane-view.tsx`, `loadPaneChrome`): the start carries the list and the commands only. A
+  pane's `when(viewer)` (optional) closes it when it turns false; `view.open` of one whose `when` is false fails
   `struct.viewer.view-unavailable`. A pane's marks are `highlight.mark`s owned by its id: cleared
   (`highlight.unmark { owner }`) when it leaves the open list (closed, its `when` false, none showing), kept while
   another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's toolbar button is pressed while its id is
@@ -136,10 +142,10 @@ are `config.<area>.<item>` (plugin › Configuration).
   `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top corner below the bands
   over the canvas (`stage-top`, their heights now: `LayoutKeeper`'s `top`), `stagePane.floating` (420 × 480, 12 px in),
   drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui
-  shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out and Back to the panel (docked;
-  Back closes the pane, the panel shows), Dock (floating). One open pane shows its title only; two or more their names
-  over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5, `segmentedFits`; never a second tab
-  strip), switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
+  shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out (docked; its ✕ goes back to the
+  panel it was opened over), Dock (floating). One open pane shows its title only; two or more their names over the body
+  as a `Segmented` while they fit, else a Plot select (ui's styles §5, `segmentedFits`; never a second tab strip),
+  switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
   `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
   shown before it opens (`conditionalTabs`, EC-209); its place in a kept layout stays (EC-202).
@@ -1200,7 +1206,7 @@ edits are saved, never undone (plugin › Session › Snapshots).
 
 ## Story
 
-`views/story/`: the Story card (`core.card.story`, a persistent `fill` card in the panel's place), a chunk
+`views/story/`: the Story panel (`core.card.story`, a `fill` on-demand panel docked in the panel, Layout), a chunk
 (`story-card-view.tsx` loads `story-card.tsx`). Opened by `view.open`, the Snapshots toolbar, and on its own after a
 load that brought a story (EC-58, `openStoryOnLoad`: the step list at the load's `loaded` differs from the list when the
 first load in flight started, so an edit or an undo before it never counts, and two steps or one with a description).
@@ -1211,8 +1217,8 @@ first load in flight started, so an edit or an undo before it never counts, and 
   command): its step row the playback bar (`StoryPlaybackBar`, `inline`) while `viewerSpec.playback.place` puts it in
   the card (`auto`, `card`; then the stage's corner has none), none for `stage` and `off`; the description with the
   Markdown host, images at most `viewerSpec.markdown.maxImageHeight` (320); its footer the narration's bar
-  (`plugin.models.audio`: play or pause, the time, stop, close) while a link opened audio. Closing the card closes the
-  narration (`audio.close`).
+  (`plugin.models.audio`: play or pause, the time, stop, close) while a link opened audio. Hiding the panel (its ✕)
+  closes the narration (`audio.close`, `closeNarrationWhenHidden`: its body is kept while hidden).
 - **Empty** (EC-180): "There is no story. Add snapshots to tell one." with a way to the Snapshots tab.
 
 ## Markdown

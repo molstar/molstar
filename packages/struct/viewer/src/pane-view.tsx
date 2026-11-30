@@ -7,7 +7,7 @@
  */
 
 // The stage panes' chrome (viewer › Layout › Stage panes), a chunk loaded at the first pane's open: the title bar's
-// Pop out or Dock and Back to the panel, and the body (the open panes' names from two on, then the part's own view).
+// Pop out or Dock, and the body (the open panes' names from two on, then the part's own view).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
@@ -29,7 +29,7 @@ export interface PaneChromeHost {
   context(ctx: ShellViewContext): StructViewContext;
 }
 
-/** The title bar: Pop out (docked) or Dock (floating), and Back to the panel (docked). */
+/** The title bar: Pop out (docked; its ✕ goes back to the panel it was opened over) or Dock (floating). */
 export function paneActions(host: PaneChromeHost, p: StagePanePart): ViewRenderer<ShellViewContext> {
   return domView(({ ctx }) =>
     ctx.placement === 'window' ? (
@@ -41,22 +41,13 @@ export function paneActions(host: PaneChromeHost, p: StagePanePart): ViewRendere
         onClick={() => host.run('view.dock', { pane: p.id })}
       />
     ) : (
-      <>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="app-window" />}
-          title="Pop out over the canvas"
-          onClick={() => host.run('view.pop-out', { pane: p.id })}
-        />
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="chevron-left" />}
-          title="Back to the panel"
-          onClick={() => host.run('view.close', { pane: p.id })}
-        />
-      </>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={<Icon name="app-window" />}
+        title="Pop out over the canvas"
+        onClick={() => host.run('view.pop-out', { pane: p.id })}
+      />
     ),
   );
 }

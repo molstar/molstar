@@ -48,11 +48,12 @@ pure function on it ending in `normalize`, so the model only ever holds a valid 
   in its header), `order?` (among its group's views, across contributors), `place?` (`head` | `strip` | `foot` on the
   rail), `visible?` (a reactive flag), `priority?` (More, §3.2), `compactBar?`, `size?` (as a window; default
   `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`, `region?` (§2.1), `canvas?` (§2.1),
-  `instances?`, `remember?`, `persistent?` (a card that stays on a press outside), `fill?` (the content fills the body
-  and scrolls its own parts). `registerViews` returns its undo (an extension unloads); an unregistered view keeps its
-  place in the layout (it lands there when registered again) and leaves any layer it was open in. A view registered
-  again under its id replaces the one before (its `visible` flag followed instead, a new rail button); the undo of the
-  one before then does nothing. Why: an extension reloads.
+  `instances?`, `remember?`, `persistent?` (a card that stays on a press outside), `onDemand?` (a docked view hidden
+  until asked for: hidden views, below), `fill?` (the content fills the body and scrolls its own parts). `registerViews`
+  returns its undo (an extension unloads); an unregistered view keeps its place in the layout (it lands there when
+  registered again) and leaves any layer it was open in. A view registered again under its id replaces the one before
+  (its `visible` flag followed instead, a new rail button); the undo of the one before then does nothing. Why: an
+  extension reloads.
 - **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `render`): what
   extensions add to another view's slot instead of a view of their own (`registerSections`). A section shows while its
   `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched for the
@@ -90,8 +91,9 @@ pure function on it ending in `normalize`, so the model only ever holds a valid 
   the trees, the region's panes and their status untouched).
 - **The index** (`layoutIndex`): what readers ask of a layout value (a node, its parent, a view's or a group's place,
   the rail group, the right column, the region, a group's column), built at the first ask and kept with the value
-  (immutable). `findView`, `findGroup`, `inRegion`, `railGroup`, `columnOf`, `gridPeers` … read it. Why: a drag writes a
-  layout a frame, and every tree node, group, splitter and port asked again by walking it.
+  (immutable). `findView`, `findGroup`, `inRegion`, `railGroup`, `columnOf`, `gridPeers`, `viewOpen` (on screen: placed,
+  not hidden, its group's open view, its column shown) … read it. Why: a drag writes a layout a frame, and every tree
+  node, group, splitter and port asked again by walking it.
 - **Instances**: a view is `single` (default: one place; `show` brings it where it is) or `many`: each instance is a ref
   `id#key` (`viewRef`, `viewIdOf`), its own place, size, `subject` and section focus, opened by
   `show(id, { key, subject })` (key `default` when none) and gone on close. Instances are not placed at registration;
@@ -125,7 +127,13 @@ pure function on it ending in `normalize`, so the model only ever holds a valid 
   and comes back there. `shows(ref)` is registered, not absent, not hidden.
 - **Hidden views** (`hiddenViews`; `layout.hidden`): a single view docked beside the main area, closed: out of view by
   the person's choice, without unregistering; its place kept; part of the layout, so a stored one keeps it hidden.
-  `show` brings it back: asked for by name, it shows.
+  `show` brings it back: asked for by name, it shows. **On demand** (`onDemand`): a docked view that starts hidden (a
+  story, a plot, a form opened from another view): placed at its home hidden at registration, restore and reset, left
+  out of `save()` (a restore never opens it); `show` docks it in its group as any view (resizable, one at a time, its
+  strip button while not hidden), another view shown over it keeps it there; `close` (its ✕, not a fold) hides it and
+  its group shows the view it was shown over again while that one shows there (`#over`, kept for the session), else
+  folds. The rail's menu offers no Show for it. Why: a panel opened from another (Settings over a plot, a story over
+  Snapshots) docked as a card layer could not be resized, hid the panel under it, and closed when another panel opened.
 - **Window geometry** (`layout.ts`): a new window opens at its last rectangle this session (`remember` not false), else
   beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it), else cascaded from the main
   area's top-left (16 px in, 24 px a step); embedded, at 0.8 of its size; at least its `minSize`. Every layout write
@@ -140,9 +148,9 @@ pure function on it ending in `normalize`, so the model only ever holds a valid 
   refused and the current layout stays; nothing is filled in, there is no other shape to migrate), windows fitted,
   registered views it lacks placed at their homes, unknown refs kept (a view registering later lands where it was left).
   `ShellOptions.layout` starts from a stored one. Why: whether a session remembers the layout is the app's choice.
-- **Reset** (`resetLayout`): the default layout, every registered view at its home, nothing hidden, no windows, the rail
-  shown, the session's last window rectangles forgotten. Reset and restore also drop a grid asked for before the main
-  area was measured, and what was kept for refs they leave out (subjects, focus, ports).
+- **Reset** (`resetLayout`): the default layout, every registered view at its home, nothing hidden but the on-demand
+  views, no windows, the rail shown, the session's last window rectangles forgotten. Reset and restore also drop a grid
+  asked for before the main area was measured, and what was kept for refs they leave out (subjects, focus, ports).
 - **Modes** (`mode`): `desktop`; `compact` (`auto`, the default, below `compactWidth`, 720, of the shell's own width,
   `setWidth`); `embedded` (by option only): the rail starts hidden, windows open smaller.
 
@@ -276,9 +284,10 @@ keeps its state (a canvas is not rebuilt).
   leaves the layout and every layer. Why: a scroll, a draft or a plot's zoom survives popping out, docking back and
   folding.
 - Every frame has a ✕: a docked view's folds its group (a lower group's closes the split, its views back into the rail's
-  group), a pane's closes its views, a window's, card's, page's and modal's close it (`close`). The layout menu (Float,
-  Dock, Split below, …) is a right-click or Shift+F10 on the header (and on a tab or a rail button); a ⋯ button for it
-  only with `ShellView`'s `viewMenu`. Why: closing is what a header's button is for; moving a view is rarer.
+  group; an on-demand view's hides it, §2), a pane's closes its views, a window's, card's, page's and modal's close it
+  (`close`). The layout menu (Float, Dock, Split below, …) is a right-click or Shift+F10 on the header (and on a tab or
+  a rail button); a ⋯ button for it only with `ShellView`'s `viewMenu`. Why: closing is what a header's button is for;
+  moving a view is rarer.
 
 ### 3.2 The rail
 
@@ -296,9 +305,10 @@ keeps its state (a canvas is not rebuilt).
   a menu. Measured by one `ResizeObserver` on the rail, recomputed when the rounded height or the entries change.
 - A press on a view's button selects it, or folds the column when it is the open one (`select`); a folded rail group's
   node does not show, the rail stays. The open view's button is its background only (`aria-selected`).
-- A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, Show for each hidden view, Hide the
-  rail, Reset layout (Show brings an instance back as itself, its key kept). A tab's (Shift+F10 too) is the menu of
-  where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top overlay.
+- A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, Show for each hidden view (not an
+  on-demand one), Hide the rail, Reset layout (Show brings an instance back as itself, its key kept). A tab's (Shift+F10
+  too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its
+  top overlay.
 - **The rail's toggle** (`railToggle` prop, default on): a Hide button (») ends the rail's foot; with `layout.rail`
   false the rail and every group of the right column are gone, and a star button in the main area's top-right corner
   (`RailToggle`, not in compact) shows them again. The same in embedded, where the rail starts hidden. Showing a view of
@@ -352,12 +362,13 @@ keeps its state (a canvas is not rebuilt).
 
 ### 3.6 Layers
 
-- **Card** (`home: 'card'`): one at a time, in the right column's place (its width, the rail beside it; with no column,
-  340 px at the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a
-  `persistent` one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `card-width.ts`): at
-  least the column's, at most half the shell's measured width (`ShellModel.width`), computed in the model (no container
-  query); none, the column's. The groups it covers are inert and paused while it is open. Opened from the keyboard, its
-  first control gets the focus; else the card itself (§4).
+- **Card** (`home: 'card'`): for a short task an app wants over its panels (a panel opened from another docks instead:
+  `onDemand`, §2); one at a time, in the right column's place (its width, the rail beside it; with no column, 340 px at
+  the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a `persistent`
+  one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `card-width.ts`): at least the
+  column's, at most half the shell's measured width (`ShellModel.width`), computed in the model (no container query);
+  none, the column's. The groups it covers are inert and paused while it is open. Opened from the keyboard, its first
+  control gets the focus; else the card itself (§4).
 - **Back in a card** (`OpenLayer.back`, `backTarget`, `back()`, the `view.back` command): a card opened while another is
   open remembers it, its anchor dropped (it may leave the page); a card already in the chain cuts the chain there (it
   never grows past the cards a person went through; shown again, a card keeps the one it came from). Its title bar shows

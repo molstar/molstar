@@ -9,6 +9,7 @@
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { Markdown, type MarkdownLinkHandler, type MarkdownLinkState } from '@molstar/ui/components/markdown/markdown';
 import { flush } from '@molstar/ui/dom';
+import { viewOpen } from '@molstar/ui/shell/layout';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMarkdownHost } from '../markdown.js';
 import { loadStoryCard, tellsAStory } from '../views/story/story-card-view.js';
@@ -133,7 +134,7 @@ describe('the Story card (viewer › Story)', { shuffle: false }, () => {
     await settle();
     await loadStoryCard();
     flush();
-    expect(viewer.shell.card.value?.ref).toBe('core.card.story');
+    expect(viewOpen(viewer.shell.layout.value, 'core.card.story')).toBe(true);
     expect(heading()).toBe('Overview');
   });
 
