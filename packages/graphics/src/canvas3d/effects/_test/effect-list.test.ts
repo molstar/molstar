@@ -193,7 +193,7 @@ describe('the canvas params of a list', () => {
     const props = normalizeCanvas3DProps(list, { postprocessing: old });
     const bloom = (props.postprocessing as Record<string, any>).bloom;
     expect(bloom.name).toBe('on');
-    expect(bloom.params.reach).toBe(0.5);
+    expect(bloom.params.reach).toBe(0.035);
     expect(bloom.params).not.toHaveProperty('radius');
     expect(bloom.params.strength).toBe(1);
   });

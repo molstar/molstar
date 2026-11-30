@@ -40,12 +40,14 @@ export function getBloomLevelCount(height: number) {
 }
 
 /**
- * The levels drawn and the up chain's tap spread for `reach` (0 to 1) of `levelCount`: `x = sqrt(reach) *
- * (levelCount - 1) + 1`, the levels `floor(x)`, the spread `0.75 + 0.75 * fract(x)` texels (the reach continuous between
- * level counts; the sqrt giving the small radii more range); `x` too, the chain's sum divided by it
+ * The levels drawn and the up chain's tap spread for `reach`, the glow's extent in heights of the image
+ * (`BloomParams.reach`, a quantity of the image, not of this chain: graphics spec, effects.md §1), in an image `height`
+ * pixels high of `levelCount` levels. Level `k` spans about `2^k` pixels: `x = log2(reach · height)`, from 1 (a single
+ * level) to `levelCount` (the chain's depth: a large image may reach less than asked); the levels `floor(x)`, the spread
+ * `0.75 + 0.75 * fract(x)` texels (the reach continuous between level counts); `x` too, the chain's sum divided by it
  */
-export function getBloomReach(reach: number, levelCount: number) {
-  const x = Math.sqrt(Math.max(0, Math.min(1, reach))) * (levelCount - 1) + 1;
+export function getBloomReach(reach: number, levelCount: number, height: number) {
+  const x = Math.max(1, Math.min(levelCount, Math.log2(Math.max(1, reach * height))));
   const levels = Math.min(levelCount, Math.floor(x));
   return { levels, spread: 0.75 + 0.75 * (x - levels), x };
 }
@@ -221,7 +223,8 @@ export class BloomPass {
       this.luminosityRenderable.update();
     }
 
-    this.reach = getBloomReach(props.reach, getBloomLevelCount(this.luminosityTarget.getHeight()));
+    const height = this.luminosityTarget.getHeight();
+    this.reach = getBloomReach(props.reach, getBloomLevelCount(height), height);
     this.strength = props.strength;
   }
 

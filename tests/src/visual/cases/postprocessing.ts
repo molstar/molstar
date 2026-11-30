@@ -324,7 +324,7 @@ export const PostprocessingCases: VisualTestCase[] = [
     ...pp('bloom/emissive-wide', {}, emissiveScene, { requires: Impostor }),
     canvasProps: {
       renderer: { backgroundColor: Color(0x000000) },
-      postprocessing: { bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 1 } } },
+      postprocessing: { bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } } },
     },
   },
   // transparent emitters: their glow (emissive mode, `transparency` on, the default), and the luminosity of the
@@ -333,7 +333,7 @@ export const PostprocessingCases: VisualTestCase[] = [
     ...pp('bloom/transparent-emissive', {}, transparentEmissiveScene, { requires: Impostor }),
     canvasProps: {
       renderer: { backgroundColor: Color(0x000000) },
-      postprocessing: { bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.5 } } },
+      postprocessing: { bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.035 } } },
     },
   },
   {
@@ -447,7 +447,7 @@ export const PostprocessingCases: VisualTestCase[] = [
       renderer: { backgroundColor: Color(0x000000) },
       postprocessing: {
         glowLight: { name: 'on', params: { ...glowLight, intensity: 2, radius: 1 } },
-        bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 1 } },
+        bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } },
       },
     },
   },
@@ -634,7 +634,7 @@ export const PostprocessingCases: VisualTestCase[] = [
       canvasProps: {
         renderer: { backgroundColor: Color(0x000000) },
         postprocessing: {
-          bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 1 } },
+          bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } },
           ...dither(grain as number).postprocessing,
         },
       },
@@ -651,7 +651,7 @@ export const PostprocessingCases: VisualTestCase[] = [
     canvasProps: {
       renderer: { backgroundColor: Color(0x000000) },
       postprocessing: {
-        bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 1 } },
+        bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } },
         ...effectProps(ToneMappingEffect, {
           name: 'on',
           params: { ...PD.getDefaultValues(ToneMappingParams), operator: 'agx', exposure: 1 },
@@ -666,7 +666,7 @@ export const PostprocessingCases: VisualTestCase[] = [
     canvasProps: {
       renderer: { backgroundColor: Color(0x000000) },
       postprocessing: {
-        bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 1 } },
+        bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } },
         ...effectProps(ToneMappingEffect, {
           name: 'on',
           params: { ...PD.getDefaultValues(ToneMappingParams), operator: 'agx', exposure: 1, white: 8 },
@@ -680,7 +680,7 @@ export const PostprocessingCases: VisualTestCase[] = [
     canvasProps: {
       renderer: { backgroundColor: Color(0x000000) },
       postprocessing: {
-        bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 1 } },
+        bloom: { name: 'on', params: { ...bloom, mode: 'emissive', reach: 0.25 } },
         ...effectProps(ToneMappingEffect, {
           name: 'on',
           params: { ...PD.getDefaultValues(ToneMappingParams), operator: 'reinhard', exposure: 1, white: 8 },

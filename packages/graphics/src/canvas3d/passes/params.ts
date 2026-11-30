@@ -71,11 +71,15 @@ export type DofProps = PD.Values<typeof DofParams>;
 export const BloomParams = {
   strength: PD.Numeric(1, { min: 0, max: 5, step: 0.1 }),
   // not `radius`: master's, which mixed five fixed levels' weights (0 its default, a full bloom), would read as the
-  // smallest reach; a saved `radius` is dropped, the default taken
+  // smallest reach; a saved `radius` is dropped, the default taken. A quantity of the image, not of the chain's levels
+  // (graphics spec, effects.md §1)
   reach: PD.Numeric(
-    0.5,
-    { min: 0, max: 1, step: 0.01 },
-    { description: "The glow's reach: up to about a quarter of the image (the levels used by the image's size)" },
+    0.035,
+    { min: 0, max: 0.25, step: 0.005 },
+    {
+      description:
+        "How far the glow reaches, in heights of the image (0.1: a tenth of it); at most a quarter, and a large image's limited by the chain's depth",
+    },
   ),
   threshold: PD.Numeric(
     0,

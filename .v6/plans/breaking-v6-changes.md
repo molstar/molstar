@@ -570,7 +570,7 @@ output is given, `plan` in place of `render`, `isEnabled` with the scene). Antia
 `PostprocessingPass.bloom` is `PostprocessingPass.producers`, `PostprocessingPass.render` lost its `bloomEnable`, and
 `DrawPass.renderEmissiveBloom` is `renderEmissive`, drawing into a target given. Bloom's chain is a dual filter:
 `BlurSchema`/`BlurShaderCode` and `CompositeSchema`/`CompositeShaderCode` (`passes/bloom`) are `DownSchema`/
-`DownShaderCode` and `UpSchema`/`UpShaderCode`; `BloomParams.radius` is `reach`, the reach by the image's size (default 0.5;
+`DownShaderCode` and `UpSchema`/`UpShaderCode`; `BloomParams.radius` is `reach`, how far the glow reaches in heights of the image (default 0.035, at most 0.25;
 `radius` mixed five fixed levels' weights: a saved one, of which 0 was the default and a full bloom, is dropped, the
 default taken), `knee` is new and `strength` goes to 5. SSAO, outline and shadow are compose
 producers too (`OcclusionProducer`, `OutlineProducer`, `ShadowProducer`; `PostprocessingParams.occlusion`, `outline`
