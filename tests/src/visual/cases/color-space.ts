@@ -9,7 +9,7 @@ import { OverlayCases } from './overlay.js';
 import { PostprocessingCases } from './postprocessing.js';
 import { RendererCases } from './renderer.js';
 
-// The linear colour space (`RendererProps.colorSpace`, hdr-chain.md): cases of the other groups again in linear light,
+// The linear colour space (`RendererProps.colorSpace`): cases of the other groups again in linear light,
 // colours decoded where the shaders read them and encoded by the output step; judged by eye against the same cases in
 // display values (`color-space/linear/<id>` beside `<id>`)
 
