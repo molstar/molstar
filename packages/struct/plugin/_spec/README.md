@@ -882,11 +882,12 @@ engine's, `dispose`) is the runner's and the bridge's, never reachable from it. 
   either way (beside `quiet`), a host task takes it as `runTask`'s option; default none. A viewer shows a holding root
   over everything past its wait, any other task as its pill. A load never holds (the author, 2026-11-27: a load's
   progress is the pill). Why the task's: whether a person must wait is known where the work is asked for.
-- **A quiet run is no task** (`StructRunOptions.quiet`): not listed, and its `command` occurrence carries `quiet`
-  (`export.image` neither sets nor ends the queue's `running` for it: no busy overlay, a person's export beside it keeps
-  its own; under `config.export.queue: 'refuse'` it never makes a person's export busy, which waits its turn). Why: a
-  view's own work after an option changes (the Export view's preview) is nobody's task, so a status line says nothing of
-  it; marked at the source, not filtered by its message. Its failure is still logged.
+- **A quiet run is no task** (`StructRunOptions.quiet`): not listed, and its `command` occurrence carries `quiet` (a run
+  in a gesture carries its `gesture`, so a drag's sends read as one) (`export.image` neither sets nor ends the queue's
+  `running` for it: no busy overlay, a person's export beside it keeps its own; under `config.export.queue: 'refuse'` it
+  never makes a person's export busy, which waits its turn). Why: a view's own work after an option changes (the Export
+  view's preview) is nobody's task, so a status line says nothing of it; marked at the source, not filtered by its
+  message. Its failure is still logged.
 - **Shown after a delay**: a view draws a task once it has run `config.reporting.tasks.showAfterMs` (500) by its
   `started` (the plugin's clock); the status column shows a root with its children as its parts (`@molstar/ui`'s status
   tasks with `parent`).
@@ -1535,11 +1536,12 @@ every path edit refuses the same malformed calls, a host's or an agent's as a fo
   place, and where a wider hide covers the target (their atoms meet) adds a `clear` one; else `Nothing hides it`, no
   step. One step each (a group of the layer commands: a lane run never runs another directly), said in words: the step
   "Hide 1 residue", the message "Hidden: 1 residue, transparency 100 %" ("Shown: …"; the selection's part as its summary
-  words, else the target's), so the status toast says what was done with Undo; a target that selects nothing is
-  `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is `struct.selection.empty`
-  with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume or a shape hides from
-  its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why layers: hide then show
-  restores the same look, a hide never splits a component.
+  words, else the target's), so the status toast says what was done with Undo (its layer runs quiet: one line, not
+  "Added transparency…" too); a target that selects nothing is `struct.target.not-found`; the live selection holding
+  other kinds only (a volume's cells) is `struct.selection.empty` with why ("Select atoms first (the selection is 4
+  volume cells)"): hide reads atoms, a volume or a shape hides from its node (its eye), since a layer has no volume
+  cells (the bar's Hide greyed the same). Why layers: hide then show restores the same look, a hide never splits a
+  component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye.

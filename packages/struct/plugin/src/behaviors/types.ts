@@ -24,6 +24,8 @@ export interface CommandRunEvent {
   readonly origin: StructOrigin;
   /** Run quiet (`StructRunOptions.quiet`: a view's preview): a status line passes over it. */
   readonly quiet?: true;
+  /** The gesture it ran in (a transaction's sends: a drag's runs share one), none for a run of its own. */
+  readonly gesture?: string;
   readonly result: StructResult;
   readonly durationMs: number;
 }

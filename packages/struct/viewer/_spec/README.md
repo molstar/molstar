@@ -240,10 +240,11 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
   cancelled run ("Cancelled … · nothing changed"); the viewer's own `view.*` succeed silently, their failures show; a
-  quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing. Its
-  messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a
-  cancel is not logged (`post(…, { log: false })`). A click on the message opens History, its Log under the steps.
-  Running root tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
+  quiet run (`e.quiet`, plugin › Reporting › Tasks: the Export preview's, a session's thumbnail) says nothing; a
+  gesture's runs (`e.gesture`, a drag's sends) say the same words once. Its messages go into `plugin.models.log` as
+  Messages (no source), once: a run that threw is the runner's entry already, a cancel is not logged
+  (`post(…, { log: false })`). A click on the message opens History, its Log under the steps. Running root tasks past
+  `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and Cancel
   (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's progress**
   (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never takes the bar
   over, and a second download leads once it starts; else the latest download of files, "3 of 12 files"; else the latest

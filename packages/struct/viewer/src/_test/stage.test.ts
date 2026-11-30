@@ -128,6 +128,37 @@ describe('the stage and its chrome', () => {
     expect(status.tasks.value).toHaveLength(0);
   });
 
+  it('a gesture’s runs say one line: a drag’s sends with the same words are one status line and one log entry', async () => {
+    const m = await mountViewer(plugin, undefined, { timers: manualTimers() });
+    close = m.close;
+    await load1cbs(plugin);
+    const scene = plugin.models.scene;
+    const repr = [...scene.roots.value]
+      .flatMap((r) => scene.children(r.id, 'components').value)
+      .flatMap((c) => scene.children(c.id).value)
+      .find((n) => n.kind === 'representation')!;
+    const send = (value: number) =>
+      (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(
+        'representation.update',
+        { ref: repr.id, path: 'type.params.alpha', value },
+        { origin: 'person', gesture: 'drag:1' },
+      );
+    await send(0.5);
+    await send(0.4);
+    plugin.commands.endGesture?.('drag:1');
+    plugin.models.log.flush();
+    const lines = plugin.models.log.entries.value.filter((e) => /Opacity changed/.test(e.text));
+    expect(lines).toHaveLength(1);
+    // Hide says what it did, once: its layer runs inside it are not lines of their own
+    await run('selection.set', { target: 'A:10-20' });
+    await run('representation.hide', { target: 'selection' });
+    plugin.models.log.flush();
+    const texts = plugin.models.log.entries.value.map((e) => e.text);
+    expect(texts.filter((t) => /^Hidden: /.test(t))).toHaveLength(1);
+    expect(texts.filter((t) => /^Added transparency/.test(t))).toEqual([]);
+    await run('selection.clear');
+  });
+
   it('F-LOG-3: a task with parts: the status line shows its parts and Cancel, History lists them; cancelled at a part, then at the task', async () => {
     const timers = manualTimers();
     const m = await mountViewer(plugin, undefined, { timers });

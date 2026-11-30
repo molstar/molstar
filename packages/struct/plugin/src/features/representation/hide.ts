@@ -104,7 +104,10 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
       label,
       async (scope) => {
         for (const [id, args] of runs) {
-          const o = await (scope.run as (id: string, args: object) => Promise<StructResult>)(id, args);
+          // quiet: the hide or show says what it did, once (its layer runs are no status lines of their own)
+          const o = await (scope.run as (id: string, args: object, o: object) => Promise<StructResult>)(id, args, {
+            quiet: true,
+          });
           if (!o.ok) throw codedError(o.detail?.code ?? 'struct.layer.bad-value', o.message);
         }
       },

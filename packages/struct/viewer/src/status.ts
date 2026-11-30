@@ -147,6 +147,8 @@ export function statusBridge(
   const run = (id: string, args: object = {}) =>
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
+  // a gesture's runs (a drag's sends) say one line: the same words again in the same gesture are not posted again
+  let said: { gesture: string; text: string } | undefined;
   const heard = plugin.events.command.subscribe((e) => {
     // a quiet run (a view's preview) is nobody's task: nothing said, success or not (its failure is in the Log)
     if (e.quiet) return;
@@ -162,6 +164,8 @@ export function statusBridge(
       } else if (e.id === 'history.redo') {
         status.post(r.message ?? 'Redone', 'info', { actions: [{ label: 'Undo', run: () => run('history.undo') }] });
       } else if (r.message && Recorded.has(effect)) {
+        if (e.gesture !== undefined && said?.gesture === e.gesture && said.text === r.message) return;
+        said = e.gesture !== undefined ? { gesture: e.gesture, text: r.message } : undefined;
         const undo = effect === 'commit' && r.result.changed !== false;
         // a load that skipped what is loaded already offers a copy of those (EC-50), beside Undo when others committed
         const skipped = loadedAlready(r.value);
