@@ -308,7 +308,10 @@ export class NodeInspector {
 
   /** The node alone, as the scene has it now (its header, its eye); the forms load with the params read after. */
   takeNode(node: SceneNode) {
-    this.#inspection.set({ ...this.#inspection.value, node });
+    const next = { ...this.#inspection.value, node };
+    this.#inspection.set(next);
+    // the Source follows the node as the rest of the inspector does (an eye flips with no new version, no read)
+    this.source?.follow(next);
   }
 
   #load(i: Inspection) {

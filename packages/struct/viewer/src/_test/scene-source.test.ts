@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -113,6 +113,20 @@ describe("a structure's source (v5's Source panel)", () => {
     expect(lastSet()).toMatchObject({ id: 'structure.set-assembly', args: { assembly: 'model' } });
     expect(typeOf(structureId())).toBe('model');
     expect((form.values.value.type as { name: string }).name).toBe('model');
+  });
+
+  it('the eye flipped (no new version, no read): the Source follows the node at once', async () => {
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    const follow = vi.spyOn(source, 'follow');
+    model!.current.value!.toggleVisible();
+    expect(follow).toHaveBeenCalled();
+    await plugin.commands.transactions.idle();
+    await read();
+    model!.current.value!.toggleVisible();
+    await plugin.commands.transactions.idle();
+    await read();
+    follow.mockRestore();
   });
 
   it('an assembly by its id, the first when none is given: structure.set-assembly', async () => {
