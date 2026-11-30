@@ -44,6 +44,15 @@ const kept = (o: object, key: string, make: () => ReadonlyState<boolean>) => {
   return s;
 };
 
+/**
+ * The row's `when`, the stub's and the loaded row's alike: what is cheaply known (`mayHavePae`) decides whether the row
+ * is offered; what only the loaded part knows is the row's `unavailable` (ui tree spec §4).
+ */
+export const paeWhen = (on: { plugin: StructPlugin; structure: string }) =>
+  kept(on.plugin, on.structure, () =>
+    derive(on.plugin.models.scene.node(on.structure), () => mayHavePae(on.plugin, on.structure)),
+  );
+
 /** Some structure in the scene may have a PAE: the pane is available, its toolbar button shown (before a fetch). */
 export const anyPae = (p: StructPlugin) =>
   kept(p, '', () => derive(p.models.scene.roots, (r) => r.some((n) => n.kind === 'structure' && mayHavePae(p, n.id))));
@@ -61,10 +70,7 @@ export const ModelArchiveViews: LazyStructViewerExtension = {
         id: PaePlaceIds.row,
         label: 'PAE',
         icon,
-        when: (on) =>
-          kept(on.plugin, on.structure, () =>
-            derive(on.plugin.models.scene.node(on.structure), () => mayHavePae(on.plugin, on.structure)),
-          ),
+        when: paeWhen,
       },
       {
         place: 'stage-pane',

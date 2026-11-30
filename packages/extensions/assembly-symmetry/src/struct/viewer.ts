@@ -28,6 +28,7 @@ import {
   type SymmetryRow,
   SymmetryRowId,
 } from './types.js';
+import { coarseWhen } from '../struct-viewer.js';
 import { rowLine } from './labels.js';
 
 /** The plugin part's model (the viewer part loads after it). */
@@ -169,7 +170,19 @@ export const SymmetryOtherRow: SceneOtherRowPart = {
   id: SymmetryRowId,
   label: 'Assembly symmetry',
   icon: 'axis-3d',
-  when: (on) => modelOf(on.plugin).applies(on.structure),
+  // the same `when` as the stub's: never offered for what is cheaply known not to apply (a Model Archive entry); what
+  // only the model or the service answers is `unavailable`, never a row that vanishes under the person's hand
+  when: coarseWhen,
+  unavailable: (on) =>
+    once(on, 'unavailable', () =>
+      derive([modelOf(on.plugin).applies(on.structure), rowOf(on)], (applies, r) =>
+        !applies
+          ? `${r.service} annotates the symmetry of a PDB entry's assemblies of two chains or more; this is not one`
+          : phaseOf(r) === 'empty'
+            ? `${r.service} lists no symmetry for this assembly but C1`
+            : undefined,
+      ),
+    ),
   line: (on) => once(on, 'line', () => derive(rowOf(on), rowLine)),
   eye: { shown: (on) => once(on, 'shown', () => derive(rowOf(on), (r) => r.shown)), command: Ids.show },
   view: Body,

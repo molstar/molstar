@@ -20,6 +20,7 @@ import {
   isSaccharideShapeDivided,
   UnknownSaccharideComponent,
 } from '@molstar/model/model/structure/structure/carbohydrates/constants';
+import { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { Address } from '../selection/types.js';
@@ -183,6 +184,7 @@ export function surveyStructure(structure: Structure): StructureSurvey {
       entities: [...entityKeys.values()],
       ligands: [...ligands].map(([name, count]) => ({ name, label: name, count })),
       ...crystal(structure),
+      ...(structure.models.length === 1 && Model.hasPdbId(structure.models[0]) ? { pdbEntry: true as const } : {}),
     },
     chains: chainList.map((c) => ({ ...c, entityLabel: entityLabels.get(c.entity) ?? c.entity })),
     leaves: [...leaves.values()],

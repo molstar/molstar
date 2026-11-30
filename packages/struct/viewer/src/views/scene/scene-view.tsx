@@ -686,6 +686,7 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     plugin: ctx.plugin,
     places: ctx.viewer.places.model,
     run,
+    say: (text) => ctx.viewer.status.post(text),
     rows: (node) => menuRows(ctx.viewer, 'node-menu', { node }),
     parts: (node) => rowParts(ctx, node),
     // a row's "loading" waits as the busy overlay does (`viewerSpec.busy.showAfterMs`)

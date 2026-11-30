@@ -23,7 +23,9 @@ comments cite its sections.
   the places: the Scene other row (id, label, `when`), and whole the stage pane (its view a `chunkView`), the toolbar
   button and the atom menu row (viewer › Composition). Their `when`s are coarse and read the model's plain fields, no
   extension code (`mayHavePae`): an AlphaFold DB id (`AF-<UniProt>-F<n>`) in the entry id, label or file header, or a
-  ModelCIF listing a pairwise metric or associated files. The loaded row's `when` is the model's exact `applies`.
+  ModelCIF listing a pairwise metric or associated files. The loaded row keeps that `when` (a row is never taken away
+  once offered): the model's exact `applies` is its `unavailable` (muted, "Not available: This model has no PAE…", Open
+  disabled, ⋯ › Hide; ui tree §4).
 - Biome holds both entries and `src/struct/` to core, io, model, graphics, query-language, the Struct\* plugin and
   viewer and ui (no `@molstar/plugin`, no Prism): the engine is reached through the hook and the package's own engine
   modules (relative imports). `src/struct/afdb.ts` is the Prism reader's logic without its Seq\* import.
@@ -117,9 +119,9 @@ comments cite its sections.
   (AlphaFold DB)" before a fetch, then "Open the PAE plot" (`opens.label`), both disabled with the policy's reason
   (`opens.refused`). Its body explains, never acts (one action: the primary): where the PAE comes from and the host,
   busy, the failure, then what the line does not say (the highest error, the note). Its compact body (under the row in
-  the tree, viewer › Scene › Other rows): the line whole and the primary action as a small button (its label, disabled
-  while fetching or with the policy's reason as its tip). Why: Open from the tree without picking the row, the label
-  saying whether it fetches.
+  the tree, viewer › Scene › Other rows): the action alone as a small button ("Fetch PAE", then "Open the PAE plot";
+  disabled while fetching or with the policy's reason as its tip), the source named once, on the row's line. Why: Open
+  from the tree without picking the row; a source twice, and a cut label before it, was noise.
 - **The atom menu row** "Show in PAE" (`model-archive.atom-menu.pae`): on an atom of a structure that may have a PAE;
   `pae.show { target }`.
 

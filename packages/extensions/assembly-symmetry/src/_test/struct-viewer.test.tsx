@@ -177,12 +177,48 @@ describe("assembly symmetry's Scene other row", () => {
     expect(body()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
   });
 
-  it("C1 only: the compact body says so (a row's name, never empty)", async () => {
+  it('C1 only (a runtime answer): the row stays, muted, its reason its description; its compact body gone; the status says it once (ui tree §4)', async () => {
     await open(heterodimerCif(), AsymmetricSymmetry);
     expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
     await settle();
     await click(button(compact()!, 'Fetch'));
-    expect(compact()!.textContent?.trim()).toBe('C1 only');
+    const row = symmetryRow()!;
+    expect(row).toBeTruthy();
+    expect(row.textContent).toContain('Not available: RCSB PDB lists no symmetry for this assembly but C1');
+    expect(compact()).toBeNull();
+    expect(button(row, 'Show or hide Assembly symmetry')!.hasAttribute('disabled')).toBe(true);
+    const said = viewer!.status.log.entries.value.filter((e) => e.text.includes('lists no symmetry'));
+    expect(said).toHaveLength(1);
+    // ⋯ › Hide dismisses it
+    await click(button(row, 'More for Assembly symmetry'));
+    await click(
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent?.includes('Hide')),
+    );
+    expect(symmetryRow()).toBeUndefined();
+    // a later load asks again: the row is back (a new structure, the dismissal forgotten with the old one)
+    await plugin!.commands.run('session.clear', { confirm: true });
+    await settle();
+    const loaded = await plugin!.api.data.loadData({ data: heterodimerCif(), format: 'mmcif' }, { origin: 'host' });
+    expect(loaded.ok).toBe(true);
+    await settle();
+    await settle();
+    expect(symmetryRow()).toBeTruthy();
+  });
+
+  it('a Model Archive entry is never offered the row (cheaply known: no PDB id), and no click makes a row vanish', async () => {
+    await open(heterodimerCif().replaceAll('1HET', 'ma-bak-cepc-0003'), AsymmetricSymmetry);
+    for (let i = 0; i < 3; i++) await settle();
+    expect(symmetryRow()).toBeUndefined();
+    // a PDB entry's: offered, and still there after its part loaded and found nothing but C1
+    await viewer!.dispose();
+    await plugin!.dispose();
+    el!.remove();
+    await open(heterodimerCif(), AsymmetricSymmetry);
+    expect(symmetryRow()).toBeTruthy();
+    await click(symmetryRow());
+    expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
+    await settle();
+    expect(symmetryRow()).toBeTruthy();
   });
 
   it("the axes' node under the structure's Other group (not a root Shapes row); picked, its params as a form", async () => {
@@ -221,8 +257,9 @@ describe("assembly symmetry's Scene other row", () => {
     await open(heterodimerCif(), AsymmetricSymmetry);
     await pick();
     await click(button(body()!, 'Fetch'));
-    expect(body()!.textContent).toContain('RCSB PDB lists no symmetry but C1');
-    expect(symmetryRow()!.textContent).toContain('C1 only');
+    // an answer found by running: the row stays, its reason in place of the body
+    expect(inspector().textContent).toContain('RCSB PDB lists no symmetry for this assembly but C1');
+    expect(symmetryRow()!.textContent).toContain('Not available: RCSB PDB lists no symmetry');
   });
 
   it("the stub's `when` follows one state a structure: asked again, the tree settles (no re-derivation loop)", async () => {

@@ -78,19 +78,22 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
 ## Viewer part
 
 - **The row** (viewer › Places, Scene other row; `assembly-symmetry.row.symmetry`, icon `axis-3d`): the stub's `when`
-  reads the plugin's facts only (two polymer chain instances or more: no extension code), the loaded one is the model's
-  `applies`. Why coarse then refined: the stub runs before the chunk (extensions' Tensions, Lazy loading vs. `when`).
+  reads the plugin's facts only (a PDB entry of two polymer chain instances or more: no extension code; a Model Archive
+  entry has no RCSB symmetry, so it is never offered), the loaded one keeps it. What only the model or the service
+  answers (`applies` false, C1 only) is the row's `unavailable`: the row stays, muted, "Not available: RCSB PDB lists no
+  symmetry for this assembly but C1", Open and the eye disabled, the status line saying it once, ⋯ › Hide (ui tree §4).
+  Why: a row offered and then taken away under the person's hand says nothing.
 - **The line**: "Fetching from RCSB PDB…", "RCSB PDB failed", "C2 axes" (shown), "2 symmetries" / "1 symmetry" / "C1
   only" (fetched), "From RCSB PDB" (before a fetch).
 - **The eye**: the axes (`show` with `visible`).
 - **The body**: before a fetch, a hint and Fetch (nothing is fetched for the row itself); fetching, a line; a failure
-  naming the service with Retry (EC-223); C1 only, "RCSB PDB lists no symmetry but C1"; then the Symmetry select (C1
-  left out; `D3 · global · A3B3`: point group, kind, stoichiometry) and the Color by cluster switch. Each control a
+  naming the service with Retry (EC-223); C1 only (the unavailable reason replaces the body); then the Symmetry select
+  (C1 left out; `D3 · global · A3B3`: point group, kind, stoichiometry) and the Color by cluster switch. Each control a
   command.
 - **The compact body** (under the row in the tree, viewer › Scene › Other rows): the Symmetry select once fetched (C1
-  left out, the body's choice), Fetch before a fetch and Retry after a failure, "Fetching from RCSB PDB…" and "C1 only"
-  in words (never an empty row). Why: a symmetry chosen from the tree without picking the row (its controls' presses are
-  theirs); Color by cluster stays the body's.
+  left out, the body's choice), Fetch before a fetch and Retry after a failure, "Fetching from RCSB PDB…" in words
+  (never an empty row); none while the row is unavailable. Why: a symmetry chosen from the tree without picking the row
+  (its controls' presses are theirs); Color by cluster stays the body's.
 
 ## v5's options
 

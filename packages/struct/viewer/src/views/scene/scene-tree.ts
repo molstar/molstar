@@ -323,7 +323,7 @@ export class SceneTreeModel {
         for (const p of places) {
           const key = placeKey(s.id, p.entry.id);
           // a compact body under its row whenever the row shows (viewer › Scene › Other rows): the row keeps its icon
-          const compact = p.kind === 'entry' && !!(p.entry as { compact?: unknown }).compact;
+          const compact = this.other.hasCompact(key, s.id, p, (st) => this.#watch(st));
           const at = { level: level + 1, structure: s.id, place: p } as const;
           row({ type: 'place', key, expandable: false, ...at });
           if (compact) row({ type: 'place-body', key: placeBodyKey(key), expandable: false, ...at, level: level + 2 });
@@ -354,6 +354,7 @@ export class SceneTreeModel {
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
     this.framed.keep(roots.map((n) => n.id));
+    this.other.keep(roots.filter((n) => n.kind === 'structure').map((n) => n.id));
     this.particles.keep(roots);
     // what this pass did not read (a closed group, a removed node) is let go
     for (const [state, stop] of this.#watched) {

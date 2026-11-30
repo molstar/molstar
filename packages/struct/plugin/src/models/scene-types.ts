@@ -108,6 +108,8 @@ export interface SceneFacts {
   readonly models: number;
   /** The crystal cell's space group, when the structure has one (what a unit cell row is offered by). */
   readonly spaceGroup?: string;
+  /** The structure is a PDB entry's (one model with a PDB id: what an archive's services answer for), when it is. */
+  readonly pdbEntry?: true;
 }
 
 export interface SceneGroupState {

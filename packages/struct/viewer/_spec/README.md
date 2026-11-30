@@ -552,6 +552,12 @@ row has them.
   `UnitCellRow` to its places for it.
 - **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
+- **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
+  the row, muted, its description "Not available: <reason>", Open and the eye disabled with it (`refused`, `Eye`'s
+  `disabled`), its compact body not mounted and its inspector body replaced by the reason; the status line says it once
+  (`SceneOtherHost.say`); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
+  asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
+  Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
   muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
   load runs (a spinner in Open's place meanwhile), Open (`panel-right`, the `opens.title` its name; disabled while
