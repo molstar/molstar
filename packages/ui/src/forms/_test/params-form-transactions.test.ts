@@ -62,6 +62,37 @@ describe('a form under edit (params §4)', () => {
     expect(form.values.value.alpha).toBe(0.9);
   });
 
+  it('a settle keeps the sent value while the owner’s read lands late (an async read, loaded after the step)', async () => {
+    const tx = new Transactions({ endGesture: () => {} });
+    // the owner's read: what it loaded last, behind the sends until its read lands
+    const read = new State<V>({ alpha: 1, color: 'red', sizes: { a: 1, b: 2 } });
+    let landed = (): void => {};
+    const form: ParamsFormModel<typeof Params> = new ParamsFormModel(Params, read.value, {
+      transactions: {
+        begin: (path) =>
+          tx.begin<unknown>({
+            key: `late:${path}`,
+            read: derive(read, (v) => (v as Record<string, unknown>)[path]),
+            send: async (value) => {
+              landed = () => read.set({ ...read.value, [path]: value });
+              return { ok: true };
+            },
+          }),
+      },
+    });
+    form.begin('alpha');
+    form.set('alpha', 0.5);
+    // the owner loads its (old) read while the row is held: its base, nothing from elsewhere
+    form.load({ ...read.value });
+    form.commit('alpha');
+    await tx.idle();
+    await flush();
+    expect(form.values.value.alpha).toBe(0.5);
+    landed();
+    form.load({ ...read.value });
+    expect(form.values.value.alpha).toBe(0.5);
+  });
+
   it('a settle leaves a newer edit of the row alone (a second set sent meanwhile)', async () => {
     const { form, tx } = setup();
     form.set('alpha', 0.4);

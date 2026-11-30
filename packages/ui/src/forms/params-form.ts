@@ -51,6 +51,10 @@ export function keepSame<T>(prev: unknown, next: T): T {
 interface Hold {
   readonly path: string;
   readonly tx?: Transaction<unknown>;
+  /** The values this press set at its path (as JSON): a load of one of them is the press's own echo. */
+  readonly own?: Set<string>;
+  /** The last value `load` brought for the path while held that was a write from elsewhere (params §4). */
+  missed?: { value: unknown };
 }
 
 /** A hold still keeps `load` off its path: no transaction (released at `commit`), or one not ended. */
@@ -142,6 +146,10 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     for (const h of this.#holds.values()) {
       if (!holding(h)) continue;
       const steps = parsePath(h.path);
+      // the owner's value at a held path: neither the press's base nor one of its own sends is a write from elsewhere
+      const owned = valueAt(next, steps);
+      const key = JSON.stringify(owned);
+      if (h.tx && !h.own?.has(key) && key !== JSON.stringify(h.tx.base)) h.missed = { value: owned };
       next = steps.length ? withValueAt(next, steps, valueAt(current, steps)) : current;
     }
     this.#values.set(keepSame(current, next));
@@ -157,12 +165,12 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     const held = this.#holds.get(path);
     if (held && holding(held) && held.tx?.phase !== 'committing') return;
     const tx = this.options.transactions?.begin(path);
-    const hold: Hold = { path, ...(tx ? { tx } : {}) };
+    const hold: Hold = { path, ...(tx ? { tx, own: new Set<string>() } : {}) };
     this.#holds.set(path, hold);
     if (!tx) return;
     this.setError(path, undefined);
     // however it ends (a release, Escape, a send refused mid-drag, Undo): a rollback shown at once
-    void tx.outcome.then((o) => this.#ended(path, tx, o));
+    void tx.outcome.then((o) => this.#ended(path, tx, o, hold));
   }
 
   /** The release: the edit's transaction commits (validated, sent, one step); a refusal is the field's error. */
@@ -204,18 +212,23 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   }
 
   /**
-   * A transaction ended: the path shows the authoritative value (`committed`): a rollback's (failed, cancelled), a
-   * failure the field's error; a settle's too, which is what was sent unless a write from elsewhere came after it (the
-   * owner loaded that while the row was held, and loads nothing new now).
+   * A transaction ended (params §4): a rollback (failed, cancelled) shows the authoritative value (`committed`), a
+   * failure the field's error. A settle keeps what was sent: the read-back is the owner's next `load`, which may land
+   * late (an async read); only a write from elsewhere that the owner loaded while the row was held (`missed`: not the
+   * press's base nor one of its sends) is shown now, since the owner loads nothing new for it.
    */
-  #ended(path: string, tx: Transaction<unknown>, o: { ok: boolean; reason?: string }): void {
+  #ended(path: string, tx: Transaction<unknown>, o: { ok: boolean; reason?: string }, hold?: Hold): void {
     if (this.held(path)) return;
     if (!o.ok && tx.phase === 'failed') this.setError(path, o.reason);
     const steps = parsePath(path);
     const current = this.#values.value;
-    // a settle: only while the row still shows this transaction's value (a newer edit of the row is its own)
-    if (o.ok && (tx.committed === undefined || !sameJson(valueAt(current, steps), tx.value))) return;
-    const next = withValueAt(current, steps, keepSame(valueAt(current, steps), tx.committed));
+    let shown = tx.committed;
+    if (o.ok) {
+      // only while the row still shows this transaction's value (a newer edit of the row is its own)
+      if (!hold?.missed || !sameJson(valueAt(current, steps), tx.value)) return;
+      shown = hold.missed.value;
+    }
+    const next = withValueAt(current, steps, keepSame(valueAt(current, steps), shown));
     if (next !== current) this.#values.set(next);
   }
 
@@ -239,7 +252,9 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   #edited(path: string, next: PD.Values<P>): void {
     const hold = this.#holdOver(path);
     if (hold?.tx) {
-      hold.tx.update(valueAt(next, parsePath(hold.path)));
+      const value = valueAt(next, parsePath(hold.path));
+      hold.own?.add(JSON.stringify(value));
+      hold.tx.update(value);
       return;
     }
     const tx = this.options.transactions?.begin(path);
