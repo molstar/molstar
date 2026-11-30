@@ -40,6 +40,12 @@ export interface ButtonProps {
   /** The key that does the same (`aria-keyshortcuts`, ARIA's syntax: `Control+K`). */
   'aria-keyshortcuts'?: MaybeReactive<string | undefined>;
   disabled?: MaybeReactive<boolean | undefined>;
+  /**
+   * Why it cannot run now (styles §8.5, actions): while set, greyed and inert to a press but still focusable
+   * (`aria-disabled`), the reason its tooltip and its accessible description, so a pointer and a reader both learn why.
+   * Preferred over `disabled` for an action a person expects to press.
+   */
+  reason?: MaybeReactive<string | undefined>;
   /** A toggle button's state (`aria-pressed`). */
   pressed?: MaybeReactive<boolean | undefined>;
   /** A disclosure's state (`aria-expanded`): it shows or hides what `aria-controls` names. */
@@ -58,6 +64,12 @@ export interface ButtonProps {
 }
 
 export function Button(props: ButtonProps) {
+  const reason = props.reason;
+  const blocked = reason === undefined ? undefined : derive(held(reason, undefined), (r) => (r ? 'true' : undefined));
+  const tip =
+    reason === undefined
+      ? props.title
+      : derive([held(reason, undefined), held(props.title, undefined)], (r, t) => r || t);
   // a state of the variant is classes that switch; a plain one is written once
   const live = isState(props.variant);
   const variant = live
@@ -88,10 +100,13 @@ export function Button(props: ButtonProps) {
             )
           : undefined
       }
-      data-tip={props.title}
+      data-tip={tip}
       data-icon-only={iconOnly ? '' : undefined}
       aria-label={props['aria-label'] ?? (iconOnly ? props.title : undefined)}
-      aria-description={props['aria-description']}
+      aria-description={
+        reason === undefined ? props['aria-description'] : derive(held(reason, undefined), (r) => r || undefined)
+      }
+      aria-disabled={blocked}
       aria-keyshortcuts={props['aria-keyshortcuts']}
       disabled={props.disabled}
       aria-pressed={props.pressed}
@@ -100,7 +115,10 @@ export function Button(props: ButtonProps) {
       data-row-state={
         props.rowState === undefined ? undefined : derive(held(props.rowState, false), (v) => (v ? '' : undefined))
       }
-      onClick={props.onClick}
+      onClick={(e: MouseEvent) => {
+        if (reason !== undefined && held(reason, undefined).value) return;
+        props.onClick?.(e);
+      }}
     >
       {props.icon !== undefined ? (
         <span class={classes.icon}>
@@ -141,4 +159,70 @@ export function OverlayButton(props: OverlayButtonProps) {
       <Icon name={props.icon ?? 'x'} />
     </button>
   ) as HTMLButtonElement;
+}
+
+/** An action of an `ActionToolbar`. */
+export interface ToolbarAction {
+  readonly id: string;
+  /** The verb: the accessible name and the tooltip; the label where the toolbar is wide enough (or always, a menu's). */
+  readonly label: string;
+  readonly icon: IconRef;
+  /** A menu's shorter label ("Expand" for "Expand to"); the full one stays its name and tooltip. */
+  readonly short?: string;
+  /** It opens a menu: its (short) label always shown, a chevron after it, `aria-haspopup`. */
+  readonly menu?: boolean;
+  /** Its label always shown (an action whose icon says too little alone: Cut away the outside, Clear all). */
+  readonly labelled?: boolean;
+  /** What it does, its tooltip while it can run (default: the label). */
+  readonly tip?: MaybeReactive<string | undefined>;
+  /** Why it cannot run now (`Button`'s `reason`). */
+  readonly reason?: MaybeReactive<string | undefined>;
+  readonly pressed?: MaybeReactive<boolean | undefined>;
+  /** The first of a group: a gap before it where the toolbar has room. */
+  readonly groupStart?: boolean;
+  run(e: MouseEvent): void;
+}
+
+/**
+ * A block's actions as one row (styles §8.5, actions vs content): on the text column at a control's height; a plain
+ * action an icon button named by its verb (its tooltip), its label shown from 400 px of toolbar (a container query); a
+ * menu action its short label and a chevron; groups a gap apart where there is room; wrapping by whole buttons where
+ * even the icons do not fit. Content stays rows; an action is never drawn as text.
+ */
+export function ActionToolbar(props: { label: string; actions: readonly ToolbarAction[]; class?: string }) {
+  return (
+    <div
+      class={['msui-block', classes.toolbar, props.class ?? ''].filter(Boolean).join(' ')}
+      role="toolbar"
+      aria-label={props.label}
+    >
+      {props.actions.map((a) => {
+        const el = (
+          <Button
+            size="sm"
+            icon={a.menu ? undefined : a.icon}
+            title={a.tip ?? a.label}
+            aria-label={a.label}
+            reason={a.reason}
+            pressed={a.pressed}
+            onClick={(e) => a.run(e)}
+          >
+            <span class={classes.toolLabel} data-hideable={a.menu || a.labelled ? undefined : ''}>
+              {a.menu ? (a.short ?? a.label) : a.label}
+            </span>
+            {a.menu ? (
+              <span class={classes.toolChevron}>
+                <Icon name="chevron-down" />
+              </span>
+            ) : null}
+          </Button>
+        ) as HTMLElement;
+        el.dataset.action = a.id;
+        if (a.menu) el.setAttribute('aria-haspopup', 'menu');
+        else if (!a.labelled) el.setAttribute('data-icon-tool', '');
+        if (a.groupStart) el.setAttribute('data-group-start', '');
+        return el;
+      })}
+    </div>
+  );
 }

@@ -12,7 +12,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
-import { Button } from '@molstar/ui/components/button/button';
+import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
@@ -60,37 +60,51 @@ function menuTrigger(button: Child): HTMLElement {
 }
 
 /**
- * The summary's row (viewer › Selection › Panel): Select all, Invert, Expand to ▾, Around ▾, each a button; the two
- * that need a selection greyed with the reason while nothing is selected.
+ * The summary's actions (viewer › Selection › Panel; styles §8.5, actions vs content): one toolbar row: Focus and
+ * Clear, then Select all and Invert as icon buttons named by their verb, then Expand to and Around as menu buttons;
+ * each that needs a selection greyed with the reason, still focusable.
  */
 function SummaryActions(props: { model: SelectionPanelModel }) {
   const { model } = props;
-  return (
-    <ViewToolbar label="Selection actions">
-      {model.actions().map((item) => {
-        const needs = item.items !== undefined;
-        const press = (e: MouseEvent) => {
-          const now = model.actions().find((i) => i.id === item.id)!;
-          if (now.disabled) return;
-          if (now.items) openMenuAt(e, [...now.items]);
-          else now.run();
-        };
-        const button = (
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={needs ? derive(model.needsSelection, (r) => r !== undefined) : undefined}
-            title={needs ? model.needsSelection : undefined}
-            onClick={press}
-          >
-            {item.label}
-            {needs ? <Icon name="chevron-down" /> : null}
-          </Button>
-        );
-        return needs ? menuTrigger(button) : button;
-      })}
-    </ViewToolbar>
-  );
+  const needs = model.needsSelection;
+  const of = (id: string) => model.actions().find((i) => i.id === id)!;
+  const press = (id: string) => (e: MouseEvent) => {
+    const now = of(id);
+    if (now.disabled) return;
+    if (now.items) openMenuAt(e, [...now.items]);
+    else now.run();
+  };
+  const actions: ToolbarAction[] = [
+    {
+      id: 'focus',
+      label: 'Focus',
+      icon: 'focus',
+      reason: needs,
+      tip: 'Frame the selection',
+      run: () => void model.focus(),
+    },
+    {
+      id: 'clear',
+      label: 'Clear',
+      icon: 'x',
+      reason: needs,
+      tip: 'Clear the selection',
+      run: () => void model.clear(),
+    },
+    ...model.actions().map(
+      (a): ToolbarAction => ({
+        id: a.id,
+        label: a.label,
+        short: a.id === 'expand' ? 'Expand' : undefined,
+        icon: a.icon ?? 'circle',
+        menu: a.items !== undefined,
+        groupStart: a.id === 'all' || a.id === 'expand',
+        reason: a.items !== undefined ? needs : undefined,
+        run: press(a.id),
+      }),
+    ),
+  ];
+  return <ActionToolbar label="Selection actions" actions={actions} />;
 }
 
 /** The summary block: the count, a line per structure, Focus, Clear and the menu (…); empty, the hint by mode. */
@@ -103,6 +117,7 @@ function Summary(props: { model: SelectionPanelModel }) {
         size="xs"
         icon={<Icon name="ellipsis" />}
         title="More"
+        rowState
         onClick={(e) => openMenuAt(e, model.menu())}
       />,
     );
@@ -132,21 +147,7 @@ function Summary(props: { model: SelectionPanelModel }) {
       <Show when={derive(model.summary, (s) => (s.empty ? undefined : s))}>
         {(s) => (
           <div class="msui-list">
-            <ViewRow
-              icon="mouse-pointer-click"
-              label={s.label}
-              trailing={
-                <>
-                  <Button variant="ghost" size="xs" rowState onClick={() => void model.focus()}>
-                    Focus
-                  </Button>
-                  <Button variant="ghost" size="xs" rowState onClick={() => void model.clear()}>
-                    Clear
-                  </Button>
-                  {menuButton()}
-                </>
-              }
-            />
+            <ViewRow icon="mouse-pointer-click" label={s.label} trailing={menuButton()} />
             {s.lines.map((line) => (
               <ViewRow plain label={line} />
             ))}

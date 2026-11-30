@@ -11,8 +11,7 @@
 // and Done. All state is `MoveSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
-import { Icon } from '@molstar/ui/components/icon/icon';
+import { ActionToolbar, Button } from '@molstar/ui/components/button/button';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { For, Show } from '@molstar/ui/dom';
 import { ViewEmpty, ViewRow, ViewToolbar } from '@molstar/ui/shell/view-frame';
@@ -80,30 +79,32 @@ export function MoveBody(props: { model: MoveSectionModel }) {
               plain
               label={derive([model.shown, model.labels], (s, l) => (s ? (l.get(s.ref) ?? s.label) : ''))}
               description={derive(model.byHand, (b) => (b ? 'its handles on the canvas' : 'where it is'))}
-              trailing={
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  icon={<Icon name="move-3d" />}
-                  title="Move it by hand: drag its arrows and rings on the canvas · Esc stops"
-                  pressed={model.byHand}
-                  onClick={() => void model.toggleByHand()}
-                />
-              }
+            />
+            <ActionToolbar
+              label="Move"
+              actions={[
+                {
+                  id: 'by-hand',
+                  label: 'Move by hand',
+                  icon: 'move-3d',
+                  labelled: true,
+                  pressed: model.byHand,
+                  tip: 'Move it by hand: drag its arrows and rings on the canvas · Esc stops',
+                  run: () => void model.toggleByHand(),
+                },
+                { id: 'reset', label: 'Reset', icon: 'rotate-ccw', labelled: true, run: () => void model.reset() },
+              ]}
             />
             <PoseForm model={model} />
-            <ViewToolbar label="Move actions">
-              <Button size="sm" variant="ghost" icon={<Icon name="rotate-ccw" />} onClick={() => void model.reset()}>
-                Reset
-              </Button>
-              <Show when={model.byHand}>
-                {() => (
+            <Show when={model.byHand}>
+              {() => (
+                <ViewToolbar label="Move actions">
                   <Button size="sm" variant="primary" onClick={() => void model.done()}>
                     Done
                   </Button>
-                )}
-              </Show>
-            </ViewToolbar>
+                </ViewToolbar>
+              )}
+            </Show>
           </>
         )}
       </Show>

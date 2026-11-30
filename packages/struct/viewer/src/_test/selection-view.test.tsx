@@ -331,12 +331,14 @@ describe('the Selection panel (F-SEL-11)', () => {
     // the section has no Apply: a kind's row adds it
     expect(section('measure').querySelector('footer, [data-action-footer]')).toBeNull();
     expect(buttons(section('measure')).some((b) => b.textContent?.trim() === 'Add')).toBe(false);
-    const kind = (k: string) => section('measure').querySelector<HTMLElement>(`[data-kind="${k}"]`)!;
-    expect(kind('distance').getAttribute('role')).toBe('button');
+    // the kinds are actions: a toolbar of buttons, each named by its kind, what it takes in its tooltip
+    const kind = (k: string) => section('measure').querySelector<HTMLElement>(`[data-kinds] [data-action="${k}"]`)!;
+    expect(kind('distance').tagName).toBe('BUTTON');
+    expect(kind('distance').closest('[role="toolbar"]')?.getAttribute('aria-label')).toBe('Measure');
+    expect(kind('distance').getAttribute('aria-label')).toBe('Distance');
     expect(kind('distance').getAttribute('aria-disabled')).toBe('true');
-    expect(kind('distance').textContent).toContain('needs 2 points');
     expect(kind('distance').dataset.tip).toBe('A distance needs 2 points, 1 picked');
-    expect(kind('label').textContent).toContain('of the selection');
+    expect(kind('label').dataset.tip).toContain('of the selection');
     // greyed: a press runs nothing
     kind('distance').click();
     await settle();
@@ -346,8 +348,8 @@ describe('the Selection panel (F-SEL-11)', () => {
     await settle();
     expect(rows().map((r) => r.querySelector('[data-point-number]')?.textContent)).toEqual(['1', '2', '3']);
     expect(kind('distance').hasAttribute('aria-disabled')).toBe(false);
-    expect(kind('distance').textContent).toContain('points 2–3');
-    expect(kind('angle').textContent).toContain('points 1–3');
+    expect(kind('distance').dataset.tip).toContain('points 2–3');
+    expect(kind('angle').dataset.tip).toContain('points 1–3');
     const atoms = plugin.models.selection.summary.value.count.atoms;
     button(rows()[0], 'Remove').click();
     await settle();
@@ -369,8 +371,8 @@ describe('the Selection panel (F-SEL-11)', () => {
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
     await settle();
     const steps = plugin.models.history.steps.value.length;
-    const distance = section('measure').querySelector<HTMLElement>('[data-kind="distance"]')!;
-    distance.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const distance = section('measure').querySelector<HTMLElement>('[data-kinds] [data-action="distance"]')!;
+    distance.click();
     await settle();
     expect(ran.filter((r) => r.id === 'measurement.add').map((r) => r.args)).toEqual([{ kind: 'distance' }]);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
@@ -428,7 +430,7 @@ describe('the Selection panel (F-SEL-11)', () => {
     await open();
     await m!.viewer.run('view.show-section', { view: 'core.tab.selection', section: 'measure' });
     await settle();
-    section('measure').querySelector<HTMLElement>('[data-kind="angle"]')!.click();
+    section('measure').querySelector<HTMLElement>('[data-kinds] [data-action="angle"]')!.click();
     await settle();
     const row = () => section('measure').querySelector<HTMLElement>('[data-measurement]')!;
     expect(row().textContent).toMatch(/Angle \d+\.\d\d°/);
@@ -521,18 +523,30 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(button(panel(), 'Save')).toBeDefined();
   });
 
-  it('the summary’s row: Select all, Invert, Expand to, Around as buttons; the menus open their choices', async () => {
+  it('the summary’s actions: one toolbar, Focus, Clear, Select all, Invert as icon buttons, Expand to and Around as menus', async () => {
     await open();
     const row = () => panel().querySelector<HTMLElement>('[data-selection-summary] [role="toolbar"]')!;
     expect(row().getAttribute('aria-label')).toBe('Selection actions');
-    expect(buttons(row()).map((b) => b.textContent?.trim())).toEqual(['Select all', 'Invert', 'Expand to', 'Around']);
-    // nothing selected: the two that need a selection greyed with the reason
-    expect(buttons(row()).map((b) => b.disabled)).toEqual([false, false, true, true]);
+    expect(buttons(row()).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Focus',
+      'Clear',
+      'Select all',
+      'Invert',
+      'Expand to',
+      'Around',
+    ]);
+    // the plain ones are icon buttons (their label only where the toolbar is wide); the menus keep a short label
+    expect(buttons(row()).map((b) => b.hasAttribute('data-icon-tool'))).toEqual([true, true, true, true, false, false]);
+    expect(button(row(), 'Expand to').textContent?.trim()).toBe('Expand');
+    // nothing selected: the ones that need a selection greyed with the reason, still focusable
+    const blocked = () => buttons(row()).map((b) => b.getAttribute('aria-disabled') === 'true');
+    expect(blocked()).toEqual([true, true, false, false, true, true]);
+    expect(buttons(row()).every((b) => !b.disabled)).toBe(true);
     expect(button(row(), 'Around').dataset.tip).toBe('Select something first');
     button(row(), 'Select all').click();
     await settle();
     expect(ran.some((r) => r.id === 'selection.all')).toBe(true);
-    expect(buttons(row()).map((b) => b.disabled)).toEqual([false, false, false, false]);
+    expect(blocked()).toEqual([false, false, false, false, false, false]);
     const around = button(row(), 'Around');
     expect(around.getAttribute('aria-haspopup')).toBe('menu');
     around.click();

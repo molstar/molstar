@@ -19,6 +19,9 @@ export const classes = {
   'primary': 'msui-button-primary',
   'small': 'msui-button-small',
   'tiny': 'msui-button-tiny',
+  'toolChevron': 'msui-button-toolChevron',
+  'toolLabel': 'msui-button-toolLabel',
+  'toolbar': 'msui-button-toolbar',
 } as const;
 
 defineStyles('components/button/button.module.css', `@layer msui.components {
@@ -49,8 +52,13 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
-  &:disabled {
+  &:disabled, &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
+  }
+
+  &[aria-disabled="true"]:is(:hover, :active) {
+    background: var(--msui-control);
+    box-shadow: none;
   }
 }
 
@@ -134,6 +142,36 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
     outline-offset: 1px;
+  }
+}
+
+.msui-button-toolbar {
+  align-items: center;
+  gap: var(--msui-space-1);
+  flex-wrap: wrap;
+  min-width: 0;
+  display: flex;
+  container-type: inline-size;
+}
+
+.msui-button-toolChevron {
+  display: inline-flex;
+}
+
+@container (width >= 300px) {
+  .msui-button-toolbar > [data-group-start]:not(:first-child) {
+    margin-inline-start: var(--msui-space-2);
+  }
+}
+
+@container (width < 400px) {
+  .msui-button-toolLabel[data-hideable] {
+    display: none;
+  }
+
+  .msui-button-toolbar > [data-icon-tool] {
+    width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
+    padding: 0;
   }
 }
 }

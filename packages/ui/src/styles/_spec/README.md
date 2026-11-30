@@ -436,6 +436,14 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row is dragged, its slot kept, always without hover (the foundations). Why: a list reads as its things, not as a
   column of icons (the author: "also only show drag grips on hover too?"); a state must be seen without a pointer over
   it; a touch has no hover, and the picked row is the one being acted on.
+- **An action is a button, content is a row** (`ActionToolbar`, `components/button`): a block's actions are one toolbar
+  row on the text column at a control's height, never text rows nor ghost text: a plain action an icon button named by
+  its verb (its tooltip; its label shown where the toolbar is 400 px or wider, a container query), a menu action its
+  short label and a chevron, an action whose icon says too little alone `labelled`; groups a gap apart from 300 px; it
+  wraps by whole buttons. An action that cannot run now keeps its place, greyed and focusable (`Button`'s `reason`:
+  `aria-disabled`, the reason its tooltip and description), never hidden or `disabled` silently. Why: the author, "the
+  UI feels like 'all text' and it's not clear which is action"; a grid of labelled buttons took too much room ("just
+  using an icon toolbar wouldn't be better?").
 - **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
   control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); a row of facts does
   neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.

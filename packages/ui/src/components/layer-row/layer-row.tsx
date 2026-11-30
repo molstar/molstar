@@ -11,7 +11,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { bind, For, Show, setStyle } from '../../dom/index.js';
-import { Button } from '../button/button.js';
+import { ActionToolbar, Button } from '../button/button.js';
 import { ColorPicker, colorToHex } from '../color/color-picker.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { frameInput, setValue } from '../params/number-input.js';
@@ -228,9 +228,10 @@ export function LayerList(props: { model: LayerListModel; class?: string }) {
       </For>
       <Show when={model.canClear}>
         {() => (
-          <Button variant="ghost" size="xs" onClick={() => model.clear()}>
-            Clear all
-          </Button>
+          <ActionToolbar
+            label="Layers"
+            actions={[{ id: 'clear', label: 'Clear all', icon: 'trash-2', labelled: true, run: () => model.clear() }]}
+          />
         )}
       </Show>
     </div>

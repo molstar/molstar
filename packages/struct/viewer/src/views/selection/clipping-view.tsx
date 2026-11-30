@@ -14,7 +14,7 @@
 // representations is the one field (`@molstar/ui`'s multi-select checklist, params §3).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
+import { ActionToolbar, Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
@@ -133,17 +133,20 @@ function CutEditor(props: { model: ClippingSectionModel; cut: CutInfo }) {
         onChange={(s) => void model.shape(cut.ref, s)}
         aria-label="Shape"
       />
-      <Button
-        size="xs"
-        variant="ghost"
-        block
-        pressed={cut.invert}
-        icon={<Icon name="flip-vertical-2" />}
-        title={cut.shape === 'plane' ? 'Which side it cuts away' : 'Its inside cut away, or its outside'}
-        onClick={() => void model.flip(cut)}
-      >
-        {cut.shape === 'plane' ? 'Cut away the other side' : 'Cut away the outside instead'}
-      </Button>
+      <ActionToolbar
+        label="Cut"
+        actions={[
+          {
+            id: 'flip',
+            label: cut.shape === 'plane' ? 'Cut away the other side' : 'Cut away the outside instead',
+            icon: 'flip-vertical-2',
+            labelled: true,
+            pressed: cut.invert,
+            tip: cut.shape === 'plane' ? 'Which side it cuts away' : 'Its inside cut away, or its outside',
+            run: () => void model.flip(cut),
+          },
+        ]}
+      />
       {/* its one size and what it cuts through, on one label column */}
       <Form model={model}>
         <FormGroup>

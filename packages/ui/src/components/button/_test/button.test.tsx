@@ -7,10 +7,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { Icon } from '../../icon/icon.js';
-import { Button, OverlayButton } from '../button.js';
+import { ActionToolbar, Button, OverlayButton } from '../button.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -64,5 +65,69 @@ describe('OverlayButton (a control on a drawing, styles §8.5)', () => {
     expect(pressed).toBe(1);
     b.click();
     expect(clicks).toBe(1);
+  });
+});
+
+describe("Button's reason (an action that cannot run now)", () => {
+  it('greyed but focusable: aria-disabled, the reason its tooltip and description, a press does nothing', () => {
+    const reason = new State<string | undefined>('Select something first');
+    let ran = 0;
+    const b = mount(() => <Button icon="focus" title="Focus" reason={reason} onClick={() => ran++} />);
+    expect(b.disabled).toBe(false);
+    expect(b.getAttribute('aria-disabled')).toBe('true');
+    expect(b.dataset.tip).toBe('Select something first');
+    expect(b.getAttribute('aria-description')).toBe('Select something first');
+    b.click();
+    expect(ran).toBe(0);
+    reason.set(undefined);
+    expect(b.hasAttribute('aria-disabled')).toBe(false);
+    expect(b.dataset.tip).toBe('Focus');
+    b.click();
+    expect(ran).toBe(1);
+  });
+});
+
+// Consumers: Selection's summary actions and Measure's kinds (the struct viewer's selection-view tests).
+describe('ActionToolbar', () => {
+  it('one toolbar: plain actions icon buttons named by their verb, menus a short label and a chevron, groups marked', () => {
+    let pressed = '';
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <ActionToolbar
+          label="Selection actions"
+          actions={[
+            { id: 'focus', label: 'Focus', icon: 'focus', run: () => (pressed = 'focus') },
+            { id: 'all', label: 'Select all', icon: 'scan', groupStart: true, run: () => (pressed = 'all') },
+            {
+              id: 'expand',
+              label: 'Expand to',
+              short: 'Expand',
+              icon: 'maximize',
+              menu: true,
+              reason: 'Select something first',
+              run: () => (pressed = 'expand'),
+            },
+          ]}
+        />
+      ),
+      container,
+    );
+    const bar = container.querySelector('[role="toolbar"]')!;
+    expect(bar.getAttribute('aria-label')).toBe('Selection actions');
+    const [focus, all, expand] = [...bar.querySelectorAll('button')];
+    expect(focus.getAttribute('aria-label')).toBe('Focus');
+    expect(focus.hasAttribute('data-icon-tool')).toBe(true);
+    expect(focus.querySelector('svg')).not.toBeNull();
+    expect(all.hasAttribute('data-group-start')).toBe(true);
+    expect(expand.getAttribute('aria-haspopup')).toBe('menu');
+    expect(expand.textContent?.trim()).toBe('Expand');
+    expect(expand.getAttribute('aria-label')).toBe('Expand to');
+    expect(expand.getAttribute('aria-disabled')).toBe('true');
+    expand.click();
+    expect(pressed).toBe('');
+    all.click();
+    expect(pressed).toBe('all');
   });
 });

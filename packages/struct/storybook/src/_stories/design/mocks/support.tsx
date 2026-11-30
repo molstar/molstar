@@ -15,7 +15,7 @@
 // fixed width), so the layout check lays them out at 390 px as they are.
 
 import { derive, State } from '@molstar/core/reactive';
-import { Button } from '@molstar/ui/components/button/button';
+import { Button, type ToolbarAction, ActionToolbar as UiActionToolbar } from '@molstar/ui/components/button/button';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { type Child, defineElements, onCleanup, Show } from '@molstar/ui/dom';
@@ -46,13 +46,6 @@ struct-mocks-root .mk-actions[data-wide] { grid-template-columns: repeat(auto-fi
 struct-mocks-root .mk-actions > button { justify-content: flex-start; min-width: 0; }
 struct-mocks-root .mk-actions .mk-action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 struct-mocks-root .mk-actions .mk-chevron-end { display: inline-flex; margin-inline-start: auto; }
-struct-mocks-root .mk-tools { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--msui-space-1); min-width: 0; }
-@container (width >= 300px) { struct-mocks-root .mk-tools > [data-group-start]:not(:first-child) { margin-inline-start: var(--msui-space-2); } }
-struct-mocks-root .mk-tools .mk-tool-chevron { display: inline-flex; }
-@container (width < 400px) {
-  struct-mocks-root .mk-tools .mk-tool-label[data-hideable] { display: none; }
-  struct-mocks-root .mk-tools > button[data-icon-tool] { width: var(--msui-control-height); padding: 0; }
-}
 struct-mocks-root button[aria-disabled="true"],
 struct-mocks-root button[aria-disabled="true"]:hover { color: var(--msui-text-subtle); background: var(--msui-control); box-shadow: none; }
 struct-mocks-root button[data-mk-hover] { background: var(--msui-control-hover); }
@@ -332,47 +325,35 @@ export function ActionBar(props: { label: string; actions: readonly MockAction[]
 }
 
 /**
- * The action toolbar (proposed: `@molstar/ui`'s toolbar of actions, the shared one): one row on the text column, at
- * control height. A plain action is an icon button (its verb its accessible name and tooltip), its label shown only
- * where the toolbar is wide enough (a container query); a menu action keeps its short label and its chevron. Groups a
- * gap apart; it wraps by whole buttons where even the icons do not fit.
+ * The action toolbar: `@molstar/ui`'s `ActionToolbar` (built from this mock), the mock's actions mapped onto it; a
+ * forced state (the states place) drawn on its button.
  */
 export function ActionToolbar(props: { label: string; actions: readonly MockAction[] }) {
-  return (
-    <div class="mk-tools msui-block" role="toolbar" aria-label={props.label}>
-      {props.actions.map((a) => {
-        const el = (
-          <Button
-            size="sm"
-            icon={a.menu ? undefined : a.icon}
-            title={a.reason ?? a.tip ?? a.label}
-            aria-label={a.label}
-            aria-description={a.reason}
-            pressed={a.forced === 'pressed' ? true : undefined}
-            onClick={() => {
-              if (!a.reason) a.run?.();
-            }}
-          >
-            <span class="mk-tool-label" data-hideable={a.menu ? undefined : ''}>
-              {a.menu ? (a.short ?? a.label) : a.label}
-            </span>
-            {a.menu ? (
-              <span class="mk-tool-chevron">
-                <Icon name="chevron-down" />
-              </span>
-            ) : null}
-          </Button>
-        ) as HTMLElement;
-        if (!a.menu) el.setAttribute('data-icon-tool', '');
-        if (a.groupStart) el.setAttribute('data-group-start', '');
-        if (a.reason) el.setAttribute('aria-disabled', 'true');
-        if (a.menu) el.setAttribute('aria-haspopup', 'menu');
-        if (a.forced === 'hover') el.setAttribute('data-mk-hover', '');
-        if (a.forced === 'focus') el.setAttribute('data-mk-focus', '');
-        return el;
-      })}
-    </div>
-  );
+  const el = (
+    <UiActionToolbar
+      label={props.label}
+      actions={props.actions.map(
+        (a): ToolbarAction => ({
+          id: a.id,
+          label: a.label,
+          short: a.short,
+          icon: a.icon,
+          menu: a.menu,
+          tip: a.tip,
+          reason: a.reason,
+          pressed: a.forced === 'pressed' ? true : undefined,
+          groupStart: a.groupStart,
+          run: () => a.run?.(),
+        }),
+      )}
+    />
+  ) as HTMLElement;
+  for (const a of props.actions) {
+    const b = el.querySelector(`[data-action="${a.id}"]`);
+    if (a.forced === 'hover') b?.setAttribute('data-mk-hover', '');
+    if (a.forced === 'focus') b?.setAttribute('data-mk-focus', '');
+  }
+  return el;
 }
 
 /**
