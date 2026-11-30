@@ -73,12 +73,13 @@ function legendRow(
 ): () => void {
   const row = el.ownerDocument.createElement('div');
   row.setAttribute(LegendAttribute, '');
+  Object.assign(row.style, { padding: '0 8px 4px' });
   el.append(row);
   let off: (() => void) | undefined;
   const measure = () => height(off ? row.offsetHeight || LegendRowPx : 0);
   const sub = plugin.models.sequence.legend.subscribe((on) => {
-    // its padding only while it shows: an empty row takes no room (the band's content never overflows its height)
-    row.style.padding = on ? '0 8px 4px' : '0';
+    // hidden while off: an empty row takes no room (the band's content never overflows its height)
+    row.hidden = !on;
     if (on && !off) off = mountLegend(row, viewer, { form: 'compact', orient: 'horizontal', channels: 'collapse' });
     else if (!on && off) {
       off();
