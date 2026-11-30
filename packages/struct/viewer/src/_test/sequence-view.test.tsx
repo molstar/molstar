@@ -121,6 +121,31 @@ describe('the band', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
   });
 
+  it("its pointer relayed to the canvas's hover label: a move over the band is the stage's over a hover source, its leaving the stage's", async () => {
+    stubCanvas();
+    await load1cbs(plugin);
+    m = await mountViewer(plugin);
+    await settle();
+    const el = band()!.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
+    const relay = m.el.querySelector<HTMLElement>('[data-struct-hover-relay]')!;
+    expect(relay.hasAttribute('data-msui-hover-source')).toBe(true);
+    // the stage's element (the relay's, outside the band's pane) gets the moves the hover label listens to
+    expect(band()!.contains(relay)).toBe(false);
+    const seen: { type: string; x: number; y: number; target: EventTarget | null }[] = [];
+    const stage = relay.parentElement!.closest('[data-msui-stage]') ?? m.el;
+    for (const type of ['pointermove', 'pointerleave'])
+      stage.addEventListener(type, (e) => {
+        const p = e as MouseEvent;
+        seen.push({ type, x: p.clientX, y: p.clientY, target: e.target });
+      });
+    el.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: 12 }));
+    el.dispatchEvent(new MouseEvent('pointerleave', { clientX: 40, clientY: 12 }));
+    expect(seen.map((e) => [e.type, e.x, e.y, e.target === relay])).toEqual([
+      ['pointermove', 40, 12, true],
+      ['pointerleave', 0, 0, true],
+    ]);
+  });
+
   it("the ink followed live: a new canvas color is the band's background and wells and its viewer's tokens", async () => {
     stubCanvas();
     await load1cbs(plugin);

@@ -10,7 +10,7 @@
 // The canvas fills it (the canvas host attaches into `[data-struct-canvas]`); over it only the chrome, in the canvas's
 // ink (F-SHELL-14): the status column at the bottom left (F-SHELL-11), the toolbar's pill at the bottom right once
 // something is loaded, the bottom row's slots, the playback bar in the top-left corner, the hover label, the glass
-// mark when empty (F-SHELL-13). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
+// mark when empty (F-SHELL-13), shown for the sequence band's pointer too (`relayHover`). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ToolbarGroup, ToolbarItem, ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
@@ -24,6 +24,7 @@ import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { playbackPlace, StoryPlaybackBar } from './playback.js';
+import { ViewerRoot } from './theme.js';
 import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';
 import { hexOf as hex } from './views/volume/volume-words.js';
@@ -213,7 +214,30 @@ export function StructStage(props: StructStageProps) {
       insets={props.pane.insets}
       {...(props.reserve !== undefined ? { reserve: props.reserve } : {})}
       {...(props.topRight !== undefined || topRight !== null ? { topRight: [props.topRight ?? null, topRight] } : {})}
-      {...(props.overlays !== undefined ? { overlays: props.overlays } : {})}
+      overlays={[
+        props.overlays ?? null,
+        // the band's pointer relayed into the stage (`relayHover`): the canvas's hover label shown for it
+        <span {...{ [HoverRelay]: '', 'data-msui-hover-source': '' }} hidden />,
+      ]}
     />
   );
+}
+
+/** The element in the stage that relays a pointer outside it (the sequence band, a pane of its own) to its hover label. */
+export const HoverRelay = 'data-struct-hover-relay';
+
+/**
+ * Relays a pointer over `from` (the sequence band, outside the stage's element) to the stage's hover label (viewer ›
+ * Sequence, Hover label): its moves as the stage's own over a hover source (the label shows, at the corner or beside
+ * the pointer, kept inside the stage), its leaving as the stage's. Nothing when `from` is in no viewer.
+ */
+export function relayHover(from: Element, e: PointerEvent | undefined): void {
+  const relay = from.closest(`[${ViewerRoot}]`)?.querySelector(`[${HoverRelay}]`);
+  if (!relay) return;
+  const View = from.ownerDocument.defaultView;
+  if (!View) return;
+  const init = { bubbles: true, clientX: e?.clientX ?? 0, clientY: e?.clientY ?? 0, buttons: e?.buttons ?? 0 };
+  // a page with no PointerEvent (a test's DOM): a MouseEvent carries the same fields the label reads
+  const Ctor = (View as unknown as { PointerEvent?: typeof PointerEvent }).PointerEvent ?? View.MouseEvent;
+  relay.dispatchEvent(new Ctor(e ? 'pointermove' : 'pointerleave', init));
 }

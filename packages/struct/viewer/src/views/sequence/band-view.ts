@@ -19,6 +19,7 @@ import { defineViewerExtension } from '@molstar/seqx-viewer/extension';
 import { mountCanvas } from '@molstar/seqx-viewer/mount';
 import { mountLegend } from '@molstar/seqx-viewer/mount-legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { relayHover } from '../../stage.js';
 import { bandContentHeight } from './sequence-band.js';
 import type {} from '@molstar/struct-plugin/default';
 
@@ -115,6 +116,15 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   let gone = false;
   let viewerOf: { setTokens(t: ReturnType<typeof readCssTokens>): boolean } | undefined;
   if (stage) {
+    // the canvas's hover label for the band's hover too (viewer › Sequence, Hover label): its pointer relayed to the stage
+    const move = (e: PointerEvent) => relayHover(el, e);
+    const leave = () => relayHover(el, undefined);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerleave', leave);
+    offs.push(() => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerleave', leave);
+    });
     // the canvas's color and ink: Seq* reads its tokens from the nearest `data-msui-theme` (its theme's source), and
     // again here at each ink (a color of the same theme moves no attribute it watches)
     const sub = stage.ink.subscribe((ink) => {
