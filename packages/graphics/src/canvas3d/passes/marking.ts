@@ -108,6 +108,11 @@ export type MarkingPresentOptions = {
   opaqueDepthJitter?: Vec2;
   /** draw as if all objects were marked, to prepare the pipelines of marking ahead (see `DrawPass.plan`) */
   asIfMarked?: boolean;
+  /**
+   * the stereo camera whose eye the context's camera is: the samples jittered through it (`setJitter`: its eyes take its
+   * view offset when it updates), an eye having no jitter of its own
+   */
+  stereo?: StereoCamera;
 };
 
 export type MarkingShading =
@@ -480,7 +485,7 @@ export class MarkingPass {
 
   /** Returns false if there is no marking. */
   private updateLayer(b: PassBuilder, ctx: RenderContext, props: Props, options: MarkingPresentOptions): boolean {
-    const { base, offsets, restart, samples, shading, transparentDepth, asIfMarked } = options;
+    const { base, offsets, restart, samples, shading, transparentDepth, asIfMarked, stereo } = options;
     const { renderer, camera, scene, frame } = ctx;
     if (camera instanceof StereoCamera || camera.disabled || !(asIfMarked || MarkingPass.hasMarking(scene, props))) {
       if (b.drawing) this.sampleCount = 0;
@@ -495,9 +500,10 @@ export class MarkingPass {
     const depthTest = props.marking.ghostEdgeStrength < 1 || dim;
     const depthJitter = options.opaqueDepthJitter;
     // the scene's depth read shifted (a sample's jitter other than the one it was drawn with)
+    // a camera, or a stereo eye jittered through its stereo camera
+    const jitterable = camera instanceof Camera || !!stereo;
     const shifted =
-      (offsets.length > 1 && camera instanceof Camera) ||
-      (!!depthJitter && (depthJitter[0] !== 0 || depthJitter[1] !== 0));
+      (offsets.length > 1 && jitterable) || (!!depthJitter && (depthJitter[0] !== 0 || depthJitter[1] !== 0));
     const sceneDepth = this.getSceneDepth(scene, props, options.opaqueDepth ?? null, transparentDepth, dim, shifted);
 
     if (!b.drawing) {
@@ -523,7 +529,8 @@ export class MarkingPass {
     }
 
     if (isTimingMode) this.graphics.timer.group('MarkingPass.updateLayer');
-    const jitter = offsets.length > 1 && camera instanceof Camera;
+    const jitter = offsets.length > 1 && jitterable;
+    const jittered = (stereo ?? camera) as Camera | StereoCamera;
     const { x, y, width, height } = camera.viewport;
 
     renderer.setDrawingBufferSize(this.maskTarget.getWidth(), this.maskTarget.getHeight());
@@ -533,7 +540,7 @@ export class MarkingPass {
 
     for (; this.sampleCount < end; ++this.sampleCount) {
       const offset = offsets[this.sampleCount];
-      if (jitter) setJitter(camera, offset);
+      if (jitter) setJitter(jittered, offset);
       renderer.update(camera, scene, frame);
 
       // the scene SSAO is computed without jitter, see `MultiSamplePass`: an image jittered by `j` is the unjittered one
@@ -559,7 +566,7 @@ export class MarkingPass {
       this.planSample(b, ctx, props, depthTest, dim, !!asIfMarked, 1 / (this.sampleCount + 1), sceneDepth);
     }
 
-    if (jitter) clearJitter(camera);
+    if (jitter) clearJitter(jittered);
     if (isTimingMode) this.graphics.timer.groupEnd('MarkingPass.updateLayer');
     return true;
   }

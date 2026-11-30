@@ -52,6 +52,18 @@ describe.skipIf(!WebGPU.module)('marking of a stereo view under multi-sampling o
         dispose() {},
       }),
     };
+    // the projections each eye's marking samples are drawn with: jittered, not one repeated
+    const projections: string[] = [];
+    const planSample = (MarkingPass.prototype as any).planSample;
+    const sampleSpy = vi.spyOn(MarkingPass.prototype as any, 'planSample').mockImplementation(function (
+      this: MarkingPass,
+      b: any,
+      ctx: any,
+      ...a: unknown[]
+    ) {
+      if (b.drawing) projections.push(Array.from(ctx.camera.projection as ArrayLike<number>).join());
+      return planSample.call(this, b, ctx, ...a);
+    });
     const present = MarkingPass.prototype.present;
     const spy = vi.spyOn(MarkingPass.prototype, 'present').mockImplementation(function (
       this: MarkingPass,
@@ -88,13 +100,20 @@ describe.skipIf(!WebGPU.module)('marking of a stereo view under multi-sampling o
       };
       await frame();
       log.length = 0;
+      projections.length = 0;
       canvas.requestDraw();
       canvas.tick(now(), { isSynchronous: true });
       // the samples draw no marking; after the effect of each eye, marking once per eye
       expect(log).toEqual(['effect', 'effect', 'present eye', 'present eye']);
+      // each eye marked with all the samples, jittered through the stereo camera: as many projections as samples
+      const perEye = projections.length / 2;
+      expect(perEye).toBeGreaterThan(1);
+      expect(new Set(projections.slice(0, perEye)).size).toBe(perEye);
+      expect(new Set(projections.slice(perEye)).size).toBe(perEye);
       expect(canvas.graphics.takeErrors()).toEqual([]);
     } finally {
       spy.mockRestore();
+      sampleSpy.mockRestore();
       plugin.canvas3dEffects.remove(Last);
       plugin.dispose();
     }

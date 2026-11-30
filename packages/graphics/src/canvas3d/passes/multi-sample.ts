@@ -502,7 +502,8 @@ export class MultiSamplePass {
       marking.present(b, ctx, props, options);
       return;
     }
-    const all = { ...options, restart: true, samples: options.offsets.length };
+    // each eye jittered through the stereo camera (an eye has no jitter of its own)
+    const all = { ...options, restart: true, samples: options.offsets.length, stereo: camera };
     marking.present(b, { ...ctx, camera: camera.left }, props, all);
     marking.present(b, { ...ctx, camera: camera.right }, props, all);
     if (b.drawing) marking.invalidate();
