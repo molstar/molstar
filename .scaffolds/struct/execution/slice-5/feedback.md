@@ -273,6 +273,8 @@ hosts.
     think the 'column' should be alined to center .. since it wraps at 40 (? or 20? or ??) residue segments, no?" — so:
     a line holds a whole number of fixed segments (the segment length Seq*'s text uses), and the column of lines is
     centred in the band's width. To SEQUENCE's fix round.
+  - Built (`9609a05a6`): each line carried two numberings at one height (every 5, and each 10-group's end: "40 42").
+    The author, 2026-11-30: "Yes, one numbering" — the group ends only. To SEQUENCE.
 - Shift+click on the band — saw: replaces the selection — expected: extends it — major
 
 ### Volume and density

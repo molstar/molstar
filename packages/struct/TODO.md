@@ -99,3 +99,8 @@
   Everything mode (ligands and water in the band).
 - **`packages/sequences` to be deleted** (the author, 2026-11-27; slice-4, with Prism): Struct\* and Prism move to seqx;
   a feature seqx lacks is added to seqx, never taken from `packages/sequences`.
+- **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS and the hover label is relayed
+  from the band's pane; `@molstar/ui`'s shell should offer a seamless `top` view and a HoverLabel over more than one
+  area, replacing both.
+- **The Copies control** (SEQUENCE, slice-5): an assembly's copies of a chain show as one block (`A ×60 · copy 1`);
+  the Sequence inspector's choice of copy, or every copy, is not built.
