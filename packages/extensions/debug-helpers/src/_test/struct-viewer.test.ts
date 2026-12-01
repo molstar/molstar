@@ -50,22 +50,32 @@ describe('debug helpers (Struct* viewer part)', () => {
     const state = () => plugin!.extensions.list.value.find((e) => e.id === 'debug-helpers')?.state;
     expect(state()).toBe('stub');
     expect((await viewer.run('view.open', { view: 'core.tab.settings' })).ok).toBe(true);
-    await viewer.settle();
-    await microtasks();
-    flush();
-    expect(el.textContent).toContain('Debug helpers');
+    // the Settings tab is a lazy chunk: waited on (a busy machine's budget, testing rules §ci-enforces)
+    await vi.waitFor(
+      async () => {
+        await viewer!.settle();
+        await microtasks();
+        flush();
+        expect(el!.textContent).toContain('Debug helpers');
+      },
+      { timeout: 60_000, interval: 5 },
+    );
     expect(DebugSectionId).toBe('debug-helpers.section.helpers');
     // the section is folded: its form opens it, the toggles the eight options, all off
     const section = [...el.querySelectorAll<HTMLElement>('summary, button, [role=button]')].find((b) =>
       /Debug helpers/.test(b.textContent ?? ''),
     );
     section?.click();
-    // the section is drawn from the stub's own data: opening Settings and the section loads nothing
-    for (let i = 0; i < 20; i++) {
-      await new Promise((r) => setTimeout(r, 0));
-      await viewer.settle();
-    }
-    flush();
+    // the section is drawn from the stub's own data: opening Settings and the section loads nothing (its switches
+    // waited on, then the part still a stub)
+    await vi.waitFor(
+      async () => {
+        await viewer!.settle();
+        flush();
+        expect(el!.querySelectorAll('[data-field] [role=switch]').length).toBeGreaterThanOrEqual(8);
+      },
+      { timeout: 60_000, interval: 5 },
+    );
     expect(state()).toBe('stub');
     const names = [
       'Scene bounding spheres',
