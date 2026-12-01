@@ -35,6 +35,9 @@ export interface SnapshotsHost {
   applied?(key: string): void;
 }
 
+/** The engine's camera reset duration (ms; Canvas3D's `cameraResetDurationMs`): a step's camera ease without its own. */
+export const DefaultCameraMs = 250;
+
 /** A step of the story. */
 export interface SnapshotStep {
   /** Its key: `#key` links between steps. */
@@ -166,10 +169,13 @@ export class SnapshotsModel {
       include: meta.include,
       form: meta.form ?? this.config.session.stepForm,
       transition: !!e.snapshot.transition,
+      // a duration missing (`instant`, an older session's `animate` without one) is the engine's camera reset's
       ...(e.snapshot.camera
         ? {
             cameraMs:
-              e.snapshot.camera.transitionStyle === 'animate' ? (e.snapshot.camera.transitionDurationInMs ?? 0) : 0,
+              (e.snapshot.camera.transitionStyle === 'animate'
+                ? e.snapshot.camera.transitionDurationInMs
+                : undefined) ?? DefaultCameraMs,
           }
         : {}),
     };
@@ -374,8 +380,9 @@ export class SnapshotsModel {
   }
 
   /**
-   * How long the camera eases into a step (v5's camera transition: `animate` for `ms` > 0, else `instant`); a step
-   * without a camera has none to ease. Saved, not undone, as the other edits.
+   * How long the camera eases into a step (v5's camera transition, always `animate` with its duration: 0 jumps; the
+   * engine's `instant` passes no duration and falls back to its camera reset's, 250 ms); a step without a camera has
+   * none to ease. Saved, not undone, as the other edits.
    */
   setCameraTransition(key: string, ms: number) {
     const e = this.entry(key);
@@ -386,8 +393,8 @@ export class SnapshotsModel {
       ...e.snapshot,
       camera: {
         ...camera,
-        transitionStyle: ms > 0 ? 'animate' : 'instant',
-        transitionDurationInMs: ms > 0 ? ms : undefined,
+        transitionStyle: 'animate',
+        transitionDurationInMs: ms,
       },
     };
     this.sync();

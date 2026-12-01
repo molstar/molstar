@@ -117,8 +117,14 @@ describe('the story', () => {
     await p.run('snapshot.set-camera-transition', { key: 'eased', ms: 800 });
     expect(p.models.snapshots.steps.value[0].cameraMs).toBe(800);
     expect(entry.snapshot.camera).toMatchObject({ transitionStyle: 'animate', transitionDurationInMs: 800 });
+    // 0 jumps: `animate` over 0 ms (the engine's `instant` passes no duration, and its camera reset eases 250 ms)
     await p.run('snapshot.set-camera-transition', { key: 'eased', ms: 0 });
     expect(p.models.snapshots.steps.value[0].cameraMs).toBe(0);
+    expect(entry.snapshot.camera).toMatchObject({ transitionStyle: 'animate', transitionDurationInMs: 0 });
+    // an older session's step with no duration shows the engine's default
+    entry.snapshot.camera = { current: {}, transitionStyle: 'instant' };
+    p.models.snapshots.sync();
+    expect(p.models.snapshots.steps.value[0].cameraMs).toBe(250);
     await expect(p.run('snapshot.set-camera-transition', { key: 'eased', ms: -1 })).rejects.toThrow(/ms/);
   });
 
