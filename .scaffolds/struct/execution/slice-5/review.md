@@ -165,7 +165,7 @@ Entries as `feedback.md` › How to add an entry:
 - Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
   selecting the row ("it's still not possible to click on a row in the snapshots panel and select ... FFS!") — expected:
   a click selects the row (the inspector below shows it) and ⋯ works — **blocker, a failed fix**: SHELL's item 5 ("a
-  snapshot selectable, ⋯ More working") was reported done and merged (`36ddddd5d`); neither the lane's look nor mine
+  snapshot selectable, ⋯ More working") was reported done and merged (`03d38dde9`); neither the lane's look nor mine
   clicked a real row — shots/review-snapshots-row-select.png — decision: open
 - Snapshots, Play — saw: playback still jumps from snapshot to snapshot, the camera's transition only sometimes —
   expected: every step animated (the camera's transition, as v5) — **major, a failed fix**: SHELL's item 5 ("the
@@ -271,7 +271,7 @@ four picks"). Each one shared pattern in `@molstar/ui`, used by every view (`ui-
 
 ### Marking
 
-- (done) A hidden residue's outline — configurable: `marking.markInvisible` (`b816a70b6`), Settings › Marking.
+- (done) A hidden residue's outline — configurable: `marking.markInvisible` (`d2a7702d2`), Settings › Marking.
 
 ### The test suites
 

@@ -1,6 +1,6 @@
 # Lane SEQUENCE: the sequence band
 
-**Model**: strong (a view and Seq*'s parts; a design for large assemblies). **Base**: `struct-viewer` at `373880a1d` or
+**Model**: strong (a view and Seq*'s parts; a design for large assemblies). **Base**: `struct-viewer` at `dc365874b` or
 later (`git log --oneline -1`; stop otherwise). Branch `struct/sequence`. Started early, beside STATE and PATTERNS (the
 author, 2026-11-30: "Yes, start SEQUENCE"), because neither touches the band: stay out of their files (below).
 

@@ -12,8 +12,8 @@ at Gate 1.
 
 ## In progress
 
-- Stage 2 merged: STATE `60e3a53ba`, SEQUENCE `9609a05a6`/`d15f2d555`, PATTERNS `440c2c0f4`, LAYOUT-CHECK `f766eb3e9`,
-  COMMANDS `e4ba4a573`, SHELL `36ddddd5d`, SELECTION `f4b0c0823` (merge checks green at each: last 6,572 tests, layout
+- Stage 2 merged: STATE `1eac12630`, SEQUENCE `cc25da52b`/`6b01a033d`, PATTERNS `501fa978f`, LAYOUT-CHECK `53bf12bed`,
+  COMMANDS `c6a937d87`, SHELL `03d38dde9`, SELECTION `b62db2dcb` (merge checks green at each: last 6,572 tests, layout
   915 pages 0).
 - Open: the review (`review.md`, being collected); the measurements; the author's GATE look;
   FINALIZE (with `_layout/dbg.tmp.mjs` removed).
