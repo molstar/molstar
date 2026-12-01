@@ -17,6 +17,9 @@ external dependency, a spec decision not in the sort.
 - 2026-12-01: CLEAN-ROOM (strong, `briefs/clean-room.md`, `.claude/worktrees/clean-room`), started at once beside
   stage A (the author: "let's schedule a lane for this right now").
 
+- 2026-12-01: MEMORY briefed (`briefs/memory.md`; the quick lane's heap in `measurements/heap-quick.txt`); it starts when
+  CLEAN-ROOM merges (two lanes at once; it reads `test-harness`). Lanes run tests with `--maxWorkers=3` until it lands.
+
 ## Held
 
 ## Next
