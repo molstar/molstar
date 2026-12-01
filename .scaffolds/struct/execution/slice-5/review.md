@@ -97,13 +97,21 @@ Entries as `feedback.md` › How to add an entry:
 ### The selection's mark
 
 - The selection's color (1TQN amber, 1JJ2 violet) — the author: "what determines selection color? why is it yellow for
-  1tqn and purple for 1jj2?" — question — shots/review-mark-color-116.webp, -117.webp — decision: open. **The cause (by
-  design, plugin › Selection › Marks, `selection/mark.ts`)**: the selected atoms' drawn colors are sampled, and the
-  look's select color (green) is kept only if its hue is at least 60° from every sampled color; else the first of amber,
-  sky blue, orange red and violet that is far enough, else the farthest apart. 1TQN's cartoon is teal-green, so green
-  fails and amber wins. 1JJ2 has many chain colors (teal, blue, green, orange), so nothing clears 60°; violet is the
-  farthest apart. Why: slice-4's walk ("green on green"). To decide: keep it, make the color one fixed choice per
-  session (picked once, not per selection), or offer a setting (adaptive or the look's color).
+  1tqn and purple for 1jj2?"; then: "the selection and highlight color should be configurable options (this is a
+  property on canvas), why are we changing them like this?" — **major, an unrecorded design choice** —
+  shots/review-mark-color-116.webp, -117.webp — decision: open (proposed: remove).
+  - **The cause**: `selection/mark.ts` (lane SELECT-3, `2a6fae3e0`, 2026-11-27) samples the colors the selected atoms
+    are drawn in and, when the canvas's select color's hue is within 60° of any of them, draws the mark in amber, sky
+    blue, orange red or violet instead, over the canvas's props (`models.canvas.shownMark`, never saved). 1TQN's
+    teal-green cartoon fails green, so amber; 1JJ2's many chain colors fail all four, so violet, the farthest apart. The
+    motive in its comments ("green on green") is in no walk entry or author decision: an agent's choice, never put to
+    the author.
+  - **What is wrong**: the select color is the canvas's property (Settings › Marking), and the mark silently replaces
+    it; a person who sets it doesn't get it. The edge color too (darkened from the replacement), and the tint is dropped
+    on a colored selection.
+  - **Proposed**: remove the override (`resolveMark`, `shownMark` and its wiring); the mark is the canvas's
+    `selectColor`, `selectEdgeColor` and `highlightColor` as set. Contrast is the person's to set. Its tests and the
+    spec's Marks section go with it.
 
 ### The sequence band and the model: unobserved residues
 
