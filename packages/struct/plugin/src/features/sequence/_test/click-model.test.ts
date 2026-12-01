@@ -66,7 +66,7 @@ function selected(): number[] {
 }
 
 /** The canvas: the pointer input's click on one atom of the residue (made a residue at the select level). */
-function clickCanvas(i: number, m: Mods = {}) {
+function clickCanvas(i: number, m: Mods = {}, count: 1 | 2 = 1) {
   const address = `${chain.chain}:${chain.first + i + 1}`;
   const residue = reader()
     .resolveLoci({ select: { address, numbering: 'label' } })
@@ -77,14 +77,16 @@ function clickCanvas(i: number, m: Mods = {}) {
     gesture: 'click',
     loci,
     modifiers: { shift: !!m.shift, control: !!m.mod, meta: false, alt: false },
+    count,
   });
 }
 
 /** The band: Seq*'s select behavior's click on the residue's cell (what its input does with the pixel's hit). */
-function clickBand(i: number, m: Mods = {}) {
+function clickBand(i: number, m: Mods = {}, count: 1 | 2 = 1) {
   const select = v.behaviors.get('select');
   const hit = { system: chain.address, position: chain.first + i + 0.5, section: 'structure', layer: 'letters' };
-  expect(select.click('structure', hit, { shift: !!m.shift, mod: !!m.mod, alt: false, space: false })).toBe(true);
+  const mods = { shift: !!m.shift, mod: !!m.mod, alt: false, space: false };
+  expect(select.click('structure', hit, mods, count)).toBe(true);
 }
 
 async function run(click: (i: number, m?: Mods) => void, clicks: readonly Click[]) {
@@ -137,6 +139,49 @@ describe('the click model: the canvas and the band', () => {
     expect(shown.parts.map((p) => [p.system, [...p.ranges]])).toEqual([
       [chain.address, [chain.first, chain.first + 5]],
     ]);
+  });
+
+  for (const [name, click] of [
+    ['the canvas', clickCanvas],
+    ['the band', clickBand],
+  ] as const)
+    it(`a double click (${name}): its two clicks toggle in and out, then \`dblclick\` focuses`, async () => {
+      await q.commands.run('selection.set-mode', { mode: 'select' });
+      await q.commands.run('selection.clear');
+      await q.commands.run('focus.clear');
+      await q.settle();
+      click(7);
+      click(7, {}, 2);
+      await q.settle();
+      expect(selected()).toEqual([]);
+      const f = reader().resolveLoci(q.models.focus.current.value!.target).loci.get(ref)!;
+      expect(StructureProperties.residue.label_seq_id(StructureElement.Loci.getFirstLocation(f)!)).toBe(n(7));
+    });
+
+  it("the band's own double click on a residue is unbound: the plugin's decides it, once", () => {
+    for (const target of ['cell', 'item'] as const)
+      expect(v.bindings.resolve('double-click', { shift: false, mod: false, alt: false, space: false }, target)).toBe(
+        undefined,
+      );
+  });
+
+  it("the selection's level: a band click at the chain level selects the chain, as the canvas's", async () => {
+    await q.commands.run('selection.set-mode', { mode: 'select' });
+    await q.commands.run('selection.set-granularity', { level: 'chain' });
+    try {
+      const counts: number[] = [];
+      for (const click of [clickCanvas, clickBand]) {
+        await q.commands.run('selection.clear');
+        await q.settle();
+        click(3);
+        await q.settle();
+        counts.push(q.models.selection.summary.value.count.residues);
+      }
+      expect(counts[0]).toBeGreaterThan(50);
+      expect(counts[1]).toBe(counts[0]);
+    } finally {
+      await q.commands.run('selection.set-granularity', { level: 'residue' });
+    }
   });
 
   it('a range selected: one click on a residue in it removes that residue, the rest kept', async () => {
