@@ -7,14 +7,16 @@
 // The command menu's formats port (plugin › Commands › Menu): what a field with a `format` reads as, the same port for
 // the sentence's completions and `run`'s check (`@molstar/ui` commands §2.2). Built in: `target`, read by the target
 // reader (plugin › Targets): live words, the composed keywords, named selections, examples to fill; a broken query is
-// explained with its position. A part adds its own through `StructFeature.menu.formats`. The menu model's chunk: the
-// manager's port reads these once a menu model exists.
+// explained with its position; and `structure` (`structure-format.ts`), a loaded structure by its name. A part adds
+// its own through `StructFeature.menu.formats`. The menu model's chunk: the manager's port reads these once a menu model
+// exists (`structure` before one too).
 
 import type { CommandFormat, CommandFormats, FormatCompletion } from '@molstar/ui/commands/types';
 import { fuzzyScore } from '@molstar/ui/commands/match';
 import { isCodedError } from '../reporting/errors.js';
 import type { Counts, QueryLanguage, ResolvedTarget, Target } from '../selection/types.js';
 import type { StructMenuContribution } from './menu-contribution.js';
+import { StructureFormat } from './structure-format.js';
 import type { StructCommandContext } from './types.js';
 
 export type { StructMenuContext, StructMenuContribution } from './menu-contribution.js';
@@ -197,7 +199,10 @@ function readRows(text: string, ctx: Ctx, language?: string): FormatCompletion[]
 export function menuFormats(
   parts: readonly { readonly id: string; readonly menu?: StructMenuContribution }[],
 ): CommandFormats<StructCommandContext> {
-  const byName = new Map<string, CommandFormat<StructCommandContext>>([['target', TargetFormat]]);
+  const byName = new Map<string, CommandFormat<StructCommandContext>>([
+    ['target', TargetFormat],
+    ['structure', StructureFormat],
+  ]);
   for (const part of parts)
     for (const [name, format] of Object.entries(part.menu?.formats ?? {}))
       if (!byName.has(name)) byName.set(name, format);

@@ -517,6 +517,13 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
 - **A `target` param that is a free value** (a `TargetInput`) reads as the `target` format in the menu's sentence
   (`fields.target`, read when first wanted), unless the command declares its own `target` field. Why in the adapter:
   every area's target commands get the sentence at once, from the one convention they already follow.
+- **A `structure` param that is text** (a structure's ref) reads as the `structure` format likewise: a loaded structure
+  by its name as the scene's rows show it ("1CBS", "1CBS (2)") or its ref, its value the ref, its choices the loaded
+  ones, its value read as the name in the sentence (ui's format `label`); empty is the command's own default; a name not
+  loaded is `not-found`, naming the loaded ones (a ref removed since its choice: by the name it was shown by). The menu
+  starts it at the one loaded structure when one is (the adapter's `defaults`); a host's or an agent's run gets the name
+  resolved to its ref, before any menu exists too (`commands/structure-format.ts`, the formats port's base). Why: a ref
+  is never what a person types.
 - **A command that acts on a loaded structure says so**: `needs: ['loaded-structure']` (`LoadedStructure`), a need read
   at run time, never a composition one: while no structure is loaded it is `blocked`, "Nothing is loaded." (or "No
   structure is loaded." beside a volume; `struct.command.nothing-loaded`, EC-6), before its own `when`; the menu greys
@@ -525,6 +532,13 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   `around`, `expand`, `invert`, the named selections, `focus.set`/`keep`, `preset.save-current`; not by reads, the
   view's own (`camera.reset`), hover or highlight. Why declared, not inferred from a param's name: a command's need is
   its definition's, and a reviewer reads it there.
+- **Priority and aliases** (ui's `priority`, `alias`; commands §4.3): a command says what it is also called and how much
+  it matters now. The loads are first while nothing is loaded (`whileNothingLoaded(n)`, `commands/adapter.ts`): Download
+  structure, Open files, Download file, Download density, in that order; then 0. Their aliases: "fetch", "load", "open",
+  "download" (Download structure; Export no longer takes "download"), "upload" (Open files), "url" (Download file),
+  "map", "emdb" (Download density). An extension's stub declares them as its loaded commands do (the listing's fields).
+  Why declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again
+  as the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
 
 ### Effects
 

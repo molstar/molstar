@@ -65,16 +65,21 @@ export function CommandMenu(props: CommandMenuProps) {
     props.onClose();
   });
   onCleanup(() => manager.close());
-  const restore = rememberFocus();
+  // where the focus goes when what opened it went (a run removed it): the host's, else nowhere (commands §5.1)
+  const fallback = () => props.returnFocus?.() ?? undefined;
+  const restore = rememberFocus(fallback);
   // what opened it: under `passThrough` the focus may have gone to nothing (a press on the canvas leaves it on the
   // page's body), and closing gives it back there too (commands §5.1)
   const opener = deepActiveElement();
   let menu: HTMLElement | undefined;
   onCleanup(() => {
     const now = deepActiveElement();
-    if (props.passThrough && opener?.isConnected && (!now || now === now.ownerDocument.body)) {
-      opener.focus({ preventScroll: true });
-      return;
+    if (props.passThrough && (!now || now === now.ownerDocument.body)) {
+      const to = opener?.isConnected ? opener : fallback();
+      if (to?.isConnected) {
+        to.focus({ preventScroll: true });
+        return;
+      }
     }
     restore(menu);
   });

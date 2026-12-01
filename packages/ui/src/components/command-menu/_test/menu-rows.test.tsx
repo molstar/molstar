@@ -292,6 +292,9 @@ describe('the detail line (commands §5.1)', () => {
     m.registerGroups([{ id: 'preset', title: 'Preset' }]);
     const t = mount({ manager: m, group: 'preset' });
     await tick();
+    // counted once the person moves to it (commands §5.1)
+    t.options()[0]!.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    await tick();
     await tick();
     flush();
     const first = t.options()[0];

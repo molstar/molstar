@@ -152,11 +152,13 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
     cmd<{ section?: string; output?: string }>({
       id: 'view.export',
       title: 'Export',
+      // told apart from the loads' downloads (plugin › Commands, Priority and aliases)
+      description: 'An image, an animation or the session, to a file',
       category: Category,
       effect: 'view',
       safe: true,
       icon: 'download',
-      alias: ['export', 'screenshot', 'save image', 'download'],
+      alias: ['export', 'screenshot', 'save image'],
       shortcut: { key: 'e', mod: true },
       // `output`: an `export-output` part picked in the Image section (an animation: "Export a video…")
       async run(args) {

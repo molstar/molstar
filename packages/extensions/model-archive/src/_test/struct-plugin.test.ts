@@ -473,3 +473,39 @@ describe('model archive: the model across replacements, aborts and scopes (revie
     expect(p.models.history.steps.value.length).toBe(steps);
   });
 });
+
+describe('the PAE commands as listed (plugin › Commands, Priority and aliases)', () => {
+  it('found by "pae", described, and suggested while a predicted model is loaded: the stub’s, then the loaded part’s', async () => {
+    plugin = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [ModelArchive],
+      assets: recordingAssets(afdbAnswers(residuesOf())),
+    });
+    const p = plugin;
+    const ids = (text: string) => p.commands.query(text).matches.map((m) => m.command.id);
+    // before it loads: the stub's listing
+    expect(p.extensions.list.value.find((e) => e.id === 'model-archive')?.state).not.toBe('loaded');
+    expect(ids('pae')).toEqual(expect.arrayContaining(['pae.fetch', 'pae.show']));
+    expect(p.commands.get('pae.show')?.description).toContain('PAE');
+    expect(p.commands.query('').suggested.map((m) => m.command.id)).not.toContain('pae.show');
+    const r = await p.api.data.loadData({ data: afdbCif(), format: 'mmcif' }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    await p.settle();
+    expect(p.commands.query('').suggested.map((m) => m.command.id)).toContain('pae.show');
+    // a one-word alias and more words never takes over a command the whole text names (ui commands §4.3)
+    for (const [text, top] of [
+      ['fetch pae', 'pae.fetch'],
+      ['pae strips', 'pae.set-strips'],
+      ['confidence strips', 'pae.set-strips'],
+    ] as const) {
+      const q = p.commands.query(text);
+      expect(q.direct, text).toBeUndefined();
+      expect(q.matches[0]?.command.id, text).toBe(top);
+    }
+    // loaded: the same listing
+    await p.extensions.load('model-archive');
+    expect(ids('pae')).toEqual(expect.arrayContaining(['pae.fetch', 'pae.show']));
+    expect(p.commands.query('').suggested.map((m) => m.command.id)).toContain('pae.show');
+  });
+});

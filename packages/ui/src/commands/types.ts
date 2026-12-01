@@ -182,8 +182,17 @@ export interface CommandDefinition<Ctx> {
    * rows (quick styles, presets) before its advanced ones, whenever each was registered (commands §2.3).
    */
   order?: number;
-  /** Words that start this command when typed with arguments ("show as" in "show as sticks"); the longest that fits wins. */
+  /**
+   * Other names it is found by (commands §4.3): a search matches them a little below its title ("fetch", "load" find
+   * Download structure), and one followed by more words starts it with them ("show as" in "show as sticks"; the longest
+   * that fits wins).
+   */
   alias?: string | readonly string[];
+  /**
+   * How much it matters now (commands §4.3), read from the context (loading while nothing is loaded). Above 0, it is
+   * suggested first while browsing the top; a search ranks equal matches by it. None, `undefined` or a throw: 0.
+   */
+  priority?(ctx: Ctx): number | undefined;
   /** Its default key; the app's and the person's keymap may replace it (commands §6). */
   shortcut?: KeyChord;
   /**
@@ -203,6 +212,11 @@ export interface CommandDefinition<Ctx> {
   params?(ctx: Ctx, values: CommandValues): PD.Params;
   /** How params read inline: before-words, formats and a number's presets, by param name. */
   fields?: Readonly<Record<string, CommandFieldHint>>;
+  /**
+   * The few params a person sets (commands §2.2): the sentence holds these (and every required one), the rest are its
+   * Options. Absent: every param that reads inline is in the sentence.
+   */
+  primary?: readonly string[];
   /** The label of the action that runs it: "Apply". */
   action?: string;
   /** Params whose value changes the params. Set or cleared, they are built again, keeping the values that still fit. */
@@ -305,7 +319,15 @@ export interface CommandPreset {
  */
 export type FormatCheck =
   | { ok: true; value: string }
-  | { ok: false; message: string; hint?: string; unreadable?: boolean; notFound?: boolean };
+  | {
+      ok: false;
+      message: string;
+      hint?: string;
+      unreadable?: boolean;
+      notFound?: boolean;
+      /** A host's code for it (`struct.scene.not-found`): a host's run carries it as the outcome's `detail`. */
+      code?: string;
+    };
 
 export interface FormatCompletion {
   value: string;
@@ -340,6 +362,11 @@ export interface CommandFormat<Ctx> {
   complete(text: string, ctx: Ctx, control?: string): FormatCompletion[];
   /** Its second control for this text, if one applies (commands §2.2). */
   control?(text: string, ctx: Ctx): FormatControl | undefined;
+  /**
+   * How a value it gave reads in the sentence (commands §2.2): a structure's ref as its name. Absent or `undefined`:
+   * the value itself.
+   */
+  label?(value: string, ctx: Ctx): string | undefined;
 }
 
 export interface CommandFormats<Ctx> {

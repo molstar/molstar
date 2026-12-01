@@ -123,6 +123,81 @@ describe('nothing loaded (EC-6)', () => {
     type('load');
     expect(rows().some((r) => r.getAttribute('aria-disabled') !== 'true')).toBe(true);
   });
+
+  it('loading first: the loads suggested by their priority, before Recent and the groups (plugin › Commands)', () => {
+    viewer.menu.open();
+    flush();
+    const captions = [...dialog()!.querySelectorAll('[role=presentation]')].map((c) => c.textContent);
+    expect(captions[0]).toBe('Suggested');
+    const titles = rows()
+      .slice(0, 4)
+      .map((r) => r.querySelector('[data-row-title], .msui-command-menu-rowTitle')?.textContent ?? r.textContent);
+    expect(titles.map((t) => t?.split(/(?=[A-Z][a-z]+ [a-z])/)[0])).toEqual([
+      expect.stringContaining('Download structure'),
+      expect.stringContaining('Open files'),
+      expect.stringContaining('Download file'),
+      expect.stringContaining('Download density'),
+    ]);
+    // each says what it loads
+    expect(rows()[0]!.textContent).toContain('From PDB');
+  });
+
+  it('aliases: "fetch", "load" and "open" find Download structure; "fetch 1cbs" starts it', () => {
+    viewer.menu.open();
+    flush();
+    for (const word of ['fetch', 'load', 'open']) {
+      type(word);
+      expect(row('Download structure'), word).toBeTruthy();
+    }
+    type('fetch 1cbs');
+    expect(rows()[0]!.textContent).toContain('Download structure');
+  });
+
+  it('Suggested follows a load while the menu is open (the context tracks the scene)', async () => {
+    viewer.menu.open();
+    flush();
+    expect(dialog()!.querySelector('[role=presentation]')?.textContent).toBe('Suggested');
+    // the context is what the rows derive from: a new one as the scene's roots change
+    const before = plugin.commands.context.value;
+    await load1cbs(plugin);
+    expect(plugin.commands.context.value).not.toBe(before);
+    flushFrame();
+    flush();
+    expect([...dialog()!.querySelectorAll('[role=presentation]')].map((c) => c.textContent)).not.toContain('Suggested');
+    viewer.menu.close();
+    await plugin.commands.run('session.clear', { confirm: true });
+    await plugin.settle();
+  });
+
+  it('the menu key on the page works after a run removed what opened the menu', async () => {
+    const opener = document.createElement('button');
+    viewer.root.append(opener);
+    opener.focus();
+    viewer.menu.open();
+    flush();
+    await microtasks();
+    opener.remove();
+    viewer.menu.close();
+    flush();
+    await microtasks();
+    // the focus is the viewer's (its root), so its keys reach it
+    expect(viewer.root.contains(document.activeElement)).toBe(true);
+    const e = key(document.activeElement as HTMLElement, 'k', { ctrlKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    await microtasks();
+    expect(dialog()).toBeTruthy();
+  });
+
+  it('Download structure: its source and ID inline, each chip named; the rest under Options', () => {
+    viewer.menu.open({ command: 'data.load-entry' });
+    flush();
+    const inv = viewer.menu.commands.active.value!;
+    expect(inv.state.value.fields.map((f) => f.id)).toEqual(['source', 'ids']);
+    expect(inv.state.value.formOnly).toEqual(expect.arrayContaining(['provider', 'label', 'preset', 'visuals']));
+    const source = dialog()!.querySelector<HTMLElement>('[data-field="source"]')!;
+    expect(source.textContent).toBe('SourcePDB');
+    expect(dialog()!.textContent).toContain('Options');
+  });
 });
 
 describe('with a structure (F-CMD-3, F-CMD-8)', () => {
@@ -340,6 +415,56 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
       host.remove();
       field.remove();
     }
+  });
+
+  it("a structure field takes a loaded structure by its name, its choices the loaded ones (Density streaming's)", () => {
+    viewer.menu.open({ command: 'volume.set-streaming' });
+    flush();
+    const inv = viewer.menu.commands.active.value!;
+    // the one loaded structure is its start, read by its name
+    const ref = plugin.models.scene.roots.value[0]!.id;
+    expect(inv.state.value.values.structure).toBe(ref);
+    expect(dialog()!.querySelector<HTMLElement>('[data-field="structure"]')!.textContent).toBe('Structure1CBS');
+    inv.focus('structure');
+    inv.set('structure', undefined);
+    flush();
+    // the loaded ones are its choices, by name
+    expect(rows().map((r) => r.textContent)).toEqual([expect.stringContaining('1CBS')]);
+    // a name that is not loaded: not found, naming what is (Enter reads it and runs nothing)
+    type('1tqn');
+    key(input(), 'Enter');
+    flush();
+    expect(dialog()!.textContent).toContain('No structure “1tqn”');
+    expect(dialog()!.textContent).toContain('Loaded: 1CBS.');
+    type('1cbs');
+    key(input(), 'Tab');
+    flush();
+    expect(inv.state.value.values.structure).toBe(ref);
+    expect(dialog()!.querySelector<HTMLElement>('[data-field="structure"]')!.textContent).toBe('Structure1CBS');
+  });
+
+  it("a host's run names a structure: resolved to its ref before the run; one not loaded is not-found", async () => {
+    const r = await plugin.commands.run('structure.reset-transform', { structure: '1cbs' });
+    expect(r).toMatchObject({ ok: true });
+    const missing = await plugin.commands.run('structure.reset-transform', { structure: '1tqn' });
+    expect(missing).toMatchObject({ ok: false, code: 'not-found', field: 'structure' });
+  });
+
+  it('a structure removed between the choice and the run is said by its name, not its ref', async () => {
+    viewer.menu.open({ command: 'volume.set-streaming' });
+    flush();
+    const ref = plugin.models.scene.roots.value[0]!.id;
+    expect(viewer.menu.commands.active.value!.state.value.values.structure).toBe(ref);
+    await plugin.commands.run('structure.remove', { structure: ref });
+    await plugin.settle();
+    flush();
+    key(input(), 'Enter');
+    await microtasks(10);
+    flush();
+    expect(dialog()!.textContent).toContain('No structure “1CBS”');
+    expect(dialog()!.textContent).not.toContain(ref);
+    viewer.menu.close();
+    await load1cbs(plugin);
   });
 
   describe('two structures', () => {

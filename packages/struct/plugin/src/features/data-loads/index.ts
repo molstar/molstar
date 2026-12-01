@@ -13,6 +13,7 @@
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
+import { whileNothingLoaded } from '../../commands/adapter.js';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyChunk } from '../../load/made.js';
 import { FormatRegistry } from '../../load/registry.js';
@@ -99,6 +100,9 @@ export const BuiltInLoadActions: readonly LoadAction[] = [
 
 const DataLoad = { category: 'Data', effect: 'commit' as const, reshapesScene: true };
 
+/** A built-in load action's description: the command's own, as Home's well says it (one wording). */
+const describe = (id: string) => BuiltInLoadActions.find((a) => a.command === id)!.description;
+
 /** A format's read params (a particle list's source form): the loads of a file, a URL or data take them. */
 const readParams = () => ({ params: optional(PD.Value<object>({})) });
 
@@ -146,6 +150,13 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-entry',
         title: 'Download structure',
+        description: describe('data.load-entry'),
+        icon: 'structure',
+        alias: ['fetch', 'load', 'open', 'download'],
+        // loading first while nothing is loaded (plugin › Commands, Priority and aliases)
+        priority: whileNothingLoaded(40),
+        // the few a person sets inline, the rest under Options (commands §2.2)
+        primary: ['source', 'ids'],
         // v5's `DownloadStructure`, flat: its params follow the source and the server (plugin › Loading › Params)
         params: (c, v) => entryParams(c, config, v, bonds()),
         reshapes: ['source', 'provider'],
@@ -182,6 +193,11 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-url',
         title: 'Download file',
+        description: describe('data.load-url'),
+        icon: 'link',
+        alias: ['url'],
+        priority: whileNothingLoaded(20),
+        primary: ['url', 'format'],
         // v5's `DownloadFile` and `DownloadStructure`'s URL source: its URL, format, `isBinary` (`binary`, false the
         // default, `auto` an added option: detection) and `visuals`
         params: (c, v) => ({
@@ -214,6 +230,8 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-data',
         title: 'Paste data',
+        description: describe('data.load-data'),
+        primary: ['data', 'format'],
         params: (c, v) => ({
           data:
             typeof v.data === 'string' || v.data === undefined
@@ -236,6 +254,8 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.download',
         title: 'Download',
+        description: describe('data.download'),
+        primary: ['url'],
         // v5's `Download` transformer at the tree's root: url, label, isBinary, asResponse, decompress
         params: () => downloadParams(),
         check: checks<DownloadArgs>((args) => (args.url ? undefined : sourceProblem('url', 'a URL to download'))),
@@ -247,6 +267,11 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-files',
         title: 'Open files',
+        description: describe('data.load-files'),
+        icon: 'folder-open',
+        alias: ['upload'],
+        priority: whileNothingLoaded(30),
+        primary: ['format'],
         // v5's `OpenFiles`: its `format` (auto or one) and `visuals`
         params: (c, v) => ({
           files: PD.Value<LoadFilesArgs['files']>([], { label: 'Files' }),
@@ -266,6 +291,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       {
         id: 'data.load-trajectory',
         title: 'Load trajectory',
+        description: describe('data.load-trajectory'),
         // v5's `LoadTrajectory`: a model (URL, format, binary) and coordinates (URL, format), or files
         // (plugin › Loading › Params)
         params: () => trajectoryParams(formats),
