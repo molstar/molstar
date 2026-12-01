@@ -132,6 +132,20 @@ describe("Scene's other rows", () => {
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(true);
     // the row owns the cell: Shapes does not list it again
     expect(scene().querySelector('[data-scene-key="section:shapes"]')).toBeNull();
+    // picked, its inspector: v5's properties of the cell, read as it is (Opacity, Quality, Ref, Attachment; Advanced)
+    await click(placeRow('core.other.unit-cell'));
+    for (let i = 0; i < 50 && !inspector().querySelector('[data-unit-cell-form]'); i++) await settle();
+    const form = inspector().querySelector('[data-unit-cell-form]') as HTMLElement;
+    for (const label of ['Opacity', 'Quality', 'Ref', 'Attachment', 'Advanced'])
+      expect(form.textContent).toContain(label);
+    // an edit elsewhere (an undo, a script) is read into the form
+    await plugin.commands.run('structure.update-unit-cell', {
+      structure: structure(),
+      path: 'attachment',
+      value: 'center',
+    });
+    await settle();
+    expect((inspector().querySelector('[data-unit-cell-form]') as HTMLElement).textContent).toContain('Center');
     await click(button(placeRow('core.other.unit-cell'), 'Show or hide Unit cell')!);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(false);
   });

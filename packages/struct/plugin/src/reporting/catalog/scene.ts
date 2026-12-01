@@ -80,7 +80,7 @@ export const SceneCodes = {
   'struct.structure.no-unit-cell': {
     class: 'failed',
     message: '"{label}" has no unit cell',
-    when: '`structure.show-unit-cell` of a model without a cell',
+    when: '`structure.show-unit-cell` of a model without a cell; `structure.update-unit-cell` with none shown',
   },
   'struct.representation.unknown-type': {
     class: 'invalid',
@@ -90,12 +90,12 @@ export const SceneCodes = {
   'struct.representation.no-path': {
     class: 'invalid',
     message: 'No param "{path}"',
-    when: '`representation.update` of a path its params lack',
+    when: '`representation.update` (and `structure.update-unit-cell`) of a path its params lack',
   },
   'struct.representation.bad-value': {
     class: 'invalid',
     message: '"{path}" cannot be that value',
-    when: '`representation.update` (and the volume and particle updates) of a value its param refuses: a choice it has not, a number out of range, a wrong type',
+    when: '`representation.update` (and the volume, particle and unit cell updates) of a value its param refuses: a choice it has not, a number out of range, a wrong type',
   },
   'struct.view.none': {
     class: 'blocked',
