@@ -166,7 +166,13 @@ interface Renderer {
    */
   renderClipGhost: (group: Scene.Group, camera: RenderCamera, scale?: number) => void;
   renderMarkingDepth: (group: Scene.Group, camera: RenderCamera) => void;
-  renderMarkingMask: (group: Scene.Group, camera: RenderCamera, depthTexture: Texture | null) => void;
+  /** `markInvisible`: marked fragments of opacity 0 drawn into the mask (their edge where they are), else discarded */
+  renderMarkingMask: (
+    group: Scene.Group,
+    camera: RenderCamera,
+    depthTexture: Texture | null,
+    markInvisible?: boolean,
+  ) => void;
   renderEmissiveOpaque: (
     group: Scene.Group,
     camera: RenderCamera,
@@ -561,6 +567,7 @@ namespace Renderer {
       uClipGhost: ValueCell.create(false),
       uPickType: ValueCell.create(PickType.None),
       uMarkingType: ValueCell.create(MarkingType.None),
+      uMarkInvisible: ValueCell.create(true),
       uSolidInteriorPass: ValueCell.create(0),
       uSolidInteriorClip: ValueCell.create(-1),
 
@@ -1405,9 +1412,15 @@ namespace Renderer {
       drawPass(PassDraws.markingDepth, group);
     };
 
-    const renderMarkingMask = (group: Scene.Group, camera: RenderCamera, depthTexture: Texture | null) => {
+    const renderMarkingMask = (
+      group: Scene.Group,
+      camera: RenderCamera,
+      depthTexture: Texture | null,
+      markInvisible = true,
+    ) => {
       updateInternal(group, camera, null, depthTexture, Mask.All, !!depthTexture);
       ValueCell.updateIfChanged(globalUniforms.uMarkingType, MarkingType.Mask);
+      ValueCell.updateIfChanged(globalUniforms.uMarkInvisible, markInvisible);
       drawingMarked = true;
       drawPass(PassDraws.markingMask, group);
       drawingMarked = false;

@@ -12,7 +12,7 @@ if (uMarkingType == 1) {
         discard;
     material = packDepthWithAlphaToRGBA(fragmentDepth, markingOpacity);
 } else {
-    if (marker == 0.0)
+    if (marker == 0.0 || (!uMarkInvisible && markingOpacity == 0.0))
         discard;
     float viewZ = depthToViewZ(uIsOrtho, fragmentDepth, uNear, uFar);
     float depthTest = 1.0;

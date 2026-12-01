@@ -526,6 +526,8 @@ export const GlobalUniformSchema = {
 
   uTime: GlobalUniformSpec('f'),
   uEnableAnimation: GlobalUniformSpec('b'),
+  /** the marking mask draws marked fragments of opacity 0 (their edge where they are), else discards them (`MarkingParams.markInvisible`) */
+  uMarkInvisible: GlobalUniformSpec('b'),
 } as const;
 export type GlobalUniformSchema = typeof GlobalUniformSchema;
 export type GlobalUniformValues = Values<GlobalUniformSchema>;

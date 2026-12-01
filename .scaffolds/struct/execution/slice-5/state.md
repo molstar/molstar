@@ -15,7 +15,7 @@ at Gate 1.
 - Stage 2 merged: STATE `60e3a53ba`, SEQUENCE `9609a05a6`/`d15f2d555`, PATTERNS `440c2c0f4`, LAYOUT-CHECK `f766eb3e9`,
   COMMANDS `e4ba4a573`, SHELL `36ddddd5d`, SELECTION `f4b0c0823` (merge checks green at each: last 6,572 tests, layout
   915 pages 0).
-- Open: a hidden residue's outline (the author's call: an engine change); the measurements; the author's GATE look;
+- Open: the measurements; the author's GATE look;
   FINALIZE (with `_layout/dbg.tmp.mjs` removed).
 
 ## Owners
@@ -40,3 +40,4 @@ from the design. Slice-4's agents are cold.
 
 Slice-4's last merge checks: 8,121 tests, medium 103, layout 835 pages 0, `test:perf hover` 6 passed; budgets as
 tripwires (the start 4,960,000 B, the single file 8,710,000 B).
+- A hidden residue's outline: configurable (the author, 2026-12-01: "let's make this configurable?"): `marking.markInvisible`, on by default (v5), Settings › Marking.

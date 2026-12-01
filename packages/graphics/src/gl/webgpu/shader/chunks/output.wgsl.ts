@@ -270,7 +270,7 @@ export const marking_output_wgsl = /* wgsl */ `
         }
         out.color = packDepthWithAlphaToRGBA(fragmentDepth, markingOpacity);
     } else {
-        if (marker == 0.0) {
+        if (marker == 0.0 || (uGlobal.uMarkInvisible == 0u && markingOpacity == 0.0)) {
             discard;
         }
         let markingViewZ = depthToViewZ(uGlobal.uIsOrtho, fragmentDepth, uGlobal.uNear, uGlobal.uFar);

@@ -198,6 +198,7 @@ describe('uniform-buffer', () => {
       ['uPickType', 1624],
       ['uTime', 1628],
       ['uEnableAnimation', 1632],
+      ['uMarkInvisible', 1636],
     ]);
     expect(layout.size).toBe(1648);
 

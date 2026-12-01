@@ -70,6 +70,9 @@ export const MarkingParams = {
     { min: 0, max: 1, step: 0.05 },
     { description: 'Unmarked transparent objects less transparent than this hide marked ones behind them.' },
   ),
+  markInvisible: PD.Boolean(true, {
+    description: 'Outline marked parts that are fully transparent (opacity 0). Off: a hidden part shows no mark.',
+  }),
 };
 export type MarkingProps = PD.Values<typeof MarkingParams>;
 
@@ -637,14 +640,26 @@ export class MarkingPass {
     b.renderer(
       { name: 'markingMask' },
       scene.primitives,
-      () => renderer.renderMarkingMask(scene.primitives, camera, depthTest ? this.depthTarget.texture : null),
+      () =>
+        renderer.renderMarkingMask(
+          scene.primitives,
+          camera,
+          depthTest ? this.depthTarget.texture : null,
+          props.marking.markInvisible,
+        ),
       asIfMarked,
     );
     if (volumes) {
       b.renderer(
         { name: 'markingMask' },
         scene.volumes,
-        () => renderer.renderMarkingMask(scene.volumes, camera, depthTest ? this.depthTarget.texture : null),
+        () =>
+          renderer.renderMarkingMask(
+            scene.volumes,
+            camera,
+            depthTest ? this.depthTarget.texture : null,
+            props.marking.markInvisible,
+          ),
         asIfMarked,
       );
     }
