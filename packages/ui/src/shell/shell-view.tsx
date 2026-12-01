@@ -15,6 +15,7 @@ import {
   openMenuBeside,
 } from '../components/context-menu/context-menu.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
+import { fitSize } from './fit.js';
 import { installTooltips } from '../components/tooltip/tooltip.js';
 import { dismissable } from '../components/popover/dismiss.js';
 import { bindCardWidth, columnWidth } from './card-width.js';
@@ -987,6 +988,15 @@ function Splitter(props: { shell: ShellModel; id: string; dir: 'row' | 'column';
   const next = frameState(0);
   watch([next], () => {
     if (next.value > 0) shell.resize(id, next.value);
+  });
+  // a double-click fits the node to its content (shell §3.3): its view's own fit, else the size it measures (the node
+  // put at its least for one read, then back as it was)
+  on(el, 'dblclick', () => {
+    const was = props.wrap.style.getPropertyValue('--msui-shell-size');
+    const measured = fitSize(props.wrap, dir === 'row' ? 'width' : 'height', props.min, (px) =>
+      props.wrap.style.setProperty('--msui-shell-size', px === undefined ? was : `${px}px`),
+    );
+    shell.fit(id, measured);
   });
   // Its value is the node's size (a focusable separator says where it is).
   const value = derive(shell.layout, (l) => {

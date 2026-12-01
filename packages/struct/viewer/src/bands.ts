@@ -35,7 +35,8 @@ export function bandHeight(plugin: StructPlugin, id: string, fallback?: number):
 
 /**
  * Shows and closes a band by `shown`, at its kept height, else at what its content wants (`wanted`, at most `maxShare`
- * of the stage, followed while shown), else its part's; keeps its height after a resize. Returns its disposer.
+ * of the stage, followed while shown), else its part's; keeps its height after a resize; a double-click on its resize
+ * bar goes back to what its content wants (the kept height forgotten). Returns its disposer.
  */
 export function bindBand(
   plugin: StructPlugin,
@@ -86,8 +87,11 @@ export function bindBand(
    * size, never by a flag: a resize asked in a reactive flush is delivered after it (`State.set` enqueues there).
    */
   let last: number | undefined;
+  // while the band fits itself (its resize bar's double-click): the size that comes is its own, no person's
+  let fitting = false;
   const layoutSub = shell.layout.subscribe((layout) => {
     const size = findView(layout, id)?.group.size;
+    if (fitting && size !== undefined) last = size;
     if (size === undefined || size === last) return;
     const first = last === undefined;
     last = size;
@@ -106,11 +110,38 @@ export function bindBand(
     last = findView(shell.layout.value, id)?.group.size ?? px;
   };
   const wantedSub = band.wanted?.subscribe(follow);
+  // its resize bar's double-click (ui's shell §3.3): back to what its content wants, followed again (the kept height
+  // forgotten); a band that wants nothing leaves it to the shell's measure
+  const unfit = shell.setFitter(id, () => {
+    const group = findView(shell.layout.value, id)?.group;
+    const px = fit();
+    if (!group || px === undefined) return false;
+    if (timer !== undefined) timers.clearTimeout(timer);
+    timer = undefined;
+    const layout = plugin.models.settings.group('layout');
+    if (dragged()) {
+      const { [id]: _, ...rest } = keptOf(layout.value);
+      void (plugin.commands as unknown as UntypedRun).run(
+        'settings.set',
+        { area: 'layout', values: { bands: rest } },
+        { origin: 'person' },
+      );
+    }
+    fitting = true;
+    try {
+      shell.resize(group.id, px);
+    } finally {
+      fitting = false;
+    }
+    last = findView(shell.layout.value, id)?.group.size ?? px;
+    return true;
+  });
   const areaSub = band.wanted ? shell.area.subscribe(follow) : undefined;
   const closedSub = band.shown.subscribe((on) => {
     if (!on) last = undefined;
   });
   return () => {
+    unfit();
     shownSub.unsubscribe();
     layoutSub.unsubscribe();
     wantedSub?.unsubscribe();

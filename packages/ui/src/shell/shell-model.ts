@@ -38,6 +38,7 @@ import {
   mergeGroup,
   moveInColumn,
   moveView,
+  nodeOf,
   placeWindow,
   type Rect,
   RightGroup,
@@ -552,6 +553,8 @@ export class ShellModel {
    * moment's narrow width (a page still laying out, a window dragged narrow) must not keep a panel at its least size.
    */
   readonly #wantedSizes = new Map<string, number>();
+  /** How views fit their nodes to their content (`setFitter`). */
+  readonly #fitters = new Map<ViewRef, () => boolean>();
   /** Several panes show (in the main area's region, none maximized): every pane's `several`. */
   readonly #several: ReadonlyState<boolean>;
   /** The panes in the main area's bottom corners (or the one shown alone): every pane's insets read it. */
@@ -1408,6 +1411,28 @@ export class ShellModel {
   /** A docked view into the group above or below its own in its column. */
   moveInColumn(ref: ViewRef, dir: -1 | 1): void {
     this.#setLayout(moveInColumn(this.#layout.value, ref, dir));
+  }
+
+  /**
+   * Fits a docked node to its content (a resize bar's double-click, shell §3.3): a view of it that fits itself
+   * (`setFitter`: a band that follows its content) does it; else the node takes `measured`, the size its content needs
+   * as the view measured it (`fitSize`), clamped as a resize.
+   */
+  fit(nodeId: string, measured?: number): void {
+    const node = nodeOf(this.#layout.value, nodeId);
+    const views = node?.kind === 'group' ? node.views : [];
+    for (const ref of views) if (this.#fitters.get(ref)?.()) return;
+    if (measured !== undefined) this.resize(nodeId, measured);
+  }
+
+  /**
+   * How a view fits its node to its content (`fit`): true when it did. Returns the removal.
+   */
+  setFitter(ref: ViewRef, fit: () => boolean): () => void {
+    this.#fitters.set(ref, fit);
+    return () => {
+      if (this.#fitters.get(ref) === fit) this.#fitters.delete(ref);
+    };
   }
 
   /**
