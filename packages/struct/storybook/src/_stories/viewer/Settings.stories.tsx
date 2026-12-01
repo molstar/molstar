@@ -24,7 +24,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Settings', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -65,9 +65,7 @@ function settingsStory(options: SettingsOptions, notes: readonly string[]): Stor
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (
-          <div data-real="settings" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
-        ) as HTMLElement;
+        const host = (<div data-real="settings" style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           // a store that keeps (a browser's, here in memory) so Storage lists what is kept
           const storage = options.kept ? { ...memoryStorage(), keepsBetweenVisits: true } : undefined;

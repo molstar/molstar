@@ -74,7 +74,7 @@ function openMenuAt(e: MouseEvent, items: ContextMenuItem[]) {
   openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
 }
 
-/** A button that opens a menu (`aria-haspopup`: the layout check opens it too). */
+/** A button that opens a menu (`aria-haspopup`). */
 function menuTrigger(button: Child): HTMLElement {
   const el = button as HTMLElement;
   el.setAttribute('aria-haspopup', 'menu');

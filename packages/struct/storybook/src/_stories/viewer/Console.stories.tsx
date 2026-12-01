@@ -20,7 +20,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Extensions/Console', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -77,9 +77,7 @@ function consoleStory(options: ConsoleOptions, notes: readonly string[]): StoryO
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (
-          <div data-real="console" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
-        ) as HTMLElement;
+        const host = (<div data-real="console" style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin({
             spec: (base) => ({ ...base, extensions: [...(base.extensions ?? []), CommandLanguage] }),

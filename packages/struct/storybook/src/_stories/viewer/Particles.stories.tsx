@@ -21,7 +21,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin, servedAssets } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Particles', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -84,9 +84,7 @@ function particlesStory(options: ParticlesOptions, notes: readonly string[]): St
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (
-          <div data-real="particles" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
-        ) as HTMLElement;
+        const host = (<div data-real="particles" style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin({ assets: servedAssets });
           if (gone) return void r.dispose();
@@ -94,7 +92,7 @@ function particlesStory(options: ParticlesOptions, notes: readonly string[]): St
           viewer = await createStructViewer(r.plugin, host, DefaultStructViewerSpec(), { canvasHost: domCanvasHost });
           if (gone) return void viewer.dispose().then(() => r.dispose());
           real.set(r);
-          // Scene open first: its panel laid out before the loads (the layout check measures once the runs settle)
+          // Scene open first: its panel laid out before the loads
           await viewer.run('view.open', { view: 'scene' });
           const key = await build(r.plugin, options.scene);
           await r.plugin.settle();

@@ -32,7 +32,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin, ServedFixtureAssets } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Extensions/PAE', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -156,7 +156,7 @@ interface Options {
 const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
 
 async function walk(plugin: StructPlugin, viewer: StructViewer, host: HTMLElement, options: Options) {
-  // frames, never timers: the layout check's settle sees each step's command before it measures
+  // frames, never timers: each step drawn before the next
   const tick = async () => {
     await plugin.settle();
     await frame();
@@ -223,9 +223,7 @@ function story(options: Options, notes: readonly string[]): StoryObj {
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (
-          <div data-real="model-archive" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
-        ) as HTMLElement;
+        const host = (<div data-real="model-archive" style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           const r = await createRealPlugin({
             assets: afdbAssets(options.service ?? 'answers'),

@@ -23,7 +23,7 @@ import { commandLanguageModels } from '../struct/plugin.js';
 
 // The Console on Struct* (_spec §11.2), drawn in jsdom over the default plugin and viewer with the extension's two
 // parts: each state (loading, empty with examples, a line that reads, one that does not, the card, a run, a failure,
-// chips, compact) and each key (Enter, Shift+Enter, ↑ ↓, Tab, Esc, Mod+I). Layout is the browser's (`check:layout`).
+// chips, compact) and each key (Enter, Shift+Enter, ↑ ↓, Tab, Esc, Mod+I). Layout is the browser's.
 
 const cif = readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8');
 

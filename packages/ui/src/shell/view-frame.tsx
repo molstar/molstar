@@ -307,8 +307,8 @@ export function ViewEmpty(props: { children: Child; action?: Child }) {
 /**
  * A part of a view stacked over another, a `ViewDivider` apart (styles §8.4): as tall as its content (a list's rows),
  * at most what the parts under it leave (it scrolls then), the room left over under the last part; `fill` takes all the
- * room instead (a virtual list over its inspector, kept at the foot). Marked `data-view-part` (the layout check's
- * part-gap rule reads it).
+ * room instead (a virtual list over its inspector, kept at the foot). Marked `data-view-part` (the styles read
+ * it).
  */
 export function ViewPart(props: { children: Child; fill?: boolean }) {
   return <div {...viewPart(props.fill)}>{props.children}</div>;

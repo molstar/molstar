@@ -21,7 +21,7 @@ import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
 import { standInExtension, standInPlaces, standInState } from '../support/stand-in.js';
-import { hostFrame, viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from './Viewer.stories.js';
 
 const meta: Meta = { title: 'Viewer/Places', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -46,9 +46,7 @@ function placesStory(options: PlacesOptions, notes: readonly string[]): StoryObj
           void viewer?.dispose().then(() => made?.dispose());
           if (!viewer) void made?.dispose();
         });
-        const host = (
-          <div data-real="places" data-layout-frame={hostFrame(options)} style={viewerHostStyle(options)} />
-        ) as HTMLElement;
+        const host = (<div data-real="places" style={viewerHostStyle(options)} />) as HTMLElement;
         queueMicrotask(async () => {
           const stand = standInState();
           const r = await createRealPlugin({
