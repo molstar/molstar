@@ -53,13 +53,14 @@
 <!-- Stage 3: the rest -->
 
 - [x] **HOSTS** (strong, `fba902033`) embedded, the custom element, URL parameters, accessibility; `models.session.summary` with Home
-- [ ] **V5-GAPS** (Sonnet; built, in its fix round) v5's state actions as commands (Add Trajectory, Boxify, Explode, Unwind assembly, the bounding
+- [x] **V5-GAPS** (Sonnet, `bb714dd9f`) v5's state actions as commands (Add Trajectory, Boxify, Explode, Unwind assembly, the bounding
       box, theme strength); Snapshots' gaps (a thumbnail on Add, play on load); Sequence's gaps; Animation's (Unwind,
       Spin, state interpolation)
 
 - [ ] the tests' waits too tight for a busy machine (compose, debug-helpers, home-view, looks, scene-view: timed out
-      at load 85, green alone): fixed (§ci-enforces)
-- [ ] a quick lane timing on a quiet machine after V5-GAPS merges (none clean since EXT-DATA: lanes ran three at once)
+      at load 85, green alone) and two flakes on a quiet machine (`include-words`, debug helpers' viewer test): fixed
+      (§ci-enforces)
+- [x] a quick lane timing on a quiet machine after V5-GAPS merges: 29–33 s of 40 (load 4–13), two flakes (in the line above)
 
 <!-- Stage 4: the docs -->
 
