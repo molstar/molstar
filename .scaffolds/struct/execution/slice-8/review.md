@@ -21,4 +21,17 @@ Started 2026-12-01 (the author: "starting of review records, then we sort").
   out to be quite a big app"); where: the docs' first page, the app (its title or about), the packages' READMEs and the
   changelog entry — major — source: author — decision: open
 
+### Storybook
+
+- Storybook › Struct* › Viewer › Extensions — saw: five entries (Assembly symmetry, Console, Icons, PAE, Video export);
+  16 extensions have Struct* parts (anvil, assembly-symmetry, backgrounds, command-language, debug-helpers, dnatco,
+  g3d, geo-export, kinemage, model-archive, pdbe, rcsb, sb-ncbr, video-export, wwpdb, zenodo) — expected: every
+  extension gets an entry (the author: "every extension shuold get a storybook entry?"): what it adds (its panels,
+  menus, formats, representations), shown live on a local fixture (no network: a fetching one with its loads stubbed)
+  — major — source: author — decision: open
+- Storybook › Struct* › Docs › Performance, the Specs list — saw: the spec citations (`packages/struct/.../_spec/
+  README.md › Session`, …) as code chips that run past the page's right edge, cut off — expected: citations wrap in the
+  page's width (a docs-page pattern for code in prose, shared by every docs page) — minor — source: author (the
+  screenshot) — decision: open
+
 ## The strong review
