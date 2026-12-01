@@ -16,7 +16,10 @@ comments cite its sections (`tree §3`).
   toggle asks the host (`onToggle`), which sets `expanded` and the rows. Why: lazy children (a Loading row), Show all, a
   search's flat matches are the host's rows; the tree needs no node model of its own.
 - **A row keeps its element while its key and value stay.** A row's open state is not in the row (it is `expanded`), so
-  opening a node does not make its row anew: its chevron turns on the same element.
+  opening a node does not make its row anew: its chevron turns on the same element. **The focus survives a row made
+  anew** for a new value under its key (Density turned on, a cell's state), and a row moved (into screen order, a fold's
+  clip): it goes back on the same control, by its accessible name, else its place in the row. Why: a keyboard's eye
+  press on Density dropped the focus to the page's body once its row was made again.
 - **Virtualized** on `listWindow` (virtual-list): rows of one height, measured; each row placed by its own transform; no
   skeleton behind the rows. In the DOM in screen order (what a screen reader walks). It fills its part, or in a part
   that fits its content (shell §3.1) is as tall as its rows, shrinking to scroll, but at least five rows tall (Scene's

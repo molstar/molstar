@@ -340,3 +340,39 @@ describe('a tree row’s keys and menu (Scene, the State tree)', () => {
     t.dispose();
   });
 });
+
+describe('a row made again for a new value (tree §1)', () => {
+  it('keeps the focus on the same control of the new row, by its name', () => {
+    const rows = state<readonly { id: string; on: boolean }[]>([
+      { id: 'a', on: false },
+      { id: 'b', on: false },
+    ]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => (
+        <Tree
+          rows={rows}
+          rowKey={(r) => r.id}
+          level={() => 0}
+          render={(r) => ({
+            label: r.id,
+            trailing: <RowMore label={`More for ${r.id}`} open={() => {}} />,
+          })}
+          aria-label="Test tree"
+        />
+      ),
+      container,
+    );
+    flush();
+    const more = () => container.querySelector<HTMLButtonElement>('button[aria-label="More for b"]')!;
+    const before = more();
+    before.focus();
+    rows.set([rows.value[0], { id: 'b', on: true }]);
+    flush();
+    expect(more()).not.toBe(before);
+    expect(document.activeElement).toBe(more());
+    dispose();
+    container.remove();
+  });
+});
