@@ -15,7 +15,10 @@ export function symmetryLabel(s: Pick<SymmetryInfo, 'symbol' | 'kind' | 'stoichi
   return [s.symbol, kind, s.stoichiometry.join('')].filter((x) => x).join(' · ');
 }
 
-/** The row's line: the axes shown, the count fetched, the empty answer, the failure, the service before a fetch. */
+/**
+ * The row's line: the axes shown, the count fetched, the empty answer, the failure; before a fetch, that Show (the
+ * eye) fetches.
+ */
 export function rowLine(r: SymmetryRow): string {
   if (r.fetching) return `Fetching from ${r.service}…`;
   if (r.error) return `${r.service} failed`;
@@ -25,5 +28,5 @@ export function rowLine(r: SymmetryRow): string {
     const n = r.symmetries.filter((s) => s.symbol !== 'C1').length;
     return n === 0 ? 'C1 only' : n === 1 ? '1 symmetry' : `${n} symmetries`;
   }
-  return `From ${r.service}`;
+  return `Show fetches from ${r.service}`;
 }

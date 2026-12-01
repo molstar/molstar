@@ -83,17 +83,19 @@ Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on 
   answers (`applies` false, C1 only) is the row's `unavailable`: the row stays, muted, "Not available: RCSB PDB lists no
   symmetry for this assembly but C1", Open and the eye disabled, the status line saying it once, ⋯ › Hide (ui tree §4).
   Why: a row offered and then taken away under the person's hand says nothing.
+- **One action, Show** (the author: "too many states for this one"): the eye shows the axes in one click, fetching what
+  it needs first (`show` with `visible`); the line says so before a fetch ("Show fetches from RCSB PDB"). Why: a fetch
+  is a means, not a state the person manages.
 - **The line**: "Fetching from RCSB PDB…", "RCSB PDB failed", "C2 axes" (shown), "2 symmetries" / "1 symmetry" / "C1
-  only" (fetched), "From RCSB PDB" (before a fetch).
-- **The eye**: the axes (`show` with `visible`).
-- **The body**: before a fetch, a hint and Fetch (nothing is fetched for the row itself); fetching, a line; a failure
-  naming the service with Retry (EC-223); C1 only (the unavailable reason replaces the body); then the Symmetry select
-  (C1 left out; `D3 · global · A3B3`: point group, kind, stoichiometry) and the Color by cluster switch. Each control a
-  command.
-- **The compact body** (under the row in the tree, viewer › Scene › Other rows): the Symmetry select once fetched (C1
-  left out, the body's choice), Fetch before a fetch and Retry after a failure, "Fetching from RCSB PDB…" in words
-  (never an empty row); none while the row is unavailable. Why: a symmetry chosen from the tree without picking the row
-  (its controls' presses are theirs); Color by cluster stays the body's.
+  only" (fetched), "Show fetches from RCSB PDB" (before a fetch).
+- **The eye**: the axes (`show` with `visible`, fetching first).
+- **The body**: before a fetch, the hint and Show (the same action: `fetch`, then `show` when there are axes, so an
+  answer of C1 only is the row's reason alone, said once); fetching, a line; a failure naming the service with Retry
+  (Show again, EC-223); C1 only (the unavailable reason replaces the body); then the Symmetry select only when there is
+  more than one (C1 left out; `D3 · global · A3B3`: point group, kind, stoichiometry; one is the line's "C2 axes") and
+  the Color by cluster switch. Each control a command.
+- **No compact body**: nothing under the row in the tree (a Fetch line there was a state of its own). Why: one action;
+  the symmetry is chosen in the inspector.
 
 ## v5's options
 

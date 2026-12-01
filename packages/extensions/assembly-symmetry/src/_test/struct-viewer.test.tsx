@@ -101,25 +101,24 @@ async function pick() {
 }
 
 describe("assembly symmetry's Scene other row", () => {
-  it('4HHB: the stub row, then the hint and Fetch, "2 symmetries", the select (C1 left out), the eye, Color by cluster', async () => {
+  it('4HHB: one action: the eye fetches and shows in one click, the line saying so before; the select (C1 left out) since there are two; Color by cluster', async () => {
     const { assets } = await open(hemoglobinCif(), HemoglobinSymmetry);
     // the stub's row before anything loads: its label and the placeholder's line
     expect(symmetryRow()!.textContent).toContain('Assembly symmetry');
     expect(symmetryRow()!.textContent).toContain('Loads when opened');
     expect(plugin!.extensions.list.value.find((e) => e.id === 'assembly-symmetry')?.state).toBe('stub');
     await pick();
-    expect(symmetryRow()!.textContent).toContain('From RCSB PDB');
-    // the hint before the fetch: nothing fetched for the row itself
-    expect(body()!.textContent).toContain('The symmetries come from RCSB PDB');
+    // before: the line and the body say Show fetches; nothing fetched for the row itself, no Fetch of its own
+    expect(symmetryRow()!.textContent).toContain('Show fetches from RCSB PDB');
+    expect(body()!.textContent).toContain('Show fetches the symmetries from RCSB PDB');
+    expect(button(body()!, 'Fetch')).toBeUndefined();
+    expect(compact()).toBeNull();
     expect(assets.reads).not.toContain(RcsbGraphQl);
-    // busy while fetching: the line and the body say so until the answer is in
-    button(body()!, 'Fetch')!.click();
-    await microtasks(4);
-    flush();
-    expect(symmetryRow()!.textContent).toContain('Fetching from RCSB PDB…');
-    expect(body()!.textContent).toContain('Fetching the symmetries from RCSB PDB…');
-    await settle();
-    expect(symmetryRow()!.textContent).toContain('2 symmetries');
+    // the eye: fetched and shown in one click (the first symmetry with axes)
+    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    expect(assets.reads).toContain(RcsbGraphQl);
+    expect(symmetryRow()!.textContent).toContain('C2 axes');
+    // two symmetries: the picker
     const select = body()!.querySelector<HTMLButtonElement>('[aria-label="Symmetry"]')!;
     expect(select.textContent).toContain('C2 · global · A2B2');
     await click(select);
@@ -131,12 +130,11 @@ describe("assembly symmetry's Scene other row", () => {
       [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('D2')),
     );
     expect(body()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
-
-    // the eye: the chosen symmetry's axes, one step
-    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
-    expect(symmetryRow()!.textContent).toContain('D2 axes');
+    // the eye hides, and shows the chosen one again
     await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
     expect(symmetryRow()!.textContent).toContain('2 symmetries');
+    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    expect(symmetryRow()!.textContent).toContain('D2 axes');
 
     const color = body()!.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Color by cluster"]')!;
     expect(color.getAttribute('aria-checked')).toBe('false');
@@ -144,44 +142,29 @@ describe("assembly symmetry's Scene other row", () => {
     expect(body()!.querySelector('[aria-label="Color by cluster"]')!.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('the compact body under the row (viewer › Scene › Other rows): Fetch, fetching, the select; its presses pick nothing', async () => {
-    const { assets } = await gatedOpen();
-    // the stub's row: none under it (a placeholder has no compact body)
-    expect(compact()).toBeNull();
-    expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
-    await settle();
-    // the row keeps its icon: it does not open
-    expect(symmetryRow()!.getAttribute('aria-expanded')).toBeNull();
-    expect(compact()!.textContent).toContain('Fetch');
-    // a control's press is its own: the row stays unpicked
-    button(compact()!, 'Fetch')!.click();
+  it("the body's Show is the same one action (busy while fetching); one symmetry: no picker, the line names its axes", async () => {
+    const one = HemoglobinSymmetry.filter((x) => x.symbol === 'C2');
+    const assets = gatedAssets(one);
+    await open(hemoglobinCif(), one, assets);
+    await pick();
+    button(body()!, 'Show')!.click();
     await microtasks(8);
     flush();
-    expect(symmetryRow()!.getAttribute('aria-selected')).toBe('false');
-    // fetching: said in words (never an empty row)
-    expect(compact()!.textContent).toContain('Fetching from RCSB PDB…');
+    expect(symmetryRow()!.textContent).toContain('Fetching from RCSB PDB…');
+    expect(body()!.textContent).toContain('Fetching the symmetries from RCSB PDB…');
     assets.release();
     await settle();
-    expect(symmetryRow()!.textContent).toContain('2 symmetries');
-    // then the select (C1 left out): its trigger and its option pick nothing either
-    const select = compact()!.querySelector<HTMLButtonElement>('[aria-label="Symmetry"]')!;
-    expect(select.textContent).toContain('C2 · global · A2B2');
-    await click(select);
-    await click(
-      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes('D2')),
-    );
-    expect(compact()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
-    expect(symmetryRow()!.getAttribute('aria-selected')).toBe('false');
-    // the same choice in the inspector's body, once picked
-    await click(symmetryRow());
-    expect(body()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
+    expect(symmetryRow()!.textContent).toContain('C2 axes');
+    expect(body()!.querySelector('[aria-label="Symmetry"]')).toBeNull();
+    expect(body()!.querySelector('[role="switch"][aria-label="Color by cluster"]')).toBeTruthy();
   });
 
   it('C1 only (a runtime answer): the row stays, muted, its reason its description; its compact body gone; the status says it once (ui tree §4)', async () => {
     await open(heterodimerCif(), AsymmetricSymmetry);
     expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
     await settle();
-    await click(button(compact()!, 'Fetch'));
+    await pick();
+    await click(button(body()!, 'Show'));
     const row = symmetryRow()!;
     expect(row).toBeTruthy();
     expect(row.textContent).toContain('Not available: RCSB PDB lists no symmetry for this assembly but C1');
@@ -256,7 +239,7 @@ describe("assembly symmetry's Scene other row", () => {
   it('a failure names RCSB PDB with Retry (EC-223); an entry with only C1 says so', async () => {
     await open(hemoglobinCif());
     await pick();
-    await click(button(body()!, 'Fetch'));
+    await click(button(body()!, 'Show'));
     expect(body()!.querySelector('[role="alert"]')!.textContent).toContain('from RCSB PDB');
     expect(symmetryRow()!.textContent).toContain('RCSB PDB failed');
     expect(button(body()!, 'Retry')).toBeTruthy();
@@ -266,7 +249,7 @@ describe("assembly symmetry's Scene other row", () => {
 
     await open(heterodimerCif(), AsymmetricSymmetry);
     await pick();
-    await click(button(body()!, 'Fetch'));
+    await click(button(body()!, 'Show'));
     // an answer found by running: the row stays, its reason in place of the body
     expect(inspector().textContent).toContain('RCSB PDB lists no symmetry for this assembly but C1');
     expect(symmetryRow()!.textContent).toContain('Not available: RCSB PDB lists no symmetry');
