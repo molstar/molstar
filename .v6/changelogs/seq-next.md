@@ -1,6 +1,6 @@
 ## Seq\* (next): a new implementation of SeqViewSpec and its viewer
 
-- `@molstar/seqx-core`, `@molstar/seqx-viewer` and `@molstar/seqx-examples` (`packages/seq`, temporary names until
+- `@molstar/seq-core`, `@molstar/seq-viewer` and `@molstar/seq-examples` (`packages/seq`, temporary names until
   they replace the current Seq\* packages): SeqViewSpec, a language for sequence views as a tree (JSON, printed as
   S-expressions), over one coordinate model where data on one system shows on every system it maps to.
 - The core: the language and its builder; queries (ranges, items, nodes, labels in `index` and `ordinal` numberings);

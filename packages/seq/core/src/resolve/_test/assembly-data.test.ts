@@ -13,8 +13,8 @@ import {
   readSeq,
   type SeqData,
   seqToValue,
-} from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
+} from '@molstar/seq-core/data';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadGenome } from '../genome.js';
 import { resolveSpec, sourceLengths } from '../model.js';

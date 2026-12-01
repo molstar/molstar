@@ -11,7 +11,7 @@
 
 import { checkColorVision } from '@molstar/core/util/color/cvd';
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
-import { DarkTokens, inkOn, LightTokens, type SeqTokens } from '@molstar/seqx-core/render';
+import { DarkTokens, inkOn, LightTokens, type SeqTokens } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { schemeProvenance } from '../provenance.js';
 import { BuiltInSchemes, compileChannel, contrastRgba, namedList, type SchemeEntry, toRgb } from '../index.js';

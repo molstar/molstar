@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { exampleStory } from '../../examples/example-root.js';
 import {
@@ -17,7 +17,7 @@ import {
 } from './square-gestures.js';
 import { hideKind, hoverStrongestStem, ringStoryView } from './views.js';
 
-// The genome ring (Design › Genome ring), `@molstar/seqx-ext-rondo`'s showcase: GRCh38's 23 chromosomes, 12,000
+// The genome ring (Design › Genome ring), `@molstar/seq-ext-rondo`'s showcase: GRCh38's 23 chromosomes, 12,000
 // generated links, UCSC's recorded cytobands, through `rondoRing`; a viewer composed with `rondoViewer` (the fallback's
 // with none). A story a default of the design, each the canvas and the SVG of one view, in the toolbar's theme (light or
 // dark; the last story dark).

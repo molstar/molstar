@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { uniprotEntry } from './uniprot.js';
 
 // p53 from UniProt's own file: the REST entry of P04637 (`fixtures/p53/P04637.json`, trimmed, never reshaped), its

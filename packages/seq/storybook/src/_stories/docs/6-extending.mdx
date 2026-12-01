@@ -15,11 +15,11 @@ way an extension's are.
 smaller one:
 
 ```ts
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 
 const base = DefaultSeqViewerSpec();
 const viewer = createSeqViewer(
@@ -50,8 +50,8 @@ What the library provides, and what stays with the application:
 
 ## An extension
 
-An extension is one descriptor, made by `defineExtension` (`@molstar/seqx-core/extension`) or, with viewer parts,
-`defineViewerExtension` (`@molstar/seqx-viewer/extension`):
+An extension is one descriptor, made by `defineExtension` (`@molstar/seq-core/extension`) or, with viewer parts,
+`defineViewerExtension` (`@molstar/seq-viewer/extension`):
 
 - **`id`**: its namespace. Every name it adds is `<id>:<name>`, and `seq` is reserved.
 - **`version`**, and **`requires`**: the language versions it was written for.
@@ -78,7 +78,7 @@ nothing changed:
 - a behavior with a part over the canvas (`attach`), called only when the viewer is mounted.
   [Features › Extensibility](?path=/story/seq-next-features-extensibility--toggled-at-run-time).
 
-**The contract** an extension imports is one entry, `@molstar/seqx-core/extension`. The rest of the core may change in a
+**The contract** an extension imports is one entry, `@molstar/seq-core/extension`. The rest of the core may change in a
 `0.x` minor version.
 
 ## Fallbacks
@@ -90,7 +90,7 @@ the version the spec needs, and keeps the extension's params unread. See
 
 ## The example: the genome ring
 
-`@molstar/seqx-ext-rondo` is built only on the public extension contract, with two entries. `rondo` is headless (the CLI
+`@molstar/seq-ext-rondo` is built only on the public extension contract, with two entries. `rondo` is headless (the CLI
 and `createSeqContext` compose it), and `rondoViewer` adds its commands and binding.
 
 | It ships           | Kind                                                  | Without it                       |
@@ -114,7 +114,7 @@ The hover card is composed by **card providers**, registry entries of kind `card
 name, and each adds rows to the card and phrases to the live region:
 
 ```ts
-import type { CardProviderEntry } from '@molstar/seqx-viewer/card-provider';
+import type { CardProviderEntry } from '@molstar/seq-viewer/card-provider';
 
 const assayCard: CardProviderEntry = {
   kind: 'card-provider',

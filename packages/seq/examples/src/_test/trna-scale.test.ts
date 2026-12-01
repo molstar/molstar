@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
 import type { Node } from '@molstar/core/repr/tree';
-import { DataStore } from '@molstar/seqx-core/data';
+import { DataStore } from '@molstar/seq-core/data';
 import {
   attachSources,
   bundledTextMetrics,
@@ -14,9 +14,9 @@ import {
   type GridLay,
   LightTokens,
   Renderer,
-} from '@molstar/seqx-core/render';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/render';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
 import { ScaleSize } from '../trna/data.js';

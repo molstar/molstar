@@ -12,8 +12,8 @@
 
 import { CategoryColumn, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import { type SequenceAlphabet, standardComponent } from '@molstar/core/util/sequence-constants';
-import { inlineSeq, SeqRuntime, seqToValue, type Tables } from '@molstar/seqx-core/data';
-import { unitRange } from '@molstar/seqx-core/lang';
+import { inlineSeq, SeqRuntime, seqToValue, type Tables } from '@molstar/seq-core/data';
+import { unitRange } from '@molstar/seq-core/lang';
 import { ImplicitLinear } from './linear.js';
 import type { AccessPlan, SystemEntry } from './model.js';
 import type { Edge } from './paths.js';

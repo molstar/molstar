@@ -1,9 +1,9 @@
 {
-  "name": "@molstar/seqx-render-cli",
+  "name": "@molstar/seq-render-cli",
   "version": "6.0.0-dev.0",
   "private": true,
   "type": "module",
-  "description": "Seq* (next) seqx-render: a SeqViewSpec file to SVG or PNG, headless",
+  "description": "Seq* (next) seq-render: a SeqViewSpec file to SVG or PNG, headless",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"
@@ -31,7 +31,7 @@
   "dependencies": {
     "@resvg/resvg-js": "catalog:",
     "@molstar/core": "workspace:*",
-    "@molstar/seqx-core": "workspace:*",
+    "@molstar/seq-core": "workspace:*",
     "tslib": "catalog:"
   },
   "devDependencies": {
@@ -41,6 +41,6 @@
     "@molstar/test-harness": "workspace:*"
   },
   "bin": {
-    "seqx-render": "./bin/seqx-render.mjs"
+    "seq-render": "./bin/seq-render.mjs"
   }
 }

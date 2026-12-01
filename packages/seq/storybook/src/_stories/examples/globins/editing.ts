@@ -5,9 +5,9 @@
  */
 
 import { resolveAddress } from '@molstar/core/repr/tree';
-import { theme } from '@molstar/seqx-core/lang';
-import { copiesPatch, HemoglobinSection } from '@molstar/seqx-examples/globins/hemoglobin';
-import type { EditingBehavior } from '@molstar/seqx-viewer/behaviors/editing';
+import { theme } from '@molstar/seq-core/lang';
+import { copiesPatch, HemoglobinSection } from '@molstar/seq-examples/globins/hemoglobin';
+import type { EditingBehavior } from '@molstar/seq-viewer/behaviors/editing';
 import type { EditingSession } from '../../features/editing/compose.js';
 
 // The Globins' editing views, DOM-free: the story and its headless twin call these on an

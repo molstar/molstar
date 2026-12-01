@@ -5,9 +5,9 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { checkSeqSpec } from '@molstar/seqx-core/lang';
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { checkSeqSpec } from '@molstar/seq-core/lang';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { BuilderCases, shown } from '../builder-compose.js';

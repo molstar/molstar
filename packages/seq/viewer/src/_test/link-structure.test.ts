@@ -11,11 +11,11 @@
 
 import { State } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { EmptyLocation, type Location, location, locationsEqual, unionLocations } from '@molstar/seqx-core/query';
-import { seqToValue } from '@molstar/seqx-core/data';
-import { atomsSystemOf, nodeAddress } from '@molstar/seqx-core/resolve';
-import type { RangesLay } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { EmptyLocation, type Location, location, locationsEqual, unionLocations } from '@molstar/seq-core/query';
+import { seqToValue } from '@molstar/seq-core/data';
+import { atomsSystemOf, nodeAddress } from '@molstar/seq-core/resolve';
+import type { RangesLay } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { type ChannelLook, type LinkStructureOptions, linkStructure, type StructureTarget } from '../link-structure.js';

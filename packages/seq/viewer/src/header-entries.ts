@@ -5,8 +5,8 @@
  */
 
 import type { Value } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { type Box, HeaderStateNames, type HiddenTrack } from '@molstar/seqx-core/render';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import { type Box, HeaderStateNames, type HiddenTrack } from '@molstar/seq-core/render';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { HeadersBehavior } from './behaviors/headers.js';
 import type { CardProviderEntry } from './card-provider.js';

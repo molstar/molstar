@@ -12,14 +12,14 @@
 // are painted; the plasmid's strip draws its axis; and the parts are placed beside the view, never over it: in the
 // document's flow around the canvas (jsdom lays nothing out: the boxes are read from the styles the mount sets).
 
-import { GlobinsViews, P53Views, PlasmidViews, type ExampleView } from '@molstar/seqx-examples';
-import type { NavigatorRenderer } from '@molstar/seqx-core/render/navigator';
-import { regionSeqText } from '@molstar/seqx-examples/p53/region';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { mountToolbar } from '@molstar/seqx-viewer/mount-toolbar';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { GlobinsViews, P53Views, PlasmidViews, type ExampleView } from '@molstar/seq-examples';
+import type { NavigatorRenderer } from '@molstar/seq-core/render/navigator';
+import { regionSeqText } from '@molstar/seq-examples/p53/region';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { mountToolbar } from '@molstar/seq-viewer/mount-toolbar';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
-import { loadLegendEyes } from '@molstar/seqx-viewer/mount-legend';
+import { loadLegendEyes } from '@molstar/seq-viewer/mount-legend';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** A canvas's 2D context that takes every call and records the fills of `fillRect` (their `fillStyle`). */
@@ -147,7 +147,7 @@ describe('the navigators’ stories, mounted', () => {
     tags: ['medium'],
   }, async () => {
     await story(GlobinsViews.find((v) => v.id === 'scale-navigators')!);
-    const toolbar = target!.querySelector<HTMLElement>('.seqx-toolbar')!;
+    const toolbar = target!.querySelector<HTMLElement>('.seq-toolbar')!;
     const canvas = target!.querySelector<HTMLElement>('[role="application"]')!;
     const overview = target!.querySelector<HTMLElement>('[data-navigator="overview"]')!;
     const mini = target!.querySelector<HTMLElement>('[data-navigator="miniature"]')!;

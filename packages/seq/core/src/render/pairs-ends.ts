@@ -12,8 +12,8 @@
 // groups, `ResolvedBlock.copy`). A pair between two systems with an end on split copies its data names no unit of is
 // on no copy (never a guessed one): flagged, said by the layer (`seq.render.pairs.copy`).
 
-import { composeEdges, type Path, projectRanges, type PairsData, type StaticModel } from '@molstar/seqx-core/resolve';
-import { cellOffset, type ResolvedSection } from '@molstar/seqx-core/view';
+import { composeEdges, type Path, projectRanges, type PairsData, type StaticModel } from '@molstar/seq-core/resolve';
+import { cellOffset, type ResolvedSection } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 
 /** The ends drawn in a section: each entry's two ends' centres as display units (NaN: not on it), and its pair. */

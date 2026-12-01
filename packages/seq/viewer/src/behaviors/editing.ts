@@ -10,14 +10,14 @@
 // entered and left (navigation); and a gesture's preview, a model method and never a command (it runs per pointer
 // move), that ends in one patch (`endPreview`) or nothing (`cancelPreview`, Esc).
 
-import { collapsedSection } from '@molstar/seqx-core/render';
-import { blockOverridesOf } from '@molstar/seqx-core/view';
+import { collapsedSection } from '@molstar/seq-core/render';
+import { blockOverridesOf } from '@molstar/seq-core/view';
 import type { Op, Patch } from '@molstar/core/repr/patch';
 import { type Node, resolveAddress, type Value } from '@molstar/core/repr/tree';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { EditOutcome, SelectionModel, SpecModel, ViewModel } from '@molstar/seqx-viewer/models';
-import type { EditContext, EditOrigin } from '@molstar/seqx-viewer/ports';
-import { hiddenTracksOf } from '@molstar/seqx-viewer/models/hidden-tracks';
+import type { EditOutcome, SelectionModel, SpecModel, ViewModel } from '@molstar/seq-viewer/models';
+import type { EditContext, EditOrigin } from '@molstar/seq-viewer/ports';
+import { hiddenTracksOf } from '@molstar/seq-viewer/models/hidden-tracks';
 
 /** What an editing command is given: the node it edits, and what each needs. */
 export interface EditingContext {

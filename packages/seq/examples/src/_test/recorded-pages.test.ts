@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets, PackageFolder } from '../node-assets.js';
 import {

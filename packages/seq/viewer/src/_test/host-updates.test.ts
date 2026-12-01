@@ -9,10 +9,10 @@
 // reopen that fails is an issue and the reading before it stays; a source gone stops listening.
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { FormatRuntime, OpenedSource } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { keySet, location } from '@molstar/seqx-core/query';
-import { nodeAddress, resolveSpec } from '@molstar/seqx-core/resolve';
+import type { FormatRuntime, OpenedSource } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { keySet, location } from '@molstar/seq-core/query';
+import { nodeAddress, resolveSpec } from '@molstar/seq-core/resolve';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SelectionModel } from '../models/selection.js';

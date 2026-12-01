@@ -11,9 +11,9 @@
 // CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
 import { readFileSync } from 'node:fs';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { FakeStructureViewer } from '../../../support/fake-structure/fake-viewer.js';

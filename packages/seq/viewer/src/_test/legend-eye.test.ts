@@ -11,7 +11,7 @@
 // over several layers has one button opening a menu of them; `layers: false` drops it. The header's "Hidden layers"
 // and the eye read one state (two consumers in one test).
 
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { headerMenu } from '../header-entries.js';

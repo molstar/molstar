@@ -23,9 +23,9 @@ import {
   type ShapeInfo,
   type SystemInfo,
   seqToValue,
-} from '@molstar/seqx-core/data';
+} from '@molstar/seq-core/data';
 // the runtime by its own module (the inline sources' reader): no barrel between a lazy chunk and the eager code
-import { SeqRuntime } from '@molstar/seqx-core/data/seq-runtime';
+import { SeqRuntime } from '@molstar/seq-core/data/seq-runtime';
 import type { AssemblyEntry } from './genome.js';
 import { GenomeIssues } from './genome-issues.js';
 import { type EndUnits, readPairs } from './held.js';

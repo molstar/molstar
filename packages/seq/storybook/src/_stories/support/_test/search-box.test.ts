@@ -12,9 +12,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountSearchBox, SearchRestMs } from '../search-box.js';
 
@@ -28,8 +28,8 @@ function exported(specifier: string): boolean {
   const pkgs: Record<string, string> = {
     '@molstar/core': 'packages/core',
     '@molstar/ui': 'packages/ui',
-    '@molstar/seqx-core': 'packages/seq/core',
-    '@molstar/seqx-viewer': 'packages/seq/viewer',
+    '@molstar/seq-core': 'packages/seq/core',
+    '@molstar/seq-viewer': 'packages/seq/viewer',
   };
   const folder = pkgs[m[1]];
   if (!folder) return false;
@@ -83,7 +83,7 @@ async function make(initial?: string) {
   const off = mountSearchBox(v, el, initial ? { initial } : {});
   await vi.advanceTimersByTimeAsync(64);
   const input = el.querySelector<HTMLInputElement>('input')!;
-  const count = () => el.querySelector('.seqx-search-count')!.textContent;
+  const count = () => el.querySelector('.seq-search-count')!.textContent;
   const type = async (text: string) => {
     input.value = text;
     input.dispatchEvent(new Event('input', { bubbles: true }));

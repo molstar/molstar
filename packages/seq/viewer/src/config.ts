@@ -7,18 +7,18 @@
 // The viewer's configuration items of the first slice (_spec/README.md "Configuration"): one default object of the
 // shape the models read. Where a behavior could go more than one way, it is an item here with the recommended default.
 
-import { configItem, type SeqConfigItem } from '@molstar/seqx-core/context';
-import { DefaultMaxBlockValues } from '@molstar/seqx-core/data';
-import { DefaultSpecBounds, type SpecBounds } from '@molstar/seqx-core/lang';
+import { configItem, type SeqConfigItem } from '@molstar/seq-core/context';
+import { DefaultMaxBlockValues } from '@molstar/seq-core/data';
+import { DefaultSpecBounds, type SpecBounds } from '@molstar/seq-core/lang';
 import {
   DefaultRowsZoom,
   DefaultZoomStrip,
   type PositionsRailMode,
   type RailPlace,
   type RowsRailMode,
-} from '@molstar/seqx-core/render';
-import type { ZoomOverBlocks } from '@molstar/seqx-core/render/window';
-import { DefaultStoryConfig, type StoryConfig } from '@molstar/seqx-core/story';
+} from '@molstar/seq-core/render';
+import type { ZoomOverBlocks } from '@molstar/seq-core/render/window';
+import { DefaultStoryConfig, type StoryConfig } from '@molstar/seq-core/story';
 
 /** What the models and behaviors read; read-only after composition. */
 export interface ViewerConfig {

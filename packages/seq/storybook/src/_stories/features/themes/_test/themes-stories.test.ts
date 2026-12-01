@@ -7,11 +7,11 @@
 
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import { type Node, resolveAddress } from '@molstar/core/repr/tree';
-import { FeatureViews, P53Views } from '@molstar/seqx-examples';
-import { BuiltInSchemes } from '@molstar/seqx-core/theme/index';
-import { LetterSchemes } from '@molstar/seqx-examples/p53/themes';
+import { FeatureViews, P53Views } from '@molstar/seq-examples';
+import { BuiltInSchemes } from '@molstar/seq-core/theme/index';
+import { LetterSchemes } from '@molstar/seq-examples/p53/themes';
 import { DomHost } from '@molstar/ui/dom';
-import { loadLegendEyes } from '@molstar/seqx-viewer/mount-legend';
+import { loadLegendEyes } from '@molstar/seq-viewer/mount-legend';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditingSession } from '../../editing/compose.js';
 import { EditingThemes, SchemesGallery, Themes } from '../themes.stories.js';

@@ -12,9 +12,9 @@ import {
   type NumberingOf,
   parseLabel,
   type QuerySystem,
-} from '@molstar/seqx-core/query';
-import type { NumberingEntry, StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/query';
+import type { NumberingEntry, StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { fontSize } from './config.js';
 import { Anchor, drawPass, grown, NoColor, type PassName, type PassWriter, passDraws } from './draw-lists.js';

@@ -44,7 +44,7 @@ import {
   type StructureSide,
   structureFacts,
   viewerItem,
-} from '@molstar/seqx-viewer/headless';
+} from '@molstar/seq-viewer/headless';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import type { PendingWork } from '../../engine/settle.js';

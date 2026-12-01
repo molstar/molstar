@@ -6,7 +6,7 @@
 
 import { printAddress } from '@molstar/core/repr/tree';
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, type SeqSpecBuilder } from '@molstar/seqx-core/lang';
+import { createSeqSpec, type SeqSpecBuilder } from '@molstar/seq-core/lang';
 import type { Derived } from './derived.js';
 import {
   Cdk2Features,

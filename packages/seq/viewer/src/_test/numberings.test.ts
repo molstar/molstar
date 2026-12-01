@@ -9,9 +9,9 @@
 // shows, an address in a numbering is followed, a copied address is printed in the numbering asked; and the ruler's
 // labels drawn on the canvas are the SVG's.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { rangesLocation } from '@molstar/seqx-core/query';
-import { renderSvg } from '@molstar/seqx-core/render/render-svg';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { rangesLocation } from '@molstar/seq-core/query';
+import { renderSvg } from '@molstar/seq-core/render/render-svg';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';

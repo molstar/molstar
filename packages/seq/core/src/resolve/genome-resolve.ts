@@ -10,7 +10,7 @@
 
 import { hashString } from '@molstar/core/data/util/hash-functions';
 import type { Node, Value } from '@molstar/core/repr/tree';
-import type { Coverage, SystemInfo } from '@molstar/seqx-core/data';
+import type { Coverage, SystemInfo } from '@molstar/seq-core/data';
 import { assemblyEntry } from './assemblies.js';
 import type { AssemblyEntry } from './genome.js';
 import { type AssemblyBuild, lengthKey } from './model-assemblies.js';

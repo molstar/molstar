@@ -5,8 +5,8 @@
  */
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { describeKeys } from '@molstar/seqx-viewer/keys';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { describeKeys } from '@molstar/seq-viewer/keys';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The keys panel's DOM (_spec/README.md "Behaviors", keysPanel): a lazy chunk, asked for at the panel's first open.
 // Internal: the behavior is the way in.
@@ -20,7 +20,7 @@ export function mountKeysPanel(
 ): () => void {
   const doc = container.ownerDocument;
   const panel = doc.createElement('div');
-  panel.className = 'msui-surface seqx-keys-panel';
+  panel.className = 'msui-surface seq-keys-panel';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Keys and gestures');
   Object.assign(panel.style, {

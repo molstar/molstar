@@ -8,9 +8,9 @@
 // closure along the map itself, path issues and their places, sources named and bound, lengths not known yet.
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { evaluateQuery, type Location, rangesLocation } from '@molstar/seqx-core/query';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { evaluateQuery, type Location, rangesLocation } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { GeneticCodes } from '../codon.js';
 import { createResolver, resolveSpec } from '../model.js';

@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { withViewKind } from '@molstar/seqx-core/resolve';
+import { withViewKind } from '@molstar/seq-core/resolve';
 
 // The values layer's reference lines' door (_spec/README.md "Render", Layer types, `values`: lazy): the lines' reading,
 // layout, drawing, labels and words (`values-reference.ts`) load the first time a spec holds a values layer with a

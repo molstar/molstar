@@ -5,11 +5,11 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { recordDrawLists } from '@molstar/seqx-core/render';
-import { type ExampleView, FilesViews, TableFiles } from '@molstar/seqx-examples';
-import { nodeFixtureAssets, PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { recordDrawLists } from '@molstar/seq-core/render';
+import { type ExampleView, FilesViews, TableFiles } from '@molstar/seq-examples';
+import { nodeFixtureAssets, PackageFolder } from '@molstar/seq-examples/node-assets';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fileHead, filesOf, printSources } from '../file-head.js';
 

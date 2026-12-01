@@ -11,8 +11,8 @@
 // by system: two sections on one system show the same.
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
-import { EmptyLocation, type Location, type LocationPart, location } from '@molstar/seqx-core/query';
-import { type Path, projectRanges, type StaticModel } from '@molstar/seqx-core/resolve';
+import { EmptyLocation, type Location, type LocationPart, location } from '@molstar/seq-core/query';
+import { type Path, projectRanges, type StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedView } from './view.js';
 
 export interface ProjectOptions {

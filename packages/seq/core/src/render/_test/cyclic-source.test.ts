@@ -9,11 +9,11 @@
 // wrap the origin and a GFF3 row that ends past the length are drawn as they are over the same letters inline.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { type FormatRuntime, inlineSeq, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { type FormatRuntime, inlineSeq, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { FakeClock } from '../../data/_test/synthetic.js';
-import { resolveSpec, sourceLengths } from '@molstar/seqx-core/resolve';
+import { resolveSpec, sourceLengths } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { type RangesLay, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

@@ -6,8 +6,8 @@
 
 import { ReactiveModel, type ReadonlyState, State } from '@molstar/core/reactive';
 import { type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
-import type { Want } from '@molstar/seqx-core/data';
-import { NavWindowFlags, overviewWidth, type WindowPart } from '@molstar/seqx-core/render';
+import type { Want } from '@molstar/seq-core/data';
+import { NavWindowFlags, overviewWidth, type WindowPart } from '@molstar/seq-core/render';
 import {
   type NavigatorFrame,
   type NavigatorFrameInput,
@@ -16,27 +16,27 @@ import {
   navigatorBox,
   type NavigatorWindow,
   windowText,
-} from '@molstar/seqx-core/render/navigator';
-import type { SquareNavigator } from '@molstar/seqx-core/render/navigator-square';
-import { isSquareNavigator } from '@molstar/seqx-core/render/navigator-square-kind';
+} from '@molstar/seq-core/render/navigator';
+import type { SquareNavigator } from '@molstar/seq-core/render/navigator-square';
+import { isSquareNavigator } from '@molstar/seq-core/render/navigator-square-kind';
 import {
   axisTotal,
   type ResolvedNavigator,
   type ResolvedView,
   resolveNavigatorNode,
   ViewIssues,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import type {
   NavigateBehavior,
   NavigatorBehavior,
   RowsBehavior,
   RowsRailGesture,
-} from '@molstar/seqx-viewer/behaviors';
+} from '@molstar/seq-viewer/behaviors';
 // the module, not the barrel: the behaviors' providers make this model (an import cycle through the barrel)
-import { windowIdle } from '@molstar/seqx-viewer/behaviors/window';
-import type { ModifierState } from '@molstar/seqx-viewer/bindings';
-import type { ViewSnapshot } from '@molstar/seqx-viewer/models';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import { windowIdle } from '@molstar/seq-viewer/behaviors/window';
+import type { ModifierState } from '@molstar/seq-viewer/bindings';
+import type { ViewSnapshot } from '@molstar/seq-viewer/models';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import { blockOfUnit, blockSwitchRange } from './block-switch.js';
 import { DragSlop } from './input.js';
 import { setNarrowed } from './narrowed.js';

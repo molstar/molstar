@@ -34,7 +34,7 @@
   "dependencies": {
     "@molstar/core": "workspace:*",
     "@molstar/graphics": "workspace:*",
-    "@molstar/seqx-viewer": "workspace:*",
+    "@molstar/seq-viewer": "workspace:*",
     "@molstar/struct-plugin": "workspace:*",
     "@molstar/ui": "workspace:*",
     "tslib": "catalog:"

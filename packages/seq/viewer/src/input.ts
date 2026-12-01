@@ -19,13 +19,13 @@ import {
   type Hit as RenderHit,
   type SectionLayout,
   type WindowPart,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 import type { HeaderActionEntry } from './header-entries.js';
 import { type PartCursor, partCursor } from './part-cursor.js';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
 import { DomHost } from '@molstar/ui/dom/host';
-import { type Location, rangesLocation } from '@molstar/seqx-core/query';
-import { type Axis, blockSpan } from '@molstar/seqx-core/view';
+import { type Location, rangesLocation } from '@molstar/seq-core/query';
+import { type Axis, blockSpan } from '@molstar/seq-core/view';
 import {
   CladeActions,
   type KeyChord,
@@ -33,7 +33,7 @@ import {
   type ModifierState,
   modifiersOf,
   parseChord,
-} from '@molstar/seqx-viewer/bindings';
+} from '@molstar/seq-viewer/bindings';
 import { changeKindOf } from './commands.js';
 import type {
   HoverBehavior,
@@ -46,9 +46,9 @@ import type {
   RowsRailWindow,
   SelectBehavior,
   WindowBehavior,
-} from '@molstar/seqx-viewer/behaviors';
-import { isDragSelect } from '@molstar/seqx-viewer/behaviors/select';
-import { trackOfLayer } from '@molstar/seqx-viewer/behaviors/two-axes';
+} from '@molstar/seq-viewer/behaviors';
+import { isDragSelect } from '@molstar/seq-viewer/behaviors/select';
+import { trackOfLayer } from '@molstar/seq-viewer/behaviors/two-axes';
 import { RingCut } from './ring-cut.js';
 import { SectionRailGesture, SectionWheel, scrolledSection } from './section-scroll.js';
 import {
@@ -64,9 +64,9 @@ import {
   cellOffset,
   offsetOf,
   unobservedRanges,
-} from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
-import { BridgeView } from '@molstar/seqx-viewer/models/bridge-hooks';
+import { BridgeView } from '@molstar/seq-viewer/models/bridge-hooks';
 
 // The viewer's input (_spec/README.md "Input"): pointer, wheel and key events in canvas coordinates (CSS px from the
 // canvas's top left), DOM-free, so the mounted UI only translates events and a test drives the same calls. Every

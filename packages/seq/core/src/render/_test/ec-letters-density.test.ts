@@ -9,7 +9,7 @@
 // width the smallest letter needs, so there is no step with some cells lettered and some not.
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
+import type { FormatRuntime } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { type DensityStep, DefaultRenderConfig, densityStep } from '../index.js';
 import { renderSvg } from '../render-svg.js';

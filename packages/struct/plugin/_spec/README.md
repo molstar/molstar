@@ -2744,7 +2744,7 @@ its first use (`plugin.models.sequence.viewer()`) from a chunk of its own (`runt
 sequence loads none of Seq\*; a UI mounts this viewer. Why headless and in the plugin: the link, the sequence commands
 and SeqViewSpec loading work with no UI (a host, a test).
 
-- **Viewer**: the plugin imports `@molstar/seqx-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
+- **Viewer**: the plugin imports `@molstar/seq-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
   target, the ports' types, the structure link, the core's entries a headless spec lists), never its views or its
   default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime and the core's layer
   types; the hover, navigate, select, addressing and editing behaviors; no story (a jump is a cut); its assets read as

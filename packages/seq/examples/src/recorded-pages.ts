@@ -6,7 +6,7 @@
 
 import type { AssetRangeReader } from '@molstar/core/util/assets';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
+import type { FormatRuntime } from '@molstar/seq-core/data';
 
 // Real files recorded as pages (_spec/README.md "Fixtures"): the 64 KiB pages a runtime read of a published file
 // (core's page size), kept byte for byte in one JSON file beside where the file would be (`<uri>.pages.json`), so a

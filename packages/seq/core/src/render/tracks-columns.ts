@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ResolvedLayer, ResolvedTrack, ResolvedView } from '@molstar/seqx-core/view';
+import type { ResolvedLayer, ResolvedTrack, ResolvedView } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 import { ChevronPx, CountGapPx, groupCount } from './groups-hooks.js';
 import { elide, type TextMetrics } from './text.js';

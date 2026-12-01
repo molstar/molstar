@@ -5,8 +5,8 @@
  */
 
 import { type Node, parseAddress } from '@molstar/core/repr/tree';
-import type { Viewport as RenderViewport } from '@molstar/seqx-core/render';
-import type { Axis, ResolvedSection, ResolvedView } from '@molstar/seqx-core/view';
+import type { Viewport as RenderViewport } from '@molstar/seq-core/render';
+import type { Axis, ResolvedSection, ResolvedView } from '@molstar/seq-core/view';
 import { axesEqual, axisKey, axisTotal, breakHolding, nearestOffsetOf, offsetOf, positionAt } from './axis.js';
 
 // The view's scroll groups (_spec/README.md "ViewModel"): a section's state and the group whose range it shows, sections

@@ -12,7 +12,7 @@ import { printJson } from '@molstar/core/repr/codecs/json';
 import type { Node } from '@molstar/core/repr/tree';
 import { zip } from '@molstar/core/util/zip/zip';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
-import { createSeqSpec } from '@molstar/seqx-viewer/headless';
+import { createSeqSpec } from '@molstar/seq-viewer/headless';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StructPluginConfigPatch } from '../../../config.js';
 import type { StructPlugin } from '../../../plugin.js';

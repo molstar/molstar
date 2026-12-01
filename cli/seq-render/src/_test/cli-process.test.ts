@@ -19,7 +19,7 @@ import { itWithin } from '@molstar/test-harness/timing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { decodePng, JsonText, p53Tracks, scratch } from './fixture.js';
 
-const Bin = fileURLToPath(new URL('../../lib/seqx-render.js', import.meta.url));
+const Bin = fileURLToPath(new URL('../../lib/seq-render.js', import.meta.url));
 const exec = promisify(execFile);
 
 const dir = scratch();
@@ -38,7 +38,7 @@ async function seqxRender(...args: string[]) {
   }
 }
 
-describe('seqx-render (built, in a process)', () => {
+describe('seq-render (built, in a process)', () => {
   it('writes an SVG and a PNG of p53’s tracks, exit 0', async () => {
     const svg = join(dir.dir, 'p53.svg');
     const png = join(dir.dir, 'p53.png');
@@ -56,7 +56,7 @@ describe('seqx-render (built, in a process)', () => {
   it('exits 2 with its usage, 1 with the spec’s issues, 4 for a missing file', async () => {
     const usage = await seqxRender(spec);
     expect(usage.code).toBe(2);
-    expect(usage.err).toContain('Usage: seqx-render');
+    expect(usage.err).toContain('Usage: seq-render');
     const bad = await seqxRender(dir.file('bad.json', '{'), '-o', join(dir.dir, 'bad.svg'));
     expect(bad.code).toBe(1);
     expect(bad.err).toMatch(/^error repr\.codec\.json\.syntax/);

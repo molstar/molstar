@@ -1,5 +1,5 @@
 import { Canvas, Meta } from '@storybook/addon-docs/blocks';
-import { SeqLanguageVersion } from '@molstar/seqx-core/lang';
+import { SeqLanguageVersion } from '@molstar/seq-core/lang';
 import * as Live from './live.stories';
 
 <Meta title="Docs/The language" />
@@ -30,7 +30,7 @@ to the viewer's models. A spec names a view state on purpose only through a ref 
 
 ## The builder
 
-Most specs are written with the typed builder, `createSeqSpec` from `@molstar/seqx-core/lang`. Every call that adds a
+Most specs are written with the typed builder, `createSeqSpec` from `@molstar/seq-core/lang`. Every call that adds a
 node returns its **address**, typed by its kind. You pass that handle wherever a reference is wanted, and passing a
 handle of the wrong kind is a type error. `build()` gives the normalized tree, and `check()` gives its issues.
 

@@ -7,7 +7,7 @@
 // An item that starts in an earlier tile is drawn when the view lies wholly past that tile's edge: a region's answer
 // holds the items overlapping it, so every item in view has its marks, once.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, type RangesLay, type RingPlacement } from '../index.js';
 import { BigRuntime } from './fixtures.js';

@@ -63,7 +63,7 @@ interface ServerResponse {
 /** The plugin, to register in `storybook/packages.ts` as this package's `plugins`. */
 export function seqExampleFixtures(root: string = FixturesRoot) {
   return {
-    name: 'seqx-example-fixtures',
+    name: 'seq-example-fixtures',
     configureServer(server: { middlewares: Middlewares }) {
       server.middlewares.use((req, res, next) => {
         // GET and HEAD only: any other method is the server's to answer

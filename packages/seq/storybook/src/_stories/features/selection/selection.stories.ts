@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { P53Views } from '@molstar/seqx-examples';
+import { P53Views } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { selectionStory } from './selection-root.js';
 

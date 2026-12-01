@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { cellOffset } from '@molstar/seqx-viewer/models';
-import type { BehaviorProvider } from '@molstar/seqx-viewer/viewer-spec';
+import { cellOffset } from '@molstar/seq-viewer/models';
+import type { BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
 import { type AddressingBehavior, addressingBehavior } from './addressing.js';
 import { type CopyWrite, copyLettersCommand } from './copy.js';
 import type { CursorBehavior } from './cursor.js';

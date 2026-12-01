@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { legendRows } from '@molstar/seqx-viewer/legends';
-import { type LegendPartOptions, mountLegend } from '@molstar/seqx-viewer/mount-legend';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { legendRows } from '@molstar/seq-viewer/legends';
+import { type LegendPartOptions, mountLegend } from '@molstar/seq-viewer/mount-legend';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The legends story's composition, DOM-free but for the elements it is given: the story and its headless twin call it.
 // One legend part placed three ways by the host (a track header's line, a side panel, a band under the canvas) and the

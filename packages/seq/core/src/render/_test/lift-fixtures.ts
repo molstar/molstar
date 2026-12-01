@@ -10,9 +10,9 @@
 // section with the genes drawn through it. The truths are the runs' arithmetic, computed here.
 
 import { categoryColumn, type Node } from '@molstar/core/repr/tree';
-import type { PairsList, SeqData, SeqPair } from '@molstar/seqx-core/data';
-import { binPairs, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
+import type { PairsList, SeqData, SeqPair } from '@molstar/seq-core/data';
+import { binPairs, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
 
 export const OldChromosomes = [
   { name: 'chr1', length: 100_000 },

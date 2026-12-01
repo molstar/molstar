@@ -9,8 +9,8 @@
 // clears every layer's filter in one patch. The late parts' chunk is held back here (a mock whose factory waits for a
 // gate): this file runs isolated.
 
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';

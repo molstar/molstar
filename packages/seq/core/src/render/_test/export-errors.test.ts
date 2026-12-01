@@ -8,7 +8,7 @@
 // picture's `<desc>` (escaped, the first ten and a count); a clean spec unchanged; a spec past the bounds blank.
 
 import type { Issue, Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, DefaultSpecBounds, SeqLanguageVersion } from '@molstar/seqx-core/lang';
+import { createSeqSpec, DefaultSpecBounds, SeqLanguageVersion } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { withIssues } from '../export.js';
 import { DrawLists, drawListsToSvg } from '../index.js';

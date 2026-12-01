@@ -9,9 +9,9 @@
 // each block's form (`whole` for a molecule, `residues` for a polymer, `atoms` on the atoms system) and its label (a
 // molecule's name, else its one component, else its id).
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { type Location, location } from '@molstar/seqx-core/query';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { type Location, location } from '@molstar/seq-core/query';
+import { resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { moleculesSpec } from '../../render/_test/molecules-fixtures.js';
 import { projectOntoView, resolveView } from '../index.js';

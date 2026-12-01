@@ -7,9 +7,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkSeqSpec } from '@molstar/seqx-core/lang';
-import { GlobinsViews, P53Views } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { checkSeqSpec } from '@molstar/seq-core/lang';
+import { GlobinsViews, P53Views } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../examples/_test/draw-checks.js';
 import { sanitize, storyId, TitlePrefix } from '../../story-id.js';

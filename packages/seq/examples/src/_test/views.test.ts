@@ -8,9 +8,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, SeqRuntime } from '@molstar/seqx-core/data';
-import { openModel, recordDrawLists } from '@molstar/seqx-core/render';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, SeqRuntime } from '@molstar/seq-core/data';
+import { openModel, recordDrawLists } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import { nodeFixtureAssets, PackageFolder } from '../node-assets.js';
 import { GeneFile, geneSeqText, P53 } from '../p53/data.js';
@@ -299,7 +299,7 @@ describe('the Node assets adapter', () => {
   });
 
   it('refuses a link that leads out of the folder, by the real path', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'seqx-assets-'));
+    const dir = mkdtempSync(join(tmpdir(), 'seq-assets-'));
     try {
       mkdirSync(join(dir, 'fixtures'));
       writeFileSync(join(dir, 'secret.txt'), 'secret');

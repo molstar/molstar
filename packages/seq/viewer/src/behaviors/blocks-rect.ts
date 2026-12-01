@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Location, location } from '@molstar/seqx-core/query';
-import { type Axis, axisTotal, cellOffset, elementAt } from '@molstar/seqx-core/view';
+import { type Location, location } from '@molstar/seq-core/query';
+import { type Axis, axisTotal, cellOffset, elementAt } from '@molstar/seq-core/view';
 
 // The rect of a drag on a grid over blocks (_spec/README.md "Behaviors", A rect over blocks): internal to the select
 // behavior, not re-exported by the behaviors' entry (its tests import this module).

@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { configItem } from '@molstar/seqx-core/context';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
-import { createSeqViewer } from '@molstar/seqx-viewer';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
+import { configItem } from '@molstar/seq-core/context';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
+import { createSeqViewer } from '@molstar/seq-viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
 import { describe, expect, it } from 'vitest';
 import { composedConfig, DefaultRondoConfig, RondoConfigItems } from '../config.js';
 import { rondo, rondoWith } from '../index.js';

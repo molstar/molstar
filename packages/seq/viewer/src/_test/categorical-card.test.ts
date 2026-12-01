@@ -8,7 +8,7 @@
 // A categorical grid's card (EC-35; _spec/README.md "Behaviors", hoverCard): a cell named by its two members' labels
 // and its value, whatever order the axes show them in.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';

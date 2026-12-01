@@ -5,12 +5,12 @@
  */
 
 // Seq*'s headless entry as the plugin imports it (plugin › Sequence, Viewer): in Node, no DOM, the one subpath the
-// plugin reads from `@molstar/seqx-viewer`; what it exports is the headless set, never a view.
+// plugin reads from `@molstar/seq-viewer`; what it exports is the headless set, never a view.
 
-import * as Headless from '@molstar/seqx-viewer/headless';
+import * as Headless from '@molstar/seq-viewer/headless';
 import { describe, expect, it } from 'vitest';
 
-describe('@molstar/seqx-viewer/headless', () => {
+describe('@molstar/seq-viewer/headless', () => {
   it('exports the headless set and no view; a viewer made with no target loads a spec in Node', async () => {
     expect(typeof (globalThis as { document?: unknown }).document).toBe('undefined');
     expect(Object.keys(Headless).sort()).toEqual([

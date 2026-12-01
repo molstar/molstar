@@ -9,7 +9,7 @@
 // hairline across the extent with chevrons by the strand (turned by a reversed axis); a hit on the hairline is the
 // transcript's; a view inside an intron draws the hairline from the span rows alone (EC-229); rendered to SVG too.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { GffRuntime } from '../../runtimes/gff.js';
 import { hitView, type RangesLay, recordDrawLists } from '../index.js';

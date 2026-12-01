@@ -5,16 +5,16 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { GenomeFormatsViews } from '@molstar/seqx-examples';
-import { CytobandsSection, MisreadSection } from '@molstar/seqx-examples/genomes/bed';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { GenomeFormatsViews } from '@molstar/seq-examples';
+import { CytobandsSection, MisreadSection } from '@molstar/seq-examples/genomes/bed';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { recordDrawLists } from '@molstar/seqx-core/render';
+import { recordDrawLists } from '@molstar/seq-core/render';
 import { statusIssues } from '../../../examples/status-issues.js';
 import { clickAt } from '../../selection/compose.js';
 import { fileBytes, fileHead, filesOf, printSources } from '../../files/file-head.js';

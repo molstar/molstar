@@ -6,9 +6,9 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { printAddress } from '@molstar/core/repr/tree';
-import { DefaultOpenLimits } from '@molstar/seqx-core/data';
-import { readMatrix } from '@molstar/seqx-core/data/records';
-import type { SeqSpecBuilder } from '@molstar/seqx-core/lang';
+import { DefaultOpenLimits } from '@molstar/seq-core/data';
+import { readMatrix } from '@molstar/seq-core/data/records';
+import type { SeqSpecBuilder } from '@molstar/seq-core/lang';
 import { uniprotTransform } from '../files/uniprot.js';
 import type { Derived } from './derived.js';
 import { DerivedData } from './derived-data.js';

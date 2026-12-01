@@ -6,7 +6,7 @@
 
 import { applyPatch } from '@molstar/core/repr/patch';
 import type { Node } from '@molstar/core/repr/tree';
-import { addRefPatch, type RefInput, SeqLanguage } from '@molstar/seqx-core/lang';
+import { addRefPatch, type RefInput, SeqLanguage } from '@molstar/seq-core/lang';
 import * as geneByRegion from './gene-by-region.js';
 import { GeneOffset, RegionSequence, RegionSource } from './region.js';
 import { GeneLength } from './data.js';

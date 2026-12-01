@@ -12,10 +12,10 @@ import {
   SeqRuntime,
   SourceOpenError,
   seqToValue,
-} from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { nodeAddress, ResolveIssues, resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { nodeAddress, ResolveIssues, resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it, vi } from 'vitest';
 import { StoreModel } from '../models/store.js';
 

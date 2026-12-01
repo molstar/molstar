@@ -10,7 +10,7 @@
 // attribution, what was trimmed, checksums). Run it from the package folder:
 //
 //   npx tsc -b packages/seq/examples   (from the repository root: every recorder's rules are imported built, `lib/`,
-//                                       and so are `@molstar/core` and `@molstar/seqx-core`, its references)
+//                                       and so are `@molstar/core` and `@molstar/seq-core`, its references)
 //   node --experimental-strip-types scripts/record.ts p53
 //
 // (Node maps no `.js` import to a `.ts` file, so the rules are never imported from `src/`; run with no dataset, it
@@ -535,7 +535,7 @@ async function globins(): Promise<Row[]> {
   for (const [asym, atoms] of hemeAtoms(parsed))
     if (JSON.stringify(atoms) !== JSON.stringify(HemeAtoms))
       throw new Error(`4HHB's heme ${asym} has the atoms ${JSON.stringify(atoms)}, not hemes.ts's`);
-  const { encodeSeq } = await import('@molstar/seqx-core/data');
+  const { encodeSeq } = await import('@molstar/seq-core/data');
   const files = {
     seed: join(dir, 'PF00042-seed.sto'),
     columns: join(dir, 'family-columns.tsv'),

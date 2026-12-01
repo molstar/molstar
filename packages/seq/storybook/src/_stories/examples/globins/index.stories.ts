@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { FeatureViews, GlobinsViews } from '@molstar/seqx-examples';
+import { FeatureViews, GlobinsViews } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { UniprotAttribution } from '@molstar/seqx-examples/globins/sources';
+import { UniprotAttribution } from '@molstar/seq-examples/globins/sources';
 import { storyId } from '../../story-id.js';
 
 // The Globins dataset's index (examples-and-stories): its views (each a story), the features shown on its data, and

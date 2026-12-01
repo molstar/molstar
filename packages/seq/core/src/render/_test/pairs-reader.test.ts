@@ -12,9 +12,9 @@
 
 import { murmurHash3_32 } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { binPairs, type PairsList, type SeqData, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
+import { binPairs, type PairsList, type SeqData, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
 import { describe, expect, it } from 'vitest';
 import { BuiltInLayerTypes } from '../built-ins.js';
 import { type FrameInput, type LayerType, recordDrawLists } from '../index.js';

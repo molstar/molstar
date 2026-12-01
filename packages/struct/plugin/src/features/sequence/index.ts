@@ -13,7 +13,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Archive, SeqViewer, SpecCommit } from '@molstar/seqx-viewer/headless';
+import type { Archive, SeqViewer, SpecCommit } from '@molstar/seq-viewer/headless';
 import type { RunScope } from '../../commands/types.js';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';

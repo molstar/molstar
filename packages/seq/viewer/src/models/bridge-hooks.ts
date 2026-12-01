@@ -10,7 +10,7 @@
 // `BridgeView.parts`; the view model, the input, the cursor, the describer and the viewer call it, one optional call
 // each. Why: a viewer that never shows a bridge pays for none of it.
 
-import { withViewKind } from '@molstar/seqx-core/resolve';
+import { withViewKind } from '@molstar/seq-core/resolve';
 
 /** What the bridge chunk gives the eager viewer (`bridge-view.ts`'s `BridgeViewParts`). */
 export const BridgeView: { parts?: typeof import('../bridge-view.js').BridgeViewParts } = {};

@@ -12,9 +12,9 @@
 
 // @module-tag medium
 
-import { type RangesLay } from '@molstar/seqx-core/render';
-import { ExampleViews } from '@molstar/seqx-examples';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type RangesLay } from '@molstar/seq-core/render';
+import { ExampleViews } from '@molstar/seq-examples';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 

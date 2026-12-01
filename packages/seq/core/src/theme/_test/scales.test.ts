@@ -9,7 +9,7 @@
 // a center making the default palette diverge; the sizes legend on the channel's own scale; the ramp's ticks where the
 // scale puts them; only the lists the schemes name.
 
-import { LightTokens } from '@molstar/seqx-core/render';
+import { LightTokens } from '@molstar/seq-core/render';
 import { describe, expect, it } from 'vitest';
 import {
   builtInSchemes,

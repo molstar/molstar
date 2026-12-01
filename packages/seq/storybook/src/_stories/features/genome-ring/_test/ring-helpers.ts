@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { expect } from 'vitest';
 import { turnUntil } from '../../../examples/_test/draw-checks.js';
 

@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-viewer/link-structure (_spec/README.md "Structure link"): the wiring between a viewer and a structure
+// @molstar/seq-viewer/link-structure (_spec/README.md "Structure link"): the wiring between a viewer and a structure
 // viewer a host translates for (its `side`, plain data): the viewer's hover, selection and jumps out as targets on
-// units, the side's hover, selection and focus in, through `@molstar/seqx-core/structure`. What it adds over the
+// units, the side's hover, selection and focus in, through `@molstar/seq-core/structure`. What it adds over the
 // viewer's events is per link: echoes never sent back, one selection message a frame, a stale `null` ignored, the
 // clearing at either end. No behavior, no port: a host that never calls it carries none of it.
 
@@ -17,7 +17,7 @@ import {
   location,
   locationsEqual,
   unionLocations,
-} from '@molstar/seqx-core/query';
+} from '@molstar/seq-core/query';
 import {
   DefaultSyncLimits,
   fromUnits,
@@ -26,9 +26,9 @@ import {
   type StructureTarget,
   type SyncLimits,
   toUnits,
-} from '@molstar/seqx-core/structure';
+} from '@molstar/seq-core/structure';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
-import type { PickModifiers } from '@molstar/seqx-viewer/models';
+import type { PickModifiers } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
 export type { StructureBinding, StructureTarget, SyncLimits };

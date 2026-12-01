@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DarkTokens, type RowsLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { FeatureViews } from '@molstar/seqx-examples';
+import { DarkTokens, type RowsLay, recordDrawLists } from '@molstar/seq-core/render';
+import { FeatureViews } from '@molstar/seq-examples';
 import { readFileSync } from 'node:fs';
-import { ColumnsFile, ReferenceRow } from '@molstar/seqx-examples/globins/data';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { ColumnsFile, ReferenceRow } from '@molstar/seq-examples/globins/data';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 

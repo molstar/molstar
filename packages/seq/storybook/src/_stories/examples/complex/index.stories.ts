@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ComplexViews } from '@molstar/seqx-examples';
-import { AlphaFillPolicy } from '@molstar/seqx-examples/complex/data';
+import { ComplexViews } from '@molstar/seq-examples';
+import { AlphaFillPolicy } from '@molstar/seq-examples/complex/data';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { storyId } from '../../story-id.js';
 

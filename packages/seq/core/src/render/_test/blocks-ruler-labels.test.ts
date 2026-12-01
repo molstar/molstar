@@ -8,7 +8,7 @@
 // the first track's ruler, the ruler's numbers clear of it; the default keeps the label row; a row whose first track
 // draws no ruler keeps it too.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type BlockPlacement, type Frame, recordDrawLists, type RulerLay } from '../index.js';
 import { genomeSpec, toyGenome, twoGenomesSpec } from './genome-fixtures.js';

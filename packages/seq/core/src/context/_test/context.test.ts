@@ -7,12 +7,12 @@
 import { Task } from '@molstar/core/task';
 import type { AssetManager } from '@molstar/core/util/assets';
 import { SizeLimitExceeded } from '@molstar/core/util/assets';
-import { type FormatRuntime, SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { DefaultRenderConfig, LettersType, TextLayout } from '@molstar/seqx-core/render';
-import { MoleculeLettersType } from '@molstar/seqx-core/render/letters-molecule';
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { BuiltInNavigatorPictures } from '@molstar/seqx-core/render/navigator-picture';
+import { type FormatRuntime, SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { DefaultRenderConfig, LettersType, TextLayout } from '@molstar/seq-core/render';
+import { MoleculeLettersType } from '@molstar/seq-core/render/letters-molecule';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { BuiltInNavigatorPictures } from '@molstar/seq-core/render/navigator-picture';
 import { describe, expect, it, vi } from 'vitest';
 import { composeSeqContext, configItem, SeqCoreConfig } from '../index.js';
 import { BuiltInRenderRegistry, createSeqContext } from '../default.js';

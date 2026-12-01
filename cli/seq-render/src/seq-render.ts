@@ -4,7 +4,7 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  *
- * seqx-render: a SeqViewSpec file to an SVG or a PNG (README.md). Run: node cli/seqx-render/lib/seqx-render.js <args>
+ * seq-render: a SeqViewSpec file to an SVG or a PNG (README.md). Run: node cli/seq-render/lib/seq-render.js <args>
  */
 
 import { run } from './cli.js';

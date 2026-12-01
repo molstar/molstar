@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { TrnaScaleView, TrnaViews } from '@molstar/seqx-examples';
+import { TrnaScaleView, TrnaViews } from '@molstar/seq-examples';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { storyId } from '../../story-id.js';
 

@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ExampleView } from '@molstar/seqx-examples';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { placeCard } from '@molstar/seqx-viewer/hover-card';
-import { describeKeys } from '@molstar/seqx-viewer/keys';
-import { mountToolbar } from '@molstar/seqx-viewer/mount-toolbar';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import type { ExampleView } from '@molstar/seq-examples';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { placeCard } from '@molstar/seq-viewer/hover-card';
+import { describeKeys } from '@molstar/seq-viewer/keys';
+import { mountToolbar } from '@molstar/seq-viewer/mount-toolbar';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { hostCardLines, withCardPort } from './compose.js';
@@ -30,7 +30,7 @@ export interface HoverCardModel {
 const Mono = 'font: var(--msui-text-xs) / var(--msui-leading-xs) var(--msui-font-mono);';
 
 class HoverCardRoot extends UiElement<HoverCardModel> {
-  static readonly tag = 'seqx-hover-card-root';
+  static readonly tag = 'seq-hover-card-root';
 
   protected render(model: HoverCardModel): HTMLElement {
     const root = document.createElement('div');

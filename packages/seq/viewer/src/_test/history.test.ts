@@ -10,8 +10,8 @@
 // keyboard cursor or the centre; the side buttons; a jump's motion, cut under reduced motion.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { RangesLay } from '@molstar/seqx-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { RangesLay } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseChord } from '../bindings.js';
 import { DefaultViewerConfig, viewerConfig, viewerItem } from '../config.js';

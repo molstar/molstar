@@ -6,4 +6,4 @@
 - Built-in residue, nucleotide, numeric and categorical schemes with color-blind-safe substitutes (`theme.cvdSafe`, a
   reader setting); category tokens redesigned for color-vision deficiencies.
 - Legends: a Legend part a host places (`mountLegend`), the export's legend band, legend commands; `layer.filter` with an
-  "n filtered" chip. The entry `@molstar/seqx-core/theme`.
+  "n filtered" chip. The entry `@molstar/seq-core/theme`.

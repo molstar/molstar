@@ -10,10 +10,10 @@
 // ruler, letters or any layer of a fixed height is never empty.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, SeqLanguage } from '@molstar/seqx-core/lang';
+import { createSeqSpec, SeqLanguage } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { GffRuntime } from '../../runtimes/gff.js';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { type BlockPlacement, DefaultRenderConfig, hitView, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';
 import { lanesHeight } from '../sizing.js';

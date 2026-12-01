@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { FeatureViews } from '@molstar/seqx-examples';
-import { regionSeqText } from '@molstar/seqx-examples/p53/region';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { FeatureViews } from '@molstar/seq-examples';
+import { regionSeqText } from '@molstar/seq-examples/p53/region';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {

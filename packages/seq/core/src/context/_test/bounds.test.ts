@@ -7,7 +7,7 @@
 // The context's bounds (_spec/README.md, Context): the spec's bounds a composition sets.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqLanguageVersion } from '@molstar/seqx-core/lang';
+import { SeqLanguageVersion } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { SeqCoreConfig } from '../index.js';
 import { createSeqContext } from '../default.js';

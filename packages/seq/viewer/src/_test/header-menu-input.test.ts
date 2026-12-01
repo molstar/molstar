@@ -11,8 +11,8 @@
 // on an item selects nothing under it, the pointer over the menu leaves the view (no hover, no card), keys in the menu
 // move no cursor, and `Color ▸` opens its submenu by click, hover and ArrowRight.
 
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type HeadersBehavior, HeadersProvider } from '../behaviors/headers.js';

@@ -5,9 +5,9 @@
  */
 
 import type { Issue } from '@molstar/core/repr/tree';
-import type { Want } from '@molstar/seqx-core/data';
-import type { OverlayNode, StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer, ResolvedSection, ResolvedTrack, ResolvedView } from '@molstar/seqx-core/view';
+import type { Want } from '@molstar/seq-core/data';
+import type { OverlayNode, StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedLayer, ResolvedSection, ResolvedTrack, ResolvedView } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from './axis.js';
 import type { RenderConfig } from './config.js';
 import type { PassName, PassWriter } from './draw-lists.js';

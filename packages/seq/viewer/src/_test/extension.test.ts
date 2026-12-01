@@ -9,9 +9,9 @@
 // its fallback is drawn as its type, and as the fallback again after the undo, its parts gone with it.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { type LayerType, RangesType, TracksLayout } from '@molstar/seqx-core/render';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { type LayerType, RangesType, TracksLayout } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type HeadersBehavior, HeadersProvider } from '../behaviors/headers.js';
 import { HoverProvider } from '../behaviors/providers.js';

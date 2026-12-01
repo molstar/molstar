@@ -9,10 +9,10 @@
 // direction mark; hit-testing the inverse of placement over random sections.
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { AxisTransform, Cut } from '../axis.js';
-import { rangesLocation } from '@molstar/seqx-core/query';
+import { rangesLocation } from '@molstar/seq-core/query';
 import { Round } from '../draw-lists.js';
 import { colorHex, hitView, type LettersLay, LightTokens, type RangesLay, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';

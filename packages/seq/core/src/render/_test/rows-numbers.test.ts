@@ -9,7 +9,7 @@
 // the row's own at the fit view, held and lazy; the last numbers in the right gutter clipped to the band as its rows
 // are, so a partly shown row ends at the band's foot on every side.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type Frame, type FrameInput, recordDrawLists } from '../index.js';
 import type { RowsLay } from '../rows.js';

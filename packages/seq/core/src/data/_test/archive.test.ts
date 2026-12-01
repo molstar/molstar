@@ -7,7 +7,7 @@
 import type { Node } from '@molstar/core/repr/tree';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { unzip, zip } from '@molstar/core/util/zip/zip';
-import { createSeqSpec, DefaultSpecBounds } from '@molstar/seqx-core/lang';
+import { createSeqSpec, DefaultSpecBounds } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import {
   type Archive,

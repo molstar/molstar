@@ -6,8 +6,8 @@
 
 import { knownVersion } from './sizing.js';
 import type { Issue } from '@molstar/core/repr/tree';
-import type { Coverage, Want } from '@molstar/seqx-core/data';
-import type { ResolvedSection } from '@molstar/seqx-core/view';
+import type { Coverage, Want } from '@molstar/seq-core/data';
+import type { ResolvedSection } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from './axis.js';
 import type { RenderConfig } from './config.js';
 import { coverageRead, type Overlay, type StoreReader } from './layer-type.js';

@@ -11,8 +11,8 @@
 // translates it, with its own events to fire.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { location } from '@molstar/seqx-core/query';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { location } from '@molstar/seq-core/query';
 import type { StructureSide, StructureTarget } from '../link-structure.js';
 
 export const Up = '/data/p53';

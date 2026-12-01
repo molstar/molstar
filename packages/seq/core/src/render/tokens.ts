@@ -5,7 +5,7 @@
  */
 
 import { hashString } from '@molstar/core/data/util/hash-functions';
-import { contrastRgba, inkFor, parseColor } from '@molstar/seqx-core/theme/index';
+import { contrastRgba, inkFor, parseColor } from '@molstar/seq-core/theme/index';
 
 // Colors without CSS (_spec/README.md "Render", Tokens): the token table resolves every data token (`seq-*`) and the
 // chrome tokens (`msui-*`) the draw lists use to 32-bit RGBA (`0xRRGGBBAA`). In the browser the viewer reads it once
@@ -272,7 +272,7 @@ export function builtInTokens(theme: string): SeqTokens {
 }
 
 // A spec's colors resolve through the theme entry (`resolveColor`: literals, `token:<name>`, `light-dark(a, b)`).
-export { colorHex, parseColor, resolveColor } from '@molstar/seqx-core/theme/index';
+export { colorHex, parseColor, resolveColor } from '@molstar/seq-core/theme/index';
 
 /** The color with its alpha replaced (0 to 1). */
 export function withAlpha(c: number, alpha: number): number {

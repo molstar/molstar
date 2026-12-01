@@ -10,15 +10,15 @@
 // not hold refused by its role; a values channel pending while its tiles have not arrived, staging its system.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { composeSeqContext, queryExtensionsOf } from '@molstar/seqx-core/context';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { composeSeqContext, queryExtensionsOf } from '@molstar/seq-core/context';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import {
   type PropertyColumn,
   type QueryExtensionEntry,
   type QueryFormEntry,
   type QueryPropertyEntry,
   rangesLocation,
-} from '@molstar/seqx-core/query';
+} from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import { codes, ex, glycanSpec, loc, prop, specRun } from './structures.js';
 

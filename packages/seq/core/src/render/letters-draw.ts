@@ -8,7 +8,7 @@
 // marks and carets, cells or ticks, the letters or three-letter codes on them, a chip's pill) and the hover pass, each
 // in a function of its own called through a table (`drawPass`: nothing allocated once warm).
 
-import { Black, contrastRgba, White } from '@molstar/seqx-core/theme/index';
+import { Black, contrastRgba, White } from '@molstar/seq-core/theme/index';
 import type { AxisTransform } from './axis.js';
 import { Anchor, NoColor, type PassWriter, passDraws } from './draw-lists.js';
 import type { Emphasis } from './layer-type.js';

@@ -8,8 +8,8 @@
 // (`view-folds-reveal.ts`) loads the first time a spec holds a section with a group, as render's groups chunk (core's
 // `withViewKind`: the model waits for both). Why: groups are rare; a viewer that never shows one pays nothing here.
 
-import { withViewKind } from '@molstar/seqx-core/resolve';
-import { holdsGroup } from '@molstar/seqx-core/view';
+import { withViewKind } from '@molstar/seq-core/resolve';
+import { holdsGroup } from '@molstar/seq-core/view';
 
 /** What the chunk gives the eager models (`view-folds-reveal.ts`), once landed. */
 export const GroupsView: { foldedHolding?: typeof import('./view-folds-reveal.js').foldedHolding } = {};

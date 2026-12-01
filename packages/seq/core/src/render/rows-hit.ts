@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Key, type Location, rangesLocation } from '@molstar/seqx-core/query';
+import { type Key, type Location, rangesLocation } from '@molstar/seq-core/query';
 import type { Hit, HitTarget } from './layer-type.js';
 import { TreeHitPx } from './rows-model.js';
 import type { RowsLay } from './rows-lay.js';

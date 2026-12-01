@@ -5,10 +5,10 @@
  */
 
 import type { Issue, Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DemoExtension } from './demo-extension.js';
 
 // The Extensibility story's composition (shared by the story and its headless test): one spec naming the example

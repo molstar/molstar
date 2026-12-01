@@ -13,9 +13,9 @@
 // `section.maxPx` and scrolls inside its box; an export lays out every line (`figure`).
 
 import { issueOf, type Value } from '@molstar/core/repr/tree';
-import { DefaultNumbering, findNumbering, type NumberingOf } from '@molstar/seqx-core/query';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { ResolvedSection } from '@molstar/seqx-core/view';
+import { DefaultNumbering, findNumbering, type NumberingOf } from '@molstar/seq-core/query';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { ResolvedSection } from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from '../axis.js';
 import { fontSize, type RenderConfig } from '../config.js';
 import { Anchor, type PassWriter } from '../draw-lists.js';

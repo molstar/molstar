@@ -21,8 +21,8 @@ import {
   SourceIssues,
   SourceOpenError,
   type StoreClock,
-} from '@molstar/seqx-core/data';
-import { OverlaySources, regionProjector } from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/data';
+import { OverlaySources, regionProjector } from '@molstar/seq-core/render';
 import {
   EmptyOverlay,
   nodeAddress,
@@ -30,11 +30,11 @@ import {
   OverlayBuilder,
   type OverlayNode,
   type StaticModel,
-} from '@molstar/seqx-core/resolve';
-import type { RegionProjector, ResolvedView } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/resolve';
+import type { RegionProjector, ResolvedView } from '@molstar/seq-core/view';
 import { DomHost } from '@molstar/ui/dom/host';
-import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seqx-viewer/config';
-import { ViewerIssues } from '@molstar/seqx-viewer/issues';
+import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/config';
+import { ViewerIssues } from '@molstar/seq-viewer/issues';
 
 /** The store's time through `DomHost`, read at each call. */
 export const DomHostClock: StoreClock = {

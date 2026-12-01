@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { isSystemInfo, type StaticModel } from '@molstar/seqx-core/resolve';
+import { isSystemInfo, type StaticModel } from '@molstar/seq-core/resolve';
 import {
   followRange,
   followWindow,
@@ -12,7 +12,7 @@ import {
   piecesTotal,
   type ResolvedSection,
   type ResolvedView,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import { AxisTransform, type Viewport } from './axis.js';
 import type { RenderConfig } from './config.js';
 import type { StoreReader } from './layer-type.js';

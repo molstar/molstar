@@ -5,7 +5,7 @@
  */
 
 import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import { type RangesList, VcfFixedFieldNames } from '@molstar/seqx-core/data';
+import { type RangesList, VcfFixedFieldNames } from '@molstar/seq-core/data';
 
 // A variant allele as its card says it (_spec/README.md "Behaviors", hoverCard, A variant allele's card): the item
 // card's words for a source row holding `ref` and `alt` (a VCF's).

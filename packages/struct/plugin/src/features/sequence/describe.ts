@@ -21,7 +21,7 @@ import type { SecondaryStructure } from '@molstar/model/model/structure/model/pr
 import type { ResidueIndex } from '@molstar/model/model/structure/model/indexing';
 import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
-import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seqx-viewer/headless';
+import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seq-viewer/headless';
 import type { SequenceTrackLayer } from '../../spec.js';
 import { type BandTrack, BandTracks, BuiltInTrackLabels, DefaultBand, type SequenceBand } from './band.js';
 import type { SequenceSyncLimits } from './config.js';

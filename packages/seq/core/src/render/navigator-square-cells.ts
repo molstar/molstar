@@ -5,9 +5,9 @@
  */
 
 import { hashNode, type Node, type Value } from '@molstar/core/repr/tree';
-import type { Want } from '@molstar/seqx-core/data';
-import type { Overlay, StaticModel } from '@molstar/seqx-core/resolve';
-import { type LayerKinds, type ResolvedNavigator, type ResolvedView, resolveViewNode } from '@molstar/seqx-core/view';
+import type { Want } from '@molstar/seq-core/data';
+import type { Overlay, StaticModel } from '@molstar/seq-core/resolve';
+import { type LayerKinds, type ResolvedNavigator, type ResolvedView, resolveViewNode } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 import type { PassWriter } from './draw-lists.js';
 import type { LayerType, SquareCells, SquareLattice, StoreReader } from './layer-type.js';

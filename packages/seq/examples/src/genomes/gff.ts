@@ -5,12 +5,12 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
-import { DefaultOpenLimits, delayedRuntime, type NameHit, type StoreClock } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { BedFormats, BedRuntime } from '@molstar/seqx-core/runtimes/bed';
-import { GffFormats, GffRuntime } from '@molstar/seqx-core/runtimes/gff';
+import { DefaultOpenLimits, delayedRuntime, type NameHit, type StoreClock } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { BedFormats, BedRuntime } from '@molstar/seq-core/runtimes/bed';
+import { GffFormats, GffRuntime } from '@molstar/seq-core/runtimes/gff';
 import { recordedAssets, withRecordedPages } from '../recorded-pages.js';
 import { EnsemblTp53File, GencodeTp53File, MisreadGffFile, RecordedFiles, Tp53Region } from './files.js';
 

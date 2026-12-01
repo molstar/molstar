@@ -16,7 +16,7 @@ import {
   describedAddress,
   type StaticModel,
   type UnitEntry,
-} from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/resolve';
 import { axisTotal } from './axis.js';
 import type { Axis, BlockForm, ResolvedBlock } from './view.js';
 

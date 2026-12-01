@@ -6,8 +6,8 @@
 
 import { issueOf } from '@molstar/core/repr/tree';
 import type { SequenceAlphabet } from '@molstar/core/util/sequence-constants';
-import type { LettersTable, Want } from '@molstar/seqx-core/data';
-import { type Location, rangesLocation } from '@molstar/seqx-core/query';
+import type { LettersTable, Want } from '@molstar/seq-core/data';
+import { type Location, rangesLocation } from '@molstar/seq-core/query';
 import {
   codonPairs,
   complementCode,
@@ -16,8 +16,8 @@ import {
   type ModifiedIndex,
   projectRanges,
   type StaticModel,
-} from '@molstar/seqx-core/resolve';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/resolve';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { type DensityStep, densityStep, fontSize, letterSize, type RenderConfig } from './config.js';
 import { drawPass, grown, type PassName, type PassWriter } from './draw-lists.js';
@@ -33,7 +33,7 @@ import {
   sectionId,
   type StoreReader,
 } from './layer-type.js';
-import { type Channel, inkAgainst } from '@molstar/seqx-core/theme/index';
+import { type Channel, inkAgainst } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, type LayerChannels, PlainDatum } from './channels.js';
 import { LettersColorFallback, LettersEnv } from './layer-color.js';
 import { chipInk, LettersDraws } from './letters-draw.js';

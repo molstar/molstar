@@ -7,8 +7,8 @@
 // A liftover (_spec/README.md "Render", A liftover; EC-212): the old assembly's genes drawn on the new one's blocks
 // through a map read by region, its runs read by the new side (`to`).
 
-import { SeqRuntime } from '@molstar/seqx-core/data';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { SeqRuntime } from '@molstar/seq-core/data';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { TracksLayout } from '../index.js';
 import { RibbonsType } from '../pairs-ribbons.js';

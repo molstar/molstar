@@ -8,9 +8,9 @@
 // run's box in progress, a step a pointer move and the square's frame (its preview, no patch until the release, its
 // cells not laid out again). By hand, never in CI: `npx vitest run -c packages/seq/storybook/vitest.perf.config.ts`.
 
-import type { SquareNavigator } from '@molstar/seqx-core/render/navigator-square';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
+import type { SquareNavigator } from '@molstar/seq-core/render/navigator-square';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';

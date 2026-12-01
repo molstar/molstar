@@ -11,11 +11,11 @@
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { beforeAll, describe, expect, inject, it } from 'vitest';
-import { loadGenome } from '@molstar/seqx-core/resolve';
+import { loadGenome } from '@molstar/seq-core/resolve';
 import { type BlockPlacement, drawView, type FrameInput, type Hit, hitView } from '../index.js';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { type Coverage, type PairsList, type SeqData, SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
+import { type Coverage, type PairsList, type SeqData, SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
 import { genomeSpec, toyGenome } from './genome-fixtures.js';
 import { settle } from './helpers.js';
 import { reusedHover } from './scenarios.js';

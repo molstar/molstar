@@ -11,9 +11,9 @@
 // beside a declared overview unless `navigator.rowsRail` says otherwise.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, overviewNavigator } from '@molstar/seqx-core/lang';
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { RowsRail, type RowsLay, SlimRailPx, type Rail } from '@molstar/seqx-core/render';
+import { createSeqSpec, overviewNavigator } from '@molstar/seq-core/lang';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { RowsRail, type RowsLay, SlimRailPx, type Rail } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';

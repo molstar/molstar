@@ -4,7 +4,7 @@
   composition's own, and say what they cannot draw; tracks is the one fixed layout.
 - Navigators (`NavigatorsPart`), story steps and transitions (`StoryPart`), the mounted history (`ui.history`, a
   factory) and the rows rail are parts and behaviors the default spec lists. `DefaultSeqViewerSpec()` and
-  `createSeqContext()` (now `@molstar/seqx-core/context/default`) list everything; `composeSeqContext` and `exportSvg`
+  `createSeqContext()` (now `@molstar/seq-core/context/default`) list everything; `composeSeqContext` and `exportSvg`
   compose only what they are given.
 - The default compositions moved off the barrels to subpaths: `render/render-svg`, `render/export-png`,
   `render/navigator`, `render/built-ins`. The seq core and viewer packages say `sideEffects: false`.

@@ -9,10 +9,10 @@
 // (`seq.query.row.pending`) and asks for the rows through whoever resolves (`RowsSource.want`), so no layer has to
 // read them first; a key no row has is unknown.
 
-import { AlignmentRuntime, type Want } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveAddressIn } from '@molstar/seqx-core/query';
-import { EmptyOverlay, overlayQueryModel } from '@molstar/seqx-core/resolve';
+import { AlignmentRuntime, type Want } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveAddressIn } from '@molstar/seq-core/query';
+import { EmptyOverlay, overlayQueryModel } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { settle } from './helpers.js';
 

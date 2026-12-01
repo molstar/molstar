@@ -1,5 +1,5 @@
 {
-  "name": "@molstar/seqx-examples",
+  "name": "@molstar/seq-examples",
   "version": "6.0.0-dev.0",
   "private": true,
   "type": "module",
@@ -34,8 +34,8 @@
   },
   "dependencies": {
     "@molstar/core": "workspace:*",
-    "@molstar/seqx-core": "workspace:*",
-    "@molstar/seqx-ext-rondo": "workspace:*",
+    "@molstar/seq-core": "workspace:*",
+    "@molstar/seq-ext-rondo": "workspace:*",
     "tslib": "catalog:"
   },
   "devDependencies": {

@@ -23,7 +23,7 @@ import { DefaultStructureLimits, type StructureLimits, structureNodes } from '..
 import type { MmcifReadOptions } from './mmcif-description.js';
 import { MmcifIssues } from './mmcif-issues.js';
 
-// mmCIF (_spec/README.md "Data", mmCIF), the opt-in runtime `@molstar/seqx-core/runtimes/mmcif`:
+// mmCIF (_spec/README.md "Data", mmCIF), the opt-in runtime `@molstar/seq-core/runtimes/mmcif`:
 // a source of format `mmcif` read whole (gzipped or not) by `@molstar/io`'s text CIF parser, its categories read into
 // a `StructureDescription` (`mmcif-description.ts`; both loaded when a source first opens, a chunk a viewer that lists
 // the runtime and opens none never pays) and that into nodes by `structureNodes`, the one converter every adapter of a

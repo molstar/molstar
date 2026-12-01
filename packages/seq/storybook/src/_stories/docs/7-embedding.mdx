@@ -11,8 +11,8 @@ with no DOM, and from the **command line**. All three draw the same draw lists f
 ## Mounting the viewer
 
 ```ts
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 
 const viewer = createSeqViewer(DefaultSeqViewerSpec(), element);
 await viewer.load(spec); // a SeqViewSpec tree, from the builder or JSON
@@ -46,17 +46,17 @@ each time the canvas comes to rest:
 
 ## Headless
 
-The core composes the same pipeline with no viewer: `createSeqContext()` from `@molstar/seqx-core/context` gives
+The core composes the same pipeline with no viewer: `createSeqContext()` from `@molstar/seq-core/context` gives
 `check`, `resolve`, `view` and `renderSvg(spec, { size })`. It runs in Node, has no DOM, and reads no file unless its
 assets port is given one. `headlessAssetPolicy({ root, hosts })` allows files under a folder and `https:` on the listed
 hosts only. A viewer can run headless too, with `headlessAnimation()` as its clock: that is how the tests drive every
 story.
 
-## The command line: `seqx-render`
+## The command line: `seq-render`
 
 ```sh
-seqx-render spec.json -o figure.svg --width 960 --theme dark
-seqx-render spec.json -o figure.png --scale 2 --allow-host rest.uniprot.org
+seq-render spec.json -o figure.svg --width 960 --theme dark
+seq-render spec.json -o figure.png --scale 2 --allow-host rest.uniprot.org
 ```
 
 A spec file (JSON, S-expression or MessagePack) becomes an SVG or a PNG. Its data is read from files under the spec's
@@ -68,9 +68,9 @@ SVG rasterized with bundled fonts, so a figure is the same on every machine.
 
 A sequence view and a structure viewer link through **plain data**: locations on a structure's units.
 
-- `@molstar/seqx-core/structure` translates between Seq\*'s locations and a structure's chains and residues (`toUnits`,
+- `@molstar/seq-core/structure` translates between Seq\*'s locations and a structure's chains and residues (`toUnits`,
   `fromUnits`). It is pure and works headless, for example on a server coloring a structure.
-- `linkStructure(viewer, side)` (`@molstar/seqx-viewer/link-structure`) wires both ways. The **side** is the host's:
+- `linkStructure(viewer, side)` (`@molstar/seq-viewer/link-structure`) wires both ways. The **side** is the host's:
   `highlight`, `select` and `focus` on the structure, and `onHover`, `onSelect` and `onFocus` coming back. Hover and
   selection follow each other, a focus moves both, and a link still waiting for its chain maps holds its hover rather
   than clearing it.

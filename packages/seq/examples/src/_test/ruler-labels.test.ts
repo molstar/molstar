@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
 import type { Node } from '@molstar/core/repr/tree';
-import { DataStore } from '@molstar/seqx-core/data';
-import { AlignmentFileRuntime } from '@molstar/seqx-core/data/alignment-readers';
-import { attachSources, bundledTextMetrics, LightTokens, Renderer, recordDrawLists } from '@molstar/seqx-core/render';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { DataStore } from '@molstar/seq-core/data';
+import { AlignmentFileRuntime } from '@molstar/seq-core/data/alignment-readers';
+import { attachSources, bundledTextMetrics, LightTokens, Renderer, recordDrawLists } from '@molstar/seq-core/render';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import * as globins from '../globins/family.js';
 import { nodeFixtureAssets } from '../node-assets.js';

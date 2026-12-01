@@ -10,9 +10,9 @@
 // the host's edit is told by `changes` and reattached in place with node identity kept (EC-176, EC-185).
 
 import type { Issue } from '@molstar/core/repr/tree';
-import { type StructureDescription, structureNodes } from '@molstar/seqx-core/io/structure';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { buildOverlay, resolveSpec } from '@molstar/seqx-core/resolve';
+import { type StructureDescription, structureNodes } from '@molstar/seq-core/io/structure';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { buildOverlay, resolveSpec } from '@molstar/seq-core/resolve';
 import { describe, expect, it } from 'vitest';
 import { Source, zincFinger, zincFingerNodes } from '../../io/_test/fixtures.js';
 import { channelAddress } from '../channels.js';

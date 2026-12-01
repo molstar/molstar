@@ -12,8 +12,8 @@
 import type { Op } from '@molstar/core/repr/patch';
 import type { Node, Value } from '@molstar/core/repr/tree';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
-import type { EditOutcome, SpecModel, ViewModel } from '@molstar/seqx-viewer/models';
-import type { ResolvedSection } from '@molstar/seqx-core/view';
+import type { EditOutcome, SpecModel, ViewModel } from '@molstar/seq-viewer/models';
+import type { ResolvedSection } from '@molstar/seq-core/view';
 import { GroupsCommandIds, type GroupsBehavior, type GroupsContext } from './groups.js';
 
 const idOf = (address: string) => address.slice(address.lastIndexOf('/') + 1);

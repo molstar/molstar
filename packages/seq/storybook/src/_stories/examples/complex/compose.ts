@@ -6,14 +6,14 @@
 
 import type { Patch } from '@molstar/core/repr/patch';
 import { type Node, resolveAddress } from '@molstar/core/repr/tree';
-import { Data, entryLigands, ligand } from '@molstar/seqx-examples/complex/data';
-import { hiddenData, ligandId } from '@molstar/seqx-examples/complex/ligands';
-import { plddtColor } from '@molstar/seqx-examples/complex/confidence';
-import type { Wanter } from '@molstar/seqx-core/data';
-import { readoutWants, rectReadout } from '@molstar/seqx-examples/complex/readout';
-import { atpFormPatch } from '@molstar/seqx-examples/complex/units';
-import type { EditingBehavior } from '@molstar/seqx-viewer/behaviors/editing';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { Data, entryLigands, ligand } from '@molstar/seq-examples/complex/data';
+import { hiddenData, ligandId } from '@molstar/seq-examples/complex/ligands';
+import { plddtColor } from '@molstar/seq-examples/complex/confidence';
+import type { Wanter } from '@molstar/seq-core/data';
+import { readoutWants, rectReadout } from '@molstar/seq-examples/complex/readout';
+import { atpFormPatch } from '@molstar/seq-examples/complex/units';
+import type { EditingBehavior } from '@molstar/seq-viewer/behaviors/editing';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import type { EditingSession } from '../../features/editing/compose.js';
 
 // The Complex's editing views, each an edit of one patch, one step of the host's stack (Undo and Redo walk them): the

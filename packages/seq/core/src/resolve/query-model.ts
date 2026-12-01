@@ -12,8 +12,8 @@
 // (`query-values.ts`), pending while they are not loaded.
 
 import type { Atom, Node } from '@molstar/core/repr/tree';
-import type { CellsTable, DataStore, Want } from '@molstar/seqx-core/data';
-import type { QueryAnnotation, QueryModel, QuerySystem } from '@molstar/seqx-core/query';
+import type { CellsTable, DataStore, Want } from '@molstar/seq-core/data';
+import type { QueryAnnotation, QueryModel, QuerySystem } from '@molstar/seq-core/query';
 import { pairsQueryAnnotation, queryAnnotation, type StaticModel } from './model.js';
 import { atomsOf, complexesUnder, componentsOf, moleculeOf, unitsOf } from './molecule-query.js';
 import { nodeAddress, type Overlay } from './overlay.js';

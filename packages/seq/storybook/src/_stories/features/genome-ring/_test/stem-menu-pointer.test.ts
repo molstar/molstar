@@ -5,15 +5,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { assembly, createSeqSpec } from '@molstar/seqx-core/lang';
-import { rondo, rondoRing } from '@molstar/seqx-ext-rondo';
-import { partnerChromosomes, rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { type HeadersBehavior, HeadersProvider } from '@molstar/seqx-viewer/behaviors/headers';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { headerMenuOverlay } from '@molstar/seqx-viewer/mount-header-menu';
-import { type UiHistory, uiHistory } from '@molstar/seqx-viewer/ui-history';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import { rondo, rondoRing } from '@molstar/seq-ext-rondo';
+import { partnerChromosomes, rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { type HeadersBehavior, HeadersProvider } from '@molstar/seq-viewer/behaviors/headers';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { headerMenuOverlay } from '@molstar/seq-viewer/mount-header-menu';
+import { type UiHistory, uiHistory } from '@molstar/seq-viewer/ui-history';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ribbonsOf, strongestStem } from '../views.js';

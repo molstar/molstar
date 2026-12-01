@@ -42,7 +42,7 @@ export function partsDomPort(): HeaderPartsPortFactory {
   return (container, behavior) => {
     const doc = container.ownerDocument;
     const layer = doc.createElement('div');
-    layer.className = 'seqx-header-parts';
+    layer.className = 'seq-header-parts';
     Object.assign(layer.style, { position: 'absolute', left: '0', top: '0', width: '0', height: '0' });
     container.append(layer);
     // a part's own events are its own: the canvas below sees no press, click, move or key there (stopped at the parts'

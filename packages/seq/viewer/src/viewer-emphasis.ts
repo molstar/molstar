@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Emphasis, EmphasisHighlight, Hit as RenderHit, RenderSvgOptions } from '@molstar/seqx-core/render';
-import type { Location } from '@molstar/seqx-core/query';
-import { isNothing, Projector } from '@molstar/seqx-viewer/models';
+import type { Emphasis, EmphasisHighlight, Hit as RenderHit, RenderSvgOptions } from '@molstar/seq-core/render';
+import type { Location } from '@molstar/seq-core/query';
+import { isNothing, Projector } from '@molstar/seq-viewer/models';
 import { highlightColorOf } from './legends.js';
 import type { SeqViewer } from './viewer.js';
 

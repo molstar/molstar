@@ -5,14 +5,14 @@
  */
 
 import { resolveAddress } from '@molstar/core/repr/tree';
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { HeadersProvider, type HeadersBehavior } from '@molstar/seqx-viewer/behaviors/headers';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { HeaderActionEntry, HeaderEntry, HeaderGeometry, HeaderTarget } from '@molstar/seqx-viewer/header-entries';
-import { headerMenuOverlay, headerPartsDom } from '@molstar/seqx-viewer/mount-header-menu';
-import { type UiHistory } from '@molstar/seqx-viewer/ui-history';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
-import type { BehaviorProvider, SeqViewerBehavior, SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { HeadersProvider, type HeadersBehavior } from '@molstar/seq-viewer/behaviors/headers';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { HeaderActionEntry, HeaderEntry, HeaderGeometry, HeaderTarget } from '@molstar/seq-viewer/header-entries';
+import { headerMenuOverlay, headerPartsDom } from '@molstar/seq-viewer/mount-header-menu';
+import { type UiHistory } from '@molstar/seq-viewer/ui-history';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import type { BehaviorProvider, SeqViewerBehavior, SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
 import { lucideCopy } from '@molstar/ui/components/icon/_generated/lucide/copy';
 
 // The track headers' stories, DOM-free (the stories and their headless twins call these): the default spec with the

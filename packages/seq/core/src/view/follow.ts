@@ -8,7 +8,7 @@
 // positions carried along the follow path, the hull or the shortest arc on a cyclic follower.
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
-import { projectEnd, projectRanges } from '@molstar/seqx-core/resolve';
+import { projectEnd, projectRanges } from '@molstar/seq-core/resolve';
 import { type AxisShape, axisTotal, nearestOffsetOf, positionAt } from './axis.js';
 import type { ResolvedSection } from './view.js';
 

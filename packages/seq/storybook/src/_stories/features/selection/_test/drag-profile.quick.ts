@@ -11,8 +11,8 @@
 // again): the profile, no bound (`drags.quick.ts` holds them; a file of its own, so its runs leave the bounds' fork as
 // it was). By hand, never in CI: `pnpm -s -C packages/seq/storybook test:perf`.
 
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { measureBytesPerStep } from '@molstar/test-harness/quick';
 import { afterEach, beforeAll, describe, it, vi } from 'vitest';
 import { DragKinds, openDragView, type Point } from './drag-kinds.js';

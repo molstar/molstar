@@ -11,10 +11,10 @@
 // rows; the rows rail beside the overview), the plasmid's strip over the detail (a window over the origin in two
 // pieces); and the feature's rail.
 
-import { GlobinsViews, P53Views, PlasmidViews } from '@molstar/seqx-examples';
-import { regionSeqText } from '@molstar/seqx-examples/p53/region';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { GlobinsViews, P53Views, PlasmidViews } from '@molstar/seq-examples';
+import { regionSeqText } from '@molstar/seq-examples/p53/region';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import { openStrip } from '../compose.js';

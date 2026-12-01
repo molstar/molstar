@@ -9,8 +9,8 @@
 // a warm frame of the scrolled section neither. By hand, never in CI: `npx vitest run -c
 // packages/seq/storybook/vitest.perf.config.ts`.
 
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { Caps, capConfig, capSpec, Genes } from '../compose.js';

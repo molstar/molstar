@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { decodeSeq } from '@molstar/seqx-core/data';
+import { decodeSeq } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import {
   Asn297,

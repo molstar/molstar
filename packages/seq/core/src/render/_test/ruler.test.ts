@@ -9,9 +9,9 @@
 // numbering a spec param, the unknown one reported and the ordinal one used; `units: bases` in bp, kb or Mb by the step,
 // the canvas's labels the export's.
 
-import { SeqRuntime, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import type { Numbering } from '@molstar/seqx-core/query';
+import { SeqRuntime, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import type { Numbering } from '@molstar/seq-core/query';
 import { describe, expect, it } from 'vitest';
 import {
   AxisTransform,

@@ -6,17 +6,17 @@
 
 import { State } from '@molstar/core/reactive';
 import type { Node } from '@molstar/core/repr/tree';
-import { MmcifRuntime } from '@molstar/seqx-core/runtimes/mmcif';
-import * as addressing from '@molstar/seqx-examples/services/addressing';
-import * as composed from '@molstar/seqx-examples/services/composed';
-import { serviceUrl } from '@molstar/seqx-examples/services/endpoints';
-import * as predictions from '@molstar/seqx-examples/services/predictions';
-import { parseSifts, type SiftsMapping, siftsIssues, siftsSegments } from '@molstar/seqx-examples/services/sifts';
-import { EmptyKeys, location } from '@molstar/seqx-core/query';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
+import { MmcifRuntime } from '@molstar/seq-core/runtimes/mmcif';
+import * as addressing from '@molstar/seq-examples/services/addressing';
+import * as composed from '@molstar/seq-examples/services/composed';
+import { serviceUrl } from '@molstar/seq-examples/services/endpoints';
+import * as predictions from '@molstar/seq-examples/services/predictions';
+import { parseSifts, type SiftsMapping, siftsIssues, siftsSegments } from '@molstar/seq-examples/services/sifts';
+import { EmptyKeys, location } from '@molstar/seq-core/query';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
 import { toolbarWithHiddenTracks } from './toolbar.js';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
-import type { SeqViewerSpec } from '@molstar/seqx-viewer/viewer-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
+import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
 import { type FakeLink, linkFake } from '../features/structure-link/compose.js';
 import { colorRunner } from '../features/structure-link/compose.js';
 import type { ChainTable } from './fake-structure/chain-table.js';

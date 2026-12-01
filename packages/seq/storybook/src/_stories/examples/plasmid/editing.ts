@@ -6,8 +6,8 @@
 
 import type { Patch } from '@molstar/core/repr/patch';
 import { type Node, printAddress, resolveAddress } from '@molstar/core/repr/tree';
-import { PlasmidLength } from '@molstar/seqx-examples/plasmid/derive';
-import type { EditingBehavior } from '@molstar/seqx-viewer/behaviors';
+import { PlasmidLength } from '@molstar/seq-examples/plasmid/derive';
+import type { EditingBehavior } from '@molstar/seq-viewer/behaviors';
 import type { EditingSession } from '../../features/editing/compose.js';
 
 // The Plasmid's editing views, DOM-free (the story and its headless twin call these): the ring edited through the

@@ -23,7 +23,7 @@ import {
   location,
   type SeqViewer,
   structureFacts,
-} from '@molstar/seqx-viewer/headless';
+} from '@molstar/seq-viewer/headless';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPlugin, StructPluginInternals } from '../../../plugin.js';

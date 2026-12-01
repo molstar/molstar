@@ -7,7 +7,7 @@
 // A unit's unobserved positions (_spec/README.md "Render", Configuration: `letters.unobserved`): drawn as the others by
 // default; with `missing` their cells in `seq-missing`, the letters kept, the observed ones in their scheme's colors.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { DarkTokens, type Frame, type LettersLay, LightTokens } from '../index.js';
 import { settle } from './helpers.js';

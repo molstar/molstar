@@ -5,8 +5,8 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { assembly, createSeqSpec, genome } from '@molstar/seqx-core/lang';
-import { type ExampleView, GenomeFormatsViews, P53Views } from '@molstar/seqx-examples';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
+import { type ExampleView, GenomeFormatsViews, P53Views } from '@molstar/seq-examples';
 import { withParams } from '../../with-params.js';
 import { toyKaryotype } from '../genome/views.js';
 

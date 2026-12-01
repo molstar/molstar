@@ -5,14 +5,14 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { type ExampleView, FilesViews, GenomeFormatsViews } from '@molstar/seqx-examples';
-import { MisreadGenbankSection, PlasmidRingSection } from '@molstar/seqx-examples/genomes/genbank';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import type { FormatRuntime } from '@molstar/seqx-core/data';
-import type { SeqRegistryEntry } from '@molstar/seqx-core/context';
-import { recordDrawLists, type RangesLay } from '@molstar/seqx-core/render';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { type ExampleView, FilesViews, GenomeFormatsViews } from '@molstar/seq-examples';
+import { MisreadGenbankSection, PlasmidRingSection } from '@molstar/seq-examples/genomes/genbank';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import type { FormatRuntime } from '@molstar/seq-core/data';
+import type { SeqRegistryEntry } from '@molstar/seq-core/context';
+import { recordDrawLists, type RangesLay } from '@molstar/seq-core/render';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { statusIssues } from '../../../examples/status-issues.js';

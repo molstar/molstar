@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { DataStore } from '@molstar/seqx-core/data';
-import { AlignmentFileRuntime } from '@molstar/seqx-core/data/alignment-readers';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { DataStore } from '@molstar/seq-core/data';
+import { AlignmentFileRuntime } from '@molstar/seq-core/data/alignment-readers';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import {
   attachSources,
   bundledTextMetrics,
@@ -15,11 +15,11 @@ import {
   LightTokens,
   type LogoLay,
   Renderer,
-} from '@molstar/seqx-core/render';
-import { renderSvg } from '@molstar/seqx-core/render/render-svg';
-import { resolveSpec } from '@molstar/seqx-core/resolve';
-import { contrastRgba } from '@molstar/seqx-core/theme/index';
-import { resolveViews } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/render';
+import { renderSvg } from '@molstar/seq-core/render/render-svg';
+import { resolveSpec } from '@molstar/seq-core/resolve';
+import { contrastRgba } from '@molstar/seq-core/theme/index';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import * as globins from '../globins/family.js';
 import { nodeFixtureAssets } from '../node-assets.js';

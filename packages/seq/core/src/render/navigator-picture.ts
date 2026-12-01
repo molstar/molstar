@@ -5,14 +5,14 @@
  */
 
 import type { Node, Value } from '@molstar/core/repr/tree';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
+import type { StaticModel } from '@molstar/seq-core/resolve';
 import {
   type ResolvedNavigator,
   type ResolvedSection,
   type ResolvedView,
   specTrackShown,
   tracksOf,
-} from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 
 // A navigator's picture (_spec/README.md "Render", Navigators, Pictures): a registry entry (`navigator-picture`) that

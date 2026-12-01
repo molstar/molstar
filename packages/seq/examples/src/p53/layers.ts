@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seqx-core/lang';
+import { createSeqSpec, theme } from '@molstar/seq-core/lang';
 import { addDomains, addSecondary, addVariants, conservation, GeneExons, geneLetters, P53 } from './data.js';
 import { confidence } from './themes.js';
 

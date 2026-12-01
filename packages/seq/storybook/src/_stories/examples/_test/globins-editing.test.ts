@@ -6,11 +6,11 @@
 
 import { readFileSync } from 'node:fs';
 import { hashNode, resolveAddress } from '@molstar/core/repr/tree';
-import { theme } from '@molstar/seqx-core/lang';
-import { type BlockPlacement, type PairsLay, PlacePoint, type RowsLay } from '@molstar/seqx-core/render';
-import { GlobinsViews } from '@molstar/seqx-examples';
-import { HemeUnitContacts } from '@molstar/seqx-examples/globins/hemes';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
+import { theme } from '@molstar/seq-core/lang';
+import { type BlockPlacement, type PairsLay, PlacePoint, type RowsLay } from '@molstar/seq-core/render';
+import { GlobinsViews } from '@molstar/seq-examples';
+import { HemeUnitContacts } from '@molstar/seq-examples/globins/hemes';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeEditing, type EditingSession } from '../../features/editing/compose.js';

@@ -22,13 +22,13 @@ The readers come as format runtimes:
 | --------------------------------- | ------------------------------------------ | --------------------------------------------- |
 | the `seq` format                  | the protocol written down                  | in the default viewer spec                    |
 | records                           | TSV, CSV, JSON, MessagePack, GFF3 records  | in the default viewer spec                    |
-| FASTA; aligned FASTA, Stockholm   | sequences; alignments                      | `@molstar/seqx-core/data/…`, listed by a host |
-| bigWig                            | values by region and zoom level            | `@molstar/seqx-core/runtimes/bigwig`, opt in  |
-| BED, bedGraph, BEDPE, chrom sizes | intervals, values, pairs                   | `@molstar/seqx-core/runtimes/bed`, opt in     |
-| GFF3, GTF                         | genes and transcripts                      | `@molstar/seqx-core/runtimes/gff`, opt in     |
-| VCF (tabix)                       | variants and genotypes                     | `@molstar/seqx-core/runtimes/vcf`, opt in     |
-| GenBank                           | a record's sequence and features           | `@molstar/seqx-core/runtimes/genbank`, opt in |
-| mmCIF                             | a structure's molecules, chains and values | `@molstar/seqx-core/runtimes/mmcif`, opt in   |
+| FASTA; aligned FASTA, Stockholm   | sequences; alignments                      | `@molstar/seq-core/data/…`, listed by a host |
+| bigWig                            | values by region and zoom level            | `@molstar/seq-core/runtimes/bigwig`, opt in  |
+| BED, bedGraph, BEDPE, chrom sizes | intervals, values, pairs                   | `@molstar/seq-core/runtimes/bed`, opt in     |
+| GFF3, GTF                         | genes and transcripts                      | `@molstar/seq-core/runtimes/gff`, opt in     |
+| VCF (tabix)                       | variants and genotypes                     | `@molstar/seq-core/runtimes/vcf`, opt in     |
+| GenBank                           | a record's sequence and features           | `@molstar/seq-core/runtimes/genbank`, opt in |
+| mmCIF                             | a structure's molecules, chains and values | `@molstar/seq-core/runtimes/mmcif`, opt in   |
 
 A tree's Newick text is no file format here: it is written inline, on the `tree` node's `newick` param.
 

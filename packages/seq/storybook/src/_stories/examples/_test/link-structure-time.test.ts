@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The structure link's performance representative (seqx-viewer _spec "Structure link"): on p53 and PDB 2OCJ as the
+// The structure link's performance representative (seq-viewer _spec "Structure link"): on p53 and PDB 2OCJ as the
 // example records it, a hover moving along P04637 carried through `linkStructure` onto the four chains a move (EC-48),
 // the side told each new image. Quick unbounded, heavy within the bound.
 
-import { linkStructure } from '@molstar/seqx-viewer/link-structure';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { linkStructure } from '@molstar/seq-viewer/link-structure';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { itWithin } from '@molstar/test-harness/timing';
 import { afterEach, describe, expect } from 'vitest';
 import { countingSide, hoverAt, open2ocj } from './link-structure-support.js';

@@ -1,4 +1,4 @@
-# `@molstar/seqx-examples`: the datasets and their views
+# `@molstar/seq-examples`: the datasets and their views
 
 The example datasets of Seq\* (next), private: the fixtures of each dataset (`fixtures/<dataset>/`) and one builder
 module per view (`src/<dataset>/<view>.ts`, exporting `build()`, the view's spec tree written with the language
@@ -10,7 +10,7 @@ This spec holds the package's rules, each a rule and its reason; code comments c
 
 ## Dependencies
 
-- **`@molstar/core`, `@molstar/seqx-core` and `@molstar/seqx-ext-rondo`** (the genome ring's views). Never the viewer: a
+- **`@molstar/core`, `@molstar/seq-core` and `@molstar/seq-ext-rondo`** (the genome ring's views). Never the viewer: a
   view is a spec, and what draws it is the consumer's. Why: the core's tests import the examples, so a dependency the
   other way would be a cycle.
 - **`@molstar/io` is a devDependency**: the record scripts read mmCIF through its text CIF parser (`scripts/cif.ts`),

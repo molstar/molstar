@@ -10,11 +10,11 @@
 // row and draws them as the shared reduction's image over its column; the plasmid's strip wraps the origin. Each
 // exported with `navigators: include`, titled, settled, with no issue.
 
-import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seqx-core/render/built-ins';
-import { BuiltInNavigatorPictures } from '@molstar/seqx-core/render/navigator-picture';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore, DefaultStoreSettings, SeqRuntime } from '@molstar/seqx-core/data';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
+import { BuiltInLayerTypes, BuiltInLayouts } from '@molstar/seq-core/render/built-ins';
+import { BuiltInNavigatorPictures } from '@molstar/seq-core/render/navigator-picture';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore, DefaultStoreSettings, SeqRuntime } from '@molstar/seq-core/data';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
 import {
   type BandsLay,
   bundledTextMetrics,
@@ -26,8 +26,8 @@ import {
   RowsLay,
   type Viewport,
   openModel,
-} from '@molstar/seqx-core/render';
-import { NavigatorRenderer } from '@molstar/seqx-core/render/navigator';
+} from '@molstar/seq-core/render';
+import { NavigatorRenderer } from '@molstar/seq-core/render/navigator';
 import { describe, expect, it } from 'vitest';
 import { generatedRegistry } from '../globins/data.js';
 import { Chr17Bands, Chr17BandsLevel, RegionOnChr17 } from '../navigators.js';

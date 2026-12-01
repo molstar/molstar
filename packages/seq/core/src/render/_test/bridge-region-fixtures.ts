@@ -9,9 +9,9 @@
 
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import type { PairsList, SeqData } from '@molstar/seqx-core/data';
-import { binPairs, seqToValue } from '@molstar/seqx-core/data';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import type { PairsList, SeqData } from '@molstar/seq-core/data';
+import { binPairs, seqToValue } from '@molstar/seq-core/data';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 export const AlnLength = 1_000_000;
 const Levels = [1, 1024, 16_384];

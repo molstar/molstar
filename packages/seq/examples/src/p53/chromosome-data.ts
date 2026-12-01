@@ -17,8 +17,8 @@ import {
   type SeqData,
   seqToValue,
   type Tables,
-} from '@molstar/seqx-core/data';
-import { nodeAddress } from '@molstar/seqx-core/resolve';
+} from '@molstar/seq-core/data';
+import { nodeAddress } from '@molstar/seq-core/resolve';
 import { Chr17Length } from '../navigators.js';
 import { GeneExons, GeneLength, geneLetters } from './data.js';
 

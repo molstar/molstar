@@ -12,11 +12,11 @@ import {
   type SeqTokens,
   type ViewLayout,
   viewLegends,
-} from '@molstar/seqx-core/render';
-import { type Key, type Location, location } from '@molstar/seqx-core/query';
-import type { ResolvedView } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/render';
+import { type Key, type Location, location } from '@molstar/seq-core/query';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { ViewerConfig } from './config.js';
-import { formatValue, type Legend, legendsEqual, legendTitle } from '@molstar/seqx-core/theme/index';
+import { formatValue, type Legend, legendsEqual, legendTitle } from '@molstar/seq-core/theme/index';
 
 // The viewer's legends (_spec/README.md "Legends"): derived from the layout's channels when the view settles, a theme,
 // scale or token table changes, or the hover moves onto another entry; never per frame, compared structurally. The

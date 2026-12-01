@@ -5,7 +5,7 @@
  */
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 // A Manhattan-like plot (EC-216, EC-217; the values layer's reference lines): SNPs as dots at their height, -log10 p,
 // over one chromosome of a toy association study, a dashed line at the genome-wide threshold (7.3, p = 5e-8) and a

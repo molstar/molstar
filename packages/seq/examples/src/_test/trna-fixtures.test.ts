@@ -7,8 +7,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { decodeSeq } from '@molstar/seqx-core/data';
-import { readStockholm } from '@molstar/seqx-core/data/alignment-readers';
+import { decodeSeq } from '@molstar/seq-core/data';
+import { readStockholm } from '@molstar/seq-core/data/alignment-readers';
 import { describe, expect, it } from 'vitest';
 import { PackageFolder } from '../node-assets.js';
 import { DerivedData } from '../trna/derived-data.js';

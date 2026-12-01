@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Axis } from '@molstar/seqx-core/view';
+import type { Axis } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { blocksRect, type RectBlock } from '../behaviors/blocks-rect.js';
 

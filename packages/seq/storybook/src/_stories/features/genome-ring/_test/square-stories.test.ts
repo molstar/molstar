@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DarkTokens, LightTokens } from '@molstar/seqx-core/render';
-import { loadGenome } from '@molstar/seqx-core/resolve';
-import { partnersOf, rondoViewer } from '@molstar/seqx-ext-rondo/viewer';
-import type { HeadersBehavior } from '@molstar/seqx-viewer/behaviors/headers';
-import type { SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import { partnersOf, rondoViewer } from '@molstar/seq-ext-rondo/viewer';
+import type { HeadersBehavior } from '@molstar/seq-viewer/behaviors/headers';
+import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
 import {

@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ViewLayout } from '@molstar/seqx-core/render';
-import type { SeqConfigItem, SeqExtension, SeqPorts } from '@molstar/seqx-core/context';
-import type { BindingTable, GestureBinding } from '@molstar/seqx-viewer/bindings';
-import type { ViewerConfig } from '@molstar/seqx-viewer/config';
-import type { SeqAnimationPort, SeqHistoryPort } from '@molstar/seqx-viewer/ports';
+import type { ViewLayout } from '@molstar/seq-core/render';
+import type { SeqConfigItem, SeqExtension, SeqPorts } from '@molstar/seq-core/context';
+import type { BindingTable, GestureBinding } from '@molstar/seq-viewer/bindings';
+import type { ViewerConfig } from '@molstar/seq-viewer/config';
+import type { SeqAnimationPort, SeqHistoryPort } from '@molstar/seq-viewer/ports';
 import type { HeaderEntry, SeqViewerRegistryEntry } from './header-entries.js';
 import type { LegendModel } from './legends.js';
 import type { SeqNavigatorsPart } from './navigators.js';
@@ -22,7 +22,7 @@ import type {
   SpecModel,
   StoreModel,
   ViewModel,
-} from '@molstar/seqx-viewer/models';
+} from '@molstar/seq-viewer/models';
 
 // The viewer's spec (_spec/README.md "Composition"): what a viewer contains, listed in one place, as a Mol* plugin's
 // spec does. Nothing registers on import; `DefaultSeqViewerSpec()` lists the built-in behaviors and ports, and an
@@ -95,24 +95,24 @@ export type ToolbarMount = (viewer: SeqViewer, target: HTMLElement) => () => voi
 export interface SeqViewerUI {
   readonly canvas?: true;
   /**
-   * The toolbar, a part the host places (like the legends): `mountToolbar` of `@molstar/seqx-viewer/mount-toolbar`, or
+   * The toolbar, a part the host places (like the legends): `mountToolbar` of `@molstar/seq-viewer/mount-toolbar`, or
    * its own, mounted into the target above the canvas. Not listed, not in the bundle: the toolbar is `@molstar/ui`'s
    * and weighs far more than the two buttons it holds.
    */
   readonly toolbar?: ToolbarMount;
   /**
    * A mounted viewer with no `history` given gets a stack of its own from this factory (`uiHistory` of
-   * `@molstar/seqx-viewer/ui-history`, a `@molstar/ui/history` stack): the standalone viewer's Undo. A headless viewer
+   * `@molstar/seq-viewer/ui-history`, a `@molstar/ui/history` stack): the standalone viewer's Undo. A headless viewer
    * never does. Not listed, not in the bundle.
    */
   readonly history?: () => SeqHistoryPort;
   /**
-   * The legends, a part the host places (`mountLegend` of `@molstar/seqx-viewer/mount-legend`, or its own): mounted
+   * The legends, a part the host places (`mountLegend` of `@molstar/seq-viewer/mount-legend`, or its own): mounted
    * after the canvas in the standalone viewer. Seq* never draws a legend on its canvas.
    */
   readonly legends?: ToolbarMount;
   /**
-   * The navigators, parts the host places (`navigatorsMount` of `@molstar/seqx-viewer/mount-navigator` places the
+   * The navigators, parts the host places (`navigatorsMount` of `@molstar/seq-viewer/mount-navigator` places the
    * view's declared navigators by their `place` around the canvas through `mountNavigator`; a host calls
    * `mountNavigator` itself). On in the standalone viewer.
    */
@@ -139,7 +139,7 @@ export interface SeqViewerExtension extends SeqExtension {
   readonly bindings?: readonly GestureBinding[];
   /** Header entries beside the built-ins' (read when the viewer is composed: not by `extend`). */
   readonly headerActions?: readonly HeaderEntry[];
-  /** Written by `defineViewerExtension` (`@molstar/seqx-viewer/extension`): a viewer's spec with its viewer parts added. */
+  /** Written by `defineViewerExtension` (`@molstar/seq-viewer/extension`): a viewer's spec with its viewer parts added. */
   readonly composeViewer?: (spec: SeqViewerSpec) => SeqViewerSpec;
 }
 
@@ -174,13 +174,13 @@ export interface SeqViewerSpec {
   readonly animation?: SeqAnimationPort;
   /**
    * Stories and transitions (_spec/README.md "Composition", Stories and Motion): story steps, a jump's motion and a
-   * step's (`StoryPart` of `@molstar/seqx-viewer/story`). None: every jump is a cut, no plan is made, and no story step
+   * step's (`StoryPart` of `@molstar/seq-viewer/story`). None: every jump is a cut, no plan is made, and no story step
    * can be entered (`seq.viewer.step.none`).
    */
   readonly story?: SeqStoryPart;
   /**
    * The navigators (_spec/README.md "Composition", Navigators): their models and their export (`NavigatorsPart` of
-   * `@molstar/seqx-viewer/navigators`). None: a declared navigator is not drawn, the ruler rail it would replace stays,
+   * `@molstar/seq-viewer/navigators`). None: a declared navigator is not drawn, the ruler rail it would replace stays,
    * and one issue says so (`seq.viewer.navigators.none`). Their gestures are the `navigator` behavior's.
    */
   readonly navigators?: SeqNavigatorsPart;

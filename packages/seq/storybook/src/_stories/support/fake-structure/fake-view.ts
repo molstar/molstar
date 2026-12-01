@@ -51,7 +51,7 @@ const within = (spans: readonly Span[], row: number, index: number) =>
   spans.some((s) => s.row === row && index >= s.start && index < s.end);
 
 class FakeStructureElement extends UiElement<FakeStructureViewer> {
-  static readonly tag = 'seqx-fake-structure';
+  static readonly tag = 'seq-fake-structure';
 
   protected render(fake: FakeStructureViewer): HTMLElement {
     const root = document.createElement('div');

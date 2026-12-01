@@ -9,8 +9,8 @@
 // (count, or a field summed), its legend entry; each neck the sum of its layer's ribbons, stubs and fan; a layer hidden
 // draws nothing of its kind.
 
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { viewLegends } from '@molstar/seqx-core/render';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { viewLegends } from '@molstar/seq-core/render';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { install } from '../card.js';
 import { DefaultRondoConfig } from '../config.js';

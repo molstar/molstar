@@ -38,7 +38,7 @@ describe('seqExampleFixtures', () => {
   });
 
   it('refuses a link that leads out of the folder, by the real path', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'seqx-fixtures-'));
+    const dir = mkdtempSync(join(tmpdir(), 'seq-fixtures-'));
     try {
       mkdirSync(join(dir, 'root'));
       writeFileSync(join(dir, 'secret.txt'), 'secret');

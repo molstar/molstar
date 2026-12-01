@@ -847,7 +847,7 @@ code: `@molstar/struct-plugin/testing-picks`).
 ## Sequence
 
 - **The band** (`core.top.sequence`, a `stage-top` part; F-SEQ-1): the plugin's one Seq\* viewer
-  (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seqx-viewer/mount`), as tall as what is
+  (`plugin.models.sequence.viewer()`) mounted with Seq\*'s canvas (`@molstar/seq-viewer/mount`), as tall as what is
   described (`bandContentHeight`: Seq\*'s laid-out tracks, its canvas as tall as its content, and the legend row while
   on; Stage, Bands). Only the sequences: the complex as the plugin describes it (plugin › Sequence, Band: one row, a
   block a chain named by its chain id on the ruler's line with the residue numbers (one compact row: Seq\*'s

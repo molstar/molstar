@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { openSeq, type PairsList } from '@molstar/seqx-core/data';
+import { openSeq, type PairsList } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import { SyntenyA, SyntenyB, SyntenyBlocks, syntenyPairs, syntenySource } from '../regions/synteny.js';
 

@@ -9,7 +9,7 @@
 // lanes" removes it; each one patch, one undo step; neither where it does not apply.
 
 import { type Node, resolveAddress } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { headerMenu } from '../header-entries.js';

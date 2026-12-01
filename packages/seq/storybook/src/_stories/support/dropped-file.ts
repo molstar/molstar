@@ -12,12 +12,12 @@ import {
   type OpenedSource,
   SeqRuntime,
   FastaRuntime,
-} from '@molstar/seqx-core/data';
-import { AlignmentFileRuntime } from '@molstar/seqx-core/data/alignment-readers';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec, type SeqSpecBuilder } from '@molstar/seqx-core/lang';
-import { GenbankRuntime } from '@molstar/seqx-core/runtimes/genbank';
-import { MmcifRuntime } from '@molstar/seqx-core/runtimes/mmcif';
+} from '@molstar/seq-core/data';
+import { AlignmentFileRuntime } from '@molstar/seq-core/data/alignment-readers';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec, type SeqSpecBuilder } from '@molstar/seq-core/lang';
+import { GenbankRuntime } from '@molstar/seq-core/runtimes/genbank';
+import { MmcifRuntime } from '@molstar/seq-core/runtimes/mmcif';
 
 // A user's own file dropped onto a view (the formats built): the file's name says its format,
 // the runtime of the format opens it (the same runtimes a spec's source node is read by) and its coverage says what the

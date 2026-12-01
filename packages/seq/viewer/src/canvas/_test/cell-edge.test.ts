@@ -8,9 +8,9 @@
 // in SVG: in dark, every cell drawn with its letter (the letters layer, a rows layer's letter cells) has a hairline of
 // one device pixel in the token; in light, none.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
-import { builtInTokens, colorHex, type DrawLists, recordDrawLists } from '@molstar/seqx-core/render';
-import { renderSvg } from '@molstar/seqx-core/render/render-svg';
+import { createSeqSpec } from '@molstar/seq-core/lang';
+import { builtInTokens, colorHex, type DrawLists, recordDrawLists } from '@molstar/seq-core/render';
+import { renderSvg } from '@molstar/seq-core/render/render-svg';
 import { describe, expect, it } from 'vitest';
 import { CanvasBackend } from '../backend.js';
 import { FakeCanvas } from './recording.js';

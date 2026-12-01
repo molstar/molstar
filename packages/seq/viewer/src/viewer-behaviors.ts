@@ -6,7 +6,7 @@
 
 import type { State } from '@molstar/core/reactive';
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import { CladeActions, GroupActions, SelectActions } from '@molstar/seqx-viewer/bindings';
+import { CladeActions, GroupActions, SelectActions } from '@molstar/seq-viewer/bindings';
 import { ViewerIssues } from './issues.js';
 import type { ViewerCommand } from './viewer.js';
 import type { BehaviorContext, SeqViewerSpec } from './viewer-spec.js';

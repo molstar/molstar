@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { SeqCoreConfig, type SeqPorts } from '@molstar/seqx-core/context';
-import type { RenderSvgResult } from '@molstar/seqx-core/render';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { viewerItem } from '@molstar/seqx-viewer/config';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { mountToolbar } from '@molstar/seqx-viewer/mount-toolbar';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { SeqCoreConfig, type SeqPorts } from '@molstar/seq-core/context';
+import type { RenderSvgResult } from '@molstar/seq-core/render';
+import type { ExampleView } from '@molstar/seq-examples';
+import { viewerItem } from '@molstar/seq-viewer/config';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { mountToolbar } from '@molstar/seq-viewer/mount-toolbar';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 
 // The selection story's composition, DOM-free: the story and its headless twin call these, so the twin acts on the
 // viewer as the story's pointer and keys do (through `viewer.input`, the bindings and the commands, never around them)

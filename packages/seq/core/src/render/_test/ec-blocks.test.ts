@@ -8,7 +8,7 @@
 // about a point keeps the block under the pointer; EC-99 a text section's ligand chips flow in a line with the words
 // and wrap with them.
 
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { type BlockPlacement, PlacePoint, TextLayout, type TextPlacement, TracksLayout } from '../index.js';
 import { seeded } from './fixtures.js';

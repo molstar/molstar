@@ -1,8 +1,8 @@
-# @molstar/seqx-viewer
+# @molstar/seq-viewer
 
 The viewer: it is composed from an explicit spec (registry entries, behaviors, bindings, configuration, ports), keeps
 the interaction state in DOM-free models on `@molstar/core/reactive`, and draws the core's draw lists on a Canvas2D. It
-imports `@molstar/seqx-core`, `@molstar/core` and `@molstar/ui`.
+imports `@molstar/seq-core`, `@molstar/core` and `@molstar/ui`.
 
 This spec holds the contracts of what is built, each a rule and its reason; code comments cite its sections. A section
 is added in the change that builds what it describes.
@@ -635,7 +635,7 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
 
 - **Extensions** (`SeqViewerSpec.extensions`, `SeqViewerExtension`: the core's descriptor, core's "Context", Extensions,
   and the viewer's kinds as the built-ins': `behaviors`, `commands`, `bindings`, `headerActions`), made by
-  `defineViewerExtension` (`@molstar/seqx-viewer/extension`, so a viewer with none bundles none of it), which writes
+  `defineViewerExtension` (`@molstar/seq-viewer/extension`, so a viewer with none bundles none of it), which writes
   `composeViewer`: composed, its entries are the context's, its behaviors after the spec's (its commands a behavior's,
   `<id>:commands`), its bindings a layer over the spec's naming the viewer's actions or its own (`<id>:…`), its header
   entries beside the built-ins'; one with viewer parts and no `composeViewer` is refused (they would be dropped).
@@ -689,7 +689,7 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   `header-action`, the `headers` behavior's, left out of the core's context; `viewer.registry` as listed), `behaviors`
   (a provider and its params), `bindings` (a preset, override layers, extra action ids), `config` (`[item, value]`
   pairs), `ports` (factories with ownership), `ui` (the parts; none for a headless viewer), `history` (the history
-  port), `story` (the story part). `DefaultSeqViewerSpec()` (`@molstar/seqx-viewer/default-spec`) lists the `seq` and
+  port), `story` (the story part). `DefaultSeqViewerSpec()` (`@molstar/seq-viewer/default-spec`) lists the `seq` and
   records runtimes, the core's layer types and layouts (`BuiltInRenderRegistry`), the header entries
   (`BuiltInHeaderEntries`), the `hover`, `navigate`, `select`, `cursor`, `addressing`, `editing`, `navigator`, `rows`,
   `hoverCard` (its port `hoverCardOverlay()`), `keysPanel`, `headers` (its menu `headerMenuOverlay()`,
@@ -698,7 +698,7 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   factory); an application spreads it. A headless spread (`ui: undefined`) has no history, so its edits apply at once
   (`refs.add` and the editing commands answer at once); a mounted one runs them in turn through its stack (`execute`
   waits for their message, `runCommand` gives `''`).
-- **Headless entry** (`headless.ts`, `@molstar/seqx-viewer/headless`): what a host with no view of Seq*'s composes a
+- **Headless entry** (`headless.ts`, `@molstar/seq-viewer/headless`): what a host with no view of Seq*'s composes a
   viewer from, in one subpath: `createSeqViewer` (with no target), `SeqViewer` (its `spec` the spec model), the history
   and animation ports' types, the five model behaviors a headless spec lists (hover, navigate, select, addressing,
   editing), the structure link (`linkStructure` and its types), and the core's pieces such a host needs (the seq
@@ -731,7 +731,7 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   mounted; bound to the spec), the binding table (the selection's and the rows' actions bound only when their behavior
   is listed), the behaviors (one of each name; a behavior's `commands` join the viewer's), then the UI into `target`
   when there is one: the toolbar the spec lists (`ui.toolbar`, a function the host gives: `mountToolbar` of
-  `@molstar/seqx-viewer/mount-toolbar`), then the canvas when the spec has `ui.canvas`. Without a target it is headless:
+  `@molstar/seq-viewer/mount-toolbar`), then the canvas when the spec has `ui.canvas`. Without a target it is headless:
   models, commands, frames, `hit`, SVG. Why the order: behaviors read the models and the bindings, the UI the behaviors.
 - The document is not part of the spec: `load(root, { view? })` sets the root and opens the sources; `settle()` waits
   for the picture (sources open, wanted data arrived, the view at rest).
@@ -835,7 +835,7 @@ factory given the participant, called once per viewer; none: the page's frames.
 - **The animation** (Seq* asks the application): `request(plan, { duration, done })`, cancelled by its handle; the
   viewer's own motions (a jump, a story step) go through it, so a host that animates a structure's camera runs both on
   one clock, or cuts both. Ownership as the history's (`disposeWithViewer`, `dispose`).
-- **Adapters** (`animation.ts`, the entry `@molstar/seqx-viewer/animation`), in the composition roots:
+- **Adapters** (`animation.ts`, the entry `@molstar/seq-viewer/animation`), in the composition roots:
   `frameAnimation()` (the default spec's: `@molstar/ui/dom`'s frame callbacks, timed by `DomHost.now` from the request,
   its last frame at `t` 1); `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each
   tick showing every running plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run
@@ -992,7 +992,7 @@ The `headers` behavior's params, as the hover card's port is its behavior's.
   is the host's rule), `root(revision)` a root the host's stack holds, and its ownership (`disposeWithViewer`,
   `dispose`).
 - **Only spec patches enter it**: session, navigation and configuration never do (Commands).
-- **Adapters** (`ui-history.ts`, the entry `@molstar/seqx-viewer/ui-history`, on `@molstar/ui/history`), in the
+- **Adapters** (`ui-history.ts`, the entry `@molstar/seq-viewer/ui-history`, on `@molstar/ui/history`), in the
   composition roots only; the ports and the models never import it. `uiHistory(options)`: a stack of the spec alone
   (`UiHistory.stack`), a mounted viewer's; it invalidates on an outside change. `hostHistory(stack, participants, key)`:
   a host's stack over `HistoryParticipants`, one `HistoryPort` of several participants by key (Seq*'s spec beside a
@@ -1986,9 +1986,9 @@ each. Why lazy: a viewer that never shows a bridge pays for none of it (eager: t
 
 ## Structure link
 
-`link-structure.ts` (`@molstar/seqx-viewer/link-structure`): `linkStructure(viewer, side, options?)` wires a viewer to a
+`link-structure.ts` (`@molstar/seq-viewer/link-structure`): `linkStructure(viewer, side, options?)` wires a viewer to a
 structure viewer its host translates for, both ways, and returns the disposer. A library over the viewer's public models
-and the core's translation (`@molstar/seqx-core/structure`, Structures): no behavior, no port, nothing in the
+and the core's translation (`@molstar/seq-core/structure`, Structures): no behavior, no port, nothing in the
 composition, so a host that never calls it carries none of it. Why a helper: what it adds over the viewer's events
 (echoes, throttling, clearing) is per link, and a viewer may have none or two; a host with other needs writes its own
 over the same translation.

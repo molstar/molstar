@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type MatrixSummary, type MatrixItems, openSeq } from '@molstar/seqx-core/data';
+import { type MatrixSummary, type MatrixItems, openSeq } from '@molstar/seq-core/data';
 import { describe, expect, it } from 'vitest';
 import {
   GenotypeBin,

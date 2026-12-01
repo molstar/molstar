@@ -13,12 +13,12 @@ import {
   readCssTokens,
   readSystemColors,
   ThemeAttribute,
-} from '@molstar/seqx-viewer/canvas';
+} from '@molstar/seq-viewer/canvas';
 import { Announcer } from './announcer.js';
 import { BridgeView } from './models/bridge-hooks.js';
 import { createDragSession } from './drag-session.js';
 import { isViewEvent } from './overlay-events.js';
-import type { ViewLayout } from '@molstar/seqx-core/render';
+import type { ViewLayout } from '@molstar/seq-core/render';
 import type { SeqViewer } from './viewer.js';
 import type { BehaviorHandle } from './viewer-spec.js';
 

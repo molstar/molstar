@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seqx-core/theme (_spec/README.md "Themes"): the theme sublanguage's evaluation without the layout, so another
+// @molstar/seq-core/theme (_spec/README.md "Themes"): the theme sublanguage's evaluation without the layout, so another
 // reader evaluates a theme as the canvas and the SVG do: forms compiled to channels, palettes over Mol*'s value
 // palettes, the scheme registry and the built-in schemes, measures, legends' data and their converters. Named
 // re-exports only.

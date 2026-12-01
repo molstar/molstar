@@ -1,5 +1,5 @@
 {
-  "name": "@molstar/seqx-ext-rondo",
+  "name": "@molstar/seq-ext-rondo",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -34,8 +34,8 @@
     "typecheck:test": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
-    "@molstar/seqx-core": "workspace:*",
-    "@molstar/seqx-viewer": "workspace:*",
+    "@molstar/seq-core": "workspace:*",
+    "@molstar/seq-viewer": "workspace:*",
     "tslib": "catalog:"
   },
   "devDependencies": {

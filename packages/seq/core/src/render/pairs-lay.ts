@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Key, type Location, location } from '@molstar/seqx-core/query';
-import { theme as themeForm } from '@molstar/seqx-core/lang';
+import { type Key, type Location, location } from '@molstar/seq-core/query';
+import { theme as themeForm } from '@molstar/seq-core/lang';
 import type { Node, Value } from '@molstar/core/repr/tree';
-import { type PairsData, segmentPairs, type StaticModel } from '@molstar/seqx-core/resolve';
-import type { Channel, ThemeDatum } from '@molstar/seqx-core/theme/index';
-import type { ResolvedLayer, ResolvedSection } from '@molstar/seqx-core/view';
+import { type PairsData, segmentPairs, type StaticModel } from '@molstar/seq-core/resolve';
+import type { Channel, ThemeDatum } from '@molstar/seq-core/theme/index';
+import type { ResolvedLayer, ResolvedSection } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { channelForms, Extents, type LayerChannels } from './channels.js';
 import type { RenderConfig } from './config.js';

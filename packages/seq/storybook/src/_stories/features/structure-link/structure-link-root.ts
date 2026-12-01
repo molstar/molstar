@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { StructureAddresses } from '@molstar/seqx-examples/p53/structure';
-import type { ExampleView } from '@molstar/seqx-examples';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import type { StructureBinding } from '@molstar/seqx-viewer/link-structure';
-import { mountToolbar } from '@molstar/seqx-viewer/mount-toolbar';
-import { createSeqViewer } from '@molstar/seqx-viewer/viewer';
+import { StructureAddresses } from '@molstar/seq-examples/p53/structure';
+import type { ExampleView } from '@molstar/seq-examples';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import type { StructureBinding } from '@molstar/seq-viewer/link-structure';
+import { mountToolbar } from '@molstar/seq-viewer/mount-toolbar';
+import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
@@ -56,7 +56,7 @@ const schemeOf = (el: Element): 'light' | 'dark' =>
     : 'light';
 
 class StructureLinkRoot extends UiElement<StructureLinkStory> {
-  static readonly tag = 'seqx-structure-link-root';
+  static readonly tag = 'seq-structure-link-root';
 
   protected render(story: StructureLinkStory): HTMLElement {
     const root = document.createElement('div');

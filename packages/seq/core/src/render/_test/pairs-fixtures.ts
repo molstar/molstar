@@ -9,7 +9,7 @@
 
 import type { Node } from '@molstar/core/repr/tree';
 import { PCG } from '@molstar/core/data/util/hash-functions';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 
 export const Letters = 'ACGU';
 

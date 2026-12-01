@@ -11,10 +11,10 @@
 
 import { applyPatch } from '@molstar/core/repr/patch';
 import type { Node } from '@molstar/core/repr/tree';
-import { checkSeqSpec, createSeqSpec, SeqLanguage, SeqValidateOptions } from '@molstar/seqx-core/lang';
-import { checkSeqChanges } from '@molstar/seqx-core/lang/changes';
-import { partOf, rangesLocation } from '@molstar/seqx-core/query';
-import { resolveViews } from '@molstar/seqx-core/view';
+import { checkSeqSpec, createSeqSpec, SeqLanguage, SeqValidateOptions } from '@molstar/seq-core/lang';
+import { checkSeqChanges } from '@molstar/seq-core/lang/changes';
+import { partOf, rangesLocation } from '@molstar/seq-core/query';
+import { resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import { resolveSpec, rowsSystemOf, sourceLengths, type StaticModel } from '../model.js';
 

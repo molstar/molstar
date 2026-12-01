@@ -21,10 +21,10 @@ import {
   miniatureNavigator,
   overviewNavigator,
   stripNavigator,
-} from '@molstar/seqx-core/lang';
-import { SeqCoreConfig } from '@molstar/seqx-core/context';
-import { type DrawLists, SlimRailPx } from '@molstar/seqx-core/render';
-import type { NavigatorRenderer } from '@molstar/seqx-core/render/navigator';
+} from '@molstar/seq-core/lang';
+import { SeqCoreConfig } from '@molstar/seq-core/context';
+import { type DrawLists, SlimRailPx } from '@molstar/seq-core/render';
+import type { NavigatorRenderer } from '@molstar/seq-core/render/navigator';
 import { DomHost } from '@molstar/ui/dom/host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { viewerItem } from '../config.js';

@@ -9,8 +9,8 @@
 // track's own: its rejected rows are not counted in the "n filtered" chip, a trailing `(not …)` is.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { RecordsRuntime } from '@molstar/seqx-core/data/records';
-import { createSeqSpec } from '@molstar/seqx-core/lang';
+import { RecordsRuntime } from '@molstar/seq-core/data/records';
+import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
 import { hitView, type RangesLay } from '../index.js';
 import { settle } from './helpers.js';

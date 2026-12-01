@@ -26,9 +26,9 @@ import {
   rangesLocation,
   subtractLocations,
   unionLocations,
-} from '@molstar/seqx-core/query';
-import type { HighlightStyle } from '@molstar/seqx-core/render';
-import type { Axis } from '@molstar/seqx-core/view';
+} from '@molstar/seq-core/query';
+import type { HighlightStyle } from '@molstar/seq-core/render';
+import type { Axis } from '@molstar/seq-core/view';
 import { axisTotal, cellOffset, positionAt } from './axis.js';
 import { isUnder, withoutGone } from './dropped.js';
 import type { Hit } from './hover.js';

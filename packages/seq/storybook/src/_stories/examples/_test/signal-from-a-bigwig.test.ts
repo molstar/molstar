@@ -5,14 +5,14 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { ConservationFile } from '@molstar/seqx-examples/p53/conservation';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
-import { type ValuesLay } from '@molstar/seqx-core/render';
-import { P53Views } from '@molstar/seqx-examples';
-import { GeneOffset, RegionLength } from '@molstar/seqx-examples/p53/region';
-import { GeneLength } from '@molstar/seqx-examples/p53/data';
-import { DefaultSeqViewerSpec } from '@molstar/seqx-viewer/default-spec';
-import { createSeqViewer, type SeqViewer } from '@molstar/seqx-viewer/viewer';
+import { ConservationFile } from '@molstar/seq-examples/p53/conservation';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
+import { type ValuesLay } from '@molstar/seq-core/render';
+import { P53Views } from '@molstar/seq-examples';
+import { GeneOffset, RegionLength } from '@molstar/seq-examples/p53/region';
+import { GeneLength } from '@molstar/seq-examples/p53/data';
+import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
+import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

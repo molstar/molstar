@@ -16,7 +16,7 @@ import {
   type SectionLayout,
   walkPass,
   WarpKind,
-} from '@molstar/seqx-core/render';
+} from '@molstar/seq-core/render';
 
 // The hover contract's sweep (_spec/README.md "Render", Emphasis, The hover contract): points on the marks each layer
 // instance drew, read from its own data pass (drawn again alone into scratch lists, so a mark is a layer's by

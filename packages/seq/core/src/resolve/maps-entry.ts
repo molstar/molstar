@@ -9,7 +9,7 @@
 // Apart from model.ts, which places them and keeps them by hash, so neither file grows past its size bound.
 
 import { CategoryColumn, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
-import { labelsNumbering } from '@molstar/seqx-core/query';
+import { labelsNumbering } from '@molstar/seq-core/query';
 import {
   codingLength,
   codonLinear,

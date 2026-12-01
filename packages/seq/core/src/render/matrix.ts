@@ -14,12 +14,12 @@
 // loaded is pending across the band, never empty (EC-169); the layer's wants are bounded together (`readTiles`'s key).
 
 import type { Node, Value } from '@molstar/core/repr/tree';
-import { type MatrixSummary, type MatrixItems, type MatrixTable, tableRows } from '@molstar/seqx-core/data';
-import { theme as themeForm } from '@molstar/seqx-core/lang';
-import type { Location } from '@molstar/seqx-core/query';
-import type { StaticModel } from '@molstar/seqx-core/resolve';
-import type { Channel, ChannelName, Legend } from '@molstar/seqx-core/theme/index';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import { type MatrixSummary, type MatrixItems, type MatrixTable, tableRows } from '@molstar/seq-core/data';
+import { theme as themeForm } from '@molstar/seq-core/lang';
+import type { Location } from '@molstar/seq-core/query';
+import type { StaticModel } from '@molstar/seq-core/resolve';
+import type { Channel, ChannelName, Legend } from '@molstar/seq-core/theme/index';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { channelForms, channelId, channelLegends, Extents, type LayerChannels, PlainDatum } from './channels.js';
 import { grown, type ImageData, NoColor, type PassName, type PassWriter } from './draw-lists.js';

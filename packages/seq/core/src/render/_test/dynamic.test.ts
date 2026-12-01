@@ -5,9 +5,9 @@
  */
 
 import { BuiltInLayerTypes, BuiltInLayouts } from '../built-ins.js';
-import { DataStore, SeqRuntime, type StoreSettings } from '@molstar/seqx-core/data';
-import { itemAddress, nodeAddress, OverlayBuilder, resolveSpec } from '@molstar/seqx-core/resolve';
-import { resolveView, resolveViews } from '@molstar/seqx-core/view';
+import { DataStore, SeqRuntime, type StoreSettings } from '@molstar/seq-core/data';
+import { itemAddress, nodeAddress, OverlayBuilder, resolveSpec } from '@molstar/seq-core/resolve';
+import { resolveView, resolveViews } from '@molstar/seq-core/view';
 import { describe, expect, it } from 'vitest';
 import {
   attachSources,

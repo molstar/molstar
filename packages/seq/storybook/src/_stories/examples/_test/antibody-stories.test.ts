@@ -6,13 +6,13 @@
 
 import { readFileSync } from 'node:fs';
 import { hashNode, resolveAddress } from '@molstar/core/repr/tree';
-import { DarkTokens, LightTokens, type RowsLay, type RulerLay, recordDrawLists } from '@molstar/seqx-core/render';
-import { AntibodyViews } from '@molstar/seqx-examples';
-import { theDesign, wildType } from '@molstar/seqx-examples/antibody/data';
-import { PackageFolder } from '@molstar/seqx-examples/node-assets';
+import { DarkTokens, LightTokens, type RowsLay, type RulerLay, recordDrawLists } from '@molstar/seq-core/render';
+import { AntibodyViews } from '@molstar/seq-examples';
+import { theDesign, wildType } from '@molstar/seq-examples/antibody/data';
+import { PackageFolder } from '@molstar/seq-examples/node-assets';
 import { DomHost } from '@molstar/ui/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Describer } from '@molstar/seqx-viewer/describe';
+import { Describer } from '@molstar/seq-viewer/describe';
 import { composeEditing, type EditingSession } from '../../features/editing/compose.js';
 import {
   bookmark,

@@ -15,7 +15,7 @@ import {
   ArchiveSpecName,
   readArchive,
   writeArchive,
-} from '@molstar/seqx-core/data';
+} from '@molstar/seq-core/data';
 
 // What the Archives stories show, DOM-free (the story and its headless twin print the same text): a view saved with
 // its data as one archive and opened again, and archives the reader refuses (EC-91).

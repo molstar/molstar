@@ -16,10 +16,10 @@
 // a selected rect), the strip paints x. A grid draws only on its own systems: on others it says so and draws nothing.
 
 import { issueOf } from '@molstar/core/repr/tree';
-import { theme as themeForm } from '@molstar/seqx-core/lang';
-import type { AccessPlan, GridData, StaticModel } from '@molstar/seqx-core/resolve';
-import type { ChannelName, Channel } from '@molstar/seqx-core/theme/index';
-import type { ResolvedLayer } from '@molstar/seqx-core/view';
+import { theme as themeForm } from '@molstar/seq-core/lang';
+import type { AccessPlan, GridData, StaticModel } from '@molstar/seq-core/resolve';
+import type { ChannelName, Channel } from '@molstar/seq-core/theme/index';
+import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
 import { channelForms, channelId, channelLegends, Extents, type LayerChannels, PlainDatum } from './channels.js';
 import type { RenderConfig } from './config.js';

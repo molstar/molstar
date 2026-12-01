@@ -6,7 +6,7 @@
 
 import { AlignmentOp, globalAlign } from '@molstar/core/algorithms/sequence/needleman-wunsch';
 import { categoryColumn } from '@molstar/core/repr/tree';
-import { encodeSeq, inlineSeq } from '@molstar/seqx-core/data';
+import { encodeSeq, inlineSeq } from '@molstar/seq-core/data';
 import { type Cif, cifRows } from '../files/cif.js';
 
 // The record rules of p53's structure, from PDB 2OCJ's mmCIF as

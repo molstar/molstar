@@ -9,11 +9,11 @@
 // each view checked and drawn with the extension: held and BEDPE one picture (the same stems and counts).
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createSeqContext } from '@molstar/seqx-core/context/default';
-import { DataStore } from '@molstar/seqx-core/data';
-import { bundledTextMetrics, LightTokens, openModel, Renderer, renderConfig } from '@molstar/seqx-core/render';
-import { BedRuntime } from '@molstar/seqx-core/runtimes/bed';
-import { rondo, type RondoLay } from '@molstar/seqx-ext-rondo';
+import { createSeqContext } from '@molstar/seq-core/context/default';
+import { DataStore } from '@molstar/seq-core/data';
+import { bundledTextMetrics, LightTokens, openModel, Renderer, renderConfig } from '@molstar/seq-core/render';
+import { BedRuntime } from '@molstar/seq-core/runtimes/bed';
+import { rondo, type RondoLay } from '@molstar/seq-ext-rondo';
 import { describe, expect, it } from 'vitest';
 import {
   Grch38Chromosomes,
