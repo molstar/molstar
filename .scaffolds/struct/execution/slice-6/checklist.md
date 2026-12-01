@@ -26,9 +26,9 @@
 - [x] **TESTS-2** (strong, `0d02b8c72`; 37–41 s; the budget 40 s for now, the author) (alone, between the pairs) the quick lane's floor by configuration (a shared jsdom, imports cut);
       the viewer's tests read and consolidated; the plugin's slowest if needed; no medium moves; the budget on a quiet
       machine; the `export.test` flake
-- [ ] **SEQUENCE-2** (strong) the click toggle and additive selection; unobserved residues' grey; the chain names; Compact
+- [x] **SEQUENCE-2** (strong, `fba2b8151`) the click toggle and additive selection; unobserved residues' grey; the chain names; Compact
       as Text's option; one panel background; the dark wells' contrast
-- [ ] **PLAYBACK** (strong) the camera's snapping transitions; Snapshots' row selection and ⋯; Play's transitions; Story's
+- [x] **PLAYBACK** (strong, `fccb05cc8`; the engine's transition fix A, the author) the camera's snapping transitions; Snapshots' row selection and ⋯; Play's transitions; Story's
       counter popover; the thumbnail placeholder; the state server out of the viewer; Preset's preview off; the
       console's `transparency, 1`; Enter on a tree row picks only
 
