@@ -17,6 +17,8 @@ import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
 import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
+import { Focus } from '../../focus/index.js';
+import { Selection } from '../../selection/index.js';
 import { Move } from '../../move/index.js';
 import { Shape } from '../../shape/index.js';
 import { Tools } from '../../tools/index.js';
@@ -172,6 +174,33 @@ describe('volume.set-streaming', () => {
     expect(q.models.history.steps.value.length).toBe(steps + 1);
     const off = await q.api.volume.setStreaming({ structure, on: false });
     expect(off).toMatchObject({ ok: true, result: { changed: false } });
+  });
+
+  it('a `focus.set` reaches the density stream once, so the box around the focus is made and stays', async () => {
+    const { q } = await make('fixture:ds', [Selection, Focus]);
+    const structure = await load1cbs(q);
+    await q.api.volume.setStreaming({ structure, view: 'selection' });
+    const engine = q.host.engine;
+    const focus = engine.managers.structure.focus;
+    await q.api.focus.clear({});
+    await q.settle({ frames: false });
+    // what the stream hears: the entries after the subscription's own replay
+    const heard: unknown[] = [];
+    const sub = focus.behaviors.current.subscribe((e) => heard.push(e));
+    heard.length = 0;
+    expect(await q.api.focus.set({ target: 'polymer' })).toMatchObject({ ok: true });
+    await q.settle({ frames: false });
+    sub.unsubscribe();
+    expect(heard).toHaveLength(1);
+    const behavior = [...engine.state.data.cells.values()].find((c) =>
+      c.transform.transformer.id.includes('streaming-behavior'),
+    )!;
+    const view = (behavior.transform.params as VolumeStreaming.Params).entry.params.view as {
+      name: string;
+      params: { topRight: number[] };
+    };
+    expect(view.name).toBe('selection-box');
+    expect(view.params.topRight.some((v) => v !== 0)).toBe(true);
   });
 
   it('boxify (v5’s Boxify) makes the selection box permanent: one step, the view becomes `box`, the focus no longer moves it', async () => {

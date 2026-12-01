@@ -130,6 +130,10 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.sequence.setEverything({ on: true });
   // @ts-expect-error: on is a boolean
   await plugin.api.sequence.setEverything({ on: 'yes' });
+  // v5's AddTrajectory: a model and coordinates of the tree, by ref
+  await plugin.api.data.addTrajectory({ model: 'm', coordinates: 'c', label: 'Again' });
+  // @ts-expect-error: coordinates are needed
+  await plugin.api.data.addTrajectory({ model: 'm' });
   const themes = await plugin.api.look.loadThemes();
   if (themes.ok) void themes.value?.themes.toFixed(0);
   void plugin.models.lookMenu.preview.value?.components[0].types;

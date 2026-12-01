@@ -1811,6 +1811,11 @@ representation, an option only once registered; the params' reading registers it
 engine; the registries count, so the Interactions part's own add and remove leave them). Why: the defaults failed their
 own check without the Interactions part (Settings' edit refused).
 
+A focus reaches the engine's listeners once: the surroundings behavior just made draws the focus it is given when it
+subscribes, so no entry is emitted again after it (the density stream's box reads an equal entry twice as a click to
+clear it); an update of its components emits the current entry again to draw what the update did not make. Why:
+`focus.set` once emptied "Around the focus" density.
+
 ## Measurements
 
 The `measurement` feature: a measurement addresses its atoms **by bundle and structure** (exact atoms, never a query),
@@ -2634,6 +2639,10 @@ host and a link load by one path, with one undo step and one result.
   it, which `data.load-files` does too). A value a form would not offer (a list of ids, a preset with params, an unknown
   source) widens its param, so the command's own check refuses it with its own code. `testing`'s `v5LoadActionParams`
   gives v5's actions' params over a plugin's engine, for tests that compare field by field.
+- **`data.add-trajectory { model, coordinates, label?, preset? }`** (v5's `AddTrajectory`): a model or topology and
+  coordinates the tree already has (its form's selects list them by label: what a `data.load-trajectory` or a read of a
+  file left), as a trajectory: one step, its first model's structure built as every load builds it (v5's properties
+  nodes, Loading › Hierarchy) and the preset. A ref that is neither is the form's own refusal (`invalid`).
 - **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
   engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD

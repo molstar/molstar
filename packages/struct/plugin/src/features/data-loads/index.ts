@@ -12,6 +12,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
 import type { Cmd } from '../../commands/table.js';
 import { whileNothingLoaded } from '../../commands/adapter.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -29,6 +30,7 @@ import type {
   LoadResult,
   LoadTrajectoryArgs,
   LoadUrlArgs,
+  AddTrajectoryArgs,
   RegisteredFormat,
   TrajectorySource,
 } from '../../load/types.js';
@@ -68,6 +70,8 @@ declare module '../../commands/table.js' {
     /** The one files dispatcher (sessions, MolViewSpec, data). */
     'data.load-files': Cmd<LoadFilesArgs, LoadFilesResult>;
     'data.load-trajectory': Cmd<LoadTrajectoryArgs, LoadResult>;
+    /** v5's `AddTrajectory`: a model or topology and coordinates the tree has, by their refs, as a trajectory. */
+    'data.add-trajectory': Cmd<AddTrajectoryArgs, LoadResult>;
     /** An engine action of the load-action registry, by its id or name. */
     'data.run-action': Cmd<{ action: string; params?: object }, LoadResult>;
   }
@@ -304,6 +308,17 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       },
       (m) => m.runTrajectory,
     ),
+    load<AddTrajectoryArgs, LoadResult>(
+      h,
+      {
+        id: 'data.add-trajectory',
+        title: 'Add trajectory',
+        description: 'A trajectory from a model or topology and coordinates already loaded',
+        // v5's `AddTrajectory`: the tree's models and topologies, its coordinates, by label (read when the form is made)
+        params: () => addTrajectoryParams(ctx),
+      },
+      (m) => m.runAddTrajectory,
+    ),
     load<{ action: string; params?: object }, LoadResult>(
       h,
       {
@@ -368,4 +383,21 @@ export const DataLoads: StructFeature = {
 /** The format registry of the plugin whose config this is (what another feature registers readers with refreshes). */
 export function formatsOf(config: object): FormatRegistry | undefined {
   return Parts.get(config)?.formats;
+}
+
+/** `data.add-trajectory`'s params: v5's `AddTrajectory`'s two selects over what the tree holds now, and a preset. */
+function addTrajectoryParams(ctx: StructFeatureContext): PD.Params {
+  const cells = [...ctx.engine.state.data.cells.values()];
+  const options = (...types: { is(o: unknown): boolean }[]) =>
+    cells
+      .filter((c) => c.obj && types.some((t) => t.is(c.obj)))
+      .map((c): [string, string] => [c.transform.ref, c.obj!.label]);
+  const models = options(SO.Molecule.Model, SO.Molecule.Topology);
+  const coords = options(SO.Molecule.Coordinates);
+  return {
+    model: PD.Select(models[0]?.[0] ?? '', models, { label: 'Model' }),
+    coordinates: PD.Select(coords[0]?.[0] ?? '', coords, { label: 'Coordinates' }),
+    label: optional(PD.Text('', { label: 'Label' })),
+    preset: optional(PD.Value<string | { id: string; params?: object }>('auto')),
+  };
 }

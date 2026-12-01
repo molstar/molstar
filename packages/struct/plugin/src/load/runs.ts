@@ -26,6 +26,7 @@ import {
   loadAsTrajectory,
   loadedUrl,
   loadSource,
+  addTrajectory,
   loadTrajectory,
 } from './pipeline.js';
 import type { FormatRegistry } from './registry.js';
@@ -37,6 +38,7 @@ import type {
   LoadFilesArgs,
   LoadFilesResult,
   LoadResult,
+  AddTrajectoryArgs,
   LoadTrajectoryArgs,
   LoadUrlArgs,
 } from './types.js';
@@ -247,6 +249,10 @@ export async function runFiles(
   const r = await asStep(h, label, signal, options, work);
   // a SeqViewSpec opened changes the document even when it made no scene node: one step
   return plan.svs?.length ? { ...r, changed: true } : r;
+}
+
+export function runAddTrajectory(h: LoadHost, args: AddTrajectoryArgs, signal: AbortSignal, options: StructRunOptions) {
+  return asStep(h, args.label || 'Trajectory', signal, options, (scope, lc) => addTrajectory(lc, scope, args));
 }
 
 export function runTrajectory(h: LoadHost, args: LoadTrajectoryArgs, signal: AbortSignal, options: StructRunOptions) {
