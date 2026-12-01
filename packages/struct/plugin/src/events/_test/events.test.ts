@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { probeFeature } from '../../_test/behaviors-fixture.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
+import { standInCanvasHost } from '../../testing-canvas.js';
 import type { ClickEvent } from '../types.js';
 
 // `plugin.events` and `plugin.on` (plugin › Events): a stream per kind over the registry's delivery, opened with its
@@ -34,6 +35,36 @@ const mods = (o: Partial<ClickEvent['modifiers']> = {}) => ({
 });
 
 describe('plugin.events', () => {
+  it('canvas: attached, resized, context lost and restored from the engine’s own subjects, detached (EC-247)', async () => {
+    const p = await make();
+    const seen: string[] = [];
+    const sub = p.events.canvas.subscribe((e) => seen.push(`${e.kind}:${e.viewId}`));
+    const standIn = standInCanvasHost();
+    const view = await p.attachCanvas(standIn.host);
+    const c = standIn.canvas3d as unknown as { resized: { next(v: number): void } };
+    const ctx = standIn.context as unknown as {
+      contextLost: { next(v: number): void };
+      contextRestored: { next(v: number): void };
+    };
+    c.resized.next(1);
+    ctx.contextLost.next(2);
+    ctx.contextRestored.next(3);
+    view.dispose();
+    await p.settle();
+    // after the detach, the engine's subjects are no longer followed
+    c.resized.next(4);
+    ctx.contextLost.next(5);
+    sub.unsubscribe();
+    const id = view.id;
+    expect(seen).toEqual([
+      `attached:${id}`,
+      `resized:${id}`,
+      `context-lost:${id}`,
+      `context-restored:${id}`,
+      `detached:${id}`,
+    ]);
+  });
+
   it('has a stream for every kind: command, history, log, issue, the pointer and canvas ones, an extension’s', async () => {
     const p = await make();
     for (const kind of [

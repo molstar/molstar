@@ -79,7 +79,7 @@ declare module '../behaviors/types.js' {
     readonly log: StructLogEntry;
     /** After a frame drew, only while observed. */
     readonly frame: FrameEvent;
-    /** A view attached or detached. */
+    /** A view attached or detached; its canvas resized, its context lost or restored. */
     readonly canvas: CanvasEvent;
   }
 }

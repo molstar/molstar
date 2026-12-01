@@ -69,6 +69,8 @@ export function standInCanvasHost(
     representationFailed: subject(),
     wake,
     didDraw: new BehaviorSubject(0),
+    // Canvas3D's: a test resizes the drawing buffer by `next`
+    resized: new BehaviorSubject(0),
     commited,
     // a plain property: a test may give it the scene's own sphere
     boundingSphereVisible: visible,
@@ -121,6 +123,9 @@ export function standInCanvasHost(
   const input = InputObserver.create();
   const context = {
     input,
+    // the context's loss and restore, as Canvas3DContext reports them: a test sends them
+    contextLost: new Subject<number>(),
+    contextRestored: new Subject<number>(),
     setProps: (p: Record<string, unknown>) => Object.assign(contextProps, p),
     dispose: () => {},
   } as unknown as Canvas3DContext;
@@ -136,6 +141,7 @@ export function standInCanvasHost(
     /** The canvas's size: a test resizes the view by setting it. */
     size: sizeState,
     canvas3d,
+    context,
     get props() {
       return props;
     },

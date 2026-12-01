@@ -45,13 +45,21 @@ export type EngineCanvasEvent =
   | { readonly kind: 'drew' }
   | { readonly kind: 'backend' }
   /** The engine set the canvas's props itself (a snapshot step's, a runtime's reset): what the look model follows. */
-  | { readonly kind: 'settings' };
+  | { readonly kind: 'settings' }
+  /** The canvas's drawing buffer took a new size (`Canvas3D.resized`). */
+  | { readonly kind: 'resized' }
+  /** The canvas's GL context was lost, or restored (`Canvas3DContext.contextLost`, `contextRestored`). */
+  | { readonly kind: 'context-lost' }
+  | { readonly kind: 'context-restored' };
 
 /** The events, made once: a frame's `drew` allocates nothing (plugin › Canvas › Performance). */
 const Wake: EngineCanvasEvent = { kind: 'wake' };
 const Drew: EngineCanvasEvent = { kind: 'drew' };
 const Backend: EngineCanvasEvent = { kind: 'backend' };
 const Settings: EngineCanvasEvent = { kind: 'settings' };
+const Resized: EngineCanvasEvent = { kind: 'resized' };
+const ContextLost: EngineCanvasEvent = { kind: 'context-lost' };
+const ContextRestored: EngineCanvasEvent = { kind: 'context-restored' };
 /**
  * Where the engine's pointer and key input goes (plugin › Events › Pointer): its own event objects, passed as they
  * are (the hover path makes nothing of its own here).
@@ -111,7 +119,10 @@ export class EngineBridge {
   readonly log: Observable<EngineLogEntry> = this._log.asObservable();
   /** Engine errors, coded: an error log line (`struct.engine.error`), a cell that failed (`struct.engine.cell-failed`). */
   readonly errors: Observable<CodedError> = this._errors.asObservable();
-  /** The attached canvas: woken (given work while idle, or a state animation started), drew, its backend changed. */
+  /**
+   * The attached canvas: woken (given work while idle, or a state animation started), drew, its backend changed, its
+   * props set by the engine, resized, its context lost or restored.
+   */
   readonly canvas: Observable<EngineCanvasEvent> = this._canvas.asObservable();
   /**
    * The engine started a snapshot's transition on its own animation manager (a snapshot it applied that autoplays):
@@ -263,6 +274,19 @@ export class EngineBridge {
     }
     this.canvasSubs.push(this.engine.events.canvas3d.backendChanged.subscribe(() => this._canvas.next(Backend)));
     this.canvasSubs.push(this.engine.events.canvas3d.settingsUpdated.subscribe(() => this._canvas.next(Settings)));
+    // a resize (the current value replayed on subscribe is not one: a resize is an occurrence); the context's loss and
+    // restore, where the context reports them (a released view's too)
+    let following = false;
+    const resized = canvas3d.resized?.subscribe(() => {
+      if (following) this._canvas.next(Resized);
+    });
+    following = true;
+    if (resized) this.canvasSubs.push(resized);
+    const context = this.engine.canvas3dContext;
+    const lost = context?.contextLost?.subscribe(() => this._canvas.next(ContextLost));
+    if (lost) this.canvasSubs.push(lost);
+    const restored = context?.contextRestored?.subscribe(() => this._canvas.next(ContextRestored));
+    if (restored) this.canvasSubs.push(restored);
   }
 
   /**

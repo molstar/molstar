@@ -2287,8 +2287,9 @@ listening.
   the others still hear.
 - **`dispose`** completes every stream; a subscribe after it completes at once.
 - **Sources**: `log` and `issue` from the log (each entry written, each issue reported); `canvas` from the views
-  (attached, detached); `frame` after the canvas drew, only while observed; the pointer kinds from the pointer input.
-  `session` and `snapshot` are not emitted yet (their areas' followups).
+  (attached, detached) and from the engine's own subjects through the bridge (`resized`: `Canvas3D.resized`;
+  `context-lost`, `context-restored`: the canvas context's); `frame` after the canvas drew, only while observed; the
+  pointer kinds from the pointer input. `session` and `snapshot` are not emitted yet (their areas' followups).
 
 ### Bindings
 

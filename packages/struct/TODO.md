@@ -109,8 +109,9 @@
 - **Edge cases not built, with no owner** (MEASURE, slice-6; `design/edge-cases.md` › Outcome): EC-3, 34, 41, 76, 122,
   144, 161, 170, 186, 187, 208, 227, 247, 254, 255, 269, 311, 316, 317, 322, 325, 351, 353, 360, 367, 379, 381; and the
   doubtful ones: EC-332/333 swapped in `log.test.ts`, EC-327's numbering order, EC-165 and EC-340 dropped against their
-  rows, config read by nothing (EC-269, 316, 317, 325), `context-lost` never emitted (EC-247). Slice-8's review sorts
-  them: built, owned or dropped.
+  rows, config read by nothing (EC-269, 316, 317, 325). EC-247's events are emitted (`canvas`: `resized`,
+  `context-lost`, `context-restored`); a node that cannot draw is not reported. Slice-8's review sorts them: built,
+  owned or dropped.
 - **`@molstar/ui`'s `typecheck:storybook`** (REMOVE, slice-7): 16 type errors in its stories and tests, from before
   slice-7; never in CI. Fixed, then added to CI's lint job beside `styles:check` and `icons:check`.
 - **`helix` and `sheet` on synchronous paths** (V5-3, slice-8): commands attach the secondary structure first
