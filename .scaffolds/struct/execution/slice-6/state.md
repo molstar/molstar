@@ -5,11 +5,10 @@ Branch: `struct-viewer`   Head: `a57d67688`.
 ## Where it stands
 
 Slice-5 is closed. Slice-6's `plan.md`, `loop.md` and `checklist.md` are written; nothing has started. Gate 0 passed:
-the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS, PATTERNS-2, TESTS-2, SEQUENCE-2 and PLAYBACK merged; TESTS-2's DOM reset merged (`4de3deab8`). Gate 1's look collected in `review.md` (8 entries, all here); FIX-1 and EXT-DATA merged; EXT-PAE merged (`954982a83`); EXT-ANALYSIS merged (`ed6cd8075`; v5's properties nodes in the load, the author: "yes, add v5's properties nodes .. it's kind of a core way mol* works"); HOSTS merged (`fba902033`); V5-GAPS merged (`bb714dd9f`); DOCS runs (the author: "start DOCS after V5-GAPS merges"; briefed) (the author: "can we start the hosts/v5-gaps in parallel?"; V5-GAPS' AddTrajectory waits for EXT-ANALYSIS' merge) (the author: "start EXT-ANALYSIS after these merge, maybe run PAE in parallel since its just small sonnet lane?"; briefed).
+the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS, PATTERNS-2, TESTS-2, SEQUENCE-2 and PLAYBACK merged; TESTS-2's DOM reset merged (`4de3deab8`). Gate 1's look collected in `review.md` (8 entries, all here); FIX-1 and EXT-DATA merged; EXT-PAE merged (`954982a83`); EXT-ANALYSIS merged (`ed6cd8075`; v5's properties nodes in the load, the author: "yes, add v5's properties nodes .. it's kind of a core way mol* works"); HOSTS merged (`fba902033`); V5-GAPS merged (`bb714dd9f`); DOCS merged (`c4aa3c070`): stages 1–4 done. Next: the close (the measurements, `foundations/references`, the author's look, finalize) (the author: "start DOCS after V5-GAPS merges"; briefed) (the author: "can we start the hosts/v5-gaps in parallel?"; V5-GAPS' AddTrajectory waits for EXT-ANALYSIS' merge) (the author: "start EXT-ANALYSIS after these merge, maybe run PAE in parallel since its just small sonnet lane?"; briefed).
 
 ## In progress
 
-- 2026-12-01: DOCS, strong (a fresh agent), `briefs/docs.md`, worktree `.claude/worktrees/docs`.
 
 ## Owners
 

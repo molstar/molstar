@@ -64,7 +64,7 @@
 
 <!-- Stage 4: the docs -->
 
-- [ ] **DOCS** (strong) `Struct*` › Viewer › Docs in Storybook, as Seq* (next)'s: introduction, principles, features,
+- [x] **DOCS** (strong, `c4aa3c070`) `Struct*` › Viewer › Docs in Storybook, as Seq* (next)'s: introduction, principles, features,
       concepts, extending, embedding, performance; from the specs, each page citing its sections (the author,
       2026-12-01: "maybe stage 4?")
 
