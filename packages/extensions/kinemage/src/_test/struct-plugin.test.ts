@@ -55,6 +55,20 @@ describe('Kinemage (Struct*)', () => {
     ]);
   });
 
+  it('a garbage .kin reports an error, never an empty success', async () => {
+    plugin = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [Kinemage],
+    });
+    const bytes = new TextEncoder().encode('this is not a kinemage\nnor is this');
+    const r = await plugin.api.data.loadFiles({ files: [{ name: 'garbage.kin', bytes }] });
+    await plugin.settle();
+    expect(r.ok).toBe(false);
+    expect(r.ok ? '' : r.message).toMatch(/kinemage/i);
+    expect(plugin.models.scene.roots.value).toEqual([]);
+  });
+
   it('a session holding a kinemage opens in a fresh plugin: its kinds load the part, its nodes made', async () => {
     const spec = () => ({ features: DefaultStructPluginSpec().features, replace: true, extensions: [Kinemage] });
     plugin = await testStructPlugin(spec());
