@@ -1,0 +1,101 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Viewer/Docs/Performance" />
+
+# Performance
+
+**What you do not use, you do not load; what you do costs what it changes.** Struct\* holds itself to budgets: on the
+bundle (what a page carries at start), on time (startup, a step, a query on a million atoms), on memory (the heap after
+startup, the history's checkpoints) and on allocation (the hover path). Each budget is checked by a test, a measurement
+script or a build step. Most run in a test lane (quick, medium or heavy); the hover's allocation is measured by hand at
+checkpoints, not in CI.
+
+## The budgets
+
+The plugin's, as its spec lists them (measured in Node on an Apple M4, as of the spec's last measurement):
+
+| What                                                    | Budget                                                          |
+| ------------------------------------------------------- | --------------------------------------------------------------- |
+| startup, a cold process with the default spec           | ≤ 1.5× the bare engine's, and ≤ 400 ms                          |
+| heap after startup                                      | ≤ the bare engine's + 15 MB                                     |
+| the plugin over the engine, gzipped                     | ≤ +150 kB the minimal spec, ≤ +350 kB the default               |
+| a checkpoint at 10,000 cells                            | ≤ 50 ms taken; a full history's checkpoints ≤ 20 MB retained    |
+| each built-in keyword on 1,000,000 atoms, once compiled | a frame (16 ms) for most; ≤ 300 ms the slowest; 0.5 ms again    |
+| toggling a residue with 1,000,000 atoms selected        | ≤ 2 ms                                                          |
+| save, open, translate a v5 session of 2,000 cells       | ≤ 2 s each                                                      |
+| a preset's facts of a 1,000,000-atom structure          | ≤ 250 ms (off the frame); the catalog's builds ≤ 16 ms          |
+| the hover path, the plugin's part                       | about 32 B a move with no listener; plus its one event with one |
+
+The app's start (its entry and every chunk it imports statically) has a budget in bytes in its `package.json`
+(`molstar.budgets`): a production build over it fails. The scene follows the engine per changed cell, so one change at
+10,000 cells derives in under a millisecond.
+
+Specs: `packages/struct/plugin/_spec/README.md › Performance`, `packages/struct/plugin/_spec/README.md › Scene`.
+
+## How they are measured
+
+- **Sizes**: `node packages/struct/_measure/sizes.mjs` bundles the bare engine and the plugin (minimal and default) for
+  the browser, minified, split, production, and measures what loads before any dynamic import, gzipped, with the largest
+  contributors by folder. `@molstar/ui` has the same for its own parts.
+- **Time, by lane.** A test slow by nature is split: its full size runs in the **heavy** lane (nightly, and on a PR that
+  asks for it), with its wall-clock bound; a smaller representative runs in the **quick** lane on every push, without
+  the bound, so the edit loop stays in seconds. A bound is the best of three runs, and scaling is tested as a ratio
+  (more data must not make a step proportionally slower), which holds on any machine. Startup and heap are fresh
+  processes of a production bundle.
+- **Allocation**: the hover path is checked by the allocation tier (`*.quick.ts`, `test:perf`), run by hand at
+  checkpoints on the shared test harness: what a move writes, in bytes.
+
+Specs: `packages/struct/plugin/_spec/README.md › Performance`, `packages/struct/plugin/_spec/README.md › Testing`.
+
+## What is lazy
+
+The start carries the plugin's definitions, the viewer's frame and the stubs. The rest loads when it is first needed:
+
+| Loads at                        | What                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| a lazy extension's first use    | its whole plugin part and its viewer part's views (most of the app's sixteen extensions)     |
+| a panel's first open            | Selection, Snapshots, Animation, Export, Settings, History, Help, the state tree, the Story  |
+| the command menu's first open   | its view (the model is in the start, so a key opens it at once)                              |
+| the first stage pane            | the panes' chrome (the title bar, the strip of names)                                        |
+| the first volume, particle list | Scene's rows for them, and their engine parts                                                |
+| the first save or open          | the session's language, codecs and archive                                                   |
+| the first image                 | the export's rendering and encoders                                                          |
+| the first use of a theme        | the theme (residue name, sequence, secondary structure, uncertainty: listed before, by name) |
+| the first step that needs words | the step labels' words module                                                                |
+| the first `mount` or lazy part  | the extension host itself (a composition without extensions carries only its stub check)     |
+
+A chunk that fails to load leaves one line in its place saying so (with Retry, or "reload" when a newer version was
+deployed), never an empty panel.
+
+Specs: `packages/struct/plugin/_spec/README.md › Extensions`,
+`packages/struct/plugin/_spec/README.md › Commands › Lazy`, `packages/struct/plugin/_spec/README.md › Session`; the
+viewer's panels, each in its own section: `packages/struct/viewer/_spec/README.md › Selection`,
+`packages/struct/viewer/_spec/README.md › Snapshots`, `packages/struct/viewer/_spec/README.md › Animation`,
+`packages/struct/viewer/_spec/README.md › Export`, `packages/struct/viewer/_spec/README.md › Settings`,
+`packages/struct/viewer/_spec/README.md › History and Log`, `packages/struct/viewer/_spec/README.md › Help`,
+`packages/struct/viewer/_spec/README.md › State tree`, `packages/struct/viewer/_spec/README.md › Story`,
+`packages/struct/viewer/_spec/README.md › Command menu`, `packages/struct/viewer/_spec/README.md › Layout` (the panes'
+chrome), `packages/struct/viewer/_spec/README.md › Volume`, `packages/struct/viewer/_spec/README.md › Particles`.
+
+## At size
+
+The viewer keeps its views virtual where data grows: a structure of 1,000 chains in the band's list
+([Sequence › 1,000 chains](?path=/story/struct-viewer-sequence--big-structure)), 2,000 cells in the state tree
+([State tree › A long tree](?path=/story/struct-viewer-statetree--long-tree)), 36 chains as one band
+([Sequence › Many chains](?path=/story/struct-viewer-sequence--many-chains)). A long task shows its progress and its
+Cancel in the status line ([Viewer › Long download](?path=/story/struct-viewer-viewer--long-download),
+[History › A running task](?path=/story/struct-viewer-history--running-task)).
+
+## Limits
+
+Input is bounded before work starts, because a file, a URL or a session may come from anyone: a session 256 MB decoded,
+2,000,000 nodes, 10,000 snapshots; archives 1,000 entries and 256 MB together; a URL's read by its origin's policy (1 GB
+for a person's). Past a bound the read is refused before anything is allocated, with `struct.security.bound-exceeded`
+naming the bound and the size: never a hang, never a crash.
+
+Specs: `packages/struct/plugin/_spec/README.md › Security › Bounds`.
+
+## Where next
+
+- Back to the [Introduction](?path=/docs/struct-viewer-docs-introduction--docs).
+- How the bundle is kept small by composition: [Principles](?path=/docs/struct-viewer-docs-principles--docs).
