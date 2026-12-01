@@ -248,21 +248,23 @@ describe('the scene inspector', () => {
   it('a change from elsewhere lands at once on a row not held; a row held by its press keeps what is being edited', async () => {
     const m = make();
     const id = await inspectCartoon();
-    const i = m.current.value!;
+    // the inspector read each time: a look that loads on the way is a new definition, so a new inspector (`#read`);
+    // under a press it follows in place
+    const i = () => m.current.value!;
     await run('representation.update', { ref: id, path: 'type.params.alpha', value: 0.3 });
     await read();
-    expect(i.quick.value!.values.value).toMatchObject({ opacity: 30 });
-    i.quick.value!.begin('opacity');
-    i.quick.value!.setAt('opacity', 60);
+    expect(i().quick.value!.values.value).toMatchObject({ opacity: 30 });
+    i().quick.value!.begin('opacity');
+    i().quick.value!.setAt('opacity', 60);
     await run('representation.update', { ref: id, path: 'type.params.alpha', value: 0.2 });
     await read();
-    expect(i.quick.value!.values.value).toMatchObject({ opacity: 60 });
-    i.quick.value!.cancel('opacity');
+    expect(i().quick.value!.values.value).toMatchObject({ opacity: 60 });
+    i().quick.value!.cancel('opacity');
     await plugin.commands.transactions.idle();
     await read();
     await run('representation.update', { ref: id, path: 'type.params.alpha', value: 1 });
     await read();
-    expect(i.quick.value!.values.value).toMatchObject({ opacity: 100 });
+    expect(i().quick.value!.values.value).toMatchObject({ opacity: 100 });
   });
 
   it('F-REPR-2: the swatches list the common themes that apply, painted; a theme runs colorTheme.name', async () => {
@@ -410,20 +412,24 @@ describe('the scene inspector', () => {
   it('bug 2: the quick section follows the type: Cartoon → Ball & Stick → Cartoon, made again (Size only with a size factor; the default plugin registers no surface type)', async () => {
     const m = make();
     await inspectCartoon();
-    const i = m.current.value!;
-    const hasSize = () => 'sizeFactor' in (i.inspection.params as any).type.params;
-    const first = i.quick.value!;
+    // the inspector read each time: a look that loads on the way (the type's chunk, alone or first in a shuffled file)
+    // is a new definition, so a new inspector (`#read`: a new form shape is a new `NodeInspector`)
+    const i = () => m.current.value!;
+    const hasSize = () => 'sizeFactor' in (i().inspection.params as any).type.params;
+    const first = i().quick.value!;
     expect(Object.keys(first.params)).toEqual(['opacity', 'size']);
-    i.setType('ball-and-stick');
+    i().setType('ball-and-stick');
     await read();
-    const surface = i.quick.value!;
+    expect(i().type.value).toBe('ball-and-stick');
+    const surface = i().quick.value!;
     // made again for the new type, Size where it has a size factor
     expect(surface).not.toBe(first);
     expect('size' in surface.params).toBe(hasSize());
-    i.setType('cartoon');
+    i().setType('cartoon');
     await read();
-    expect(i.quick.value).not.toBe(surface);
-    expect(Object.keys(i.quick.value!.params)).toEqual(['opacity', 'size']);
+    expect(i().type.value).toBe('cartoon');
+    expect(i().quick.value).not.toBe(surface);
+    expect(Object.keys(i().quick.value!.params)).toEqual(['opacity', 'size']);
   });
 
   it('the picker dragged from another theme: one press, one transaction, one step; a pointercancel puts it back', async () => {
