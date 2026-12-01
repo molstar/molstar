@@ -19,7 +19,7 @@
       arrow keys in lists, right-click = ⋯; the toast's border countdown on Undo and its duration; sticky search; a
       resize bar's double-click; one icon-strip size; the eye's column; a tree's minimum height and padding; Preset's
       standard icons
-- [ ] **SCENE-FORMS** (strong) the form's Type and Color theme from the catalog; the form rebuilt on a new definition;
+- [x] **SCENE-FORMS** (strong, `0750430db`) the form's Type and Color theme from the catalog; the form rebuilt on a new definition;
       v5's missing representation types; the State tree's first open; its inspector's gap; Unit cell's properties;
       Assembly symmetry as one action; the adaptive mark an option, off by default; B5's rule into ui's and the plugin's
       specs
