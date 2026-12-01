@@ -4,7 +4,7 @@
 first step is red cartoon on black in the Struct\* Storybook, where Mol\* and Prism show secondary-structure colors
 (pink helices, green turns) on white; sizes and missing surfaces were the first symptom ("something weird going on").
 
-**Known**: `f49d11185` registers `MVSRuntimeRegistry` at the first load (sizes, surfaces). Not covered: the themes a
+**Known**: `e25497a67` registers `MVSRuntimeRegistry` at the first load (sizes, surfaces). Not covered: the themes a
 document names by `molstar_color_theme_name` (`secondary-structure`, `sequence-id`, `illustrative`; the runtime
 leaves those to the app, `packages/mvs/runtime/src/registry.ts`), which Struct\* registers only lazily
 (`features/look/lazy.ts`); the canvas (background, postprocessing: the runtime's `resetCanvasProps` resets to the
@@ -26,7 +26,7 @@ plugin's defaults); anything Struct\*'s look or scene defaults apply over the ru
 3. **Look** in a visible pane (Storybook `Struct*/Viewer/MolViewSpec stories`, every story, first and one later step)
    against `examples/mvs-stories` run the same way; screenshots side by side in your report.
 
-**Where**: worktree `.claude/worktrees/mvsparity` on `struct/mvsparity` (made and installed), base `f49d11185`. Touches
+**Where**: worktree `.claude/worktrees/mvsparity` on `struct/mvsparity` (made and installed), base `e25497a67`. Touches
 `packages/struct/plugin/src/features/mvs/**`, `features/look/lazy.ts` if needed, the plugin `_spec` (Loading ›
 MolViewSpec), a line in `.v6/changelogs/struct-slice-1.md`. Out of scope: the snapshots feature and the playback bar
 (SCRUB runs there), `packages/ui`. Headers per the root `AGENTS.md`.

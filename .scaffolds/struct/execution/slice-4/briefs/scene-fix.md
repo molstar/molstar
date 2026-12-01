@@ -1,7 +1,7 @@
 # Lane SCENE-FIX: Scene's rows, an extension row's compact body, Assembly symmetry's preset and axes
 
 **Model**: strong (Scene's places and an extension place's shape). **Base**: `struct-viewer` at the orchestrator's head
-(`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `d35c52af3` or later; stop otherwise).
+(`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `5fa9541bd` or later; stop otherwise).
 Branch `struct/scene-fix`. UI-FIX runs beside you (`@molstar/ui`'s Select and overlays, the shell's busy card, Help,
 Snapshots, Superpose: not Scene).
 

@@ -1,13 +1,13 @@
 # State: slice-0   (updated 2026-11-25, by the orchestrator)
 
-Branch: `struct-viewer`   Head: `4beed5aa4`
+Branch: `struct-viewer`   Head: `f80241481`
 
 ## Where it stands
 
-Every lane merged: QUERIES (`5aeebb554`), NAMES (`0afc514a6`, `4e4c614e9`), CORE-POLICY (`90f9ef153`), UI-NOW
-(`5f5d2a01c`), UI-FLAKE (`e03b20339`), FIX (`09beec547`), GATE1-APPLY (`6bfd20bee`), FINALIZE (`6c6c5f55e`). SPIKE
+Every lane merged: QUERIES (`815e4d976`), NAMES (`03d6368d6`, `dfa92a045`), CORE-POLICY (`3000012dc`), UI-NOW
+(`7466a572d`), UI-FLAKE (`7bd086581`), FIX (`1d5cec711`), GATE1-APPLY (`e847d7b9f`), FINALIZE (`10ff31085`). SPIKE
 reported ([measurements.md](measurements.md)); `struct/spike` parked. GATE 1 answered "As recommended"; the fold-back
-merged ("Merge all", `4beed5aa4`).
+merged ("Merge all", `f80241481`).
 
 ## Next
 
@@ -16,7 +16,7 @@ check given an owner at its fix point (B5); a size command for `@molstar/ui` (B4
 
 ## Followups
 
-Checked at FINALIZE (2026-11-25, at `8ddbc427f`); `packages/struct/TODO.md` does not exist yet, so they stay here for
+Checked at FINALIZE (2026-11-25, at `f8dabcd5c`); `packages/struct/TODO.md` does not exist yet, so they stay here for
 slice-1's plan, each with the lane that takes it:
 
 | Followup | Still true | Taken by |
@@ -30,6 +30,6 @@ slice-1's plan, each with the lane that takes it:
 ## Verify
 
 The scaffold's checks ([../../AGENTS.md](../../AGENTS.md), Checks), after `git add .scaffolds`; green 2026-11-25 at
-`4beed5aa4`. The code mocks: `npx tsc -p packages/struct/storybook/tsconfig.json`.
+`f80241481`. The code mocks: `npx tsc -p packages/struct/storybook/tsconfig.json`.
 
 Closed 2026-11-25: [records/slice-0/2026-11-25-slice-0.md](../../records/slice-0/2026-11-25-slice-0.md)

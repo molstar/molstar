@@ -31,7 +31,7 @@
 `viewerSpec`, the behaviors registry and the key bindings model; nothing wired in the Storybook only. A missing
 mechanism is a question in the report, not a local invention.
 
-**Where**: worktree `.claude/worktrees/scrub2` on `struct/scrub2` (made and installed), base `f41c0ee6e`. Touches
+**Where**: worktree `.claude/worktrees/scrub2` on `struct/scrub2` (made and installed), base `b09f33736`. Touches
 `packages/ui/src/components/playback/**`, the snapshots feature, the Storybook's story stage and stories, the designs
 named above, the changelog entries. Out of scope: `features/mvs/**` (MVSPARITY), the audio feature and the Story
 card's footer (AUDIO). Headers per the root `AGENTS.md`.

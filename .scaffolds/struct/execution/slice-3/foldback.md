@@ -45,7 +45,7 @@ ask the gate raised was answered the same day and built in the slice.
 3. **A known performance regression blocks the next merge on its path.** (L, C)
    - Proposed: an open allocation or time regression in a TODO is fixed before a lane touching its path merges; the
      path's bench runs at that merge.
-   - Why: the hover's +4.25 kB a step was in `packages/struct/TODO.md` at slice-2 (`d0b8b5481`); slice-3's hover and
+   - Why: the hover's +4.25 kB a step was in `packages/struct/TODO.md` at slice-2 (`33b98cb17`); slice-3's hover and
      marks lanes merged over it; PAE-BOX's bench found it again.
    - Where: the loop's merge; the instance's Adaptations (the author: "perf and allocations gate merges").
 4. **An extension's stub has a start allowance.** (D, L)

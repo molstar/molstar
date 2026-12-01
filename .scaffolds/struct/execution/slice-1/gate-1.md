@@ -2,7 +2,7 @@
 
 **Answered** (the author, 2026-11-25): "As recommended".
 
-Stage A is merged: SIZES, GROUP, ENGINE, CORE, SCENE, SECSTORE, two code-mock lanes and the fix point (`258cec9f6`).
+Stage A is merged: SIZES, GROUP, ENGINE, CORE, SCENE, SECSTORE, two code-mock lanes and the fix point (`e6f2b7811`).
 **Answer with "as recommended, except G1-n: …"**; "Measured" needs no answer unless a number is wrong.
 
 ## Measured

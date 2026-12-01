@@ -4,7 +4,7 @@
 this in the future." The rest: "rest as recommended". So the lazy command stubs move to `@molstar/ui`'s command
 manager (MENU, which owns ui's commands rows), the plugin using them from there.
 
-Stage A is merged: FORMS, PUBLIC, CMDS, ENGINE2, SHELL, HOME and the fix point (`913e46207`, recorded `97bff0183`).
+Stage A is merged: FORMS, PUBLIC, CMDS, ENGINE2, SHELL, HOME and the fix point (`0e0f49fb9`, recorded `b14a00e35`).
 **Answer with "as recommended, except G1-n: …"**; "Measured" needs no answer unless a number is wrong.
 
 ## Measured

@@ -100,7 +100,7 @@ measured by subpath entry (G-6); the viewer's own bound is set by SHELL's first 
   minimal measure imports the root; recorded in `breaking-v6-changes.md`. (4) Each mock retired with its view; its
   design-only parts become acceptance lines in the view lane's brief first. (5) slice-3 beside slice-2 once SHELL and
   PLACES merged, Model Archive and the command language first, inside the three-lane limit. The base's red checks
-  (fixes.md) are green at `85caf75a2` with `lib/` built; a fresh worktree reads past the unbuilt-`lib/` lines.
+  (fixes.md) are green at `a4f4cef4d` with `lib/` built; a fresh worktree reads past the unbuilt-`lib/` lines.
 - 2026-11-26, a quality pass (the author: "seems like we have a lot of gaps in general. what's going on?", then "Yes,
   quality pass"): new feature lanes paused after LOOKS and LAYERS; QA-LAYOUT (the layout rules and their Chrome
   check, the shared fixes) and QA-FIDELITY (v5's actions run with their defaults, the stories' security, a refused

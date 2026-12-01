@@ -273,7 +273,7 @@ hosts.
     think the 'column' should be alined to center .. since it wraps at 40 (? or 20? or ??) residue segments, no?" — so:
     a line holds a whole number of fixed segments (the segment length Seq*'s text uses), and the column of lines is
     centred in the band's width. To SEQUENCE's fix round.
-  - Built (`cc25da52b`): each line carried two numberings at one height (every 5, and each 10-group's end: "40 42").
+  - Built (`707cb8611`): each line carried two numberings at one height (every 5, and each 10-group's end: "40 42").
     The author, 2026-11-30: "Yes, one numbering" — the group ends only. To SEQUENCE.
 - Shift+click on the band — saw: replaces the selection — expected: extends it — major
 
@@ -473,7 +473,7 @@ hosts.
   state shows through: Scene's flash and the representation stuck "loading" after an entity's eye; Density's
   inspector jumping and its empty frame between rows; scrubbing broken in Density, Clipping, Move; Clipping refusing
   None mid-choice; the whole UI flickering on Export's Axes and Legend. Measured by the orchestrator on Export's Axes
-  (a mutation and resize observer, the app built at `b24b4ad38`): 12 DOM mutations, no subtree replaced, no resize; so
+  (a mutation and resize observer, the app built at `c9e2d591f`): 12 DOM mutations, no subtree replaced, no resize; so
   that flicker is not a view remount (the views' reactive use looks right there) but likely the preview's render or
   the state's round trip — expected: one design, mocked and specified before any fix: an edit shows at once in the UI
   (the optimistic value), a drag is one transaction (begun on press, updated live, committed on release: one history

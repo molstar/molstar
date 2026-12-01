@@ -1,7 +1,7 @@
 # Lane CLIPPING-3: one representations field, clipping's feature split, its design folded
 
 **Model**: strong (a shared field every representation picker uses; a design reconciled). **Base**: `struct-viewer` at
-the orchestrator's head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `9a2771b73` or later;
+the orchestrator's head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `ff9a209d6` or later;
 stop otherwise). Branch `struct/clipping-3`. HIST-LOG-2 runs beside you (History, the Log, the legends' words: not
 Clipping or Selection's pickers).
 

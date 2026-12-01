@@ -32,7 +32,7 @@ From `findings.md` and `review.md`.
 2. **The scoped checks miss what pins a package from outside.** (C, L)
    - Why: FIX-1 changed a Seq* track's height; `seq/storybook`'s medium test (a card digest) went red on `struct-viewer`
      and no merge's checks ran it: the scope was the touched packages plus the viewer's importers. Fixed in the script
-     (`35b992aca`: Seq*'s stories when `packages/seq` changes).
+     (`dde07f6ee`: Seq*'s stories when `packages/seq` changes).
    - Proposed: the scope also takes each touched package's **story and pin packages** (a package's storybook, its
      digests), declared once in `inventory.json` (`pinnedBy`), not special-cased in the script.
    - Where: `scripts/workspace/inventory.json`, `merge-checks.mjs`.

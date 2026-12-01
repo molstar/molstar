@@ -14,7 +14,7 @@ the engine's download progress (the data read's runtime progress, bytes).
 
 1. **Reproduce and find the cause**: a headless test that runs a download through a recorded read (no network) that
    reports bytes, and asserts what the pill shows. Say whether the bytes reach the task list at all, as the root's or
-   a part's, and whether TOOLBAR's bridge change (`79bae2bf4`: holding tasks, the pill until the overlay) dropped what
+   a part's, and whether TOOLBAR's bridge change (`21b3d49b0`: holding tasks, the pill until the overlay) dropped what
    was shown before.
 2. **The pill shows progress**: a determinate part's progress (bytes, the largest or the current part) shows on its
    root's pill as a bar and words ("1.2 of 3.4 MB" where bytes are known, else "42 %"); indeterminate stays a spinner.

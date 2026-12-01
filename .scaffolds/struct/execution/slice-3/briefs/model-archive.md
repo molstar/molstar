@@ -2,7 +2,7 @@
 
 **Model**: strong (the extension that uses the most places: a stage pane with its plot, a sequence track, a Scene
 other row, an atom menu row, a toolbar button, registry entries). **Owner**: a fresh agent. **Base**: `struct/model-archive`
-in the worktree given at launch, at `struct-viewer`'s tip with the orchestrator's wiring (`69e32c735`: the package's
+in the worktree given at launch, at `struct-viewer`'s tip with the orchestrator's wiring (`e92d9cb75`: the package's
 `./struct-plugin` and `./struct-viewer` stubs, dependencies, references, the Biome rule over `src/struct-plugin.ts`,
 `src/struct-viewer.tsx` and `src/struct/**`, the app's and the Storybook's dependencies). Beside you: VIDEO.
 

@@ -3,7 +3,7 @@
 Slice-4 was the fix slice: the queue frozen at Gate 0 and fixed in four stages, two lanes at a time. Performance and
 size (TRIM, HOVER-PERF, then HOVER-PERF-2, the engine's labels on demand, agreed mid-slice); shared patterns and Scene
 (UI-FIX, SCENE-FIX, SCENE-FIX-2); Clipping and History (CLIPPING-3, HIST-LOG-2); data and order (DATA-FIX, ORDER-FIX).
-Beside them the orchestrator fixed the layout check's right-to-left pass (`210ed9ea9`), which had never laid out right
+Beside them the orchestrator fixed the layout check's right-to-left pass (`ef6bf71ee`), which had never laid out right
 to left. The first slice to run slice-3's B1–B8. The author's gate: "there are problems, but we will categorize and fix
 everything as part of slice 5".
 
@@ -51,7 +51,7 @@ then raised to 4,915,000; the single file 8,600,000 → 8,605,000 → 8,610,000 
    - Proposed: a check that varies a condition (a direction, a theme, a width) verifies the condition held on each page
      and fails otherwise.
    - Why: the layout check's "right to left" pass laid every page out left to right for two slices; its 0 findings were
-     a second left-to-right pass. UI-FIX's lane found it by a screenshot; `210ed9ea9` added the guard.
+     a second left-to-right pass. UI-FIX's lane found it by a screenshot; `ef6bf71ee` added the guard.
    - Where: `_method/` checks' rules; the layout check (done).
 4. **Strong reviews for shared patterns and the engine.** (L)
    - Proposed: a lane changing a shared `@molstar/ui` pattern, a command's shape, or the engine gets a strong review,

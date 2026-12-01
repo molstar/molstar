@@ -9,10 +9,10 @@
 
 <!-- Stage 1: the pattern and the mocks -->
 
-- [x] **TX** (`briefs/tx.md`, strong, `b430fc77a`) ui's transactions on `CommandManager`, `endGesture`, the forms'
+- [x] **TX** (`briefs/tx.md`, strong, `cd5b44486`) ui's transactions on `CommandManager`, `endGesture`, the forms'
       phases; the cleared cell's status; the plugin's overlay and the three models; the hidden flag; Density's inspector
       on it; the design into `design/` and the specs
-- [x] **MOCKS** (`briefs/mocks.md`, strong, `e884108fd`) actions vs content, Selection's header, Measure's actions, the
+- [x] **MOCKS** (`briefs/mocks.md`, strong, `51ecb6557`) actions vs content, Selection's header, Measure's actions, the
       row pattern, the concise expander, the toast's band, the inspector's reset, Show as merged, Clipping's Cut and
       draw gesture, the sequence band, the command menu's form
 
@@ -24,18 +24,18 @@
 
 <!-- Stage 2: the walk's entries (scheduled at Gate 1) -->
 
-- [x] **PATTERNS** (`briefs/patterns.md`, strong, `501fa978f`; docking moved to SHELL) the approved mocks into ui's
+- [x] **PATTERNS** (`briefs/patterns.md`, strong, `a47857760`; docking moved to SHELL) the approved mocks into ui's
       patterns and every view; menus, key hints, segmented controls, docking, precision, the dialog lazy
-- [x] **STATE** (`briefs/state.md`, strong, `1eac12630`) the views on transactions (Clipping, Move, Scene, the volume
+- [x] **STATE** (`briefs/state.md`, strong, `11caaeb80`) the views on transactions (Clipping, Move, Scene, the volume
       representation, the forms, Export's flicker); History's steps; Scene's second click; Hide's toast
-- [x] **SELECTION** (`briefs/selection.md`, `b62db2dcb`; item 8: `marking.markInvisible`, configurable) Color, Show as,
+- [x] **SELECTION** (`briefs/selection.md`, `3828dd5c8`; item 8: `marking.markInvisible`, configurable) Color, Show as,
       Clipping, Measure, Move, Focus, the Shift gesture everywhere
-- [x] **COMMANDS** (`briefs/commands.md`, split from SHELL, `c6a937d87`) the command menu: priority, aliases, Enter, the
+- [x] **COMMANDS** (`briefs/commands.md`, split from SHELL, `223b7e72f`) the command menu: priority, aliases, Enter, the
       form's chips and Options, the data commands described, Preset's preview, Density streaming's structure field
-- [x] **SHELL** (`briefs/shell.md`, `03d38dde9`) docking (from PATTERNS), Settings and the theme, the state tree and
+- [x] **SHELL** (`briefs/shell.md`, `551f61105`) docking (from PATTERNS), Settings and the theme, the state tree and
       Animation, Snapshots and Story, the view menu and layouts, Fullscreen, Show controls, Extras and Unit cell, the
       quick Types, Export's session form, the unavailable row rule, Select mode's squeeze
-- [x] **SEQUENCE** (`briefs/sequence.md`, `cc25da52b`, `6b01a033d`, started beside PATTERNS and STATE: the author,
+- [x] **SEQUENCE** (`briefs/sequence.md`, `707cb8611`, `ba23dcc4c`, started beside PATTERNS and STATE: the author,
       2026-11-30: "Yes, start SEQUENCE") the band's entries
 
 <!-- Last: measure, finalize -->

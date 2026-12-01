@@ -11,8 +11,8 @@ six questions are answered, and its three new ones (§10) start on the plan's re
 
 ## In progress
 
-- Stage 2 merged: STATE `1eac12630`, SEQUENCE `cc25da52b`/`6b01a033d`, PATTERNS `501fa978f`, LAYOUT-CHECK `53bf12bed`,
-  COMMANDS `c6a937d87`, SHELL `03d38dde9`, SELECTION `b62db2dcb` (merge checks green at each: last 6,572 tests, layout
+- Stage 2 merged: STATE `11caaeb80`, SEQUENCE `707cb8611`/`ba23dcc4c`, PATTERNS `a47857760`, LAYOUT-CHECK `1157f4d5d`,
+  COMMANDS `223b7e72f`, SHELL `551f61105`, SELECTION `3828dd5c8` (merge checks green at each: last 6,572 tests, layout
   915 pages 0).
 - Closed: the review (`review.md`) carried whole to slice-6; the measurements at the close; FINALIZE done (the debug
   script removed, the shots purged, the fold-back drafted, slice-6's plan).

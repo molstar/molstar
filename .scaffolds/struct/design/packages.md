@@ -83,17 +83,17 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 
 | Addition | Who needs it | Decision |
 |---|---|---|
-| `CommandManager.run(id, args, options: CommandRunOptions)` (`signal`, `dryRun`), concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Viewer/Command menu` (the mock retired), `Export`, `Home` | built in slice-0 (UI-NOW, `5f5d2a01c`); `dryRun` serves the export card's check |
+| `CommandManager.run(id, args, options: CommandRunOptions)` (`signal`, `dryRun`), concurrency by effect (`view`, `transient`, `read` beside a commit; commits queue) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); `Viewer/Command menu` (the mock retired), `Export`, `Home` | built in slice-0 (UI-NOW, `7466a572d`); `dryRun` serves the export card's check |
 | `CommandManager.group(label, fn({ signal, run }), hooks?, options?)`: runs through its bound `run` pass its lane inline; a group given a running lane run's signal joins it; the checkpoint as hooks (`begin`, `commit`, `rollback`); one outcome; any other nested lane run refused (`blocked`) | [commands.md](commands.md), [plugin-context.md](plugin-context.md); presets and loaders that compose commands | slice-1, its first lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated (its "until a design says…" line replaced) |
 | `CommandResult.changed`; `CommandRunOptions` `origin`, `gesture`, `onProgress`, passed to a command as `run`'s fourth argument | commands.md (Results and errors, Running from a host), security.md (`safe`), reporting.md (progress) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
 | `when` and `check` may return `{ message, code, data? }`, carried as the outcome's `detail` on `blocked` and `invalid` | commands.md (Results and errors: `struct.command.needs-missing`, `struct.target.ambiguous`, `struct.command.confirm-required`) | slice-1, the same lane (GATE 1); done when ui's `commands/_spec` 4.6–4.7 is updated |
 | params form: every `ParamDefinition` type, nested (`components/params/params-form.tsx`; the menu's Options fold draws it) | commands, views | built |
 | params form: an editor registry (type, format, provider) read by every form | commands, extensions | built (FORMS; the inspector, SCENE, binds it) |
-| a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | built in slice-0 (UI-NOW, `5f5d2a01c`; `inlineHtml`); the hover label binds it in slice-1 (SEL) |
+| a safe inline-HTML parser (an allowlist of inline tags to DOM nodes, beside `Markdown`): label lines in `html` | interaction | built in slice-0 (UI-NOW, `7466a572d`; `inlineHtml`); the hover label binds it in slice-1 (SEL) |
 | params form: a row for a param no editor claims ("Open where it lives", EC-248) | `Viewer/Scene` (the mock retired), `StateTree` | built (FORMS) |
 | params form: "N changed" and `Expandable` `meta` | visual-language B3; `Viewer/Settings` (the mock retired), `Selection` | built (FORMS) |
 | params form: a per-row changed mark and Use default | F-LOOK-2; `Viewer/Settings` (the mock retired), `Scene` | built (FORMS) |
-| params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Viewer/Home` (the mock retired) | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| params form: a field error (`aria-invalid`, a line under the field) | visual-language B9; `Viewer/Home` (the mock retired) | built in slice-0 (UI-NOW, `7466a572d`) |
 | params form: disabled, a whole form or a field, with its reason | `Viewer/StateTree`, `Export` | built (FORMS) |
 | params form: paging past two levels | EC-251; `Viewer/Scene` (the mock retired) | built (FORMS) |
 | params form: a select's choices with their own `when` (applies to some, absent for none) | themes; `Viewer/Command menu` (the mock retired), `Scene` | built (FORMS) |
@@ -110,10 +110,10 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | `dom/drop-target` per element (the shell's whole-area drop exists) | `Viewer/Home` (the mock retired) | built (HOME) |
 | storage adapter: a namespaced store over IndexedDB with a `localStorage` mirror for the first paint, tolerating throwing ([persistence.md](persistence.md)) | the app's `browserStorage()`, never the plugin's default (memory) | built (SETTINGS) |
 | shell: a card's own width | views (export 640); `Viewer/Viewer` (the mock retired), `StagePane` | built (SHELL) |
-| shell: Back in a card's title bar | views, extensions; `Viewer/Viewer` (the mock retired), `StagePane` | built in slice-0 (UI-NOW, `5f5d2a01c`; `view.back`) |
+| shell: Back in a card's title bar | views, extensions; `Viewer/Viewer` (the mock retired), `StagePane` | built in slice-0 (UI-NOW, `7466a572d`; `view.back`) |
 | shell: a compact height rule, a side sheet, `sheet.height` | views, F-SHELL-9, EC-353; `Viewer/Viewer` (the mock retired) | slice-4 (HOSTS) |
 | shell: a focused view claims Escape before the card closes | `Viewer/Places` | built (SHELL) |
-| shell: a reactive view title (a snapshot's name, a summary) | `Viewer/Snapshots`, `Selection` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| shell: a reactive view title (a snapshot's name, a summary) | `Viewer/Snapshots`, `Selection` | built in slice-0 (UI-NOW, `7466a572d`) |
 | shell: a floating window's corner placement, kept per pane | `Viewer/Viewer` (the mock retired), `StagePane` | built (SHELL) |
 | stage: bottom-row slots shared by the selection and trajectory bars | `Viewer/Viewer` (the mock retired) | built (SHELL) |
 | command menu: a row's thumbnail and description | presets, views; `Viewer/Looks` | built (MENU) |
@@ -121,7 +121,7 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | command menu: the group minimum and the placement (`viewerSpec.menu.groupMin`, `placement`) | commands | built (MENU) |
 | context menu: a title row; per-item picture and description | ux-principles (atom menu); `Viewer/Selection` (the mock retired), `Scene` | built in slice-2 (SELECTION: `title`, `picture`; a description is `disabled`'s reason only) |
 | `Choices` columns by width | `Viewer/Command menu` (the mock retired) | built (MENU) |
-| `ActionFooter`: a disabled reason, a tooltip, no apply action | `Viewer/Selection` (the mock retired), `Home`, `Settings` | built in slice-0 (UI-NOW, `5f5d2a01c`) |
+| `ActionFooter`: a disabled reason, a tooltip, no apply action | `Viewer/Selection` (the mock retired), `Home`, `Settings` | built in slice-0 (UI-NOW, `7466a572d`) |
 | `SettingsView` meta and footer slots | `Viewer/Settings` (the mock retired) | built (SETTINGS) |
 | Markdown: link states (inert, as text), focus and tap, an image's height bound | markdown; `Viewer/Snapshots` (the mock retired) | built in slice-2 (SNAPSHOTS: `MarkdownLinkState`, `hoverOnly`, `maxImageHeight`) |
 | `StepCard` slots (transition scrubber, audio bar) | views; `Viewer/Snapshots` (the mock retired) | built in slice-2 (SNAPSHOTS: `step`, `footer`, `title: false`; the scrubber is the playback bar's, in `step`) |
@@ -186,7 +186,7 @@ From `session.md`; slice-1 checks each against the session language and adds wha
 
 From `security.md`, so Seq\* and Struct\* share one policy: `policyAssets`, `AssetPolicy`, `ArchiveLimits` and the zip reader's bounds,
 from Seq\* to `@molstar/core/util/assets-policy` and `@molstar/core/data/archive`; Seq\* imports them from there. Built in
-slice-0 (CORE-POLICY, `90f9ef153`).
+slice-0 (CORE-POLICY, `3000012dc`).
 
 ### Folder layout of `@molstar/struct-plugin`
 

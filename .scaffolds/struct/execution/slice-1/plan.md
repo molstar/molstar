@@ -302,7 +302,7 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
   `AGENTS.md`'s lanes), with a quick representative (lifecycle creates the minimal and default specs); the
   Measurements row's lane follows.
 - 2026-11-25, SCENE's engine change accepted (the author: "Accept it"): `@molstar/core`'s state builder gains
-  `To.untag(tags)` (`3fecbb751`), replacing SCENE's use of the private `updateTagged`; recorded in the changelog at
+  `To.untag(tags)` (`f82f22064`), replacing SCENE's use of the private `updateTagged`; recorded in the changelog at
   SCENE's merge.
 - 2026-11-25, stage A's fix point runs before GATE 1 (the checklist has it after): its seven items were known at the
   last merge, and the gate's sheet reads a tree without known order failures.
@@ -322,7 +322,7 @@ VOLPART, CMD, TOOLS, EXTHOST, ADAPTER, MOCKS (MOCKS1, MOCKS2), EXAMPLES. At a ga
 - 2026-11-25, the author: the MolViewSpec example stories (`examples/mvs-stories`) also as Struct\* Storybook entries on the real plugin: ADAPTER's item 4; ADAPTER moves up to run once DATA's `data.load-mvs` merges (its other items need nothing later).
 - 2026-11-26, GATE 2 decided as recommended overnight ([gate-2.md](gate-2.md); the author's "run the loop to the finalize step"): stage B's amendments accepted (G2-1); engine and ui asks to slice-2 (G2-2, G2-3).
 - 2026-11-26, the author (GATE 3's play): MolViewSpec's button links, and a playback bar to scrub a snapshot animation in `@molstar/ui`, iterated on its look and place: MDLINKS, SCRUB before FINALIZE.
-- 2026-11-26, the author: MolViewSpec stories look different in Struct\* (sizes, no surfaces, MOTM1's colors and background): the runtime's registry registered (`f49d11185`); MVSPARITY before FINALIZE.
+- 2026-11-26, the author: MolViewSpec stories look different in Struct\* (sizes, no surfaces, MOTM1's colors and background): the runtime's registry registered (`e25497a67`); MVSPARITY before FINALIZE.
 - 2026-11-26, the author: MolViewSpec audio unsupported (AUDIO); a label's click does nothing (MVSPARITY's item 4); a step's title repeating its description's first heading (SCRUB's fix round: one of them shown).
 - 2026-11-26, AUDIO's two design gaps (the author: "As recommended"): `options.media?: StructMediaPort` (none by default: `audio.*` unsupported), bytes read through the policy as `file`, `config.markdown.maxAudioBytes` 32 MB; the `snapshot` event added, the behavior `audio.behavior.stop-on-step` owned by the audio feature.
 - 2026-11-26, the author ("yes with the titles"): the Story card drops its title when the description's first heading repeats it (case and spacing ignored, either a prefix of the other); the heading stays. SCRUB's fix round, a line in views.md's Story card.

@@ -1,7 +1,7 @@
 # Lane ORDER-FIX: tests that fail in a shuffled order or under load
 
 **Model**: fast (a closed list: reproduce with a seed, fix the leak or the timing). **Base**: `struct-viewer` at
-`098da78bd` or later (the worktree is made at the head; confirm `git log --oneline -1`). Branch `struct/order-fix`.
+`1da67e06a` or later (the worktree is made at the head; confirm `git log --oneline -1`). Branch `struct/order-fix`.
 DATA-FIX runs beside you (five small feature fixes: not these tests).
 
 **Why**: slice-4's plan, stage 4. The root `AGENTS.md` › Tests: files share their worker's module registry

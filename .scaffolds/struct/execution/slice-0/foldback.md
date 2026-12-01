@@ -54,7 +54,7 @@ merged tree, after the lane and its review passed; the missing designs from the 
      module state it changes).
    - Why: UI-NOW and its strong review passed; context-menu's `afterEach` left dismiss layers that took the next
      file's Escape (help-view, playback), seen only on the merged tree and pinned in 8 full runs (UI-FLAKE,
-     `e03b20339`); the same layers claimed keys when their element was gone, in the app too (FIX, `09beec547`);
+     `7bd086581`); the same layers claimed keys when their element was gone, in the app too (FIX, `1d5cec711`);
      region-view's axe failure showed in 4 of 8 runs under load and in none of ~35 after.
    - Where: `_method/loop.md` (the loop, step 5's checks), `_method/brief.md` (Checks).
 3. **A typed API gets a probe that fails when its types loosen; its lane keeps a strong review.** (C, P)
@@ -62,7 +62,7 @@ merged tree, after the lane and its review passed; the missing designs from the 
      code mocks (`@ts-expect-error` on a wrong call), so the type check fails when the typing is lost; a lane that
      changes the API keeps a strong review.
    - Why: NAMES round 2's code mocks compiled while the typed `run` was never picked (ui's overload first); only the
-     strong review found it, and the fix is a probe (`4e4c614e9`). Strong reviews found the 3 blocking bugs, the fast
+     strong review found it, and the fix is a probe (`dfa92a045`). Strong reviews found the 3 blocking bugs, the fast
      ones none. The candidate "a blocking type bug in each of three lanes" does not hold: one was a type bug, UI-NOW's
      two were behavior, GATE1-APPLY's review found none blocking.
    - Where: the instance's Adaptations (the code-mocks line), `_method/loop.md` (A design gate).
@@ -71,19 +71,19 @@ merged tree, after the lane and its review passed; the missing designs from the 
      item of the plan (the orchestrator's, as a hot file) before the lane that grows the number.
    - Why: the plan's row "`@molstar/ui`'s growth, the package's built entry, gzipped" had no script (`@molstar/ui` has
      no size command); UI-NOW's brief asked for the size, and the orchestrator measured it at the gate sheet by hand, on
-     the modules the lane touched as a proxy (+3.2 kB, `2d9f0e5ee`).
+     the modules the lane touched as a proxy (+3.2 kB, `d9a02b8b0`).
    - Where: `_method/plan.md` (Measurements).
 5. **A check red at the base gets an owner at the next gate.** (L)
    - Proposed: a check a lane names "red at the base" goes into `fixes.md` or the fix point's brief at the next gate,
      never only into followups.
-   - Why: the seq viewer's size check was red at CORE-POLICY's base (1 kB over, `90f9ef153`), named and rightly left
+   - Why: the seq viewer's size check was red at CORE-POLICY's base (1 kB over, `3000012dc`), named and rightly left
      by the lane, kept as a followup through GATE 1, and is still red at this close (1,592.8 kB against < 1,592.0 kB).
    - Where: `_method/loop.md` (Gates, the fix point), `_method/brief.md` (Checks).
 6. **A gate sheet ends with where each answer goes.** (L)
    - Proposed: amend foundations' B4: the sheet's last section maps each item to the file or lane its answer goes to,
      so the one-line answer becomes briefs in one commit.
    - Why: GATE 1's "After the answer" turned "As recommended" into the GATE1-APPLY and FIX briefs in one commit
-     (`df9c97935`), both merged within 20 minutes (`09beec547`, `6bfd20bee`).
+     (`f540ffa24`), both merged within 20 minutes (`1d5cec711`, `e847d7b9f`).
    - Where: `_method/loop.md` (A design gate).
 
 ## C. The earlier fold-backs' rules, checked against this work

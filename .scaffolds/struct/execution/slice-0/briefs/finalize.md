@@ -9,13 +9,13 @@ record, the closing line and slice-1's plan are the orchestrator's, after the au
 **Read first**: this folder (`plan.md` with its Re-plan lines, `checklist.md`, `findings.md`, `state.md`,
 `measurements.md`, `gate-1.md`, `names.md`, `drift/`); `../foundations/slicing.md` (the slices); the previous
 fold-back `../foundations/foldback.md` (its form and its rules B1–B7, to check against this work); `git log
---first-parent 2d9f0e5ee~30..struct-viewer` for the merges; the designs in `../../design/`.
+--first-parent d9a02b8b0~30..struct-viewer` for the merges; the designs in `../../design/`.
 
 **Items**, a commit at each:
 
 1. **Reconcile** (loop.md, Finalize 1):
    - `packages.md`'s slice column rewritten to `slicing.md`'s slices (`slice-0` … `slice-4`); each `@molstar/ui` row
-     built in slice-0 marked built with its merge (UI-NOW `5f5d2a01c`; FIX `09beec547`).
+     built in slice-0 marked built with its merge (UI-NOW `7466a572d`; FIX `1d5cec711`).
    - The spike's lists into the designs where they belong, each cited by the design's words, not by this folder:
      settle sources (the counters needed: task manager, engine commands, focus representation, volume streaming,
      scheduled immediates and timers, a frame's draw request) and the reads that bypass the asset manager

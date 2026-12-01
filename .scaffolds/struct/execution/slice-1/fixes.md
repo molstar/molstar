@@ -16,14 +16,14 @@ and SHELL lanes):
 
 ## Fixed
 
-MDLINKS (`da6adb288`): the novice's button links.
+MDLINKS (`d4937c413`): the novice's button links.
 
 - **MolViewSpec's button links show as text** (`Struct*/Viewer/MolViewSpec stories/Animation`: "[[⏵ Play Snapshots]]
   (!play-snapshots)" is a plain element, not a link; reproduced: the accessibility tree has a `generic`, no link). The
   steps panel renders `[text](!cmd)` (FIX-B) but not MolViewSpec's `[[text]](!cmd)` buttons. Kind: bug (markdown).
   Done when: the button form renders as a button that runs the command through `readLink`, with a test.
 
-Stage B's fix point (FIX-B, `45c3f44b3`):
+Stage B's fix point (FIX-B, `40de2d9fd`):
 
 - **The command menu's model loops forever** (MOCKS1, 2026-11-26, `packages/struct/plugin` menu, CMD's). The default
   spec, `createStructMenu(plugin, {})`, then `plugin.commands.want()` (what `CommandMenu` does): `plugin.commands.commands`
@@ -61,7 +61,7 @@ Stage B's fix point (FIX-B, `45c3f44b3`):
 
 - **hover-label's scroll test fails by order** (GROUP's shuffled runs, 2026-11-25, `packages/ui`). `stage/_test/hover-label.test.tsx`
   "is invalidated by a scroll…" fails alone with `--sequence.shuffle --sequence.seed=1795628756335`; red at GROUP's
-  base (`c13c7f48c`). A bug in the test's isolation (kind: bug). Done when: green under that seed and three more.
+  base (`79412eeab`). A bug in the test's isolation (kind: bug). Done when: green under that seed and three more.
 - **chord display follows a global platform** (GROUP's shuffled runs, 2026-11-25, `packages/ui`).
   `commands/_test/items.test.ts` "chord display > follows the platform the host set" depends on the order of the global
   `KeyPlatform.mac`; fails alone with seed 1795628789587; red at the base. The file restores the global it sets (root
@@ -97,6 +97,6 @@ Stage B's fix point (FIX-B, `45c3f44b3`):
   `ease-out` and hard-coded durations; use the motion tokens where one fits, and say in a comment which long,
   decorative durations stay literal. Done when: the styles check green; the logo story unchanged by eye.
 
-**Fixed** (FIX, `f9ca7f69e`; the orchestrator, `45e03868e`: the region axe flake's cause, five test files leaving a
+**Fixed** (FIX, `0ec12e6df`; the orchestrator, `a5c7b8ae3`: the region axe flake's cause, five test files leaving a
 `[popover]` display style in the shared document, now `testing/popovers.ts`'s `showPopovers()`).
 

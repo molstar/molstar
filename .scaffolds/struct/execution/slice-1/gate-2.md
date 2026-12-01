@@ -5,7 +5,7 @@ as overnight run"; loop.md, Running while the author is away). Every decision be
 **answer with "as recommended, except G2-n: …"**. "Measured" needs no answer unless a number is wrong.
 
 Stage B is merged: SESS, LOOK, SEL, BEHAVIORS (design and code), MOCK-B, HOVER, DATA, CANVAS, ADAPTER, CMD, SEQ, VOLPART,
-EXTHOST, TOOLS (`f1b7da13a`).
+EXTHOST, TOOLS (`07f8f76d6`).
 
 ## Measured
 

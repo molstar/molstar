@@ -1,6 +1,6 @@
 # slice-0: measurements and the spike's lists
 
-From SPIKE (branch `struct/spike`, cut at `e081ad01a`, never merged; commits `adb3e3993`, `50f5b62ad`, `2ad886a89`,
+From SPIKE (branch `struct/spike`, cut at `374995fd4`, never merged; commits `adb3e3993`, `50f5b62ad`, `2ad886a89`,
 `80be29be8`, `4905f6496`). Run: `node spike/run.mjs spike/<x>.ts [--expose-gc]` (esbuild from source, production
 define), `node spike/measure-bundle.mjs`. Machine: Apple M4, 16 GB, Node 26.12.1.
 

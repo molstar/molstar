@@ -1,6 +1,6 @@
 # Measurements: slice-6 (MEASURE)
 
-Every Struct\* budget at full size, on `struct/measure` at `e2ee576db` plus `43e97a7a9` (prints only). Apple M4, Node
+Every Struct\* budget at full size, on `struct/measure` at `62a843c5a` plus `dd21b4790` (prints only). Apple M4, Node
 v26.12.1, 2026-12-01. Load is the 1-minute `uptime` average at the run's start (each under 3; nothing else ran: the lane
 ran alone). Every Vitest run with the three excludes.
 
@@ -48,7 +48,7 @@ Runs:
 | an 8K PNG of 4V6X; a tiled 8,192² (Export) | its estimates (heavy) | not run: needs the `gl` module and 4V6X from `scripts/fetch-large-fixtures.mjs` (the network) | — | not measured | `features/export/_test/image-cases.ts` |
 
 **Harnesses added**: none new; every row has one. Seven heavy tests that checked their bound without saying what they
-measured now print it in the heavy lane only (`43e97a7a9`: `look/_test/build`, `structure/_test/scale` (2),
+measured now print it in the heavy lane only (`dd21b4790`: `look/_test/build`, `structure/_test/scale` (2),
 `models/_test/scene` (2), `sequence/_test/everything-scale`, `hover/_test/hover`, `look/_test/menu`). No Struct\* package
 has a `test:scaling` or `test:heap` tier, and no row needs one: the heap after startup is a fresh process
 (`startup.test.ts`).
@@ -62,10 +62,10 @@ has a `test:scaling` or `test:heap` tier, and no row needs one: the heap after s
   engine's `repr/structure` 20.9 kB smaller (a diff of the two builds' inputs, the same esbuild options as `sizes.mjs`).
   Slice-4 closed at +146.8 of +147 and the bound went to +150; the next feature in the minimal spec passes it.
 - **The Shift hover onto a new residue, +313 B a move (8.7 % over its baseline, the allowance 10 %)**: bisected to
-  `c56db662c` (FIX-1, "Shift+click spans unit by unit"): `spanBetween` (`selection/sel.ts`) now makes a `Map` of the
+  `621c48af4` (FIX-1, "Shift+click spans unit by unit"): `spanBetween` (`selection/sel.ts`) now makes a `Map` of the
   last pick's units and an elements array on every call, where it read one unit before. A correctness fix, not a
   one-line regression: not fixed. A fast path for a pick of one unit (no map) would take the bytes back.
-- **A task's progress published, +8 B (272 → 280)**: bisected to `79bae2bf4` (slice-5, "the overlay is the task's
+- **A task's progress published, +8 B (272 → 280)**: bisected to `21b3d49b0` (slice-5, "the overlay is the task's
   choice"): the task record's `holds`. Intended; the baseline was not recorded again.
 
 Observed, under budget: the cold process doubled since slice 1's record (bare 75.7 → 163 ms, the plugin 78.0 → 187 ms,

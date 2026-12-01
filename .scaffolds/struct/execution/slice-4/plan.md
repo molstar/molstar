@@ -97,7 +97,7 @@ This plan, Gate 0.
 ### Stage 1: performance and size
 
 **HOVER-PERF** (`briefs/hover-perf.md`, strong; HOVER's area, a fresh agent): bisect the hover's +4.25 kB a step
-(`packages/struct/TODO.md`, open since `d0b8b5481`) and bring it to the baseline; `canvas-marks.test.ts`'s once-failed
+(`packages/struct/TODO.md`, open since `33b98cb17`) and bring it to the baseline; `canvas-marks.test.ts`'s once-failed
 hovered bond. **TRIM** (`briefs/trim.md`, Sonnet): the reporting catalog loaded with the first report, `behaviors/
 registry.ts` split, the stubs' start cost (slice-3's B4); the files past 800 lines (`reporting/codes.ts` 1,412, `plugin.ts` 842,
 `features/sequence/runtime.ts` 809, the Storybook's `visual-language.stories.tsx` 1,287) split or their reason.

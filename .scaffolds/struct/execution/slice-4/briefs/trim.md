@@ -1,7 +1,7 @@
 # Lane TRIM: headroom for the plugin's minimal bundle and the app's start
 
 **Model**: fast (a closed list: lazy-load, split, measure; no design changes). **Base**: `struct-viewer` at the
-orchestrator's head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `5c85c1b65` or later;
+orchestrator's head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `fb84d1301` or later;
 stop otherwise). Branch `struct/trim`. HOVER-PERF runs beside you (the hover feature and its step path: don't touch it).
 
 **Why**: slice-4's plan, stage 1 (the fix slice). The plugin's minimal bundle is at +146.8 of +147 kB; the app's start

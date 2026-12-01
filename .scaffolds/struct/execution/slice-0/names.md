@@ -1,8 +1,8 @@
 # NAMES, round 1: the names the code mocks invented (2026-11-25)
 
-Base `struct-viewer` at `e081ad01a`. **Invented** = exported from `packages/struct/storybook/src/_stories/design/code/api/`
-and named in no draft before the code mocks (`fc304f8a2^`, `execution/foundations/drafts/`); a name the mocks put into
-a design afterwards (`bfebd54eb`, the promotion) is still invented. Names a later design commit gave together with its
+Base `struct-viewer` at `374995fd4`. **Invented** = exported from `packages/struct/storybook/src/_stories/design/code/api/`
+and named in no draft before the code mocks (`fa2cf32d1^`, `execution/foundations/drafts/`); a name the mocks put into
+a design afterwards (`96ebb2c8e`, the promotion) is still invented. Names a later design commit gave together with its
 design (`ParticleReprType`, `ParticleTargetSource`: particles; `TaskContext`, `RunTaskOptions`: `runTask`) are not.
 
 **Shape** (frozen at GATE 1, plan Re-plan 2026-11-25): the plugin object, the models, the commands' structure, the
@@ -193,5 +193,5 @@ Changelog line if renamed: "`@molstar/ui`: `CommandManager.run(id, args, options
 
 No earlier word of the author settles any of these names: `TargetInput`, `TargetReader`, `ManualClock`,
 `manualClock`, `SceneComponent`, `PlaceContext` are in the designs only because the mocks were folded in
-(`bfebd54eb`); foundations' state.md left them "the author's to rename". The nearest decision is review C1 and the
+(`96ebb2c8e`); foundations' state.md left them "the author's to rename". The nearest decision is review C1 and the
 phase-1 hand-off (`plugin.commands` is ui's `CommandManager`, no wrapper), taken at the drafts' review.

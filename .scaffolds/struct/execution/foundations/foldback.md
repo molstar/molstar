@@ -35,35 +35,35 @@ check found what four reviewers and the gate did not.
    - Proposed: a scaffold that mocks views first builds the shared component patterns, each page proving its rules by
      a measured checklist and a sweep; a view mock composes them and is reviewed against them, never by eye alone.
    - Why: the author kept finding spacing and alignment errors in mocks composed lane by lane; after the patterns, the
-     checklist and the sweep, the remaining remarks were about behaviour, not pixels (`424e432bb`, `c2bf076f3`).
+     checklist and the sweep, the remaining remarks were about behaviour, not pixels (`325694ff3`, `191a693e0`).
    - Where: the principles' ui module (mocks), the instance's adaptations.
 2. **Code mocks compile before a design gate.** (P, L)
    - Proposed: the public API as types and every design's code examples compiled against them, before the gate that
      agrees the designs.
    - Why: about forty disagreements between drafts, and with the real `@molstar/core` and `@molstar/ui` types, that
-     four reviews and the gate sheet missed (`fc304f8a2`).
+     four reviews and the gate sheet missed (`fa2cf32d1`).
    - Where: `_method/plan.md` (stage 0), the instance's adaptations.
 3. **A remark on a mock becomes a rule, and a check where it can be measured.** (D, C)
    - Proposed: every correction the author makes on a mock is written into the visual language (or the UX
      principles) in the same change, and into the sweep or the checklist when it is measurable.
    - Why: the toolbar's gap, hover-only actions, docking on the right and duplicate header words each recurred until
-     written down; the gap is now a sweep check (`c2bf076f3`, `d7e0890ac`).
+     written down; the gap is now a sweep check (`191a693e0`, `48f0f3bbf`).
    - Where: `design/visual-language.md`, the sweep, the patterns' checklist.
 4. **One gate sheet, answered in a line.** (L)
    - Proposed: a design gate is a sheet of every open question with its recommendation, the ones already answered
      marked, so the author answers "as recommended, except …".
-   - Why: 115 items answered in one line (`7f2f01782`, `9a5c19d48`).
+   - Why: 115 items answered in one line (`a24a2e194`, `28cac40f1`).
    - Where: `_method/loop.md` (gates).
 5. **The orchestrator commits by path; lanes never stage.** (L)
    - Proposed: on a shared checkout a lane neither stages nor commits; the orchestrator commits the paths a lane
      reports, never `git add` of a whole tree.
-   - Why: one lane's rows landed in another change's commit (`7654f9ab2`), and a staged copy could differ from the tree.
+   - Why: one lane's rows landed in another change's commit (`386896877`), and a staged copy could differ from the tree.
    - Where: `_method/loop.md`, `_method/brief.md`.
 6. **Promotion is a mechanical step with its own check list.** (L, C)
    - Proposed: promotion copies the drafts, rewrites their links (never example links), turns numbered spec
      citations into words, adds Defaults where the check asks, fills `pending`, and runs every check before the
      gate's commit.
-   - Why: about four hundred flags at promotion, all mechanical (`7c0bd5ca2`).
+   - Why: about four hundred flags at promotion, all mechanical (`cc4a02330`).
    - Where: `_method/loop.md` (finalize a design work).
 7. **Configurable when in doubt.** (P, D)
    - Proposed: where a decision picks one of several reasonable options, the pick is the default of a configuration

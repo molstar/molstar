@@ -2,7 +2,7 @@
 
 **Model**: strong (two plugin additions every frame-exact export needs, an export output, an encoder run held by the
 app). **Owner**: a fresh agent. **Base**: `struct/video` in the worktree given at launch, at `struct-viewer`'s tip with
-the orchestrator's wiring (`69e32c735`: the package's `./struct-plugin` and `./struct-viewer` stubs, dependencies,
+the orchestrator's wiring (`e92d9cb75`: the package's `./struct-plugin` and `./struct-viewer` stubs, dependencies,
 references, the Biome rule over `src/struct-plugin.ts`, `src/struct-viewer.tsx` and `src/struct/**`, the app's and the
 Storybook's dependencies). Beside you: MODEL-ARCHIVE.
 

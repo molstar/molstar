@@ -1,13 +1,13 @@
 # Lane HOVER-PERF: the hover's allocation back to its baseline
 
 **Model**: strong (a bisect across merges and the hover's frame path, engine and plugin). **Base**: `struct-viewer` at
-the orchestrator's head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `5c85c1b65` or later;
+the orchestrator's head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `fb84d1301` or later;
 stop otherwise). Branch `struct/hover-perf`. TRIM runs beside you (reporting, behaviors, the stubs, files past 800
 lines: not the hover).
 
 **Why**: slice-4's plan, stage 1 (the fix slice; the author, 2026-11-29: "slice-4 for the hover perf"). The struct
 plugin's `hover.quick` cases "through the engine" and "with the engine highlight" read about +4,250 B a step over their
-baseline, already at `d0b8b5481` (slice-2, before INTERACT) and still on `struct-viewer` (PAE-BOX's bench). The
+baseline, already at `33b98cb17` (slice-2, before INTERACT) and still on `struct-viewer` (PAE-BOX's bench). The
 instance's rule: a known regression blocks the next merge on its path (Adaptations, slice-3's B3).
 
 **Read first**: `packages/struct/TODO.md` › Hover allocation; `packages/struct/AGENTS.md` (the perf tier);
@@ -18,7 +18,7 @@ top; PAE-BOX's design); `packages/struct/plugin/src/features/hover/` (`index.ts`
 **Items**, a commit at each:
 
 1. **Find where it came from**: bisect with the struct plugin's `hover.quick` (`test:perf`) from HOVER's merge to
-   `d0b8b5481`; name the commit and the allocation (an object, a closure, an array a step). Proof: the bisect's log in
+   `33b98cb17`; name the commit and the allocation (an object, a closure, an array a step). Proof: the bisect's log in
    the report (commit, B/step either side).
 2. **Bring it back**: remove the allocation on the hover's step path (reuse, a scratch object, no closure a move), the
    behaviour unchanged (labels, marks, the one highlight, the band's link). Proof: both cases at or under their baseline

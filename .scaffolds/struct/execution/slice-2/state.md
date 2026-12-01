@@ -4,8 +4,8 @@ Branch: `struct-viewer`
 
 ## Where it stands
 
-Every lane merged or carried; the fold-back decided ("As recommended") and applied (`c1704e738`); the reconcile done
-(`ff963ef42`). Plugin minimal +145.9 of +147 kB; the app's start 4,914,127 of 4,930,000 B. No worktree or `struct/*`
+Every lane merged or carried; the fold-back decided ("As recommended") and applied (`e22096c61`); the reconcile done
+(`5cd4b76aa`). Plugin minimal +145.9 of +147 kB; the app's start 4,914,127 of 4,930,000 B. No worktree or `struct/*`
 branch left.
 
 ## In progress

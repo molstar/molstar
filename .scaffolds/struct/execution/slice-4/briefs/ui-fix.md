@@ -2,7 +2,7 @@
 
 **Model**: strong (shared patterns every view uses: a Select's option model, the overlays' dismissal rule). **Base**:
 `struct-viewer` at the orchestrator's head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows
-`d35c52af3` or later; stop otherwise). Branch `struct/ui-fix`. SCENE-FIX runs beside you (Scene's rows, the extensions'
+`5fa9541bd` or later; stop otherwise). Branch `struct/ui-fix`. SCENE-FIX runs beside you (Scene's rows, the extensions'
 rows, Assembly symmetry: not `@molstar/ui`'s components).
 
 **Why**: slice-4's plan, stage 2 (the fix slice, its queue frozen: the author, 2026-11-29, "Yes, as recommended"). The

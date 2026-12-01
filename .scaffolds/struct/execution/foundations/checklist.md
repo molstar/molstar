@@ -27,17 +27,17 @@
 - [x] `security.md` (bb794791a)
 - [x] `persistence.md` (bb794791a)
 - [x] `reporting.md` (bb794791a)
-- [x] `visual-language.md` (245468588)
-- [x] `markdown.md` (b5a90dbf6)
+- [x] `visual-language.md` (3970bc61d)
+- [x] `markdown.md` (d3459baac)
 
 <!-- Stage 2: mocks -->
 - [x] the Storybook package for the mocks, registered under Struct\* (9387ffb25)
-- [x] the views' mocks (424e432bb)
-- [x] the first extensions' mocks: Model Archive, Command language (1d01ce3f2)
+- [x] the views' mocks (325694ff3)
+- [x] the first extensions' mocks: Model Archive, Command language (c431910e0)
 
 <!-- Gate 0 -->
-- [x] the gate sheet, `gate-0.md`, answered by the author (9a5c19d48)
-- [x] the code mocks: the public API as types and every draft's code examples, type-checked (`design/code/`) (fc304f8a2)
-- [x] GATE 0: the drafts agreed into `design/`, with their mocks (the author's words in the tick's commit) (7c0bd5ca2)
-- [x] the slicing plan drafted as the next work (7394b9459)
+- [x] the gate sheet, `gate-0.md`, answered by the author (28cac40f1)
+- [x] the code mocks: the public API as types and every draft's code examples, type-checked (`design/code/`) (fa2cf32d1)
+- [x] GATE 0: the drafts agreed into `design/`, with their mocks (the author's words in the tick's commit) (cc4a02330)
+- [x] the slicing plan drafted as the next work (e6d2066f3)
 - [x] FINALIZE: reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line (this commit)

@@ -1,7 +1,7 @@
 # Lane HIST-LOG-2: the Log with History, its filters simplified; History's and the legends' words
 
 **Model**: strong (a panel's composition and a shared view's filters). **Base**: `struct-viewer` at the orchestrator's
-head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `9a2771b73` or later; stop otherwise).
+head (`git reset --hard struct-viewer` first, then `git log --oneline -1` shows `ff9a209d6` or later; stop otherwise).
 Branch `struct/hist-log-2`. CLIPPING-3 runs beside you (Clipping, Selection's representation pickers: not History).
 
 **Why**: slice-4's plan, stage 3 (the fix slice, its queue frozen: the author, 2026-11-29, "Yes, as recommended"). The

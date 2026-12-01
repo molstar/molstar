@@ -25,7 +25,7 @@ DOM-only things, as the canvas host does).
    card's footer as `markdown.md` places it (play/pause, time, stop), in the Struct\* MolViewSpec stories; MOTM1's
    links play its narration in a visible pane. Until then, stop before item 5 and report.
 
-**Where**: worktree `.claude/worktrees/audio` on `struct/audio` (made and installed), base `4aeb9d5c6`. Touches
+**Where**: worktree `.claude/worktrees/audio` on `struct/audio` (made and installed), base `b6f4a2387`. Touches
 `packages/struct/plugin/src/features/audio/**`, `spec-default.ts` (one line), the plugin's ports, the plugin `_spec`,
 the Storybook's real-plugin support for the port; item 5 the stories' stage. Out of scope: `features/mvs/**`
 (MVSPARITY), the snapshots feature and `packages/ui/src/components/playback` (SCRUB). Headers per the root `AGENTS.md`.

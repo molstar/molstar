@@ -33,12 +33,12 @@
 | Lane | What | Commits | Verified by |
 |---|---|---|---|
 | drafts and review 1 | 24 drafts, the review's decisions applied | `bb794791a`, `dd32059f4` | the scaffold's checks |
-| mocks, batch 1 and 2 | the storybook package, 15 view mocks, the visual language page | `9387ffb25`, `424e432bb` | the alignment sweep, the author's play |
-| patterns and the review | 8 pattern pages, the 10-step checklist, the sweep | `424e432bb`, `c2bf076f3` | the sweep empty over every mock and pattern |
-| `@molstar/ui` round | tree, status actions, color tile and picker, row sizes and content, docked rhythm, multi-line toolbar field | `f67d78feb`, `ccefac8d2`, `023a1c836` | the ui tests, the styles check |
-| extension mocks | Model Archive (PAE, confidence), Command language (Console) | `1d01ce3f2`, `870ae089e` | the sweep in light and dark, the author's play |
-| Gate 0 | the sheet, the four amend lanes, the code mocks, the promotion | `7f2f01782`, `3affbcac4`, `fc304f8a2`, `bfebd54eb`, `7c0bd5ca2` | `tsc` over the code mocks, every scaffold check |
-| after the gate | label formats, `runTask`, particles, the slicing plan | `942736971`, `7654f9ab2`, `6ea44f505`, `59329f594`, `7394b9459`, `f8f6d0ec9` | `tsc`, the sweep, the scaffold's checks |
+| mocks, batch 1 and 2 | the storybook package, 15 view mocks, the visual language page | `9387ffb25`, `325694ff3` | the alignment sweep, the author's play |
+| patterns and the review | 8 pattern pages, the 10-step checklist, the sweep | `325694ff3`, `191a693e0` | the sweep empty over every mock and pattern |
+| `@molstar/ui` round | tree, status actions, color tile and picker, row sizes and content, docked rhythm, multi-line toolbar field | `46a9408ca`, `30d9d72c9`, `eb575cecd` | the ui tests, the styles check |
+| extension mocks | Model Archive (PAE, confidence), Command language (Console) | `c431910e0`, `1e6f5aabe` | the sweep in light and dark, the author's play |
+| Gate 0 | the sheet, the four amend lanes, the code mocks, the promotion | `a24a2e194`, `5c394e214`, `fa2cf32d1`, `96ebb2c8e`, `cc4a02330` | `tsc` over the code mocks, every scaffold check |
+| after the gate | label formats, `runTask`, particles, the slicing plan | `bae21d8ad`, `386896877`, `8bf50df5c`, `53ace8bfd`, `e6d2066f3`, `72c7a69dd` | `tsc`, the sweep, the scaffold's checks |
 
 ## Learned
 

@@ -106,7 +106,7 @@ began as a screenshot, not a plan row. The merge's full runs caught what the lan
      tests or on the app's spec, not only in the viewer's jsdom tests over a spec the test made; its brief names the
      app's test file.
    - Why: SELECTION-ANY's reasons passed in the viewer's section tests while the app's selection bar ran Hide on volume
-     cells and Color's Apply did nothing, silently (SELECTION-ANY-2, `b3a3b810b`, whose review still found "the app
+     cells and Color's Apply did nothing, silently (SELECTION-ANY-2, `6f9152fd4`, whose review still found "the app
      test asserting Hide only"); SHELL's look found 1CBS without its default look in the composed viewer.
    - Where: `_method/brief.md` (Checks), `_method/loop.md` (the merge). Amends B2: jsdom proves structure, the
      composition proves wiring.
@@ -115,7 +115,7 @@ began as a screenshot, not a plan row. The merge's full runs caught what the lan
       the app composes, the stories of every view that renders a changed ui part (found by its name in `_stories/`).
       The full runs stay the merge's.
     - Why: FORMS-2 ran ui and the viewer; the app's `compose.test.ts` still asserted Geometry's strip, found at the
-      merge (`bba7c3031`). PROGRESS-2's filtered layout run missed History's running task, 13 px past its row on three
+      merge (`fb0c760fe`). PROGRESS-2's filtered layout run missed History's running task, 13 px past its row on three
       pages; the merge's full run caught it.
     - Where: `_method/brief.md` (Checks). Amends slice-1's B6 (runs filtered by folder).
 11. **The orchestrator's look comes before the fix round, not after the merge.** (L)
@@ -132,7 +132,7 @@ began as a screenshot, not a plan row. The merge's full runs caught what the lan
     - Why: Seq\*'s failed mount left a theme observer throwing 18 unhandled errors in ui's `stage.test.tsx`: every test
       passed, the run exited 1 (`fixes.md`, from LOOKS-3's runs). It was logged as an order leak for the next
       ORDER-FIX; about eight merges recorded their runs by test count before two lanes' full runs stopped on it
-      (SEQ-LEAK, `0724eedd2`).
+      (SEQ-LEAK, `5120a5b0f`).
     - Where: `_method/brief.md` (Checks: the exit code), `_method/loop.md` (the merge's checks).
 13. **Headroom is kept: a trim before the next raise.** (L, P)
     - Proposed: a raise keeps naming its bytes, cause and the trim tried; when a bound's headroom is under about 1 %
@@ -183,7 +183,7 @@ Slice-1's B1–B10 (applied at Gate 0):
 | B2 a run's origin, one sweep test | held as a test; the review still the finder | PUBLIC's `origins.test.ts` (seven rows); EXPORT, PARTICLES and STATE-TREE's reads past the policy found by reviews, their rows not added by the lanes; aimed by B16 |
 | B3 the orchestrator makes and installs worktrees | held | no lane stopped on a bare worktree |
 | B4 dependencies before the lane | held; amended (exports count) | HIST-LOG wrote `jsx()` calls to avoid an exports edit, added by the orchestrator; FORMS' and CMDS' exports at the merge |
-| B5 the scaffold's checks at every merge | held | every row lists them; SHELL's design citations rewritten at its merge (`767de4dcf`) |
+| B5 the scaffold's checks at every merge | held | every row lists them; SHELL's design citations rewritten at its merge (`2b597a310`) |
 | B6 runs filtered and bounded | held; amended by B10 | no runaway run; the filters missed the app's test (FORMS-2) and another view's story (PROGRESS-2) |
 | B7 the lane merges the integration branch in | held | no merge resolved by the orchestrator in the rows |
 | B8 a mock's swap checked before planning | held | each mock retired with its view; the fake plugin deleted with PLACES |

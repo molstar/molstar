@@ -1,6 +1,6 @@
 # Lane DATA-FIX: data and messages, five small fixes
 
-**Model**: fast (a closed list of small fixes, each named with its place). **Base**: `struct-viewer` at `098da78bd` or later
+**Model**: fast (a closed list of small fixes, each named with its place). **Base**: `struct-viewer` at `1da67e06a` or later
 (the worktree is made at the head; confirm `git log --oneline -1`). Branch `struct/data-fix`. ORDER-FIX runs beside
 you (test-order and flaky tests: not these features).
 
