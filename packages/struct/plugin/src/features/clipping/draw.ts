@@ -137,6 +137,6 @@ const DrawHints: Readonly<Partial<Record<CutShape, string>>> = {
 export const ClipDrawTool: StructTool<{ shape?: CutShape }> = {
   id: 'clip-draw',
   title: 'Draw a cut',
-  hint: ({ shape }) => DrawHints[shape ?? 'plane'],
+  hint: ({ shape }) => DrawHints[shape ?? 'plane'] ?? 'A cone is placed, not drawn',
   pick: () => undefined,
 };

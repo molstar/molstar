@@ -1890,12 +1890,13 @@ representations under the provider keep their refs); a shape with no provider (t
 The `move` feature (in the default spec; none of it in the minimal): a model moved by hand or by numbers, through its
 own transform decorator: a structure's conformation transform (`structure.transform`), a component's
 (`component.transform`, `component.reset-transform`: the same decorator between the component and its representations,
-v5's transform on any structure node; a representation added to a moved component goes under it), a shape's
-`TransformShapeProvider` (`shape.transform`), a volume's `VolumeTransform` (`volume.transform`), a particle list's
-`TransformParticleList` (`particles.transform`). The move area adds no state of its own: the engine's decorator is the
-record. Why: one record for a move by hand, by v5's transform, by a file or a session. The definitions load at start;
-the runs (`area-run.ts`) and the handles (`handles.ts`, the gizmo's transform handles) are chunks loaded by the first
-run and the first model shown with a canvas (plugin › Commands › Lazy).
+v5's transform on any structure node; a representation added to a moved component goes under it: the engine's builder
+applies under a node's last decorator), a shape's `TransformShapeProvider` (`shape.transform`), a volume's
+`VolumeTransform` (`volume.transform`), a particle list's `TransformParticleList` (`particles.transform`). The move area
+adds no state of its own: the engine's decorator is the record. Why: one record for a move by hand, by v5's transform,
+by a file or a session. The definitions load at start; the runs (`area-run.ts`) and the handles (`handles.ts`, the
+gizmo's transform handles) are chunks loaded by the first run and the first model shown with a canvas (plugin › Commands
+› Lazy).
 
 - **Pose** (`pose.ts`): a rigid move is a turn about the model's center as loaded, then a move,
   `M = T(position) R T(−center)`: `position` is where the center is now (Å), `rotation` the turn about it (an axis and

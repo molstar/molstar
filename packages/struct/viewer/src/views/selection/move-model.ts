@@ -85,7 +85,20 @@ export class MoveSectionModel {
       },
     );
     this.shownRef = derive(this.shown, (s) => s?.ref);
-    this.labels = derive(plugin.models.scene.roots, (roots) => sceneDisplayLabels(roots));
+    // a component by its structure's told-apart name too ("Ligand of 1TQN (2)"): two copies' components differ
+    this.labels = derive([plugin.models.scene.roots, this.models], (roots, models) => {
+      const shown = sceneDisplayLabels(roots);
+      const out = new Map(shown);
+      const scene = plugin.models.scene;
+      for (const m of models) {
+        if (m.kind !== 'component') continue;
+        let at = scene.get(m.ref);
+        const own = at?.label ?? m.label;
+        while (at?.parent !== undefined && !shown.has(at.id)) at = scene.get(at.parent);
+        if (at && shown.has(at.id)) out.set(m.ref, `${own} of ${shown.get(at.id)}`);
+      }
+      return out as ReadonlyMap<Ref, string>;
+    });
     this.byHand = derive([active, this.shown], (a, s) => !!s && a === s.ref);
     this.empty = derive(this.models, (m) =>
       m.length
@@ -103,7 +116,11 @@ export class MoveSectionModel {
       transactions: { begin: (path) => this.#poseEdit(path) },
     });
     // the list read again when the scene's roots change and after each step (an undo); the form follows the model shown
-    const reread = () => void this.refresh();
+    // the closest holding the selection too: a step may make the component it is in (Show as's New component)
+    const reread = () => {
+      void this.refresh();
+      void this.#closest.run();
+    };
     const roots = plugin.models.scene.roots.subscribe(reread);
     // the form loaded in place from the pose shown (a row held by a press keeps what is being edited)
     const shown = this.shown.subscribe(() => this.#load());

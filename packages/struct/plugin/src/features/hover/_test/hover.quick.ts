@@ -143,4 +143,23 @@ describe('the hover path', () => {
       await p.settle();
     }
   });
+  it('with Shift held and a last pick: the span a Shift+click adds lit each move (the one Shift gesture)', async ({
+    task,
+  }) => {
+    await p.run('selection.set', { target: 'A:5' });
+    const shifted = path.map((e) => ({ ...e, modifiers: { ...e.modifiers, shift: true } }));
+    marked = 0;
+    const { r } = quickCase(task, 'struct-plugin hover, with Shift held', (i) => {
+      p.plugin.input.hover(shifted[i % Moves]);
+      flush();
+    });
+    p.plugin.input.hover({ ...path[0] });
+    flush();
+    await p.run('selection.clear');
+    expect(marked).toBeGreaterThan(Moves);
+    // the span is made per move (a new range from the pick, up to the chain here: a residue every 9 atoms) and the
+    // engine's highlight writes it: ~21.7 kB a move measured (2026-12-01); only while Shift is held. A bound. Last:
+    // the selection it sets would sit under the cases after it
+    expect(r.bytesPerStep).toBeLessThan(26_000);
+  });
 });

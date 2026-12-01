@@ -900,9 +900,10 @@ action is a command run as the person's (`viewer.run`): its result and failure a
   remove, Shift+click a range; or type a target (⌘K)." with the menu (the Select mode's clicks, plugin › Events ›
   Bindings).
 - **Shift, one gesture everywhere** (plugin › Selection, The Shift gesture is one): the viewer tells the plugin when
-  Shift is held or let go anywhere in the page (window keys, the window left: `hover.shift`), so the canvas, the band
-  and any row light what a Shift+click would add (the span from the last pick to the hovered atoms) and the click
-  extends to it; the band's click path (`select` of the sequence runtime's side) extends with Shift held.
+  Shift is held or let go over it (focused or under the pointer, never a key from a field; let go or the window left
+  ends it: `hover.shift`), so the canvas, the band and any row light what a Shift+click would add (the span from the
+  last pick to the hovered atoms) and the click extends to it; the band's click path (`select` of the sequence runtime's
+  side) extends with Shift held.
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
   composed: "… is not part of this viewer"); Measure has none (its kinds' rows are its actions):

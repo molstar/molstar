@@ -100,6 +100,22 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     expect(m.pose.values.value.angle).toBe(0);
   });
 
+  it('a component made from the selection after it was selected: the closest is read again (a step)', async () => {
+    const m = move;
+    const b = m.models.value.filter((x) => x.kind === 'structure')[1];
+    await plugin.api.selection.set({ target: { structures: [b.ref], select: { address: 'A:20-22' } } });
+    const settle = async (ok: () => boolean) => {
+      for (let i = 0; i < 40 && !ok(); i++) await new Promise((r) => setTimeout(r, 0));
+    };
+    await settle(() => m.closest.value !== undefined);
+    const before = m.closest.value;
+    const made = await run('component.add', { target: 'selection', label: 'Three' });
+    expect(made.ok, made.message).toBe(true);
+    await settle(() => m.closest.value !== before);
+    expect(m.shown.value?.label).toMatch(/^Three of /);
+    await plugin.api.selection.clear();
+  });
+
   it('the copies are told apart as Scene tells them (sceneDisplayLabels), not both by the plain label', () => {
     const [a, b] = move.models.value.filter((x) => x.kind === 'structure');
     expect(a.label).toBe(b.label);
@@ -107,6 +123,10 @@ describe('Move (viewer › Selection › Panel, Move)', () => {
     const lb = move.labels.value.get(b.ref);
     expect(la).toBeTruthy();
     expect(la).not.toBe(lb);
+    // their components too: "Polymer of 1CBS" and "Polymer of 1CBS (2)", never the same twice
+    const parts = move.models.value.filter((x) => x.kind === 'component').map((x) => move.labels.value.get(x.ref));
+    expect(parts.length).toBeGreaterThan(1);
+    expect(new Set(parts).size).toBe(parts.length);
   });
 
   it('an axis typed while the turn is 0 stays; the turn then goes about it', async () => {

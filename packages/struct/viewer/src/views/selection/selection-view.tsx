@@ -210,7 +210,7 @@ function Section(props: {
   label?: ReadonlyState<string> | string;
   apply?: () => Promise<StructResult | undefined | void>;
   trailing?: Child;
-  secondary?: { label: string; onClick(): void };
+  secondary?: { label: string; onClick(): void; reason?: ReadonlyState<string | undefined> };
   /** A lazy body's state: its footer shows with the body, never alone while the body loads. */
   ready?: ReadonlyState<boolean>;
   children: () => Child;
@@ -277,7 +277,13 @@ function ColorSection(props: { model: SelectionPanelModel }) {
       label="Apply"
       apply={() => model.applyLayer()}
       // no Reset (it added an entry): each entry its own ✕, Clear all at the footer's start (the author, 2026-11-30)
-      secondary={{ label: 'Clear all', onClick: () => void model.clearLayers() }}
+      secondary={{
+        label: 'Clear all',
+        onClick: () => void model.clearLayers(),
+        reason: derive(model.layers, (l) =>
+          l.length ? undefined : 'Nothing to clear: no color, transparency or glow here',
+        ),
+      }}
       trailing={count(model.layers)}
     >
       {() => (
