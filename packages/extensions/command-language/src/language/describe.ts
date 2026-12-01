@@ -6,7 +6,7 @@
 
 import type { ColorSpec, Command, RepType, Sel } from './ir.js';
 
-// One line per command, before it runs: what the menu's Run row says (_spec §9), in Mol*'s words.
+// One line per command, before it runs: what the menu's Run row says (_spec §11.3), in Mol*'s words.
 
 const sel = (s: Sel) => (s.text === 'all' ? 'everything' : `'${s.text}'`);
 

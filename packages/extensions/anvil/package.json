@@ -23,8 +23,7 @@
       "types": "./lib/struct-viewer.d.ts",
       "import": "./lib/struct-viewer.js"
     },
-    "./_test/*": null,
-    "./prism-viewer-ui": null
+    "./_test/*": null
   },
   "files": [
     "lib",
@@ -43,8 +42,6 @@
     "@molstar/plugin": "workspace:*",
     "@molstar/graphics": "workspace:*",
     "@molstar/query-language": "workspace:*",
-    "@molstar/prism-viewer": "workspace:*",
-    "@molstar/prism-ui": "workspace:*",
     "@molstar/struct-plugin": "workspace:*",
     "@molstar/struct-viewer": "workspace:*",
     "@molstar/ui": "workspace:*"

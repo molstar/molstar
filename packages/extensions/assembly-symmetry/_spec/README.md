@@ -2,9 +2,9 @@
 
 `@molstar/assembly-symmetry-extension`'s Struct\* entries: RCSB PDB's symmetry annotation of a PDB assembly (BioJava's,
 from data.rcsb.org; PDBe's when the engine is configured so), its axes in 3D and the coloring by its clusters. The
-engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5's; the v5 (`behavior.ts`, `ui.tsx`) and
-Prism (`prism-viewer.ts`) entries stay as they are. This spec is for working on the Struct\* code
-(`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
+engine part (`prop.ts`, `transforms.ts`, `representation.ts`, `color.ts`) is v5's; the v5 entries (`behavior.ts`,
+`ui.tsx`) stay as they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
+`src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
 
 ## Two entries, both lazy
 

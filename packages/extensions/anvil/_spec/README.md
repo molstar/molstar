@@ -1,9 +1,8 @@
 # ANVIL: the Struct\* entry
 
 `@molstar/anvil-extension`'s Struct\* entry: ANVIL's membrane orientation, computed locally as v5 computes it. The
-engine part (`algorithm.ts`, `prop.ts`, `representation.ts`, `behavior.ts`) is v5's and stays as it is; the Prism part
-(`prism-*.ts*`, `operations.ts`) is untouched. This spec is for the Struct\* code (`src/struct-plugin.ts`,
-`src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
+engine part (`algorithm.ts`, `prop.ts`, `representation.ts`, `behavior.ts`) is v5's and stays as it is. This spec is for
+the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/`); code comments cite its sections.
 
 ## Plugin part
 

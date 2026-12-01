@@ -1,8 +1,8 @@
 # Kinemage: the Struct\* entry
 
 `@molstar/kinemage-extension`'s Struct\* entry: the kinemage format (`.kin`), read as v5 reads it. The engine part
-(`kin.ts`, `model.ts`, `prop.ts`, `reader/`) is v5's and stays as it is; the Prism part (`prism-*.ts*`) is untouched.
-This spec is for the Struct\* code (`src/struct-plugin.ts`, `src/struct/`); code comments cite its sections.
+(`kin.ts`, `model.ts`, `prop.ts`, `reader/`) is v5's and stays as it is. This spec is for the Struct\* code
+(`src/struct-plugin.ts`, `src/struct/`); code comments cite its sections.
 
 ## Plugin part
 

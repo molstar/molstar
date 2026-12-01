@@ -2135,12 +2135,6 @@ importers:
       '@molstar/plugin':
         specifier: workspace:*
         version: link:../../plugin/core
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
@@ -2184,12 +2178,6 @@ importers:
       '@molstar/plugin-ui':
         specifier: workspace:*
         version: link:../../plugin/ui
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
@@ -2280,12 +2268,6 @@ importers:
       '@molstar/plugin':
         specifier: workspace:*
         version: link:../../plugin/core
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
@@ -2434,12 +2416,6 @@ importers:
       '@molstar/plugin-ui':
         specifier: workspace:*
         version: link:../../plugin/ui
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../../struct/plugin
@@ -2536,12 +2512,6 @@ importers:
       '@molstar/plugin-ui':
         specifier: workspace:*
         version: link:../../plugin/ui
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../../struct/plugin
@@ -2622,12 +2592,6 @@ importers:
       '@molstar/plugin-ui':
         specifier: workspace:*
         version: link:../../plugin/ui
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
@@ -2677,12 +2641,6 @@ importers:
       '@molstar/plugin-ui':
         specifier: workspace:*
         version: link:../../plugin/ui
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -2874,12 +2832,6 @@ importers:
       '@molstar/plugin-ui':
         specifier: workspace:*
         version: link:../../plugin/ui
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../../struct/plugin
@@ -3044,12 +2996,6 @@ importers:
       '@molstar/plugin-ui':
         specifier: workspace:*
         version: link:../../plugin/ui
-      '@molstar/prism-ui':
-        specifier: workspace:*
-        version: link:../../prism/ui
-      '@molstar/prism-viewer':
-        specifier: workspace:*
-        version: link:../../prism/viewer
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../../struct/plugin
