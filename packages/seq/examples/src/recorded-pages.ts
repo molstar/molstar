@@ -27,7 +27,7 @@ export const PagesSuffix = '.pages.json';
 
 /** A recording: the file's name and size, and its pages read, each in base64 by its number. */
 export interface RecordedPages {
-  readonly format: 'seqx-pages/1';
+  readonly format: 'seq-pages/1';
   readonly file: string;
   readonly size: number;
   readonly pageSize: number;
@@ -83,7 +83,7 @@ export function encodePages(file: string, bytes: Uint8Array, pages: Iterable<num
     if (!(p >= 0 && p < count)) throw new Error(`No page ${p} in ${file} (${count} pages)`);
     out[p] = toBase64(bytes.subarray(p * PageSize, (p + 1) * PageSize));
   }
-  return { format: 'seqx-pages/1', file, size: bytes.length, pageSize: PageSize, pages: out };
+  return { format: 'seq-pages/1', file, size: bytes.length, pageSize: PageSize, pages: out };
 }
 
 /** The bytes a base64 text decodes to, told from its length and padding. */
@@ -96,14 +96,14 @@ const base64Bytes = (t: string) => (t.length / 4) * 3 - (t.endsWith('==') ? 2 : 
 export function readRecording(text: string): RecordedPages {
   const r = JSON.parse(text) as RecordedPages;
   if (
-    r?.format !== 'seqx-pages/1' ||
+    r?.format !== 'seq-pages/1' ||
     r.pageSize !== PageSize ||
     !Number.isInteger(r.size) ||
     r.size < 0 ||
     typeof r.pages !== 'object' ||
     r.pages === null
   )
-    throw new Error('Not a recording of pages (seqx-pages/1)');
+    throw new Error('Not a recording of pages (seq-pages/1)');
   const count = Math.ceil(r.size / PageSize);
   for (const [k, b64] of Object.entries(r.pages)) {
     const p = Number(k);

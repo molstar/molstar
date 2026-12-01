@@ -1,4 +1,4 @@
-## Seq* (next): PNG and the render CLI
+## Seq*: PNG and the render CLI
 
 - `renderPng`: the SVG export rasterized through a `Rasterizer` port, so a PNG is the SVG's picture; images in the SVG
   are drawn nearest-neighbour (`image-rendering="optimizeSpeed"`).

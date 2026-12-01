@@ -1,4 +1,4 @@
-## Seq* (next): a viewer ships only what its spec lists
+## Seq*: a viewer ships only what its spec lists
 
 - Layer types and section layouts are registry entries (`layer-type`, `layout`): the canvas and the SVG export draw the
   composition's own, and say what they cannot draw; tracks is the one fixed layout.

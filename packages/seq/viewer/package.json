@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "description": "Seq* (next): the sequence viewer: DOM-free models, the Canvas2D and SVG backends, the default UI on @molstar/ui",
+  "description": "Seq*: the sequence viewer: DOM-free models, the Canvas2D and SVG backends, the default UI on @molstar/ui",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"

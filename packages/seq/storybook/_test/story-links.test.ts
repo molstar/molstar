@@ -50,9 +50,7 @@ describe('story ids', () => {
     expect(storyId('Features/Layers', 'ValuesAsALineAndAnArea')).toBe(
       'seq-features-layers--values-as-a-line-and-an-area',
     );
-    expect(storyId('Features/Navigators', 'GeneRegionOnChr17')).toBe(
-      'seq-features-navigators--gene-region-on-chr-17',
-    );
+    expect(storyId('Features/Navigators', 'GeneRegionOnChr17')).toBe('seq-features-navigators--gene-region-on-chr-17');
     expect(storyNameFromExport('Tracks')).toBe('Tracks');
     expect(sanitize('Seq*/Examples/p53/Tracks')).toBe('seq-examples-p53-tracks');
   });

@@ -1631,3 +1631,13 @@ export, video export, Zenodo), `./prism-viewer-stub` (video export, Zenodo), Kin
 `./pae/operations` and `./pae/fetch`. What replaces them: the Struct\* viewer (`@molstar/struct-plugin`,
 `@molstar/struct-viewer`, `apps/struct-viewer` at `struct/`) and each extension's `./struct-plugin` and
 `./struct-viewer` entries; Seq\* is `packages/seq`. Why: one v6 viewer; Struct\* carries v5's and Prism's features.
+
+## Seq\* packages lose the x
+
+Renamed before release (Struct\* slice-7): `@molstar/seqx-core`, `@molstar/seqx-viewer`, `@molstar/seqx-ext-rondo`,
+`@molstar/seqx-examples`, `@molstar/seqx-storybook` and `@molstar/seqx-render-cli` (`cli/seqx-render`, binary
+`seqx-render`) are `@molstar/seq-core`, `@molstar/seq-viewer`, `@molstar/seq-ext-rondo`, `@molstar/seq-examples`,
+`@molstar/seq-storybook` and `@molstar/seq-render-cli` (`cli/seq-render`, `seq-render`); every subpath keeps its name. The
+SeqViewSpec archive's id, extension and `index.json` `archive` value are `seq` (were `seqx`), the pages recording
+format is `seq-pages/1`, the Storybook group is `Seq*` (was `Seq* (next)`). Why: the first Seq\* is removed, the names
+are free and "next" no longer distinguishes anything.

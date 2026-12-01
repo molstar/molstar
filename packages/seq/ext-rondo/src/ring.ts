@@ -4,13 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import {
-  type Address,
-  type RefValue,
-  type SectionBuilder,
-  theme,
-  type ViewBuilder,
-} from '@molstar/seq-core/extension';
+import { type Address, type RefValue, type SectionBuilder, theme, type ViewBuilder } from '@molstar/seq-core/extension';
 
 // `rondoRing` (_spec/README.md, The builder helper): the genome ring spelled, never inferred: the ring section of an
 // assembly (`center: none`: the ribbons own the hole), its cytobands and the hue ring (two `bands` layers over the same

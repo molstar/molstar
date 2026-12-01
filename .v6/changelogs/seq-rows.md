@@ -1,4 +1,4 @@
-## Seq* (next): multiple sequence alignments
+## Seq*: multiple sequence alignments
 
 - Aligned FASTA, Stockholm and Newick readers; the `alignment` and `tree` kinds.
 - A `rows` layer: a tree beside the rows (widening the label column), clades folded into consensus summary rows with a

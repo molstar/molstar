@@ -7,7 +7,7 @@
 // The `sequence` feature (plugin › Sequence): one headless Seq* viewer per plugin, made at its first use from a chunk
 // of its own (`runtime.ts`: Seq*'s headless entry, the structure adapter, the link); the band's structure
 // (`sequence.show`, followed by `sequence.behavior.follow`), SeqViewSpec loading (`data.load-svs`, `.svsj` and the
-// `.seqx` archive as formats), and Seq*'s edits as steps of the plugin's one stack (`sequence.edit`, the `sequences`
+// `.seq` archive as formats), and Seq*'s edits as steps of the plugin's one stack (`sequence.edit`, the `sequences`
 // checkpoint level). In the default spec only: the minimal one carries none of it. Nothing here runs at module load,
 // so a bundle that never composes the feature drops it.
 
@@ -137,7 +137,7 @@ export interface SequenceState {
 
 const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
 
-/** SeqViewSpec as JSON (`.svsj`, a tree whose root is `spec`) and Seq*'s archive (`.seqx`: a zip with `index.json`). */
+/** SeqViewSpec as JSON (`.svsj`, a tree whose root is `spec`) and Seq*'s archive (`.seq`: a zip with `index.json`). */
 export const SvsFormats: readonly StructFormat[] = [
   {
     id: 'svsj',
@@ -149,10 +149,10 @@ export const SvsFormats: readonly StructFormat[] = [
     sniff: (h) => /^\s*\{\s*"kind"\s*:\s*"spec"/.test(ascii(h, 256)),
   },
   {
-    id: 'seqx',
+    id: 'seq',
     label: 'SeqViewSpec archive',
     category: 'svs',
-    extensions: ['seqx'],
+    extensions: ['seq'],
     binary: true,
     command: 'data.load-svs',
     sniff: (h) => ascii(h, 4) === 'PK\u0003\u0004' && ascii(h, 4096).includes('index.json'),

@@ -1,4 +1,4 @@
-## Seq* (next): structure link
+## Seq*: structure link
 
 - `@molstar/seq-viewer/link-structure` (`linkStructure`) wires a viewer to a structure viewer's side both ways (hover,
   selection, focus), without echoes or a port, `via` per binding; the viewer publishes `hover.setLocation`,

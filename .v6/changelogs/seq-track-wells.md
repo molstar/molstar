@@ -1,4 +1,4 @@
-## Seq* (next): track wells
+## Seq*: track wells
 
 - A track's `padding` (px inside its well: a number top and bottom, or `(:top n :bottom n)`; the render config's
   `trackPadding` by default) insets its data, hit tests and emphasis; a track's label is centred on its well.

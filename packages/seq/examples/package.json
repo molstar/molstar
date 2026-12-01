@@ -3,7 +3,7 @@
   "version": "6.0.0-dev.0",
   "private": true,
   "type": "module",
-  "description": "Seq* (next): the example datasets' fixtures and one builder module per view",
+  "description": "Seq*: the example datasets' fixtures and one builder module per view",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"

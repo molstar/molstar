@@ -18,10 +18,10 @@ on the source and every node that reads it shares one open.
 
 The readers come as format runtimes:
 
-| Runtime                           | Formats                                    | Where                                         |
-| --------------------------------- | ------------------------------------------ | --------------------------------------------- |
-| the `seq` format                  | the protocol written down                  | in the default viewer spec                    |
-| records                           | TSV, CSV, JSON, MessagePack, GFF3 records  | in the default viewer spec                    |
+| Runtime                           | Formats                                    | Where                                        |
+| --------------------------------- | ------------------------------------------ | -------------------------------------------- |
+| the `seq` format                  | the protocol written down                  | in the default viewer spec                   |
+| records                           | TSV, CSV, JSON, MessagePack, GFF3 records  | in the default viewer spec                   |
 | FASTA; aligned FASTA, Stockholm   | sequences; alignments                      | `@molstar/seq-core/data/…`, listed by a host |
 | bigWig                            | values by region and zoom level            | `@molstar/seq-core/runtimes/bigwig`, opt in  |
 | BED, bedGraph, BEDPE, chrom sizes | intervals, values, pairs                   | `@molstar/seq-core/runtimes/bed`, opt in     |
@@ -88,10 +88,9 @@ reads the `uri`.
 - A source can carry a host's name for data that has no file (`ref`, for an edited or predicted model). Next to a `uri`
   the spec stays portable; on its own, an issue says that only that host can open it.
 
-[Features › Host data](?path=/story/seq-features-host-data--served-by-the-fake) shows a fake structure viewer
-serving PDB 2OCJ from memory, then dropping a chain.
-[Examples › Services](?path=/story/seq-examples-services--composing-services) composes several services the same
-way.
+[Features › Host data](?path=/story/seq-features-host-data--served-by-the-fake) shows a fake structure viewer serving
+PDB 2OCJ from memory, then dropping a chain.
+[Examples › Services](?path=/story/seq-examples-services--composing-services) composes several services the same way.
 
 ## Where next
 

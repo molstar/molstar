@@ -1,4 +1,4 @@
-## Seq* (next): declared numberings
+## Seq*: declared numberings
 
 - The `numbering` kind (a child of a `sequence`, `method: 'labels'`): a label a position, inline or from a records
   source's column, with an open lowercase `scheme` word (`kabat`, `imgt`, …). Queries (`(at :label 82B :numbering

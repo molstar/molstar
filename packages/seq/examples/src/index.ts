@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The examples of Seq* (next): a few datasets, many views. Each view is a builder module over a dataset's fixtures,
+// The examples of Seq*: a few datasets, many views. Each view is a builder module over a dataset's fixtures,
 // exporting `build()`; `views.ts` lists them. The Node assets adapter (`@molstar/seq-examples/node-assets`, it imports
 // `node:fs`) is an entry of its own, so a browser bundle of the views never pulls it in.
 

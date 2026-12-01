@@ -1,4 +1,4 @@
-## Seq* (next): stories
+## Seq*: stories
 
 - Stories: steps of a view and a spec, stored as patches from keyframes (`story.maxChain`), with full-state steps; the
   `seq.story` channels (the view with `top` and bands, heights, colors blended in Oklab with theme tokens resolved,

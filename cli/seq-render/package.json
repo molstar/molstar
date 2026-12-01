@@ -3,7 +3,7 @@
   "version": "6.0.0-dev.0",
   "private": true,
   "type": "module",
-  "description": "Seq* (next) seq-render: a SeqViewSpec file to SVG or PNG, headless",
+  "description": "Seq* seq-render: a SeqViewSpec file to SVG or PNG, headless",
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"

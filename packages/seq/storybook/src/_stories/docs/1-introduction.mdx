@@ -48,8 +48,8 @@ The same view with the canvas and the SVG side by side is
 
 ## An application built on the library: the genome ring
 
-The [genome ring](?path=/story/seq-features-genome-ring--the-genome-at-the-fit) shows GRCh38's chromosomes round a
-ring, with 12,000 links between them as ribbons. Next to it, the
+The [genome ring](?path=/story/seq-features-genome-ring--the-genome-at-the-fit) shows GRCh38's chromosomes round a ring,
+with 12,000 links between them as ribbons. Next to it, the
 [square](?path=/story/seq-features-genome-ring--the-square-beside) shows every pair of chromosomes as a cell, and
 clicking a cell shows that pair on the ring. Each piece comes from the library:
 
@@ -66,14 +66,14 @@ chords, and an issue says what was left out. [Extending](?path=/docs/seq-docs-ex
 
 ## The packages
 
-| Package                    | What                                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Package                   | What                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `@molstar/seq-core`       | the language and builder, coordinates and maps, sources and the store, queries, resolve, layout and draw lists, SVG |
 | `@molstar/seq-viewer`     | DOM-free models, the Canvas2D backend, input, behaviors, commands and the default UI                                |
 | `@molstar/seq-ext-rondo`  | the genome ring, an extension                                                                                       |
-| `@molstar/seq-render-cli` | `seq-render`: a spec file to SVG or PNG from the command line                                                      |
+| `@molstar/seq-render-cli` | `seq-render`: a spec file to SVG or PNG from the command line                                                       |
 
-`seqx` is a working name. The packages become `@molstar/seq-*` when they replace the current Seq\*.
+`seq` is a working name. The packages become `@molstar/seq-*` when they replace the current Seq\*.
 
 ## Read next
 
@@ -82,12 +82,10 @@ chords, and an issue says what was left out. [Extending](?path=/docs/seq-docs-ex
 3. [**Data**](?path=/docs/seq-docs-data--docs): sources, formats, the store, and a host's own data.
 4. [**Interaction**](?path=/docs/seq-docs-interaction--docs): hover, selection, navigators, commands, undo and the
    keyboard.
-5. [**Extending**](?path=/docs/seq-docs-extending--docs): extensions, card providers, and what is your
-   application's.
-6. [**Embedding**](?path=/docs/seq-docs-embedding--docs): mounting the viewer, headless use, the CLI, and linking
-   to a structure viewer.
-7. [**Performance and limits**](?path=/docs/seq-docs-performance-and-limits--docs): what it holds, and at which
-   sizes.
+5. [**Extending**](?path=/docs/seq-docs-extending--docs): extensions, card providers, and what is your application's.
+6. [**Embedding**](?path=/docs/seq-docs-embedding--docs): mounting the viewer, headless use, the CLI, and linking to a
+   structure viewer.
+7. [**Performance and limits**](?path=/docs/seq-docs-performance-and-limits--docs): what it holds, and at which sizes.
 
 These pages are for people who use and embed Seq\*. The **Design** pages say why it is built this way, and the
 **Features** and **Examples** stories show each part working.

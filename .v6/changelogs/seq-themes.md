@@ -1,4 +1,4 @@
-## Seq* (next): themes and legends
+## Seq*: themes and legends
 
 - The `seq.theme` sublanguage on a layer's channels (`color`, `ink`, `size`, `opacity`, `line`, `arrow`, `shape`):
   uniform, field, rules, scheme and letters forms over categorical, direct, binned and continuous (Oklab) palettes;

@@ -39,15 +39,15 @@ const Sample = [
   '##gff-version 3',
   '##sequence-region ring 1 100',
   '# a comment',
-  'ring\tseqx\tregion\t1\t100\t.\t+\t.\tID=region;Name=ring;Is_circular=true',
-  'ring\tseqx\tCDS\t11\t20\t5.5\t-\t0\tID=g1;Name=gene%2C one;product=a%3Bb;Parent=r1,r2',
-  'ring\tseqx\tgene\t5\t9\t.\t.\t.\tName=no id',
-  'other\tseqx\tCDS\t3\t4\t.\t+\t.\tID=o1',
+  'ring\tseq\tregion\t1\t100\t.\t+\t.\tID=region;Name=ring;Is_circular=true',
+  'ring\tseq\tCDS\t11\t20\t5.5\t-\t0\tID=g1;Name=gene%2C one;product=a%3Bb;Parent=r1,r2',
+  'ring\tseq\tgene\t5\t9\t.\t.\t.\tName=no id',
+  'other\tseq\tCDS\t3\t4\t.\t+\t.\tID=o1',
   '',
   '##FASTA',
   '>ring',
   'ACGTACGT',
-  'ring\tseqx\tCDS\t1\t2\t.\t+\t.\tID=after-fasta',
+  'ring\tseq\tCDS\t1\t2\t.\t+\t.\tID=after-fasta',
 ].join('\n');
 
 describe('the GFF3 preset', () => {
@@ -64,7 +64,7 @@ describe('the GFF3 preset', () => {
   });
 
   it('puts a feature on its seqid’s system, one with none on the source’s own', () => {
-    const r = gff('\tseqx\tCDS\t1\t5\t.\t+\t.\tID=a\nring\tseqx\tCDS\t1\t5\t.\t+\t.\tID=b');
+    const r = gff('\tseq\tCDS\t1\t5\t.\t+\t.\tID=a\nring\tseq\tCDS\t1\t5\t.\t+\t.\tID=b');
     expect(plain(ranges(r, 'own').id)).toEqual(['a']);
     expect(plain(ranges(r, 'ring').id)).toEqual(['b']);
   });
@@ -72,7 +72,7 @@ describe('the GFF3 preset', () => {
   it('makes the other columns and the attributes fields, percent-decoded, `.` missing, multi-valued as text', () => {
     const t = ranges(gff(Sample));
     expect(field(t, 'type')).toEqual(['region', 'gene', 'CDS']);
-    expect(field(t, 'source')).toEqual(['seqx', 'seqx', 'seqx']);
+    expect(field(t, 'source')).toEqual(['seq', 'seq', 'seq']);
     expect(field(t, 'score')).toEqual([null, null, '5.5']);
     expect(field(t, 'phase')).toEqual([null, null, '0']);
     expect(field(t, 'Name')).toEqual(['ring', 'no id', 'gene, one']);

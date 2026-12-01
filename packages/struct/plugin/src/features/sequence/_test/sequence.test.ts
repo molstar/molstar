@@ -6,7 +6,7 @@
 
 // The sequence feature (plugin › Sequence) in Node, no DOM: the lazy viewer, the structure described and linked both
 // ways on a multi-chain fixture (1TUP: three protein chains, two DNA strands), the table built once per structure and
-// rebound by a trajectory's frames, SeqViewSpec loading (JSON and `.seqx` with its structure), and Seq*'s edits on the
+// rebound by a trajectory's frames, SeqViewSpec loading (JSON and `.seq` with its structure), and Seq*'s edits on the
 // plugin's one stack.
 
 import { readFileSync } from 'node:fs';
@@ -459,9 +459,9 @@ describe('data.load-svs', () => {
     expect(q.models.sequence.structure.value).toBe(ref);
   });
 
-  it('a `.seqx` archive opens the structures it carries as files, in the same step, and links them', async () => {
+  it('a `.seq` archive opens the structures it carries as files, in the same step, and links them', async () => {
     const q = await make();
-    const index = { archive: 'seqx', version: 1, spec: 'spec.json', files: ['1tup.bcif'] };
+    const index = { archive: 'seq', version: 1, spec: 'spec.json', files: ['1tup.bcif'] };
     const enc = new TextEncoder();
     const bytes = new Uint8Array(
       await zip(SyncRuntimeContext, {
@@ -470,7 +470,7 @@ describe('data.load-svs', () => {
         '1tup.bcif': bytesOf('1tup.bcif'),
       }),
     );
-    const r = await ok<LoadResult>(q.commands.run('data.load-files', { files: [{ name: 'p53.seqx', bytes }] }));
+    const r = await ok<LoadResult>(q.commands.run('data.load-files', { files: [{ name: 'p53.seq', bytes }] }));
     await q.settle();
     expect(r.structures).toHaveLength(1);
     expect(q.models.sequence.source.value).toBe('svs');

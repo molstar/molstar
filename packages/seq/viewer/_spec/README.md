@@ -835,11 +835,10 @@ factory given the participant, called once per viewer; none: the page's frames.
 - **The animation** (Seq* asks the application): `request(plan, { duration, done })`, cancelled by its handle; the
   viewer's own motions (a jump, a story step) go through it, so a host that animates a structure's camera runs both on
   one clock, or cuts both. Ownership as the history's (`disposeWithViewer`, `dispose`).
-- **Adapters** (`animation.ts`, the entry `@molstar/seq-viewer/animation`), in the composition roots:
-  `frameAnimation()` (the default spec's: `@molstar/ui/dom`'s frame callbacks, timed by `DomHost.now` from the request,
-  its last frame at `t` 1); `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each
-  tick showing every running plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run
-  on.
+- **Adapters** (`animation.ts`, the entry `@molstar/seq-viewer/animation`), in the composition roots: `frameAnimation()`
+  (the default spec's: `@molstar/ui/dom`'s frame callbacks, timed by `DomHost.now` from the request, its last frame at
+  `t` 1); `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each tick showing every
+  running plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run on.
 
 ### Hover card
 

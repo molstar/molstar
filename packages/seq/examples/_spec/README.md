@@ -1,10 +1,10 @@
 # `@molstar/seq-examples`: the datasets and their views
 
-The example datasets of Seq\* (next), private: the fixtures of each dataset (`fixtures/<dataset>/`) and one builder
-module per view (`src/<dataset>/<view>.ts`, exporting `build()`, the view's spec tree written with the language
-builder). `views.ts` lists every view as an `ExampleView` (`dataset`, `id`, `title`, `summary`, `build`, and a
-`registry` for a view that needs a runtime beyond the default's). The tests of the core and the viewer and the Storybook
-import it, so it holds what they share; it is never published.
+The example datasets of Seq\*, private: the fixtures of each dataset (`fixtures/<dataset>/`) and one builder module per
+view (`src/<dataset>/<view>.ts`, exporting `build()`, the view's spec tree written with the language builder).
+`views.ts` lists every view as an `ExampleView` (`dataset`, `id`, `title`, `summary`, `build`, and a `registry` for a
+view that needs a runtime beyond the default's). The tests of the core and the viewer and the Storybook import it, so it
+holds what they share; it is never published.
 
 This spec holds the package's rules, each a rule and its reason; code comments cite its sections.
 
@@ -44,14 +44,14 @@ This spec holds the package's rules, each a rule and its reason; code comments c
   converted numbering). A test checks that every file has a row, that each row's size and checksum are the file's and
   that its licence is allowed. Why: a test can check data; prose cannot.
 - **Licences allowed** (`AllowedLicences`, the record script's and the test's one list): `CC0-1.0`, `CC-BY-4.0`, the
-  NCBI's and the EBI's public-data terms, UCSC's "freely usable" downloads and `LicenseRef-seqx-generated` (what the
+  NCBI's and the EBI's public-data terms, UCSC's "freely usable" downloads and `LicenseRef-seq-generated` (what the
   package makes itself, under the repository's licence). Anything else is refused at recording; one is added by the
   author's decision.
 - **Generated, never stored**: every large variant and every computed table (a generated alignment, a genome's links,
   synthetic cytobands) is made in code from a seed, on core's `PCG` (`@molstar/core/data/util/hash-functions`), never a
   private generator. Why: a seed is a few bytes, and one generator makes the same data everywhere.
 - **A generated file a view reads by location is committed and compared with its generator**: its row in `sources.json`
-  says `LicenseRef-seqx-generated` with no URL, and a test fails when the file is not what the generator writes;
+  says `LicenseRef-seq-generated` with no URL, and a test fails when the file is not what the generator writes;
   `SEQ_RECORDS=update` writes it again, reviewed as a diff. A missing file fails: it is written on purpose.
 - **Facts are checked against the data**: a dataset has tests that state known facts of its entries (a length, a
   conserved residue, a pair, a feature's span), so a recording that changed the data fails a test, not a picture.

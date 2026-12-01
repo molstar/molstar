@@ -364,7 +364,7 @@ export function gff3Text(
 ): string {
   const lines = ['##gff-version 3', `##sequence-region ${PlasmidName} 1 ${length}`];
   const row = (type: string, start: number, len: number, strand: string, attributes: string) =>
-    [PlasmidName, 'seqx', type, start + 1, start + len, '.', strand, '.', attributes].join('\t');
+    [PlasmidName, 'seq', type, start + 1, start + len, '.', strand, '.', attributes].join('\t');
   lines.push(row('region', 0, length, '+', `ID=region-${PlasmidName};Name=${PlasmidName};Is_circular=true`));
   for (const f of features) {
     const note = f.id === 'primer' ? ';note=generated, across the origin' : '';

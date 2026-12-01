@@ -93,7 +93,7 @@ describe('recorded pages', () => {
     const files: Record<string, string> = {
       'plain.txt': 'plain',
       'f.bin': 'the file itself, never read',
-      [`f.bin${PagesSuffix}`]: '{"format":"seqx-pages/1","file":"f.bin","size":3,"pageSize":65536,"pages":{"0":"AA"}}',
+      [`f.bin${PagesSuffix}`]: '{"format":"seq-pages/1","file":"f.bin","size":3,"pageSize":65536,"pages":{"0":"AA"}}',
     };
     const inner = {
       readText: async (uri: string, s: AbortSignal) => {

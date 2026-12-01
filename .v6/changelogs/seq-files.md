@@ -1,4 +1,4 @@
-## Seq* (next): files as sources
+## Seq*: files as sources
 
 - A records runtime reads TSV, CSV, JSON and MessagePack, as an array of records or an object of columns alike (a typed
   column kept without a copy when it is already in the protocol's conventions); the `source` node describes the file's

@@ -33,7 +33,7 @@ export const ArchiveIndexName = 'index.json';
 /** The spec's entry, unless the index names another. */
 export const ArchiveSpecName = 'spec.json';
 /** The index's `archive` member. */
-export const ArchiveKind = 'seqx';
+export const ArchiveKind = 'seq';
 export const ArchiveVersion = 1;
 
 /** An opened archive: the spec (as written, not yet checked against the language) and the files its index lists. */

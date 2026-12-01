@@ -33,8 +33,7 @@ What this version contains and will contain. Each feature links its story here o
   - variants: a stem and a head a site, the heads of one site stacked, a count strip where sites are under a pixel;
   - values as a line (held over half cells at its ends and gaps, broken by missing values) and an area;
   - ranges' line styles anchored to their content and arrowheads on the ends they point to:
-    [Features › Layers](?path=/story/seq-features-layers--ruler), one story a layer, in the light and the dark
-    theme;
+    [Features › Layers](?path=/story/seq-features-layers--ruler), one story a layer, in the light and the dark theme;
   - each track in its well, a squircle its data is clipped to, with a padding inside it (top, bottom or both), and every
     emphasis a squircle:
     [Features › Layers › Tracks in their wells](?path=/story/seq-features-layers--tracks-in-their-wells).
@@ -52,8 +51,8 @@ What this version contains and will contain. Each feature links its story here o
   [Features › Genome formats › VCF › Genotypes](?path=/story/seq-features-genome-formats-vcf--genotypes).
 - **Addressing**: addresses as `path/(query :key value)`, resolved and printed back.
   - refs and bookmarks, on dynamic nodes too (they wait until the node arrives, then resolve):
-    [Features › Addressing › Bookmarks](?path=/story/seq-features-addressing-bookmarks--bookmarks), with a short
-    text whose links move the view the same way;
+    [Features › Addressing › Bookmarks](?path=/story/seq-features-addressing-bookmarks--bookmarks), with a short text
+    whose links move the view the same way;
   - links in a text that focus, highlight and select; one residue in two numberings; copy link:
     [Features › Addressing › Links](?path=/story/seq-features-addressing-links--links);
   - the selection and the focus as addresses: the status lines of the Links and Selection stories.
@@ -62,9 +61,9 @@ What this version contains and will contain. Each feature links its story here o
     extends the anchor's range), Esc; the keyboard cursor with its arrows, Space and Enter:
     [Features › Selection](?path=/story/seq-features-selection--tracks);
   - projection: a selection on one section shown on another through the maps, lighter:
-    [Features › Selection › Protein on its gene](?path=/story/seq-features-selection--protein-on-its-gene): a drag
-    on the gene's letters, the protein showing the codons, in the canvas and in the SVG; a drag over nucleotides snaps
-    to whole codons at both ends;
+    [Features › Selection › Protein on its gene](?path=/story/seq-features-selection--protein-on-its-gene): a drag on
+    the gene's letters, the protein showing the codons, in the canvas and in the SVG; a drag over nucleotides snaps to
+    whole codons at both ends;
   - the selection drawn as one band a section (column) or a box a track (tracks): the shape toggle of those stories.
 - **Navigation**: pan and zoom by hand (drag, wheel, pinch), jumps that animate (focus, fit, reveal, step zooms; a cut
   under reduced motion), and the view's history of jumps: a double-click on what is focused goes back,
@@ -91,9 +90,8 @@ What this version contains and will contain. Each feature links its story here o
   [Examples › Plasmid › Ring](?path=/story/seq-examples-plasmid-ring--ring).
 - **Navigators**: the ruler rail on every linear section, strips, an ideogram, a vertical overview, a miniature, a zoom
   strip: [Features › Navigators](?path=/story/seq-features-navigators--rail); a host's own picture, registered
-  (`<id>:<name>`): [a coverage strip](?path=/story/seq-features-navigators--coverage-strip); a navigator the host
-  draws itself through the viewer's navigator model:
-  [host-drawn](?path=/story/seq-features-navigators--host-drawn).
+  (`<id>:<name>`): [a coverage strip](?path=/story/seq-features-navigators--coverage-strip); a navigator the host draws
+  itself through the viewer's navigator model: [host-drawn](?path=/story/seq-features-navigators--host-drawn).
 - **Pairs, grids and dot plots**: arcs above and below, chords on a ring, crossing pairs split, a grid's own section
   with its crosshair, rectangles and navigation, linked pairs lit from a hovered or selected range:
   [Examples › tRNA](?path=/story/seq-examples-trna-views--arcs),
@@ -103,8 +101,8 @@ What this version contains and will contain. Each feature links its story here o
   and millions lazy: [Examples › Globins › Rows](?path=/story/seq-examples-globins-rows--family),
   [Features › Rows](?path=/story/seq-features-rows--columns).
 - **Files and formats**: FASTA, aligned FASTA, Stockholm, Newick, and tables as TSV, CSV, JSON, MessagePack and GFF3,
-  one source over several sequences: [Features › Files](?path=/story/seq-features-files--uniprot-entry); queries
-  over them: [Features › Query](?path=/story/seq-features-query--query-box).
+  one source over several sequences: [Features › Files](?path=/story/seq-features-files--uniprot-entry); queries over
+  them: [Features › Query](?path=/story/seq-features-query--query-box).
 - **Numbering schemes**: a sequence's declared numbering (Kabat, IMGT) read by queries, addresses, the ruler and the
   hover, insertions labelled, the positions it does not number marked; a range written backwards in IMGT is an invalid
   label, said with its hint: [Examples › Antibody](?path=/story/seq-examples-antibody-views--schemes),
@@ -127,8 +125,8 @@ What this version contains and will contain. Each feature links its story here o
   over `structureFacts`), chain maps by `priority` and `via`, a structure colored by a track:
   [Features › Structure link](?path=/story/seq-features-structure-link--hover-both-ways).
 - **Host data**: a host serves its own data through a data adapter (`withAdapter`), no file read, and an edit reopens
-  the source in place: [Features › Host data](?path=/story/seq-features-host-data--served-by-the-fake); a section
-  of the host's own complex, a block a unit, reflowed when the host drops or restores a chain:
+  the source in place: [Features › Host data](?path=/story/seq-features-host-data--served-by-the-fake); a section of the
+  host's own complex, a block a unit, reflowed when the host drops or restores a chain:
   [Features › Host data › The host's complex](?path=/story/seq-features-host-data--the-hosts-complex).
 - **Track headers**: actions beside a track's label (drawn or as DOM parts), the state chips and marks, a host's entry
   and widget: [Features › Track headers](?path=/story/seq-features-track-headers--built-ins).
@@ -147,8 +145,8 @@ What this version contains and will contain. Each feature links its story here o
   [Examples › Globins › Hemoglobin](?path=/story/seq-examples-globins-hemoglobin--hemoglobin).
 - **Maps between structures and sequences**: numberings by `offset` and `segments`, `segments` and `structure` maps with
   per-residue status, two maps of one pair chosen by `priority` or `via`, pairs, ranges and maps on an alignment's
-  columns: [Examples › p53 › Structure](?path=/story/seq-examples-p53-structure--structure); a protein over its
-  coding DNA, the codon connector:
+  columns: [Examples › p53 › Structure](?path=/story/seq-examples-p53-structure--structure); a protein over its coding
+  DNA, the codon connector:
   [Features › Coordinates](?path=/story/seq-features-coordinates--protein-over-its-coding-dna).
 - **Queries by role**: elements and groups, a filter over typed properties, `expand` and `linked`, `merge`, `intersect`
   and `except`: [Features › Query](?path=/story/seq-features-query--items-by-category).
@@ -165,8 +163,7 @@ What this version contains and will contain. Each feature links its story here o
 - **Genomes**: assemblies and blocks on rows and rings, navigators over blocks and the square, data by region (pairs,
   matrices, grids, rows), BED, GFF3, GTF, VCF and GenBank with BGZF and tabix, bridges across sections (synteny, the dot
   plot, liftover), contact maps, points and log scales, variants by sample, names indexed; the genome ring as an
-  extension (`@molstar/seq-ext-rondo`):
-  [Examples › Genomes › Views](?path=/story/seq-examples-genomes-views--synteny),
+  extension (`@molstar/seq-ext-rondo`): [Examples › Genomes › Views](?path=/story/seq-examples-genomes-views--synteny),
   [Features › Genome Ring](?path=/story/seq-features-genome-ring--kinds-of-links).
 - **Search**: exact, IUPAC and regular expression patterns (an automaton, never backtracking) over every sequence the
   view draws, both strands and across a circle's origin, bounded and counted past the cap; every hit lit, a count,

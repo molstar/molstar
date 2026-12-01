@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The viewer of Seq* (next): DOM-free models on @molstar/core/reactive, the Canvas2D and SVG backends, and the default
+// The viewer of Seq*: DOM-free models on @molstar/core/reactive, the Canvas2D and SVG backends, and the default
 // UI on @molstar/ui. What it holds and how it is layered: _spec/README.md.
 
 import { LanguageVersion } from '@molstar/seq-core';

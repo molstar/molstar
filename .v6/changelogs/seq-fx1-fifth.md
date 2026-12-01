@@ -1,4 +1,4 @@
-## Seq* (next): the fifth slice's first fix point
+## Seq*: the fifth slice's first fix point
 
 - Seq*: letters never exceed the chrome's labels, matched by measured cap heights (`letters.maxPx`, the port's
   `capHeight`); logos and text figures keep their own sizes. The navigator's position readout is a padded single-line

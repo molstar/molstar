@@ -26,12 +26,7 @@ import {
   resolveNavigatorNode,
   ViewIssues,
 } from '@molstar/seq-core/view';
-import type {
-  NavigateBehavior,
-  NavigatorBehavior,
-  RowsBehavior,
-  RowsRailGesture,
-} from '@molstar/seq-viewer/behaviors';
+import type { NavigateBehavior, NavigatorBehavior, RowsBehavior, RowsRailGesture } from '@molstar/seq-viewer/behaviors';
 // the module, not the barrel: the behaviors' providers make this model (an import cycle through the barrel)
 import { windowIdle } from '@molstar/seq-viewer/behaviors/window';
 import type { ModifierState } from '@molstar/seq-viewer/bindings';

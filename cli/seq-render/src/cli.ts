@@ -198,8 +198,7 @@ async function execute(argv: readonly string[], io: CliIo, rasterize: Rasterizer
   const factor = (dpr as number) * (scale as number);
   if ((width as number) * factor > MaxPixelsSide || (typeof height === 'number' && height * factor > MaxPixelsSide))
     return usage(`width and height × dpr × scale are at most ${MaxPixelsSide} pixels`);
-  if (ext === '.svg' && values.scale !== undefined)
-    io.err('seq-render: warning: --scale applies to PNG output only\n');
+  if (ext === '.svg' && values.scale !== undefined) io.err('seq-render: warning: --scale applies to PNG output only\n');
 
   const specPath = resolve(positionals[0]);
   let bytes: Uint8Array;

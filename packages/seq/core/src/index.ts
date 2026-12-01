@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The core of Seq* (next): the SeqViewSpec language, the coordinate model, the source protocol and the pure passes
+// The core of Seq*: the SeqViewSpec language, the coordinate model, the source protocol and the pure passes
 // from a spec to draw lists. What it holds: _spec/README.md. Each folder becomes an entry of its
 // own as it is built (`@molstar/seq-core/<folder>`).
 

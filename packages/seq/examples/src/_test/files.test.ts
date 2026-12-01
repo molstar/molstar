@@ -83,7 +83,7 @@ describe('the fixtures', () => {
     }[];
     expect(rows.map((r) => r.file)).toEqual([`files/${ManySequencesFile}`]);
     const bytes = readFileSync(dir(ManySequencesFile));
-    expect(rows[0].licence).toEqual(['LicenseRef-seqx-generated']);
+    expect(rows[0].licence).toEqual(['LicenseRef-seq-generated']);
     expect(rows[0].bytesFixture).toBe(bytes.byteLength);
     expect(rows[0].sha256Fixture).toBe(sha256(bytes));
   });

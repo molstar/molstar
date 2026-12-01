@@ -1,4 +1,4 @@
-## Seq* (next): data ports
+## Seq*: data ports
 
 - A host's adapter replaces a format's default (`withAdapter`, one adapter a format); `values.field` reads a source's
   channel (`RegionRequest.field`); a host's edits (`OpenedSource.changes`) reopen the source in place with node identity

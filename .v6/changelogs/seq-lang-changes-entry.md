@@ -1,4 +1,4 @@
-## Seq* (next): the change validators are their own entry
+## Seq*: the change validators are their own entry
 
 - `checkSeqChanges`, `SeqPatchValidator`, `seqBoundsValidator` and `seqPatchValidator` move from
   `@molstar/seq-core/lang` to `@molstar/seq-core/lang/changes`, so reading a spec carries no editing: the read

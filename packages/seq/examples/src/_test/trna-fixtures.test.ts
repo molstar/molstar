@@ -114,7 +114,7 @@ describe('the tRNA fixtures', () => {
       'trna/RF00005.sto',
     ]);
     for (const r of rows) {
-      expect(r.licence).toEqual([r.file.startsWith('src/') ? 'LicenseRef-seqx-generated' : 'CC0-1.0']);
+      expect(r.licence).toEqual([r.file.startsWith('src/') ? 'LicenseRef-seq-generated' : 'CC0-1.0']);
       if (!r.bytesFixture) continue;
       const t = text(r.file.startsWith('src/') ? r.file : `fixtures/${r.file}`);
       expect(new TextEncoder().encode(t).byteLength).toBe(r.bytesFixture);

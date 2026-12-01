@@ -138,7 +138,7 @@ describe('the Plasmid fixtures', () => {
     expect(real.licence).toEqual(['LicenseRef-NCBI-public-data']);
     expect(real.bytesDownloaded).toBe(real.bytesFixture);
     for (const g of [rotated, gff, gb]) {
-      expect(g.licence).toEqual(['LicenseRef-seqx-generated']);
+      expect(g.licence).toEqual(['LicenseRef-seq-generated']);
       expect(g.derived).toContain('derive.ts');
     }
     let total = 0;

@@ -1,4 +1,4 @@
-## Seq* (next): addressing
+## Seq*: addressing
 
 - `@molstar/seq-core` and `@molstar/seq-viewer`: user-defined refs (`refs`/`ref`; bookmarks added as one patch; refs
   on dynamic nodes wait until the node arrives); addresses resolved through refs and the query forms, and printed back

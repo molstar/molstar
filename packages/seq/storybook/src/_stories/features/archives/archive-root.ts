@@ -105,7 +105,7 @@ class ArchiveRoot extends UiElement<ArchiveModel> {
         const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/zip' }));
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${model.view.id}.seqx.zip`;
+        a.download = `${model.view.id}.seq.zip`;
         a.click();
         URL.revokeObjectURL(url);
         status.textContent = `Saved ${a.download} (${bytes.byteLength} bytes).`;

@@ -1,4 +1,4 @@
-## Seq* (next): structure translation
+## Seq*: structure translation
 
 - `@molstar/seq-core/structure`: `structureFacts`, `toUnits`/`fromUnits` (the copy rule, unobserved positions cut, a
   size gate), `unitRows` and `colorRuns` (colors compiled as the track draws them) for a structure viewer next to a

@@ -1,4 +1,4 @@
-## Seq* (next): editing
+## Seq*: editing
 
 - `@molstar/seq-viewer`: `SpecModel` applies patches as commits with the language's checks of a change, keeps recent
   roots for a host's rebase of a stale patch through `merge3`, treats previews as patches, and tells the session the

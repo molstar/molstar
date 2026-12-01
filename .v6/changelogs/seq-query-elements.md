@@ -1,4 +1,4 @@
-## Seq* (next): the query language
+## Seq*: the query language
 
 - [Breaking] Queries by role: the generators `elements` (rows of typed fields, as records or as columns) and `groups`;
   a generic `filter :test` over typed properties with positional predicates (`(> (prop b-factor) 60)`), `and`, `or`,

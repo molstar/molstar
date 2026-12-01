@@ -27,7 +27,7 @@ afterAll(dir.dispose);
 const spec = dir.file('p53.json', JsonText(p53Tracks()));
 
 /** The built CLI's run: its exit code and streams, never throwing. */
-async function seqxRender(...args: string[]) {
+async function seqRender(...args: string[]) {
   if (!existsSync(Bin)) throw new Error(`The CLI is not built (${Bin}): run npx tsc -b first`);
   try {
     const r = await exec(process.execPath, [Bin, ...args]);
@@ -42,8 +42,8 @@ describe('seq-render (built, in a process)', () => {
   it('writes an SVG and a PNG of p53’s tracks, exit 0', async () => {
     const svg = join(dir.dir, 'p53.svg');
     const png = join(dir.dir, 'p53.png');
-    expect(await seqxRender(spec, '-o', svg, '--width', '640')).toEqual({ code: 0, out: '', err: '' });
-    expect(await seqxRender(spec, '-o', png, '--width', '640', '--theme', 'dark', '--scale', '2')).toEqual({
+    expect(await seqRender(spec, '-o', svg, '--width', '640')).toEqual({ code: 0, out: '', err: '' });
+    expect(await seqRender(spec, '-o', png, '--width', '640', '--theme', 'dark', '--scale', '2')).toEqual({
       code: 0,
       out: '',
       err: '',
@@ -54,13 +54,13 @@ describe('seq-render (built, in a process)', () => {
   });
 
   it('exits 2 with its usage, 1 with the spec’s issues, 4 for a missing file', async () => {
-    const usage = await seqxRender(spec);
+    const usage = await seqRender(spec);
     expect(usage.code).toBe(2);
     expect(usage.err).toContain('Usage: seq-render');
-    const bad = await seqxRender(dir.file('bad.json', '{'), '-o', join(dir.dir, 'bad.svg'));
+    const bad = await seqRender(dir.file('bad.json', '{'), '-o', join(dir.dir, 'bad.svg'));
     expect(bad.code).toBe(1);
     expect(bad.err).toMatch(/^error repr\.codec\.json\.syntax/);
-    expect((await seqxRender(join(dir.dir, 'none.json'), '-o', join(dir.dir, 'none.svg'))).code).toBe(4);
+    expect((await seqRender(join(dir.dir, 'none.json'), '-o', join(dir.dir, 'none.svg'))).code).toBe(4);
   });
 
   itWithin(
@@ -69,8 +69,8 @@ describe('seq-render (built, in a process)', () => {
       const svg = join(dir.dir, 'cold.svg');
       const png = join(dir.dir, 'cold.png');
       // each is a fresh process: nothing is warm but the disk cache
-      expect((await within(1000, () => seqxRender(spec, '-o', svg))).code).toBe(0);
-      expect((await within(1000, () => seqxRender(spec, '-o', png))).code).toBe(0);
+      expect((await within(1000, () => seqRender(spec, '-o', svg))).code).toBe(0);
+      expect((await within(1000, () => seqRender(spec, '-o', png))).code).toBe(0);
       expect(existsSync(svg) && existsSync(png)).toBe(true);
     },
     30_000,

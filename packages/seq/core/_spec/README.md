@@ -1923,7 +1923,7 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
 over the assets port, with `@molstar/core/util/zip` (never a private zip). Not a port of its own: functions over
 `AssetReader`.
 
-- **Layout**: `index.json` (`{ archive: 'seqx', version: 1, spec, files }`), the spec's entry (`spec.json`, the JSON
+- **Layout**: `index.json` (`{ archive: 'seq', version: 1, spec, files }`), the spec's entry (`spec.json`, the JSON
   codec's text) and the files the index lists, by the path the spec's sources name them under. An entry the index does
   not list is never inflated. Why: the index is what the writer meant, so a reader never trusts the archive's own
   listing for what is data.
@@ -2100,11 +2100,11 @@ names: `StructureDescription` and its table types, `structureNodes` (with `Struc
 
 ## Structures
 
-`src/structure/` (`@molstar/seq-core/structure`): the translation between Seq\*'s Locations and a structure's units,
-for a host wiring a structure viewer beside a sequence view. A library, not a port: nothing registers, nothing is
-composed, no structure viewer's types (the vocabulary is the host's adapter's, which alone knows both sides). Plain data
-in and out; pure over a model (`StructureModel`: the static model, or it with the overlay a source's complexes are in; a
-path between two of the model's systems is the model's, so an overlay that holds no node reads as the model alone);
+`src/structure/` (`@molstar/seq-core/structure`): the translation between Seq\*'s Locations and a structure's units, for
+a host wiring a structure viewer beside a sequence view. A library, not a port: nothing registers, nothing is composed,
+no structure viewer's types (the vocabulary is the host's adapter's, which alone knows both sides). Plain data in and
+out; pure over a model (`StructureModel`: the static model, or it with the overlay a source's complexes are in; a path
+between two of the model's systems is the model's, so an overlay that holds no node reads as the model alone);
 Node-tested. Its public names: `structureFacts`, `toUnits`, `fromUnits`, `unitRows`, `colorRuns`, `DefaultSyncLimits`
 and `StructureSyncIssues`, with their types. Why a library: the viewer's events are the surface every host already uses;
 a port would duplicate them for one consumer, and a headless host (a server coloring a structure) needs the translation
@@ -5227,8 +5227,8 @@ mark, as data; the viewer's `seq:tooltips` provider and an export's titles read 
   Arial and 600-advance mono), so the same SVG draws the same on every machine. Why rasterize the SVG and not draw the
   lists again: one picture, one set of tests; a second renderer would drift. Held by the render CLI's probe pixels per
   track in both themes (`cli/seq-render/src/_test/png.test.ts`).
-- **The render CLI** (`seq-render`, `cli/seq-render`): a spec file (JSON, S-expression or MessagePack, by content) to
-  an SVG or a PNG, its assets read under `headlessAssetPolicy` (files under the spec's folder, no network unless
+- **The render CLI** (`seq-render`, `cli/seq-render`): a spec file (JSON, S-expression or MessagePack, by content) to an
+  SVG or a PNG, its assets read under `headlessAssetPolicy` (files under the spec's folder, no network unless
   `--allow-host`; a spec's `uri` is untrusted), its issues printed one a line to stderr, exit codes 0 done, 1 spec, 2
   usage, 3 unsettled, 4 file, 5 internal. Cold start, process start to a written file for p53's tracks, under 1 s (about
   0.12 s), held in the heavy lane.
@@ -5503,8 +5503,8 @@ viewer's `search.*` items set them), each with its code (`SearchIssues`):
 
 ## Context
 
-`@molstar/seq-core/context`: the headless composition. One place lists what a render needs; the viewer composes the
-same pieces. Nothing registers on import and there is no global registry.
+`@molstar/seq-core/context`: the headless composition. One place lists what a render needs; the viewer composes the same
+pieces. Nothing registers on import and there is no global registry.
 
 - `composeSeqContext({ registry?, config?, ports? })`: the registry's runtimes, layer types and layouts as listed, the
   configuration and the ports, and through them `check`, `resolve`, `view` (the resolve passes) and `renderSvg`
@@ -5537,31 +5537,31 @@ same pieces. Nothing registers on import and there is no global registry.
   and undoable registration is the viewer's (`SeqViewer.extend`).
 - **Extensions** (`SeqExtension`, `@molstar/seq-core/context`; `SeqContextSpec.extensions`): a descriptor (`id`, its
   namespace; `version`; `requires`, the language versions it targets, 0.x: the minor is the major; `registry`; `params`
-  by the type that reads them; `config`; `check`; `defined`), made by `defineExtension`
-  (`@molstar/seq-core/extension`), which refuses an entry or setting outside its namespace or the id `seq`
-  (`seq.context.extension.namespace`, every offender in one error) and a `requires` that does not cover the language
-  (`seq.context.extension.version`), and writes `defined.compose` (its layer kinds and version reading, its schemes) and
-  `check` (from `params`). Why there: a composition with no extension bundles none of it. A composition takes defined
-  descriptors only, a descriptor given twice once, another under one id refused; then its entries' conflicts across them
-  all, one error, nothing registered. An extension may ship layer types (with a `shape`, one of the six: Render, Layer
-  types), layouts, sizings, navigator pictures (their plain params checked on a navigator naming them, as a layer type's
-  on its layer), schemes (`{ kind: 'scheme', scheme }` in its registry: `SeqContext.schemes`, the built-ins and these),
-  format runtimes and query entries; no node kinds or data shapes. Its `check`'s issues are `repr.schema.*`, the message
-  naming it; the context's `check` adds them. The context's tables are read as they stand (`_extend`, internal, swaps
-  them whole and moves `version`): run-time registration is the viewer's (`SeqViewer.extend`). **The contract an
-  extension imports is one entry**, `@molstar/seq-core/extension` (the descriptor, `defineExtension`, `LayerType` and
-  what it is given, `SectionLayoutType`, `Placement` and the warps, `NavigatorPicture` and what it is given, the
-  window's `floorExtent`, `navigatorPart`, `drawNavigatorWindow`, `NavWindowFlags` and `NavigatorWindow`,
-  `FormatRuntime`, `SchemeEntry`, `Legend` and `channelLegends` (a layer's legend from its compiled channels), the
-  resolved layer and section; the pairs reader's family, `PairsReader`, `PairsRead`, `PairsSource`, `PairsReadOptions`,
-  the bins' types, `pairsLevels`, `coarsenBins`; `placesOf`, `BlockPlace` and `PlacePoint`; the builder's types an
-  extension's helper writes with); the rest may change in a 0.x minor. Why a descriptor: the namespace check, the
-  version check and the undo need the extension as one thing. **Settings** (`settingOf`, the entry's): the composition's
-  `config` pairs under a composed extension's namespace (`rondo.stemPx` of `rondo`; its descriptor listing them in
-  `config` or not) are kept as `RenderConfig.settings`, by key, so its layer types read them from the render config they
-  are given (`settingOf(ctx.config, item)`); an extension registered late (`_extend`) reads them too (the render config
-  composed again with the extensions as they stand, a gone one's dropped). Why the render config: it reaches every
-  layout, section, picture and export already, and a layer type reads nothing of its context.
+  by the type that reads them; `config`; `check`; `defined`), made by `defineExtension` (`@molstar/seq-core/extension`),
+  which refuses an entry or setting outside its namespace or the id `seq` (`seq.context.extension.namespace`, every
+  offender in one error) and a `requires` that does not cover the language (`seq.context.extension.version`), and writes
+  `defined.compose` (its layer kinds and version reading, its schemes) and `check` (from `params`). Why there: a
+  composition with no extension bundles none of it. A composition takes defined descriptors only, a descriptor given
+  twice once, another under one id refused; then its entries' conflicts across them all, one error, nothing registered.
+  An extension may ship layer types (with a `shape`, one of the six: Render, Layer types), layouts, sizings, navigator
+  pictures (their plain params checked on a navigator naming them, as a layer type's on its layer), schemes
+  (`{ kind: 'scheme', scheme }` in its registry: `SeqContext.schemes`, the built-ins and these), format runtimes and
+  query entries; no node kinds or data shapes. Its `check`'s issues are `repr.schema.*`, the message naming it; the
+  context's `check` adds them. The context's tables are read as they stand (`_extend`, internal, swaps them whole and
+  moves `version`): run-time registration is the viewer's (`SeqViewer.extend`). **The contract an extension imports is
+  one entry**, `@molstar/seq-core/extension` (the descriptor, `defineExtension`, `LayerType` and what it is given,
+  `SectionLayoutType`, `Placement` and the warps, `NavigatorPicture` and what it is given, the window's `floorExtent`,
+  `navigatorPart`, `drawNavigatorWindow`, `NavWindowFlags` and `NavigatorWindow`, `FormatRuntime`, `SchemeEntry`,
+  `Legend` and `channelLegends` (a layer's legend from its compiled channels), the resolved layer and section; the pairs
+  reader's family, `PairsReader`, `PairsRead`, `PairsSource`, `PairsReadOptions`, the bins' types, `pairsLevels`,
+  `coarsenBins`; `placesOf`, `BlockPlace` and `PlacePoint`; the builder's types an extension's helper writes with); the
+  rest may change in a 0.x minor. Why a descriptor: the namespace check, the version check and the undo need the
+  extension as one thing. **Settings** (`settingOf`, the entry's): the composition's `config` pairs under a composed
+  extension's namespace (`rondo.stemPx` of `rondo`; its descriptor listing them in `config` or not) are kept as
+  `RenderConfig.settings`, by key, so its layer types read them from the render config they are given
+  (`settingOf(ctx.config, item)`); an extension registered late (`_extend`) reads them too (the render config composed
+  again with the extensions as they stand, a gone one's dropped). Why the render config: it reaches every layout,
+  section, picture and export already, and a layer type reads nothing of its context.
 - **The tracks layout is the one fixed fallback**: a section whose layout is not listed (or every section, with no
   layouts given) is laid out as tracks, and the viewer's navigation reads tracks likewise; tracks needs no entry. Why:
   the tracks layout is the frame's own (the label column, the rails, the bands), a section must be placed somehow, and
