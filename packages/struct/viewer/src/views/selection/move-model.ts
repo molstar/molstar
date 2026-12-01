@@ -5,7 +5,9 @@
  */
 
 // Move's state, with no DOM (viewer › Selection › Panel, Move): the models that can be moved (`models.move.poses`,
-// committed ⊕ pending), the one shown (the handles' model, else the selection's structure, else the first), its pose as
+// committed ⊕ pending: the structures and their components), the one shown (the handles' model, else the closest one
+// holding the selection, `move.closest`: a ligand's component, not its structure; else the selection's structure, else
+// the first), its pose as
 // numbers (position, turn: each row's edit one transaction on `models.move.edit`, a drag one step), Move by hand (the
 // move tool: its handles), Reset (`move.reset`), Done (`tool.clear`). Every action is a command run as the person's.
 
@@ -29,6 +31,7 @@ export interface MoveHost {
 /** Each kind's icon in the models' list. */
 export const MoveKindIcons: Readonly<Record<MoveKind, IconName>> = {
   structure: 'box',
+  component: 'layers',
   shape: 'shapes',
   volume: 'layers',
   particles: 'layout-grid',
@@ -54,6 +57,8 @@ export class MoveSectionModel {
   readonly shownRef: ReadonlyState<Ref | undefined>;
   /** The model the person picked in the list (none: the handles', else the selection's, else the first). */
   readonly picked = new State<Ref | undefined>(undefined);
+  /** The closest model holding every selected atom (`move.closest`: a ligand's component), read again as it changes. */
+  readonly closest = new State<Ref | undefined>(undefined);
   /** The model shown. */
   readonly shown: ReadonlyState<MoveInfo | undefined>;
   /** The move tool is on for the model shown (its handles drawn). */
@@ -72,12 +77,28 @@ export class MoveSectionModel {
     const active = derive(plugin.models.tool, (t) =>
       t?.id === 'move' ? ((t.args as { ref?: Ref } | undefined)?.ref ?? undefined) : undefined,
     );
-    this.shown = derive([this.models, this.picked, active, host.structures], (models, picked, handles, sel) => {
-      const of = (ref: Ref | undefined) => (ref ? models.find((m) => m.ref === ref) : undefined);
-      return of(picked) ?? of(handles) ?? sel.map(of).find((m) => m) ?? models[0];
-    });
+    this.shown = derive(
+      [this.models, this.picked, active, this.closest, host.structures],
+      (models, picked, handles, closest, sel) => {
+        const of = (ref: Ref | undefined) => (ref ? models.find((m) => m.ref === ref) : undefined);
+        return of(picked) ?? of(handles) ?? of(closest) ?? sel.map(of).find((m) => m) ?? models[0];
+      },
+    );
     this.shownRef = derive(this.shown, (s) => s?.ref);
-    this.labels = derive(plugin.models.scene.roots, (roots) => sceneDisplayLabels(roots));
+    // a component by its structure's told-apart name too ("Ligand of 1TQN (2)"): two copies' components differ
+    this.labels = derive([plugin.models.scene.roots, this.models], (roots, models) => {
+      const shown = sceneDisplayLabels(roots);
+      const out = new Map(shown);
+      const scene = plugin.models.scene;
+      for (const m of models) {
+        if (m.kind !== 'component') continue;
+        let at = scene.get(m.ref);
+        const own = at?.label ?? m.label;
+        while (at?.parent !== undefined && !shown.has(at.id)) at = scene.get(at.parent);
+        if (at && shown.has(at.id)) out.set(m.ref, `${own} of ${shown.get(at.id)}`);
+      }
+      return out as ReadonlyMap<Ref, string>;
+    });
     this.byHand = derive([active, this.shown], (a, s) => !!s && a === s.ref);
     this.empty = derive(this.models, (m) =>
       m.length
@@ -95,16 +116,33 @@ export class MoveSectionModel {
       transactions: { begin: (path) => this.#poseEdit(path) },
     });
     // the list read again when the scene's roots change and after each step (an undo); the form follows the model shown
-    const reread = () => void this.refresh();
+    // the closest holding the selection too: a step may make the component it is in (Show as's New component)
+    const reread = () => {
+      void this.refresh();
+      void this.#closest.run();
+    };
     const roots = plugin.models.scene.roots.subscribe(reread);
     // the form loaded in place from the pose shown (a row held by a press keeps what is being edited)
     const shown = this.shown.subscribe(() => this.#load());
+    // the closest model holding the selection, read again when it changes (a new selection drops the person's pick)
+    const selection = (plugin.models as { selection?: { summary: ReadonlyState<unknown> } }).selection?.summary;
+    const closest = selection?.subscribe(() => {
+      this.picked.set(undefined);
+      void this.#closest.run();
+    });
+    void this.#closest.run();
     this.#off.push(
       () => roots.unsubscribe(),
       () => shown.unsubscribe(),
+      () => closest?.unsubscribe(),
       plugin.on('history', reread),
     );
   }
+
+  readonly #closest = latestWins(async () => {
+    const m = await this.#read<MoveInfo | null>('move.closest', { target: 'selection' });
+    if (!this.#disposed) this.closest.set(m?.ref);
+  });
 
   readonly #refresh = latestWins(() => this.#reread());
 
@@ -213,6 +251,7 @@ export class MoveSectionModel {
     this.#disposed = true;
     for (const off of this.#off.splice(0)) off();
     await this.#refresh.idle();
+    await this.#closest.idle();
   }
 }
 

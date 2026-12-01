@@ -5,7 +5,8 @@
  */
 
 // Clipping's placement command (plugin › Tools › Clipping, `clipping.add`): a cut placed from a target, a node or
-// everything, seen from the camera; `place` a cut that keeps a part (a slab, around a target).
+// everything, seen from the camera; `place` a cut that keeps a part (a slab, around a target: a sphere, or the closed
+// shape `params.shape` names); `drawn` a cut drawn on the view (a press and a release: `draw.ts`), one step.
 
 import { Sphere3D } from '@molstar/core/math/geometry';
 import type { StateObjectCell } from '@molstar/core/state';
@@ -35,9 +36,19 @@ import {
   underNode,
   write,
 } from './context.js';
-import { type CutPlace, CutPlaces, clippableCells, nearlyEqual, PlaceShapes, placeCut, placeKept } from './cuts.js';
+import {
+  type CutPlace,
+  CutPlaces,
+  clippableCells,
+  nearlyEqual,
+  PlaceShapes,
+  placeCut,
+  placeKept,
+  reshape,
+} from './cuts.js';
 import type { KeepWhole } from './keep-whole.js';
 import { structureOf } from './kept.js';
+import { drawFrame, drawnCut } from './draw.js';
 import { checkParams, type CutParams, drawnSphere, newTag, ShapeLabels } from './params.js';
 
 /** `clipping.add`: placed from the target's atoms (or a node's, or everything) toward the viewer. */
@@ -52,6 +63,8 @@ export function addCommand(ctx: StructFeatureContext, keep: KeepWhole) {
     keepWhole?: boolean;
     place?: CutPlace;
     params?: CutParams;
+    /** Drawn on the view: the press and the release (CSS px from its top-left); its shape `params.shape`. */
+    drawn?: { readonly from: readonly [number, number]; readonly to: readonly [number, number] };
   };
   const add: StructCommand<AddArgs, { ref: Ref }> = {
     id: 'clipping.add',
@@ -67,6 +80,7 @@ export function addCommand(ctx: StructFeatureContext, keep: KeepWhole) {
       keepWhole: optional(PD.Boolean(false)),
       place: optional(PD.Select<CutPlace>('slab', PD.arrayToOptions<CutPlace>([...CutPlaces]))),
       params: optional(PD.Value<CutParams>({})),
+      drawn: optional(PD.Value<{ from: [number, number]; to: [number, number] } | undefined>(undefined)),
     }),
     // around keeps what is around a target: around everything would keep everything (plugin › Tools › Clipping, place)
     check: (args) =>
@@ -81,7 +95,19 @@ export function addCommand(ctx: StructFeatureContext, keep: KeepWhole) {
       const p = args.params ?? {};
       // an unknown place is refused by its params' check (`invalid`)
       const place = args.place;
-      if (place && p.shape && p.shape !== PlaceShapes[place]) {
+      // around keeps the inside of any closed shape; a plane has none
+      if (place === 'around' && p.shape === 'plane') {
+        throw codedError(
+          'struct.clipping.bad-params',
+          'A plane has no inside: around needs a closed shape',
+          undefined,
+          undefined,
+          {
+            field: 'params.shape',
+          },
+        );
+      }
+      if (place === 'slab' && p.shape && p.shape !== PlaceShapes[place]) {
         throw codedError(
           'struct.clipping.bad-params',
           `A ${place} cut is a ${ShapeLabels[PlaceShapes[place]].toLowerCase()}`,
@@ -118,14 +144,34 @@ export function addCommand(ctx: StructFeatureContext, keep: KeepWhole) {
       }
       around ??= drawn;
       if (!around || !drawn) throw codedError('struct.clipping.no-representation', 'There is nothing to cut');
-      const shape = place ? PlaceShapes[place] : (p.shape ?? 'plane');
+      const shape = place === 'slab' ? 'cube' : (p.shape ?? (place ? PlaceShapes[place] : 'plane'));
       checkParams(p);
+      let given: CutParams = { ...p, shape: undefined };
+      if (args.drawn && shape === 'infiniteCone') {
+        throw codedError(
+          'struct.clipping.bad-params',
+          'A cone is placed, not drawn: draw another shape',
+          undefined,
+          undefined,
+          {
+            field: 'params.shape',
+          },
+        );
+      }
+      if (args.drawn) {
+        // the engine's depth pick under the press, else the plane through what is drawn (`draw.ts`)
+        const canvas = ctx.engine.canvas3d;
+        if (!canvas) throw codedError('struct.view.none', 'No view is attached: a drawn cut needs one');
+        const frame = await drawFrame(canvas, args.drawn.from, drawn.center);
+        given = { ...drawnCut(shape, frame, args.drawn.to, drawn, placement(ctx)), ...given, shape: undefined };
+      }
+      const kept = place ? placeKept(place, around, toward(ctx), drawn, placement(ctx)) : undefined;
       const object = changed(
         ctx,
-        place
-          ? placeKept(place, around, toward(ctx), drawn, placement(ctx))
+        kept
+          ? reshape(kept, shape, kept.scale[0], placement(ctx))
           : placeCut(shape, around, toward(ctx), drawn, placement(ctx)),
-        { ...p, shape: undefined },
+        given,
         () => 0,
       );
       // the same cut again returns the existing
@@ -140,20 +186,20 @@ export function addCommand(ctx: StructFeatureContext, keep: KeepWhole) {
         ctx,
         reprs.map((repr) => ({ repr, next: tagged })),
       );
-      let kept = '';
+      let whole = '';
       if (args.keepWhole) {
         const cut = cutOf(ctx, tagged.tag);
-        if (loci && (await keep(cut, loci, true))) kept = ', the target kept whole';
-        else kept = ' (nothing kept whole: a node or everything has no atoms to keep)';
+        if (loci && (await keep(cut, loci, true))) whole = ', the target kept whole';
+        else whole = ' (nothing kept whole: a node or everything has no atoms to keep)';
       }
       const what =
         place === 'slab'
           ? 'a slab (a box keeping its inside)'
           : place === 'around'
-            ? 'a sphere keeping what is around the target'
-            : `a ${ShapeLabels[shape].toLowerCase()} cut`;
+            ? `a ${ShapeLabels[shape].toLowerCase()} keeping what is around the target`
+            : `a ${ShapeLabels[shape].toLowerCase()} cut${args.drawn ? ' drawn on the view' : ''}`;
       return {
-        ...Changed(`Added ${what} through ${reprs.length} representation${reprs.length === 1 ? '' : 's'}${kept}`),
+        ...Changed(`Added ${what} through ${reprs.length} representation${reprs.length === 1 ? '' : 's'}${whole}`),
         data: { ref: tagged.tag },
       };
     },

@@ -61,6 +61,12 @@ export interface StructHoverModel {
   readonly current: ReadonlyState<HoverState | undefined>;
   /** A surface's (and view's) own hover. */
   on(surface: InteractionSurface, viewId?: string): ReadonlyState<HoverState | undefined>;
+  /**
+   * Shift held over a surface (the one Shift gesture, plugin › Selection › Extend): the hover's highlight is what a
+   * Shift+click would add (the span from the last pick to the hovered atoms). The canvas's pointer tells it; a surface
+   * without one (the band, a row) or the viewer's keys by `hover.shift`.
+   */
+  readonly shift: ReadonlyState<boolean>;
 }
 
 /** Told on every write: the slot is the same object, changed in place. */
@@ -301,6 +307,8 @@ export class HoverModel implements StructHoverModel {
   events: { wants(kind: 'hover'): boolean; emit(kind: 'hover', e: object): void } | undefined = undefined;
 
   readonly current: ReadonlyState<HoverState | undefined>;
+  readonly #shift = new State(false);
+  readonly shift: ReadonlyState<boolean> = this.#shift.asReadonly;
 
   constructor(options: HoverModelOptions) {
     this.#o = options;
@@ -357,6 +365,8 @@ export class HoverModel implements StructHoverModel {
    * is written in place, the states told, then the event made only when someone listens.
    */
   fromEngine(e: InteractivityManager.HoverEvent): void {
+    // Shift pressed or let go over the canvas: the highlight previews the span (nothing made while it stays)
+    if (e.modifiers.shift !== this.#shift.value) this.setShift(e.modifiers.shift);
     const l = e.current.loci;
     const level = this.#o.granularity();
     const slot = this.#canvas;
@@ -472,6 +482,15 @@ export class HoverModel implements StructHoverModel {
           viewId,
         ),
       );
+    return true;
+  }
+
+  /** Shift held or let go (`shift`): the highlight written again. False when it is so already. */
+  setShift(on: boolean): boolean {
+    if (on === this.#shift.value) return false;
+    this.#shift.set(on);
+    this.#version++;
+    this.onChange?.();
     return true;
   }
 

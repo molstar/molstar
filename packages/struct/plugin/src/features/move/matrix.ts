@@ -50,6 +50,7 @@ export function structureMatrix(engine: PluginContext, ref: Ref): Mat4 {
 export function matrixNow(engine: PluginContext, kind: MoveKind, ref: Ref): Mat4 {
   switch (kind) {
     case 'structure':
+    case 'component':
       return structureMatrix(engine, ref);
     case 'shape':
       return shapeMatrix(engine, ref);

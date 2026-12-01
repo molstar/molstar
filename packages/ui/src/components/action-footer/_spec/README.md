@@ -6,7 +6,8 @@ rules the code relies on and why.
 ## 1. The action
 
 - **One action at the end**, its label in the accent color, only it a button; set defaults (`onReset`) in the icon slot,
-  a quiet `info` line, a lesser `secondary` action before it. Enter in a one-line field of the block applies it.
+  a quiet `info` line, a lesser `secondary` action before it (with a `reason` it cannot run: `aria-disabled`, said, a
+  press does nothing; Clear all with nothing to clear). Enter in a one-line field of the block applies it.
 - **No apply action** (`onApply` absent; `label` goes with it): a block that applies as it is edited (a settings well)
   keeps set defaults and its info only; Enter in its fields applies nothing. Why: a footer's reset and info are wanted
   where there is nothing to press.

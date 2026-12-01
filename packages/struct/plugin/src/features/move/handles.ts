@@ -42,6 +42,7 @@ export const HandleScreenSize = 90;
 /** The representations a kind's transform moves (not those of another kind under it: a volume streamed for a structure). */
 const Moved: Record<MoveKind, (o: unknown) => boolean> = {
   structure: (o) => SO.Molecule.Structure.Representation3D.is(o as never),
+  component: (o) => SO.Molecule.Structure.Representation3D.is(o as never),
   particles: (o) => SO.Particle.Representation3D.is(o as never),
   shape: (o) => SO.Shape.Representation3D.is(o as never),
   volume: (o) => SO.Volume.Representation3D.is(o as never),

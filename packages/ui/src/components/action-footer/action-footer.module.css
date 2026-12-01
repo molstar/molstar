@@ -107,7 +107,13 @@
   padding-inline: var(--msui-control-inset);
   color: var(--msui-text-muted);
 
-  &:hover:not(:disabled) {
+  /* Disabled with a reason (nothing to clear): as the apply's, still focusable, its tooltip says why. */
+  &[aria-disabled="true"] {
+    color: var(--msui-text-subtle);
+    cursor: default;
+  }
+
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     color: var(--msui-text);
 
     & > span {

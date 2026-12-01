@@ -373,6 +373,20 @@ export class StructSelectionModel {
     }
   }
 
+  /**
+   * What a Shift+click on `loci` (atoms of the structure `ref`, at the level `g`) acts on: the span from the last pick on
+   * that structure to it (v5's extend), else the atoms themselves. The one Shift gesture (plugin › Selection › Extend):
+   * `extend` applies it, every surface's Shift hover previews it (the hover's highlight).
+   */
+  extendSpan(
+    ref: Ref,
+    loci: StructureElement.Loci,
+    g: Granularity = this.#levels.value.structure,
+  ): StructureElement.Loci {
+    const last = this.#last.value;
+    return last && last.ref === ref ? spanBetween(last.loci, loci, g) : loci;
+  }
+
   // --- operations: each one model write ------------------------------------------------------------------------------
 
   /** Applies a resolved target by `op` at `granularity` (the model's when not given); the atoms selected now. */
@@ -419,8 +433,7 @@ export class StructSelectionModel {
           break;
         case 'extend': {
           // v5's toggle-extend: the span from the last pick, removed when all of it is selected, else added
-          const last = this.#last.value;
-          const span = last && last.ref === ref ? spanBetween(last.loci, loci, g) : loci;
+          const span = this.extendSpan(ref, loci, g);
           if (current?.contains(span)) {
             next = current.subtract(span);
             removed = true;

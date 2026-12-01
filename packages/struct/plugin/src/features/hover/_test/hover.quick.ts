@@ -15,11 +15,12 @@
 // never in CI:
 // `pnpm -C packages/struct/plugin test:perf` (`--reporter=verbose` prints the bytes a step).
 
+import type { Unit } from '@molstar/model/model/structure/structure/unit';
 import { quickCase } from '@molstar/test-harness/quick';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { HighlightModel } from '../../../models/highlight.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
-import { hover, hoverEvents, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
+import { atomLoci, hover, hoverEvents, type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
 
 const Moves = 200;
 let p: PointerTestPlugin;
@@ -142,5 +143,48 @@ describe('the hover path', () => {
       await p.plugin.commands.run('focus.clear');
       await p.settle();
     }
+  });
+  it('with Shift held and a last pick: a move on the same residue is the plain hover’s cost; onto a new one, bounded', async ({
+    task,
+  }) => {
+    await p.run('selection.set', { target: 'A:5' });
+    const shifted = path.map((e) => ({ ...e, modifiers: { ...e.modifiers, shift: true } }));
+    // the atoms of one residue (the hover level's: the same pick, nothing told, nothing written)
+    const unit = p.structure.units[0] as Unit.Atomic;
+    const first = unit.residueIndex[unit.elements[0]];
+    let n = 0;
+    while (unit.residueIndex[unit.elements[n]] === first) n++;
+    const one = Array.from({ length: Moves }, (_, i) => ({
+      ...shifted[0],
+      current: { loci: atomLoci(p.structure, i % n) },
+    }));
+    p.plugin.input.hover(one[0]);
+    flush();
+    const same = quickCase(task, 'struct-plugin hover, Shift held, same residue', (i) => {
+      p.plugin.input.hover(one[i % Moves]);
+      flush();
+    });
+    marked = 0;
+    const onto = quickCase(task, 'struct-plugin hover, Shift held, a new residue', (i) => {
+      p.plugin.input.hover(shifted[i % Moves]);
+      flush();
+    });
+    // the engine's share: the same moves with its highlight calls stubbed
+    const plugin = engineStubbed(() =>
+      quickCase(task, 'struct-plugin hover, Shift held, a new residue (engine stubbed)', (i) => {
+        p.plugin.input.hover(shifted[i % Moves]);
+        flush();
+      }),
+    );
+    p.plugin.input.hover({ ...path[0] });
+    flush();
+    await p.run('selection.clear');
+    expect(marked).toBeGreaterThan(Moves);
+    // a move within the residue: no span made, no highlight written (the plain hover's no-listener cost)
+    expect(same.r.bytesPerStep).toBeLessThan(40);
+    // onto a new residue: the span (from A:5, a range: its ends whole residues, no copy) and the engine's write of it,
+    // ~3.6 kB measured (2026-12-01), most of it the hover's atoms at its level made for the span
+    expect(onto.r.bytesPerStep).toBeLessThan(4_500);
+    expect(plugin.r.bytesPerStep).toBeLessThan(onto.r.bytesPerStep);
   });
 });

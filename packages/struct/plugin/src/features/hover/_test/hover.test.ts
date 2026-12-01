@@ -416,6 +416,7 @@ describe('highlight channels and marks', () => {
     const cases: Record<string, object> = {
       'hover.set': { target, surface: 'sequence' },
       'hover.clear': {},
+      'hover.shift': { on: true },
       'highlight.set': { channel: 'search', target },
       'highlight.clear': {},
       'highlight.mark': { owner: 'pae', target },

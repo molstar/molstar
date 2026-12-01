@@ -12,9 +12,12 @@ import { Grid } from '@molstar/model/model/volume/grid';
 import type { Volume as EngineVolume } from '@molstar/model/model/volume/volume';
 import { Particle, type ParticleList } from '@molstar/model/model/particles/particle-list';
 import type { PluginContext } from '@molstar/plugin/context';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { nodeOf, Unchanged } from '../../models/scene-edit.js';
 import type { Ref, SceneNode } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
+import type { TargetInput } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { drawnSphere } from '../clipping/params.js';
 import { shapeProviderOf } from '../shape/index.js';
@@ -41,7 +44,8 @@ export function centerOf(engine: PluginContext, kind: MoveKind, ref: Ref, matrix
   const cell = engine.state.data.cells.get(ref);
   const data = cell?.obj?.data;
   switch (kind) {
-    case 'structure': {
+    case 'structure':
+    case 'component': {
       const s = data as { boundary?: { sphere: { center: Vec3 } } } | undefined;
       return s?.boundary ? Vec3.clone(s.boundary.sphere.center) : undefined;
     }
@@ -64,7 +68,7 @@ export function centerOf(engine: PluginContext, kind: MoveKind, ref: Ref, matrix
 /** The transform command's args for a kind. */
 function transformArgs(kind: MoveKind, ref: Ref, matrix: Mat4): object {
   if (kind === 'structure') return { structure: ref, matrix };
-  if (kind === 'shape') return { ref, matrix };
+  if (kind === 'shape' || kind === 'component') return { ref, matrix };
   return { ref, matrix: Array.from(matrix) };
 }
 
@@ -94,7 +98,7 @@ export function placementOfIn(
       },
     );
   }
-  const node = nodeOf(ctx.models.scene, ref, Kinds, 'structure, shape, volume or particle list');
+  const node = nodeOf(ctx.models.scene, ref, Kinds, 'structure, component, shape, volume or particle list');
   const kind = node.kind as MoveKind;
   const notMovable = (reason: string, values: object = {}) =>
     codedError('struct.move.not-movable', `'${node.label}' cannot be moved: ${reason}`, undefined, undefined, {
@@ -160,19 +164,64 @@ export function moveRuns(ctx: StructFeatureContext) {
     if (!r.ok) throw codedError(r.detail?.code ?? 'struct.move.not-movable', r.message);
   };
 
-  /** What can be moved and where each is now: the poses' read model reads them so (`models.move.poses`). */
+  /** A node as listed: a component named with its structure ("Ligand of 1TQN"); none when it cannot be moved. */
+  const infoOf = (id: Ref, label: string): MoveInfo | undefined => {
+    try {
+      const { kind, placement } = placementOf(id);
+      return { ref: id, kind, label, pose: readPose(placement) };
+    } catch {
+      // not movable (streamed, not drawn yet, its command not composed): not listed
+      return undefined;
+    }
+  };
+  const componentsOf = (structure: Ref) =>
+    ctx.models.scene.children(structure).value.filter((c) => c.kind === 'component');
+
+  /**
+   * What can be moved and where each is now: the poses' read model reads them so (`models.move.poses`). The roots, each
+   * structure followed by its components (each moves apart from it, v5's transform on any structure node).
+   */
   const listNow = (): MoveInfo[] => {
     const data: MoveInfo[] = [];
     for (const n of ctx.models.scene.roots.value) {
       if (!(Kinds as string[]).includes(n.kind)) continue;
-      try {
-        const { kind, placement } = placementOf(n.id);
-        data.push({ ref: n.id, kind, label: n.label, pose: readPose(placement) });
-      } catch {
-        // not movable (streamed, not drawn yet, its command not composed): not listed
+      const info = infoOf(n.id, n.label);
+      if (!info) continue;
+      data.push(info);
+      if (n.kind !== 'structure' || !has(MoveCommands.component.transform)) continue;
+      for (const c of componentsOf(n.id)) {
+        const part = infoOf(c.id, `${c.label} of ${n.label}`);
+        if (part) data.push(part);
       }
     }
     return data;
+  };
+  const has = (id: string) => ctx.commands.commands.value.some((c) => c.id === id);
+
+  /**
+   * The closest movable node holding every atom of a target in one structure: the smallest component holding them all
+   * (a ligand's: moving it leaves the protein), else the structure; none past one structure or nothing.
+   */
+  const closestNow = (target: TargetInput): MoveInfo | null => {
+    const resolved = ctx.targets.resolve(target);
+    if (resolved.byStructure.size !== 1) return null;
+    const [[ref, { bundle }]] = [...resolved.byStructure];
+    const root = ctx.engine.state.data.cells.get(ref)?.obj?.data as Structure | undefined;
+    if (!root) return null;
+    const loci = StructureElement.Bundle.toLoci(bundle, root);
+    const size = StructureElement.Loci.size(loci);
+    if (!size) return null;
+    let best: { id: Ref; label: string; count: number } | undefined;
+    if (has(MoveCommands.component.transform)) {
+      for (const c of componentsOf(ref)) {
+        const data = ctx.engine.state.data.cells.get(c.id)?.obj?.data as Structure | undefined;
+        if (!data || (best && data.elementCount >= best.count)) continue;
+        if (StructureElement.Loci.size(StructureElement.Loci.remap(loci, data)) !== size) continue;
+        best = { id: c.id, label: c.label, count: data.elementCount };
+      }
+    }
+    const label = ctx.models.scene.get(ref)?.label ?? ref;
+    return (best ? infoOf(best.id, `${best.label} of ${label}`) : infoOf(ref, label)) ?? null;
   };
   const poses = ctx.models.move.read;
   if (!poses.reader) {
@@ -181,6 +230,10 @@ export function moveRuns(ctx: StructFeatureContext) {
   }
 
   return {
+    async closest(args: { target?: TargetInput }) {
+      const data = closestNow(args.target ?? 'selection');
+      return { data, message: data ? `'${data.label}' moves with it` : 'Nothing moves with it alone' };
+    },
     async list() {
       // read now, returned as it composes (committed ⊕ pending)
       poses.refresh();

@@ -130,4 +130,25 @@ describe('the disabled reason', () => {
     buttons[0].click();
     expect(reset).toHaveBeenCalledOnce();
   });
+
+  it('a secondary action with a reason (Clear all with nothing to clear): aria-disabled, says why, a press does nothing', () => {
+    const why = state<string | undefined>('Nothing to clear');
+    let cleared = 0;
+    const host = document.createElement('div');
+    document.body.append(host);
+    disposers.push(
+      render(() => <ActionFooter secondary={{ label: 'Clear all', onClick: () => cleared++, reason: why }} />, host),
+    );
+    flush();
+    const button = host.querySelector<HTMLButtonElement>('button')!;
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-description')).toBe('Nothing to clear');
+    button.click();
+    expect(cleared).toBe(0);
+    why.set(undefined);
+    flush();
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    button.click();
+    expect(cleared).toBe(1);
+  });
 });

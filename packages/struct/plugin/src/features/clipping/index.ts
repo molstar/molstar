@@ -37,6 +37,8 @@ import {
   under,
   write,
 } from './context.js';
+import { kindOf, readMeasurement } from '../measurement/read.js';
+import { ClipDrawTool } from './draw.js';
 import { ClipHandles, ClipTool } from './handles.js';
 import { keepWholeCommands } from './keep-whole.js';
 import {
@@ -74,6 +76,7 @@ export type { ClippableInfo, CutDrawing, CutInfo, CutParams } from './params.js'
 export type { ClipSettings, ClipSettingsPatch, CutField } from './settings.js';
 export { ClippingModel } from './settings.js';
 export { applyToCut, ClipTool, cutPose, dragParams } from './handles.js';
+export { ClipDrawTool, drawnCut, type DrawFrame, onPlane } from './draw.js';
 export { ClippingConfigDefaults } from './config.js';
 
 declare module '../../commands/table.js' {
@@ -81,7 +84,8 @@ declare module '../../commands/table.js' {
     /**
      * `node`: the representations under a node (a component, a volume) in place of a target; `everything`: every one;
      * `types`: only those types; `keepWhole`: the target's atoms kept whole against the new cut; `place`: a cut that
-     * keeps a part (`slab`: a box through the target facing the viewer; `around`: a sphere around the target).
+     * keeps a part (`slab`: a box through the target facing the viewer; `around`: a sphere, or the closed shape
+     * `params.shape` names, around the target); `drawn` a cut drawn on the view (its press and release, CSS px).
      */
     'clipping.add': Cmd<
       {
@@ -92,6 +96,7 @@ declare module '../../commands/table.js' {
         keepWhole?: boolean;
         place?: CutPlace;
         params?: CutParams;
+        drawn?: { readonly from: readonly [number, number]; readonly to: readonly [number, number] };
       },
       { ref: Ref }
     >;
@@ -335,8 +340,14 @@ export function clippingCommands(
 
   const nameOf = (c: StateObjectCell): string => {
     const own = c.obj?.label ?? typeOf(c);
+    // a measurement is its own representation: named once, with its value ("Distance 15.97 Å"), never "Distance of
+    // Distance" (its parent the atoms' selection, named as it)
+    if (kindOf(c.transform.transformer.id)) {
+      const value = readMeasurement(ctx.engine, c.transform.ref, own).value;
+      return value ? `${own} ${value}` : own;
+    }
     const parent = state(ctx).cells.get(c.transform.parent)?.obj?.label;
-    return parent ? `${own} of ${parent}` : own;
+    return parent && parent !== own ? `${own} of ${parent}` : own;
   };
 
   const representations: StructCommand<{ target?: TargetInput }, readonly ClippableInfo[]> = {
@@ -412,7 +423,7 @@ export const Clipping: StructFeature = {
   id: 'clipping',
   title: 'Clipping',
   depends: ['selection', 'tools'],
-  tools: [ClipTool],
+  tools: [ClipTool, ClipDrawTool],
   models(ctx) {
     const model = new ClippingModel({
       data: ctx.engineData,

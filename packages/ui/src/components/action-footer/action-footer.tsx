@@ -32,8 +32,11 @@ export interface ActionFooterProps {
   onReset?(): void;
   /** A quiet line after the reset (the output's size). */
   info?: MaybeReactive<string>;
-  /** A second, lesser action before the main one (Copy, Clear): in the muted text color. */
-  secondary?: { label: string; onClick(): void };
+  /**
+   * A second, lesser action before the main one (Copy, Clear): in the muted text color; `reason` while it cannot run
+   * (Clear all with nothing to clear): `aria-disabled`, said as its tooltip and description, a press does nothing.
+   */
+  secondary?: { label: string; onClick(): void; reason?: MaybeReactive<string | undefined> };
 }
 
 /**
@@ -88,7 +91,17 @@ export function ActionFooter(props: ActionFooterProps) {
       ) : null}
       {props.info !== undefined ? <span class={classes.info}>{props.info}</span> : null}
       {props.secondary ? (
-        <button type="button" class={classes.secondary} disabled={busy} onClick={() => props.secondary?.onClick()}>
+        <button
+          type="button"
+          class={classes.secondary}
+          disabled={busy}
+          aria-disabled={derive(held(props.secondary.reason, undefined), (r) => (r ? 'true' : undefined))}
+          aria-description={derive(held(props.secondary.reason, undefined), (r) => r || undefined)}
+          data-tip={derive(held(props.secondary.reason, undefined), (r) => r || undefined)}
+          onClick={() => {
+            if (!held(props.secondary?.reason, undefined).value) props.secondary?.onClick();
+          }}
+        >
           <span class={classes.secondaryLabel}>{props.secondary.label}</span>
         </button>
       ) : null}

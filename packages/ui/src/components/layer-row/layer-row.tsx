@@ -214,7 +214,12 @@ function closeTo(open: State<HTMLElement | undefined>, anchor: HTMLElement, refo
  * The list: a row per layer, in order (drag by the grip, or the arrows on it), Clear all under more than one. Its rows
  * carry `data-id` (the layer's ref), the list `data-layers`.
  */
-export function LayerList(props: { model: LayerListModel; class?: string }) {
+export function LayerList(props: {
+  model: LayerListModel;
+  class?: string;
+  /** Its Clear all under the rows (default); false where the host puts it elsewhere (Selection's Color: its footer). */
+  clearAll?: boolean;
+}) {
   const { model } = props;
   return (
     <div
@@ -226,7 +231,7 @@ export function LayerList(props: { model: LayerListModel; class?: string }) {
       <For each={derive(model.items, (l) => l.map((i) => i.ref))} by={(r) => r}>
         {(ref) => <LayerRow model={model} layer={ref} />}
       </For>
-      <Show when={model.canClear}>
+      <Show when={props.clearAll === false ? undefined : model.canClear}>
         {() => (
           <ActionToolbar
             label="Layers"

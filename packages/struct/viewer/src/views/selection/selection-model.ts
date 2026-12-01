@@ -35,25 +35,15 @@ import type { SuperposeOptions, SuperposeSectionModel } from './superpose-model.
 export type { SuperposeMethod } from './superpose-model.js';
 
 /** The action sections, in their order (viewer › Selection). */
-export type SelectionSectionId =
-  | 'color'
-  | 'show-as'
-  | 'component'
-  | 'measure'
-  | 'clipping'
-  | 'move'
-  | 'superpose'
-  | 'focus';
+export type SelectionSectionId = 'color' | 'show-as' | 'measure' | 'clipping' | 'move' | 'superpose';
 
 export const SectionTitles: Readonly<Record<SelectionSectionId, string>> = {
   color: 'Color, transparency, glow',
   'show-as': 'Show as',
-  component: 'Make a component',
   measure: 'Measure and label',
   clipping: 'Clipping',
   move: 'Move',
   superpose: 'Superpose',
-  focus: 'Focus',
 };
 
 /** The viewer spec's selection items (`viewerSpec.selection`, viewer › Selection). */
@@ -101,13 +91,6 @@ const MaterialParams = {
   roughness: PD.Numeric(1, { min: 0, max: 1, step: 0.01 }),
   bumpiness: PD.Numeric(0, { min: 0, max: 1, step: 0.01 }),
 };
-/** Show as's Replace: the type in place of the representations shown, or beside them (`representation.set`'s `replace`). */
-const ShowOptionsParams = {
-  replace: PD.Boolean(false, {
-    label: 'Replace',
-    description: 'In place of the representations shown; off: beside them',
-  }),
-};
 const AmountParams = { value: PD.Numeric(0.5, { min: 0, max: 1, step: 0.01 }) };
 /**
  * Which representations a layer is on (v5's "representations"): none picked is every one; every registered type, by its
@@ -152,17 +135,20 @@ export class SelectionPanelModel {
   /** The layers as a list to edit in place (`@molstar/ui`'s layer row): every change a command (viewer › Selection). */
   readonly layerList: LayerListModel;
 
-  // Show as; Make a component
+  // Show as: one card, Make a component its New component (the author, 2026-11-30; mocks › Show as)
   readonly showType = new State<string>('ball-and-stick');
-  /** Add the type beside the others, or Replace them (`representation.set`'s `replace`). */
-  readonly showMode = new State<'add' | 'replace'>('add');
-  /** Show as's options as a form: Replace a switch (a boolean, ui styles §5), writing `showMode`. */
-  readonly showOptions = new ParamsFormModel(ShowOptionsParams, PD.getDefaultValues(ShowOptionsParams), {
-    onChange: (v) => this.showMode.set(v.replace ? 'replace' : 'add'),
-  });
+  /**
+   * Where it goes (the card's Action): Add beside what is shown, Replace what the selection is shown as
+   * (`representation.set`'s `replace`), or a New component of the selection shown as the type (None: none).
+   */
+  readonly showAction = new State<'add' | 'replace' | 'component'>('add');
+  /**
+   * The new component's name as typed: emptied, it stays empty (a field being edited is never refilled); the
+   * selection's words are its placeholder and the name at Apply. A new selection starts it empty again.
+   */
   readonly componentName = new State('');
-  /** The type the component is shown as; `none` adds it with none. */
-  readonly componentType = new State<string>('none');
+  /** The selection's words ("1TQN 8 residues"): the name when none is typed (never "Nothing selected"). */
+  readonly componentPlaceholder: ReadonlyState<string>;
 
   // Measure and label
   /** The Measure and label section (its own model: viewer › Selection › Panel, Measure and label). */
@@ -218,6 +204,18 @@ export class SelectionPanelModel {
         more: Math.max(0, parts.length - named),
       };
     });
+    // the new component's name: the selection's words unless typed; a new selection drops what was typed for the last
+    this.componentPlaceholder = derive(this.summary, (s) => SelectionPanelModel.nameOf(s));
+    const following = this.summary.subscribe(() => this.componentName.set(''));
+    // Show as's Type: None is a New component's only; leaving it, the type is a representation again (never a silent
+    // mapping at Apply)
+    const leaving = this.showAction.subscribe((a) => {
+      if (a !== 'component' && this.showType.value === 'none') this.showType.set('ball-and-stick');
+    });
+    this.#off.push(
+      () => following.unsubscribe(),
+      () => leaving.unsubscribe(),
+    );
     this.hint = derive([selection.summary, selection.mode], (s, mode) =>
       !s.empty
         ? undefined
@@ -241,7 +239,6 @@ export class SelectionPanelModel {
     this.#superposeReference = options.superposeReference;
     const has = (id: string) => plugin.commands.get(id) !== undefined;
     const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
-    const ifEmpty = (id: string, what: string) => derive(empty, (e) => missing(id, what) ?? (e ? Empty : undefined));
     const ifNoAtoms = (id: string, what: string) => derive(noAtoms, (r) => missing(id, what) ?? r);
     const uses = (verb: string, left: string) =>
       derive(selection.summary, (s) =>
@@ -250,17 +247,28 @@ export class SelectionPanelModel {
     this.uses = {
       color: uses('Colors', 'not colored'),
       'show-as': uses('Shows', 'not shown as it'),
-      component: uses('Makes a component of', 'left out'),
       measure: uses('Measures', 'not measured'),
       move: uses('Moves', 'not moved'),
       superpose: uses('Superposes', 'not superposed'),
     };
-    const focus = plugin.models.focus;
     this.reason = {
       color: ifNoAtoms('representation.color', 'Coloring'),
-      'show-as': ifNoAtoms('representation.set', 'Show as'),
-      component: derive([noAtoms, this.componentName], (r, n) =>
-        r ? r : n.trim() ? missing('component.add', 'Making a component') : 'Name the component',
+      'show-as': derive(
+        [
+          ifNoAtoms('representation.set', 'Show as'),
+          noAtoms,
+          this.showAction,
+          this.componentName,
+          this.componentPlaceholder,
+        ],
+        (r, na, act, typed, words) =>
+          act !== 'component'
+            ? r
+            : na
+              ? na
+              : typed.trim() || words
+                ? missing('component.add', 'Making a component')
+                : 'Name the component',
       ),
       // no Apply: a kind's row adds it (its own reason, `MeasureSectionModel.kinds`)
       measure: derive(empty, () => missing('measurement.add', 'Measuring')),
@@ -275,7 +283,6 @@ export class SelectionPanelModel {
       move: derive(empty, () => missing('move.set', 'Moving')),
       // its own model's: why it cannot superpose now
       superpose: this.#superposeReason,
-      focus: focus ? ifEmpty('focus.set', 'Focus') : derive(empty, () => 'Focus is not part of this viewer'),
     };
     // the layers of the selection's structures, else of every current one (one list model for every view, viewer › Looks)
     const where = derive([this.structures, scene.current], (sel, cur) => (sel.length ? sel : cur));
@@ -604,32 +611,42 @@ export class SelectionPanelModel {
     );
   }
 
+  /** Show as's Apply: Add or Replace (`representation.set`), or a New component (`addComponent`). */
   showAs = () =>
-    this.#run('representation.set', {
-      target: 'selection',
-      type: this.showType.value,
-      ...(this.showMode.value === 'replace' ? { replace: true } : {}),
-    });
+    this.showAction.value === 'component'
+      ? this.addComponent()
+      : this.#run('representation.set', {
+          target: 'selection',
+          type: this.showType.value,
+          ...(this.showAction.value === 'replace' ? { replace: true } : {}),
+        });
 
   /**
    * Make a component: `component.add` of the selection, or with a type `representation.set` with its `label` (the
    * component it makes named, shown as the type): one step (v5's "Create component of selection with representation").
    */
   addComponent(): Promise<StructResult> {
-    const label = this.componentName.value.trim();
-    const type = this.componentType.value;
+    const label = this.componentName.value.trim() || this.componentPlaceholder.value;
+    const type = this.showType.value;
     if (type === 'none') return this.#run('component.add', { target: 'selection', label });
     return this.#run('representation.set', { target: 'selection', type, label });
   }
 
-  /** A component's name from the selection's words ("8 residues"), typed over freely. */
-  suggestName(): void {
-    if (!this.componentName.value.trim()) this.componentName.set(this.summary.value.label);
+  /** The name typed; emptied, it stays empty while edited (the selection's words its placeholder and the name). */
+  typeName(name: string): void {
+    this.componentName.set(name);
+  }
+
+  /** The selection's short words for a name ("1TQN 8 residues"): where, then how many; none while nothing is selected. */
+  static nameOf(s: SelectionSummaryView): string {
+    return s.empty ? '' : [s.lines.length === 1 ? s.lines[0] : '', s.label].filter(Boolean).join(' ');
   }
 
   keepView = () => this.#run('focus.keep');
   /** Where the focus's options live: Scene's Focus group (viewer › Scene › Focus). */
   focusOptions = () => this.#run('view.open', { view: 'scene' });
+  /** Scene, where a representation is removed from its row (Show as's hint). */
+  openScene = () => this.#run('view.open', { view: 'scene' });
   unfocus = () => this.#run('focus.clear');
 
   /** Ends it; a refresh in flight is awaited (it sets nothing after). */

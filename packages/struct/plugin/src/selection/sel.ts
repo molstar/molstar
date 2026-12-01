@@ -12,6 +12,7 @@ import { Interval } from '@molstar/core/data/int/interval';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
 import { applyGranularity } from './pick.js';
 import { countsOf } from './reader.js';
@@ -172,5 +173,16 @@ export function spanBetween(
   const span = StructureElement.Loci(to.structure, [
     { unit: b.unit, indices: Interval.ofRange(lo as UnitIndex, hi as UnitIndex) as OrderedSet<UnitIndex> },
   ]);
+  // ends already on whole residues (a pick at the residue level, the hover's): the range is the level's as it is, so
+  // no expansion is made (a Shift hover's every move would copy the whole range, plugin › Performance)
+  if (g === 'element' || (g === 'residue' && wholeResidueEnds(b.unit, lo, hi))) return span;
   return applyGranularity(span, g);
+}
+
+/** Whether `lo` starts a residue and `hi` ends one in `unit` (its unit indices): an atomic unit's residues. */
+function wholeResidueEnds(unit: StructureElement.Loci['elements'][0]['unit'], lo: number, hi: number): boolean {
+  if (!Unit.isAtomic(unit)) return false;
+  const { elements, residueIndex } = unit;
+  const r = (i: number) => residueIndex[elements[i]];
+  return (lo === 0 || r(lo - 1) !== r(lo)) && (hi === elements.length - 1 || r(hi + 1) !== r(hi));
 }

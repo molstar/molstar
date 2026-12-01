@@ -7,7 +7,8 @@
  */
 
 // The selection's chrome on the stage (viewer › Selection › Bar, Tools, Menus): the selection bar in the stage's
-// bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays), and the canvas's
+// bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays; Clipping's draw
+// gesture's layer under it while Draw is armed, `clip-draw-layer.tsx`), and the canvas's
 // right-click or a long press on touch: `scene.pick` under the pointer, then the atom menu (its title the target's
 // label) or the canvas menu. All state is `SelectionBarModel`'s.
 
@@ -24,6 +25,7 @@ import { type Child, longPress, Show } from '@molstar/ui/dom';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { StatusPill } from '@molstar/ui/status/status-line';
 import { rightClick } from './canvas-menu.js';
+import { ClipDrawLayer } from './clip-draw-layer.js';
 import { ToolChip } from '@molstar/ui/stage/stage';
 import type { ScenePick, StructResult } from '@molstar/struct-plugin';
 import { menuRows } from '../../places.js';
@@ -148,6 +150,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
   });
   const subs = [model.state.subscribe((s) => stage.showInRow('selection', s !== undefined))];
   let detach = () => {};
+  let canvasEl: HTMLElement | undefined;
   /** What is under a point of the canvas (CSS px from its top-left), at a level: `scene.pick`, a read. */
   const pick = async (point: readonly [number, number], granularity?: string) => {
     if (!plugin.commands.get('scene.pick') || plugin.views.value.length === 0) return null;
@@ -164,7 +167,11 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
   return {
     row: { selection: () => <SelectionBar model={model} /> },
     overlay: () => (
-      <ToolChip tool={model.tool} onDone={() => void model.endTool()} onMode={(v) => void model.toolMode(v)} />
+      <>
+        {/* Clipping's draw gesture: a layer over the canvas while Draw is armed, under the tool's chip */}
+        <ClipDrawLayer host={{ plugin, run: viewer.run, canvas: () => canvasEl }} />
+        <ToolChip tool={model.tool} onDone={() => void model.endTool()} onMode={(v) => void model.toolMode(v)} />
+      </>
     ),
     escape(e) {
       if (e.key !== 'Escape' || e.defaultPrevented || !plugin.models.tool.value) return false;
@@ -180,6 +187,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
     },
     attach(canvas) {
       detach();
+      canvasEl = canvas;
       /** The menu at a client point: the atom menu on something, else the canvas menu. */
       const open = (at: { x: number; y: number }) => {
         const rect = canvas.getBoundingClientRect();

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { StateTree } from '@molstar/core/state';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -78,6 +79,24 @@ describe('structure.apply-preset (F-STRUCT-5)', () => {
     expect(reprs.length).toBe(2);
     expect(reprs.filter((r) => r.tags.includes('preset:polymer-and-ligand')).length).toBe(1);
     expect(reprs.filter((r) => !r.tags.some((t) => t.startsWith('preset:'))).length).toBe(1);
+  });
+
+  it('keep-mine on a moved component: the preset’s representations go under its transform (they move with it)', async () => {
+    await p.run('structure.apply-preset', { preset: 'polymer-cartoon', mode: 'replace' });
+    const polymer = components()[0];
+    await p.run('representation.set', { target: `@${polymer.id}`, type: 'spacefill' });
+    await p.run('component.transform', {
+      ref: polymer.id,
+      matrix: Mat4.fromTranslation(Mat4(), Vec3.create(10, 0, 0)),
+    });
+    await p.run('structure.apply-preset', { preset: 'polymer-and-ligand' });
+    const state = p.engine.state.data;
+    const parentOf = (ref: string) => state.cells.get(state.cells.get(ref)!.transform.parent)!;
+    const reprs = p.models.scene.children(polymer.id).value;
+    expect(reprs.length).toBe(2);
+    // every representation of the component, the preset's too, under its conformation transform: the engine's builder
+    // applies under a node's last decorator (`getApplyRoot`), so no adder has to
+    for (const r of reprs) expect(parentOf(r.id).transform.transformer.definition.isDecorator).toBe(true);
   });
 
   it('a model with a confidence score is said to have one: local metric values, an AlphaFold entry', async () => {

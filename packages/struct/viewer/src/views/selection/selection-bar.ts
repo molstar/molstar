@@ -132,8 +132,8 @@ export class SelectionBarModel {
 
   /** Color: the Selection panel at its Color section (the one exception to the command-menu rule). */
   color = () => this.#run('view.show-section', { view: SelectionView, section: 'color' });
-  /** Show as: the command menu on `representation.set`, the selection its target. */
-  showAs = () => this.#run('view.open-commands', { command: 'representation.set', values: { target: 'selection' } });
+  /** Show as: the Selection panel at its Show as card (as Color opens Color's), not the command menu. */
+  showAs = () => this.#run('view.show-section', { view: SelectionView, section: 'show-as' });
   hide = () => this.#run('representation.hide', { target: 'selection' });
   clear = () => this.#run('selection.clear');
   /**
@@ -180,7 +180,8 @@ export class SelectionBarModel {
     });
     return [
       { id: 'focus', label: 'Focus', icon: 'focus', run: () => void this.#run('focus.set', { target: 'selection' }) },
-      section('component', 'Make a component…', 'component', 'layers'),
+      // Make a component is Show as's New component (one card, the author, 2026-11-30)
+      section('component', 'Make a component…', 'show-as', 'layers'),
       section('measure', 'Measure…', 'measure', 'ruler'),
       section('clip', 'Clip…', 'clipping', 'scissors'),
       ...(this.#host.rows?.('summary-menu', 'selection') ?? []),

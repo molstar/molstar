@@ -1599,6 +1599,12 @@ selections are the saved form.
   sets `lastPicked`, a removal too (v5's reference), the band's and Scene's `selection.set` too; a selection no pick
   made unsets it (a clear, a restore, a replace, a change `sync` makes: an undo or a session that gives a structure a
   new version). Why: the span must start from what the person picked last, never from a part a restore took away.
+- **The Shift gesture is one** (the author, 2026-11-30: "it should be consistent across everything"): the span is the
+  selection model's `extendSpan(ref, loci)`; Extend applies it and, while Shift is held (`models.hover.shift`: the
+  canvas's pointer tells it, a surface without one and the viewer's keys by `hover.shift { on }`, transient), the
+  hover's 3D highlight is it, on every surface (the canvas, the band, a row), so the hover shows what a Shift+click
+  would add. Shift pressed or let go with the pointer still writes the highlight again. Nothing is made per move while
+  Shift is not held (the hover path's allocation unchanged).
 - **Additions** (F-SEL-12): the order of what was added, newest last, as exact atoms with their structure's hash,
   bounded (`config.selection.additions.limit`, 64); a set starts them again, a clear empties them, and a remove, a
   toggle off or an intersect drops those no longer selected. `selection.move-addition { index, to }` reorders them and
@@ -1884,27 +1890,33 @@ representations under the provider keep their refs); a shape with no provider (t
 ### Move
 
 The `move` feature (in the default spec; none of it in the minimal): a model moved by hand or by numbers, through its
-own transform decorator: a structure's conformation transform (`structure.transform`), a shape's
-`TransformShapeProvider` (`shape.transform`), a volume's `VolumeTransform` (`volume.transform`), a particle list's
-`TransformParticleList` (`particles.transform`). The move area adds no state of its own: the engine's decorator is the
-record. Why: one record for a move by hand, by v5's transform, by a file or a session. The definitions load at start;
-the runs (`area-run.ts`) and the handles (`handles.ts`, the gizmo's transform handles) are chunks loaded by the first
-run and the first model shown with a canvas (plugin › Commands › Lazy).
+own transform decorator: a structure's conformation transform (`structure.transform`), a component's
+(`component.transform`, `component.reset-transform`: the same decorator between the component and its representations,
+v5's transform on any structure node; a representation added to a moved component goes under it: the engine's builder
+applies under a node's last decorator), a shape's `TransformShapeProvider` (`shape.transform`), a volume's
+`VolumeTransform` (`volume.transform`), a particle list's `TransformParticleList` (`particles.transform`). The move area
+adds no state of its own: the engine's decorator is the record. Why: one record for a move by hand, by v5's transform,
+by a file or a session. The definitions load at start; the runs (`area-run.ts`) and the handles (`handles.ts`, the
+gizmo's transform handles) are chunks loaded by the first run and the first model shown with a canvas (plugin › Commands
+› Lazy).
 
 - **Pose** (`pose.ts`): a rigid move is a turn about the model's center as loaded, then a move,
   `M = T(position) R T(−center)`: `position` is where the center is now (Å), `rotation` the turn about it (an axis and
   degrees, read as 0–180°; no turn: about +Z, 0). What a matrix has beyond a rigid move (a scale or shear given as v5's
   matrix) is kept under a new pose. The center: a structure's boundary, a volume's grid, a list's particles; a shape's
   is known once drawn (its representation's bounds, its matrix taken back).
-- **What can be moved** (`move.list`: `ref`, `kind`, `label`, `pose`; read): the structures, the shapes with a provider
-  of their own, the volumes loaded on their own, the particle lists not read in tiles. Refused, said why
-  (`struct.move.not-movable`): a kind whose transform command is not composed, a volume streamed for a structure
-  (`volume.transform`'s own refusal, found by a structure or model above the volume; its structure named: "move the
-  structure"; a streamed density's `density` and `density-channel` nodes alike, EC-102), a shape without its provider (a
-  unit cell), a list read in tiles, a shape not drawn yet. Why the streamed volume: streamed density is fetched for the
-  structure in its frame, a region at a time; moved apart it no longer fits, and what is fetched next is placed by the
-  structure.
+- **What can be moved** (`move.list`: `ref`, `kind`, `label`, `pose`; read): the structures, each followed by its
+  components ("Ligand of 1TQN": each moves apart from it), the shapes with a provider of their own, the volumes loaded
+  on their own, the particle lists not read in tiles. Refused, said why (`struct.move.not-movable`): a kind whose
+  transform command is not composed, a volume streamed for a structure (`volume.transform`'s own refusal, found by a
+  structure or model above the volume; its structure named: "move the structure"; a streamed density's `density` and
+  `density-channel` nodes alike, EC-102), a shape without its provider (a unit cell), a list read in tiles, a shape not
+  drawn yet. Why the streamed volume: streamed density is fetched for the structure in its frame, a region at a time;
+  moved apart it no longer fits, and what is fetched next is placed by the structure.
 - `move.pose { ref }` (read): the pose, the center, the matrix (16 numbers, column-major: v5's).
+- `move.closest { target? }` (read; the selection by default): the closest movable node holding every atom of the target
+  in one structure, the smallest component holding them all, else the structure; none past one structure. Why: a ligand
+  selected moves its component, not the protein (decided by the author, 2026-11-30).
 - `move.set { ref, position?, rotation?, matrix? }`: a pose (what is not given stays) or v5's matrix from as loaded (not
   beside a pose); `move.nudge { ref, by?, turn? }`: a move by `by` (the scene's axes) and a turn about the center as
   placed now; `move.reset { ref }`: back to as loaded (the kind's reset; a volume's the identity). Each writes through
@@ -1950,12 +1962,20 @@ layers), what they share (the cuts, the representations, the one commit a step w
   `struct.clipping.full`. `place` makes a cut that keeps a part (inverted: what is outside is cut away): `slab` a box
   through the target's center facing the viewer, as deep as a small target and its room (else `placement.slab`), as wide
   as everything drawn from there; `around` a sphere on the target reaching `placement.around` past it (a ligand's
-  pocket). A `params.shape` other than the place's is `struct.clipping.bad-params`; the other params apply over the
-  placed cut (`invert: false` makes a slab cut its slice away). `around` with `everything`, or with no target nor node,
-  is refused (`invalid`, why: it would keep everything). The commands need something loaded, a structure or a volume
-  (their own `when`, not `loaded-structure`: a map loaded alone is cut, Clip this… on its row); nothing loaded,
-  `blocked` (`struct.command.nothing-loaded`). Why one box for a slab: one cut, one row, its depth one knob; two planes
-  would be two rows that move apart.
+  pocket; `params.shape` another closed shape there, a box, a cylinder or a cone, sized as the sphere; a plane has no
+  inside: `struct.clipping.bad-params`). A slab's `params.shape` other than a box is `struct.clipping.bad-params`; the
+  other params apply over the placed cut (`invert: false` makes a slab cut its slice away). `drawn { from, to }` (the
+  press and the release of a view's draw gesture, CSS px of the canvas; `draw.ts`) places a cut of `params.shape` drawn
+  on the view: its depth the engine's depth pick under the press (`asyncIdentify`'s position: the nearest drawn surface
+  there, what `scene.pick` reports), else a camera-facing plane through the middle of what is drawn; in the camera's
+  frame there a box is the rectangle extruded along the view `placement.slab` deep, a sphere the press and the drag's
+  radius, a cylinder a shaft along the view through everything, a cone opening toward the viewer from the press (each
+  keeping its inside, as the gesture's outline shows), a plane the dragged line with the view direction (the side its
+  normal points to cut away); the other params apply over it; one step. No view attached: `struct.view.none`. `around`
+  with `everything`, or with no target nor node, is refused (`invalid`, why: it would keep everything). The commands
+  need something loaded, a structure or a volume (their own `when`, not `loaded-structure`: a map loaded alone is cut,
+  Clip this… on its row); nothing loaded, `blocked` (`struct.command.nothing-loaded`). Why one box for a slab: one cut,
+  one row, its depth one knob; two planes would be two rows that move apart.
 - `params` (`CutParams`, also `.update`'s, only what is given changes): `shape`, `invert`, `position`, `normal` (turned
   there by the shortest turn from where the axis points, so the other axes turn little; `direction` its older name),
   `rotation` (axis and degrees), `twist` (about the axis, after `normal`, measured on the local +X), `scale` (three
@@ -1965,10 +1985,11 @@ layers), what they share (the cuts, the representations, the one commit a step w
   what it cuts.
 - `.apply { ref, representations, on }`: the cut on or off those representations, one step; never off every one
   (`struct.clipping.last-representation`: remove it instead). `.update`'s `representations` is the whole set at once.
-- `.representations { target? }` (a read): what a cut can be on, each its ref, type, name ("Cartoon of Polymer") and its
-  type's name as the registry gives it (`typeLabel`, "Cartoon": a view lists types by it, never by the id), of the
-  target's structures (none: every one). `.get-settings` (a read) answers the settings: a view refreshing after each
-  step never closes a gesture, as a commit would.
+- `.representations { target? }` (a read): what a cut can be on, each its ref, type, name ("Cartoon of Polymer"; a
+  measurement named once with its value, "Distance 3.81 Å", never "Distance of Distance") and its type's name as the
+  registry gives it (`typeLabel`, "Cartoon": a view lists types by it, never by the id), of the target's structures
+  (none: every one). `.get-settings` (a read) answers the settings: a view refreshing after each step never closes a
+  gesture, as a commit would.
 - `.list` (`CutInfo`: ref, its number, label, shape, flip, position, normal, twist, scale, a cone's angle, its
   representations, drawn, the atoms kept); `.remove`, `.clear`.
 - `.settings` and `.show-cut` declare `coalesce`: a slider's drag (a gesture) is one step.
@@ -2001,6 +2022,9 @@ layers), what they share (the cuts, the representations, the one commit a step w
   octant knobs; a cylinder's rims, side and cap knobs; a cone's base rim), the move and turn handles at 90 CSS pixels,
   by shape (a plane: its normal's slide, its two rings; a round cylinder and a cone no ring about their axis). The arrow
   fades toward the viewer only with `fadeNormal`.
+- **The draw tool** (`clip-draw`, plugin › Tools › Tool mode): armed by a view's Draw with `{ shape, add }` (what
+  `clipping.add` takes besides `drawn`); the view draws the gesture over the canvas and its release runs `clipping.add`
+  with `drawn`; its canvas clicks are its own and do nothing; Escape ends it. Its hint names the drag for the shape.
 - **The clip tool** (`clip`, plugin › Tools › Tool mode): `tool.set { tool: 'clip', args: { ref } }` makes the cut
   active (`clipping.handles { ref }`, a view: `models.clipping.active`) and shows its handles while it is on; its canvas
   clicks are its own and do nothing, so a drag's click never focuses nor selects; Esc, Done or another tool hides them;
@@ -2642,17 +2666,18 @@ and SeqViewSpec loading work with no UI (a host, a test).
   operator when the unit names one; a unit's position `i` is `label_seq_id` `start + i + 1`) and looked up per message;
   a new version of the same units (a trajectory's frame: same ids, hierarchy and elements) rebinds it in place, never
   rebuilds the table or the document (F-SEQ-7). Out of Seq\*: its hover as `hover.set` from the `sequence` surface, its
-  selection as `selection.set` (`selection.clear` when it clears), its jumps to a Location as `focus.set`, each run as
-  `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the selection's atoms of the
-  structure, the focus in it. Echoes are the link's to drop (by value, Seq\*'s `linkStructure`); the side filters none,
-  so a selection cleared and made again in 3D lights the band. The marks (Interaction › Channels) light the band too:
-  the side's `onChannel` gives the union of every owner's marks of a tone in the structure, as Seq\*'s highlight
-  channels `struct-mark-primary` and `struct-mark-secondary` (`MarkChannels`), the secondary less the primary (one tone
-  a residue, as in 3D), named "Marked (primary)" and "Marked (secondary)" in its legend (any owner's: a mark carries no
-  name), each in its tone (`CanvasModel.markTones`, the engine's defaults without the canvas feature), sent again when a
-  tone changes. A frame rebinds; only a scene change (a structure added or removed) walks the structures again for an
-  unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a hover's
-  lookup 1.3 µs (3D to the band) and 0.7 µs (back).
+  selection as `selection.set` (`selection.clear` when it clears; with Shift held, `selection.extend` of the residue
+  under the band's pointer: the one Shift gesture, never Seq\*'s range in place of the rest), its jumps to a Location as
+  `focus.set`, each run as `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the
+  selection's atoms of the structure, the focus in it. Echoes are the link's to drop (by value, Seq\*'s
+  `linkStructure`); the side filters none, so a selection cleared and made again in 3D lights the band. The marks
+  (Interaction › Channels) light the band too: the side's `onChannel` gives the union of every owner's marks of a tone
+  in the structure, as Seq\*'s highlight channels `struct-mark-primary` and `struct-mark-secondary` (`MarkChannels`),
+  the secondary less the primary (one tone a residue, as in 3D), named "Marked (primary)" and "Marked (secondary)" in
+  its legend (any owner's: a mark carries no name), each in its tone (`CanvasModel.markTones`, the engine's defaults
+  without the canvas feature), sent again when a tone changes. A frame rebinds; only a scene change (a structure added
+  or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described
+  in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
 - **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`); a structure of more
   than `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
   (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).

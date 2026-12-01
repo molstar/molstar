@@ -219,6 +219,63 @@ describe('the sequence feature', () => {
     expect(firstResidue(focused)).toEqual([a.chain, at + 6]);
   });
 
+  it('Shift+click on the band extends from the last pick, as on the canvas (the one Shift gesture), never replaces', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    const v = viewerOf(q);
+    const [a, b] = proteins(v);
+    // the last pick: a residue of the other chain, picked in 3D
+    const other = `${b.chain}:${b.observed[0] + 6}`;
+    await ok(q.commands.run('selection.set', { target: { select: { address: other, numbering: 'label' } } }));
+    await q.settle();
+    const before = q.models.selection.lociOf(ref)!;
+    const ran: string[] = [];
+    const sub = q.events.command.subscribe((e: { id: string }) => ran.push(e.id));
+    // Shift held, the band's pointer over a residue of chain A, then its click (Seq*'s selection of that residue)
+    await ok(q.commands.run('hover.shift', { on: true }));
+    const at = a.observed[0] + 30;
+    const here = location({ parts: [{ system: a.address, ranges: [at, at + 1] }] });
+    v.hover.setLocation(here, { band: true });
+    // Seq*'s hover reaches the side on its frame lane's timer: wait for it (the click's atoms are the hovered ones)
+    for (let i = 0; i < 50 && !q.models.hover.on('sequence').value; i++) await new Promise((r) => setTimeout(r, 10));
+    await q.settle();
+    // its click: Seq*'s selection, sent on the same frame lane (real timers: the hover's frame may be pending)
+    v.selection.set({ ...v.selection.value.value, location: here, shown: here });
+    for (let i = 0; i < 100 && !ran.some((id) => id.startsWith('selection.')); i++)
+      await new Promise((r) => setTimeout(r, 10));
+    await q.settle();
+    sub.unsubscribe();
+    expect(ran.filter((id) => id.startsWith('selection.'))).toEqual(['selection.extend']);
+    await ok(q.commands.run('hover.shift', { on: false }));
+    // extended: the 3D pick kept, the band's residue added (another chain: the residue itself, as a canvas Shift+click)
+    const after = q.models.selection.lociOf(ref)!;
+    expect(StructureElement.Loci.isSubset(after, before)).toBe(true);
+    expect(StructureElement.Loci.size(after)).toBeGreaterThan(StructureElement.Loci.size(before));
+  });
+
+  it('Shift held, a selection not of the hovered residue (a key, a header): Seq*’s own, never extended to the hover', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    const v = viewerOf(q);
+    const [a] = proteins(v);
+    const ran: string[] = [];
+    const sub = q.events.command.subscribe((e: { id: string }) => ran.push(e.id));
+    await ok(q.commands.run('hover.shift', { on: true }));
+    const at = a.observed[0] + 30;
+    v.hover.setLocation(location({ parts: [{ system: a.address, ranges: [at, at + 1] }] }), { band: true });
+    for (let i = 0; i < 50 && !q.models.hover.on('sequence').value; i++) await new Promise((r) => setTimeout(r, 10));
+    // elsewhere: a range the hovered residue is not in
+    const there = location({ parts: [{ system: a.address, ranges: [at + 10, at + 13] }] });
+    v.selection.set({ ...v.selection.value.value, location: there, shown: there });
+    for (let i = 0; i < 100 && !ran.some((id) => id.startsWith('selection.')); i++)
+      await new Promise((r) => setTimeout(r, 10));
+    await q.settle();
+    sub.unsubscribe();
+    await ok(q.commands.run('hover.shift', { on: false }));
+    expect(ran.filter((id) => id.startsWith('selection.'))).toEqual(['selection.set']);
+    expect(firstResidue(q.models.selection.lociOf(ref)!)).toEqual([a.chain, at + 11]);
+  });
+
   it('a Seq* edit is a step of the plugin’s stack: undone by `history.undo`, redone by `history.redo`', async () => {
     const q = await make();
     await load1tup(q);

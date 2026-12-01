@@ -52,6 +52,11 @@ afterEach(async () => {
 });
 
 const reason = (id: keyof SelectionPanelModel['reason']) => model.reason[id].value;
+/** A cut made another shape (an agent's `clipping.update`: the view keeps a cut's shape), read back. */
+const reshape = async (ref: string, shape: string) => {
+  await run('clipping.update', { ref, params: { shape } });
+  await model.clipping.refresh();
+};
 
 describe('the summary (F-SEL-11)', () => {
   it('empty: the hint by mode; Interact offers Select on the canvas, which switches the mode', async () => {
@@ -142,8 +147,11 @@ describe('the summary (F-SEL-11)', () => {
 
 describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () => {
   it('EC-70: nothing selected, each says what to select; selected, they can run', async () => {
-    for (const id of ['color', 'show-as', 'component', 'focus'] as const)
-      expect(reason(id)).toBe('Select something first');
+    for (const id of ['color', 'show-as'] as const) expect(reason(id)).toBe('Select something first');
+    // Show as's New component: the same reason (one card)
+    model.showAction.set('component');
+    expect(reason('show-as')).toBe('Select something first');
+    model.showAction.set('add');
     // + Add with nothing selected cuts everything drawn
     expect(reason('clipping')).toBeUndefined();
     // Measure has no Apply: each kind its own reason
@@ -151,7 +159,6 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.selection.set({ target: 'ligand' });
     expect(reason('color')).toBeUndefined();
     expect(reason('show-as')).toBeUndefined();
-    expect(reason('focus')).toBeUndefined();
   });
 
   it('F-REPR-5 Color: `representation.color` on the selection; the layer listed; Reset; Remove', async () => {
@@ -188,21 +195,27 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     model.layerKind.set('color');
   });
 
-  it('Show as and Make a component: their commands on the selection, the component then shown as its type', async () => {
+  it('Show as, one card: Add and New component (the old Make a component) on the selection, the component shown as its type', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
     model.showType.set('spacefill');
     expect((await model.showAs()).ok).toBe(true);
     expect(runs.at(-1)).toEqual({ id: 'representation.set', args: { target: 'selection', type: 'spacefill' } });
-    model.componentName.set('');
-    model.suggestName();
-    expect(model.componentName.value).toBe(model.summary.value.label);
-    // another target than Show as's (the same target is the component Show as made: the existing one)
+    // the name: the selection's words as its placeholder, never "Nothing selected"; emptied while edited it stays empty
+    model.typeName('x');
+    model.typeName('');
+    expect(model.componentName.value).toBe('');
+    expect(model.componentPlaceholder.value).toBe(SelectionPanelModel.nameOf(model.summary.value));
+    expect(model.componentPlaceholder.value).not.toMatch(/Nothing selected/);
+    // a name typed does not stick to the next selection's component
+    model.typeName('Old name');
     await plugin.api.selection.set({ target: 'A:1-5' });
-    model.componentName.set('My ligand');
-    model.componentType.set('ball-and-stick');
+    expect(model.componentName.value).toBe('');
+    model.typeName('My ligand');
+    model.showType.set('ball-and-stick');
+    model.showAction.set('component');
     const steps = plugin.models.history.steps.value.length;
     const before = (await plugin.api.component.list({})).value?.length ?? 0;
-    const made = await model.addComponent();
+    const made = await model.showAs();
     expect(made.ok, made.message).toBe(true);
     // one group: the component and its representation, one undo step (v5's "with representation")
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
@@ -212,8 +225,32 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(listed.value).toHaveLength(before + 1);
     const ref = listed.value!.find((c) => c.label === 'My ligand')!.ref;
     expect(plugin.models.scene.children(ref).value.map((n) => n.label)).toEqual([expect.stringMatching(/ball/i)]);
-    model.componentName.set('');
-    expect(reason('component')).toBe('Name the component');
+    model.typeName('');
+    model.showAction.set('add');
+  });
+
+  it('Show as: None is a New component’s; back to Add, the type is a representation again (no silent Ball & Stick)', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    model.showAction.set('component');
+    model.showType.set('none');
+    model.showAction.set('replace');
+    expect(model.showType.value).toBe('ball-and-stick');
+    // a type picked before stays
+    model.showType.set('spacefill');
+    model.showAction.set('component');
+    model.showAction.set('add');
+    expect(model.showType.value).toBe('spacefill');
+    // an empty name at Apply: the selection's words
+    model.showAction.set('component');
+    model.showType.set('none');
+    model.typeName('');
+    const made = await model.showAs();
+    expect(made.ok, made.message).toBe(true);
+    expect(runs.at(-1)).toEqual({
+      id: 'component.add',
+      args: { target: 'selection', label: SelectionPanelModel.nameOf(model.summary.value) },
+    });
+    model.showAction.set('add');
   });
 
   it('v5’s fidelity: a layer on some types only; the measurement options; trace only', async () => {
@@ -499,8 +536,9 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     expect(c.active.value).toBe(cut.ref);
     expect(plugin.models.tool.value?.id).toBe('clip');
     expect(c.editor.value).toMatchObject({ cut: cut.ref, shape: 'plane' });
-    // the editor: another shape keeps the cut; the form follows; an edit sends only what changed
-    await c.shape(cut.ref, 'cube');
+    // the editor: another shape (an agent's or the API's: the view keeps a cut's shape) keeps the cut; the form
+    // follows; an edit sends only what changed
+    await reshape(cut.ref, 'cube');
     expect(c.cuts.value[0].shape).toBe('cube');
     expect(c.editor.value?.shape).toBe('cube');
     sent.length = 0;
@@ -547,24 +585,31 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const c = model.clipping;
     await plugin.api.selection.set({ target: 'ligand' });
     await c.refresh();
+    // a plane: around greyed (no inside); a closed shape: every action
     expect(c.kinds.value.map((k) => [k.kind, k.disabled])).toEqual([
-      ['front', undefined],
-      ['slab', undefined],
-      ['around', undefined],
+      ['middle', undefined],
+      ['around', 'needs a closed shape: a plane has no inside'],
+      ['draw', undefined],
     ]);
-    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you, the selection kept whole');
+    c.shape.set('sphere');
+    expect(c.kinds.value.every((k) => !k.disabled)).toBe(true);
+    c.shape.set('plane');
+    expect(c.kinds.value[0].hint).toBe(
+      'A plane through the selection facing you: the front away, the selection kept whole',
+    );
     // New cuts' switch
     c.newCutsForm.setAt('keepWhole', false);
     expect(c.keepNew.value).toBe(false);
-    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you');
+    expect(c.kinds.value[0].hint).toBe('A plane through the selection facing you: the front away');
     c.keepNew.set(true);
     expect(c.newCutsForm.values.value.keepWhole).toBe(true);
-    // a slab through the ligand: a box keeping its inside, active, its depth the editor's one size
-    await c.add('slab');
+    // a box through the ligand is its slab: keeping its inside, active, its depth the editor's one size
+    await c.add('middle', 'cube');
     expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({
       target: 'selection',
       keepWhole: true,
       place: 'slab',
+      params: { shape: 'cube' },
     });
     const box = c.cuts.value[0];
     expect(box).toMatchObject({ shape: 'cube', invert: true });
@@ -583,7 +628,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.refresh();
     expect(c.cuts.value[0].scale[1]).toBeCloseTo(30, 4);
     // the shape changed: an ellipsoid's diameter keeps its proportions
-    await c.shape(box.ref, 'sphere');
+    await reshape(box.ref, 'sphere');
     const sphere = c.cuts.value[0];
     c.editor.value!.size!.setAt('value', sphere.scale[0] * 2);
     await new Promise((r) => setTimeout(r, 0));
@@ -593,7 +638,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     const now = c.cuts.value[0].scale;
     expect(now[1] / now[0]).toBeCloseTo(sphere.scale[1] / sphere.scale[0], 2);
     // a plane has no size
-    await c.shape(box.ref, 'plane');
+    await reshape(box.ref, 'plane');
     expect(c.editor.value!.size).toBeUndefined();
     await plugin.api.tool.clear();
     await plugin.api.clipping.clear();
@@ -639,7 +684,7 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.refresh();
     expect(c.keepNew.value).toBe(false);
     expect(c.kinds.value[0].hint).not.toContain('kept whole');
-    await c.add('front');
+    await c.add('middle', 'plane');
     expect(runs.find((x) => x.id === 'clipping.add')?.args).not.toHaveProperty('keepWhole');
     await plugin.api.tool.clear();
     await plugin.api.clipping.clear();
@@ -649,9 +694,13 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.refresh();
     expect(c.keepNew.value).toBe(true);
     expect(c.kinds.value[0].hint).toContain('the selection kept whole');
-    expect(c.kinds.value[2].hint).not.toContain('kept whole');
-    await c.add('around');
-    expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({ target: 'selection', place: 'around' });
+    expect(c.kinds.value[1].hint).not.toContain('kept whole');
+    await c.add('around', 'sphere');
+    expect(runs.find((x) => x.id === 'clipping.add')?.args).toEqual({
+      target: 'selection',
+      place: 'around',
+      params: { shape: 'sphere' },
+    });
     await plugin.api.tool.clear();
     await plugin.api.clipping.clear();
     await c.refresh();
@@ -868,10 +917,10 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
 
   it('Show as › Replace: `representation.set` with `replace`', async () => {
     await plugin.api.selection.set({ target: 'ligand' });
-    model.showMode.set('replace');
+    model.showAction.set('replace');
     await model.showAs();
     expect(runs.at(-1)?.args).toMatchObject({ replace: true });
-    model.showMode.set('add');
+    model.showAction.set('add');
   });
 
   it('EC-93, EC-368: each structure’s row says its part and why; the reference first; most-atoms picks the larger', async () => {

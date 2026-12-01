@@ -676,15 +676,22 @@ export class SequenceRuntime {
     const hasHover = 'hover' in ctx.models;
     const loci = (t: Location) => lociOfTarget(table, t);
     const person = { origin: 'person' as const };
+    let hovered: StructureElement.Loci | undefined; // under the band's pointer: a click's atoms (its hover is first)
     return {
       highlight: (t) => {
         if (!hasHover) return;
-        const l = t && loci(t);
+        const l = (hovered = (t && loci(t)) || undefined);
         if (l) void run('hover.set', { target: bundleTarget(ref, l), surface: 'sequence' }, person);
         else void run('hover.clear', { surface: 'sequence' }, person);
       },
       select: (t) => {
+        // the band's one click path. Shift+click on a residue: extended to it (plugin › Selection › Extend); the
+        // clicked residue is the hovered one (Seq*'s hover reaches the side at once, its selection a frame later, a
+        // range from Seq*'s own anchor that holds it). Shift on anything else (a header, a key) stays Seq*'s own.
         const l = t && loci(t);
+        const clicked = hovered && l && StructureElement.Loci.isSubset(l, hovered) ? hovered : undefined;
+        if (clicked && (ctx.models.hover as HoverModel).shift.value)
+          return void run('selection.extend', { target: bundleTarget(ref, clicked) }, person);
         if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
         // a click on nothing clears the selection of any kind (plugin › Selection › A selection of any kind)
         else if (!ctx.models.selection.isEmpty) void run('selection.clear', {}, person);

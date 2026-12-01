@@ -6,10 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Clipping section's body (viewer › Selection › Clipping): the kinds (Front away, Slab, Around it: the core tasks,
-// a press each, Measure's rows), New cuts (Representations: what they go through; Keep whole), the cuts (a row each:
-// its shape and name opening its editor, what it cuts, drawn in the scene, remove), the active cut's editor (the shape
-// strip, the flip, its one size, Representations: what it cuts through, Kept whole, Position and size, In the scene)
+// The Clipping section's body (viewer › Selection › Clipping): Cut (the shape strip chosen once, then Through the
+// middle, Around the selection, Draw), New cuts (Representations: what they go through; Keep whole), the cuts (a row
+// each: its shape and name opening its editor, what it cuts, drawn in the scene, remove), the active cut's editor (the
+// flip, its one size, Representations: what it cuts through, Kept whole, Position and size, In the scene; its shape kept)
 // and the Settings fold. Its model is `ClippingSectionModel`; every press runs a `clipping.*` command. A list of
 // representations is the one field (`@molstar/ui`'s multi-select checklist, params §3).
 
@@ -46,29 +46,40 @@ function Fold(props: { title: string; meta?: ReadonlyState<string>; children: ()
   );
 }
 
-/** A kind: a row that adds it on a press (Enter, Space), saying what it does; greyed with why it cannot. */
-function KindRow(props: { model: ClippingSectionModel; index: number }) {
-  const { model, index } = props;
-  const row = derive(model.kinds, (k) => k[index] as CutKindRow);
-  const press = () => void model.add(row.value.kind);
+/**
+ * Cut: the shape chosen once (the strip), then where it goes as actions (Through the middle, Around the selection, Draw:
+ * pressed while armed), each greyed with why it cannot and saying what it makes for the shape.
+ */
+function CutActions(props: { model: ClippingSectionModel }) {
+  const { model } = props;
+  const row = (index: number) => derive(model.kinds, (k) => k[index] as CutKindRow);
   return (
-    <ViewRow
-      role="button"
-      tabIndex={0}
-      data-kind={row.value.kind}
-      aria-disabled={derive(row, (r) => (r.disabled ? 'true' : undefined))}
-      aria-description={derive(row, (r) => r.disabled)}
-      data-tip={derive(row, (r) => (r.disabled ? `${r.label} ${r.disabled}` : r.hint))}
-      icon={row.value.icon}
-      label={row.value.label}
-      description={derive(row, (r) => r.disabled ?? r.hint)}
-      onClick={press}
-      onKeyDown={(e: KeyboardEvent) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        press();
-      }}
-    />
+    <>
+      <Segmented
+        options={CutShapeList.map((s) => ({ value: s, label: CutShapeLabels[s], icon: CutShapeIcons[s] as IconName }))}
+        iconOnly
+        size="lg"
+        value={model.shape}
+        onChange={(s) => model.shape.set(s)}
+        aria-label="Shape"
+      />
+      <ActionToolbar
+        label="Cut"
+        actions={model.kinds.value.map((k, index) => {
+          const r = row(index);
+          return {
+            id: k.kind,
+            label: k.label,
+            icon: k.icon,
+            labelled: true,
+            tip: derive(r, (x) => x.hint),
+            reason: derive(r, (x) => (x.disabled ? `${x.label} ${x.disabled}` : undefined)),
+            ...(k.kind === 'draw' ? { pressed: model.drawing } : {}),
+            run: () => void model.add(k.kind),
+          };
+        })}
+      />
+    </>
   );
 }
 
@@ -104,15 +115,8 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
   const plane = derive(cut, (c) => c.shape === 'plane');
   return (
     <ViewStack class="msui-cut-editor">
-      <Segmented
-        options={CutShapeList.map((s) => ({ value: s, label: CutShapeLabels[s], icon: CutShapeIcons[s] as IconName }))}
-        iconOnly
-        value={derive(cut, (c) => c.shape)}
-        onChange={(s) => void model.shape(cut.value.ref, s)}
-        aria-label="Shape"
-      />
       <ActionToolbar
-        label="Cut"
+        label="This cut"
         actions={[
           {
             id: 'flip',
@@ -239,11 +243,8 @@ export function ClippingBody(props: { model: ClippingSectionModel; selected: Rea
   return (
     <>
       <ViewHeading>Cut</ViewHeading>
-      <div class="msui-list" data-kinds="">
-        {model.kinds.value.map((_, index) => (
-          <KindRow model={model} index={index} />
-        ))}
-      </div>
+      {/* the strip and the actions straight in the section's stack: at its inset (a strip is a block, styles §8.3) */}
+      <CutActions model={model} />
       <AddOptions model={model} selected={props.selected} />
       <Show when={derive(model.cuts, (c) => c.length > 0)}>{() => <ViewHeading>Cuts</ViewHeading>}</Show>
       <div class="msui-list" data-cuts="">

@@ -553,8 +553,8 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   generic: Settings lists the same toggle by its category, and one path keeps the two in step.
 - **Its inspector is a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when the Focus row is first picked.
   Why: the app's start carries none of it (−1.9 kB, room for the places model).
-- The Selection panel's Focus section stays the action on the selection (Focus, Keep this view) and opens Scene for the
-  options.
+- The Selection panel has no Focus card (decided, 2026-11-30): the selection header's Focus is the way in, Scene's Focus
+  row the place to keep it.
 
 ### Other rows
 
@@ -935,6 +935,11 @@ action is a command run as the person's (`viewer.run`): its result and failure a
   (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click to add, click again to
   remove, Shift+click a range; or type a target (⌘K)." with the menu (the Select mode's clicks, plugin › Events ›
   Bindings).
+- **Shift, one gesture everywhere** (plugin › Selection, The Shift gesture is one): the viewer tells the plugin when
+  Shift is held or let go over it (focused or under the pointer, never a key from a field; let go or the window left
+  ends it: `hover.shift`), so the canvas, the band and any row light what a Shift+click would add (the span from the
+  last pick to the hovered atoms) and the click extends to it; the band's click path (`select` of the sequence runtime's
+  side) extends with Shift held.
 - **The sections**, in order, one open at a time (`viewerSpec.selection.oneOpen`, on; off: each opens and folds on its
   own), each with one Apply (`ActionFooter`) greyed with its reason (EC-70: "Select something first"; a command not
   composed: "… is not part of this viewer"); Measure has none (its kinds' rows are its actions):
@@ -956,11 +961,12 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     among the structure's layers), Remove always shown (`representation.remove-layer`), Clear all
     (`representation.clear-layers` per structure, one group: one step). A layer keeps each structure's own part of the
     selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
-  - **Show as**: Type (a select of the common types) and Replace (a switch, `showOptions`: on, `replace: true`, the
-    others go; off, beside them); `representation.set { target: 'selection', type }`.
-  - **Make a component**: a name (the summary's words to type over; empty: "Name the component"), a type (None allowed):
-    `component.add { label }`, or with a type `representation.set { type, label }` (one step: the component made and
-    shown as the type).
+  - **Show as** (one card with Make a component, mocks › Show as): Type (a select of the common types; None only for a
+    New component), Action (a select: Add beside what is shown, Replace it: `replace: true`, New component), for a New
+    component its Name (the selection's words, `nameOf`, followed until typed over; empty: "Name the component"); one
+    Apply named for what happens (Add, Replace, Make component): `representation.set { target: 'selection', type }`, or
+    `component.add { label }` / `representation.set { type, label }` (one step). A muted hint: a removal is Scene's
+    (Open Scene). The selection bar's Show as opens this card.
   - **Measure and label** (its own model and body, `measure-model.ts`, `measure-view.tsx`; no Apply: a kind's row is the
     action; Prism's section the bar): **Points**, its header saying how many and that the last ones are measured, and
     the measure tool's toggle (the pointer's icon, "Pick points on the canvas · Esc stops", pressed while the tool is
@@ -984,37 +990,49 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     drag one step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its
     points (v5's: `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's
     two (distance unit, text color: each change one `measurement.set-options`).
-  - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`; no Apply: its kinds are its actions,
-    Measure's shape). Built from the core tasks (a ligand's pocket, a slab through an assembly, a volume's inside, the
-    front half off for a figure), each in the fewest presses. **Cut**: the kinds, a row each (a press, Enter or Space
-    adds it; greyed with why): Front away (a plane through the selection's center facing the viewer, or through the
-    middle with nothing selected: `clipping.add`), Slab (`place: 'slab'`: a box keeping a slice, 12 Å deep through the
-    middle or holding a small selection), Around it (`place: 'around'`: a sphere keeping what is within 6 Å of the
-    selection; needs a selection). **New cuts** (a fold while something is selected; its meta what differs):
-    Representations, what they go through (the types the selection is drawn as, by the registry's names,
-    `clipping.representations`' `typeLabel`; the representations field, ui's params §3; every one at first; none: "needs
-    a type to cut"; shown past one type; its form made again only when the types change, so an open checklist stays
-    open) and Keep whole (a switch on the section's value column; on by default only for a small selection, up to
-    `config.clipping.keepWholeMaxAtoms` (300: a ligand, a few residues), off for a larger one (a chain kept whole leaves
-    the cut nothing to cut, and costs a loci pass); set again when the selection changes, the switch overriding it until
-    then; never sent for Around it, which keeps its inside already; the kinds' hints say ", the selection kept whole"
-    while on). Why kinds, not + Add then edit: each core task was four to six presses (add, shape, flip, sizes); now
-    one. One active cut: the clip tool's (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its
-    editor open; a kind and Scene's Clip this… (a plane through what the row draws) and Slab through this…
-    (`place: 'slab'`) make theirs active, a row's name toggles it. **The handles live with the section**: the clip tool
-    is on only while the section is shown (its body's activity: open, its panel showing, its tab on;
-    `ClippingSectionModel.setShown`). Folded, another section opened, another tab, the panel closed or Expand: the tool
-    ends (`tool.clear`), the cut stays; shown again, the cut active before gets its handles back unless another tool is
-    on or the cut is gone (the cuts read again first: one removed or undone while hidden never comes back). The calls
-    run one at a time, each to the latest shown state (a show arriving during a hide's clear is not lost). Esc, Done or
-    another tool while shown is the person's end: nothing comes back. The clip tool turned on while the section is
-    hidden (a command) opens it (`view.show-section`). Why: handles left over a canvas whose editor is closed claim its
-    clicks with nothing saying why. **Cuts**: a row each, keyed by its ref (the list is the refs: a row's own edits
-    never make it again, so its editor and its slider stay under the pointer), reading `models.clipping.cuts` (committed
-    ⊕ pending: a value being dragged shows in the row, the handles and every reader at once), the shape's icon and name
-    ("Plane 1"), what it cuts (a count past three), drawn in the scene (`clipping.show-cut`), remove (the active one's
-    tool ends first). The editor: the shape strip (`clipping.update { shape }`), cut away the other side (or the
-    outside), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion; a box's depth; a
+  - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`; no Apply: its actions make the cut).
+    Built from the core tasks (a ligand's pocket, a slab through an assembly, a volume's inside, the front half off for
+    a figure), each in the fewest presses. **Cut** (the mock `clipping-cut--cut`): the shape chosen once (the strip:
+    Plane, Sphere, Box, Cylinder, Cone; plane at first), then where it goes as actions (ui's `ActionToolbar`, labelled,
+    each greyed with why and its tooltip what it makes for the shape): Through the middle (through the selection's
+    center facing the viewer, or the middle with nothing selected: `clipping.add`; a plane cuts the front away, a box is
+    the slab, `place: 'slab'`, 12 Å deep or holding a small selection), Around the selection (`place: 'around'` with the
+    shape: keeping what is within 6 Å of the selection; needs a selection and a closed shape: a plane has no inside),
+    Draw (pressed while armed; a second press disarms). An added cut keeps its shape: its editor has no shape switch
+    (another shape is another cut; `clipping.update { shape }` stays an agent's). Why: the presets only pre-picked a
+    shape that each cut then offered to switch (the author, 2026-11-30). **Draw** (the mock `clipping-cut--draw`): the
+    draw tool (`clip-draw`, its args the shape and what `clipping.add` takes) is on while armed; a layer over the stage
+    (`clip-draw-layer.tsx`, under the tool's chip) takes the pointer, so the camera's drag is off, a crosshair cursor;
+    press and drag draw the outline dashed (a box the rectangle, a sphere, cylinder and cone a circle from the press, a
+    plane the line and an arrow to the side cut away), what will be cut away dimmed; the release is one `clipping.add`
+    with `drawn` (the press and the release in the canvas's CSS px: the plugin's depth pick and frame, plugin › Tools ›
+    Clipping), one step, then the cut's handles (the clip tool on it, which disarms Draw: one cut a press). A press
+    within the click slop makes nothing and stays armed; Esc cancels a drag first, then the tool. **New cuts** (a fold
+    while something is selected; its meta what differs): Representations, what they go through (the types the selection
+    is drawn as, by the registry's names, `clipping.representations`' `typeLabel`; the representations field, ui's
+    params §3; every one at first; none: "needs a type to cut"; shown past one type; its form made again only when the
+    types change, so an open checklist stays open) and Keep whole (a switch on the section's value column; on by default
+    only for a small selection, up to `config.clipping.keepWholeMaxAtoms` (300: a ligand, a few residues), off for a
+    larger one (a chain kept whole leaves the cut nothing to cut, and costs a loci pass); set again when the selection
+    changes, the switch overriding it until then; never sent for Around the selection, which keeps its inside already;
+    Through the middle's hint says ", the selection kept whole" while on). Why actions, not + Add then edit: each core
+    task was four to six presses (add, shape, flip, sizes); now one or two. One active cut: the clip tool's
+    (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its editor open; an action and Scene's
+    Clip this… (a plane through what the row draws) and Slab through this… (`place: 'slab'`) make theirs active, a row's
+    name toggles it. **The handles live with the section**: the clip tool is on only while the section is shown (its
+    body's activity: open, its panel showing, its tab on; `ClippingSectionModel.setShown`). Folded, another section
+    opened, another tab, the panel closed or Expand: the tool ends (`tool.clear`), the cut stays; shown again, the cut
+    active before gets its handles back unless another tool is on or the cut is gone (the cuts read again first: one
+    removed or undone while hidden never comes back). The calls run one at a time, each to the latest shown state (a
+    show arriving during a hide's clear is not lost). Esc, Done or another tool while shown is the person's end: nothing
+    comes back. The clip tool turned on while the section is hidden (a command) opens it (`view.show-section`). Why:
+    handles left over a canvas whose editor is closed claim its clicks with nothing saying why. **Cuts**: a row each,
+    keyed by its ref (the list is the refs: a row's own edits never make it again, so its editor and its slider stay
+    under the pointer), reading `models.clipping.cuts` (committed ⊕ pending: a value being dragged shows in the row, the
+    handles and every reader at once), the shape's icon and name ("Plane 1"), what it cuts (a count past three; a
+    measurement named once with its value, "Distance 3.81 Å"), drawn in the scene (`clipping.show-cut`), remove (the
+    active one's tool ends first). The editor: cut away the other side (or the outside: an action inside the editor's
+    padding), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion; a box's depth; a
     cone's half-angle; a plane none: a slider), its Representations on the same label column (what it cuts through:
     every representation by its name, the representations field: one transaction from open to close,
     `clipping.update { representations }` at close, one step; None mid-choice shown, refused at close with its reason
@@ -1036,15 +1054,17 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     canvas's Clipping (Settings), an object's `transform` in the representation's own params (the state tree).
   - **Move** (its own model and body, `move-model.ts`, `move-view.tsx`, a chunk loaded when it first opens; no Apply:
     its numbers and handles are its actions; Prism's Move the bar, v5's transform reachable): the models that can be
-    moved (`move.list`: the structures, the shapes and volumes loaded on their own, the particle lists; a row each when
-    several, a press shows one), the one shown: the move tool's, else the selection's structure, else the first. Its
-    row: its name and Move it by hand (the move tool on it: `tool.set { tool: 'move', args: { ref } }`, its handles on
-    the canvas, pressed while on; its tooltip how it stops, "· Esc stops"). Its pose as numbers (`move.pose` as
-    `move.list` reads it): Position (Å, where its center is), Turn axis and Turn (°, from as loaded; v5's axis and
-    angle); the models are `models.move.poses` (committed ⊕ pending: a turn dragged shows in the handles and every
-    reader at once) and each row's edit is a transaction on `models.move.edit(ref)` (`pose:<ref>`, `move.set`; Turn's
-    slider live from press to release, one step, the same element: the body is keyed by the model's ref); the form is
-    made once and loaded in place from the pose shown (an undo; a row held by a press keeps what is being edited). Reset
+    moved (`move.list`: the structures and their components, the shapes and volumes loaded on their own, the particle
+    lists; when several, one compact picker, ui's `Select` grouped by kind, so many loaded stay one control), the one
+    shown: the person's pick, else the move tool's, else the closest holding the selection (`move.closest`: a ligand's
+    component, not its structure; read again as the selection changes, which drops the pick), else the first. Its row:
+    its name and Move it by hand (the move tool on it: `tool.set { tool: 'move', args: { ref } }`, its handles on the
+    canvas, pressed while on; its tooltip how it stops, "· Esc stops"). Its pose as numbers (`move.pose` as `move.list`
+    reads it): Position (Å, where its center is), Turn axis and Turn (°, from as loaded; v5's axis and angle); the
+    models are `models.move.poses` (committed ⊕ pending: a turn dragged shows in the handles and every reader at once)
+    and each row's edit is a transaction on `models.move.edit(ref)` (`pose:<ref>`, `move.set`; Turn's slider live from
+    press to release, one step, the same element: the body is keyed by the model's ref); the form is made once and
+    loaded in place from the pose shown (an undo; a row held by a press keeps what is being edited). Reset
     (`move.reset`: back to as loaded, one step), Done while the handles are on (`tool.clear`). A picked model with the
     handles on moves them to it. v5's matrix is `move.set { matrix }`'s (the command menu). Why numbers and handles
     together: the handles place it by eye, the numbers exactly (v5's transform).
@@ -1073,7 +1093,6 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     Put back (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain,
     the atoms of its history); a select reaches every chain and ligand without selecting it first, and the selection
     stays the default.
-  - **Focus**: Focus, Keep this view (`focus.keep`).
   - Extensions' sections: the `selection-section` slot.
 - **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).
 - **A section asked for** (`view.show-section { view, section }`: the bar's Color, "Measure…", "Clip…") opens, the

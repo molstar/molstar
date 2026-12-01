@@ -85,17 +85,21 @@ describe('the summary and the chip by kind', () => {
 });
 
 describe('the sections filter what they read', () => {
-  it('cells only: Color, Show as, Make a component greyed with their words; Focus and Clipping not', async () => {
+  it('cells only: Color, Show as (its New component too) greyed with their words; Clipping not', async () => {
     await plugin.api.selection.set({ part: cells(14) });
     const why = 'Select atoms first (the selection is 14 volume cells)';
     expect(model.reason.color.value).toBe(why);
     expect(model.reason['show-as'].value).toBe(why);
-    expect(model.reason.component.value).toBe(why);
+    model.showAction.set('component');
+    expect(model.reason['show-as'].value).toBe(why);
+    model.showAction.set('add');
     // Expand to and Around read every part (their levels say why)
     expect(model.needsSelection.value).toBeUndefined();
-    expect(model.reason.focus.value).toBeUndefined();
     expect(model.reason.clipping.value).toBeUndefined();
+    // a closed shape: every Cut action can run (a plane has no inside to keep around)
+    model.clipping.shape.set('sphere');
     expect(model.clipping.kinds.value.every((k) => !k.disabled)).toBe(true);
+    model.clipping.shape.set('plane');
   });
 
   it('atoms and cells: Color applies and says what it uses', async () => {
@@ -121,7 +125,7 @@ describe('Clipping and Focus from any part', () => {
     await plugin.api.selection.set({ part: cells(5) });
     await model.refresh();
     const steps = plugin.models.history.steps.value.length;
-    const r = await model.clipping.add('around');
+    const r = await model.clipping.add('around', 'sphere');
     expect(r?.ok, r?.message).toBe(true);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     const cuts = await plugin.api.clipping.list();
