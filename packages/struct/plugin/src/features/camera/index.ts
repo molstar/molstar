@@ -106,14 +106,46 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     reduced() ? 0 : (args.durationMs ?? config.camera.transition.durationMs);
   /** How every move a command makes eases (plugin › Canvas › Camera, Transitions). */
   const ease = () => ({ easing: config.camera.transition.easing });
-  /** Runs a move, remembered for `camera.back` when the camera moved. */
+  /** A move requested and not yet resolved by the canvas: its camera before (one per view, the first move's). */
+  let unresolved: { readonly done: () => void } | undefined;
+  /**
+   * Runs a move, remembered for `camera.back` when the camera moved. Canvas3D resolves a move at its next frame's commit
+   * (`requestCameraReset`, where the scene's bounds are known): one not settled yet is remembered then, if it moved the
+   * camera (plugin › Canvas › Camera, History).
+   */
   const move = (args: ViewArg, f: () => void, message: string): StructCommandReturn<unknown> => {
     const c = canvas(args);
+    const id = viewId(args);
     const before = c.camera.getSettledSnapshot();
+    const { near, far } = c.camera;
     f();
-    if (sameSnapshot(before, c.camera.getSettledSnapshot())) return Unchanged('The camera is already there');
-    model.remember(viewId(args), before, c.camera.near, c.camera.far);
-    model.sync(viewId(args), c.camera);
+    if (!sameSnapshot(before, c.camera.getSettledSnapshot())) {
+      unresolved?.done();
+      model.remember(id, before, near, far);
+      model.sync(id, c.camera);
+      return { changed: true, message };
+    }
+    // nothing left for a frame (a canvas that applied the move at once): the camera did not move
+    if (c.isIdle) return Unchanged('The camera is already there');
+    // a frame's commit resolves it: the first one after this (the subject replays its last value at once)
+    if (!unresolved) {
+      let replay = true;
+      const sub = c.commited.subscribe(() => {
+        if (replay) return;
+        watch.done();
+        if (sameSnapshot(before, c.camera.getSettledSnapshot())) return;
+        model.remember(id, before, near, far);
+        model.sync(id, c.camera);
+      });
+      replay = false;
+      const watch = {
+        done: () => {
+          sub.unsubscribe();
+          if (unresolved === watch) unresolved = undefined;
+        },
+      };
+      unresolved = watch;
+    }
     return { changed: true, message };
   };
   const viewParam = { view: optional(PD.Text(DefaultView)) };

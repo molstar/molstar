@@ -176,7 +176,7 @@ describe('the camera model (plugin › Canvas › Camera)', () => {
 });
 
 describe('the camera on a view the loop draws (a reset resolved at the next frame, as Canvas3D does)', () => {
-  it('after an idle gap, Reset then Orient each run a transition over the configured duration', async () => {
+  it('after an idle gap, Reset then Orient each run a transition over the configured duration; each finished move is remembered, Back steps them', async () => {
     const standIn = standInCanvasHost(undefined, { deferredReset: true });
     await p.plugin.attachCanvas(standIn.host);
     const { clock, loop } = (p.plugin as unknown as { host: { clock: ManualClock; loop: EngineLoop } }).host;
@@ -190,17 +190,18 @@ describe('the camera on a view the loop draws (a reset resolved at the next fram
     const drain = async () => {
       for (let i = 0; i < 100 && clock.pendingFrames > 0; i++) await step(16);
     };
-    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    expect((await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } })).changed).toBe(true);
     await drain();
     const start = at();
     const { durationMs } = p.plugin.config.camera.transition;
+    const history = () => p.models.camera.history().value.map((c) => c.position.map(Math.round));
     const ends: Vec3[] = [];
     for (const id of ['camera.reset', 'camera.orient']) {
       // the canvas idle for seconds: no frame asked for, the clock moves on
       expect(clock.pendingFrames).toBe(0);
       clock.step(5000);
       const from = at();
-      await p.run(id);
+      expect((await p.run(id)).changed).toBe(true);
       // sampled across the duration: away from where it was, short of where it goes, until the duration is over
       const samples: { d: number; moving: boolean }[] = [];
       for (let t = 0; t <= durationMs + 50; t += 50) {
@@ -219,6 +220,14 @@ describe('the camera on a view the loop draws (a reset resolved at the next fram
       expect(samples.at(-1)!.moving).toBe(false);
       ends.push(to);
     }
+    // each move remembered at the commit that resolved it: the camera before Reset, then the one before Orient
+    expect(history().slice(-2)).toEqual([[...start].map(Math.round), [...ends[0]].map(Math.round)]);
+    expect((await p.run('camera.back')).changed).toBe(true);
+    await drain();
+    expect(Vec3.distance(at(), ends[0])).toBeLessThan(1e-3);
+    expect((await p.run('camera.back')).changed).toBe(true);
+    await drain();
+    expect(Vec3.distance(at(), start)).toBeLessThan(1e-3);
   });
 });
 
