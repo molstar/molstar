@@ -56,3 +56,14 @@ Entries as `feedback.md` › How to add an entry:
   the full frame; dragging the box's handles sets a manual crop; each change one step; the switch, the buttons and the
   box always agreeing, the exported image the box shown; the controls in a row below the preview (the entry above) —
   major — decision: here (FIX-1)
+
+### Found by FIX-1 (not the author's; decisions open)
+
+- Export › Image, crop in the Light theme — saw (FIX-1's look): Auto-crop and Crop find no content: the look's
+  `background.color` is 0 but the export's picture comes out white, so `contentBox` sees the whole frame (the viewer's
+  `#contentCrop` and the plugin's `render.ts` `crop: 'auto'`); the image pass seems not to read
+  `renderer.backgroundColor` — likely an engine change (the author's word) — expected: crop finds the content on any
+  background — major — decision: open
+- Sequence band › Every chain apart, the rulers — saw (FIX-1's look): no chain names on the rows' rulers (one section a
+  unit); chain D's short ruler ticks read "1.7999999999998" — expected: each row's chain name as in the collapsed rows;
+  ticks on whole residue numbers — minor — decision: open
