@@ -621,14 +621,15 @@ row has them.
 - **Apart from the tree**: a `ViewDivider` between them (`@molstar/ui`'s hairline across the view, styles §8.4), the
   inspector's pinned header a step below it on the view's inset. No resizable split: the shell's splitters are its
   layout's, not a view's (the author asked for one only "if the shell has one").
-- **Fixed height** (320 px) under the tree; the picked node's, else "Pick a row to see it here."; a node that goes
-  closes it (EC-37). One `NodeInspector` per picked node, made again for another node and for a new definition (its
-  `formShape`: the params, each choice list, the choices not loaded; a type or theme that loaded), else loaded in place;
-  the node's params and definition read by `scene.read-node` (plugin › Scene › Read a node), again each time its version
-  moves; never made again under an open edit (`NodeInspector.editing`: a drag's transaction, a picker's press), the node
-  read again when the last one ends. The full form's Type, Color theme and Size theme list the plugin's catalog (plugin
-  › Themes › Catalog), a pick of one not loaded registering it first. Why: a form kept from the first inspection never
-  offered what loaded after (§late-parts-read-now).
+- **The room under the tree** down to the pane's bottom (ui's `viewPart('rest')`: at least 320 px, the tree shrinking to
+  scroll first; what it shows never moves the tree), one scroll for its body (ui's `PinnedHeader`); the picked node's,
+  else "Pick a row to see it here."; a node that goes closes it (EC-37). One `NodeInspector` per picked node, made again
+  for another node and for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a
+  type or theme that loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin ›
+  Scene › Read a node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`:
+  a drag's transaction, a picker's press), the node read again when the last one ends. The full form's Type, Color theme
+  and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first.
+  Why: a form kept from the first inspection never offered what loaded after (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
@@ -899,12 +900,13 @@ code: `@molstar/struct-plugin/testing-picks`).
   (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's; under Text its Compact
   switch), Letters (a select: Plain, Residue classes, Hydrophobicity: `sequence.set-colors`; a scheme of long names,
   ui's styles §5), Chains (All or None as a strip, its value "2 of 4" while picked by hand; a search by chain id, label
-  or author; the checklist, virtual, seven rows high, a row a polymer chain with its entity muted, `role="checkbox"`;
-  Every chain apart) through one `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and
-  Legend (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order),
-  an eye each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one
-  `sequence.set-tracks`, one step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2).
-  Why a search and a virtual list: a structure of 1,000 chains is usable.
+  or author; the checklist, virtual, as tall as its rows up to half the inspector (ui's `listHeight`, at least seven
+  rows), a row a polymer chain with its entity muted, `role="checkbox"`; Every chain apart) through one
+  `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and Legend
+  (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order), an eye
+  each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one
+  step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a search and a virtual
+  list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).

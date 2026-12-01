@@ -18,7 +18,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { FormGroup } from '@molstar/ui/components/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { VirtualList } from '@molstar/ui/components/virtual-list/virtual-list';
+import { listHeight, VirtualList } from '@molstar/ui/components/virtual-list/virtual-list';
 import { type Child, For, onCleanup, Show } from '@molstar/ui/dom';
 import { PinnedHeader, SwitchRow, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
@@ -35,9 +35,6 @@ import {
   styleOf,
   toggleBand,
 } from './sequence-menu.js';
-
-/** The checklist's height (px): seven rows, then it scrolls (a long list never pushes the tracks away). */
-export const ChecklistHeightPx = 7 * 24;
 
 /** A chain of the checklist: a check where it sits, its chain ids, its entity muted; a press turns it on or off. */
 function ChainRow(props: { model: SequenceInspectorModel; chain: SequenceChain }) {
@@ -176,7 +173,8 @@ export function SequenceInspector(props: {
             style={derive(
               model.chains,
               (c) =>
-                `height: ${Math.min(ChecklistHeightPx, Math.max(1, c.length) * 24)}px; display: flex; flex-direction: column; min-height: 0;`,
+                // as tall as its rows, capped by the inspector's height (ui's `listHeight`): one scroll for a few chains
+                `height: ${listHeight(c.length)}; display: flex; flex-direction: column; min-height: 0;`,
             )}
           >
             <VirtualList items={model.rows} itemKey={(c) => c.id} role="group" aria-label="Chains shown in the band">

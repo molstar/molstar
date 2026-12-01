@@ -172,6 +172,12 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   &[data-view-part="fill"] {
     flex: 1 1 0;
   }
+
+  &[data-view-part="rest"] {
+    min-height: var(--msui-part-least, 320px);
+    flex: 1 1 0;
+    container-type: size;
+  }
 }
 
 .msui-shell-view-divider {

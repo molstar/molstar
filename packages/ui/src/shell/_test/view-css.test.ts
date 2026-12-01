@@ -20,6 +20,13 @@ const rule = (text: string, selector: string) => {
 describe('view CSS', () => {
   const view = css('shell/_generated/view.module.css.ts');
 
+  it('the last part (an inspector under a list): the room the parts above leave, at least its least, a size container (styles §8.4)', () => {
+    const rest = rule(view, '  &[data-view-part="rest"]');
+    expect(rest).toContain('flex: 1 1 0');
+    expect(rest).toContain('min-height: var(--msui-part-least, 320px)');
+    expect(rest).toContain('container-type: size');
+  });
+
   it('a list that fills a view reaches through the view’s padding: its viewport ends on the frame’s edge (shell §3.1)', () => {
     expect(rule(view, '.msui-shell-view-frame')).toContain('--msui-scroll-edge: var(--msui-view-pad)');
   });
