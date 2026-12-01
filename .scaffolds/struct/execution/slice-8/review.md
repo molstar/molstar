@@ -43,6 +43,12 @@ Started 2026-12-01 (the author: "starting of review records, then we sort").
   edge (the author: "the top level ones should get the arrow all the way to the right"); one shared `@molstar/ui` row
   that the host renders for every section, built-in or an extension's, so they can't differ — minor — source: author
   (the screenshot) — decision: open
+- Home, the "Download" section (`data.download`, `packages/struct/plugin/src/features/data-loads/index.ts:101`; v5's
+  tree root `Download` transformer: raw text or bytes as a data node) — saw: "Download" beside "Download file" (which
+  opens what it reads), the two told apart only by their descriptions; the comment above it garbled ("v5's and / v5's
+  Download") — expected: "Download data" (the author: "download -> download data?"), the action's label and Home's
+  form title (`home-forms.ts` 248, 269, 344 where they are this action's); the comment fixed — minor — source: author —
+  decision: open
 
 ### Code and comments
 
