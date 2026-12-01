@@ -77,9 +77,17 @@ function trackListeners() {
       if (fn) live.delete(key(t, type, fn, o));
       return remove.call(this, type, fn, o);
     };
+    // the methods are the prototype's: put back by deleting the own ones (assigned back, they would shadow it, and a
+    // later file in the worker spying on `EventTarget.prototype` would not see the window's and the document's calls)
+    const own = Object.hasOwn(t, 'addEventListener');
     restore.push(() => {
-      t.addEventListener = add;
-      t.removeEventListener = remove;
+      if (own) {
+        t.addEventListener = add;
+        t.removeEventListener = remove;
+      } else {
+        delete (t as Partial<EventTarget>).addEventListener;
+        delete (t as Partial<EventTarget>).removeEventListener;
+      }
     });
   }
   return {
