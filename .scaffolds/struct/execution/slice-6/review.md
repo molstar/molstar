@@ -15,13 +15,13 @@ Entries as `feedback.md` › How to add an entry:
   its properties inside it ("why does the unit cell get a 2nd sub-menu?") — expected: the properties right under the
   header; the cause: `OtherInspector` (`views/scene/scene-other-rows.tsx` ~495) wraps every other row's body in an
   `Expandable` titled with the row's label (the tree row's fold, `rows.fold`), so every extension's row shows it too;
-  the fold stays on the tree row's inline body only — minor — decision: here (FIX-1)
+  the fold stays on the tree row's inline body only — minor — decision: here (FIX-1) — fixed `bcdf63470`
 - Scene › the inspector (1RB8, Sequence picked) — saw: the inspector's body stops about a third of the pane above its
   bottom: "Ruler" cut off under a fade, a blank band below it to the pane's end; the chains' list scrolls inside it
   with its own bar; Style (Tracks | Text) not in view (scrolled out above the chains, or missing); the author: "the
   scene panel still has broken layout :///" (still: slice-5's Scene layout entries) — expected: the inspector fills the
   pane below the tree to its bottom, one scroll for its body (the chains' list grows with it, or is capped by a shared
-  rule, not a fixed height), its first row (Style) in view when picked — major — decision: here (FIX-1)
+  rule, not a fixed height), its first row (Style) in view when picked — major — decision: here (FIX-1) — fixed `bcdf63470`
 
 ### Sequence band
 
@@ -33,29 +33,29 @@ Entries as `feedback.md` › How to add an entry:
   selection on the band marks only copy 1 on the structure (one small patch on a 60-copy capsid) — expected: when the
   band collapses the copies into one row, its hover and its selection mark every copy it stands for (decided, the author: "selection too, mark
   all copies"), through the link's loci (the author: "if we are showing all copies collapsed into 1 in the seq viewer, maybe we
-  should highlight all of them?"); "Every chain apart" keeps one copy a row — major — decision: here (FIX-1)
+  should highlight all of them?"); "Every chain apart" keeps one copy a row — major — decision: here (FIX-1) — fixed `bcdf63470`
 
 - Sequence band › the feature tracks (secondary structure, and the like) — saw: helices fill the track's full height,
   flush with its top and bottom edges (the strands' arrows and the coil line centred), in Tracks and when zoomed in —
   expected: a vertical inset in every feature track, one value shared by the tracks (Seq*'s track layout, a token), so a
-  block sits inside its track as the letters sit in theirs — minor — decision: here (FIX-1)
+  block sits inside its track as the letters sit in theirs — minor — decision: here (FIX-1) — fixed `bcdf63470`
 - Sequence band › the ruler, the hover mark (the blue tick on the ruler's rail) — saw: it appears where the pointer first
   enters the band and stays there while the pointer moves along; it moves only after the pointer leaves and comes back
   in — expected: the mark follows the hovered position at every move, and goes when the pointer leaves — major —
-  decision: here (FIX-1)
+  decision: here (FIX-1) — fixed `bcdf63470`
 ### Export
 
 - Export › Image & animation › Image, the preview's crop controls — saw: Auto-crop, Crop and Reset crop float over the
   preview's top-left, over the picture and the crop box's handles; the preview sits to the right of its well with a
   blank strip on its left — expected: the crop buttons outside the preview (a toolbar row above or below it, never over
-  the selection), the preview centred in its well — minor — decision: here (FIX-1)
+  the selection), the preview centred in its well — minor — decision: here (FIX-1) — fixed `bcdf63470`
 - Export › Image, cropping's logic — saw: the three buttons' logic "just broken and doesn't make sense" (the author) —
   expected: v5's model (`plugin/ui/src/viewport/screenshot.tsx` `CropControls`, the screenshot helper): **Auto-crop** a
   switch, "Auto-crop On/Off" (on: every render crops to the content; the box follows); off, **Crop** crops once to the
   content now (the helper's `autocrop()`), and **Reset crop** (shown only when the box isn't the full frame) restores
   the full frame; dragging the box's handles sets a manual crop; each change one step; the switch, the buttons and the
   box always agreeing, the exported image the box shown; the controls in a row below the preview (the entry above) —
-  major — decision: here (FIX-1)
+  major — decision: here (FIX-1) — fixed `bcdf63470`
 
 ### Found by FIX-1 (not the author's; decisions open)
 
@@ -66,4 +66,4 @@ Entries as `feedback.md` › How to add an entry:
   background — major — decision: open
 - Sequence band › Every chain apart, the rulers — saw (FIX-1's look): no chain names on the rows' rulers (one section a
   unit); chain D's short ruler ticks read "1.7999999999998" — expected: each row's chain name as in the collapsed rows;
-  ticks on whole residue numbers — minor — decision: open
+  ticks on whole residue numbers — minor — decision: here (FIX-1's round) — fixed `bcdf63470`

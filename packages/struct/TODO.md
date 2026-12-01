@@ -102,7 +102,11 @@
 - **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS and the hover label is relayed
   from the band's pane; `@molstar/ui`'s shell should offer a seamless `top` view and a HoverLabel over more than one
   area, replacing both.
-- **The Copies control** (SEQUENCE, slice-5): an assembly's copies of a chain show as one block (`A ×60 · copy 1`); the
-  Sequence inspector's choice of copy, or every copy, is not built.
+- **The Copies control** (SEQUENCE, slice-5; FIX-1, slice-6): an assembly's copies of a chain show as one row (`A ×60`)
+  whose hover and selection reach every copy; a choice of one copy in the Sequence inspector is not built.
+- **A lazy part's settings** (EXT-DATA, slice-6): the host doesn't apply a lazy extension part's `settings` (PDBe's
+  and RCSB's autoAttach, showTooltip, server URL; their defaults equal v5's).
+- **Stub-declared representations** (EXT-DATA, slice-6): a stub can't declare a representation, so RCSB's clashes are in
+  the catalog only after RCSB loads (reachable meanwhile through its preset and `rcsb.show-clashes`).
 - **Animation's v5 gaps** (SHELL, slice-5; F-ANIM-3): Unwind assembly, Spin structure and state interpolation need
   plugin `animation.*` commands.
