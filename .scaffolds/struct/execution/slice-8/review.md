@@ -50,6 +50,17 @@ Started 2026-12-01 (the author: "starting of review records, then we sort").
   form title (`home-forms.ts` 248, 269, 344 where they are this action's); the comment fixed — minor — source: author —
   decision: open
 
+### Scene
+
+- Scene, the tree and the inspector (1TQN; Components open, then folded) — saw: the divider and the inspector move up
+  and down as rows fold and open (the tree hugs its rows above a minimum: SHELL's "the tree hugs its rows", PATTERNS-2's
+  item 9 "a minimum, then it hugs"; the viewer spec › Inspector "the tree shrinking to scroll first") — expected: a
+  fixed split: the tree and the inspector keep one ratio of the pane, the tree scrolling inside its part, so the UI
+  doesn't move (the author: "i would like to ratio between the tree and inspect to stay the same so it the ui doesn't
+  move"; slice-5's "the scene tree should have a minimal height" now a fixed part); the same for the State tree's split
+  (`keptSplit`) if it hugs; a spec change (viewer › Inspector) — major — source: author (two screenshots) — decision:
+  open
+
 ### Code and comments
 
 - `storybook/packages.ts` 45, 52 — saw: Struct*'s entry called "its design mocks", Seq*'s "the new implementation" —
