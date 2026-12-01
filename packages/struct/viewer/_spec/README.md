@@ -931,8 +931,10 @@ code: `@molstar/struct-plugin/testing-picks`).
   `plugin.models.frames`, play while `models.trajectory.playing` is it; a seek `trajectory.set-frame`, one request in
   flight, the latest wins, EC-111; play and pause `trajectory.play`, `stop`), its frames called "Model". A pick shows
   its inspector: the header ("Frames of 1CBS", "Model 3 of 10" muted), the row, then one form: Mode (Loop, Palindrome,
-  Once: `trajectory.set-options { mode }`), Seconds per pass (`secondsPerPass`), and with a box, Periodic box (Molecules
-  whole, Into the box, No jumps, As in the file: `trajectory.set-periodic`, a step).
+  Once: `trajectory.set-options { mode }`), v5's Direction (not a palindrome's), Timing (Fixed, Computed, Sequential)
+  and its rate (Seconds per pass, Target FPS or Max FPS; `playbackParams`, `views/trajectory/frames.ts`, the one form
+  the Animation panel draws too), and with a box, Periodic box (Molecules whole, Into the box, No jumps, As in the file:
+  `trajectory.set-periodic`, a step).
 - **Over the canvas** (F-TRAJ-3, `framesChrome`): what plays (`framesPlayer`: a structure's frames, else a particle
   list's: one player at a time) while its row is on screen (Scene the open, unfolded panel, no card), a chip in the
   bottom row (`trajectory`: "Model 3 of 10" or "Frame 3 of 40", which opens Scene, and Pause); otherwise the full bar in
@@ -1485,11 +1487,11 @@ run as the person's.
 (`animation-model.ts`). Every action a command run as the person's; a refusal said on the status line.
 
 - **Play**: the animation (a choice of what this plugin plays: Camera spin and Camera rock, v5's trackball animations
-  with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with the mode
-  and seconds a pass, `trajectory.set-options` then `trajectory.play`, with the trajectory feature; Snapshots,
-  `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop stops everything that plays,
-  the camera's and the frames alike, started here or elsewhere; Play stops the others first); the footer says what
-  plays.
+  with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with v5's
+  trajectory options (mode, direction, timing and its rate), `trajectory.set-options` then `trajectory.play`, with the
+  trajectory feature; Snapshots, `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop
+  stops everything that plays, the camera's and the frames alike, started here or elsewhere; Play stops the others
+  first); the footer says what plays.
 - **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
   (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
 - **State animations** (v5's, `animation.play`, plugin › Canvas › Animation): Unwind assembly (the duration, Loop, the

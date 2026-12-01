@@ -60,7 +60,11 @@ export { Structure } from './features/structure/index.js';
 export { Superposition } from './features/superposition/index.js';
 export {
   type Periodic,
+  type PlaybackDirection,
   type PlaybackMode,
+  type PlaybackOptions,
+  type PlaybackTiming,
+  playbackOptionParams,
   Trajectory,
   type TrajectoryFrame,
   type TrajectoryFrames,

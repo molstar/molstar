@@ -405,6 +405,9 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.trajectory.setFrame({ structure: 'x' });
   // @ts-expect-error: a playback mode is loop, palindrome or once
   await plugin.api.trajectory.setOptions({ mode: 'bounce' });
+  await plugin.api.trajectory.setOptions({ direction: 'backward', timing: 'computed', targetFps: 60 });
+  // @ts-expect-error: v5's timings are fixed, computed or sequential
+  await plugin.api.trajectory.setOptions({ timing: 'fast' });
   // The `loaded` behaviors' params.
   await plugin.behaviors.update('camera.behavior.frame-on-load', { when: 'every-load' });
   // @ts-expect-error: frame-on-load's `when` is first-load or every-load

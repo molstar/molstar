@@ -81,7 +81,35 @@ describe('the Animation panel (viewer › Animation)', () => {
     expect(Object.keys(m.choice('explode').form.params)).toEqual(['durationMs']);
     expect(Object.keys(m.choice('spin').form.params)).toEqual(['speed', 'axis']);
     expect(Object.keys(m.choice('rock').form.params)).toContain('angle');
-    expect(Object.keys(m.choice('frames').form.params)).toEqual(['mode', 'secondsPerPass']);
+    expect(Object.keys(m.choice('frames').form.params)).toEqual([
+      'mode',
+      'direction',
+      'timing',
+      'secondsPerPass',
+      'targetFps',
+      'maxFps',
+    ]);
+  });
+
+  it("the frames' form is v5's trajectory options: the direction, the timing and its rate, passed to set-options", async () => {
+    const m = new AnimationModel(plugin);
+    m.picked.set('frames');
+    const form = m.choice('frames').form;
+    const params = form.params as Record<string, { hideIf?: (v: object) => boolean }>;
+    const shown = () => Object.keys(params).filter((k) => !params[k].hideIf?.(form.values.value as object));
+    expect(shown()).toEqual(['mode', 'direction', 'timing', 'secondsPerPass']);
+    form.set('timing' as never, 'computed' as never);
+    form.set('direction' as never, 'backward' as never);
+    expect(shown()).toEqual(['mode', 'direction', 'timing', 'targetFps']);
+    ran = [];
+    await m.play();
+    expect(ran.find((r) => r.id === 'trajectory.set-options')?.args).toMatchObject({
+      direction: 'backward',
+      timing: 'computed',
+      targetFps: 30,
+    });
+    expect(plugin.models.trajectory.value).toMatchObject({ direction: 'backward', timing: 'computed' });
+    await plugin.commands.run('trajectory.set-options', { direction: 'forward', timing: 'fixed' });
   });
 
   it('Play runs the trackball as the device setting, Stop turns it off; one plays at a time', async () => {

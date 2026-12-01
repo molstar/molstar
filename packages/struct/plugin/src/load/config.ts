@@ -87,8 +87,16 @@ export interface DataConfig {
   trajectory: {
     /** Playback: `loop`, `palindrome` or `once`. */
     mode: 'loop' | 'palindrome' | 'once';
-    /** 5: one pass over every frame. */
+    /** 5: one pass over every frame (`timing: 'fixed'`). */
     secondsPerPass: number;
+    /** `forward` (v5's): a backward loop or pass runs from the last frame. */
+    direction: 'forward' | 'backward';
+    /** v5's duration: `fixed` (a pass in `secondsPerPass`), `computed` (`targetFps`), `sequential` (`maxFps`). */
+    timing: 'fixed' | 'computed' | 'sequential';
+    /** 30: frames a second, a pass as long as its frames take (`computed`). */
+    targetFps: number;
+    /** 30: at most so many frames a second, every frame shown (`sequential`). */
+    maxFps: number;
   };
 }
 
@@ -264,6 +272,6 @@ export function DataConfigDefaults(): DataConfig {
     },
     files: { mvsMultiple: 'merge' },
     mvs: { extensions: true },
-    trajectory: { mode: 'loop', secondsPerPass: 5 },
+    trajectory: { mode: 'loop', secondsPerPass: 5, direction: 'forward', timing: 'fixed', targetFps: 30, maxFps: 30 },
   };
 }
