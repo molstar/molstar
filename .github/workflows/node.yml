@@ -26,6 +26,11 @@ jobs:
         run: pnpm format:check
       - name: Lint
         run: pnpm lint
+      # @molstar/ui's generated files (the CSS modules, the spacing scale, the icons) and the Storybook's configuration
+      - name: Check @molstar/ui's generated styles and icons
+        run: pnpm -C packages/ui run styles:check && pnpm -C packages/ui run icons:check
+      - name: Type-check the Storybook configuration
+        run: pnpm -C storybook run typecheck
 
   # The test lanes (AGENTS.md, Tests): the quick lane in shards, the medium lane (with the native GL suite) and the
   # WebGPU tests on Dawn beside them; the heavy lane and the visual smoke tests run nightly and on demand
