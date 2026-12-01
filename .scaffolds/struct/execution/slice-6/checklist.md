@@ -57,7 +57,7 @@
       box, theme strength); Snapshots' gaps (a thumbnail on Add, play on load); Sequence's gaps; Animation's (Unwind,
       Spin, state interpolation)
 
-- [ ] the tests' waits too tight for a busy machine (compose, debug-helpers, home-view, looks, scene-view: timed out
+- [x] (`858ee26ac`: condition waits, lazy chunks waited on, 120 s timeouts as a hang detector; 8 runs green, shuffled and concurrent) the tests' waits too tight for a busy machine (compose, debug-helpers, home-view, looks, scene-view: timed out
       at load 85, green alone) and two flakes on a quiet machine (`include-words`, debug helpers' viewer test): fixed
       (§ci-enforces)
 - [x] a quick lane timing on a quiet machine after V5-GAPS merges: 29–33 s of 40 (load 4–13), two flakes (in the line above)

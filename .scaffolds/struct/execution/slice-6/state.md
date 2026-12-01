@@ -10,7 +10,6 @@ the lanes and stages as listed, all 12 extensions in. TESTS, SCENE-FORMS, PATTER
 ## In progress
 
 - 2026-12-01: DOCS, strong (a fresh agent), `briefs/docs.md`, worktree `.claude/worktrees/docs`.
-- 2026-12-01: the quick lane's two flakes (`include-words`, debug helpers' viewer test; 1 in 3 each on a quiet machine) and the waits too tight under load, on TESTS-2's agent, worktree `.claude/worktrees/flakes`.
 
 ## Owners
 
