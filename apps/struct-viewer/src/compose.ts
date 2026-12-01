@@ -45,6 +45,9 @@ import {
 } from '@molstar/struct-viewer';
 import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
+/** The look's secondary mark tone in the app (red; the engine's default is a brown). */
+const MarkSecondaryColor = 0xe5001a;
+
 /**
  * The app's plugin spec: the default one, on the app's read policy (plugin › Security › Defaults: `app`), with the
  * geometry export (the geo-export extension's `export.geometry`, its exporters loaded at the first export), the
@@ -69,7 +72,12 @@ export function appPluginSpec(): StructPluginSpec {
       Zenodo,
       G3d,
     ],
-    config: { security: { host: 'app' } },
+    config: {
+      security: { host: 'app' },
+      // the box's two tones apart from the select's green, the highlight's pink and pLDDT's bands (the engine's brown
+      // read olive where it was mixed in over them)
+      canvas: { lookDefaults: { marking: { markSecondaryColor: MarkSecondaryColor } } },
+    },
   };
 }
 

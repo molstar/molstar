@@ -70,7 +70,7 @@ describe('the app', () => {
     try {
       await plugin.settle();
       expect(standIn.props.renderer.markPrimaryColor).toBe(0xc026d3);
-      expect(standIn.props.renderer.markSecondaryColor).toBe(0x8d6e63);
+      expect(standIn.props.renderer.markSecondaryColor).toBe(0xe5001a);
     } finally {
       await viewer.dispose();
       await plugin.dispose();
@@ -510,7 +510,7 @@ describe("the app's Model Archive (lazy)", () => {
       await settle();
       const rgb = (c: number) => `rgb(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255})`;
       const bar = (k: string) => el.querySelector<HTMLElement>(`[data-pae-range="${k}"]`)!.style.background;
-      expect(bar('scored')).toBe(rgb(0x8d6e63));
+      expect(bar('scored')).toBe(rgb(0xe5001a));
       expect(bar('aligned')).toBe(rgb(0xc026d3));
       // a tone changed in the look (the settings' Marking): the plot follows, its bars and its diagonal segments
       await plugin.commands.run('canvas.set', {
@@ -522,7 +522,7 @@ describe("the app's Model Archive (lazy)", () => {
       const seg = (r: string) => el.querySelector(`[data-pae-diagonal-range="${r}"]`)!.getAttribute('stroke');
       expect([seg('aligned'), seg('scored')]).toEqual(['#22aa44', '#3366ff']);
       await plugin.commands.run('canvas.set', {
-        look: { marking: { markPrimaryColor: 0xc026d3, markSecondaryColor: 0x8d6e63 } },
+        look: { marking: { markPrimaryColor: 0xc026d3, markSecondaryColor: 0xe5001a } },
       });
       await settle();
       expect(plugin.models.highlight.marks.value.get('model-archive.pane.pae')?.map((m) => m.tone)).toEqual([

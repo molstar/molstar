@@ -2161,7 +2161,8 @@ and a selection (bit 2) is drawn as today; precedence hover > select > primary >
 residue the primary wins (one color a residue, as the plot's outline is the primary's). Why: the author kept the box's
 ranges visible while pointing at the plot or a residue ("Yes, keep them"). The tones are one source, the look's (Canvas
 › Look and device: `marking.markPrimaryColor` and `markSecondaryColor`, beside the highlight and select colors, in the
-same settings form, saved with the look and undone with it; the engine's defaults `#c026d3` fuchsia and `#8d6e63` brown,
+same settings form, saved with the look and undone with it; the engine's defaults `#c026d3` fuchsia and `#8d6e63` brown (the app's secondary `#e5001a`: the brown read olive over
+pLDDT's bands),
 a host's through `config.canvas.lookDefaults`; a look saved before them reads the defaults, `markTonesOf`; why the look:
 the author asked for the colors to be configurable as the highlight's are; defaults: apart from what they are drawn over
 and beside, pLDDT's four bands, the highlight's pink, the select's green and the PAE heat map's greens, by at least 47
