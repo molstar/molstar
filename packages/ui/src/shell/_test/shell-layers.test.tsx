@@ -513,6 +513,21 @@ describe('ShellView: compact', () => {
     m.dispose();
   });
 
+  it('hides the sheet and its bar with the rail; the rail toggle brings them back', () => {
+    const m = mountShell([probeView('layers', { compactBar: true })], { mode: 'compact' });
+    const sheet = () => m.q('[role="tablist"][aria-label="Views"]')!.closest<HTMLElement>('[data-tip-edge]')!;
+    expect(sheet().hidden).toBe(false);
+    m.shell.toggleRail(false);
+    flush();
+    expect(sheet().hidden).toBe(true);
+    const show = button(m.main(), 'Show controls');
+    expect(show).not.toBeNull();
+    show!.click();
+    flush();
+    expect(sheet().hidden).toBe(false);
+    m.dispose();
+  });
+
   it('starts compact by its option', () => {
     const m = mountShell([probeView('layers', { compactBar: true })], { mode: 'compact' });
     expect(m.q('[role="tablist"][aria-label="Views"]')).not.toBeNull();

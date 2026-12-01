@@ -414,7 +414,9 @@ keeps its state (a canvas is not rebuilt).
   by a `show`, a window opened or raised: a window is a card here); a bar button picked again closes the sheet; its ✕
   closes the card or the window, or the sheet. The bar holds the `compactBar` views docked beside the main area; the
   rest are under More. The main area's region and top stay as they are: their views are never in the sheet (a body is in
-  one frame; taken into the sheet, its pane would be blank). No windows layer, no rail toggle.
+  one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`, an
+  app's "hide the controls") hides the sheet and its bar too, and the rail's toggle in the main area's corner brings
+  them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
 - **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,
