@@ -639,9 +639,11 @@ row has them.
   for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a type or theme that
   loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin › Scene › Read a
   node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`: a drag's
-  transaction, a picker's press), the node read again when the last one ends. The full form's Type, Color theme and Size
-  theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first. Why: a
-  form kept from the first inspection never offered what loaded after (§late-parts-read-now).
+  transaction, a picker's press), the node read again when the last one ends; a second pointer down while a press is
+  open ends that press first (committed), and a press ends at its own pointer's release only (`beginGesture`'s gesture
+  passed to `endGesture`). Why: a replaced press orphaned its transactions (`editing` stuck). The full form's Type,
+  Color theme and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering
+  it first. Why: a form kept from the first inspection never offered what loaded after (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking

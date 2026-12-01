@@ -472,6 +472,35 @@ describe('the scene inspector', () => {
     expect(plugin.models.scene.get(id)).toBeDefined();
   });
 
+  it('a second pointer down while a press is open ends the open one first: nothing orphaned, a stale release ends nothing', async () => {
+    const m = make();
+    await inspectCartoon();
+    const i = m.current.value!;
+    const steps = plugin.models.history.steps.value.length;
+    const first = i.beginGesture();
+    i.setUniform(0xff0000);
+    await read();
+    // the second pointer, before the first's release
+    const second = i.beginGesture();
+    i.setUniform(0x00ff00);
+    await read();
+    // the first pointer's release, heard late: the second press stays open
+    i.endGesture(false, first);
+    expect(i.editing).toBe(true);
+    i.endGesture(false, second);
+    // ended once: a second end of the same press does nothing
+    i.endGesture(false, second);
+    const idle = await Promise.race([
+      plugin.commands.transactions.idle().then(() => true),
+      new Promise<boolean>((r) => setTimeout(() => r(false), 2000)),
+    ]);
+    expect(idle).toBe(true);
+    await read();
+    expect(i.editing).toBe(false);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+    expect((i.inspection.params as any).colorTheme.params.value).toBe(0x00ff00);
+  });
+
   it('the eye through `models.scene.edit`: every reader of the node flips in the flush it is pressed, one step', async () => {
     const m = make();
     const id = await inspectCartoon();

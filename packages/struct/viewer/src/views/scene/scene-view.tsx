@@ -558,13 +558,22 @@ function NodeView(props: {
   // begins before the press reaches its control (capture: a histogram's drag runs at the press itself); its
   // end is heard on capture too (a control that stops the release still ends it) and taken after the release's own
   // handlers, a task later (the drag's last run, where it was let go, is the gesture's)
-  const begin = () => {
-    i.beginGesture();
-    const end = (e: Event) => {
+  // a second pointer down while a press is open ends the open one first (`beginGesture`), its listeners dropped; a
+  // press ends at its own pointer's release only
+  let release: (() => void) | undefined;
+  const begin = (down: PointerEvent) => {
+    release?.();
+    const gesture = i.beginGesture();
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== down.pointerId) return;
+      release?.();
+      // a pointercancel puts the press's edits back (params §4)
+      setTimeout(() => i.endGesture(e.type === 'pointercancel', gesture), 0);
+    };
+    release = () => {
       window.removeEventListener('pointerup', end, true);
       window.removeEventListener('pointercancel', end, true);
-      // a pointercancel puts the press's edits back (params §4)
-      setTimeout(() => i.endGesture(e.type === 'pointercancel'), 0);
+      release = undefined;
     };
     window.addEventListener('pointerup', end, true);
     window.addEventListener('pointercancel', end, true);
