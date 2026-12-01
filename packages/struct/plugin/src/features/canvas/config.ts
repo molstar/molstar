@@ -17,7 +17,7 @@ export interface CanvasConfig {
   readonly camera: {
     /** The camera history `camera.back` steps through, per view. */
     readonly historySize: number;
-    /** A frame's padding, a fraction of what it frames' radius. */
+    /** Added to a frame's radius as a fraction of it, on top of v5's margin (0: v5's framing). */
     readonly framePadding: number;
     /** The size framing uses with no view attached. */
     readonly headlessSize: readonly [width: number, height: number];
@@ -71,7 +71,7 @@ export function DefaultCanvasConfig(): CanvasConfig {
   return {
     camera: {
       historySize: 20,
-      framePadding: 0.1,
+      framePadding: 0,
       headlessSize: [1024, 768],
       transition: { durationMs: 250, easing: 'cubic-in-out' },
     },

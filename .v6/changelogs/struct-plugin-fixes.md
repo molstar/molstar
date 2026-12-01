@@ -7,7 +7,8 @@
   passed, a clear); playback waits while the next step is still being shown (never two steps applied at once).
 - `commands.group()` after `dispose()` is refused with `struct.plugin.disposed`.
 - A removed structure's density streaming and style-layer states are let go.
-- `camera.frame` with a view adds `config.camera.framePadding` of the framed radius, as headless.
+- `camera.frame` frames as v5 (a target at r + 4 Å, the scene as its reset), with a view and headless;
+  `config.camera.framePadding` (now 0) adds a fraction of the radius on top.
 - The sequence band keeps the structure shown last when an earlier show finishes late.
 - Stores: a preference written after dispose is dropped.
 - Config: `presets.defaultHierarchy` is read by a load that names no hierarchy; the scene's palette is saved with a

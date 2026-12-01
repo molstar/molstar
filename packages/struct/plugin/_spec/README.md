@@ -1316,7 +1316,7 @@ doubt), and the core's defaults never name an extension.
 | `config.scene.visibilityUndoable`                                                        | true                                                                                                                                                                                        |
 | `config.scene.switch.emptyComponents`                                                    | `keep`                                                                                                                                                                                      |
 | `config.component.fromSelection.maxRanges`                                               | 1,000                                                                                                                                                                                       |
-| `config.camera.historySize`, `framePadding`, `headlessSize`                              | 20; 0.1 of the radius; 1024 × 768                                                                                                                                                           |
+| `config.camera.historySize`, `framePadding`, `headlessSize`                              | 20; 0 (a fraction of the radius, over v5's margin); 1024 × 768                                                                                                                              |
 | `config.camera.transition.durationMs`, `easing`                                          | 250; `'cubic-in-out'` (never the engine's linear)                                                                                                                                           |
 | `config.canvas.lookDefaults`                                                             | `'engine'` (or a look patch)                                                                                                                                                                |
 | `config.illumination.exportIterations`                                                   | 128                                                                                                                                                                                         |
@@ -2478,10 +2478,12 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so
   `frame-on-load` frames a headless load and what reads the camera (streaming around it) sees the structure, not the
   origin. The other moves (`reset`, `orient`, `reset-axes`, `back`) need a view (`struct.view.none`).
-- **`framePadding` on both paths**: `camera.frame` adds `config.camera.framePadding` of the framed radius with a view
-  too: a target's as the engine's focus `extraRadius` (its sphere known now), the scene's by a snapshot provider the
-  canvas resolves at its reset (the visible sphere then). `camera.reset` stays the engine's (v5's Reset). Why: a
-  headless frame and the view's agree; the engine's default margin (4 Å) no longer applies to a frame.
+- **Framing (v5's)**: `camera.frame` frames a target at v5's focus (its sphere's `r` + 4 Å, at least 1: the engine's
+  `extraRadius` and `minRadius`) and the whole scene as v5's reset (`r`), with a view and headless alike
+  (`framedRadius`, `features/camera/headless.ts`). `config.camera.framePadding` (0) adds `r × padding` on top of either:
+  a target's given to the engine's focus in `extraRadius`, the scene's by a snapshot provider the canvas resolves at its
+  reset. `camera.reset` stays the engine's. Why: v5 fidelity, a small target (an atom, a ligand) framed as v5 frames it;
+  a padding as a fraction alone framed an atom at 0.01 Å.
 - **Saved views** (the camera feature's: the model and the `camera-views` level in `index.ts`, `model.ts`; the command a
   lazy one, its code `saved-views.ts`): `camera.save-view { name, view? }` (a `commit`, one step labelled by the name)
   keeps the view's camera (the drawn one, else the pending one) under a trimmed name in `plugin.models.savedViews`, in

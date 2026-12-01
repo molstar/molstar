@@ -13,6 +13,8 @@ import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import type { EngineLoop } from '../../../engine/loop.js';
 import type { ManualClock } from '../../../engine/ports.js';
 import type { CameraState } from '../index.js';
+import type { Loci } from '@molstar/model/model/loci';
+import { frameSphere, frameSpheres } from '../headless.js';
 
 let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
@@ -113,22 +115,55 @@ describe('the camera commands', () => {
     }
   });
 
-  it('`config.camera.framePadding` frames on the canvas as headless: a target’s radius and the scene’s padded', async () => {
-    const padding = p.plugin.config.camera.framePadding;
-    expect(padding).toBeGreaterThan(0);
-    // headless first: the pending camera framed on the target's sphere, padded
+  it('frames as v5 by default: a single atom and a small ligand at v5’s focus (r + 4 Å, at least 1), the scene as its reset', async () => {
+    expect(p.plugin.config.camera.framePadding).toBe(0);
+    const canvas = attach();
+    const reader = p.plugin.targets as unknown as { resolveLoci(t: string): { loci: Map<string, Loci> } };
+    const view = () => canvas.camera.getSnapshot();
+    try {
+      for (const target of ['A:12.CA', 'ligand']) {
+        // v5: the engine's focus with its own defaults
+        canvas.camera.setState({ ...Home });
+        p.engine.managers.camera.focusLoci([...reader.resolveLoci(target).loci.values()], { durationMs: 0 });
+        const v5 = view();
+        canvas.camera.setState({ ...Home });
+        expect((await p.run('camera.frame', { target })).changed).toBe(true);
+        const framed = view();
+        expect(Vec3.distance(framed.target, v5.target)).toBeLessThan(1e-6);
+        expect(Vec3.distance(framed.position, v5.position)).toBeLessThan(1e-6);
+      }
+      // the whole scene: v5's reset, nothing added
+      canvas.camera.setState({ ...Home, position: Vec3.create(5, 5, 60) });
+      await p.run('camera.frame');
+      const framed = view();
+      canvas.camera.setState({ ...Home, position: Vec3.create(5, 5, 60) });
+      p.engine.managers.camera.reset(undefined, 0);
+      expect(Vec3.distance(framed.position, view().position)).toBeLessThan(1e-6);
+    } finally {
+      detach();
+    }
+  });
+
+  it('`config.camera.framePadding` adds r × padding on top of v5’s margin, on the canvas and headless alike', async () => {
+    await p.dispose();
+    p = await sceneTestPlugin({ config: { camera: { framePadding: 0.5 } } });
+    one = await load1cbs(p.engine);
+    const padding = 0.5;
+    const reader = p.plugin.targets as unknown as { resolveLoci(t: string): { loci: Map<string, Loci> } };
+    const sphere = frameSphere(frameSpheres(p.engine, [...reader.resolveLoci('ligand').loci.values()]))!;
+    // headless: the pending camera framed at v5's radius plus the padding
     await p.run('camera.frame', { target: 'ligand' });
     const headless = (await p.run<CameraState>('camera.snapshot')).data!.radius;
+    expect(headless).toBeCloseTo(Math.max(sphere.radius + 4 + sphere.radius * padding, 1), 4);
     const canvas = attach();
-    // how far the camera stands back from what it frames: a radius's distance on this frame (the stand-in's camera
-    // keeps its radius under its own `radiusMax`, so the distance is what tells)
+    // how far the camera stands back: a radius's distance on this frame (the stand-in's camera keeps its radius under
+    // its own `radiusMax`, so the distance is what tells)
     const away = () => {
       const c = canvas.camera.getSnapshot();
       return Vec3.distance(c.position, c.target);
     };
     const near = (a: number, b: number) => expect(Math.abs(a - b) / b).toBeLessThan(0.01);
     try {
-      // a target on the canvas: the same padded radius (the engine's sphere of the target, within a percent of ours)
       await p.run('camera.frame', { target: 'ligand' });
       near(away(), canvas.camera.getTargetDistance(headless));
       // the scene: the visible sphere the canvas resolves its reset on, padded
