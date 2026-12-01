@@ -7,7 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
-import { load1cbs, type SceneTestPlugin, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { Snapshots } from '../../snapshots/index.js';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import type { EngineLoop } from '../../../engine/loop.js';
 import type { ManualClock } from '../../../engine/ports.js';
@@ -286,6 +287,30 @@ describe('the camera on a view the loop draws (a reset resolved at the next fram
     const h = p.models.camera.history().value;
     expect(h.length).toBe(n + 1);
     expect(Vec3.distance(Vec3.create(...(h.at(-1)!.position as [number, number, number])), before)).toBeLessThan(1e-6);
+  });
+
+  it("a snapshot's camera eases in over the step's transition after an idle gap (Play's steps)", async () => {
+    await p.dispose();
+    p = await sceneTestPlugin({ features: [...sceneFeatures(), Snapshots] });
+    one = await load1cbs(p.engine);
+    const { at, drain, sample, clock } = await onLoop();
+    await p.run('camera.set', { camera: { position: [80, 0, 0], target: [0, 0, 0] } });
+    await drain();
+    const add = await p.run<{ key: string }>('snapshot.add', { title: 'Side', include: ['scene', 'camera'] });
+    const key = (add.data as { key: string } | undefined)?.key ?? 'side';
+    await p.run('camera.set', { camera: { position: [0, 80, 0], target: [0, 0, 0] } });
+    await drain();
+    clock.step(5000);
+    const from = at();
+    await p.run('snapshot.apply', { key });
+    const ms = p.models.snapshots.steps.value.find((s) => s.key === key)?.cameraMs ?? 250;
+    const samples = await sample(from, ms);
+    const total = Vec3.distance(at(), from);
+    expect(total).toBeGreaterThan(1);
+    const during = samples.filter((x) => x.moving);
+    expect(during.length).toBeGreaterThanOrEqual(Math.floor(ms / 50) - 1);
+    for (let i = 1; i < during.length; i++) expect(during[i].d).toBeGreaterThan(during[i - 1].d);
+    expect(during[0].d).toBeLessThan(total);
   });
 });
 
