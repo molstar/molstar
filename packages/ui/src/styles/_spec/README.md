@@ -517,3 +517,5 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   read as two kinds of control.
 - **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
   one column on every row of a list (Scene's rows and its Extras').
+- **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its
+  last row (tree §1).

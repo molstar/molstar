@@ -276,11 +276,20 @@ describe('Tree', () => {
 });
 
 // a tree in a part that fits its content (shell §3.1): its rows' height, not a zero basis (Scene's tree was clipped away)
-describe('a tree in a fit part', () => {
-  it('takes its rows’ height (an auto basis), shrinking to scroll', () => {
-    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/tree.module.css.ts'), 'utf8');
-    const rule = css.slice(css.indexOf('[data-view-part="fit"] > .msui-tree-tree'));
-    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/flex: 0 (1 )?auto/);
+describe('a tree in a fit part (Scene’s) and in a fill part (the State tree’s)', () => {
+  const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/tree.module.css.ts'), 'utf8');
+  const rule = (selector: string) => {
+    const at = css.slice(css.indexOf(selector));
+    return at.slice(0, at.indexOf('}'));
+  };
+  it('in a fit part: its rows’ height (an auto basis), shrinking to scroll, at least five rows', () => {
+    expect(rule('[data-view-part="fit"] > .msui-tree-tree')).toMatch(/flex: 0 (1 )?auto/);
+    expect(rule('[data-view-part="fit"] > .msui-tree-tree')).toContain('min-height: calc(5 * var(--msui-row)');
+  });
+  it('in either: a step of padding below its last row, on top of the rows’ height', () => {
+    const content = rule('.msui-tree-content {');
+    expect(content).toContain('padding-bottom: var(--msui-space-2)');
+    expect(content).toContain('box-sizing: content-box');
   });
 });
 

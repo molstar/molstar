@@ -8,10 +8,12 @@
   flex: 1 1 0;
 }
 
-/* In a part that fits its content (shell §3.1, `viewPart(false)`): as tall as its rows, shrinking to scroll. A zero
+/* In a part that fits its content (shell §3.1, `viewPart(false)`): as tall as its rows, shrinking to scroll, but never
+   shorter than five rows (tree §1): a short tree keeps its place, the part under it does not take the panel. A zero
    basis there measured the part at no height, the rows clipped away (Scene's tree). */
 [data-view-part="fit"] > .tree {
   flex: 0 1 auto;
+  min-height: calc(5 * var(--msui-row) + var(--msui-space-2));
 }
 
 /* As tall as all the rows; only the window's rows are in it, each placed by its own transform (tree §1). No skeleton:
@@ -20,6 +22,9 @@
   position: relative;
   contain: strict;
   width: 100%;
+  /* Its height is the rows' (set by the script); the padding below the last row is on top of it (tree §1). */
+  box-sizing: content-box;
+  padding-bottom: var(--msui-space-2);
 }
 
 .row {

@@ -25,12 +25,15 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
 }
 
 [data-view-part="fit"] > .msui-tree-tree {
+  min-height: calc(5 * var(--msui-row) + var(--msui-space-2));
   flex: 0 auto;
 }
 
 .msui-tree-content {
   contain: strict;
+  box-sizing: content-box;
   width: 100%;
+  padding-bottom: var(--msui-space-2);
   position: relative;
 }
 

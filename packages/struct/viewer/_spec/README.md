@@ -463,8 +463,9 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   polymer: Sequence), Components (each component and its representations), Extras (when not empty); then the sections
   Volumes, Particles (each list with its frame row, representations and cell: Particles), Shapes, Measurements, each
   when not empty. Open until closed by the person: a structure, Components, Extras, each component, a section, a volume,
-  a particle list; the rest closed. The tree is as tall as its rows (a `fit` view part that shrinks to scroll), the
-  inspector right under it, never an empty band between them (as Snapshots' list).
+  a particle list; the rest closed. The tree is at least five rows tall, then as tall as its rows (a `fit` view part
+  that shrinks to scroll; ui's tree §1: a short tree keeps its place, a step of padding under its last row), the
+  inspector right under it.
 - **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
   search too). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
