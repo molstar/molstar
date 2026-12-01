@@ -58,6 +58,13 @@ declare module '../../commands/table.js' {
   }
 }
 
+/** The mapped params a form picks from the look's catalog, and the names each registers (`ensureLookNames`). */
+const CatalogKinds: Readonly<Record<string, 'representations' | 'colorThemes' | 'sizeThemes'>> = {
+  type: 'representations',
+  colorTheme: 'colorThemes',
+  sizeTheme: 'sizeThemes',
+};
+
 type ReprParams = { type: { name: string; params: object } } & Record<string, unknown>;
 
 export function representationCommands(ctx: StructFeatureContext): StructCommand[] {
@@ -163,18 +170,35 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     params: () => ({ ref: PD.Text(''), path: PD.Text(''), value: PD.Value<unknown>(undefined) }),
     async run(args) {
       const node = nodeOf(scene(), args.ref, ['representation'], 'representation');
-      // a type chosen in the strip may load on first use (the surfaces): registered before its option is looked up
+      // a type or theme picked from the catalog may load on first use (plugin › Themes › Catalog): registered before
+      // its option is looked up; one picked before it loaded (its case's params empty) takes its case's defaults
+      const top = args.path.split('.')[0];
       const chosen =
-        args.path === 'type.name'
+        args.path === `${top}.name`
           ? args.value
-          : args.path === 'type'
-            ? (args.value as { name?: string })?.name
+          : args.path === top
+            ? (args.value as { name?: string } | undefined)?.name
             : undefined;
-      if (typeof chosen === 'string') await ensureLookNames(ctx.config, { representations: [chosen] });
+      let { path, value } = args;
+      if (typeof chosen === 'string' && Object.hasOwn(CatalogKinds, top)) {
+        const s = engine.representation.structure;
+        const has = (n: string) =>
+          top === 'type'
+            ? s.registry.has(n)
+            : top === 'colorTheme'
+              ? s.themes.colorThemeRegistry.has(n)
+              : s.themes.sizeThemeRegistry.has(n);
+        const loaded = has(chosen);
+        if (!loaded) await ensureLookNames(ctx.config, { [CatalogKinds[top]]: [chosen] });
+        if (!loaded && path === top) {
+          path = `${top}.name`;
+          value = chosen;
+        }
+      }
       const cell = cellOf(engine, args.ref);
       const definition = currentDefinition(engine, args.ref);
-      const next = setPath(cell.transform.params as object, definition, args.path, args.value);
-      const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, args.path, next);
+      const next = setPath(cell.transform.params as object, definition, path, value);
+      const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, path, next);
       if (!(await updateCellParams(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
       return Changed(said.changed);
     },

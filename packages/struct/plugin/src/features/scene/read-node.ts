@@ -11,7 +11,9 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { StructCommand } from '../../commands/types.js';
 import type { Transactions } from '@molstar/ui/commands/transactions';
+import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
 import { composeCell, type StructSceneModel } from '../../models/scene.js';
+import { lookCatalogDefinition } from '../look/index.js';
 import { notFound, optional } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 
@@ -19,6 +21,11 @@ import type { Ref } from '../../models/scene-types.js';
 export interface SceneNodeParams {
   readonly params: object;
   readonly definition: PD.Params;
+  /**
+   * A structure representation's choices listed but not loaded, by param (`type`, `colorTheme`, `sizeTheme`): the
+   * look's catalog (plugin › Themes › Catalog); a pick of one loads it before the update.
+   */
+  readonly pending?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -26,7 +33,12 @@ export interface SceneNodeParams {
  * value at its path laid over, plugin › Models › Overlay), the engine's alone with `committed`; `null` for a node
  * without params.
  */
-export function readNodeCommand(engine: PluginContext, scene: () => StructSceneModel, transactions?: Transactions) {
+export function readNodeCommand(
+  engine: PluginContext,
+  scene: () => StructSceneModel,
+  transactions?: Transactions,
+  config: object = {},
+) {
   const command: StructCommand<{ node: Ref; committed?: boolean }, SceneNodeParams | null> = {
     id: 'scene.read-node',
     title: 'Read a scene node',
@@ -40,8 +52,14 @@ export function readNodeCommand(engine: PluginContext, scene: () => StructSceneM
       const cell = engine.state.data.cells.get(args.node);
       const own = cell?.transform.params as object | undefined;
       const params = own && !args.committed ? composeCell(transactions, args.node, own) : own;
-      const data = cell?.params?.definition && params ? { params, definition: cell.params.definition } : null;
-      return { changed: false, data };
+      const definition = cell?.params?.definition;
+      if (!definition || !params) return { changed: false, data: null };
+      // a structure representation's form lists the catalog, never only what has loaded (plugin › Themes › Catalog)
+      if (cell.transform.transformer === StructureRepresentation3D) {
+        const wide = lookCatalogDefinition(config, engine, definition, params as Record<string, unknown>);
+        return { changed: false, data: { params, definition: wide.definition, pending: wide.pending } };
+      }
+      return { changed: false, data: { params, definition } };
     },
   };
   return command;

@@ -26,6 +26,7 @@ import { themeCommands } from './theme-commands.js';
 import { PaletteLevel, StructThemesModel } from './themes.js';
 import { EngineWrappedPresets, type WrappedPreset } from './wrapped.js';
 import { type LookNames, LookRegistry } from './lazy.js';
+import { type CatalogDefinition, catalogDefinition } from './catalog.js';
 
 export {
   CommonPresetParams,
@@ -195,6 +196,21 @@ export async function ensureLookNames(config: object, names: LookNames): Promise
   const registry = Parts.get(config)?.registry;
   if (registry) return registry.names(names);
   return Object.values(names).flat() as string[];
+}
+
+/**
+ * A structure representation's definition with every choice of the look's catalog listed (plugin › Themes › Catalog):
+ * the unloaded types and themes by name, label and category, the current one always; the definition as it is without
+ * the look.
+ */
+export function lookCatalogDefinition(
+  config: object,
+  engine: Parameters<typeof catalogDefinition>[0],
+  definition: Parameters<typeof catalogDefinition>[2],
+  params: Parameters<typeof catalogDefinition>[3],
+): CatalogDefinition {
+  const registry = Parts.get(config)?.registry;
+  return registry ? catalogDefinition(engine, registry, definition, params) : { definition, pending: {} };
 }
 
 export const Look: BuiltInFeature<LookOptions> = featureWithOptions<LookOptions>(

@@ -35,6 +35,39 @@ describe('scene.read-node', () => {
     expect('inspected' in p.models).toBe(false);
   });
 
+  it('a representation’s Type, Color theme and Size theme list the catalog: the unloaded by name and category, a pick loads one (plugin › Themes › Catalog)', async () => {
+    type Mapped = { select: { options: [string, string, string?][] }; map(n: string): { params: object } };
+    const r = await p.run<SceneNodeParams>('scene.read-node', { node: one.cartoon });
+    const def = r.data!.definition as unknown as Record<string, Mapped>;
+    const names = (k: string) => def[k].select.options.map(([v]) => v);
+    // v5's types, each listed though none is loaded yet
+    for (const t of ['putty', 'backbone', 'point', 'line', 'carbohydrate', 'ellipsoid', 'label', 'orientation'])
+      expect(names('type')).toContain(t);
+    expect(names('type')).toEqual(expect.arrayContaining(['plane', 'gaussian-volume', 'molecular-surface']));
+    expect(def.colorTheme.select.options).toContainEqual(['polymer-id', 'Polymer Chain Id', 'Chain Property']);
+    expect(def.colorTheme.select.options).toContainEqual(['residue-name', 'Residue Name', 'Residue Property']);
+    expect(names('sizeTheme')).toContain('uncertainty');
+    expect(r.data!.pending?.type).toContain('putty');
+    expect(r.data!.pending?.colorTheme).toContain('hydrophobicity');
+    expect(def.type.map('putty').params).toEqual({});
+
+    // picked as the form sends it (the stub's empty case): registered first, its case's defaults
+    await p.run('representation.update', {
+      ref: one.cartoon,
+      path: 'colorTheme',
+      value: { name: 'hydrophobicity', params: {} },
+    });
+    await p.run('representation.update', { ref: one.cartoon, path: 'type', value: { name: 'putty', params: {} } });
+    const after = await p.run<SceneNodeParams>('scene.read-node', { node: one.cartoon });
+    const values = after.data!.params as Record<string, { name: string; params: Record<string, unknown> }>;
+    expect(values.colorTheme.name).toBe('hydrophobicity');
+    expect(Object.keys(values.colorTheme.params).length).toBeGreaterThan(0);
+    expect(values.type.name).toBe('putty');
+    expect(values.type.params).toHaveProperty('sizeFactor');
+    expect(after.data!.pending?.type ?? []).not.toContain('putty');
+    expect(after.data!.pending?.colorTheme ?? []).not.toContain('hydrophobicity');
+  });
+
   it('reads what an edit wrote', async () => {
     await p.run('representation.update', { ref: one.cartoon, path: 'type.params.alpha', value: 0.5 });
     const r = await p.run<SceneNodeParams>('scene.read-node', { node: one.cartoon });

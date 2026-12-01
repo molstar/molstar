@@ -211,7 +211,7 @@ export const Scene: StructFeature = {
   commands: (ctx) => [
     ...sceneCommands(ctx),
     ...pickStub(ctx),
-    readNodeCommand(ctx.engine, () => ctx.models.scene, ctx.commands.transactions),
+    readNodeCommand(ctx.engine, () => ctx.models.scene, ctx.commands.transactions, ctx.config),
   ],
   behaviors: [PropertiesOnLoad],
   init(ctx) {

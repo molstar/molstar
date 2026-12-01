@@ -13,13 +13,46 @@ import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 
 type Load = () => Promise<PluginRegistryEntry>;
 
-/** Representation types a preset may name, loaded on first use. */
-export const LazyRepresentations: Readonly<Record<string, Load>> = {
-  line: async () => (await import('@molstar/plugin/registry/structure/line')).Line,
-  carbohydrate: async () => (await import('@molstar/plugin/registry/structure/carbohydrate')).Carbohydrate,
-  'molecular-surface': async () =>
-    (await import('@molstar/plugin/registry/structure/molecular-surface')).MolecularSurface,
-  'gaussian-surface': async () => (await import('@molstar/plugin/registry/structure/gaussian-surface')).GaussianSurface,
+/** A representation type loaded on first use: what the catalog lists before (its name and label). */
+export interface LazyRepresentation {
+  readonly label: string;
+  readonly load: Load;
+}
+
+const repr = (label: string, load: Load): LazyRepresentation => ({ label, load });
+
+/**
+ * Representation types a preset or a form may name, loaded on first use: v5's registry beyond the three the
+ * representation feature brings (cartoon, ball and stick, spacefill) and the extensions' own.
+ */
+export const LazyRepresentations: Readonly<Record<string, LazyRepresentation>> = {
+  backbone: repr('Backbone', async () => (await import('@molstar/plugin/registry/structure/backbone')).Backbone),
+  carbohydrate: repr(
+    'Carbohydrate',
+    async () => (await import('@molstar/plugin/registry/structure/carbohydrate')).Carbohydrate,
+  ),
+  ellipsoid: repr('Ellipsoid', async () => (await import('@molstar/plugin/registry/structure/ellipsoid')).Ellipsoid),
+  'gaussian-surface': repr(
+    'Gaussian Surface',
+    async () => (await import('@molstar/plugin/registry/structure/gaussian-surface')).GaussianSurface,
+  ),
+  'gaussian-volume': repr(
+    'Gaussian Volume',
+    async () => (await import('@molstar/plugin/registry/structure/gaussian-volume')).GaussianVolume,
+  ),
+  label: repr('Label', async () => (await import('@molstar/plugin/registry/structure/label')).Label),
+  line: repr('Line', async () => (await import('@molstar/plugin/registry/structure/line')).Line),
+  'molecular-surface': repr(
+    'Molecular Surface',
+    async () => (await import('@molstar/plugin/registry/structure/molecular-surface')).MolecularSurface,
+  ),
+  orientation: repr(
+    'Orientation',
+    async () => (await import('@molstar/plugin/registry/structure/orientation')).Orientation,
+  ),
+  plane: repr('Plane', async () => (await import('@molstar/plugin/registry/structure/plane')).Plane),
+  point: repr('Point', async () => (await import('@molstar/plugin/registry/structure/point')).Point),
+  putty: repr('Putty', async () => (await import('@molstar/plugin/registry/structure/putty')).Putty),
 };
 
 /** A color theme loaded on first use: what the catalog lists before (its name, label and category). */
@@ -109,7 +142,8 @@ export class LookRegistry {
   /** A representation type, registered if it is a lazy one; whether it is there now. */
   async representation(type: string): Promise<boolean> {
     const registry = this.engine.representation.structure.registry;
-    if (!registry.has(type) && LazyRepresentations[type]) await this.ensure(`repr:${type}`, LazyRepresentations[type]);
+    if (!registry.has(type) && LazyRepresentations[type])
+      await this.ensure(`repr:${type}`, LazyRepresentations[type].load);
     return registry.has(type);
   }
 

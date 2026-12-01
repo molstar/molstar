@@ -6,8 +6,8 @@
 
 // The engine's other themes by name (plugin › Themes › On demand): what a name a document uses resolves to when it is
 // neither registered nor one of the look's lazy themes (`lazy.ts`): color themes over a structure, size themes, color
-// themes over a volume. Part of the names chunk (`names.ts`); each theme a chunk of its own. Not in the catalog: a
-// theme shown in the pickers is `LazyThemes`'.
+// themes over a volume. Part of the names chunk (`names.ts`); each theme a chunk of its own. Their labels and
+// categories are the catalog's (`catalog.ts`), so a form lists them before they load.
 
 import type { PluginRegistryEntry } from '@molstar/plugin/spec';
 
@@ -85,6 +85,9 @@ const size =
 
 /** The engine's size themes beyond those the representations bring (particles' are the particles feature's). */
 export const EngineSizeThemes: Readonly<Record<string, Load>> = {
+  uncertainty: size(
+    async () => (await import('@molstar/graphics/theme/size/uncertainty')).UncertaintySizeThemeProvider,
+  ),
   'shape-group': size(
     async () => (await import('@molstar/graphics/theme/size/shape-group')).ShapeGroupSizeThemeProvider,
   ),
