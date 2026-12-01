@@ -94,6 +94,29 @@ Entries as `feedback.md` › How to add an entry:
   smaller bold font (the author: "maybe smaller and bold instead?") — minor — shots/review-band-chain-labels.png —
   decision: open
 
+### The selection's mark
+
+- The selection's color (1TQN amber, 1JJ2 violet) — the author: "what determines selection color? why is it yellow for
+  1tqn and purple for 1jj2?" — question — shots/review-mark-color-116.webp, -117.webp — decision: open. **The cause (by
+  design, plugin › Selection › Marks, `selection/mark.ts`)**: the selected atoms' drawn colors are sampled, and the
+  look's select color (green) is kept only if its hue is at least 60° from every sampled color; else the first of amber,
+  sky blue, orange red and violet that is far enough, else the farthest apart. 1TQN's cartoon is teal-green, so green
+  fails and amber wins. 1JJ2 has many chain colors (teal, blue, green, orange), so nothing clears 60°; violet is the
+  farthest apart. Why: slice-4's walk ("green on green"). To decide: keep it, make the color one fixed choice per
+  session (picked once, not per selection), or offer a setting (adaptive or the look's color).
+
+### The sequence band and the model: unobserved residues
+
+- The band, hovering an unobserved residue (1TQN's dashed loop; 1JJ2) — saw: no label — expected: a hover label (the
+  residue's name and number, "unobserved") — major, design — decision: open. The author: "we might have to introduce
+  "Sequence loci" for this, which would be a change in "model". maybe we have enough info to design this based on what
+  Seq* has to make the translations seamless?" What is there now: Seq*'s translation (`structure-syncing.mdx`,
+  `seq/core/src/structure/units.ts`) cuts unobserved positions ("Unobserved residues are never sent"; EC-118, nothing to
+  light), and the model's loci are atoms, so an unobserved residue has no loci to hover. A design (model's `_spec`): a
+  sequence loci (entity, chain, operator, sequence positions; the label from the entity's sequence), made by the band
+  and by Seq*'s translation, read by the hover label and the selection (an unobserved residue selectable as a position,
+  lighting nothing in 3D). A model change: the design first, for the author, then a lane — likely slice-6.
+
 ### Snapshots and Story
 
 - Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
