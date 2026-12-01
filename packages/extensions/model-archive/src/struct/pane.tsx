@@ -80,8 +80,8 @@ function StructurePlot(props: {
       onPick={(c) => run('selection.set', { target: target(paePairTarget(matrix, c.i, c.j)) })}
       onBox={(b?: PaeBox) => {
         if (!b) return run('highlight.unmark', { owner: Owner });
-        run('highlight.mark', { owner: Owner, target: range(b.i0, b.i1), tone: 'primary' });
-        run('highlight.mark', { owner: Owner, target: range(b.j0, b.j1), tone: 'secondary' });
+        run('highlight.mark', { owner: Owner, target: range(b.i0, b.i1), tone: 'primary', name: 'Aligned range' });
+        run('highlight.mark', { owner: Owner, target: range(b.j0, b.j1), tone: 'secondary', name: 'Scored range' });
       }}
       onSelectBox={(b) =>
         run('selection.set', {

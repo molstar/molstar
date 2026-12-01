@@ -38,6 +38,9 @@
       "path": "../../packages/extensions/video-export"
     },
     {
+      "path": "../../packages/extensions/debug-helpers"
+    },
+    {
       "path": "../../packages/extensions/backgrounds"
     },
     {

@@ -251,6 +251,42 @@ describe('the Struct* PAE plot: the box under a real pointer', () => {
     for (const r of ['aligned', 'scored']) expect(seg(r).getAttribute('visibility')).toBe('hidden');
     p.dispose();
   });
+
+  it('every casing is under both tones: the aligned tone is not covered where the ranges overlap', () => {
+    const p = mount();
+    p.dragFrom(40, 120, 100, 200);
+    const all = [...p.plot.querySelectorAll('svg line')];
+    const at = (sel: string) => all.indexOf(p.plot.querySelector(sel)!);
+    const lastCasing = Math.max(
+      ...[...p.plot.querySelectorAll('[data-pae-diagonal-casing]')].map((c) => all.indexOf(c)),
+    );
+    expect(lastCasing).toBeLessThan(at('[data-pae-diagonal-range="aligned"]'));
+    expect(at('[data-pae-diagonal-range="aligned"]')).toBeLessThan(at('[data-pae-diagonal-range="scored"]'));
+    p.dispose();
+  });
+
+  it('each diagonal segment is cased in a dark and a light outline, so it reads on a dark cell and a light one', () => {
+    const p = mount();
+    p.dragFrom(40, 120, 100, 200);
+    for (const r of ['aligned', 'scored']) {
+      const line = p.plot.querySelector(`[data-pae-diagonal-range="${r}"]`)!;
+      const casings = [...p.plot.querySelectorAll(`[data-pae-diagonal-casing="${r}"]`)];
+      expect(casings.map((c) => c.getAttribute('stroke'))).toEqual(['rgba(0, 0, 0, 0.7)', 'rgba(255, 255, 255, 0.95)']);
+      for (const c of casings) {
+        expect(c.getAttribute('visibility')).toBe('visible');
+        expect(['x1', 'y1', 'x2', 'y2'].map((a) => c.getAttribute(a))).toEqual(
+          ['x1', 'y1', 'x2', 'y2'].map((a) => line.getAttribute(a)),
+        );
+        expect(Number(c.getAttribute('stroke-width'))).toBeGreaterThan(Number(line.getAttribute('stroke-width')));
+        // under the tone, the dark outside the light
+        expect(c.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+      expect(Number(casings[0].getAttribute('stroke-width'))).toBeGreaterThan(
+        Number(casings[1].getAttribute('stroke-width')),
+      );
+    }
+    p.dispose();
+  });
 });
 
 describe("the Struct* PAE plot's axes", () => {

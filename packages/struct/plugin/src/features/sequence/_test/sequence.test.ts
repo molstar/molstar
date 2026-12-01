@@ -177,6 +177,26 @@ describe('the sequence feature', () => {
     await q.settle();
     expect(v.highlight.get(MarkChannels.primary)?.color).toBe('#22aa44');
     expect(v.highlight.get(MarkChannels.secondary)?.color).toBe('#3366ff');
+    // an owner's name for a range is the legend's label (the tone it has none for keeps the generic one)
+    await q.commands.run('highlight.mark', {
+      owner: 'pae',
+      target: target(`${a.chain}:120-150`),
+      tone: 'secondary',
+      name: 'Scored range',
+    });
+    await q.settle();
+    expect(v.highlight.get(MarkChannels.primary)?.label).toBe('Marked (primary)');
+    expect(v.highlight.get(MarkChannels.secondary)?.label).toBe('Scored range');
+    // another owner's mark of the tone under another name: the loci are both owners', so the label is the generic one
+    await q.commands.run('highlight.mark', {
+      owner: 'other',
+      target: target(`${a.chain}:200-210`),
+      tone: 'secondary',
+      name: 'Other range',
+    });
+    await q.settle();
+    expect(v.highlight.get(MarkChannels.secondary)?.label).toBe('Marked (secondary)');
+    await q.commands.run('highlight.unmark', { owner: 'other' });
     await q.commands.run('highlight.unmark', { owner: 'pae' });
     await q.settle();
     expect(v.highlight.get(MarkChannels.primary)).toBeUndefined();
