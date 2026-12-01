@@ -134,6 +134,19 @@ Entries as `feedback.md` › How to add an entry:
   be "additive by default" so it behaves the same way as on the strucutre") — major — decision: open. One gesture model
   for the canvas and the band, through the selection model (`fixes-fit-architecture`).
 
+- The sequence panel, resized taller — saw: below the band the panel shows a different background (a grey area in dark,
+  beige in light) than the band's — expected: one background for the whole panel — minor —
+  shots/review-band-resize-bg-dark.webp, shots/review-band-light.webp — decision: open
+- The sequence band's wells in dark mode — saw: the wells (the ruler, the tracks) hardly stand apart from the
+  background; light mode is better — expected: dark wells with the contrast light has (a token, `@molstar/ui`'s
+  surfaces) — minor — shots/review-band-wells-dark.png — decision: open
+- The sequence band's chain name on the ruler ("A") in light mode — saw: badly placed, off the numbers' line (the entry
+  above on the chain names, seen in both themes) — minor — shots/review-band-light.webp — decision: open, with the chain
+  names entry
+- The sequence panel's resize bar — expected: a double-click auto-sizes the panel to its content (the author: "maybe
+  also allow "double click" on the resize bar to auto-size?"); one shared pattern for every resize bar (the side panel's
+  too) — minor — decision: open
+
 ### Snapshots and Story
 
 - Snapshots, a row (1CBS, three snapshots) — saw: clicking a row doesn't select it, and ⋯ More can't be reached by
