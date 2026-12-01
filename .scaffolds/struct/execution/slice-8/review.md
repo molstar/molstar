@@ -60,6 +60,13 @@ Started 2026-12-01 (the author: "starting of review records, then we sort").
   move"; slice-5's "the scene tree should have a minimal height" now a fixed part); the same for the State tree's split
   (`keptSplit`) if it hugs; a spec change (viewer › Inspector) — major — source: author (two screenshots) — decision:
   open
+- Scene › Extras, Density's eye (1TQN; also "stream density") — saw: pressing it starts an async load that sometimes
+  takes a while, and the row shows nothing meanwhile (the other rows' model has `busy(row)`,
+  `scene-other-rows.tsx:80, 209`, but the row doesn't show it, or only a tree node pending past `busyAfterMs` 1,000 ms
+  says "loading": `scene-tree.ts:93`) — expected: an active state on the row from the press until it settles (the
+  author: "maybe some "async/active" state for the rows?"): the eye replaced by a spinner (or the row's icon), the eye
+  disabled meanwhile, `aria-busy`; one `@molstar/ui` row pattern used by every tree row and list that runs async work
+  (Scene's rows, the extensions' rows, the State tree) — major — source: author (the screenshot) — decision: open
 
 ### Code and comments
 
