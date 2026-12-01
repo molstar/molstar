@@ -107,9 +107,13 @@ export class SurroundingsDrawing {
       components: ['target', 'surroundings', ...(interactions ? ['interactions'] : [])],
     };
     const b = behaviors.build();
-    const created = !this.on;
+    // a redraw only for components that changed: the engine's update does the rest (a radius) and the focus is not
+    // emitted again
+    let componentsChanged = false;
     if (this.on) {
       const old = behaviors.cells.get(Ref)!.transform.params;
+      componentsChanged =
+        JSON.stringify((old as { components?: unknown }).components) !== JSON.stringify(props.components);
       if (JSON.stringify(old) === JSON.stringify(props)) return true;
       b.to(Ref).update(props);
     } else {
@@ -123,7 +127,7 @@ export class SurroundingsDrawing {
     // a component the engine's update does not make (interactions turned on): drawn at the next focus, so now. A
     // behavior just made draws the focus it is given when it subscribes: the same entry again would reach every other
     // listener twice (the density stream's box takes an entry twice as a click to clear it)
-    if (!created) this.redraw();
+    if (componentsChanged) this.redraw();
     return true;
   }
 

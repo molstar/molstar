@@ -1815,8 +1815,9 @@ own check without the Interactions part (Settings' edit refused).
 
 A focus reaches the engine's listeners once: the surroundings behavior just made draws the focus it is given when it
 subscribes, so no entry is emitted again after it (the density stream's box reads an equal entry twice as a click to
-clear it); an update of its components emits the current entry again to draw what the update did not make. Why:
-`focus.set` once emptied "Around the focus" density.
+clear it); a change of its components (interactions turned on) emits the current entry again to draw what the engine's
+update did not make; a change of its radius or other params does not. Why: `focus.set` once emptied "Around the focus"
+density.
 
 ## Measurements
 

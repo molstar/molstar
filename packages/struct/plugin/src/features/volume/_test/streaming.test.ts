@@ -203,6 +203,25 @@ describe('volume.set-streaming', () => {
     expect(view.params.topRight.some((v) => v !== 0)).toBe(true);
   });
 
+  it('a change of the surroundings’ radius keeps the density box around the focus', async () => {
+    const { q } = await make('fixture:ds', [Selection, Focus]);
+    const structure = await load1cbs(q);
+    await q.api.volume.setStreaming({ structure, view: 'selection' });
+    await q.api.focus.set({ target: 'polymer' });
+    await q.settle({ frames: false });
+    const engine = q.host.engine;
+    const view = () =>
+      (
+        [...engine.state.data.cells.values()].find((c) => c.transform.transformer.id.includes('streaming-behavior'))!
+          .transform.params as VolumeStreaming.Params
+      ).entry.params.view as { params: { topRight: number[] } };
+    const box = JSON.stringify(view().params.topRight);
+    expect(view().params.topRight.some((v) => v !== 0)).toBe(true);
+    await q.api.focus.set({ target: 'polymer', radius: 8 });
+    await q.settle({ frames: false });
+    expect(JSON.stringify(view().params.topRight)).toBe(box);
+  });
+
   it('boxify (v5’s Boxify) makes the selection box permanent: one step, the view becomes `box`, the focus no longer moves it', async () => {
     const { q } = await make();
     const structure = await load1cbs(q);
