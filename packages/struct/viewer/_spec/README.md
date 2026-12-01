@@ -769,6 +769,9 @@ person's.
   cache answers the same box and detail and the visuals are made again locally (v5's); only a new view, box, radius or
   detail reads a region. Its defaults are the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5
   σ, Fo-Fc at ±3 σ).
+- **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
+  the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
+  permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.
 - **Every channel edit is a transaction** on `plugin.models.density` (`edit`, plugin › Volumes › Streaming): a marker's
   drag, a typed level, a color, each form row (a slider's press to release, ui params §2), one step each; the view reads
   the model, committed ⊕ pending, so the form, the markers and Scene's channel row ("2.10 σ") follow a drag in the same
@@ -909,11 +912,12 @@ code: `@molstar/struct-plugin/testing-picks`).
   ui's styles §5), Chains (All or None as a strip, its value "2 of 4" while picked by hand; a search by chain id, label
   or author; the checklist, virtual, as tall as its rows up to half the inspector (ui's `listHeight`, at least seven
   rows), a row a polymer chain with its entity muted, `role="checkbox"`; Every chain apart) through one
-  `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and Legend
-  (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order), an eye
-  each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one
-  step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a search and a virtual
-  list: a structure of 1,000 chains is usable.
+  `sequence.set-chains { structure, chains, apart }`, then Ligands and water (v5's Everything,
+  `sequence.set-everything`: a chip each for the ligands, ions, water and sugars, beside the chains; also the menu's
+  Chains row); then Follow (`sequence.follow`) and Legend (`sequence.set-legend`); then the tracks in the composition's
+  order (the built-ins, then extensions' by order), an eye each (`sequence.add-track` at the band's end,
+  `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one step). The document's edits (chains, tracks,
+  colors) are steps of the one stack (F-HIST-2). Why a search and a virtual list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).
@@ -1275,11 +1279,14 @@ edits are saved, never undone (plugin › Session › Snapshots).
   number where it has none (ui's `data-media-placeholder`: the names on one column, never an empty one). A click or
   Enter picks the row and shows it (`snapshot.apply`), the row's node and focus kept (a row unchanged is the same
   value); a press moving under 4px is a click, not a drag (ui's `reorderRows`); on the picked row it unpicks (the scene
-  stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone, nothing is picked;
-  Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag (`reorderRows`,
-  the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and End move the
-  focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place: no row is made
-  again.
+  stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone, nothing is picked; A
+  step's picture is the view a moment after Add and Retake (`export.image`, 256 px on its long side, then
+  `snapshot.set-image`; none without a view): the tile stands until it arrives. The picture is asked for by the step's
+  id and taken once the camera has eased into it; the step gone or retaken meanwhile, or the camera no longer its own,
+  drops it. Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag
+  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and
+  End move the focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place:
+  no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
@@ -1296,6 +1303,11 @@ edits are saved, never undone (plugin › Session › Snapshots).
   `snapshot.set-camera-transition`), Description in Markdown (`snapshot.set-description`). No Preview: the step is shown
   by picking it, and the Story shows its description. The key is checked as it is typed (EC-181: empty, not a key,
   another step's), said at the field, never set; the form follows the step unless a refused key is being typed.
+- **Transition** (v5's frames, under the editor's form): its summary ("n frames · s", or "None: add a frame from the
+  scene"); with frames, Autoplay and Loop and each frame's length in seconds (`snapshot.edit-transition`, one run a
+  change); Add a frame (`snapshot.add-frame`: the scene as it is now, 1 s; the first makes the transition), Remove the
+  last frame, Remove the transition (`snapshot.set-transition { transition: null }`). Why frames from the scene: a frame
+  is a state of the data, which only the scene can give.
 
 ## Story
 
@@ -1331,7 +1343,9 @@ preview; a custom UI's). Each link read by the plugin's `readLink` against its c
 - **`inert`** (a preview): command and step links drawn, nothing run.
 - **Inline renderers** (an image whose `src` is a link): `color-swatch` (a tile of the text's size, a hairline edge),
   `color-palette-colors` (a bar, `-discrete` in steps); a color is a hex or a name, never an expression. Another engine
-  renderer is its alt text (EC-365). Refs that resolve to nothing (EC-362) are not yet marked inert.
+  renderer is its alt text (EC-365). A link whose refs (`focus-refs`, `highlight-refs`: scene node ids) resolve to
+  nothing is inert and muted, "Nothing named `lig` in this scene" on hover (EC-362); one with some resolving acts on
+  those.
 
 ## Export
 
@@ -1404,15 +1418,16 @@ tested in Node.
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).
 - **Session & state**: one form (`SessionParams`): Name (a labelled row like the rest, its placeholder "From the loaded
   entries"), Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's) and Thumbnail (v5's image:
-  the view through `export.image`, 256 px, as a data URL); a line pointing to Snapshots to prepare the session (a
-  snapshot with the default settings is made otherwise); no Duration (a step's display time is a snapshot's: v5's
-  durationInMs is reached there) and no shortcut shown (the save has none here). Save session (`form: 'archive'`) and
-  Save state (`'tree'`). No Upload: no state server in this viewer (Snapshots, Session). **Geometry**: with
-  `export.geometry` composed (the geo-export extension's `./struct` entry; the app composes it), the format (a Format
-  select in a form, `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason;
-  else it says it is the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select
-  (mmCIF, BinaryCIF) and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not
-  strips: a labelled field reads as what it sets, and the form is the other sections' pattern.
+  the view through `export.image`, 256 px, as a data URL) and Play on load (v5's: the story plays when the file is
+  opened, `session.save { playOnLoad }`); a line pointing to Snapshots to prepare the session (a snapshot with the
+  default settings is made otherwise); no Duration (a step's display time is a snapshot's: v5's durationInMs is reached
+  there) and no shortcut shown (the save has none here). Save session (`form: 'archive'`) and Save state (`'tree'`). No
+  Upload: no state server in this viewer (Snapshots, Session). **Geometry**: with `export.geometry` composed (the
+  geo-export extension's `./struct` entry; the app composes it), the format (a Format select in a form,
+  `GeometryParams`, as Models': glTF, STL, OBJ, USDZ) and Export, greyed with the command's reason; else it says it is
+  the extension's. **Models**: `export.models`, one form (`ModelsParams`, Prism's): a Format select (mmCIF, BinaryCIF)
+  and a Selection switch (on: the selection only; off: every structure), Export at the foot. Why not strips: a labelled
+  field reads as what it sets, and the form is the other sections' pattern.
 - **Reasons, live**: each footer greys with its command's refusal (`commands.describe`), asked again whenever what the
   `when`s read changes (the commands' context, the scene's roots, the views, the runs): a load or a clear greys or frees
   Models without reopening; the image's dry run is asked again when a view attaches or goes.
@@ -1478,8 +1493,10 @@ run as the person's.
   plays.
 - **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
   (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
-- Not yet: v5's engine animations (Unwind assembly, Spin structure, Animate time, state interpolation) need the plugin's
-  animation commands (plugin › Canvas › Animation, F-ANIM-3); they join Play's choice then.
+- **State animations** (v5's, `animation.play`, plugin › Canvas › Animation): Unwind assembly (the duration, Loop, the
+  structure), Spin structure (the duration, Loop, the axis as a vector or a principal axis A, B or C, the origin as the
+  structure's center or a point), Explode units (the duration) and Interpolate snapshots (the duration of each step);
+  with the plugin's animation commands. They play and stop as the others: one at a time, Stop stops them too.
 
 ## Settings
 

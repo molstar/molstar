@@ -354,7 +354,7 @@ live drawing's behaviors and draws again); a `view` run that changed only them c
 conformance; children's order is the document's). Why: the focus is transient, and a drawing restored from an old
 checkpoint or a step, or saved in a session, would outlive the focus it shows. Owned, not by tag: an engine behavior
 someone else composed is theirs, and the drawer stands aside. The walk is one pass over the tree per checkpoint while a
-filter is installed.
+filter is installed. Filters are kept by owner (the focus's, a played animation's): the readers see them as one.
 
 ## Engine bridge
 
@@ -1075,6 +1075,8 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.session.v5.partial-camera`       | issue     | The camera lacks {fields}: the defaults used                            | v5: a camera with missing fields                                                                                                                                |
 | `struct.session.v5.dropped`              | issue     | {what} is not kept                                                      | v5: focus, selection bundles, host state no translator reads                                                                                                    |
 | `struct.snapshot.not-found`              | failed    | No step "{key}"                                                         | a snapshot command naming a key not in the story                                                                                                                |
+| `struct.snapshot.no-transition`          | failed    | "{key}" has no transition                                               | `snapshot.edit-transition` of a step without a transition (`snapshot.add-frame` makes one)                                                                      |
+| `struct.snapshot.bad-frames`             | invalid   | {message}                                                               | `snapshot.edit-transition` with a list of lengths that is not one per frame, or a frame that is not there                                                       |
 | `struct.snapshot.none`                   | blocked   | No steps in the story                                                   | a snapshot command that needs a step, with none                                                                                                                 |
 | `struct.snapshot.nothing-removed`        | blocked   | Nothing to restore                                                      | `snapshot.restore-removed` with no removal                                                                                                                      |
 | `struct.snapshot.invalid-key`            | failed    | "{key}" is not a key                                                    | `snapshot.set-key` to a word that is no id                                                                                                                      |
@@ -1102,6 +1104,10 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.preset.not-saved`                | not-found | No saved preset "{id}" of yours                                         | `preset.remove-saved` of an app preset or an unknown one                                                                                                        |
 | `struct.theme.unknown`                   | invalid   | No color theme "{name}"                                                 | `color-by` or a preview of a theme not composed                                                                                                                 |
 | `struct.theme.not-applicable`            | invalid   | "{label}" does not apply here                                           | `color-by` of a theme that applies to none of the target structures (`data.field`), an annotation the structure lacks (EC-310)                                  |
+| `struct.effects.no-representation`       | failed    | Nothing shown there to apply it to                                      | `structure.explode`, `unwind` or `theme-strength` on structures with no representation                                                                          |
+| `struct.effects.bad-color`               | invalid   | "{color}" is no color                                                   | `structure.bounding-box` with a color that reads as none                                                                                                        |
+| `struct.animation.effect-set`            | failed    | {message}                                                               | `animation.play` of unwind or explode while the same effect is set (`structure.unwind`, `structure.explode`)                                                    |
+| `struct.animation.cannot`                | failed    | {reason}                                                                | `animation.play` of an animation the engine says cannot play now (the interpolation with fewer than two snapshots)                                              |
 | `struct.theme.no-representation`         | failed    | Nothing shown there to color                                            | `color-by` of a target with no representation                                                                                                                   |
 | `struct.theme.bad-palette`               | invalid   | No palette "{palette}"                                                  | `set-palette` of an unknown name or a list with a non-color                                                                                                     |
 | `struct.layer.bad-value`                 | invalid   | A {kind} layer value is {what}                                          | a layer value of the wrong kind (a color, 0 to 1, a material, clipping groups, `clear`)                                                                         |
@@ -1154,6 +1160,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.volume.no-server`                | failed    | No density server to stream from                                        | `volume.set-streaming` on, with `config.volume.streaming.server` null                                                                                           |
 | `struct.volume.no-density`               | failed    | {label} has no density to stream                                        | `volume.set-streaming` on a structure the engine judges has no map (`probablyHasDensityMap`)                                                                    |
 | `struct.volume.stream-failed`            | failed    | {label}'s density could not be read: {message}                          | `volume.set-streaming` whose server's header failed (Retry: `retry: true`)                                                                                      |
+| `struct.volume.not-boxable`              | failed    | {label}: the box cannot be made permanent: {message}                    | `volume.boxify-streaming` on a structure whose density is not streamed around the focus, or with nothing focused yet                                            |
 | `struct.particles.no-frames`             | failed    | {label} has no frames                                                   | `particles.set-frame` or `particles.play` on a list read without frames                                                                                         |
 | `struct.particles.no-frame`              | failed    | {label} has no frame {frame}                                            | `particles.set-frame` past the frames                                                                                                                           |
 | `struct.particles.no-tiles`              | failed    | {label} is not read by tiles                                            | `particles.set-tiles` on a list loaded whole                                                                                                                    |
@@ -1805,6 +1812,12 @@ v5's defaults: the radius 5 Å, 1–10 by 1, the interactions on, the Interactio
 representation, an option only once registered; the params' reading registers it and its color theme first (once per
 engine; the registries count, so the Interactions part's own add and remove leave them). Why: the defaults failed their
 own check without the Interactions part (Settings' edit refused).
+
+A focus reaches the engine's listeners once: the surroundings behavior just made draws the focus it is given when it
+subscribes, so no entry is emitted again after it (the density stream's box reads an equal entry twice as a click to
+clear it); a change of its components (interactions turned on) emits the current entry again to draw what the engine's
+update did not make; a change of its radius or other params does not. Why: `focus.set` once emptied "Around the focus"
+density.
 
 ## Measurements
 
@@ -2531,11 +2544,32 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 
 ### Animation
 
-Not built yet (TODO): animations as providers stepped by the clock port, with the engine's clock for its loop and
-Canvas3D. Until then a run that renders an animation (video export) plays the engine's animations through its engine
-hook on the held clock (Ports): `engine/animations.ts` lists the exportable ones no feature registers (Unwind assembly,
-Spin structure, Animate time) for that hook to register; it is a module of its own, in no bundle but its importer's
-chunk.
+The `animation` feature (`src/features/animation/`, in the default composition; its runs a chunk, `run.ts`): v5's state
+animations as commands, played on the engine's animation manager, whose frames the clock port steps (the same frames as
+the canvas's; headless, a settle with `frames` steps them).
+
+- **`animation.play { animation, durationMs?, loop?, structure?, axis?, origin? }`** (a view): `unwind` (v5's Unwind
+  assembly: `structure` one structure, default every one), `spin` (Spin structure: `axis` `a`, `b`, `c` (the principal
+  axes) or a vector, default `[0, 0, 1]`; `origin` a point, default the structure's center, v5's), `explode` (Explode
+  units) and `interpolate` (the engine's state interpolation between the snapshots, `durationMs` each; fewer than two
+  snapshots is `struct.animation.cannot`). `durationMs` is one cycle (default 3000; the interpolation's 2000); `loop`
+  (default true) false plays unwind and spin once and stops. What plays stops first (the engine has one state
+  animation); Spin structure is v5's with the transformer's axis and a loop that can end
+  (`struct.animate-structure-spin`, `run.ts`), the others v5's own.
+- **`animation.stop`** stops what `animation.play` started (the cells it made go with it); nothing playing is unchanged.
+- **`plugin.models.animation.playing`**: which of them plays now, `unwind`, `spin`, `explode` or `interpolate`, read
+  from the engine (`engineAnimation`, the bridge's): one that ends by itself (`loop: false`) is no longer playing.
+- **The cells are a drawing**: the representation-state cells an animation makes carry its own tags (`animate-*`) and
+  are transient (Engine › Transient cells) while it plays, so the run is no step and the document is what it was; the
+  filter is installed with the animation's start and removed with its stop. Why: the frames move a transformer's `t`,
+  and a step that kept them would restore a half-played state.
+- The effects' own cells (Effects) carry other tags, and the animation never drives one: `animation.play` of unwind or
+  explode while that effect is set is `struct.animation.effect-set` (take the effect off first), so a stop never leaves
+  the document's cell at a frame's `t`. With no representation shown it is `struct.animation.cannot`, "Nothing shown to
+  animate".
+- A run that renders an animation (video export) plays the engine's animations through its engine hook (Ports):
+  `engine/animations.ts` lists the exportable ones no feature registers for that hook; it is a module of its own, in no
+  bundle but its importer's chunk.
 
 ## Loading
 
@@ -2611,6 +2645,10 @@ host and a link load by one path, with one undo step and one result.
   it, which `data.load-files` does too). A value a form would not offer (a list of ids, a preset with params, an unknown
   source) widens its param, so the command's own check refuses it with its own code. `testing`'s `v5LoadActionParams`
   gives v5's actions' params over a plugin's engine, for tests that compare field by field.
+- **`data.add-trajectory { model, coordinates, label?, preset? }`** (v5's `AddTrajectory`): a model or topology and
+  coordinates the tree already has (its form's selects list them by label: what a `data.load-trajectory` or a read of a
+  file left), as a trajectory: one step, its first model's structure built as every load builds it (v5's properties
+  nodes, Loading › Hierarchy) and the preset. A ref that is neither is the form's own refusal (`invalid`).
 - **PDB and GRO** are every loading composition's (the minimal's too): `data-loads`' `init` registers them with the
   engine from a chunk of their own (`load/formats.ts`).
 - **Trajectories** (the `trajectory` feature): a model or a topology plus coordinates, periodic boxes optional (NAMD
@@ -2830,10 +2868,17 @@ and SeqViewSpec loading work with no UI (a host, a test).
   Why: a band shows a track without the extension in the start bundle. One that throws, or a track in a band no part
   provides (a session from another composition), is left out and said once a track (`struct.sequence.track-failed`, a
   warning; EC-123); the band and its other tracks are kept.
+- **Everything** (v5's mode of that name; `sequence.set-everything { structure?, on }`, a `commit`,
+  `SequenceBand. everything`, off by default): the structure's ligands, ions, water and branched sugars described as
+  Seq\* molecules (`class` `ligand`, `ion` for single-atom residues, `water`, `branched`: its residues the unit's
+  component codes in order), a unit each (its chain, its author chain, its operator where the chain has copies), shown
+  in the complex's section with `classes` `polymer`, `branched`, `ligand`, `ion`, `water`; the chains checklist is the
+  polymers' and leaves them alone. Linked as a polymer is (`describe.ts`): a molecule's position is its unit's residue
+  in order, so hovering or selecting its chip lights its atoms and the atoms' residue is its chip. Why a band option and
+  not a mode: the chains shown, apart and tracks are the polymers' and stay; v5's Chain and Polymers are `set-chains`.
 - **Not built**: track order and visibility apart from removal, ensembles (`config.sequence.ensemble`),
-  `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, ligands and branched units in
-  the description, the `sequences` session level's save and open (the `sequence-bands` level is saved and opened, with
-  `sequences`: the bands of the structures loaded).
+  `config.sequence.maxChains` and `keysOnConflict`, Seq\*'s commands under `sequence.*`, the `sequences` session level's
+  save and open (the `sequence-bands` level is saved and opened, with `sequences`: the bands of the structures loaded).
 
 ## Volumes
 
@@ -2896,6 +2941,11 @@ the cells again.
   is read for a new view, box, radius or detail only: a level, color or eye edit updates the behavior cell, whose query
   is answered by the engine's cache (25 entries) for the same box and detail, the visuals made again locally. It returns
   `plugin.models.density`'s value (committed ⊕ pending, Models › Overlay).
+- **`volume.boxify-streaming { structure }`** (a commit; v5's Boxify): the box the around-the-focus view holds now
+  (`selection`), grown by its radius, becomes the view `box` (`get-streaming`'s `view`): the density stays where it is
+  while the focus moves. Refused, `struct.volume.not-boxable`, when the density is not streamed, is not around the focus
+  or the focus has made no box yet. Why a command of its own: `view` names the engine's regions that follow something; a
+  box is a place, made from the one it replaces.
 - **`plugin.models.density`** (`DensityStreams`, `features/volume/density.ts`): each structure's streaming as
   `get-streaming` reads it, committed by every `get-streaming` and at the end of every `set-streaming` (read again after
   an engine change outside a run: Undo), an equal read keeping the value as it was. `edit(structure, channel, field)` a
@@ -2933,6 +2983,27 @@ the cells again.
 - **Settle**: a run that changes the view waits for its data (the old density kept until the new one arrives); the
   behavior's own queries (a focus, the camera) are `streaming` pending work until the last queued has run. Tests hold a
   fixture read and see `settle` wait for it.
+
+## Effects
+
+The `effects` feature (`src/features/effects/`, in the default composition): v5's structure effects that had no state
+action, as commands of one step each (their runs a chunk, `run.ts`; their transformers listed for the session).
+
+- **`structure.explode { target?, t? }`** and **`structure.unwind { target?, t? }`**: each representation of the
+  target's structures (default the current ones) gets v5's `explode-structure-representation-3d` or
+  `unwind-structure-assembly-representation-3d` cell (`t` 0 to 1, default 1; a transformer's own default is 0, the start
+  of its animation); the same again changes nothing, `t: 0` takes the cell away. No representation is
+  `struct.effects.no-representation`, except taking the effect off (`t: 0`, all strengths 1), which is unchanged.
+- **`structure.theme-strength { target?, overpaint?, transparency?, emissive?, substance?, wiggle? }`**: v5's
+  `theme-strength-representation-3d` per representation, each strength 0 to 1 (default 1, v5's); a kind not given keeps
+  its strength, all 1 takes the cell away.
+- **`structure.bounding-box { target?, on?, radius?, color? }`**: v5's `structure-bounding-box-3d` under the structure
+  (under its conformation transform, so a moved structure's box moves with it), a shape in the scene (radius 0.05, color
+  red, v5's); `on: false` removes it.
+- Their cells carry the tag `effect:<name>`: the animations' own (`animate-*`, plugin › Canvas › Animation) are another
+  place, so a played animation never takes a set effect away. Why: undo restores exactly what was set.
+- An effect is its representations' cells at the time it is set: a representation added later does not carry it (v5's
+  transformers hang from a cell as these do); set it again.
 
 ## Particles
 
@@ -3113,6 +3184,20 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
   `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
   `snapshot.follow-link` (`{ snapshotKey?, commands? }`, view, `replacesData`, not `safe`; its body a chunk of its own)
   follows a visual's link: its step, else its commands the same way (a failure `struct.snapshot.link-failed`).
+- **A step's picture** (v5's `image`): `snapshot.add { image }` or `snapshot.set-image { key, image }`, a PNG data URL
+  of at most 1,000,000 bytes (`struct.session.bad-thumbnail` otherwise; empty removes it), kept as the step's asset and
+  saved with a session; `snapshots.image(key)` reads it. A retake drops it (the engine's replace). The plugin takes no
+  picture itself: the view's is the viewer's (viewer › Snapshots), a headless caller gives its own.
+- **Play on load** (v5's `playback.isPlaying`): `session.save { playOnLoad }` writes `play-on-load` on the story; a
+  session that has it plays its story, from where it is, once `session.open` is done (two steps or more); a v5 state
+  saved with its play on load translates to the same. Why: a file opened from a URL plays as the one it was made as.
+- **A step's transition** (v5's frames, each a state of the data and the camera with its length):
+  `snapshot.add-frame { key, durationMs? }` makes the scene as it is a frame (the first makes the transition),
+  `snapshot.edit-transition { key, autoplay?, loop?, durations?, remove? }` sets autoplay and loop, each frame's length
+  (one per frame) or removes a frame (`durations` each 1 to 600,000 ms; the last frame removed takes the transition
+  away; a transition holds at most 100 frames, `add-frame` past it is `struct.snapshot.bad-frames`; a frame's state is
+  the data without transient cells; `struct.snapshot.no-transition`, `struct.snapshot.bad-frames`);
+  `snapshot.set-transition` stays the whole object's. `SnapshotStep.frames`, `autoplay` and `loop` read it.
 - **The story's keys are its commands' own** (`shortcut`, scope `canvas`; plugin › Keys): ← → `previous`, `next`; Space
   `toggle-play` (what plays stops; else the story plays, or a one-step story's animation from its time); `,` `.`
   `frame-back`, `frame-forward` (the animation a `transitionFrameMs` back or forward through `seek`). A key with nothing

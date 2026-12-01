@@ -104,6 +104,36 @@ export async function probes(plugin: StructPlugin) {
   // @ts-expect-error: a wiggle mode is dynamics, uncertainty or clear
   await plugin.api.representation.wiggle({ mode: 'tumble' });
   await plugin.api.representation.wiggle({ mode: 'uncertainty', scale: 0.5 });
+  // the effects (plugin › Effects): a time in 0..1, each strength by its kind, the box's params
+  await plugin.api.structure.explode({ t: 0.5 });
+  // @ts-expect-error: the time is a number
+  await plugin.api.structure.unwind({ t: 'half' });
+  await plugin.api.structure.themeStrength({ overpaint: 0.5, wiggle: 0 });
+  // @ts-expect-error: no 'size' strength
+  await plugin.api.structure.themeStrength({ size: 0.5 });
+  await plugin.api.structure.boundingBox({ radius: 0.1, color: '#00ff00' });
+  // the state animations (plugin › Canvas › Animation): a name from the four, the axis a principal axis or a vector
+  await plugin.api.animation.play({ animation: 'spin', axis: 'b', loop: false, durationMs: 1000 });
+  await plugin.api.animation.play({ animation: 'spin', axis: [0, 1, 0], origin: [0, 0, 0] });
+  // @ts-expect-error: no animation 'tumble'
+  await plugin.api.animation.play({ animation: 'tumble' });
+  // @ts-expect-error: a principal axis is a, b or c
+  await plugin.api.animation.play({ animation: 'spin', axis: 'd' });
+  await plugin.api.animation.stop();
+  void plugin.models.animation.playing.value;
+  // a step's picture (a PNG data URL) and v5's play on load
+  await plugin.api.snapshot.setImage({ key: 'a', image: 'data:image/png;base64,AAAA' });
+  // @ts-expect-error: the picture is text
+  await plugin.api.snapshot.setImage({ key: 'a', image: 1 });
+  await plugin.api.session.save({ playOnLoad: true });
+  // v5's Everything in the sequence band
+  await plugin.api.sequence.setEverything({ on: true });
+  // @ts-expect-error: on is a boolean
+  await plugin.api.sequence.setEverything({ on: 'yes' });
+  // v5's AddTrajectory: a model and coordinates of the tree, by ref
+  await plugin.api.data.addTrajectory({ model: 'm', coordinates: 'c', label: 'Again' });
+  // @ts-expect-error: coordinates are needed
+  await plugin.api.data.addTrajectory({ model: 'm' });
   const themes = await plugin.api.look.loadThemes();
   if (themes.ok) void themes.value?.themes.toFixed(0);
   void plugin.models.lookMenu.preview.value?.components[0].types;
@@ -513,6 +543,8 @@ export async function eventProbes(plugin: StructPlugin) {
   await plugin.api.volume.setIsovalue({ ref: 'v', value: 1 });
   // @ts-expect-error: a streaming view is auto, selection, camera-target or cell
   await plugin.api.volume.setStreaming({ structure: 's', view: 'everywhere' });
+  // @ts-expect-error: Boxify takes the structure
+  await plugin.api.volume.boxifyStreaming({ volume: 'v' });
   void plugin.models.volumes.value[0]?.stats.sigma;
   void plugin.models.volumes.value[0]?.levels[0]?.level?.sigma;
   await plugin.api.volume.setRepresentation({ ref: 'r', path: 'type.params.alpha', value: 0.5 });

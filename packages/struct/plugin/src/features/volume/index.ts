@@ -189,6 +189,8 @@ declare module '../../commands/table.js' {
     'volume.remove': Cmd<{ ref: Ref }>;
     /** The Density row's eye is `{ on }`; `retry` fetches again after a failure. */
     'volume.set-streaming': Cmd<SetStreamingArgs>;
+    /** v5's Boxify: the box around the selection made permanent (the streaming's view becomes `box`). */
+    'volume.boxify-streaming': Cmd<{ structure: Ref }>;
     /** A volume's representations colored by another volume's values; `null` back to their own colors. */
     'volume.color-from': Cmd<{ ref: Ref; source: Ref | null }>;
     'volume.transform': Cmd<{ ref: Ref; matrix: Mat4Input }>;
@@ -451,6 +453,16 @@ export function volumeCommands(ctx: StructFeatureContext): StructCommand[] {
         }),
       },
       (m) => m.setStreaming,
+    ),
+    lazily<{ structure: Ref }, void>(
+      ctx,
+      {
+        ...commit,
+        id: 'volume.boxify-streaming',
+        title: 'Make the density box permanent',
+        params: () => ({ structure: PD.Text('') }),
+      },
+      (m) => m.boxifyStreaming,
     ),
     lazily<{ ref: Ref; source: Ref | null }, void>(
       ctx,

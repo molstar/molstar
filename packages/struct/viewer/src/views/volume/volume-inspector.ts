@@ -443,6 +443,8 @@ export class DensityModel {
           ['selection', 'Around the focus'],
           ['camera-target', 'Around the camera'],
           ['cell', 'Whole cell'],
+          // the box a Make permanent fixed (choosing it makes the focus's box permanent: `volume.boxify-streaming`)
+          ['box', 'Fixed box'],
         ],
         { label: 'View', description: 'Which region is streamed.' },
       ),
@@ -464,9 +466,26 @@ export class DensityModel {
     };
     const values = { view: s.view ?? 'auto', radius: s.radius ?? 5, detail: s.detail ?? 0 };
     return new ParamsFormModel(params, values as never, {
-      onChange: (next, changed) =>
-        void this.rows.setStreaming({ structure: this.structure, [changed]: (next as Values)[changed] }),
+      onChange: (next, changed) => {
+        const value = (next as Values)[changed];
+        // Fixed box is the box around the focus made permanent, never a view to set
+        if (changed === 'view' && value === 'box') {
+          if (this.state.value?.view !== 'box') void this.boxify();
+          return;
+        }
+        void this.rows.setStreaming({ structure: this.structure, [changed]: value });
+      },
     });
+  }
+
+  /** Whether the box around the focus can be made permanent (v5's Boxify): the stream is around the focus. */
+  get canBoxify(): ReadonlyState<boolean> {
+    return derive(this.state, (s) => s?.on === true && s.view === 'selection');
+  }
+
+  /** Makes the box around the focus permanent (`volume.boxify-streaming`). */
+  boxify(): Promise<StructResult> {
+    return this.rows.boxify(this.structure);
   }
 
   /** The channels by their values' histogram (2Fo-Fc; Fo-Fc's two levels; EM), with the server's statistics. */

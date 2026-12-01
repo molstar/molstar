@@ -72,6 +72,38 @@ function handler(
 
 const nothing: MarkdownLinkHandler = () => {};
 
+type Events = Readonly<Partial<Record<'click' | 'enter' | 'leave', readonly LinkCommand[]>>>;
+
+/** The nodes a link's commands name as refs (`focus-refs`, `highlight-refs`: a union of `{ node }`), each once. */
+function refsOf(events: Events): string[] {
+  const out = new Set<string>();
+  for (const list of Object.values(events))
+    for (const c of list ?? []) for (const n of refNodes(c.args.target)) out.add(n.node);
+  return [...out];
+}
+
+/** The `{ node }` parts of a refs target (a union), none for any other target. */
+function refNodes(target: unknown): { node: string }[] {
+  const select = (target as { select?: { combine?: string; of?: unknown[] } } | undefined)?.select;
+  if (select?.combine !== 'union' || !Array.isArray(select.of)) return [];
+  const nodes = select.of.filter((p): p is { node: string } => typeof (p as { node?: unknown })?.node === 'string');
+  return nodes.length === select.of.length ? nodes : [];
+}
+
+/** The commands with their refs' targets cut to the nodes in `live` (what resolves). */
+function onlyRefs(events: Events, live: ReadonlySet<string>): Events {
+  const out: Partial<Record<'click' | 'enter' | 'leave', LinkCommand[]>> = {};
+  for (const [event, list] of Object.entries(events) as [keyof Events, readonly LinkCommand[]][]) {
+    out[event] = list.map((c) => {
+      const nodes = refNodes(c.args.target);
+      if (!nodes.length) return c;
+      const target = { select: { combine: 'union', of: nodes.filter((n) => live.has(n.node)) } };
+      return { ...c, args: { ...c.args, target } };
+    });
+  }
+  return out;
+}
+
 /** A `#key`'s key, URI-decoded; a malformed escape (`#100%`, typed half-way) is the key as written. */
 function decodedKey(key: string): string {
   try {
@@ -103,8 +135,15 @@ export function createMarkdownHost(plugin: StructPlugin, options: MarkdownHostOp
           return { state: 'blocked', reason: r.reason };
         case 'unknown':
           return { state: 'blocked', reason: `"${r.key}" is not a link this viewer runs` };
-        case 'command':
-          return options.inert ? nothing : handler(plugin, r.events);
+        case 'command': {
+          // refs that resolve to nothing leave the link inert (EC-362); some resolving is enough, the command acts on those
+          const refs = refsOf(r.events);
+          const live = refs.filter((ref) => plugin.models.scene.get(ref));
+          if (refs.length && !live.length)
+            return { state: 'inert', reason: `Nothing named ${refs.map((x) => `\`${x}\``).join(', ')} in this scene` };
+          if (options.inert) return nothing;
+          return handler(plugin, live.length < refs.length ? onlyRefs(r.events, new Set(live)) : r.events);
+        }
       }
     },
     image(src, alt) {

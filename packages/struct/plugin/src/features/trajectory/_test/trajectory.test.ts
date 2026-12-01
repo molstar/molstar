@@ -5,6 +5,8 @@
  */
 
 import { readFileSync } from 'node:fs';
+import type { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPlugin } from '../../../plugin.js';
@@ -63,6 +65,32 @@ describe('data.load-trajectory', () => {
     });
     expect(missing).toMatchObject({ ok: false, detail: { code: 'struct.data.load-failed' } });
     expect(q.models.history.steps.value).toHaveLength(1);
+  });
+
+  it('data.add-trajectory (v5’s AddTrajectory): a model and coordinates the tree has become a structure with frames and v5’s properties nodes, one step', async () => {
+    const q = await make();
+    await loadProtein(q);
+    await q.settle();
+    const engine = (q as unknown as { host: { engine: PluginContext } }).host.engine;
+    const cells = [...engine.state.data.cells.values()];
+    const model = cells.find((c) => SO.Molecule.Model.is(c.obj))!.transform.ref;
+    const coordinates = cells.find((c) => SO.Molecule.Coordinates.is(c.obj))!.transform.ref;
+    const steps = q.models.history.steps.value.length;
+    const r = await value<LoadResult>(q.api.data.addTrajectory({ model, coordinates, label: 'Again' }));
+    await q.settle();
+    expect(r.structures).toHaveLength(1);
+    expect(q.models.history.steps.value).toHaveLength(steps + 1);
+    const got = await value<{ frames: number }>(q.api.trajectory.get({ structure: r.structures[0] }));
+    expect(got.frames).toBeGreaterThan(1);
+    // the new structure's hierarchy has v5's properties nodes, as every load makes them
+    const names = new Set([...engine.state.data.cells.values()].map((c) => c.transform.transformer.definition.name));
+    expect(names).toContain('custom-model-properties');
+    expect(names).toContain('custom-structure-properties');
+    const own = [...engine.state.data.cells.values()].filter((c) => c.transform.parent === r.structures[0]);
+    expect(own.map((c) => c.transform.transformer.definition.name)).toContain('custom-structure-properties');
+    // a ref that is not a model of the tree is refused by the form's own choice
+    const bad = await q.api.data.addTrajectory({ model: coordinates, coordinates });
+    expect(bad.ok).toBe(false);
   });
 
   it('a topology and its coordinates (Amber), and parts that are not what they say fail, nothing made', async () => {

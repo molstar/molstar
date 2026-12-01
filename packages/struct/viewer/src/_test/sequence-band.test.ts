@@ -148,6 +148,21 @@ describe('the Sequence node', () => {
     await i.setLegend(true);
   });
 
+  it('Ligands and water (v5’s Everything): off by default, its switch and menu row one step, undone', async () => {
+    await loadData(ligandsCif(2));
+    const s = structureOf();
+    const i = new SequenceInspectorModel({ plugin, run }, s);
+    expect(i.everything.value).toBe(false);
+    const steps = plugin.models.history.steps.value.length;
+    await i.setEverything(true);
+    await plugin.settle();
+    expect(i.everything.value).toBe(true);
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
+    expect(plugin.models.sequence.band(s).everything).toBe(true);
+    await run('history.undo');
+    expect(i.everything.value).toBe(false);
+  });
+
   it('EC-37: the followed structure removed: no band, the Sequence row unpicked, its chains let go', async () => {
     await load1cbs(plugin);
     const s = structureOf();

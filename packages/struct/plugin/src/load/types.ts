@@ -120,6 +120,14 @@ export interface LoadTrajectoryArgs {
   readonly copy?: boolean;
 }
 
+/** `data.add-trajectory`: a model (or topology) and coordinates already in the tree, by their refs (v5's `AddTrajectory`). */
+export interface AddTrajectoryArgs {
+  readonly model: string;
+  readonly coordinates: string;
+  readonly label?: string;
+  readonly preset?: PresetChoice;
+}
+
 /** `data.load-mvs`'s options beside its source. */
 export interface LoadMvsOptions {
   /** `apply` the file's camera (default), `keep` the current one, or only follow its target (`orientation`). */

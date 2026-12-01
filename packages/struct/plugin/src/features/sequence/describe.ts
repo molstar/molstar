@@ -56,6 +56,36 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
 }
 
 /**
+ * The atomic units of what is not a sequence's polymer (ligands, ions, water, branched sugars), in the structure's order:
+ * what Everything adds to the band (v5's mode of that name).
+ */
+function otherUnits(structure: Structure): Unit.Atomic[] {
+  const out: Unit.Atomic[] = [];
+  for (const u of structure.units) {
+    if (!Unit.isAtomic(u) || !u.elements.length) continue;
+    const e = entityOf(u);
+    if (u.model.entities.data.type.value(e) === 'polymer' && u.model.sequence.byEntityKey[e]) continue;
+    out.push(u);
+  }
+  return out;
+}
+
+/** A non-polymer unit's residues as Seq* names them: its component codes in order, and its molecule's class. */
+function otherResidues(u: Unit.Atomic): { residues: string[]; class: 'water' | 'branched' | 'ion' | 'ligand' } {
+  const codes = u.model.atomicHierarchy.atoms.label_comp_id;
+  const residues: string[] = [];
+  let single = true;
+  const it = Segmentation.transientSegments(u.model.atomicHierarchy.residueAtomSegments, u.elements);
+  while (it.hasNext) {
+    const seg = it.move();
+    residues.push(codes.value(u.elements[seg.start]));
+    if (seg.end - seg.start > 1) single = false;
+  }
+  const type = u.model.entities.data.type.value(entityOf(u));
+  return { residues, class: type === 'water' ? 'water' : type === 'branched' ? 'branched' : single ? 'ion' : 'ligand' };
+}
+
+/**
  * The copies of one polymer chain (its units under an assembly's operators) the band shows as one block when shown
  * together (plugin › Sequence, Band): its first copy's row standing for every copy, labelled with the count
  * (`A ×60`), naming no operator, so the link joins it to every copy and its hover and selection mark them all. Every
@@ -105,6 +135,14 @@ export function describeStructure(
     }
     entities.set(e, b.data.sequence(`e${e}`, { alphabet: alphabetOf(seq), letters: letters.join('') }));
   }
+  // Everything (v5's mode): the ligands, ions, water and sugars as molecules, each unit one chip over its residues
+  const others = band.everything ? otherUnits(structure) : [];
+  const otherCopies = new Map<string, number>();
+  for (const u of others) otherCopies.set(chainOf(u), (otherCopies.get(chainOf(u)) ?? 0) + 1);
+  const molecules = others.map((u, i) => {
+    const m = otherResidues(u);
+    return b.data.molecule(`h${i}`, { class: m.class, residues: m.residues });
+  });
   const addresses: ReturnType<ComplexBuilder['unit']>[] = [];
   const complex = b.data.complex('structure', { name }, (c) => {
     units.forEach((u, i) => {
@@ -119,6 +157,16 @@ export function describeStructure(
         // a collapsed chain names no operator: the link joins it to every copy (`buildLinkTable`)
         ...(!n && (copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
         observed: { start: observed.start, end: observed.end },
+      });
+    });
+    others.forEach((u, i) => {
+      const chain = chainOf(u);
+      c.unit(`h${i}`, {
+        of: molecules[i],
+        chain,
+        auth_chain: authChainOf(u),
+        label: chain,
+        ...((otherCopies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
       });
     });
   });
@@ -188,7 +236,8 @@ export function describeStructure(
   const sections = (v: ViewBuilder) => {
     // the complex on one row (plugin › Sequence, Band): a block a chain, named by its chain id (copies of a molecule
     // each their own, never one `×N` block), the ruler over them all
-    if (!band.apart) v.section('structure', { of: complex, copies: 'each' }, tracks);
+    const classes = band.everything ? { classes: ['polymer', 'branched', 'ligand', 'ion', 'water'] as never } : {};
+    if (!band.apart) v.section('structure', { of: complex, copies: 'each', ...classes }, tracks);
     // every chain apart: a section each, its chain a block of it so its name is on its ruler's line as together (a
     // section of a unit alone is a strip, unnamed)
     else
@@ -313,6 +362,11 @@ export interface LinkedUnit {
   readonly to: Int32Array;
   /** A position's later residues apart from its first run (`[from, to, …]`): never the atoms between them. */
   readonly more: ReadonlyMap<number, readonly number[]>;
+  /**
+   * A non-polymer unit (Everything): its residues by residue index, the position each is. A polymer's positions are its
+   * `label_seq_id`s, which a ligand has none.
+   */
+  readonly positions?: ReadonlyMap<number, number>;
 }
 
 /** One structure's table: built once per structure, its units rebound (never rebuilt) by a frame (F-SEQ-7). */
@@ -354,7 +408,55 @@ export function buildLinkTable(structure: Structure, facts: StructureFacts): Lin
       else byAddress.set(f.address, [linked]);
     }
   }
+  // Everything's units: a molecule's positions are its unit's residues, in order. The structure's non-polymer units
+  // listed once, by chain: a structure of thousands of ligands and waters is read once, not per unit of the complex
+  const others = new Map<string, Unit.Atomic[]>();
+  if (facts.units.some((f) => f.kind !== 'polymer'))
+    for (const u of otherUnits(structure)) {
+      const list = others.get(chainOf(u));
+      if (list) list.push(u);
+      else others.set(chainOf(u), [u]);
+    }
+  for (const f of facts.units) {
+    if (f.kind === 'polymer' || f.chain === undefined || f.length === undefined) continue;
+    for (const u of others.get(f.chain) ?? []) {
+      if (byUnit.has(u.id)) continue;
+      if (f.operator !== undefined && u.conformation.operator.name !== f.operator) continue;
+      const key = `${f.address}\0${u.invariantId}`;
+      const first = joined.get(key);
+      const linked = first
+        ? {
+            address: f.address,
+            start: 0,
+            unit: u,
+            from: first.from,
+            to: first.to,
+            more: first.more,
+            positions: first.positions,
+          }
+        : joinOther(u, f.address, f.length);
+      if (!first) joined.set(key, linked);
+      byUnit.set(u.id, linked);
+      const list = byAddress.get(f.address);
+      if (list) list.push(linked);
+      else byAddress.set(f.address, [linked]);
+    }
+  }
   return { structure, byAddress, byUnit, residues: structure.polymerResidueCount };
+}
+
+function joinOther(u: Unit.Atomic, address: string, length: number): LinkedUnit {
+  const from = new Int32Array(length).fill(-1);
+  const to = new Int32Array(length).fill(-1);
+  const positions = new Map<number, number>();
+  const it = Segmentation.transientSegments(u.model.atomicHierarchy.residueAtomSegments, u.elements);
+  for (let p = 0; it.hasNext && p < length; p++) {
+    const seg = it.move();
+    from[p] = seg.start;
+    to[p] = seg.end;
+    positions.set(seg.index, p);
+  }
+  return { address, start: 0, unit: u, from, to, more: new Map(), positions };
 }
 
 function joinUnit(u: Unit.Atomic, address: string, start: number, length: number): LinkedUnit {
@@ -493,7 +595,7 @@ export function targetOfLoci(table: LinkTable, loci: StructureElement.Loci): Loc
       const r = residueOf[l.unit.elements[OrderedSet.getAt(e.indices, i)]];
       if (r === lastResidue) continue;
       lastResidue = r;
-      const p = seqIds.value(r) - 1 - l.start;
+      const p = l.positions ? (l.positions.get(r) ?? -1) : seqIds.value(r) - 1 - l.start;
       if (p < 0 || p >= l.from.length) continue;
       // in order, a run grows; out of order (ids not ascending), its own range: the Location sorts and merges them
       const last = ranges.length - 1;

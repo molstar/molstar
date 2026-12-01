@@ -189,9 +189,15 @@ describe("v5's state and Prism's Export sections → the Export tab's sections",
     expect(String(root.params.thumbnail)).toMatch(/^data:image\/png;base64,/);
     expect(root.children.map((c) => c.kind)).toEqual(expect.arrayContaining(['data', 'scene']));
     expect(root.children.map((c) => c.kind)).not.toContain('behaviors');
+    // v5's play on load: not sent unless asked, then sent with Save (the file's story carries it: plugin › Session)
+    const sent: Record<string, unknown>[] = [];
+    const sub = plugin.events.command.subscribe((e) => void (e.id === 'session.save' && sent.push(e.args as never)));
+    m.session.set('playOnLoad', true);
     m.session.set('thumbnail', false);
     await m.saveSession('tree');
     expect(JSON.parse(new TextDecoder().decode(saved.at(-1)!.bytes)).params.thumbnail).toBeUndefined();
+    sub.unsubscribe();
+    expect(sent.map((a) => a.playOnLoad)).toEqual([true]);
   });
 
   it('v5 model export (mmCIF, BinaryCIF) → Models', async () => {

@@ -431,6 +431,18 @@ function DensityOn(props: { m: DensityModel }) {
     <ViewStack gap="sections">
       <FormGroup>
         <ParamsForm form={form} units={{ radius: 'Å' }} />
+        <Show when={m.canBoxify}>
+          {() => (
+            <Button
+              size="sm"
+              data-density-boxify=""
+              title="Keep the region streamed now, whatever the focus does next"
+              onClick={() => void m.boxify()}
+            >
+              Make the box permanent
+            </Button>
+          )}
+        </Show>
       </FormGroup>
       <Show
         when={waiting}

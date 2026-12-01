@@ -15,13 +15,9 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { SessionLevel, StructFile, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { ExportPorts } from './export-model.js';
+import { viewThumbnail } from './thumbnail.js';
 
-/** A PNG as a `data:` URL. */
-export function pngDataUrl(png: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
-  return `data:image/png;base64,${btoa(bin)}`;
-}
+export { pngDataUrl } from './thumbnail.js';
 
 /** The camera's facts (viewer › Export › Camera), v5's rows: read-only, live. */
 export interface CameraFacts {
@@ -88,6 +84,10 @@ export const SessionParams = {
     { label: 'Include', description: 'What of the scene goes into the file' },
   ),
   thumbnail: PD.Boolean(true, { label: 'Thumbnail', description: 'A picture of the view in the file (v5’s image)' }),
+  playOnLoad: PD.Boolean(false, {
+    label: 'Play on load',
+    description: 'The story plays when the file is opened (v5’s play on load); needs two steps',
+  }),
 };
 
 /** The Models section's options (Prism's): the format, and the selection only or every structure. */
@@ -179,6 +179,7 @@ export class ExportFilesModel {
           include: v.include,
           ...(title ? { title } : {}),
           ...(thumbnail ? { thumbnail } : {}),
+          ...(v.playOnLoad ? { playOnLoad: true } : {}),
         },
         { origin: 'person' },
       ),
@@ -186,21 +187,8 @@ export class ExportFilesModel {
   }
 
   /** The view as a small PNG data URL (v5's image), through the one image path; none without a view. */
-  async #thumbnail(): Promise<string | undefined> {
-    const view = this.plugin.views.value[0];
-    if (!view || !this.plugin.commands.get('export.image')) return undefined;
-    const [w, h] = view.size.value;
-    const k = 256 / Math.max(w, h, 1);
-    const r = await this.plugin.commands.run(
-      'export.image',
-      {
-        size: { width: Math.max(32, Math.round(w * k)), height: Math.max(32, Math.round(h * k)) },
-        format: 'png',
-      },
-      { quiet: true },
-    );
-    if (!r.ok || !(r.value instanceof Uint8Array)) return undefined;
-    return pngDataUrl(r.value);
+  #thumbnail() {
+    return viewThumbnail(this.plugin);
   }
 
   /** What the canvas shows as a 3D file (`export.geometry`: GLB, STL, OBJ, USDZ). */

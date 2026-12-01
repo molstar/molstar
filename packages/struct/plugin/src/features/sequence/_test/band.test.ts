@@ -10,7 +10,8 @@
 
 import { readFileSync } from 'node:fs';
 import type { Node } from '@molstar/core/repr/tree';
-import { type SeqViewer, structureFacts } from '@molstar/seqx-viewer/headless';
+import { location, type SeqViewer, structureFacts } from '@molstar/seqx-viewer/headless';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
@@ -19,7 +20,7 @@ import { testStructPlugin } from '../../../testing.js';
 import { Focus } from '../../focus/index.js';
 import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
-import { DescribedComplex } from '../describe.js';
+import { buildLinkTable, DescribedComplex, lociOfTarget, targetOfLoci } from '../describe.js';
 import { Sequence } from '../index.js';
 import type { LazyStructExtension, StructFeature } from '../../../spec.js';
 
@@ -108,6 +109,47 @@ function nodes(q: StructPluginInternals, kind: string): Node[] {
   return out;
 }
 const steps = (q: StructPluginInternals) => q.models.history.steps.value.length;
+
+describe("Everything (v5's mode): ligands, ions and water in the band", () => {
+  it('set-everything adds a chip a non-polymer unit, one step; off and undo take them away', async () => {
+    const { q, ref } = await make();
+    const polymers = chains(q);
+    expect(polymers).toEqual(['A', 'B', 'C', 'D', 'E']);
+    const before = steps(q);
+    await ok(q.commands.run('sequence.set-everything', { on: true }));
+    expect(steps(q)).toBe(before + 1);
+    expect(q.models.sequence.band(ref).everything).toBe(true);
+    const all = chains(q);
+    expect(all.slice(0, 5)).toEqual(polymers);
+    // 1TUP's zinc ions and its water: units of their own chains
+    expect(all.length).toBeGreaterThan(5);
+    expect(nodes(q, 'molecule').map((n) => n.params?.class)).toEqual(expect.arrayContaining(['ion', 'water']));
+    expect((await ok(q.commands.run('sequence.set-everything', { on: true }))).result?.changed).toBe(false);
+    await ok(q.commands.run('sequence.set-everything', { on: false }));
+    expect(chains(q)).toEqual(polymers);
+    expect(q.models.sequence.band(ref).everything).toBeUndefined();
+    await ok(q.commands.run('history.undo'));
+    expect(chains(q)).toEqual(all);
+  });
+
+  it('a chip is linked: its residue is the engine’s atoms and the engine’s atoms are its position', async () => {
+    const { q, ref } = await make();
+    await ok(q.commands.run('sequence.set-everything', { on: true }));
+    const v = viewerOf(q);
+    const model = v.spec.model.value;
+    const facts = structureFacts({ model, overlay: v.store.currentOverlay(model) }, DescribedComplex)!;
+    const structure = q.models.scene.structureData(ref)!;
+    const table = buildLinkTable(structure, facts);
+    const ion = facts.units.find((u) => u.kind === 'other' && u.length === 1)!;
+    expect(ion).toBeDefined();
+    const target = location({ parts: [{ system: ion.address, ranges: Int32Array.from([0, 1]) }] });
+    const loci = lociOfTarget(table, target)!;
+    expect(StructureElement.Loci.size(loci)).toBeGreaterThan(0);
+    // the same atoms back are the same position of the same unit
+    const back = targetOfLoci(table, loci)!;
+    expect(back.parts.map((p) => [p.system, [...p.ranges]])).toEqual([[ion.address, [0, 1]]]);
+  });
+});
 
 describe('the band: chains, tracks, colors (the document)', () => {
   it('set-chains shows those chains, one step; undo shows every chain again', async () => {

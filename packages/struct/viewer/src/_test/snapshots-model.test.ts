@@ -5,7 +5,7 @@
  */
 
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { firstLine, type SnapshotsHost, SnapshotsPanelModel } from '../views/snapshots/snapshots-model.js';
 import { defaultPlugin } from './fixture.js';
 
@@ -92,6 +92,80 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     expect(m.current.value).toBe(step.key);
     expect(m.editor.value).toMatchObject({ key: step.key, showFor: plugin.config.snapshot.playDelayMs / 1000 });
     m.dispose();
+  });
+
+  it('Add takes the view’s picture a moment later (the tile stands meanwhile); Retake takes it again; no view, no picture', async () => {
+    await reset();
+    let release: (png: string) => void = () => {};
+    const png =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const m = model({ thumbnail: () => new Promise((resolve) => (release = resolve)) });
+    await m.add();
+    // the step is there, its picture not yet
+    expect(m.rows.value.map((r) => r.image)).toEqual([false]);
+    release(png);
+    await m.idle();
+    expect(m.rows.value.map((r) => r.image)).toEqual([true]);
+    expect(m.picture(m.rows.value[0].key)).toBeInstanceOf(Blob);
+    // a retake drops the old picture (the engine's replace) and takes a new one
+    const key = m.rows.value[0].key;
+    await m.retake(key);
+    expect(m.rows.value.map((r) => r.image)).toEqual([false]);
+    release(png);
+    await m.idle();
+    expect(m.rows.value.map((r) => r.image)).toEqual([true]);
+    m.dispose();
+    // headless: no view, no picture, nothing run for it
+    const none = model();
+    await none.add();
+    await none.idle();
+    expect(none.rows.value.map((r) => r.image)).toEqual([true, false]);
+    none.dispose();
+  });
+
+  it('a picture belongs to the step it was asked for: a re-added title never gets an old one; one taken after the view moved is dropped', async () => {
+    await reset();
+    const png =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const held: ((png: string) => void)[] = [];
+    const m = model({ thumbnail: () => new Promise((resolve) => held.push(resolve)) });
+    await m.add();
+    const old = m.rows.value[0].key;
+    // the step goes and its title comes back (same key, another take) before the picture is there
+    await m.remove(old);
+    await m.add();
+    expect(m.rows.value.map((r) => r.key)).toEqual([old]);
+    const second = m.idle();
+    held[0](png);
+    await new Promise((r) => setTimeout(r, 0));
+    held[1]?.(png);
+    await second;
+    await m.idle();
+    // the first picture was for a step that is gone: only the second take's lands, once
+    expect(m.rows.value.map((r) => r.image)).toEqual([true]);
+    expect(runs.filter((r) => r.id === 'snapshot.set-image')).toHaveLength(1);
+    // the camera: a step with a camera whose view has moved gets no picture
+    await reset();
+    const moved = model({
+      thumbnail: async () => png,
+      run: async (id, args = {}) =>
+        id === 'camera.snapshot'
+          ? ({ ok: true, value: { position: [9, 9, 9], target: [0, 0, 0] } } as never)
+          : (plugin.commands as unknown as { run(id: string, a: object): Promise<never> }).run(id, args),
+    });
+    const cam = vi
+      .spyOn(plugin.models.snapshots, 'cameraOf')
+      .mockReturnValue({ position: [1, 1, 1], target: [0, 0, 0] });
+    await moved.add();
+    await moved.idle();
+    expect(moved.rows.value.map((r) => r.image)).toEqual([false]);
+    cam.mockReturnValue({ position: [9, 9, 9], target: [0, 0, 0] });
+    await moved.retake(moved.rows.value[0].key);
+    await moved.idle();
+    expect(moved.rows.value.map((r) => r.image)).toEqual([true]);
+    cam.mockRestore();
+    m.dispose();
+    moved.dispose();
   });
 
   it('the list view is compact by default and kept in the layout store', async () => {

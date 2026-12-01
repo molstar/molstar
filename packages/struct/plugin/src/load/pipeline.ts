@@ -718,4 +718,31 @@ export async function loadTrajectory(
   return { ...madeSince(engine, before), skipped: [], issues: [] };
 }
 
+/**
+ * v5's `AddTrajectory`: a trajectory from a model (or topology) and coordinates the tree has already, one step: its
+ * first model's structure with v5's properties nodes (as every load makes them) and the representation preset.
+ */
+export async function addTrajectory(
+  ctx: LoadContext,
+  scope: StructGroupScope,
+  args: { model: string; coordinates: string; preset?: PresetChoice },
+): Promise<LoadResult> {
+  const { engine } = ctx;
+  const before = cellRefs(engine);
+  const trajectory = await engine
+    .build()
+    .toRoot()
+    .apply(
+      TrajectoryFromModelAndCoordinates,
+      { modelRef: args.model, coordinatesRef: args.coordinates },
+      { dependsOn: [args.model, args.coordinates] },
+    )
+    .commit({ revertOnError: true });
+  const structures = await buildHierarchy(ctx, trajectory as StateObjectSelector<SO.Molecule.Trajectory>, {
+    hierarchy: 'model',
+  });
+  await applyPreset(ctx, scope, structures, args.preset);
+  return { ...madeSince(engine, before), skipped: [], issues: [] };
+}
+
 export { cellRefs, madeSince };

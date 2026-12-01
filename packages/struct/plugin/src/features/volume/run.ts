@@ -9,7 +9,8 @@
 // volume, a transform, and density streaming on a structure through the engine's streaming behavior.
 
 import type { StateObjectCell, StateObjectSelector } from '@molstar/core/state';
-import { Mat4 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { Box3D } from '@molstar/core/math/geometry';
 import { calculateHistogram } from '@molstar/core/math/histogram';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Volume as EngineVolume } from '@molstar/model/model/volume';
@@ -640,6 +641,34 @@ async function setStreamingNow(
   }
   if (!made && !updated && !shown) return Unchanged(`'${structure.label}' streams so already`);
   return Changed(`'${structure.label}': density ${made ? 'on' : 'set'}`);
+}
+
+/**
+ * v5's Boxify (`BoxifyVolumeStreaming`): the box the selection view holds now, grown by its radius, becomes the view
+ * (`box`): the density stays where it is while the focus moves. Refused unless the stream is around a selection that
+ * has made a box.
+ */
+export async function boxifyStreaming(ctx: StructFeatureContext, args: { structure: Ref }): Return {
+  const { engine } = ctx;
+  const structure = nodeOf(ctx.models.scene, args.structure, ['structure'], 'structure');
+  const label = `'${structure.label}'`;
+  const refuse = (message: string) =>
+    codedError('struct.volume.not-boxable', codeMessage('struct.volume.not-boxable', { label, message }));
+  const info = childOf(engine, decoratedParent(engine, structure.id), InfoTransformer);
+  const behavior = info && childOf(engine, info.transform.ref, BehaviorTransformer);
+  if (!behavior) throw refuse('its density is not streamed');
+  // the behavior's own params: the box follows the focus there, the cell's keep what was set
+  const live = (behavior.obj?.data as VolumeStreaming.Behavior | undefined)?.params ?? behavior.transform.params;
+  const view = (live as VolumeStreaming.Params).entry.params.view;
+  if (view.name !== 'selection-box') throw refuse('its density is not streamed around a selection');
+  const { bottomLeft, topRight, radius } = view.params;
+  if (Vec3.exactEquals(bottomLeft, topRight)) throw refuse('nothing is selected yet');
+  const box = Box3D.create(Vec3.clone(bottomLeft), Vec3.clone(topRight));
+  Box3D.expand(box, box, Vec3.create(radius, radius, radius));
+  const next = VolumeStreaming.copyParams(behavior.transform.params as VolumeStreaming.Params);
+  next.entry.params.view = { name: 'box', params: { bottomLeft: box.min, topRight: box.max } } as never;
+  await updateCellParams(engine, behavior.transform.ref, next);
+  return Changed(`${label}: the density box is permanent`);
 }
 
 /** The engine's view names in the command's words (`selection-box` is `selection`). */

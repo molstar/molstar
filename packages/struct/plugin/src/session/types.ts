@@ -85,6 +85,8 @@ export interface SessionSaveArgs {
   thumbnail?: string;
   /** How long it shows as a step of a story (v5's durationInMs). */
   durationMs?: number;
+  /** The story plays when the session is opened (v5's play on load). */
+  playOnLoad?: boolean;
 }
 
 /** A file the plugin made: what the files port saves (Node: returned). */
@@ -100,6 +102,8 @@ export interface SessionOpenReport {
   readonly cells: number;
   readonly placeholders: number;
   readonly issues: readonly StructIssue[];
+  /** The session asks its story to play (v5's play on load): `session.open` plays it. */
+  readonly playOnLoad?: boolean;
 }
 
 /** `config.session` and `config.snapshot` (plugin › Session › Configuration). */

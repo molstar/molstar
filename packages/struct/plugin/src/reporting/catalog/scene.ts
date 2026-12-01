@@ -191,6 +191,26 @@ export const LookCodes = {
     message: 'Nothing shown there to color',
     when: '`color-by` of a target with no representation',
   },
+  'struct.effects.no-representation': {
+    class: 'failed',
+    message: 'Nothing shown there to apply it to',
+    when: '`structure.explode`, `unwind` or `theme-strength` on structures with no representation',
+  },
+  'struct.effects.bad-color': {
+    class: 'invalid',
+    message: '"{color}" is no color',
+    when: '`structure.bounding-box` with a color that reads as none',
+  },
+  'struct.animation.effect-set': {
+    class: 'failed',
+    message: '{message}',
+    when: '`animation.play` of unwind or explode while the same effect is set (`structure.unwind`, `structure.explode`)',
+  },
+  'struct.animation.cannot': {
+    class: 'failed',
+    message: '{reason}',
+    when: '`animation.play` of an animation the engine says cannot play now (the interpolation with fewer than two snapshots)',
+  },
   'struct.theme.bad-palette': {
     class: 'invalid',
     message: 'No palette "{palette}"',
@@ -334,6 +354,16 @@ export const SessionCodes = {
     class: 'failed',
     message: 'No step "{key}"',
     when: 'a snapshot command naming a key not in the story',
+  },
+  'struct.snapshot.no-transition': {
+    class: 'failed',
+    message: '"{key}" has no transition',
+    when: '`snapshot.edit-transition` of a step without a transition (`snapshot.add-frame` makes one)',
+  },
+  'struct.snapshot.bad-frames': {
+    class: 'invalid',
+    message: '{message}',
+    when: '`snapshot.edit-transition` with a list of lengths that is not one per frame, or a frame that is not there',
   },
   'struct.snapshot.none': {
     class: 'blocked',

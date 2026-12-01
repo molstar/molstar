@@ -56,13 +56,20 @@ export function isV5(file: unknown): boolean {
     : typeof f.data === 'object' || typeof f.behaviour === 'object' || typeof f.camera === 'object';
 }
 
-function entriesOf(file: Record<string, unknown>): { entries: V5Entry[]; current?: string; delay?: number } {
+function entriesOf(file: Record<string, unknown>): {
+  entries: V5Entry[];
+  current?: string;
+  delay?: number;
+  play?: boolean;
+} {
   if (Array.isArray(file.entries)) {
-    const playback = file.playback as { nextSnapshotDelayInMs?: number } | undefined;
+    const playback = file.playback as { nextSnapshotDelayInMs?: number; isPlaying?: boolean } | undefined;
     return {
       entries: file.entries as V5Entry[],
       ...(typeof file.current === 'string' ? { current: file.current } : {}),
       ...(typeof playback?.nextSnapshotDelayInMs === 'number' ? { delay: playback.nextSnapshotDelayInMs } : {}),
+      // v5's play on load: a state uploaded with it plays when it is loaded
+      ...(playback?.isPlaying === true ? { play: true } : {}),
     };
   }
   return { entries: [{ timestamp: 0, snapshot: file as unknown as PluginState.Snapshot }] };
@@ -97,7 +104,7 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
       held: new Map(),
     };
   }
-  const { entries, current, delay } = entriesOf(file as Record<string, unknown>);
+  const { entries, current, delay, play } = entriesOf(file as Record<string, unknown>);
   const base = entries.find((e) => e.snapshot?.id === current) ?? entries[0];
   const translators = new Map((options.translators ?? []).map((t) => [t.v5, t]));
   const dropped = new Map<string, number>();
@@ -207,7 +214,14 @@ export function translateV5(file: unknown, options: TranslateV5Options = {}): Tr
   if (entries.length > 1) {
     children.push({
       kind: 'snapshots',
-      ...(delay !== undefined ? { params: { 'delay-ms': delay } } : {}),
+      ...(delay !== undefined || play
+        ? {
+            params: {
+              ...(delay !== undefined ? { 'delay-ms': delay } : {}),
+              ...(play ? { 'play-on-load': true } : {}),
+            },
+          }
+        : {}),
       children: entries.map((e, i) => stepNode(e, keys[i], data, w, config, make)),
     });
   }

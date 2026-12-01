@@ -43,6 +43,8 @@ import { Shape } from './features/shape/index.js';
 import { StateTree } from './features/state-tree/index.js';
 import { Superposition } from './features/superposition/index.js';
 import { Volume } from './features/volume/index.js';
+import { Animation } from './features/animation/index.js';
+import { Effects } from './features/effects/index.js';
 import { Particles } from './features/particles/index.js';
 import type { StructPluginSpec } from './spec.js';
 
@@ -76,6 +78,8 @@ export function DefaultStructPluginSpec(): StructPluginSpec {
       Trajectory,
       Mvs,
       Volume,
+      Effects,
+      Animation,
       Particles,
       Sequence,
       Hover,

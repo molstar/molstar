@@ -56,9 +56,29 @@ describe('the Animation panel (viewer › Animation)', () => {
     for (const n of ['Play', 'Stop', 'Apply', 'Clear']) expect(names).toContain(n);
   });
 
-  it('every animation this plugin plays is a choice: the camera spin and rock (their v5 params), the frames, the snapshots', () => {
+  it('every animation this plugin plays is a choice: the camera spin and rock (their v5 params), the frames, the snapshots, the state animations', () => {
     const m = new AnimationModel(plugin);
-    expect(m.choices.map((c) => c.id)).toEqual(['spin', 'rock', 'frames', 'snapshots']);
+    expect(m.choices.map((c) => c.id)).toEqual([
+      'spin',
+      'rock',
+      'frames',
+      'snapshots',
+      'unwind',
+      'structure-spin',
+      'explode',
+      'interpolate',
+    ]);
+    // v5's: the duration and loop (unwind, spin), the structure, the axis and origin
+    expect(Object.keys(m.choice('unwind').form.params)).toEqual(['durationMs', 'loop', 'structure']);
+    expect(Object.keys(m.choice('structure-spin').form.params)).toEqual([
+      'durationMs',
+      'loop',
+      'axis',
+      'axisVector',
+      'origin',
+      'originVector',
+    ]);
+    expect(Object.keys(m.choice('explode').form.params)).toEqual(['durationMs']);
     expect(Object.keys(m.choice('spin').form.params)).toEqual(['speed', 'axis']);
     expect(Object.keys(m.choice('rock').form.params)).toContain('angle');
     expect(Object.keys(m.choice('frames').form.params)).toEqual(['mode', 'secondsPerPass']);
@@ -90,6 +110,38 @@ describe('the Animation panel (viewer › Animation)', () => {
     expect(plugin.models.snapshots.playing.value).toBe(false);
     expect(m.playing.value).toBeUndefined();
     await plugin.commands.run('snapshot.clear', { confirm: true });
+  });
+
+  it('Play runs the state animations through animation.play with their params; Stop stops them; one plays at a time', async () => {
+    const m = new AnimationModel(plugin);
+    ran = [];
+    m.picked.set('structure-spin');
+    m.choice('structure-spin').form.set('axis', 'b' as never);
+    m.choice('structure-spin').form.set('loop', false as never);
+    m.choice('structure-spin').form.set('durationMs', 1500 as never);
+    await m.play();
+    expect(ran.find((r) => r.id === 'animation.play')!.args).toEqual({
+      animation: 'spin',
+      durationMs: 1500,
+      loop: false,
+      axis: 'b',
+    });
+    expect(m.playing.value).toBe('structure-spin');
+    // another one stops it first; the camera's spin too
+    m.picked.set('unwind');
+    await m.play();
+    expect(m.allPlaying.value).toEqual(['unwind']);
+    m.picked.set('rock');
+    await m.play();
+    expect(m.allPlaying.value).toEqual(['rock']);
+    await m.stop();
+    ran = [];
+    m.picked.set('explode');
+    await m.play();
+    expect(m.playing.value).toBe('explode');
+    await m.stop();
+    expect(m.playing.value).toBeUndefined();
+    expect(ran.map((r) => r.id)).toEqual(['animation.play', 'animation.stop']);
   });
 
   it('Wiggle: Apply runs representation.wiggle with the mode (and the amplitude for Uncertainty); Clear clears', async () => {

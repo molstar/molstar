@@ -42,6 +42,6 @@ export async function exampleCanvas(plugin: StructPlugin) {
 
 // An animation, driven by the clock port: deterministic in a test.
 export async function exampleAnimation(plugin: StructPlugin, clock = manualClock()) {
-  await plugin.commands.run('animation.play', { name: 'camera-spin', params: { speed: 0.5 } });
+  await plugin.commands.run('animation.play', { animation: 'spin', durationMs: 2000, axis: [0, 1, 0] });
   clock.step(1000 / 60);
 }

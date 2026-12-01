@@ -36,6 +36,8 @@ export interface SequenceBand {
   readonly apart: boolean;
   /** The tracks, in order. */
   readonly tracks: readonly string[];
+  /** v5's Everything: the ligands, ions, water and sugars too, a chip each (default off). */
+  readonly everything?: boolean;
   /** The letters' color scheme (Seq*'s, by name) and its params; none: the alphabet's default. */
   readonly colors?: { readonly theme: string; readonly params?: object };
 }
@@ -273,6 +275,22 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
+  const setEverything: StructCommand<{ structure?: Ref; on: boolean }> = {
+    ...base,
+    id: 'sequence.set-everything',
+    title: 'Sequence: ligands and water',
+    params: () => ({ ...structureParam, on: PD.Boolean(true) }),
+    async run(args) {
+      const ref = structureOf(args.structure);
+      const { everything: _, ...band } = host().band(ref);
+      return write(
+        ref,
+        args.on ? { ...band, everything: true } : band,
+        args.on ? 'The band shows ligands, ions and water too' : 'The band shows polymers only',
+      );
+    },
+  };
+
   const setColors: StructCommand<{ structure?: Ref; theme: string; params?: object }> = {
     ...base,
     id: 'sequence.set-colors',
@@ -346,5 +364,5 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
-  return [setChains, addTrack, removeTrack, setTracks, setColors, setStyle, setLegend, follow];
+  return [setChains, setEverything, addTrack, removeTrack, setTracks, setColors, setStyle, setLegend, follow];
 }
