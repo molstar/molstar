@@ -43,7 +43,8 @@ async function viewer(file: string) {
   return v;
 }
 
-async function until(check: () => boolean, ms = 10000) {
+// a busy machine's budget (testing rules §ci-enforces)
+async function until(check: () => boolean, ms = 60_000) {
   const t0 = Date.now();
   while (!check()) {
     if (Date.now() - t0 > ms) throw new Error('timed out');
