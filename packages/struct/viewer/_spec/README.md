@@ -133,10 +133,12 @@ are `config.<area>.<item>` (plugin › Configuration).
   sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk
   loaded at the first open (`pane-view.tsx`, `loadPaneChrome`): the start carries the list and the commands only. A
   pane's `when(viewer)` (optional) closes it when it turns false; `view.open` of one whose `when` is false fails
-  `struct.viewer.view-unavailable`. A pane's marks are `highlight.mark`s owned by its id: cleared
-  (`highlight.unmark { owner }`) when it leaves the open list (closed, its `when` false, none showing), kept while
-  another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's toolbar button is pressed while its id is
-  in it). `view.open` opens one where the person left it (the kept place: floating stays floating), else at
+  `struct.viewer.view-unavailable`. A pane's toolbar button names it (`ToolbarPart.pane`): pressed while the pane is
+  open and on screen (a docked pane covered by another panel of its group is open on the rail, not pressed), a press
+  shows it (its `command`, else `view.open`) or, shown, closes it. A pane's marks are `highlight.mark`s owned by its id:
+  cleared (`highlight.unmark { owner }`) when it leaves the open list (closed, its `when` false, none showing), kept
+  while another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's toolbar button is pressed while its
+  id is in it). `view.open` opens one where the person left it (the kept place: floating stays floating), else at
   `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top corner below the bands
   over the canvas (`stage-top`, their heights now: `LayoutKeeper`'s `top`), `stagePane.floating` (420 × 480, 12 px in),
   drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui

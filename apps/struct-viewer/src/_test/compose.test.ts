@@ -540,6 +540,13 @@ describe("the app's Model Archive (lazy)", () => {
       expect(viewer.panes.value).toContain('model-archive.pane.pae');
       expect(marks()).toBe(2);
       expect(tool()?.getAttribute('aria-pressed')).toBe('false');
+      // `pae.show` itself raises a covered pane (the button runs it)
+      expect((await viewer.run('pae.show', { structure: af })).ok).toBe(true);
+      await settle();
+      expect(tool()?.getAttribute('aria-pressed')).toBe('true');
+      await viewer.run('view.open', { view: 'core.tab.settings' });
+      await settle();
+      expect(tool()?.getAttribute('aria-pressed')).toBe('false');
       tool()!.click();
       await settle();
       expect(viewer.panes.value).toContain('model-archive.pane.pae');

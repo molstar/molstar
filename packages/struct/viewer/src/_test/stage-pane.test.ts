@@ -97,6 +97,38 @@ describe('the stage pane', () => {
     expect(marks().has('ext.pane.pae')).toBe(false);
   });
 
+  it('a pane toolbar button is pressed while its pane is shown, not while another panel covers it; a press shows it, shown closes it', async () => {
+    const m = await mount([
+      pane('ext.pane.pae', 'PAE'),
+      {
+        place: 'canvas-toolbar',
+        id: 'ext.toolbar.pae',
+        label: 'PAE plot',
+        icon: 'layout-grid',
+        group: 'ext',
+        pane: 'ext.pane.pae',
+      },
+    ]);
+    const button = () =>
+      [...m.el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === 'PAE plot')!;
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    button().click();
+    await microtasks(8);
+    expect(m.viewer.panes.value).toEqual(['ext.pane.pae']);
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+    await run('view.open', { view: 'settings' });
+    await microtasks(8);
+    expect(m.viewer.panes.value).toEqual(['ext.pane.pae']);
+    expect(button().getAttribute('aria-pressed')).toBe('false');
+    button().click();
+    await microtasks(8);
+    expect(button().getAttribute('aria-pressed')).toBe('true');
+    expect(m.viewer.shell.shows('ext.pane.pae')).toBe(true);
+    button().click();
+    await microtasks(8);
+    expect(m.viewer.panes.value).toEqual([]);
+  });
+
   it("EC-226: one of two panes closed by the shell (its window's ✕) clears its marks only; the viewer's end clears the rest", async () => {
     const m = await mount([pane('ext.pane.pae', 'PAE'), pane('ext.pane.rama', 'Ramachandran')]);
     const marks = () => plugin.models.highlight.marks.value;
