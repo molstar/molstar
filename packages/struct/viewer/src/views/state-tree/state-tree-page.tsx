@@ -47,6 +47,8 @@ defineStyles(
     min-height: 0;
   }
   ${R} [data-state-tree-failed] { color: var(--msui-danger); }
+  /* a gap under the cell's header before its first well, as Scene's inspector has (its caption row) */
+  ${R} .msui-state-tree-cell-body { padding-top: var(--msui-space-2); }
 }`,
 );
 
@@ -356,29 +358,26 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
     <PinnedHeader
       label="Cell"
       header={
-        // the header's spacing as Scene's inspector: a gap before the first well (ViewStack's rhythm)
-        <ViewStack gap="blocks">
-          <div class="msui-list">
-            <ViewRow
-              icon={kindIcon(node.value)}
-              label={label}
-              description={derive(node, kindWord)}
-              trailing={
-                <>
-                  <Eye
-                    visible={derive(node, (n) => !n?.hidden)}
-                    label={derive(label, (l) => `Show or hide ${l}`)}
-                    onClick={() => void model.toggleVisible(ref)}
-                  />
-                  <MoreButton model={model} ref={ref} label={label} />
-                </>
-              }
-            />
-          </div>
-        </ViewStack>
+        <div class="msui-list">
+          <ViewRow
+            icon={kindIcon(node.value)}
+            label={label}
+            description={derive(node, kindWord)}
+            trailing={
+              <>
+                <Eye
+                  visible={derive(node, (n) => !n?.hidden)}
+                  label={derive(label, (l) => `Show or hide ${l}`)}
+                  onClick={() => void model.toggleVisible(ref)}
+                />
+                <MoreButton model={model} ref={ref} label={label} />
+              </>
+            }
+          />
+        </div>
       }
     >
-      <ViewStack gap="sections">
+      <ViewStack gap="sections" class="msui-state-tree-cell-body">
         <Show when={derive(node, (n) => (n?.failed ? (n.error ?? 'It failed.') : undefined))}>
           {(error) => (
             <div data-state-tree-error="">
@@ -411,29 +410,26 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
     <PinnedHeader
       label="Add"
       header={
-        // the header's spacing as Scene's inspector: a gap before the first well (ViewStack's rhythm)
-        <ViewStack gap="blocks">
-          <div class="msui-list">
-            <ViewRow
-              icon="plus"
-              label={adding.item.name}
-              description={`under ${parent}`}
-              trailing={
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  title="Cancel"
-                  aria-label="Cancel"
-                  icon={<Icon name="x" />}
-                  onClick={() => model.cancelAdding()}
-                />
-              }
-            />
-          </div>
-        </ViewStack>
+        <div class="msui-list">
+          <ViewRow
+            icon="plus"
+            label={adding.item.name}
+            description={`under ${parent}`}
+            trailing={
+              <Button
+                variant="ghost"
+                size="xs"
+                title="Cancel"
+                aria-label="Cancel"
+                icon={<Icon name="x" />}
+                onClick={() => model.cancelAdding()}
+              />
+            }
+          />
+        </div>
       }
     >
-      <ViewStack gap="sections">
+      <ViewStack gap="sections" class="msui-state-tree-cell-body">
         {adding.item.description ? <ViewRow plain label={adding.item.description} /> : null}
         <Show when={adding.form} fallback={() => <ViewRow icon="loader-circle" label="Reading its parameters…" />}>
           {(form) => (
