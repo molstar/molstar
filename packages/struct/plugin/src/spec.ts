@@ -340,7 +340,13 @@ export interface LazyStructExtension {
      * The color themes its engine hook registers, by name, label and category (plugin › Themes › On demand): listed in
      * the catalog before it loads; a theme of these named (a preset, a pick, a document) loads it first.
      */
-    readonly themes?: readonly { readonly name: string; readonly label: string; readonly category: string }[];
+    /** `applies`: where the theme applies, read cheaply before the extension loads (plugin › Themes › Catalog). */
+    readonly themes?: readonly {
+      readonly name: string;
+      readonly label: string;
+      readonly category: string;
+      readonly applies?: (structure: Structure) => boolean;
+    }[];
     /** Its presets (pure choices over the facts: no engine code), in the catalog from creation (plugin › Presets). */
     readonly presets?: readonly StructPreset[];
     /** Its hover label lines by id (plugin › Interaction › Labels): each the loaded part's own `line`, none before. */

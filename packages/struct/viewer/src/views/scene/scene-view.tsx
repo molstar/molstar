@@ -435,7 +435,11 @@ function NodeView(props: {
   const name = new State(n0.label);
   // a representation is named by its component ("Polymer"), its type by the caption below (B3)
   const scene = ctx.plugin.models.scene;
-  const typeLabel = derive(i.type, (t) => i.types.find((x) => x.value === t)?.label ?? t ?? '');
+  // a type off the strip (Putty) by its label in the definition's list (the catalog's), never its name
+  const typeLabel = derive(
+    i.type,
+    (t) => i.types.find((x) => x.value === t)?.label ?? optionLabel(i, 'type', t) ?? t ?? '',
+  );
   const volumeRepr = n0.kind === 'volume-representation'; // titled by its type (viewer › Volume › Inspector)
   // a particle representation is titled by its list, as a structure's by its component (viewer › Particles)
   const byParent = (k: string) => k === 'representation' || k === 'particles-representation';
@@ -518,7 +522,10 @@ function NodeView(props: {
             <div class="msui-block" style="display: grid;">
               <Swatches
                 label="Color"
-                valueLabel={derive(i.theme, (t) => options.find((o) => o.value === t)?.label ?? t ?? '')}
+                valueLabel={derive(
+                  i.theme,
+                  (t) => options.find((o) => o.value === t)?.label ?? optionLabel(i, 'colorTheme', t) ?? t ?? '',
+                )}
                 options={options}
                 value={i.theme}
                 onChange={(t) => i.setTheme(t)}
@@ -732,3 +739,10 @@ export const SceneView = domView<StructViewContext>(({ ctx }) => {
     </div>
   );
 });
+
+/** A choice's label in the full form's list of a mapped param (the plugin's catalog): a caption for one off the strip. */
+function optionLabel(i: NodeInspector, param: string, value: string | undefined): string | undefined {
+  const select = (i.form?.params[param] as { select?: { options: readonly (readonly [string, string])[] } } | undefined)
+    ?.select;
+  return select?.options.find(([v]) => v === value)?.[1];
+}

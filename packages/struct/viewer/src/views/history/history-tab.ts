@@ -11,6 +11,7 @@ import type { ViewRenderer } from '@molstar/ui/dom';
 import { type LogFilter, LogKinds } from '@molstar/ui/log/log-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
+import { chunkView } from '../../places.js';
 
 /** What History keeps in the `layout` store (`history`): the Log's height (px) and the person's filter. */
 export interface KeptHistory {
@@ -48,19 +49,8 @@ export function followLogFilter(plugin: StructPlugin): () => void {
 export const loadHistoryPanels = () => import('./history-view.js');
 
 function lazy(pick: (m: Awaited<ReturnType<typeof loadHistoryPanels>>) => ViewRenderer<StructViewContext>) {
-  return {
-    mount(host, ctx, scope) {
-      let gone = false;
-      let unmount: (() => void) | undefined;
-      void loadHistoryPanels().then((m) => {
-        if (!gone) unmount = pick(m).mount(host, ctx, scope);
-      });
-      return () => {
-        gone = true;
-        unmount?.();
-      };
-    },
-  } satisfies ViewRenderer<StructViewContext>;
+  // a chunk that fails to load says so: never an empty panel
+  return chunkView(() => loadHistoryPanels().then(pick), 'The History panel');
 }
 
 /** History: the running tasks, the steps, the Log under them (`core.tab.history`). */

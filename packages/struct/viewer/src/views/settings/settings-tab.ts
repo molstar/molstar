@@ -9,20 +9,13 @@
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { StructViewContext } from '../../spec.js';
+import { chunkView } from '../../places.js';
 
 /** Loads the panel's chunk (once; a test or a host may load it ahead). */
 export const loadSettingsPanel = () => import('./settings-view.js');
 
-export const SettingsView: ViewRenderer<StructViewContext> = {
-  mount(host, ctx, scope) {
-    let gone = false;
-    let unmount: (() => void) | undefined;
-    void loadSettingsPanel().then((m) => {
-      if (!gone) unmount = m.SettingsPanel.mount(host, ctx, scope);
-    });
-    return () => {
-      gone = true;
-      unmount?.();
-    };
-  },
-};
+// a chunk that fails to load (a redeploy since the page opened, the network) says so: never an empty panel
+export const SettingsView: ViewRenderer<StructViewContext> = chunkView(
+  () => loadSettingsPanel().then((m) => m.SettingsPanel),
+  'The Settings panel',
+);

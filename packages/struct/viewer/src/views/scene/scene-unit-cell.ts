@@ -6,9 +6,10 @@
 
 // Scene's Unit cell row (viewer › Scene › Extras): a structure with a crystal cell gets a row in Extras, off until its
 // eye is pressed (`structure.show-unit-cell`); a structure without a cell has none. One cell a model. A Scene other row part like an
-// extension's.
+// extension's. Its inspector body is v5's properties of the cell (`scene-unit-cell-view.tsx`, a chunk).
 
 import { derive } from '@molstar/core/reactive';
+import { chunkView } from '../../places.js';
 import type { SceneOtherRowOn, SceneOtherRowPart } from '../../spec.js';
 
 export const UnitCellRowId = 'core.other.unit-cell';
@@ -31,4 +32,6 @@ export const UnitCellRow: SceneOtherRowPart = {
       ),
     command: 'structure.show-unit-cell',
   },
+  // v5's properties (Opacity, Quality, Ref, Attachment, the advanced ones) in the inspector
+  view: chunkView(() => import('./scene-unit-cell-view.js').then((m) => m.UnitCellView), "The unit cell's properties"),
 };

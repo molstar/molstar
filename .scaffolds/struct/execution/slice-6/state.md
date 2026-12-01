@@ -1,16 +1,18 @@
 # State: slice-6
 
-Branch: `struct-viewer`   Head: `47924dc8b`.
+Branch: `struct-viewer`   Head: `b996fe793`.
 
 ## Where it stands
 
 Slice-5 is closed. Slice-6's `plan.md`, `loop.md` and `checklist.md` are written; nothing has started. Gate 0 passed:
-the lanes and stages as listed, all 12 extensions in. TESTS runs, alone.
+the lanes and stages as listed, all 12 extensions in. TESTS merged (`1965a845b`); PATTERNS-2 and SCENE-FORMS run.
 
 ## In progress
 
-- 2026-12-01: TESTS, strong (a fresh agent), `briefs/tests.md`, worktree `.claude/worktrees/tests`, branch
-  `struct/tests`, base `47924dc8b`; its base checks run by the orchestrator (tsc, the scoped checks: green).
+- 2026-12-01: PATTERNS-2, strong (a fresh agent), `briefs/patterns-2.md`, worktree `.claude/worktrees/patterns-2`,
+  base `b996fe793`.
+- 2026-12-01: SCENE-FORMS, strong (a fresh agent), `briefs/scene-forms.md`, worktree `.claude/worktrees/scene-forms`,
+  base `b996fe793`.
 
 ## Owners
 
@@ -22,4 +24,4 @@ SEQUENCE built; PLAYBACK what SHELL built (Snapshots): fresh agents, briefed fro
 1. Gate 0: the author's answers.
 2. TESTS' brief (`briefs/tests.md`), run alone; its merge with the budget recorded.
 3. On TESTS' merge, PATTERNS-2 and SCENE-FORMS start together (the author: "start PATTERNS-2 and SCENE-FORMS when
-   TESTS merges"; briefs written); then SEQUENCE-2 with PLAYBACK; Gate 1.
+   TESTS merges"; briefs written); then TESTS-2 alone (briefed); then SEQUENCE-2 with PLAYBACK; Gate 1.

@@ -43,11 +43,6 @@ export const CommonTypes: readonly string[] = [
   'molecular-surface',
   'gaussian-surface',
 ];
-/** The common types that load on first use (the plugin's `LazyRepresentations`): offered before they are registered. */
-const LazyTypeLabels: Readonly<Record<string, string>> = {
-  'molecular-surface': 'Molecular surface',
-  'gaussian-surface': 'Gaussian surface',
-};
 export const CommonThemes: readonly string[] = [
   'chain-id',
   'entity-id',
@@ -91,6 +86,25 @@ export interface Inspection {
   readonly node: SceneNode;
   readonly params?: object;
   readonly definition?: PD.Params;
+  /** The choices listed but not loaded, by param (`scene.read-node`'s: the plugin's catalog). */
+  readonly pending?: Readonly<Record<string, readonly string[]>>;
+}
+
+/**
+ * What a form is made from (ui › Views, late parts read now): the definition's params, each mapped or select param's
+ * choices and those not loaded yet. Another shape is a new definition (a type loaded, a theme registered), and the
+ * form is made again; the same shape loads in place (a value edit, EC-38's type switch between loaded types).
+ */
+export function formShape(i: Inspection): string {
+  const def = i.definition;
+  if (!def) return '';
+  const parts: string[] = [];
+  for (const [k, p] of Object.entries(def)) {
+    const options = p.type === 'mapped' ? p.select.options : p.type === 'select' ? p.options : undefined;
+    parts.push(options ? `${k}:${options.map(([v]) => String(v)).join(',')}` : k);
+  }
+  for (const [k, names] of Object.entries(i.pending ?? {})) parts.push(`~${k}:${names.join(',')}`);
+  return parts.join(';');
 }
 
 let gestures = 0;
@@ -152,6 +166,12 @@ export class NodeInspector {
    * refused) ends its overlay without a new version, and `scene.read-node` composed the pending value.
    */
   reread: (() => void) | undefined;
+  /** What the form was made from (`formShape`): another shape read is a new form, once no edit is open. */
+  readonly shape: string;
+  /** The edits open on this node (`editing`). */
+  readonly #open = new Set<Transaction<unknown>>();
+  /** Called when the last open edit ends (the model reads the node again then). */
+  idle: (() => void) | undefined;
   /** The type the quick section was made for. */
   #quickType: string | undefined;
   #disposed = false;
@@ -161,6 +181,7 @@ export class NodeInspector {
     first: Inspection,
   ) {
     this.#inspection = new State(first);
+    this.shape = formShape(first);
     this.node = derive(this.#inspection, (i) => i.node);
     this.kind = kindWord(first.node);
     // a built-in kind's update command, else its kind's own (an extension's: plugin › Scene › Kinds)
@@ -197,7 +218,8 @@ export class NodeInspector {
           )
         : this.form && typeDef?.type === 'mapped'
           ? common.flatMap((value) => {
-              const label = typeDef.select.options.find(([v]) => v === value)?.[1] ?? LazyTypeLabels[value];
+              // the definition lists the plugin's catalog: a type that loads on first use is offered before it is
+              const label = typeDef.select.options.find(([v]) => v === value)?.[1];
               return label === undefined ? [] : [{ value, label: label as string }];
             })
           : [];
@@ -367,9 +389,22 @@ export class NodeInspector {
   #param(path: string): Transaction<unknown> {
     const update = this.#update;
     if (!update) throw new Error(`'${this.node.value.label}' has no update command`);
-    return this.host.plugin.models.scene.editParam(this.node.value.id, path, update, () => ({
+    const tx = this.host.plugin.models.scene.editParam(this.node.value.id, path, update, () => ({
       run: (id: string, args: object, o: { gesture?: string }) => this.host.run(id, args, o),
     }));
+    // an edit open (a drag): the form is never made again under it; once the last one ends, `idle` (a new definition
+    // that came meanwhile is read then)
+    this.#open.add(tx);
+    void tx.outcome.then(() => {
+      this.#open.delete(tx);
+      if (!this.editing) this.idle?.();
+    });
+    return tx;
+  }
+
+  /** An edit of this node is open (a press's transaction, a drag): a new definition waits until it ends. */
+  get editing(): boolean {
+    return this.#open.size > 0 || this.#press !== undefined;
   }
 
   /**
@@ -400,6 +435,7 @@ export class NodeInspector {
     this.#gesture = undefined;
     const press = this.#press;
     this.#press = undefined;
+    if (!this.editing) this.idle?.();
     for (const tx of press?.values() ?? []) {
       void (cancelled ? tx.cancel() : tx.commit()).then((o) => {
         if (!o.ok) this.reread?.();
@@ -582,10 +618,22 @@ export class SceneInspectorModel {
     if (seq !== this.#reads) return;
     const node = this.nodeOf(n.id).value ?? n;
     const data = r?.ok ? (r.value ?? undefined) : undefined;
-    const inspection: Inspection = { node, params: data?.params, definition: data?.definition };
+    const inspection: Inspection = {
+      node,
+      params: data?.params,
+      definition: data?.definition,
+      ...(data?.pending ? { pending: data.pending } : {}),
+    };
     const now = this.#current.value;
-    if (now?.node.value.id === n.id) now.follow(inspection);
-    else {
+    // the same node on the same definition loads in place; a new definition (a type or theme that loaded) is a new
+    // form (ui › Views, late parts read now: the form follows the node's definition, not the first inspection's), but
+    // never under an open edit (a drag): it loads in place, and the node is read again when the edit ends
+    const same = now?.node.value.id === n.id;
+    const shape = formShape(inspection);
+    if (same && (now.shape === shape || now.editing)) {
+      now.follow(inspection);
+      now.idle = now.shape === shape ? undefined : () => now.reread?.();
+    } else {
       // the next node's inspector replaces the one shown, in one write
       const next = new NodeInspector(this.host, inspection);
       next.reread = () => {

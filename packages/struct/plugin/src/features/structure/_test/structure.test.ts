@@ -282,6 +282,31 @@ describe('structure.show-unit-cell (F-STRUCT-4)', () => {
     expect(facts.value).toMatchObject({ spaceGroup: expect.any(String) });
   });
 
+  it("its v5 properties by path on the cell's node (opacity, quality, ref, attachment, the advanced ones): one step each; a bad value refused; a node that is no unit cell refused", async () => {
+    await expect(
+      p.run('structure.update-unit-cell', { ref: one.structure, path: 'alpha', value: 0.5 }),
+    ).rejects.toMatchObject({ code: 'struct.structure.no-unit-cell' });
+    await p.run('structure.show-unit-cell', { structure: one.structure, visible: true });
+    const cell = p.models.scene.roots.value.find((n) => n.kind === 'shape')!;
+    const update = (path: string, value: unknown) => p.run('structure.update-unit-cell', { ref: cell.id, path, value });
+    const params = () => p.engine.state.data.cells.get(cell.id)!.transform.params as Record<string, unknown>;
+    const steps = p.models.history.steps.value.length;
+    expect((await update('alpha', 0.5)).changed).toBe(true);
+    expect((await update('ref', 'origin')).changed).toBe(true);
+    expect((await update('attachment', 'center')).changed).toBe(true);
+    expect((await update('cellScale', 3)).changed).toBe(true);
+    expect(params()).toMatchObject({ alpha: 0.5, ref: 'origin', attachment: 'center', cellScale: 3 });
+    expect(p.models.history.steps.value.length).toBe(steps + 4);
+    expect((await update('alpha', 0.5)).changed).toBe(false);
+    await expect(update('ref', 'nowhere')).rejects.toMatchObject({ code: 'struct.representation.bad-value' });
+    await expect(update('nope', 1)).rejects.toMatchObject({ code: 'struct.representation.no-path' });
+    // the cell's node reads its params and their definition (the row's inspector form)
+    const read = await p.run<{ definition: Record<string, unknown> }>('scene.read-node', { node: cell.id });
+    expect(Object.keys(read.data!.definition)).toEqual(
+      expect.arrayContaining(['alpha', 'quality', 'ref', 'attachment', 'cellColor', 'cellScale']),
+    );
+  });
+
   it('a model without a cell has none', async () => {
     const nmr = await load1cbs(p.engine, '1grm', exampleCif('1grm_updated.cif'));
     await expect(p.run('structure.show-unit-cell', { structure: nmr.structure, visible: true })).rejects.toMatchObject({

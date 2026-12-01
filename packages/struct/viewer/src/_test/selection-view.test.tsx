@@ -125,12 +125,12 @@ describe('the Selection panel (F-SEL-11)', () => {
     await settle();
     expect(ran.find((r) => r.id === 'representation.color')?.args).toMatchObject({ target: 'selection' });
     expect(section('color').querySelectorAll('[data-layers] .msui-row').length).toBe(1);
-    // the status names what was colored, with Undo; the mark an outline only so the color reads (plugin › Selection ›
-    // Marks)
+    // the status names what was colored, with Undo; the mark the look's as set (the adaptive mark is off by default:
+    // plugin › Selection › Marks)
     const status = m!.viewer.status.current.value;
     expect(status?.text).toBe('Colored 8 residues');
     expect(status?.actions?.map((a) => a.label)).toContain('Undo');
-    expect(plugin.models.canvas.shownMark.value).toMatchObject({ selectStrength: 0 });
+    expect(plugin.models.canvas.shownMark.value).toBeUndefined();
     await plugin.api.representation.clearLayers({});
   });
 

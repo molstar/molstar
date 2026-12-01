@@ -169,6 +169,11 @@ its sections (`dom §2.2`). The code is the truth for how.
   is mounted while rendered. `defineElements` registers once.
 - **The view contract** (`ViewRenderer`, `domView`, `elementView`): render into a host under the host's scope, return a
   disposer.
+- **Late parts read now** (§late-parts-read-now): a view or form that mounts late (a lazily loaded chunk, a form made
+  after a read) takes the state as it is first, then its changes, and is made again on a new definition (its choices
+  changed), never only from the first one it saw; a picker lists the whole catalog, the choices not loaded yet by name,
+  never only what has loaded. A chunk that fails to load says so in its place, never an empty view. Why: forms and a
+  panel showed only what had loaded before them.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; `rovingTabs` is it over tabs), `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA tree's
   keyboard by its rows' model, roving focus), across shadow roots; `events.ts` for composed targets. A menu's

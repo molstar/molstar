@@ -58,6 +58,13 @@ declare module '../../commands/table.js' {
   }
 }
 
+/** The mapped params a form picks from the look's catalog, and the names each registers (`ensureLookNames`). */
+const CatalogKinds: Readonly<Record<string, 'representations' | 'colorThemes' | 'sizeThemes'>> = {
+  type: 'representations',
+  colorTheme: 'colorThemes',
+  sizeTheme: 'sizeThemes',
+};
+
 type ReprParams = { type: { name: string; params: object } } & Record<string, unknown>;
 
 export function representationCommands(ctx: StructFeatureContext): StructCommand[] {
@@ -163,18 +170,49 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     params: () => ({ ref: PD.Text(''), path: PD.Text(''), value: PD.Value<unknown>(undefined) }),
     async run(args) {
       const node = nodeOf(scene(), args.ref, ['representation'], 'representation');
-      // a type chosen in the strip may load on first use (the surfaces): registered before its option is looked up
+      // a type or theme picked from the catalog may load on first use (plugin › Themes › Catalog): registered before
+      // its option is looked up; a whole choice takes its case's defaults under the params it carries (a pick made
+      // before it loaded carries none)
+      const top = args.path.split('.')[0];
       const chosen =
-        args.path === 'type.name'
+        args.path === `${top}.name`
           ? args.value
-          : args.path === 'type'
-            ? (args.value as { name?: string })?.name
+          : args.path === top
+            ? (args.value as { name?: string } | undefined)?.name
             : undefined;
-      if (typeof chosen === 'string') await ensureLookNames(ctx.config, { representations: [chosen] });
+      const picked = typeof chosen === 'string' && Object.hasOwn(CatalogKinds, top) ? chosen : undefined;
+      const s = engine.representation.structure;
+      const registryOf = () =>
+        top === 'type' ? s.registry : top === 'colorTheme' ? s.themes.colorThemeRegistry : s.themes.sizeThemeRegistry;
+      const bad = (message: string) =>
+        codedError(RepresentationPathCodes.badValue, message, undefined, undefined, { path: args.path });
+      if (picked !== undefined && !registryOf().has(picked)) {
+        const missing = await ensureLookNames(ctx.config, { [CatalogKinds[top]]: [picked] });
+        // one of the catalog's whose chunk failed: said so (an unknown name falls through to "not one of its choices")
+        if (missing.includes(picked) && (await import('../look/choices.js')).inCatalog(top, picked)) {
+          throw bad(`'${picked}' could not be loaded: its code failed to load, try again`);
+        }
+      }
+      let { path, value } = args;
       const cell = cellOf(engine, args.ref);
       const definition = currentDefinition(engine, args.ref);
-      const next = setPath(cell.transform.params as object, definition, args.path, args.value);
-      const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, args.path, next);
+      if (picked !== undefined) {
+        const mapped = definition?.[top] as PD.Mapped<PD.NamedParams> | undefined;
+        const now = (cell.transform.params as Record<string, { name?: string } | undefined>)[top]?.name;
+        if (mapped?.type === 'mapped' && picked !== now && !mapped.select.options.some(([v]) => v === picked)) {
+          // registered, yet not among the choices the data has: said plainly (a pick a cheap check could not rule out)
+          const label = (registryOf().has(picked) ? registryOf().get(picked)?.label : undefined) ?? picked;
+          throw bad(`${label} doesn't apply to this structure`);
+        }
+        if (path === top && mapped?.type === 'mapped') {
+          const choice = mapped.map(picked);
+          const defaults = choice.type === 'group' ? (PD.getDefaultValues(choice.params) as object) : {};
+          const given = (value as { params?: object } | undefined)?.params ?? {};
+          value = { name: picked, params: { ...defaults, ...given } };
+        }
+      }
+      const next = setPath(cell.transform.params as object, definition, path, value);
+      const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, path, next);
       if (!(await updateCellParams(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
       return Changed(said.changed);
     },

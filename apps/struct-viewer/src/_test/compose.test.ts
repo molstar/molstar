@@ -358,7 +358,7 @@ describe("the app's assembly symmetry (lazy)", () => {
       await settle();
       expect(await plugin.extensions.load('assembly-symmetry')).toEqual({ ok: true });
       await settle();
-      expect(row()!.textContent).toContain('From RCSB PDB');
+      expect(row()!.textContent).toContain('Show fetches from RCSB PDB');
       row()!.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]')!.click();
       await settle();
       expect(row()!.textContent).toContain('C2 axes');

@@ -251,6 +251,11 @@ export interface SceneOtherRowPart {
     shown(on: SceneOtherRowOn): ReadonlyState<boolean>;
     readonly command: string;
     args?(on: SceneOtherRowOn, visible: boolean): object;
+    /**
+     * What a press that shows runs first (a fetch the show needs, `{ structure }` by default): the eye's command only
+     * once it succeeded and `ready(on)` holds (an answer with nothing to show is the row's `unavailable`, said once).
+     */
+    readonly first?: { readonly command: string; ready?(on: SceneOtherRowOn): boolean };
   };
   /**
    * The view it has elsewhere (a stage pane, a card), by its open command, which may be async (fetch, then open): the

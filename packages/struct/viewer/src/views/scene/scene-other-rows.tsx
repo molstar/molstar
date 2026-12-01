@@ -215,7 +215,14 @@ export class OtherRows {
     if (!eye) return;
     const on = this.on(row);
     const args = guarded(() => eye.args?.(on, visible), undefined) ?? { structure: on.structure, visible };
-    return this.#track(row, () => this.host.run(eye.command, args));
+    const first = visible ? eye.first : undefined;
+    if (!first) return this.#track(row, () => this.host.run(eye.command, args));
+    // one action: what the show needs first, then the show where there is something to show
+    return this.#track(row, async () => {
+      const done = await this.host.run(first.command, { structure: on.structure });
+      if (!done.ok || guarded(() => first.ready?.(on) === false, false)) return done;
+      return this.host.run(eye.command, args);
+    });
   }
 
   /** Enter, a double-click, Open and the primary action: its `opens` command, busy until it settles; a placeholder loads. */
