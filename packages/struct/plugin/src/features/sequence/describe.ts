@@ -408,11 +408,19 @@ export function buildLinkTable(structure: Structure, facts: StructureFacts): Lin
       else byAddress.set(f.address, [linked]);
     }
   }
-  // Everything's units: a molecule's positions are its unit's residues, in order
+  // Everything's units: a molecule's positions are its unit's residues, in order. The structure's non-polymer units
+  // listed once, by chain: a structure of thousands of ligands and waters is read once, not per unit of the complex
+  const others = new Map<string, Unit.Atomic[]>();
+  if (facts.units.some((f) => f.kind !== 'polymer'))
+    for (const u of otherUnits(structure)) {
+      const list = others.get(chainOf(u));
+      if (list) list.push(u);
+      else others.set(chainOf(u), [u]);
+    }
   for (const f of facts.units) {
     if (f.kind === 'polymer' || f.chain === undefined || f.length === undefined) continue;
-    for (const u of otherUnits(structure)) {
-      if (chainOf(u) !== f.chain || byUnit.has(u.id)) continue;
+    for (const u of others.get(f.chain) ?? []) {
+      if (byUnit.has(u.id)) continue;
       if (f.operator !== undefined && u.conformation.operator.name !== f.operator) continue;
       const key = `${f.address}\0${u.invariantId}`;
       const first = joined.get(key);
