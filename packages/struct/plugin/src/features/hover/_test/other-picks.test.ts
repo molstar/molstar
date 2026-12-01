@@ -85,6 +85,33 @@ describe('a pick that is not atoms', () => {
     });
   }
 
+  it("a data loci's own markup (DNATCO's steps): its breaks parts, its tags dropped, never shown as markup", async () => {
+    const step = DataLoci(
+      'step',
+      {},
+      [0],
+      undefined,
+      () => '<b>B</b> | <b>DC 23 DG 24</b><br /><i>NtC:</i> BA05 &amp; more',
+    );
+    at(step);
+    await p.settle();
+    expect(p.models.hover.current.value!.lines.map((l) => l.text)).toEqual(['B', 'DC 23 DG 24', 'NtC: BA05 & more']);
+  });
+
+  it("a shape's group label (assembly symmetry's axes): plain text, never its maker's markup", async () => {
+    const groupShape = {
+      name: 'Axes',
+      getLabel: () => '<small>1ABC</small> | <small>Assembly 1</small> | Axis 1 with Order 2 of &lt;C2&gt;',
+    } as unknown as Shape;
+    at({ kind: 'group-loci', shape: groupShape, groups: [{ ids: OrderedSet.ofSingleton(0), instance: 0 }] } as Loci);
+    await p.settle();
+    expect(p.models.hover.current.value!.lines.map((l) => l.text)).toEqual([
+      '1ABC',
+      'Assembly 1',
+      'Axis 1 with Order 2 of <C2>',
+    ]);
+  });
+
   it('a volume’s value follows the point over the same isosurface, in the picked instance’s frame', async () => {
     // a 2×2×2 grid whose value is its x index, the instance moved 10 Å along x
     const space = Tensor.Space([2, 2, 2], [0, 1, 2]);

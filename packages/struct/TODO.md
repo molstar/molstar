@@ -107,6 +107,14 @@
 - **A lazy part's settings** (EXT-DATA, slice-6): the host doesn't apply a lazy extension part's `settings` (PDBe's and
   RCSB's autoAttach, showTooltip, server URL; their defaults equal v5's).
 - **Stub-declared representations** (EXT-DATA, slice-6): a stub can't declare a representation, so RCSB's clashes are in
-  the catalog only after RCSB loads (reachable meanwhile through its preset and `rcsb.show-clashes`).
+  the catalog only after RCSB loads (reachable meanwhile through its preset and `rcsb.show-clashes`); DNATCO's confal
+  pyramids and NtC tube likewise (its presets and `dnatco.show`).
+- **Kinemage's rail tab** (EXT-ANALYSIS, slice-6): the `.kin` format is composed; the conditional tab "Kinemage" (views,
+  frames, masters, groups with eyes, Next frame) is not, so those are not reachable in the Struct\* viewer yet.
+- **The Tunnels row** (EXT-ANALYSIS, slice-6): SB NCBR's tunnels are the scene's root shapes (v5's); the design's Scene
+  other row "Tunnels" (a list with label, type, color, eye, focus) is not built.
+- **Model export's PDB** (EXT-ANALYSIS, slice-6): v5's model export is the built-in `export.models` (mmCIF, BinaryCIF, a
+  ZIP for several; the Export card's Models section); the design's PDB format (the model-export extension's `to_pdb`,
+  Prism's) is not offered: a format of the built-in's or an extension's section, the author's call.
 - **Animation's v5 gaps** (SHELL, slice-5; F-ANIM-3): Unwind assembly, Spin structure and state interpolation need
   plugin `animation.*` commands.

@@ -160,6 +160,14 @@ describe('wwPDB: chemical components (Struct*)', () => {
     expect(visible).toEqual([true, false]);
     // the originals kept (v5's default): the model's coordinates where the file has them
     expect(p.models.scene.structureData(structures[1])!.model.atomicConformation.x[0]).toBe(10);
+    // v5's properties nodes, as every load's: each model's (collapsed) above the structure, each structure's under it
+    const tree = engine.state.data.tree;
+    const name = (ref: string) => tree.transforms.get(ref).transformer.definition.name;
+    for (const s of structures) {
+      const parent = tree.transforms.get(s).parent;
+      expect([name(parent), tree.transforms.get(parent).state?.isCollapsed]).toEqual(['custom-model-properties', true]);
+      expect([...tree.children.get(s).values()].map(name)).toEqual(['custom-structure-properties']);
+    }
     // v5's id names it; the loads' Hierarchy choice lists it by its title (the catalog's with its command)
     expect(p.models.presets.get('preset-trajectory-ccd')?.id).toBe('ext:wwpdb-chemical-component-hierarchy');
     const def = p.commands.get('data.load-url' as never) as { params(ctx: object, v: object): Record<string, any> };

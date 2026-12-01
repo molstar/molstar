@@ -876,6 +876,9 @@ importers:
 
   apps/struct-viewer:
     dependencies:
+      '@molstar/anvil-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/anvil
       '@molstar/assembly-symmetry-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/assembly-symmetry
@@ -891,12 +894,18 @@ importers:
       '@molstar/debug-helpers-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/debug-helpers
+      '@molstar/dnatco-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/dnatco
       '@molstar/g3d-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/g3d
       '@molstar/geo-export-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/geo-export
+      '@molstar/kinemage-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/kinemage
       '@molstar/model-archive-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/model-archive
@@ -906,6 +915,9 @@ importers:
       '@molstar/rcsb-extension':
         specifier: workspace:*
         version: link:../../packages/extensions/rcsb
+      '@molstar/sb-ncbr-extension':
+        specifier: workspace:*
+        version: link:../../packages/extensions/sb-ncbr
       '@molstar/struct-plugin':
         specifier: workspace:*
         version: link:../../packages/struct/plugin
@@ -2135,6 +2147,15 @@ importers:
       '@molstar/query-language':
         specifier: workspace:*
         version: link:../../query-language
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../../struct/viewer
+      '@molstar/ui':
+        specifier: workspace:*
+        version: link:../../ui
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -2345,6 +2366,9 @@ importers:
       '@molstar/plugin':
         specifier: workspace:*
         version: link:../../plugin/core
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -2521,6 +2545,9 @@ importers:
       '@molstar/prism-viewer':
         specifier: workspace:*
         version: link:../../prism/viewer
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.31
@@ -2810,6 +2837,15 @@ importers:
       '@molstar/plugin':
         specifier: workspace:*
         version: link:../../plugin/core
+      '@molstar/struct-plugin':
+        specifier: workspace:*
+        version: link:../../struct/plugin
+      '@molstar/struct-viewer':
+        specifier: workspace:*
+        version: link:../../struct/viewer
+      '@molstar/ui':
+        specifier: workspace:*
+        version: link:../../ui
       tslib:
         specifier: 'catalog:'
         version: 2.8.1

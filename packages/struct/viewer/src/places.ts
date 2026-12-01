@@ -29,6 +29,7 @@ import type {
   PlaceOrder,
   RailItemPart,
   RailTabPart,
+  SectionOn,
   SectionPart,
   PagePart,
   SceneOtherRowPart,
@@ -388,6 +389,46 @@ export function placeState(
     warnOnce(plugin, id, 'when', e);
     return new State(false);
   }
+}
+
+/**
+ * A section's `when` as the shell asks it (viewer › Places, sections): with the view's subject; a state answer followed,
+ * its changes the shell's `whenChanged`, until `dispose`; one that throws is false, said once (`struct.place.when-threw`).
+ */
+export function sectionWhen(
+  plugin: StructPlugin,
+  id: string,
+  when: (on: SectionOn) => boolean | ReadonlyState<boolean>,
+): {
+  when(ctx: { readonly subject: ReadonlyState<unknown> }): boolean;
+  whenChanged: ReadonlyState<number>;
+  dispose(): void;
+} {
+  const changed = new State(0);
+  const followed = new Map<ReadonlyState<boolean>, () => void>();
+  return {
+    when(ctx) {
+      let answer: boolean | ReadonlyState<boolean>;
+      try {
+        answer = when({ plugin, subject: ctx.subject.value });
+      } catch (e) {
+        warnOnce(plugin, id, 'when', e);
+        return false;
+      }
+      if (typeof answer === 'boolean') return answer;
+      if (!followed.has(answer))
+        followed.set(
+          answer,
+          listen(answer, () => changed.set(changed.value + 1)),
+        );
+      return answer.value;
+    },
+    whenChanged: changed,
+    dispose() {
+      for (const stop of followed.values()) stop();
+      followed.clear();
+    },
+  };
 }
 
 /**

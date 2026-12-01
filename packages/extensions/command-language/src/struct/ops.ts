@@ -182,7 +182,7 @@ export class Ops {
     return w;
   }
 
-  /** A structure's components and their representations, in tree order (under it, or its conformation transform). */
+  /** A structure's components and their representations, in tree order (under it, through its decorators). */
   components(structure: Ref): TreeComponent[] {
     const state = this.engine.state.data;
     const out: TreeComponent[] = [];
@@ -197,7 +197,9 @@ export class Ops {
           out.push(this.#component(cell));
           return;
         }
-        // through a decorator (the conformation transform), never into another structure's subtree
+        // through a decorator (the structure's properties node, the conformation transform), never into another
+        // structure's subtree
+        if (cell.transform.transformer.definition.isDecorator) return visit(child);
         if (cell.obj?.data && cell.obj.data === state.cells.get(ref)?.obj?.data) return;
         if (/transform|conformation/.test(transformer)) visit(child);
       });

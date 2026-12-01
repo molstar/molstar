@@ -1461,6 +1461,142 @@
       }
     },
     {
+      "includes": ["packages/extensions/kinemage/src/struct-plugin.ts", "packages/extensions/kinemage/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "Kinemage's Struct* entries import only core, model and the Struct* plugin (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/anvil/src/struct-plugin.ts",
+        "packages/extensions/anvil/src/struct-viewer.tsx",
+        "packages/extensions/anvil/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "ANVIL's Struct* entries import only core, model, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/extensions/dnatco/src/struct-plugin.ts", "packages/extensions/dnatco/src/struct/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**"
+                    ],
+                    "message": "DNATCO's Struct* entries import only core, model and the Struct* plugin (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/extensions/sb-ncbr/src/struct-plugin.ts",
+        "packages/extensions/sb-ncbr/src/struct-viewer.tsx",
+        "packages/extensions/sb-ncbr/src/struct/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@molstar/*",
+                      "@molstar/*/**",
+                      "!@molstar/core",
+                      "!@molstar/core/**",
+                      "!@molstar/io",
+                      "!@molstar/io/**",
+                      "!@molstar/model",
+                      "!@molstar/model/**",
+                      "!@molstar/graphics",
+                      "!@molstar/graphics/**",
+                      "!@molstar/struct-plugin",
+                      "!@molstar/struct-plugin/**",
+                      "!@molstar/struct-viewer",
+                      "!@molstar/struct-viewer/**",
+                      "!@molstar/ui",
+                      "!@molstar/ui/**"
+                    ],
+                    "message": "SB NCBR's Struct* entries import only core, io, model, graphics, the Struct* plugin and viewer, and ui (no v5 plugin, plugin-ui or Prism: the engine through the hook and the package's own modules)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/extensions/pdbe/src/struct-plugin.ts", "packages/extensions/pdbe/src/struct/**"],
       "linter": {
         "rules": {

@@ -333,6 +333,12 @@ export type SectionPlace =
   | 'canvas-section'
   | 'inspector-section';
 
+/** What a section's `when` is asked with: the plugin and the view's subject now (the inspector's: its scene node). */
+export interface SectionOn {
+  readonly plugin: StructPlugin;
+  readonly subject: unknown;
+}
+
 export interface SectionPart {
   readonly place: SectionPlace;
   readonly id: string;
@@ -340,6 +346,13 @@ export interface SectionPart {
   readonly view: ViewRenderer<StructViewContext>;
   readonly order?: number;
   readonly open?: boolean;
+  /**
+   * Shown while this holds (none: always): asked again as the view's subject changes; a state answer is followed, its
+   * changes asking again (a fact computed off the frame). A state is followed while the viewer lives: give the same one
+   * for the same thing (cached by it), never a new one each ask. One that throws leaves the section out, said once
+   * (`struct.place.when-threw`).
+   */
+  when?(on: SectionOn): boolean | ReadonlyState<boolean>;
 }
 
 /** One contribution to the one list of places. */

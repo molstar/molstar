@@ -17,6 +17,7 @@ import { IdPattern, type Issue, KindPattern, type Node, visitTree } from '@molst
 import { defineLanguage, type Fields, type KindSpec, type Language, validate } from '@molstar/core/repr/schema';
 import type { StateTransformer } from '@molstar/core/state';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { kindOfTransformer } from './kinds.js';
 import type { SessionKind } from './types.js';
 import { paramKey } from './values.js';
 
@@ -24,47 +25,7 @@ export const SessionLanguageId = 'molstar-session';
 /** The levels' and the cell namespace's version (semver): a newer major is refused. */
 export const SessionVersion = '1.0.0';
 
-/** The engine's own transformer namespace: its kinds are written bare. */
-const EngineNamespace = 'ms-plugin';
-
-/** The language's own kinds: no transformer may be written as one. */
-const LevelKinds = [
-  'session',
-  'data',
-  'scene',
-  'look',
-  'behaviors',
-  'behavior',
-  'sequences',
-  'sequence-bands',
-  'band',
-  'selections',
-  'camera-views',
-  'saved-view',
-  'view',
-  'camera',
-  'snapshots',
-  'step',
-  'assets',
-  'asset',
-] as const;
-
-/** A transformer's kind: `ms-plugin.x` is `x`, `ns.x` is `ns:x`; undefined when its id is no kind. */
-export function kindOfTransformer(id: string): string | undefined {
-  const dot = id.indexOf('.');
-  if (dot < 0) return undefined;
-  const ns = id.slice(0, dot);
-  const name = id.slice(dot + 1);
-  const kind = ns === EngineNamespace ? name : `${ns}:${name}`;
-  if (!KindPattern.test(kind) || (LevelKinds as readonly string[]).includes(kind)) return undefined;
-  return kind;
-}
-
-/** A transformer id from its kind (the inverse of `kindOfTransformer`). */
-export function transformerOfKind(kind: string): string {
-  const colon = kind.indexOf(':');
-  return colon < 0 ? `${EngineNamespace}.${kind}` : `${kind.slice(0, colon)}.${kind.slice(colon + 1)}`;
-}
+export { kindOfTransformer, transformerOfKind } from './kinds.js';
 
 /** The cell namespace: the engine cell's own state, typed here (repr carries a namespaced key unchecked). */
 export const CellKeys = {
@@ -105,7 +66,8 @@ export function buildSessionLanguage(
     if (!kind || byKind.has(kind)) continue;
     byKind.set(kind, t);
   }
-  for (const k of kinds) if (KindPattern.test(k.kind) && !byKind.has(k.kind)) openKinds.add(k.kind);
+  // a kind no transformer makes is open, and so is one whose params are its input's (`SessionKind.open`)
+  for (const k of kinds) if (KindPattern.test(k.kind) && (!byKind.has(k.kind) || k.open)) openKinds.add(k.kind);
   const cellParents = ['data', ...byKind.keys(), ...openKinds];
   for (const [kind, t] of byKind) {
     let params: Fields | undefined;
