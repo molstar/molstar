@@ -7,6 +7,8 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
+import * as debugModes from '@molstar/core/util/debug';
+import { isDebugMode, isTimingMode } from '@molstar/core/util/debug';
 import { flush } from '@molstar/ui/dom';
 import { MinimalStructPluginSpec, type StructPluginOptions } from '@molstar/struct-plugin';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
@@ -22,6 +24,9 @@ import { viewerChunks } from './fixture.js';
 
 // The hosts' embedding (viewer › Hosts › Embedding): a viewer made in an element by one call (v5's `Viewer.create`),
 // sized by it, several on a page, each disposed with nothing left behind; v5's options mapped onto the specs.
+
+const debugNow = () => debugModes.isDebugMode;
+const timingNow = () => debugModes.isTimingMode;
 
 const ports = (): StructPluginOptions => ({ assets: fixtureAssets(), clock: manualClock() });
 
@@ -115,6 +120,16 @@ describe('embedding: a viewer in an element by one call', () => {
     expect((await a.host.viewer.run('view.open', { view: 'scene' })).ok).toBe(true);
     expect((await a.host.viewer.run('view.set-layout', { panel: 'collapsed' })).ok).toBe(true);
     expect(a.el.querySelector('[data-struct-viewer]')).toBe(a.host.viewer.root);
+  });
+
+  it("the core's debug and timing modes: held while a host that set them lives, put back after the last", async () => {
+    expect([isDebugMode, isTimingMode]).toEqual([false, false]);
+    const a = await embed({ debug: true, timing: true });
+    const b = await embed({ debug: true });
+    await a.host.dispose();
+    expect([debugNow(), timingNow()]).toEqual([true, false]);
+    await b.host.dispose();
+    expect([debugNow(), timingNow()]).toEqual([false, false]);
   });
 
   it('takes an element id; a missing one rejects before anything is made', async () => {

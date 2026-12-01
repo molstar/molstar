@@ -1740,9 +1740,11 @@ or a load does the same from each.
   (`debug`); `hostViewerSpec` the layout (`embedded`), `theme`, `splash`, and `backgroundFollowsTheme: false` with a
   `backgroundColor`; `hostCanvasHost` v5's `webgl` backend and `allowMajorPerformanceCaveat`; `applyHostOptions`
   `view.set-layout { panel, controls }` (v5's `layoutShowControls`, `collapseLeftPanel`, `layoutControlsDisplay`;
-  controls never under `embedded`), `view.expand` (`layoutIsExpanded`), the core's debug and timing modes. Why the
-  device as the run's overrides: a link's pixel scale is the page's for this visit (v5's: applied, never kept); it wins
-  over a kept value and is never written into the person's preferences; what the person sets in the run wins over it.
+  controls never under `embedded`), `view.expand` (`layoutIsExpanded`), the core's debug and timing modes
+  (`holdDebugModes`: the process's, every viewer's on the page, never one's; held while a host that set them lives, put
+  back as they were after the last one's disposal). Why the device as the run's overrides: a link's pixel scale is the
+  page's for this visit (v5's: applied, never kept); it wins over a kept value and is never written into the person's
+  preferences; what the person sets in the run wins over it.
 - **Loads** (`StructHostLoad`, v5's loading calls as data; `hostLoadCommand` the command of each, `runHostLoads` them in
   order, each its own run, a failure the status line's and the next still runs; one that cannot be made, bad base64, is
   that load's error in the log, never a rejection): `snapshot` (`loadSnapshotFromUrl`: `session.open { url }`, the bytes

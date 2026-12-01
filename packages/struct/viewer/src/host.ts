@@ -11,7 +11,7 @@
 // from them; the custom element (`element.ts`) and the app's URL (`apps/struct-viewer`) read their options into the same
 // shapes. Its own entry (`@molstar/struct-viewer/host`): it composes the default plugin, which the root never imports.
 
-import { setDebugMode, setTimingMode } from '@molstar/core/util/debug';
+import { isDebugMode, isTimingMode, setDebugMode, setTimingMode } from '@molstar/core/util/debug';
 import {
   type CanvasHost,
   createStructPlugin,
@@ -74,7 +74,10 @@ export interface StructHostOptions {
   readonly illumination?: boolean;
   /** v5's `viewportBackgroundColor` (a number or `#rrggbb`): the look's background in a new view; not the theme's. */
   readonly backgroundColor?: number | string;
-  /** v5's `debug-mode` (the core's debug mode, the log's debug lines) and `timing-mode` (the core's timings). */
+  /**
+   * v5's `debug-mode` (the core's debug mode, the log's debug lines) and `timing-mode` (the core's timings). The core's
+   * modes are the process's, every viewer's on the page: held while a host that set them lives, put back after the last.
+   */
   readonly debug?: boolean;
   readonly timing?: boolean;
 }
@@ -166,10 +169,39 @@ export function hostCanvasHost(o: StructHostOptions): (element: HTMLElement, dev
     });
 }
 
-/** What the options do once the viewer is made: the panel, the controls, expanded; debug and timing modes. */
-export async function applyHostOptions(viewer: StructViewer, o: StructHostOptions): Promise<void> {
-  if (o.debug) setDebugMode(true);
-  if (o.timing) setTimingMode(true);
+/**
+ * The core's debug and timing modes are the process's, never a viewer's (`@molstar/core/util/debug`): a host that
+ * turns one on holds it, and the last holder's release puts back what was there before the first.
+ */
+const ModeHolds = { debug: 0, timing: 0, debugBefore: false, timingBefore: false };
+
+/** Holds the modes the options turn on; the release (once) lets them go. */
+export function holdDebugModes(o: Pick<StructHostOptions, 'debug' | 'timing'>): () => void {
+  const debug = !!o.debug;
+  const timing = !!o.timing;
+  if (debug && ModeHolds.debug++ === 0) {
+    ModeHolds.debugBefore = isDebugMode;
+    setDebugMode(true);
+  }
+  if (timing && ModeHolds.timing++ === 0) {
+    ModeHolds.timingBefore = isTimingMode;
+    setTimingMode(true);
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (debug && --ModeHolds.debug === 0) setDebugMode(ModeHolds.debugBefore);
+    if (timing && --ModeHolds.timing === 0) setTimingMode(ModeHolds.timingBefore);
+  };
+}
+
+/**
+ * What the options do once the viewer is made: the panel, the controls, expanded; the debug and timing modes held
+ * (`holdDebugModes`). Returns the release of those modes, for the viewer's disposal.
+ */
+export async function applyHostOptions(viewer: StructViewer, o: StructHostOptions): Promise<() => void> {
+  const release = holdDebugModes(o);
   const run = viewer.plugin.commands as unknown as UntypedRun;
   // embedded is the host's: its controls stay as embedded puts them
   const controls = o.controls !== undefined && !o.embedded ? o.controls : undefined;
@@ -180,6 +212,7 @@ export async function applyHostOptions(viewer: StructViewer, o: StructHostOption
       Host,
     );
   if (o.expanded) await run.run('view.expand', { on: true }, Host);
+  return release;
 }
 
 const modifiers = (l: StructHostLoadOptions) => ({
@@ -330,8 +363,9 @@ export async function createStructViewerHost(
     await plugin.dispose();
     throw e;
   }
+  let releaseModes: () => void;
   try {
-    await applyHostOptions(viewer, o);
+    releaseModes = await applyHostOptions(viewer, o);
   } catch (e) {
     await viewer.dispose();
     await plugin.dispose();
@@ -351,6 +385,7 @@ export async function createStructViewerHost(
       disposed ??= (async () => {
         await viewer.dispose();
         await plugin.dispose();
+        releaseModes();
       })();
       return disposed;
     },

@@ -190,7 +190,12 @@ export async function composeApp(
     );
     // a theme the URL names is this visit's: the page follows it, the kept one stays as the person left it
     if (!url.embedded) followTheme(viewer, options.themeStorage, !url.options.theme);
-    await applyHostOptions(viewer, url.options);
+    const releaseModes = await applyHostOptions(viewer, url.options);
+    const dispose = viewer.dispose;
+    viewer.dispose = async () => {
+      await dispose.call(viewer);
+      releaseModes();
+    };
     reportUrl(plugin, url);
     return { plugin, viewer, loaded: runUrlLoads(plugin, url) };
   } catch (e) {
