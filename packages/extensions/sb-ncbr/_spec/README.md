@@ -1,9 +1,3 @@
-whether it is read) and `sb-ncbr.set-charge-set { structure, set }` (a step: a param update of the model's properties
-node, every load's, plugin › Loading › Hierarchy; inserted when a tree has none). The engine recomputes what reads it,
-so what is colored by the charges is drawn again, and an undo or a session is the node's set too (the hover line reads
-the set again at its next hover). The stub declares the property (`session.properties`): a session whose node names it
-loads the part first.
-
 # SB NCBR: the Struct\* entry
 
 `@molstar/sb-ncbr-extension`'s Struct\* entry: the partial charges a file carries (and the tunnels, below), as v5 reads
@@ -33,12 +27,13 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
   use (the theme, the preset, a charge command, the Charges section) a hover over a charged file has no charge line;
   loading the part for a hover would load it at the first pointer move over any such file.
 - **Charge sets** (v5's property param `typeId`): `sb-ncbr.charge-sets { structure }` (a read: each set's id, method and
-  whether it is read) and `sb-ncbr.set-charge-set { structure, set }` (a step: kept in the model's custom-properties
-  node, inserted when it has none, so sessions carry it; what is colored by the charges drawn again). An undo takes the
-  node's set back; the property follows the tree (`followSets`: the set a command changed read again at each engine
-  update, v5's default set 1 without a node).
-- **Not yet**: a drawing colored before an undo of the set keeps its colors until it is drawn again (the properties node
-  beside the structure, not between model and structure: the author's call on v5's hierarchy).
+  whether it is read) and `sb-ncbr.set-charge-set { structure, set }` (a step: a param update of the model's properties
+  node, every load's, plugin › Loading › Hierarchy; inserted when a tree has none). The engine recomputes what reads it,
+  so what is colored by the charges is drawn again, and an undo or a session is the node's set too (the hover line reads
+  the set again at its next hover). A node taken out (an undo of its insertion, on a tree without one) sets the property
+  back to its defaults; the provider's default set is a placeholder (0), read as the file's default set (1, else its
+  first: `readTypeId`). The stub declares the property (`session.properties`): a session whose node names it loads the
+  part first.
 
 ### Tunnels
 

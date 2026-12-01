@@ -145,6 +145,39 @@ describe('SB NCBR partial charges (Struct*)', () => {
     expect(color(p, structure)).toBe(c2);
   });
 
+  it('a tree without the properties nodes (MVS, an older session): a set inserts the node, recolors; undone, back', async () => {
+    plugin = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [SbNcbr],
+    });
+    const p = plugin;
+    await p.extensions.load('sb-ncbr');
+    const engine = Engines.get(p.models)!;
+    // the old shape: data, trajectory, model, structure, nothing between
+    const data = await engine.builders.data.rawData({ data: chargesCif() });
+    const trajectory = await engine.builders.structure.parseTrajectory(data, 'mmcif');
+    const model = await engine.builders.structure.createModel(trajectory);
+    const s = await engine.builders.structure.createStructure(model, { name: 'model', params: {} });
+    await p.settle();
+    const structure = s.ref;
+    expect((await run(p, 'structure.apply-preset', { preset: 'ext:sb-ncbr-partial-charges' })).ok).toBe(true);
+    await p.settle();
+    const c1 = color(p, structure);
+    expect((await run(p, 'sb-ncbr.set-charge-set', { structure, set: 2 })).ok).toBe(true);
+    await p.settle();
+    // inserted between the model and the structure (the structure's parent now), never beside it
+    const tree = engine.state.data.tree;
+    const parent = tree.transforms.get(tree.transforms.get(structure).parent);
+    expect(parent.transformer.definition.name).toBe('custom-model-properties');
+    expect(tree.children.get(model.ref).size).toBe(1);
+    const c2 = color(p, structure);
+    expect(c2).not.toBe(c1);
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    expect(color(p, structure)).toBe(c1);
+  });
+
   it('a session saved after a set opens in a fresh plugin reading that set, colored by it', async () => {
     const { p, structure } = await setup();
     expect((await run(p, 'structure.apply-preset', { preset: 'ext:sb-ncbr-partial-charges' })).ok).toBe(true);

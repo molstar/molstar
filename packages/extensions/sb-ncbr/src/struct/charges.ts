@@ -21,6 +21,7 @@ import type { StructEngineContext } from '@molstar/struct-plugin/extensions/type
 import type { LabelProvider } from '@molstar/struct-plugin/models/hover-labels';
 import {
   hasPartialChargesCategories,
+  readTypeId,
   SbNcbrPartialChargesPropertyProvider as Charges,
 } from '../partial-charges/property.js';
 import {
@@ -78,7 +79,7 @@ export const ChargeLabel: LabelProvider = {
       e.unit.elements[OrderedSet.getAt(e.indices, 0)],
     );
     const atomId = StructureProperties.atom.id(loc);
-    const typeId = Charges.props(model).typeId;
+    const typeId = readTypeId(model);
     const atom = StructureElement.Loci.size(loci) === 1;
     const charge = atom
       ? data.typeIdToAtomIdToCharge.get(typeId)?.get(atomId)
@@ -125,7 +126,7 @@ export function chargeCommands(ctx: StructExtensionContext): StructCommand[] {
   };
   const setsOf = async (engine: Engine, model: Model): Promise<ChargeSet[]> => {
     const data = await readCharges(engine, model);
-    const current = Charges.props(model).typeId;
+    const current = readTypeId(model);
     return [...(data?.typeIdToMethod ?? [])].map(([id, method]) => ({ id, method, current: id === current }));
   };
 

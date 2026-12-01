@@ -409,10 +409,38 @@ const CustomModelProperties = PluginStateTransform.BuiltIn({
       return StateTransformer.UpdateResult.Updated;
     });
   },
-  dispose({ b }) {
-    b?.data.customProperties.dispose();
+  dispose({ b, params }, ctx: PluginContext) {
+    if (!b) return;
+    // a decorator taken out (an undo of its insertion) leaves the model: what it set goes back to the defaults
+    resetProperties(ctx.customModelProperties, b.data, params?.properties);
+    b.data.customProperties.dispose();
   },
 });
+
+/** A registry's provider by name, none when it is not registered (an extension that unmounted, or not yet loaded). */
+function registered<T>(registry: { get(name: string): T }, name: string): T | undefined {
+  try {
+    return registry.get(name);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Sets each named property back to its defaults: a property its properties node no longer names was never set
+ * through it, so it reads its defaults (the node gone, or its params without it: an undo, a replay).
+ */
+function resetProperties(
+  registry: { get(name: string): { defaultParams: PD.Params; set(data: any, props: any): void } | undefined },
+  data: unknown,
+  names: Iterable<string> | object | undefined,
+) {
+  if (!names) return;
+  for (const name of Symbol.iterator in (names as object) ? (names as Iterable<string>) : Object.keys(names)) {
+    const property = registered(registry, name);
+    if (property) property.set(data, PD.getDefaultValues(property.defaultParams));
+  }
+}
 
 async function attachModelProps(
   model: Model,
@@ -475,8 +503,11 @@ const CustomStructureProperties = PluginStateTransform.BuiltIn({
       return StateTransformer.UpdateResult.Updated;
     });
   },
-  dispose({ b }) {
-    b?.data.customPropertyDescriptors.dispose();
+  dispose({ b, params }, ctx: PluginContext) {
+    if (!b) return;
+    // a decorator taken out (an undo of its insertion) leaves the structure: what it set goes back to the defaults
+    resetProperties(ctx.customStructureProperties, b.data.root, params?.properties);
+    b.data.customPropertyDescriptors.dispose();
   },
 });
 
