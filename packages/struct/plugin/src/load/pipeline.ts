@@ -16,7 +16,15 @@ import { Sniffable } from '@molstar/core/util/sniffable';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
 import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
-import { TrajectoryFromModelAndCoordinates } from '@molstar/plugin/state/transforms/structure/hierarchy';
+import {
+  CustomModelProperties,
+  CustomStructureProperties,
+  ModelFromTrajectory,
+  StructureFromModel,
+  TrajectoryFromModelAndCoordinates,
+} from '@molstar/plugin/state/transforms/structure/hierarchy';
+import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
+import type { Model } from '@molstar/model/model/structure';
 import type { StructCommandManager, StructGroupScope } from '../commands/table.js';
 import type { StructRunOptions } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';
@@ -358,7 +366,6 @@ async function buildHierarchy(
   isModel = false,
 ): Promise<Ref[]> {
   const { engine } = ctx;
-  const builder = engine.builders.structure;
   const hierarchy = presetId(options.hierarchy)?.id ?? (options.models === 'structures' ? 'all-models' : 'default');
   if (!(HierarchyPresets as readonly string[]).includes(hierarchy)) {
     const code = 'struct.data.no-hierarchy';
@@ -381,34 +388,50 @@ async function buildHierarchy(
       : hierarchy === 'model'
         ? { name: 'model' as const, params: {} }
         : undefined;
-  // v5's properties nodes, model's and structure's (its hierarchy presets'): a property set is a param update of
-  // them, its undo one too, so mol-state recomputes what reads it (plugin › Loading › Hierarchy)
+  // v5's hierarchy, one engine build and one commit for all its models (its builder helpers commit each cell): each
+  // model, its properties node, its structure, the structure's properties node (v5's hierarchy presets' params; a
+  // property set is a param update of them, its undo one too, plugin › Loading › Hierarchy)
+  const b = engine.build();
+  const out: Ref[] = [];
+  const chain = (model: ReturnType<typeof b.to>, collapsed: boolean, type: object) => {
+    const props = model.apply(
+      CustomModelProperties,
+      undefined,
+      collapsed ? { state: { isCollapsed: true } } : undefined,
+    );
+    const s = props.apply(StructureFromModel, { type } as never);
+    s.apply(CustomStructureProperties);
+    out.push(s.ref);
+  };
   if (isModel) {
     const model = trajectory as StateObjectSelector<SO.Molecule.Model>;
-    await builder.insertModelProperties(model);
-    const s = await builder.createStructure(model, structureParams);
-    await builder.insertStructureProperties(s);
-    return [s.ref];
+    chain(b.to(model.ref) as never, false, structureParams ?? defaultType(model.cell?.obj?.data));
+  } else {
+    const traj = trajectory as StateObjectSelector<SO.Molecule.Trajectory>;
+    const data = traj.cell?.obj?.data;
+    const all = hierarchy === 'all-models';
+    const count = all ? (data?.frameCount ?? 1) : 1;
+    for (let i = 0; i < count; i++) {
+      const model = b.to(traj.ref).apply(ModelFromTrajectory, { modelIndex: i });
+      // all-models collapses each model's properties node (v5's)
+      const type =
+        all && !options.type ? { name: 'model', params: {} } : (structureParams ?? defaultType(data?.representative));
+      chain(model as never, all, type);
+    }
   }
-  const traj = trajectory as StateObjectSelector<SO.Molecule.Trajectory>;
-  const count = hierarchy === 'all-models' ? (traj.cell?.obj?.data.frameCount ?? 1) : 1;
-  const out: Ref[] = [];
-  for (let i = 0; i < count; i++) {
-    const model = await builder.createModel(traj, { modelIndex: i });
-    // all-models collapses each model's (v5's)
-    await builder.insertModelProperties(
-      model,
-      undefined,
-      hierarchy === 'all-models' ? { isCollapsed: true } : undefined,
-    );
-    const s = await builder.createStructure(
-      model,
-      hierarchy === 'all-models' && !type ? { name: 'model', params: {} } : structureParams,
-    );
-    await builder.insertStructureProperties(s);
-    out.push(s.ref);
-  }
+  await b.commit({ revertOnError: true });
   return out;
+}
+
+/**
+ * v5's `createStructure` without a type: the model's first assembly, or the model when it lists none (read here, from
+ * the trajectory's representative, as the build makes the model and its structure in one commit).
+ */
+function defaultType(model: Model | undefined): object {
+  const symmetry = model ? ModelSymmetry.Provider.get(model) : undefined;
+  return !symmetry || symmetry.assemblies.length === 0
+    ? { name: 'model', params: {} }
+    : { name: 'assembly', params: {} };
 }
 
 /**

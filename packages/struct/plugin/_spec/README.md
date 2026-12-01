@@ -2561,17 +2561,19 @@ host and a link load by one path, with one undo step and one result.
   and answering `{ structures }`, their look its own; listed in the loads' Hierarchy choice by its title: wwPDB's
   Chemical Component); another is `struct.data.no-hierarchy`. **v5's properties nodes** in every hierarchy, the
   built-ins' and an extension's: the model's custom-properties decorator after each model (`all-models` and the CCD
-  hierarchy collapse it, v5's) and the structure's after each structure, v5's params. Why: a custom property (ANVIL's
-  settings, SB NCBR's charge set) is set as a param update of its node, so its undo and a session are too, and the
-  engine recomputes what reads it; a node a load lacks (MVS, an older session) is inserted at the first set. A property
-  a node's params do not name was never set through it, so it reads its defaults: v5's two transformers (`plugin/core`)
-  set one the params no longer name (an undo of its first set: a lazy part's property is registered after the load, so
-  the load's params never name it) or a node taken out names back to its defaults, and skip one whose owner unmounted. A
-  stub's `session.properties` loads its part for a session whose node names one. An extension finds a node with
-  `propertiesNodeOf` (`engine/properties-nodes.ts`), through the decorators above it: a move or a superposition inserts
-  its conformation transform between the structure and its properties node. Then `structure.apply-preset` (when the look
-  is composed) with `preset`, else `config.presets.defaultRepresentation`. A load's engine updates reach the scene at
-  its transaction's end, so the load derives its structures first (`StructSceneModel.deriveNow`).
+  hierarchy collapse it, v5's) and the structure's after each structure, v5's params; all the models' chains in one
+  engine build and one commit (v5's builder helpers commit each cell: 1CRN × 100 models all-models, about 43 ms either
+  way, the nodes free). Why: a custom property (ANVIL's settings, SB NCBR's charge set) is set as a param update of its
+  node, so its undo and a session are too, and the engine recomputes what reads it; a node a load lacks (MVS, an older
+  session) is inserted at the first set. A property a node's params do not name was never set through it, so it reads
+  its defaults: v5's two transformers (`plugin/core`) set one the params no longer name (an undo of its first set: a
+  lazy part's property is registered after the load, so the load's params never name it) or a node taken out names back
+  to its defaults, and skip one whose owner unmounted. A stub's `session.properties` loads its part for a session whose
+  node names one. An extension finds a node with `propertiesNodeOf` (`engine/properties-nodes.ts`), through the
+  decorators above it: a move or a superposition inserts its conformation transform between the structure and its
+  properties node. Then `structure.apply-preset` (when the look is composed) with `preset`, else
+  `config.presets.defaultRepresentation`. A load's engine updates reach the scene at its transaction's end, so the load
+  derives its structures first (`StructSceneModel.deriveNow`).
 - **Entries** (`load/entries.ts`): ids in one text or a list, commas or white space, shorter than
   `config.data.minIdLength` dropped unless numeric (EC-53). The sources are v5's `DownloadStructure`'s, server by server
   and file by file (`config.data.entries`): PDB (PDBe with its `variant`: Updated (bcif), Updated, Archival; RCSB PDB
