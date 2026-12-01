@@ -149,10 +149,16 @@ Entries as `feedback.md` › How to add an entry:
 - The status toast ("Loaded 1TQN", "Polymer shown as Molecular Surface", with Undo) — saw: the countdown bar under the
   message runs right up to the Undo button, with no gap; it reads as an underline, out of step with the button —
   expected: a better-styled section (the author: "wonder if there is a way to style this section better?") — minor,
-  question — shots/review-toast-bar-loaded.png, shots/review-toast-bar-shown-as.png — decision: open. Options to weigh:
-  (a) message and Undo as one pill, the bar along the pill's bottom edge, under both; (b) no bar, the countdown as a
-  thin ring or fill on the Undo button; (c) no countdown shown, the toast fading at its end. A shared `@molstar/ui`
-  toast pattern, mocked before it is built.
+  question — shots/review-toast-bar-loaded.png, shots/review-toast-bar-shown-as.png — decision: **(b), decided**
+  (below). Options that were weigh: (a) message and Undo as one pill, the bar along the pill's bottom edge, under both;
+  (b) no bar, the countdown as a thin ring or fill on the Undo button; (c) no countdown shown, the toast fading at its
+  end. A shared `@molstar/ui` toast pattern, mocked before it is built.
+  - **Decided (the author, 2026-12-01)**: "i am thinking the bar is too disruptive. maybe do this as a border around
+    undo? and make it subtle?": no bar under the message; the countdown is a subtle border running around the Undo
+    button. — shots/review-toast-bar-symmetry.png
+- The status toast's duration — saw: 5 s for every action — expected: shorter for most actions (the author: "5s is
+  prolly too much for most actions") — minor — decision: open. Proposed: about 3 s by default, longer where the message
+  is long or the step is costly to redo (a load, a removal); hovering the toast holds it.
 
 ### Scene › Extras: Assembly symmetry
 
