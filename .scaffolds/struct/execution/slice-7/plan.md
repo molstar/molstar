@@ -15,7 +15,7 @@ was checked at this plan (2026-12-01, below). The loop is slice-6's with its fol
 |---|---|---|
 | slice-1 … slice-6 | the plugin, the views, all 12 extensions, hosts, docs | built |
 | **slice-7** (this) | Prism and its packages removed; Seq* (next) is Seq* | delete Prism, `packages/ai`, the old Seq*; rename `@molstar/seqx-*` → `@molstar/seq-*`; one wide run |
-| slice-8 (if needed) | polish | the author's look at slice-7; else left for the next PR |
+| slice-8 | the last review and fixes | one more review (the author's look and a fresh strong one over the whole viewer), the edge cases not built or doubtful (Struct*'s TODO), and the final fixes; then the PR |
 
 ## What was checked (2026-12-01)
 
@@ -60,4 +60,5 @@ Then the close: the wide run (`merge-checks.mjs --full`), the quick lane's time,
 ## Not in slice-7
 
 - SEQ-LOCI (a separate PR, the author).
-- Polish from slice-6's look: slice-8 if needed, else the next PR.
+- Polish and the last review: slice-8 (the author, 2026-12-01: "we can finalize this slice and do the remove, and then
+  we do slice 8 with one more review and final fixes").

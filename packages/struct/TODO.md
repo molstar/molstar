@@ -72,7 +72,6 @@
 - **`LazyStructExtension.preload` not built** (EXTHOST removed the unused field from the code; the design keeps it as a
   configuration item): load after `ready`, idle.
 - **`selection.set-granularity`'s other gestures** with the toolbar's level sets (FIX-B: `select` only now).
-- **Markdown link hover (enter, leave)** with the viewer's markdown host (FIX-B: click only now).
 - **A root-only probe outside the package's program** (PUBLIC's review): `src/_test/api-root.ts` is checked inside the
   plugin's own project, where `/default`'s augmentations are in scope; a project of its own (`tsconfig.probe.json`,
   `noEmit`, referenced from the root `tsconfig.json`) would catch a root-only host needing a default-only name.
@@ -83,18 +82,12 @@
   `storyPlayback` and the reduced-motion follow (`setAutoplay`) are in
   `storybook/src/_stories/support/story-playback.tsx` until the viewer's spec; SHELL (slice-2) moves them into
   `@molstar/struct-viewer`.
-- **v5's state actions without a command** (QA-FIDELITY, slice-2): AddTrajectory (a loaded model plus coordinates; only
-  `state.apply` by name), Boxify volume streaming (the box made permanent: `volume.set-streaming`), and Explode, Unwind
-  assembly, the structure's bounding box and theme strength (not loaded by the plugin). Owners: STATE-TREE, VOLUME,
-  LOOKS' successors.
 - **Focus: dim the rest** (FOCUS, slice-2): an engine "dim the rest" mode (dimming follows only selection marks);
   `dimRest` was dropped from the focus behavior until then (v5's focus never dimmed).
-- **Snapshots' gaps against v5** (SNAPSHOTS, slice-2): a thumbnail captured on Add (`snapshots.image` reads one, nothing
-  takes it); v5's play on load and the state server's list, fetch and remove (no plugin commands); a transition editor
-  in the UI (`snapshot.set-transition` is in the command menu only); a ref that resolves to nothing not yet marked inert
-  (EC-362).
-- **Sequence's gaps** (SEQ-BAND, slice-2): one Sequence node for an ensemble group (EC-349, the spec defers it); v5's
-  Everything mode (ligands and water in the band).
+- **Snapshots' gaps against v5** (SNAPSHOTS, slice-2; V5-GAPS, slice-6): the state server's list, fetch and remove (the
+  viewer has no state server: the author).
+- **Sequence's gaps** (SEQ-BAND, slice-2; V5-GAPS, slice-6): one Sequence node for an ensemble group (EC-349: Scene has
+  no group row for an ensemble yet).
 - **`packages/sequences` to be deleted** (the author, 2026-11-27; slice-4, with Prism): Struct\* and Prism move to seqx;
   a feature seqx lacks is added to seqx, never taken from `packages/sequences`.
 - **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS and the hover label is relayed
@@ -114,7 +107,10 @@
 - **Model export's PDB** (EXT-ANALYSIS, slice-6): v5's model export is the built-in `export.models` (mmCIF, BinaryCIF, a
   ZIP for several; the Export card's Models section); the design's PDB format (the model-export extension's `to_pdb`,
   Prism's) is not offered: a format of the built-in's or an extension's section, the author's call.
-- **Animation's v5 gaps** (SHELL, slice-5; F-ANIM-3): Unwind assembly, Spin structure and state interpolation need
-  plugin `animation.*` commands.
 - **PDB in model export** (the author, 2026-12-01: "we don't need now; maybe later"): the design lists it; v5's export
   offers mmCIF and BinaryCIF only.
+- **Edge cases not built, with no owner** (MEASURE, slice-6; `design/edge-cases.md` › Outcome): EC-3, 34, 41, 76, 122,
+  144, 161, 170, 186, 187, 208, 227, 247, 254, 255, 269, 311, 316, 317, 322, 325, 351, 353, 360, 367, 379, 381; and the
+  doubtful ones: EC-332/333 swapped in `log.test.ts`, EC-327's numbering order, EC-165 and EC-340 dropped against their
+  rows, config read by nothing (EC-269, 316, 317, 325), `context-lost` never emitted (EC-247). Slice-8's review sorts
+  them: built, owned or dropped.

@@ -21,3 +21,5 @@ SEQUENCE built; PLAYBACK what SHELL built (Snapshots): fresh agents, briefed fro
 3. On TESTS' merge, PATTERNS-2 and SCENE-FORMS start together (the author: "start PATTERNS-2 and SCENE-FORMS when
    TESTS merges"; briefs written); then TESTS-2 alone (briefed); on its merge SEQUENCE-2 and PLAYBACK start together (the author: "start
    SEQUENCE-2 and PLAYBACK after TESTS-2"; briefed); Gate 1.
+
+Closed 2026-12-01: records/slice-6/2026-12-01-slice-6.md

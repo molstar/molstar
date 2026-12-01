@@ -77,9 +77,12 @@
 - [ ] open for the author: ~~the PAE's secondary tone~~ (red kept: the author, "keep the PAE tone red"; the app's default, the engine's
       untouched); ~~a docked PAE pane and Settings together~~ (docked kept: the author, "keep the PAE pane docked, no change"); ~~an exported image's background~~ (the shown one, no engine change: the author); ~~PDB in model export~~ (not now,
       maybe later: the author)
-- [ ] `foundations/references` (7 design reference images, still tracked): kept as design references, or moved to an
+- [x] `foundations/references` (ignored and purged from the branch's history, the author; the records' hashes remapped)
+      ~~`foundations/references` (7 design reference images, still tracked): kept as design references, or moved to an
       ignored folder like the shots (the author's call)
-- [ ] GATE: the author's look at the slice in the app; `review.md` sorted
-- [ ] FINALIZE: the wide run (`merge-checks.mjs --full`); the tests pruned (§tests-replace); the unticked items run, cut
+- [x] GATE: the author's look moved to slice-8's review (the author: "we can finalize this slice and do the remove, and
+      then we do slice 8 with one more review and final fixes")
+- [x] FINALIZE (the wide run green: every step, the quick lane 67 s over the wide scope; the edge cases' owners in
+      Struct*'s TODO; the fold-back merged; the record; slice-7's plan): the wide run (`merge-checks.mjs --full`); the tests pruned (§tests-replace); the unticked items run, cut
       or carried; reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line;
       slice-7's plan
