@@ -57,9 +57,17 @@ describe('facts and Entities at scale', () => {
       const atoms = isBounded(within) ? 1_000_000 : 10_000;
       const large = repeated(Math.ceil(atoms / base.elementCount));
       expect(large.elementCount).toBeGreaterThanOrEqual(atoms);
+      let t0 = performance.now();
       within(FactsMs, () => surveyStructure(large));
+      const passMs = performance.now() - t0;
       const loaded = await loadedAs(large, 'facts');
+      t0 = performance.now();
       const facts = within(1, () => p.models.scene.facts(loaded.structure));
+      const readMs = performance.now() - t0;
+      if (isBounded(within))
+        process.stdout.write(
+          `scene facts of ${large.elementCount} atoms: the pass ${passMs.toFixed(1)} ms, the read ${readMs.toFixed(3)} ms\n`,
+        );
       expect(facts.value).toBe('pending');
       await p.settle();
       const f = facts.value;
@@ -77,15 +85,22 @@ describe('facts and Entities at scale', () => {
       const large = repeated(Math.ceil(chains / base.units.length));
       const survey = surveyStructure(large);
       expect(survey.chains.length).toBeGreaterThanOrEqual(chains);
+      let t0 = performance.now();
       within(Frame, () => entityRows(p.models.scene.get(one.structure)!, survey));
+      const rowsMs = performance.now() - t0;
 
       const loaded = await loadedAs(large, 'chains');
       p.models.scene.children(loaded.structure, 'entities');
       await p.settle();
+      t0 = performance.now();
       within(Frame, () => {
         for (const e of p.models.scene.children(loaded.structure, 'entities').value)
           p.models.scene.children(e.id).value;
       });
+      if (isBounded(within))
+        process.stdout.write(
+          `Entities of ${survey.chains.length} chains: rows ${rowsMs.toFixed(2)} ms, listed ${(performance.now() - t0).toFixed(2)} ms\n`,
+        );
       const polymer = p.models.scene
         .children(loaded.structure, 'entities')
         .value.find((e) => e.label.includes('RETINOIC'))!;

@@ -6,7 +6,7 @@
 
 import { MarkerAction } from '@molstar/core/util/marker-action';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import { itWithin } from '@molstar/test-harness/timing';
+import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkConformance } from '../../../commands/conformance.js';
 import { manualClock } from '../../../engine/ports.js';
@@ -272,9 +272,14 @@ describe('label lines', () => {
     for (const provider of CoreLabels) {
       for (let i = 0; i < 100; i++) provider.line(resolved, ctx);
       const n = 1000;
+      const t0 = performance.now();
       within(0.1 * n, () => {
         for (let i = 0; i < n; i++) provider.line(resolved, ctx);
       });
+      if (isBounded(within))
+        process.stdout.write(
+          `label provider ${provider.id}: ${((performance.now() - t0) / n).toFixed(4)} ms a residue\n`,
+        );
     }
   });
 });

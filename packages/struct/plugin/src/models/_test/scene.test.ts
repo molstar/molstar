@@ -261,7 +261,10 @@ describe('performance: scene derivation per change', () => {
     try {
       expect(t.model.get(t.leaf)?.kind).toBe('ext:generated');
       const before = t.model.derivations;
+      const t0 = performance.now();
       within(1, () => t.change());
+      if (isBounded(within))
+        process.stdout.write(`scene: one change at 10,000 cells ${(performance.now() - t0).toFixed(3)} ms\n`);
       expect(t.model.derivations - before).toBe(1);
       expect(t.model.get(t.leaf)?.visible).toBe(false);
     } finally {
@@ -278,7 +281,12 @@ describe('performance: scene derivation per change', () => {
       try {
         expect(t.model.roots.value.length).toBe(groups);
         const before = t.model.derivations;
+        const t0 = performance.now();
         within(1, () => t.change());
+        if (isBounded(within))
+          process.stdout.write(
+            `scene: one change at ${groups * 100} cells ${(performance.now() - t0).toFixed(3)} ms\n`,
+          );
         expect(t.model.derivations - before).toBe(1);
       } finally {
         t.model.dispose();
