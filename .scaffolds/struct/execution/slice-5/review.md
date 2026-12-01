@@ -293,6 +293,17 @@ four picks"). Each one shared pattern in `@molstar/ui`, used by every view (`ui-
     tool run at a slice's close; (4) perf and heap stay opt-in dev-time tiers (`test:perf`, `test:heap`), run when the
     hot paths are touched; (5) the merge checks filter `packages/seq/` exactly, the old Seq* only when it is touched.
 
+  - **The deeper point (the author, 2026-12-01)**: "what i am alluding to too are the 30m-1h test runs we had during the
+    development of this … we always end up in this place where we just keep accumulating tests and then the development
+    slows to a crawl." Why the runs were 30–60 min: the merge checks (`merge-checks-3.sh`) ran every package's tests
+    (core, plugin, io, ui, extensions, struct, the app), the medium lane, both tsc passes, the build and the full layout
+    sweep (~21 min), once in each lane and again at the merge, with three lanes contending; and every lane added tests,
+    none removed any. Proposed loop rules (to `loop.md` once decided): **scoped checks** (a lane runs the touched
+    packages and `--filter`s the touched views; the merge reruns what the lane's diff touches; the wide run once, at a
+    slice's close); **a time budget** (the quick lane's wall time recorded at each merge, as the sizes are; a breach is
+    a finding); **tests replace, not pile up** (a one-bug test extends the behaviour's contract test, or is deleted at
+    the merge's review); **a prune at every slice's close**.
+
 ## How the review checks a fix
 
 The failed fixes above were checked by reading or by a scripted look; a look in the app now clicks every control the
