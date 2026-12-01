@@ -104,10 +104,10 @@ export function bandShownFor(seq: StructSequenceModel, structure: Ref): Readonly
 }
 
 /** The eye: the band hidden (`sequence.show` none), or shown for this structure (from style `none`, tracks first). */
-export function toggleBand(seq: StructSequenceModel, run: SequenceRun, structure: Ref) {
-  if (bandShownFor(seq, structure).value) return void run('sequence.show', { structure: null });
+export function toggleBand(seq: StructSequenceModel, run: SequenceRun, structure: Ref): Promise<unknown> {
+  if (bandShownFor(seq, structure).value) return run('sequence.show', { structure: null });
   if (seq.style.value === 'none') void run('sequence.set-style', { style: 'tracks' });
-  void run('sequence.show', { structure });
+  return run('sequence.show', { structure });
 }
 
 /**

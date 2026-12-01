@@ -180,10 +180,12 @@ function rowView(model: StateTreePageModel, row: StateRow): TreeRowView {
           visible={derive(node, (n) => !n?.hidden)}
           label={derive(label, (l) => `Show or hide ${l}`)}
           onClick={() => void model.toggleVisible(row.ref)}
+          busy={model.pending.busy(row.ref)}
         />
         <MoreButton model={model} ref={row.ref} label={label} />
       </span>
     ),
+    working: model.pending.busy(row.ref),
   };
 }
 
@@ -381,6 +383,7 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
                   visible={derive(node, (n) => !n?.hidden)}
                   label={derive(label, (l) => `Show or hide ${l}`)}
                   onClick={() => void model.toggleVisible(ref)}
+                  busy={model.pending.busy(ref)}
                 />
                 <MoreButton model={model} ref={ref} label={label} />
               </>

@@ -14,6 +14,7 @@
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Child } from '@molstar/ui/dom';
+import { Pending } from '@molstar/ui/components/button/pending';
 import {
   type Ref,
   type SceneNode,
@@ -138,9 +139,8 @@ export class SceneTreeModel {
   /** The list each lazy row (an entity, a chain) came from: such rows are no scene model nodes. */
   readonly #lazyLists = new Map<Ref, ReadonlyState<readonly SceneNode[]>>();
   readonly #lazyNodes = new Map<Ref, ReadonlyState<SceneNode | undefined>>();
-  /** The representation types the plugin has (read once from a representation's definition): Add representation. */
   #types: readonly { value: string; label: string }[] = [];
-  /** The types a component's Add representation offers (read once). */
+  /** The types a component's Add representation offers (read once from a representation's definition). */
   get types() {
     return this.#types;
   }
@@ -172,6 +172,8 @@ export class SceneTreeModel {
   readonly particles: SceneParticles;
   /** The extensions' rows of each Other group, from their chunk (viewer › Scene › Other rows). */
   readonly other: SceneOther;
+  /** The rows' eyes at work, by row key: busy from the press until the run settles (ui's `Pending`, styles §8.5). */
+  readonly pending = new Pending<string>();
 
   constructor(readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
@@ -190,10 +192,6 @@ export class SceneTreeModel {
       roots.length === 0 ? 'nothing' : rows.length === 0 && q.trim() ? 'no-match' : undefined,
     );
     this.#flatten();
-  }
-
-  get #showAllAfter() {
-    return this.host.showAllAfter ?? 8;
   }
 
   get #scene() {
@@ -264,7 +262,7 @@ export class SceneTreeModel {
     /** A list under `key`, its first few unless shown in full, each node and what is under it. */
     const list = (key: string, nodes: readonly SceneNode[], level: number, under: (n: SceneNode) => void) => {
       name(nodes);
-      const limit = this.#showAll.has(key) ? nodes.length : this.#showAllAfter;
+      const limit = this.#showAll.has(key) ? nodes.length : (this.host.showAllAfter ?? 8);
       for (let i = 0; i < nodes.length && i < limit; i++) under(nodes[i]);
       if (nodes.length > limit)
         row({ type: 'show-all', key: `${key}:all`, level, expandable: false, list: key, count: nodes.length });
@@ -686,19 +684,21 @@ export class SceneTreeModel {
   /** The eye: a node's (`scene.set-visibility`; an Entities row's, `contents.set-visibility`), a group's. */
   toggleVisible(row: SceneRow) {
     const shown = this.visible(row)?.value;
-    if (shown === undefined) return;
-    if (row.type === 'group' && row.group === 'components') {
-      void this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
-    } else if (row.type === 'group' && row.group === 'sequence') {
-      toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
-    } else if (!this.volumes.toggle(row, shown)) {
-      const n = this.#get(row.id!);
-      if (!n) return;
-      if (isEntitiesRow(n.kind)) {
-        const structure = this.#scene.structureOf(n.id);
-        void this.host.run('contents.set-visibility', { structure, target: `@${n.id}`, visible: !shown });
-      } else void this.host.run('scene.set-visibility', { node: n.id, visible: !shown });
-    }
+    if (shown !== undefined) return this.pending.run(row.key, () => this.#toggle(row, shown));
+  }
+
+  #toggle(row: SceneRow, shown: boolean): Promise<unknown> | undefined {
+    if (row.type === 'group' && row.group === 'components')
+      return this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
+    if (row.type === 'group' && row.group === 'sequence')
+      return toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
+    const volume = this.volumes.toggle(row, shown);
+    if (volume !== false) return volume;
+    const n = this.#get(row.id!);
+    if (!n) return;
+    const target = isEntitiesRow(n.kind) ? { structure: this.#scene.structureOf(n.id), target: `@${n.id}` } : undefined;
+    if (target) return this.host.run('contents.set-visibility', { ...target, visible: !shown });
+    return this.host.run('scene.set-visibility', { node: n.id, visible: !shown });
   }
 
   /** The dot: a representation carrying its own look (its own values of the look's defaults, F-LOOK-2). */

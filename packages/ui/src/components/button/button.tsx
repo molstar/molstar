@@ -7,8 +7,7 @@
  */
 
 import { derive, isState } from '@molstar/core/reactive';
-import type { Child } from '../../dom/index.js';
-import type { MaybeReactive } from '../../dom/index.js';
+import { type Child, type MaybeReactive, Show } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { classes } from './_generated/button.module.css.js';
@@ -57,6 +56,11 @@ export interface ButtonProps {
    * row is idle; the others show on the row's hover (`data-row-state`, styles §8.5).
    */
   rowState?: MaybeReactive<boolean | undefined>;
+  /**
+   * A row's async state (styles §8.5): from the press until its work settles (`Pending`), a spinner in place of its
+   * icon, disabled, `aria-busy`, and shown in a row while idle (a state of the row, `data-row-state`).
+   */
+  busy?: MaybeReactive<boolean | undefined>;
   /** Stretches across its container (the apply button ending a form). */
   block?: boolean;
   class?: string;
@@ -65,6 +69,15 @@ export interface ButtonProps {
 
 export function Button(props: ButtonProps) {
   const reason = props.reason;
+  const busy = props.busy === undefined ? undefined : held(props.busy, false);
+  const disabled =
+    busy === undefined ? props.disabled : derive([busy, held(props.disabled, false)], (b, d) => !!(b || d));
+  const rowState =
+    busy === undefined
+      ? props.rowState
+      : props.rowState === undefined
+        ? busy
+        : derive([busy, held(props.rowState, false)], (b, r) => !!(b || r));
   const blocked = reason === undefined ? undefined : derive(held(reason, undefined), (r) => (r ? 'true' : undefined));
   const tip =
     reason === undefined
@@ -108,13 +121,12 @@ export function Button(props: ButtonProps) {
       }
       aria-disabled={blocked}
       aria-keyshortcuts={props['aria-keyshortcuts']}
-      disabled={props.disabled}
+      disabled={disabled}
+      aria-busy={busy === undefined ? undefined : derive(busy, (b) => (b ? 'true' : undefined))}
       aria-pressed={props.pressed}
       aria-expanded={props['aria-expanded']}
       aria-controls={props['aria-controls']}
-      data-row-state={
-        props.rowState === undefined ? undefined : derive(held(props.rowState, false), (v) => (v ? '' : undefined))
-      }
+      data-row-state={rowState === undefined ? undefined : derive(held(rowState, false), (v) => (v ? '' : undefined))}
       onClick={(e: MouseEvent) => {
         if (reason !== undefined && held(reason, undefined).value) return;
         props.onClick?.(e);
@@ -122,13 +134,27 @@ export function Button(props: ButtonProps) {
     >
       {props.icon !== undefined ? (
         <span class={classes.icon}>
-          {typeof props.icon === 'string' ? <Icon name={props.icon as IconRef} /> : props.icon}
+          {busy === undefined ? (
+            iconOf(props.icon)
+          ) : (
+            // the spinner in the icon's place while busy, the same box (nothing moves); the icon kept, only hidden
+            // (a node made once, a region of the host's: drawn again, it would be empty)
+            <>
+              <span class={classes.iconPart} hidden={busy}>
+                {iconOf(props.icon)}
+              </span>
+              <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
+            </>
+          )}
         </span>
       ) : null}
       {props.children}
     </button>
   );
 }
+
+/** A registered icon's name drawn as its `Icon`, a node as it is. */
+const iconOf = (icon: IconRef | Child): Child => (typeof icon === 'string' ? <Icon name={icon as IconRef} /> : icon);
 
 export interface OverlayButtonProps {
   /** The accessible name and the tooltip (required: the chip shows an icon only). */

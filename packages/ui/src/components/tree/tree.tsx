@@ -44,6 +44,11 @@ export interface TreeRowView {
   readonly muted?: MaybeReactive<boolean>;
   /** A line that is not an item to pick (Loading…): `aria-busy`, a click picks nothing. */
   readonly busy?: boolean;
+  /**
+   * Work the row's control started runs (styles §8.5, a row's async state: `Pending`): `aria-busy` while it does, the
+   * row still an item to pick; its control shows the spinner (`Button`'s `busy`).
+   */
+  readonly working?: ReadonlyState<boolean>;
 }
 
 export interface TreeProps<R> {
@@ -173,7 +178,7 @@ export function Tree<R>(props: TreeProps<R>) {
         aria-selected={props.selected ? derive(props.selected, (s) => String(s === key)) : undefined}
         aria-posinset={place ? String(place[0]) : undefined}
         aria-setsize={place ? String(place[1]) : undefined}
-        aria-busy={v.busy ? 'true' : undefined}
+        aria-busy={v.busy ? 'true' : v.working ? derive(v.working, (b) => (b ? 'true' : undefined)) : undefined}
         data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
         icon={
           open ? (

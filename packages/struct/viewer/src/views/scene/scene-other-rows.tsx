@@ -15,6 +15,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
+import { Pending } from '@molstar/ui/components/button/pending';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { TreeRowView } from '@molstar/ui/components/tree/tree';
@@ -40,7 +41,8 @@ function guarded<T>(fn: () => T, fallback: T): T {
 
 /** The other rows' state and actions: busy, eye state and edits by row. */
 export class OtherRows {
-  readonly #running = new Map<string, State<number>>();
+  /** The rows' work by key (ui's `Pending`, styles §8.5: a row's async state). */
+  readonly #running = new Pending<string>();
   readonly #edits = new Map<string, { readonly timer: ReturnType<typeof setTimeout>; readonly owner: object }>();
   /**
    * Each row's eye state, asked once a row and entry (the row and its inspector share it): a lazy part's loaded entry
@@ -70,35 +72,27 @@ export class OtherRows {
     return row.place?.kind === 'entry' ? (row.place.entry as unknown as SceneOtherRowPart) : undefined;
   }
 
-  #count(row: SceneRow) {
-    let n = this.#running.get(row.key);
-    if (!n) this.#running.set(row.key, (n = new State(0)));
-    return n;
-  }
-
   /** Busy while its eye's command, its `opens` (an async one until it settles) or its load runs. */
   busy(row: SceneRow): ReadonlyState<boolean> {
-    return derive(this.#count(row), (n) => n > 0);
+    return this.#running.busy(row.key);
   }
 
   /** Runs the row's work, busy meanwhile; one that throws is said in the log (a warning), never unhandled. */
-  async #track(row: SceneRow, work: () => Promise<unknown>) {
-    const n = this.#count(row);
-    n.set(n.value + 1);
-    try {
-      await work();
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      const id = row.place?.entry.id ?? row.key;
-      this.host.plugin.models.log.write({
-        text: `The place entry "${id}" failed: ${message}`,
-        kind: 'warning',
-        code: 'struct.place.run-failed',
-        source: id,
-      });
-    } finally {
-      n.set(n.value - 1);
-    }
+  #track(row: SceneRow, work: () => Promise<unknown>) {
+    return this.#running.run(row.key, async () => {
+      try {
+        await work();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const id = row.place?.entry.id ?? row.key;
+        this.host.plugin.models.log.write({
+          text: `The place entry "${id}" failed: ${message}`,
+          kind: 'warning',
+          code: 'struct.place.run-failed',
+          source: id,
+        });
+      }
+    });
   }
 
   /** A command the row runs, when the plugin has it (as a menu row's): none, its button is not drawn. */
@@ -297,15 +291,14 @@ export class OtherRows {
         this.#unavailable.delete(k);
         for (const said of [...this.#said]) if (said.startsWith(`${k}\0`)) this.#said.delete(said);
       }
-    for (const map of [this.#shown, this.#running] as Map<string, unknown>[])
-      for (const k of map.keys())
-        if (!keys.has(k) && !((this.#running.get(k)?.value ?? 0) > 0 && map === this.#running)) map.delete(k);
+    for (const k of this.#shown.keys()) if (!keys.has(k)) this.#shown.delete(k);
+    this.#running.keep(keys);
   }
 
   dispose() {
     for (const e of this.#edits.values()) clearTimeout(e.timer);
     this.#edits.clear();
-    this.#running.clear();
+    this.#running.keep(new Set());
     this.#shown.clear();
     for (const u of this.#unavailable.values()) u.stop?.();
     this.#unavailable.clear();
@@ -331,13 +324,16 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
   const why = gone && derive(gone, (g) => (g === undefined ? undefined : `Not available: ${g}`));
   return (
     <span style="display: contents;" data-scene-key={row.key} data-struct-other-row={item.entry.id}>
-      <Show when={busy}>
-        {() => (
-          <span data-tip="Working">
-            <Icon name="loader-circle" size={12} label="Working" />
-          </span>
-        )}
-      </Show>
+      {/* busy: the eye shows the spinner in its place (styles §8.5); a row without an eye, a mark */}
+      {shown ? null : (
+        <Show when={busy}>
+          {() => (
+            <span data-tip="Working">
+              <Icon name="loader-circle" size={12} label="Working" />
+            </span>
+          )}
+        </Show>
+      )}
       {item.kind === 'placeholder' && item.state === 'failed' ? (
         <Button variant="ghost" size="xs" disabled={busy} onClick={quiet(() => rows.load(row))}>
           Retry
@@ -368,7 +364,8 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
         <Eye
           visible={shown}
           label={`Show or hide ${item.entry.label ?? ''}`}
-          onClick={() => rows.toggle(row)}
+          onClick={() => void rows.toggle(row)}
+          busy={busy}
           {...(why ? { disabled: why } : {})}
         />
       ) : null}
@@ -405,6 +402,7 @@ function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
         ? derive([shown ?? new State(true), gone ?? new State(undefined)], (v, g) => !v || g !== undefined)
         : undefined,
     trailing: trailing(rows, row),
+    working: rows.busy(row),
   };
 }
 
@@ -470,6 +468,7 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
         label={row.place!.entry.label ?? ''}
         description={rows.line(row)}
         trailing={trailing(rows, row)}
+        aria-busy={derive(busy, (b) => (b ? 'true' : undefined))}
       />
     </div>
   );

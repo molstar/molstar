@@ -11,6 +11,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Pending } from '@molstar/ui/components/button/pending';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { flattenTree, keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -229,6 +230,8 @@ export class ApplyDraft {
 export class StateTreePageModel {
   /** The filter: a plain text over label, transformer and ref. */
   readonly query = new State('');
+  /** The cells' eyes at work, by ref (ui's `Pending`, styles §8.5: a row's async state). */
+  readonly pending = new Pending<string>();
   /** The picked cell (its column shows it). */
   readonly picked = new State<string | undefined>(undefined);
   /** Every node, read again at each engine write. */
@@ -378,10 +381,11 @@ export class StateTreePageModel {
     return this.host.run('state.set-collapsed', { ref, collapsed: !open });
   }
 
+  /** The eye's press: `state.set-visibility`, the cell busy until it settles (`pending`, styles §8.5). */
   toggleVisible(ref: string) {
     const n = this.host.plugin.models.stateTree.get(ref);
-    if (n) return this.host.run('state.set-visibility', { selector: ref, visible: n.hidden });
-    return Promise.resolve();
+    if (!n) return Promise.resolve();
+    return this.pending.run(ref, () => this.host.run('state.set-visibility', { selector: ref, visible: n.hidden }));
   }
 
   /** Retry a failed cell: `state.update { force }` (no step). */

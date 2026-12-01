@@ -1,0 +1,59 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+
+/**
+ * Work a row's control started, by key (a row's), from the press until it settles: a row's async state (styles §8.5).
+ * `run` counts the work while it runs (a promise until it settles, either way; a value at once), `busy` says whether
+ * any runs for a key: a `Button`'s `busy` (its spinner in place of its icon, disabled, `aria-busy`) and a `ViewRow`'s
+ * (`aria-busy`). DOM-free: a model holds it, a view reads it. One state a key, made at its first ask and kept (a row's
+ * view and its model read the same one).
+ */
+export class Pending<K = string> {
+  readonly #counts = new Map<K, State<number>>();
+  readonly #busy = new Map<K, ReadonlyState<boolean>>();
+
+  #count(key: K): State<number> {
+    let n = this.#counts.get(key);
+    if (!n) this.#counts.set(key, (n = new State(0)));
+    return n;
+  }
+
+  /** Whether work runs for `key` now. */
+  busy(key: K): ReadonlyState<boolean> {
+    let b = this.#busy.get(key);
+    if (!b) this.#busy.set(key, (b = derive(this.#count(key), (n) => n > 0)));
+    return b;
+  }
+
+  /** The keys in `keys` kept, and those still busy; the rest let go (their rows gone). */
+  keep(keys: ReadonlySet<K>): void {
+    for (const [k, n] of this.#counts)
+      if (!keys.has(k) && n.value === 0) {
+        this.#counts.delete(k);
+        this.#busy.delete(k);
+      }
+  }
+
+  /** Runs `work` for `key`, busy until what it returns settles; returns what it returned. */
+  run<T>(key: K, work: () => T): T {
+    const n = this.#count(key);
+    n.set(n.value + 1);
+    let result: T;
+    try {
+      result = work();
+    } catch (e) {
+      n.set(n.value - 1);
+      throw e;
+    }
+    if (result && typeof (result as { then?: unknown }).then === 'function') {
+      const done = () => n.set(n.value - 1);
+      (result as unknown as PromiseLike<unknown>).then(done, done);
+    } else n.set(n.value - 1);
+    return result;
+  }
+}

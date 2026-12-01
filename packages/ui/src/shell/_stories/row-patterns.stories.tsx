@@ -10,9 +10,11 @@ import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, page, story, ThemePair } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
+import { Pending } from '../../components/button/pending.js';
+import { Icon } from '../../components/icon/icon.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { Tree } from '../../components/tree/tree.js';
-import { type Child, For, onCleanup } from '../../dom/index.js';
+import { type Child, For, onCleanup, Show } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { ViewSplit } from '../view-split.js';
 import { ViewRow } from '../view-frame.js';
@@ -125,6 +127,67 @@ export const FixedSplit: StoryObj = {
                   label: 'Resize the inspector',
                 })}
               </div>
+            );
+          }}
+        </ThemePair>
+      </div>
+    )),
+};
+
+/**
+ * A row's async state (styles §8.5, `Pending`): press an eye; for two seconds its work runs, a spinner in its place,
+ * the eye disabled, the row `aria-busy`; a list row and a tree row the same. Light and dark.
+ */
+export const RowBusy: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>Press an eye: the row is busy until its work settles (two seconds here).</Note>
+        <ThemePair>
+          {() => {
+            const pending = new Pending<string>();
+            const shown = new Map(['Density', 'Polymer', 'Ligand'].map((k) => [k, state(true)]));
+            const eye = (key: string) => (
+              <Button
+                variant="ghost"
+                size="xs"
+                icon={
+                  <Show when={shown.get(key)!} fallback={() => <Icon name="eye-off" />}>
+                    {() => <Icon name="eye" />}
+                  </Show>
+                }
+                title={`Show or hide ${key}`}
+                busy={pending.busy(key)}
+                rowState={derive(shown.get(key)!, (v) => !v)}
+                onClick={() =>
+                  void pending
+                    .run(key, () => new Promise<void>((go) => setTimeout(go, 2000)))
+                    .then(() => shown.get(key)!.set(!shown.get(key)!.value))
+                }
+              />
+            );
+            return (
+              <Panel>
+                <Heading>A list</Heading>
+                <div class="msui-list">
+                  <ViewRow
+                    icon="cloud"
+                    label="Density"
+                    trailing={eye('Density')}
+                    aria-busy={derive(pending.busy('Density'), (b) => (b ? 'true' : undefined))}
+                  />
+                </div>
+                <Heading>A tree</Heading>
+                <div style="display: flex; flex-direction: column; height: 64px;">
+                  <Tree
+                    rows={state([{ id: 'Polymer' }, { id: 'Ligand' }])}
+                    rowKey={(r) => r.id}
+                    level={() => 0}
+                    render={(r) => ({ icon: 'cartoon', label: r.id, trailing: eye(r.id), working: pending.busy(r.id) })}
+                    aria-label="Scene"
+                  />
+                </div>
+              </Panel>
             );
           }}
         </ThemePair>

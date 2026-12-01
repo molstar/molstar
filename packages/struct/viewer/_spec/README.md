@@ -481,15 +481,19 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
 - **A row**: its kind icon, label, facts on the label's line (B6), a Loading mark once pending past the wait (the busy
   overlay's, `viewerSpec.busy.showAfterMs`, 1,000 ms; `delayed`: a hide, a show or a quick update never flash it), the
   own-look dot (a representation with its own values of the look's defaults, `looks.overrides`), the eye
-  (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's
-  `contents.set-visibility`), "…" (a node with a menu). A saccharide's row (a branched entity's leaf) draws its SNFG
-  symbol for its icon (`@molstar/ui`'s `SnfgGlyph` from the node's `saccharide`: the plugin maps the residue to its
-  symbol), its name in the icon's tooltip (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would
-  appreciate that". A hidden node's row dims. The pointer over a row runs
-  `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it `hover.clear`: one
-  pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
-  follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
-  hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
+  (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's `contents.set-visibility`;
+  Density's and a channel's the stream's), "…" (a node with a menu). **A row's async state** (ui's `Pending`, styles
+  §8.5): from the eye's press until its run settles, a spinner in the eye's place, the eye disabled, the row `aria-busy`
+  (the model's `pending`, by row key); the extensions' rows and the state tree's cells the same. Why: Density's eye
+  starts a load that may take a while, and the row said nothing (the author: "maybe some "async/active" state for the
+  rows?"). A saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`@molstar/ui`'s `SnfgGlyph`
+  from the node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
+  (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden node's row dims.
+  The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's),
+  leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no
+  listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making
+  the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s
+  row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
@@ -592,14 +596,14 @@ row has them.
   asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
   Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
-  muted on the same line, then a spinner while its eye's command, its `opens` (an async one until it settles) or its
-  load runs (a spinner in Open's place meanwhile), Open (`panel-right`, the `opens.title` its name; disabled while
-  `opens.refused(on)` gives a reason, the reason its tip) and the eye (`eye.shown`; a press runs `eye.command` with
-  `{ structure, visible }` or its `args`; the row dims while hidden). A double-click runs `opens` (Enter picks the row).
-  Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the
-  log (`struct.place.run-failed`, a warning). What a row keeps (its eye state, busy count) goes with the row; its eye
-  state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
-  `<structure>/place:<id>`.
+  muted on the same line, then while its eye's command, its `opens` (an async one until it settles) or its load runs the
+  row busy (ui's `Pending`: the eye's spinner, or a mark for a row without an eye; a spinner in Open's place), Open
+  (`panel-right`, the `opens.title` its name; disabled while `opens.refused(on)` gives a reason, the reason its tip) and
+  the eye (`eye.shown`; a press runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while
+  hidden). A double-click runs `opens` (Enter picks the row). Open and the eye are drawn only while their command is
+  composed (as a menu row's); a run that throws is said in the log (`struct.place.run-failed`, a warning). What a row
+  keeps (its eye state, busy count) goes with the row; its eye state is asked again when a lazy part's loaded entry
+  takes its stub's place (the placeholder has no eye). Its key `<structure>/place:<id>`.
 - **Picked**: its inspector: the row in the pinned header, the extension's body right under it (`view`, its context the
   view's with `structure` and `edit`; no second fold titled with the row's label: the header is the row already, and a
   fold is the tree row's inline body's only), and the primary action (`ActionFooter`): `opens.label(on)` when given

@@ -15,9 +15,11 @@ export const classes = {
   'ghost': 'msui-button-ghost',
   'icon': 'msui-button-icon',
   'iconOnly': 'msui-button-iconOnly',
+  'iconPart': 'msui-button-iconPart',
   'overlay': 'msui-button-overlay',
   'primary': 'msui-button-primary',
   'small': 'msui-button-small',
+  'spin': 'msui-button-spin',
   'tiny': 'msui-button-tiny',
   'toolChevron': 'msui-button-toolChevron',
   'toolLabel': 'msui-button-toolLabel',
@@ -113,6 +115,30 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
 .msui-button-icon {
   --msui-icon-size: var(--msui-button-icon);
   display: inline-flex;
+}
+
+.msui-button-iconPart {
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-button-spin {
+  animation: .9s linear infinite msui-button-spin;
+}
+
+@keyframes msui-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msui-button-spin {
+    animation-duration: 2.7s;
+  }
 }
 
 .msui-button-overlay {

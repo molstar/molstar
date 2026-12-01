@@ -128,7 +128,8 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
         <Eye
           visible={visible}
           label={derive(label, (l) => `Show or hide ${l}`)}
-          onClick={() => model.toggleVisible(row)}
+          onClick={() => void model.toggleVisible(row)}
+          busy={model.pending.busy(row.key)}
         />
       ) : null}
       {row.type === 'focus' && row.focus === 'current'
@@ -183,6 +184,8 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
     description: model.facts(row),
     muted: visible ? derive(visible, (v) => !v) : undefined,
     trailing,
+    // its eye's run under way: the row says so (`aria-busy`), the eye shows the spinner (styles §8.5)
+    working: visible ? model.pending.busy(row.key) : undefined,
   };
 }
 
@@ -239,7 +242,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       // Space shows or hides a row with an eye (ui tree §1); a row without one is picked
       onShowHide={(r) => {
         if (!model.visible(r)) return false;
-        model.toggleVisible(r);
+        void model.toggleVisible(r);
       }}
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"
