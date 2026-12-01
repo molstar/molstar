@@ -280,7 +280,15 @@ export class ViewerInput {
   private _windowHover(hit: RenderHit | undefined): void {
     const h = hit?.target === 'window' && hit.part ? hit : undefined;
     const w = this._windowHit;
-    if (h?.section === w?.section && h?.part === w?.part && h?.navigator === w?.navigator && h?.layer === w?.layer)
+    // outside a window its place is marked (the rail's `markAt`): a move along it is a change, drawn at every move
+    const place = h?.part === 'outside' && h.position !== w?.position;
+    if (
+      !place &&
+      h?.section === w?.section &&
+      h?.part === w?.part &&
+      h?.navigator === w?.navigator &&
+      h?.layer === w?.layer
+    )
       return;
     this._windowHit = h && { ...h };
     this.viewer.schedule();
