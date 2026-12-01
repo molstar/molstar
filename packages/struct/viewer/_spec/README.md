@@ -567,7 +567,9 @@ row has them.
   structure with a crystal cell (`SceneFacts.spaceGroup`) gets it, its line the space group, its eye off until pressed
   (`structure.show-unit-cell`; the eye's state is the visible `owned` shape node of the structure's model, however it
   was made). Why per model: one cell a model, found tagged or not. An `owned` shape (a row's own) is not listed again
-  under Shapes.
+  under Shapes. Its inspector body (`scene-unit-cell-view.tsx`, a chunk): v5's properties of the shown cell as a params
+  form (Opacity, Quality, Ref, Attachment, then Advanced), read by `scene.read-node` as the cell is and again at each of
+  its versions; an edit `structure.update-unit-cell` (a number the row's debounced edit); not shown, how to show it.
 - **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
@@ -611,8 +613,12 @@ row has them.
   inspector's pinned header a step below it on the view's inset. No resizable split: the shell's splitters are its
   layout's, not a view's (the author asked for one only "if the shell has one").
 - **Fixed height** (320 px) under the tree; the picked node's, else "Pick a row to see it here."; a node that goes
-  closes it (EC-37). One `NodeInspector` per picked node, made again for another node; the node's params and definition
-  read by `scene.read-node` (plugin › Scene › Read a node), again each time its version moves.
+  closes it (EC-37). One `NodeInspector` per picked node, made again for another node and for a new definition (its
+  `formShape`: the params, each choice list, the choices not loaded; a type or theme that loaded), else loaded in place;
+  the node's params and definition read by `scene.read-node` (plugin › Scene › Read a node), again each time its version
+  moves. The full form's Type, Color theme and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick
+  of one not loaded registering it first. Why: a form kept from the first inspection never offered what loaded after
+  (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
@@ -634,22 +640,23 @@ row has them.
   the engine's presets with Apply (`structure.apply-hierarchy`, one step): the structure is made again, so the inspector
   closes on the old one (EC-37).
 - **The quick section** (F-REPR-1…3): the type strip (`Segmented`, the common types the node's definition has: cartoon,
-  ball & stick, spacefill, molecular and gaussian surface; the surfaces are offered before they are registered, and
-  `representation.update` / `.set` register them on first use: the plugin's `LazyRepresentations`) under "Type
-  <current>"; the swatches (the common themes that apply to the structure, `themes.appliesNow`, each painted with what
-  it applies to what the node draws, Looks › Swatches; Uniform a dot on its own color, `NodeInspector.uniform`: the
-  node's while uniform, else the theme's default; picked, a press opens its picker, ui's `Swatches` `color`, the color
-  run at `colorTheme.params.value`, a drag one gesture) under "Color <current>"; opacity (%) and size (×, where the type
-  has a size factor) as a small form, made again for a new type. A theme runs `representation.update` at
-  `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at `type.params.sizeFactor`. A type (the strip's or
-  the form's) runs it at `type` with the new type's defaults and what carries over: the params both types have with one
-  default (opacity, quality, …; EC-249); a param whose default differs is the type's own scale (`sizeFactor`: a
-  cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a switched type draws as Show as draws it (a
-  spacefill from a cartoon drew dots); a scale changed on purpose carries as a ratio to the old type's default, within
-  the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its message is a sentence in the person's
-  terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme help here: a theme's description, its
-  legend and its canvas toggle are under the full form's Color theme (Looks › Theme help). Why (the author, 2026-11-27):
-  the legend under the swatches crowded the quick edits; it belongs where a theme's params are.
+  ball & stick, spacefill, molecular and gaussian surface, labelled by the definition, which lists the catalog; the
+  surfaces are offered before they are registered, and `representation.update` / `.set` register them on first use: the
+  plugin's `LazyRepresentations`) under "Type <current>"; the swatches (the common themes that apply to the structure,
+  `themes.appliesNow`, each painted with what it applies to what the node draws, Looks › Swatches; Uniform a dot on its
+  own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its
+  picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color
+  <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A
+  theme runs `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
+  `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
+  carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
+  is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
+  switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
+  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its
+  message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme
+  help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks ›
+  Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
+  theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); Color theme's help is the viewer's (`help`, ui's param help over the
@@ -1211,14 +1218,15 @@ opens), `CanvasCardModel`'s look sections as expandable wells (a form of one row
 order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field,
 bloom), Marking, Camera, Clipping, then extensions' `canvas-section` parts. The model's This device section (the
 canvas's design: Performance, Graphics backend, XR, Camera and controls) is not drawn: the device's rows are the
-preferences' groups (the same settings). Each look section is the one form over the engine's params (`canvasLookParams`,
-plugin › Canvas › Look and device): each row's edit is a transaction on its section of the look
-(`models.canvas.edit(view, section)`, `canvas.set` with the section as the row makes it: every reader of the look has it
-at once, a drag one step); a device row's on its setting (`setting:device/<key>`, `settings.set`, no step; Settings'
-rows of the same setting are the same key). The forms load in place when the look and the device change (an undo,
-another view); a row held by its press keeps what is being edited. Every v5 canvas setting is a row (a test reads v5's
-`SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near beside Far, the
-engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
+preferences' groups (the same settings). Marking has one row of the look's own beside the engine's: Adapt the selection
+color (`marking.adaptive`, off by default: plugin › Selection › Marks). Each look section is the one form over the
+engine's params (`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a transaction on its section
+of the look (`models.canvas.edit(view, section)`, `canvas.set` with the section as the row makes it: every reader of the
+look has it at once, a drag one step); a device row's on its setting (`setting:device/<key>`, `settings.set`, no step;
+Settings' rows of the same setting are the same key). The forms load in place when the look and the device change (an
+undo, another view); a row held by its press keeps what is being edited. Every v5 canvas setting is a row (a test reads
+v5's `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near beside Far,
+the engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
 Spin), the layout the shell's.
 
 ## Snapshots
@@ -1378,15 +1386,18 @@ tested in Node.
 ## State tree
 
 The plugin's cells for experts (F-TREE-1), a docked rail tab (`core.tab.state-tree`, list-tree, after Selection, while
-the plugin has `state.get`; a chunk loaded at its first open; `core.page.state-tree` its retired name), **split as
-Scene** (the author, 2026-11-30; ui's `ViewSplit`): the toolbar and the tree above, the picked cell below, the lower
-part's height kept (`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it
-is about, and had no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as
-the state commands do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives",
-`view.open` with `context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared
-while Scene is mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks
-it, opens the folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every
-change a command run as the person's.
+the plugin has `state.get`; a chunk loaded at its first open through `chunkView`, as Settings, Snapshots, Animation,
+Export and History are: a chunk that fails, one line saying so and to reload, never an empty panel (the review's empty
+first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the tree as
+it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30; ui's
+`ViewSplit`): the toolbar and the tree above, the picked cell below, the lower part's height kept (`keptSplit`, the
+`layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and had no rail icon.
+Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands do: not found
+and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
+`context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
+mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
+folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
+run as the person's.
 
 - **The tree** (`@molstar/ui`'s `Tree`, virtual): `plugin.models.stateTree`'s nodes, a level a step (12 px), the kind's
   icon (a scene kind's, else the object's type class), the label, the object's description muted, no transformer id; a
