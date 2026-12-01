@@ -9,6 +9,7 @@
 // description describes the band again; an assembly's copies share one ranges node.
 
 import { readFileSync } from 'node:fs';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import type { Node } from '@molstar/core/repr/tree';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
@@ -243,6 +244,27 @@ describe('copies', () => {
     expect(nodes(apartRoot, 'section').map((n) => n.id)).toEqual(['u0']);
     expect(await litUnits(q, ref, location({ parts: [{ system: unit, ranges: [5, 6] }] }))).toBe(60);
     expect(await clickedUnits(q, ref, unit, 5)).toBe(60);
+  });
+
+  it('a Shift+click on the copies row spans on every copy; all of it selected, it is removed from every copy', async () => {
+    const { q, ref } = await assembly(60);
+    const v = q.models.sequence.current as SeqViewer;
+    const unit = '/data/structure/u0';
+    const click = async (at: number, shift: boolean) => {
+      const hit = { system: unit, position: at + 0.5, layer: 'letters' };
+      v.behaviors.get('select').click(undefined, hit, { shift, mod: false, alt: false, space: false });
+      await q.settle();
+    };
+    await q.commands.run('selection.clear');
+    await click(5, false);
+    await click(20, true);
+    const sizes = () => (q.models.selection.lociOf(ref)?.elements ?? []).map((e) => OrderedSet.size(e.indices));
+    // residues 5 to 20 (a CA each) on each of the 60 copies, never 5 on 59 and 5-20 on the first
+    expect(sizes()).toHaveLength(60);
+    expect(new Set(sizes())).toEqual(new Set([16]));
+    // Shift+click back to 5: the span all selected on every copy (`contains` per unit), removed from every copy
+    await click(5, true);
+    expect(sizes()).toEqual([]);
   });
 
   it('twelve distinct chains of one entity (no assembly): a block each, named by its chain, never one ×12 block', async () => {
