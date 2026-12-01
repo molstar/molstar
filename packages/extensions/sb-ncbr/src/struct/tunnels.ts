@@ -21,6 +21,7 @@ import {
   type StructExtensionContext,
 } from '@molstar/struct-plugin';
 import { optional } from '@molstar/struct-plugin/models/scene-edit';
+import type { SceneKind } from '@molstar/struct-plugin/models/scene-types';
 import type { ChannelsDBdata, Tunnel, TunnelDB } from '../tunnels/data-model.js';
 import { TunnelsServerConfig } from '../tunnels/props.js';
 import { TunnelFromRawData, TunnelShapeProvider } from '../tunnels/representation.js';
@@ -147,4 +148,22 @@ export function tunnelCommands(ctx: StructExtensionContext): StructCommand[] {
     },
   };
   return [load] as StructCommand[];
+}
+
+/**
+ * A tunnel's scene kind (plugin › Scene › Kinds): a root shape as any (its eye, its inspector), named by its tunnel
+ * ("Tunnel 3", its provider's object) where the engine's shape is v5's "Surface" for every one.
+ */
+export function tunnelSceneKind(models: object): SceneKind {
+  return {
+    kind: 'shape',
+    match: (c) =>
+      c.objectType === 'Shape 3D' &&
+      Engines.get(models)?.state.data.tree.transforms.get(c.parent ?? '')?.transformer.id === TunnelShapeProvider.id,
+    parent: () => undefined,
+    label: (c) => {
+      const label = Engines.get(models)?.state.data.cells.get(c.parent ?? '')?.obj?.label;
+      return label || c.objectLabel;
+    },
+  };
 }

@@ -54,7 +54,8 @@ describe('SB NCBR tunnels (Struct*)', () => {
     await p.settle();
     expect(assets.reads).toEqual([Pdb('1tqn')]);
     expect(r.message).toBe('Loaded 3 tunnels of 1tqn');
-    expect(shapes(p)).toHaveLength(3);
+    // each a root shape named by its tunnel (the engine's shape is "Surface" for every one)
+    expect(shapes(p).map((n) => n.label)).toEqual(['Tunnel 1', 'Tunnel 2', 'Tunnel 3']);
     expect(steps(p)).toBe(before + 1);
     expect((await p.commands.run('history.undo', {})).ok).toBe(true);
     await p.settle();
