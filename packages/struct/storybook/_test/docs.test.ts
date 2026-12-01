@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { manualClock, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { describe, expect, it } from 'vitest';
+import { DocsCss } from '../src/_stories/docs/docs-style.js';
 import { Hello } from '../src/_stories/docs/hello-extension.js';
 import { HelloLazy } from '../src/_stories/docs/hello-lazy.js';
 import { type LiveExample, LiveExamples, type LiveOpened } from '../src/_stories/docs/live.js';
@@ -172,6 +173,17 @@ describe('the Docs pages', () => {
       if (mentions !== cites) unparsed.push(`${f}: ${mentions} mentions, ${cites} citations read`);
     }
     expect(unparsed).toEqual([]);
+  });
+
+  it('every Struct* docs page draws the one docs style (code in prose wraps in the page’s width)', () => {
+    const pages = all.filter((f) => f.endsWith('.mdx'));
+    expect(pages.length).toBeGreaterThanOrEqual(10);
+    for (const page of pages) {
+      const text = readFileSync(page, 'utf8');
+      expect(text, page).toMatch(/import \{ DocsCss \} from '(\.\/|\.\.\/docs\/)docs-style';/);
+      expect(text, page).toContain('<style>{DocsCss}</style>');
+    }
+    expect(DocsCss).toMatch(/:not\(pre\) > code \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
   });
 
   it('embed only stories the live file exports', () => {

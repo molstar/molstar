@@ -2,8 +2,11 @@ import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
 import * as Live from './live.stories';
 import helloSource from './hello-extension.tsx?raw';
 import helloLazySource from './hello-lazy.ts?raw';
+import { DocsCss } from './docs-style';
 
 <Meta title="Viewer/Docs/Extending" />
+
+<style>{DocsCss}</style>
 
 # Extending
 
