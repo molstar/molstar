@@ -1,0 +1,107 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { OrderedSet } from '@molstar/core/data/int';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ChargeLabel } from '../struct/charges.js';
+import { type ChargeSet, ChargeThemeName, SbNcbr } from '../struct-plugin.js';
+import { chargesCif } from './struct-fixtures.js';
+
+// SB NCBR's Struct* plugin part (the package's `_spec`, Plugin part), lazy, on the default spec: a file with two charge
+// sets (the SB NCBR pipeline's categories); nothing read.
+
+let plugin: StructPlugin | undefined;
+afterEach(async () => {
+  await plugin?.dispose();
+  plugin = undefined;
+});
+
+async function setup(cif = chargesCif()) {
+  plugin = await testStructPlugin({
+    features: DefaultStructPluginSpec().features,
+    replace: true,
+    extensions: [SbNcbr],
+  });
+  const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+  if (!r.ok) throw new Error(r.message);
+  await plugin.settle();
+  const structure = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+  return { p: plugin, structure };
+}
+
+const run = (p: StructPlugin, id: string, args: object) =>
+  p.commands.run(id as never, args as never, { origin: 'person' } as never) as Promise<{
+    ok: boolean;
+    message?: string;
+    value?: unknown;
+  }>;
+const state = (p: StructPlugin) => p.extensions.list.value.find((e) => e.id === 'sb-ncbr')?.state;
+const steps = (p: StructPlugin) => p.models.history.steps.value.length;
+
+/** The hover line over atom `i` (or its whole residue). */
+function line(p: StructPlugin, structure: string, i: number, residue = false) {
+  const data = p.models.scene.structureData(structure)!;
+  const unit = data.units[0];
+  const indices = residue ? OrderedSet.ofRange(0, 2) : OrderedSet.ofSingleton(i);
+  const loci = { kind: 'element-loci', structure: data, elements: [{ unit, indices }] };
+  return ChargeLabel.line({} as never, { loci: () => loci as never } as never)?.text;
+}
+
+describe('SB NCBR partial charges (Struct*)', () => {
+  it('offers the theme and the preset where the file carries charges, nothing loaded; elsewhere not', async () => {
+    const { p, structure } = await setup();
+    const offered = (q: StructPlugin, s: string) =>
+      q.models.themes.choices({ structures: [s] }).some((t) => t.name === ChargeThemeName);
+    expect(offered(p, structure)).toBe(true);
+    expect(p.models.presets.appliesNow(structure, 'ext:sb-ncbr-partial-charges')).toBe(true);
+    expect(p.models.presets.get('sb-ncbr-partial-charges-preset')?.id).toBe('ext:sb-ncbr-partial-charges');
+    expect(state(p)).toBe('stub');
+    await p.dispose();
+    const { p: q, structure: s } = await setup(hemeCif());
+    expect(offered(q, s)).toBe(false);
+    expect(q.models.presets.appliesNow(s, 'ext:sb-ncbr-partial-charges')).toMatch(/partial charges/);
+    expect((await run(q, 'sb-ncbr.charge-sets', { structure: s })).message).toMatch(/carries no partial charges/);
+  });
+
+  it("v5's preset colors by the charges (the part loads), one step; the hover line v5's, read from the file", async () => {
+    const { p, structure } = await setup();
+    const before = steps(p);
+    const r = await run(p, 'structure.apply-preset', { preset: 'ext:sb-ncbr-partial-charges' });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(state(p)).toBe('loaded');
+    expect(steps(p)).toBe(before + 1);
+    expect(line(p, structure, 0)).toBe('Atom charge: -0.4000');
+    // the residue: its atoms' sum (ALA 1: -0.4 + 0.1 + 0.5)
+    expect(line(p, structure, 0, true)).toBe('Residue charge: 0.2000');
+  });
+
+  it('lists the charge sets and sets the one read (a step, kept in the state: undone); the line follows', async () => {
+    const { p, structure } = await setup();
+    const sets = await run(p, 'sb-ncbr.charge-sets', { structure });
+    expect(sets.ok, sets.message).toBe(true);
+    expect((sets.value as ChargeSet[]).map((s) => [s.id, s.current])).toEqual([
+      [1, true],
+      [2, false],
+    ]);
+    const before = steps(p);
+    const r = await run(p, 'sb-ncbr.set-charge-set', { structure, set: 2 });
+    expect(r.ok, r.message).toBe(true);
+    await p.settle();
+    expect(steps(p)).toBe(before + 1);
+    expect(line(p, structure, 0)).toBe('Atom charge: -0.2000');
+    expect((await run(p, 'sb-ncbr.set-charge-set', { structure, set: 2 })).message).toMatch(/already reads/);
+    expect((await run(p, 'sb-ncbr.set-charge-set', { structure, set: 7 })).message).toMatch(
+      /no charge set 7: give 1, 2/,
+    );
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    expect(line(p, structure, 0)).toBe('Atom charge: -0.4000');
+  });
+});
