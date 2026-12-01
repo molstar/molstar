@@ -292,6 +292,11 @@ export interface StructViewerHost {
   readonly loaded: Promise<readonly StructResult[]>;
   /** v5's loading calls: loads in order, as the host's. */
   load(...loads: StructHostLoad[]): Promise<readonly StructResult[]>;
+  /**
+   * Loads in order as `origin`: `url` for what a page's markup or a link names (the custom element's attributes, the
+   * URL), read under that origin's policy (an embedding's hosts list, no private network); `host` for the host's code.
+   */
+  loadAs(origin: 'url' | 'host', ...loads: StructHostLoad[]): Promise<readonly StructResult[]>;
   /** The viewer, then the plugin: nothing of either is left on the page. Twice is once. */
   dispose(): Promise<void>;
 }
@@ -333,13 +338,15 @@ export async function createStructViewerHost(
     throw e;
   }
   let disposed: Promise<void> | undefined;
-  const load = (...loads: StructHostLoad[]) => runHostLoads(plugin, loads, o);
+  const loadAs = (origin: 'url' | 'host', ...loads: StructHostLoad[]) => runHostLoads(plugin, loads, { ...o, origin });
+  const load = (...loads: StructHostLoad[]) => loadAs('host', ...loads);
   return {
     plugin,
     viewer,
     options: o,
     loaded: load(...(init.loads ?? [])),
     load,
+    loadAs,
     dispose() {
       disposed ??= (async () => {
         await viewer.dispose();

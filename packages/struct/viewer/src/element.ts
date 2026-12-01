@@ -278,7 +278,8 @@ export function createStructViewerElementClass(
       if (this.#viewer !== host) return;
       const fresh = readHostParams(attributesOf(this)).loads.flatMap((l) => freshOf(l, this.#loaded) ?? []);
       for (const l of fresh) for (const k of loadKeys(l)) this.#loaded.add(k);
-      if (fresh.length) await host.load(...fresh);
+      // the attributes are the page's markup, as a link's parameters: read as `url` ("one name does the same in both")
+      if (fresh.length) await host.loadAs('url', ...fresh);
     }
   };
 }

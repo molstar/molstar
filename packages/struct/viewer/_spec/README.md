@@ -1721,7 +1721,8 @@ or a load does the same from each.
   (default `domPorts()`, no `persistKey`: a host keeps nothing unless it says so, and several share a page); the viewer
   from `init.viewerSpec` with the options' layout over it; the canvas `domCanvasHost` with the options' backend and
   caveat; then `applyHostOptions`; then `init.loads`, in order, as `host` (`loaded`). It returns
-  `{ plugin, viewer, options, loaded, load(...loads), dispose }`. A creation that fails disposes what it made before it
+  `{ plugin, viewer, options, loaded, load(...loads), loadAs(origin, ...loads), dispose }` (`load` as `host`, the host's
+  code; `loadAs('url', …)` for what markup or a link names). A creation that fails disposes what it made before it
   rejects.
 - **Sized by its element**: the viewer's root fills it (`width`, `height` 100%); the canvas follows its container (Ports
   › Canvas host). A page sizes the element; the viewer never sizes the page.
@@ -1768,14 +1769,15 @@ tag, keeps the first; it returns whether it defined it); the app's `defineElemen
   on the page's body, both the page's. Its defaults (a block, `position: relative`, 320 px high) are a stylesheet of no
   specificity (`:where(struct-viewer)`, once a document): any rule of the page wins, never an inline style.
 - **The attributes are the parameters** (Parameters: one reader, the same names as the app's URL): the options read when
-  the viewer is made; the loads run after it, as `host`. A load's attribute changed (`pdb`, `afdb`, `emdb`, `url` and
-  its `url-format`, `mvs-url`, `snapshot-url`, …) runs the loads it names now that this viewer has not run: the changes
-  of one task load once, a microtask later (`url` then `url-format`: one load); a load is known by its own source (an
-  entry by each id, a URL by its address; never `assembly`, `all-models` or a format), so only what is new loads; the
-  loads run one after the other, in the order the changes came. `theme`, `hide-controls` and `collapse-left-panel`
-  follow their changes (`settings.set` of the theme, `view.set-layout`); the other options are read at creation only. A
-  value it cannot read is a warning in the viewer's log. Only the reader's names are read: a page's `id`, `class`,
-  `data-*` are its own.
+  the viewer is made; the loads run after it as origin `url` (the page's markup, as a link's parameters: an embedding's
+  hosts list and its refusal of the private network hold; a host's own call is `host`). A load's attribute changed
+  (`pdb`, `afdb`, `emdb`, `url` and its `url-format`, `mvs-url`, `snapshot-url`, …) runs the loads it names now that
+  this viewer has not run: the changes of one task load once, a microtask later (`url` then `url-format`: one load); a
+  load is known by its own source (an entry by each id, a URL by its address; never `assembly`, `all-models` or a
+  format), so only what is new loads; the loads run one after the other, in the order the changes came. `theme`,
+  `hide-controls` and `collapse-left-panel` follow their changes (`settings.set` of the theme, `view.set-layout`); the
+  other options are read at creation only. A value it cannot read is a warning in the viewer's log. Only the reader's
+  names are read: a page's `id`, `class`, `data-*` are its own.
 - **`spec`** (a property: `{ plugin?, viewer? }`, default `defaultSpec()`, else the defaults): a new one makes the
   viewer again. **`viewer`** the host (`StructViewerHost`) while made; **`ready`** resolves with it (a new promise after
   the element comes back or the spec changes) or rejects as the **`error`** event fires (`detail.error`); **`ready`** is

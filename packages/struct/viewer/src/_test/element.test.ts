@@ -55,10 +55,10 @@ async function element(attributes: Record<string, string>) {
 function loadsOf(el: StructViewerElement) {
   const runs: unknown[] = [];
   const host = el.viewer!;
-  const load = host.load;
-  (host as { load: typeof load }).load = (...l) => {
+  const loadAs = host.loadAs;
+  (host as { loadAs: typeof loadAs }).loadAs = (origin, ...l) => {
     runs.push(...l);
-    return load(...l);
+    return loadAs(origin, ...l);
   };
   return runs;
 }
@@ -125,6 +125,29 @@ describe('<struct-viewer>', () => {
       { kind: 'emdb', id: 'EMD-1' },
       { kind: 'entry', source: 'afdb', ids: ['Q8W3K0'], assembly: '1' },
     ]);
+  });
+
+  it("its loads are the page's markup, origin url: an embedding's policy holds (no private network)", async () => {
+    const { el, host } = await element({});
+    // the embedded defaults (the plugin's, in a page), not the app's
+    expect(host.plugin.config.security.host).toBe('embedded');
+    const runs: { id: string; origin: unknown; result?: { ok: boolean; code?: string } }[] = [];
+    const commands = host.plugin.commands as unknown as { run: (...a: unknown[]) => Promise<any> };
+    const run = commands.run.bind(commands);
+    commands.run = async (id: unknown, args: unknown, o: { origin?: unknown } = {}) => {
+      const result = await run(id, args, o);
+      runs.push({ id: id as string, origin: o.origin, result });
+      return result;
+    };
+    el.setAttribute('url', 'https://10.0.0.1/a.cif');
+    await new Promise((r) => setTimeout(r, 0));
+    await host.viewer.settle();
+    const load = runs.find((r) => r.id === 'data.load-url');
+    expect(load?.origin).toBe('url');
+    expect(load?.result).toMatchObject({ ok: false, detail: { code: 'struct.security.location-refused' } });
+    // the same address as the host's own call is not refused by the policy (it is the host's code, trusted)
+    const [own] = await host.loadAs('host', { kind: 'url', url: 'https://10.0.0.1/b.cif' });
+    expect(own.ok ? undefined : own.detail?.code).not.toBe('struct.security.location-refused');
   });
 
   it('moved within the page keeps its viewer; removed disposes it; a new spec makes it again', async () => {
