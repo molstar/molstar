@@ -30,7 +30,8 @@ targets. Omit names to watch every browser app (`pnpm dev:apps`) or example (`pn
 to watch a subset, such as `pnpm dev:apps -- viewer mvs-stories`. All selected targets share one server, which prints
 each page URL. Node examples compile with TypeScript. An example with its own builder (`"molstar": { "builder": "vite" }` in its
 manifest) is left out of these selectors and runs its own `dev` and `build`. The root `scripts/workspace/inventory.json` records package
-ownership (an optional `pinnedBy` names the packages whose tests pin a package's output; the merge checks add them to its scope); explicit exports and dependencies live in each package's manifest. When adding/moving a source module, update
+ownership (an optional `pinnedBy` names the packages whose tests pin a package's output; the merge checks add them
+to its scope); explicit exports and dependencies live in each package's manifest. When adding/moving a source module, update
 those declarations and TypeScript references. The `scripts/refresh-workspace.mjs` helper regenerates the explicit
 inventories from production imports; review its result before committing. It preserves external and optional dependency
 choices and is not a runtime resolver.

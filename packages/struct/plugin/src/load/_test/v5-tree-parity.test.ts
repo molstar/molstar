@@ -58,20 +58,43 @@ const Cases = [
  */
 const Recorded: Record<string, { missing?: readonly string[]; extra?: readonly string[]; spec: string }> = {};
 
-/** The tree's chains of transformer names from the root, in order, the representations' nodes dropped (their count is a preset's). */
+/**
+ * The tree's root-to-leaf chains of transformer names, sorted: an ordered multiset, so a lost or extra sibling shows as
+ * a count. The representations' nodes are dropped (their count is a preset's), a node left without children is a leaf.
+ */
 function chains(tree: StateTree): string[] {
   const out: string[] = [];
+  const kinds = (ref: string) => tree.transforms.get(ref).transformer.definition.name;
   const walk = (ref: string, path: string[]) => {
-    const name = tree.transforms.get(ref).transformer.definition.name;
-    if (name === 'structure-representation-3d') return;
-    const next = ref === tree.root.ref ? path : [...path, name];
-    const kids = [...tree.children.get(ref).values()];
-    if (!kids.length || ref !== tree.root.ref) out.push(next.join(' > '));
+    const next = ref === tree.root.ref ? path : [...path, kinds(ref)];
+    const kids = [...tree.children.get(ref).values()].filter((k) => kinds(k) !== 'structure-representation-3d');
+    if (!kids.length) out.push(next.join(' > '));
     for (const k of kids) walk(k, next);
   };
   walk(tree.root.ref, []);
-  // consecutive repeats are one chain (siblings of one kind: a preset's components)
-  return out.filter((c, i) => c !== out[i - 1]);
+  return out.sort();
+}
+
+/** The chains one list has more of than the other, each as often as it has more (both lists sorted). */
+function differences(expected: readonly string[], actual: readonly string[]) {
+  const count = (xs: readonly string[]) =>
+    xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>());
+  const e = count(expected);
+  const a = count(actual);
+  const more = (x: Map<string, number>, y: Map<string, number>) =>
+    [...x].flatMap(([k, n]) => Array<string>(Math.max(0, n - (y.get(k) ?? 0))).fill(k)).sort();
+  return { missing: more(e, a), extra: more(a, e) };
+}
+
+/** What is left of a difference after the recorded ones (a recorded entry that did not happen stays: it is stale). */
+function unrecorded(expected: readonly string[], actual: readonly string[], known?: (typeof Recorded)[string]) {
+  const d = differences(expected, actual);
+  return {
+    missing: differences(d.missing, known?.missing ?? []).missing.concat(
+      differences(known?.missing ?? [], d.missing).missing,
+    ),
+    extra: differences(d.extra, known?.extra ?? []).missing.concat(differences(known?.extra ?? [], d.extra).missing),
+  };
 }
 
 let q: StructPlugin | undefined;
@@ -99,19 +122,32 @@ describe("v5's state tree is Struct*'s load's, by kind and order", () => {
       const actual = chains((q as StructPluginInternals).host.engine.state.data.tree);
 
       const known = Recorded[c.preset];
-      const missing = expected.filter((x) => !actual.includes(x));
-      const extra = actual.filter((x) => !expected.includes(x));
       // a root structure per model, the same count
       const roots = (tree: StateTree) =>
         [...tree.transforms.values()].filter((x) => x.transformer.definition.name === 'structure-from-model').length;
       const engine = (q as StructPluginInternals).host.engine.state.data.tree;
       expect(roots(engine)).toBe(roots(v5.state.data.tree));
       if (c.preset === 'all-models') expect(roots(engine)).toBe(2);
-      expect({ missing, extra }).toEqual({ missing: [...(known?.missing ?? [])], extra: [...(known?.extra ?? [])] });
-      // the order of what both have
-      const both = (xs: string[], ys: string[]) => xs.filter((x) => ys.includes(x));
-      expect(both(actual, expected)).toEqual(both(expected, actual));
+      expect(unrecorded(expected, actual, known)).toEqual({ missing: [], extra: [] });
       if (known) expect(known.spec).toMatch(/^packages\/struct\/plugin\/_spec\//);
     });
   }
+});
+
+describe('the comparison', () => {
+  const v5 = ['a > b', 'a > c', 'a > c'];
+  it('a lost or extra sibling is a difference, an order is not one', () => {
+    expect(differences(v5, ['a > c', 'a > b'])).toEqual({ missing: ['a > c'], extra: [] });
+    expect(differences(v5, [...v5, 'a > d'])).toEqual({ missing: [], extra: ['a > d'] });
+    expect(differences(v5, [...v5].reverse())).toEqual({ missing: [], extra: [] });
+  });
+
+  it('a recorded difference is tolerated, a stale or partial record is not', () => {
+    const actual = ['a > b', 'a > c'];
+    const spec = 'packages/struct/plugin/_spec/README.md';
+    expect(unrecorded(v5, actual, { missing: ['a > c'], spec })).toEqual({ missing: [], extra: [] });
+    expect(unrecorded(v5, actual)).toEqual({ missing: ['a > c'], extra: [] });
+    expect(unrecorded(v5, v5, { missing: ['a > c'], spec })).toEqual({ missing: ['a > c'], extra: [] });
+    expect(unrecorded(v5, ['a > b'], { missing: ['a > c'], spec })).toEqual({ missing: ['a > c'], extra: [] });
+  });
 });
