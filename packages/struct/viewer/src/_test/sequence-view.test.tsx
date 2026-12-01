@@ -142,9 +142,10 @@ describe('the band', () => {
     await frame();
     await frame();
     expect(shown()).toBe(true);
-    // the pointer leaving the band: hidden (after its fade's wait)
+    // the pointer leaving the band: hidden a frame later (`HoverFollower` waits a frame, not a time)
     el().dispatchEvent(new MouseEvent('pointerleave', { clientX: 44, clientY: 12 }));
-    await new Promise((r) => setTimeout(r, 400));
+    await frame();
+    await frame();
     expect(shown()).toBe(false);
     // shown again, then the band goes under the pointer (chains none): a leave relayed, the label hidden
     el().dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 40, clientY: 12 }));
@@ -154,7 +155,8 @@ describe('the band', () => {
     await m.viewer.run('sequence.set-chains', { chains: [] });
     await settle();
     expect(band()).toBeNull();
-    await new Promise((r) => setTimeout(r, 400));
+    await frame();
+    await frame();
     expect(shown()).toBe(false);
   });
 

@@ -38,9 +38,24 @@ const railLabels = (root: Element) =>
   [...root.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
 
 describe('the shell', () => {
-  it('F-SHELL-1: the canvas fills the main area, panels dock beside it, the chrome comes with what it acts on', async () => {
+  it("F-SHELL-1, F-SHELL-4, Home's session line, the first render: one mount from empty to loaded", async () => {
+    // performance: the default spec's first render in one frame, and nothing more on the next
+    const before = DomCounts.render;
     const m = await mountViewer(plugin);
     close = m.close;
+    const first = DomCounts.render - before;
+    flush();
+    expect(DomCounts.render - before).toBe(first);
+    expect(m.el.querySelector('nav')).toBeTruthy();
+    expect(m.el.querySelector('[data-msui-stage]')).toBeTruthy();
+    // F-SHELL-4: the rail: Home at the head, the work, the foot; they stay with nothing loaded; the theme under them
+    const labels = railLabels(m.el);
+    expect(labels.slice(0, 6)).toEqual(['Home', 'Scene', 'Selection', 'State tree', 'Snapshots', 'Animation']);
+    const foot = ['History', 'Settings', 'Help'].map((l) => labels.indexOf(l));
+    expect(foot.every((i, k) => i > labels.indexOf('Snapshots') && (k === 0 || i > foot[k - 1]))).toBe(true);
+    expect(labels.indexOf('Theme')).toBeGreaterThan(labels.indexOf('Help'));
+    expect(plugin.models.scene.roots.value).toHaveLength(0);
+    // F-SHELL-1: the canvas fills the main area, panels dock beside it, the chrome comes with what it acts on
     const main = m.el.querySelector('[data-msui-shell-main]')!;
     expect(main.querySelector('[data-struct-canvas]')).toBeTruthy();
     await run('view.open', { view: 'scene' });
@@ -48,11 +63,19 @@ describe('the shell', () => {
     // docked, never floating over the canvas
     expect(m.viewer.shell.layout.value.windows).toHaveLength(0);
     expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')?.window).toBeUndefined();
-    // empty: no toolbar; loaded: the pill
+    // empty: no toolbar
     expect(main.querySelector('[role="toolbar"]')).toBeNull();
+    // Home says nothing about the session while nothing is loaded, and what is loaded once something is
+    await run('view.open', { view: 'home' });
+    flush();
+    const home = () => m.el.querySelector('[data-msui-view="core.tab.home"]')!;
+    expect(home().querySelector('[data-home-session]')).toBeNull();
+    expect(home().querySelectorAll('[data-well]').length).toBeGreaterThan(0);
     await load1cbs(plugin);
     flush();
+    // loaded: the pill, and Home's session line
     expect(main.querySelector('[role="toolbar"]')).toBeTruthy();
+    expect(home().querySelector('[data-home-session]')?.textContent).toContain('1CBS');
   });
 
   it("F-SHELL-2: one tabbed panel; the open tab's rail button folds it; moving between views is a command", async () => {
@@ -69,30 +92,6 @@ describe('the shell', () => {
     // an unknown view is refused with its code
     const r = await plugin.commands.run('view.open', { view: 'nope' });
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.unknown-view' } });
-  });
-
-  it('Home says nothing about the session while nothing is loaded, and what is loaded once something is', async () => {
-    const m = await mountViewer(plugin);
-    close = m.close;
-    await run('view.open', { view: 'home' });
-    flush();
-    const home = () => m.el.querySelector('[data-msui-view="core.tab.home"]')!;
-    expect(home().querySelector('[data-home-session]')).toBeNull();
-    expect(home().querySelectorAll('[data-well]').length).toBeGreaterThan(0);
-    await load1cbs(plugin);
-    flush();
-    expect(home().querySelector('[data-home-session]')?.textContent).toContain('1CBS');
-  });
-
-  it('F-SHELL-4: the rail: Home at the head, the work, the foot; they stay with nothing loaded; the theme under them', async () => {
-    const m = await mountViewer(plugin);
-    close = m.close;
-    const labels = railLabels(m.el);
-    expect(labels.slice(0, 6)).toEqual(['Home', 'Scene', 'Selection', 'State tree', 'Snapshots', 'Animation']);
-    const foot = ['History', 'Settings', 'Help'].map((l) => labels.indexOf(l));
-    expect(foot.every((i, k) => i > labels.indexOf('Snapshots') && (k === 0 || i > foot[k - 1]))).toBe(true);
-    expect(labels.indexOf('Theme')).toBeGreaterThan(labels.indexOf('Help'));
-    expect(plugin.models.scene.roots.value).toHaveLength(0);
   });
 
   it('F-SHELL-5: hide a tab, ask for it and it shows; reset layout brings every tab back', async () => {
@@ -267,16 +266,5 @@ describe('the shell', () => {
     e.viewer.shell.show('core.tab.snapshots');
     await e.close();
     expect(plugin.models.settings.group('layout').value).toBe(before);
-  });
-
-  it("performance: the default spec's first render in one frame, and nothing more on the next", async () => {
-    const before = DomCounts.render;
-    const m = await mountViewer(plugin);
-    close = m.close;
-    const first = DomCounts.render - before;
-    flush();
-    expect(DomCounts.render - before).toBe(first);
-    expect(m.el.querySelector('nav')).toBeTruthy();
-    expect(m.el.querySelector('[data-msui-stage]')).toBeTruthy();
   });
 });

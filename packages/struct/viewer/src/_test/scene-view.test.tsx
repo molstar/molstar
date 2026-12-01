@@ -170,20 +170,22 @@ describe('Scene', () => {
     }
   });
 
-  it('the tree is as tall as its rows (a fit part that shrinks to scroll), the inspector under it, never a band between', async () => {
-    await open();
-    const tree = scene().querySelector('[role="tree"]')!.closest('[data-view-part]')!;
-    expect(tree.getAttribute('data-view-part')).toBe('fit');
-  });
-
   it('F-SCENE-1: nothing loaded says so, with Open Home', async () => {
     await open(false);
     expect(scene().textContent).toContain('Nothing loaded. Open Home or drop a file here.');
     expect(button(scene(), 'Open Home')).toBeDefined();
   });
 
-  it('F-SCENE-1: the tree: the structure with its facts, Entities, Sequence, Components and their representations', async () => {
+  it('F-SCENE-1: the tree: the structure with its facts, Entities, Sequence, Components and their representations; as tall as its rows, a hairline, the inspector under it', async () => {
     await open();
+    // the tree is as tall as its rows (a fit part that shrinks to scroll), the inspector under it, never a band between
+    const tree = scene().querySelector('[role="tree"]')!.closest('[data-view-part]')!;
+    expect(tree.getAttribute('data-view-part')).toBe('fit');
+    // a hairline between the tree and the inspector (ui's ViewDivider), the inspector after it
+    const divider = scene().querySelector<HTMLElement>('[role="separator"]')!;
+    expect(divider).not.toBeNull();
+    expect(divider.nextElementSibling).toBe(inspector());
+    expect(divider.previousElementSibling!.querySelector('[role="tree"]')).not.toBeNull();
     const labels = rows().map(rowText);
     expect(labels[0]).toMatch(/^1CBS/);
     expect(labels.some((l) => l.startsWith('Entities'))).toBe(true);
@@ -839,13 +841,5 @@ describe("Scene's Entities and the inspector apart", () => {
     await m!.viewer.run('view.open', { view: 'scene' });
     await settle();
     expect(row('Entities').getAttribute('aria-expanded')).toBe('true');
-  });
-
-  it("a hairline between the tree and the inspector (ui's ViewDivider), the inspector after it", async () => {
-    await open();
-    const divider = scene().querySelector<HTMLElement>('[role="separator"]')!;
-    expect(divider).not.toBeNull();
-    expect(divider.nextElementSibling).toBe(inspector());
-    expect(divider.previousElementSibling!.querySelector('[role="tree"]')).not.toBeNull();
   });
 });

@@ -45,6 +45,8 @@ const tags = [
 // imported by another runs its medium tests in its own file only, as `points.test.ts` in `renderer.test.ts`). The heavy
 // lane imports every file: helpers tag its tests (`itWithin`, Seq*'s smoke stories), and it runs nightly.
 const Mocks = /\bvi\.(mock|doMock|unmock|resetModules)\(/;
+// a DOM environment (jsdom, happy-dom): its files share workers apart from the Node files
+const DomEnvironment = /^\s*(?:\/\/|\/?\*+)\s*@vitest-environment\s+(?:jsdom|happy-dom)\b/m;
 const files = globSync(include, {
   exclude: (p: string) => skipDirs.has(basename(p)) || skipRoots.has(p.replaceAll('\\', '/')),
 })
@@ -57,6 +59,7 @@ const files = globSync(include, {
       module: /^\s*(?:\/\/|\/?\*+)\s*@module-tag\s+(medium|heavy)\b/m.exec(source)?.[1],
       medium: /\[\s*['"]medium['"]/.test(source),
       mocks: Mocks.test(source),
+      dom: DomEnvironment.test(source),
     };
   });
 
@@ -133,6 +136,15 @@ const Alone = new Set([
   'packages/seq/examples/src/_test/trna-scale.test.ts',
 ]);
 const setupFiles = [`${import.meta.dirname}/vitest.setup.ts`];
+// `--exclude` on the command line (the particles' and Prism's tests left out of a run): a project's own `exclude`
+// replaces the root's, so the patterns given are read here and added to each project's
+const cliExclude = process.argv.flatMap((a, i, all) =>
+  a === '--exclude' && all[i + 1] && !all[i + 1].startsWith('--')
+    ? [all[i + 1]]
+    : a.startsWith('--exclude=')
+      ? [a.slice('--exclude='.length)]
+      : [],
+);
 
 // Seq* (`packages/sequences`, its AGENTS.md, Tests) runs here in two projects of its own, under the same rules. Never
 // matched: the browser folders, the heap guards (`*.heap.ts`, not `*.test.*`) and the benches; its opt-in tiers
@@ -165,7 +177,7 @@ export default defineConfig(({ mode }) => {
     test: {
       name,
       include: list.map((f) => f.path),
-      exclude,
+      exclude: [...new Set([...exclude, ...cliExclude])],
       isolate,
       ...(isolate ? {} : { setupFiles }),
       sequence: { groupOrder },
@@ -192,17 +204,30 @@ export default defineConfig(({ mode }) => {
       // The heavy lane's wall-clock bounds compete for the CPU with the files beside them: on the default pool (one
       // worker a core) a full run passed 1 of 3, one file at a time 3 of 6 (30 s), two workers 5 of 6 (18-20 s).
       ...(l === 'heavy' ? { maxWorkers: 2 } : {}),
+      // The shared files in two projects by environment, Node and jsdom: Vitest keeps a worker (and its module registry
+      // and environment) for the next file only if that file's environment is the same, so a project of mixed files
+      // ordered by duration threw the worker away at each switch and imported the libraries again in a new one.
       projects: [
         project(
           'unit',
-          molstar.filter((f) => !isolated(f)),
+          molstar.filter((f) => !isolated(f) && !f.dom),
           false,
         ),
         ...[
+          project(
+            'unit-dom',
+            molstar.filter((f) => !isolated(f) && f.dom),
+            false,
+          ),
           project('unit-isolated', molstar.filter(isolated), true),
           project(
             'sequences',
-            seqFiles.filter((f) => !isolated(f)),
+            seqFiles.filter((f) => !isolated(f) && !f.dom),
+            false,
+          ),
+          project(
+            'sequences-dom',
+            seqFiles.filter((f) => !isolated(f) && f.dom),
             false,
           ),
           project('sequences-isolated', seqFiles.filter(isolated), true),

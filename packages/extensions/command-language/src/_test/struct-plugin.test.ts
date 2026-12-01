@@ -5,7 +5,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
+import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -33,8 +33,12 @@ beforeAll(() => {
   };
   setCanvasModule({ createCanvas: () => ({ getContext: () => context }) });
 });
-// The module state this file changed, put back (files share their worker's modules: AGENTS.md).
-afterAll(() => setCanvasModule(undefined as never));
+// The module state this file changed, put back (files share their worker's modules: AGENTS.md): the canvas module and
+// the atlases drawn with it (a cached atlas makes a later file's labels without a canvas)
+afterAll(() => {
+  setCanvasModule(undefined as never);
+  clearFontAtlasCache();
+});
 
 const plugins: StructPlugin[] = [];
 afterEach(async () => {
