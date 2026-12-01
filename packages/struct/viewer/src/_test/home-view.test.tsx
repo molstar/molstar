@@ -19,7 +19,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock } from '@molstar/struct-plugin/testing';
 import { DefaultStructViewerSpec } from '../index.js';
 import { domView } from '@molstar/ui/dom';
-import { microtasks, mountViewer } from './fixture.js';
+import { ligandsCif, microtasks, mountViewer } from './fixture.js';
 
 const cif = readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'));
 
@@ -117,7 +117,7 @@ function dragEvent(type: string, files: File[]) {
 const file = (name: string, content: BlobPart = cif) => new File([content], name);
 
 describe('the session line (F-HOME-1)', () => {
-  it('is there only while something is loaded, with Clear beside it; Clear asks nothing and Undo brings it back', async () => {
+  it('is there only while something is loaded, with Clear beside it (L3: a row state); Clear asks nothing and Undo brings it back', async () => {
     await open();
     expect(home().querySelector('[data-home-session]')).toBeNull();
     expect(button(home(), 'Clear')).toBeUndefined();
@@ -126,6 +126,8 @@ describe('the session line (F-HOME-1)', () => {
     await microtasks();
     const line = home().querySelector('[data-home-session]')!;
     expect(line.textContent).toMatch(/1CBS · [\d,]+ atoms/);
+    // L3: Clear shows whenever it exists (a row state, never hover-only)
+    expect(button(home(), 'Clear').hasAttribute('data-row-state')).toBe(true);
     button(line, 'Clear').click();
     await plugin.settle();
     await microtasks(8);
@@ -143,8 +145,11 @@ describe('the session line (F-HOME-1)', () => {
 });
 
 describe('the wells (F-LOAD-9, F-HOME-2)', () => {
-  it("one per load action of the registry, titled, its description the header's tooltip and a line inside when open; the first open", async () => {
+  it("one per load action of the registry, titled, its description the header's tooltip and a line inside when open; the first open; the entry field focused", async () => {
     await open();
+    // the entry field has the focus on an empty viewer: opening an entry is two steps
+    await microtasks(8);
+    expect(document.activeElement).toBe(idsField());
     const wells = [...home().querySelectorAll('[data-well]')];
     expect(wells.map((w) => w.getAttribute('data-well'))).toEqual(
       plugin.models.loadActions.value.map((a) => a.command),
@@ -175,12 +180,6 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
     well('data.load-files').querySelector<HTMLButtonElement>('[role="heading"] button')!.click();
     await microtasks();
     expect(well('data.load-files').querySelector('input[type="file"]')).not.toBeNull();
-  });
-
-  it('the entry field has the focus on an empty viewer: opening an entry is two steps', async () => {
-    await open();
-    await microtasks(8);
-    expect(document.activeElement).toBe(idsField());
   });
 
   it('an extension’s import section is a well-like section of Home’s (the `home-import` slot)', async () => {
@@ -218,7 +217,7 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
 });
 
 describe('the wells' + ' look', () => {
-  it('L1, L2: every well shows its action’s title whole, open or folded, with the description after it that gives way', async () => {
+  it('L1, L2: every well shows its action’s title whole, open or folded, with the description after it that gives way; the glass wordmark; the Open files tooltip lists the readable formats', async () => {
     await open();
     const sections = [...home().querySelectorAll('[data-well]')];
     for (const [i, w] of sections.entries()) {
@@ -233,23 +232,9 @@ describe('the wells' + ' look', () => {
     );
     expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: none/);
     expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*text-overflow: ellipsis/);
-  });
-
-  it('L3: Clear shows whenever it exists (a row state, never hover-only)', async () => {
-    await open();
-    await download('1cbs');
-    await plugin.commands.run('view.open', { view: 'home' });
-    await microtasks();
-    expect(button(home(), 'Clear').hasAttribute('data-row-state')).toBe(true);
-  });
-
-  it('the heading is the glass wordmark', async () => {
-    await open();
+    // the heading is the glass wordmark
     expect(home().querySelector('header [data-glass], header canvas, header svg, header [role="img"]')).not.toBeNull();
-  });
-
-  it('the Open files tooltip lists the readable formats', async () => {
-    await open();
+    // the Open files tooltip lists the readable formats
     const tip = well('data.load-files').querySelector('[data-tip]')!;
     expect(tip.getAttribute('data-tip')).toMatch(/Readable: .*Structures: .*\.cif/);
   });
@@ -401,7 +386,8 @@ describe('Open files: the picker and a drop target (F-LOAD-3, F-LOAD-4, EC-52)',
   it('ten files dropped load as one step (F-LOAD-4)', async () => {
     await open();
     const before = steps();
-    const files = Array.from({ length: 10 }, (_, i) => file(`copy${i}.cif`));
+    // a small structure each: the step and the count are the point, not 1CBS's parse ten times
+    const files = Array.from({ length: 10 }, (_, i) => file(`copy${i}.cif`, ligandsCif(1)));
     dropOn(well('data.load-files'), files);
     await plugin.settle();
     await microtasks(8);
