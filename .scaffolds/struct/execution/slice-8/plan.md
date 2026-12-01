@@ -42,6 +42,21 @@ The input: slice-7's record, Struct*'s TODO (`packages/struct/TODO.md`), `design
 - **Not code**: the remote `seq-dev/struct-viewer` still holds the purged images (a force push: the author's word, "Not
   now"); the particle-tiles benchmark not run on a pack (none in `.benchmark/`).
 
+## Fix lanes (proposed at SORT)
+
+Two at a time, by the files they touch; each with a fresh review and the orchestrator's look.
+
+| Stage | Lane | Model | What (`review.md` › Sort) |
+|---|---|---|---|
+| A | **UI-3** | strong | A4, A5, A7, A8, A9, R10: shared `@molstar/ui` patterns (the section row, the fixed split, a row's async state, a list's row actions, docs' code wrap, `rovingFocus`) and every view on them; the viewer spec's Inspector |
+| A | **V5-3** | strong | R2, R3, R4, R5, R9: v5's params, queries and representations reachable |
+| B | **PLUGIN-FIXES** | strong | R1, R6, R8, O1: the plugin's and the viewer's correctness, events, config read or dropped |
+| B | **EXT-STORIES** | Sonnet | A3: an entry for each extension with a Struct* part, live on a local fixture |
+| C | **DOCS-2** | Sonnet | A1, A2, A6, A10, R7, R11, O2: words, beta, specs, citations, dead code, the edge cases' rows |
+| C | **TESTS-3** | Sonnet | O3, O4, O5, O6 |
+
+Then CLOSE (the wide run, MEASURE, the record) and the PR.
+
 ## Gate 0 (the author)
 
 1. The stages as listed: the author's look and a strong review in parallel, then SORT.

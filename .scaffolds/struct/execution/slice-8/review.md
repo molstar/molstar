@@ -170,3 +170,40 @@ The runner (lanes, checkpoint restore, coalescing, stop, dispose); all-or-nothin
 and rxjs confined; a load a commit; the viewer's listeners, observers and timers disposed; the features' paths checked;
 v5 fidelity for loads, measurements, superposition, selection operations, components, themes, quick styles, the look's
 canvas settings, Snapshots' basics, export; the budgets; ~150 spec citations resolve.
+
+## Sort (proposed, for Gate 1)
+
+Every entry above and every open item of `plan.md`, with its lane (`plan.md` › Fix lanes). **fix** unless named.
+
+| # | Entry | Decision | Lane |
+|---|---|---|---|
+| A1 | "aims to replace" (Principles and anywhere else) | fix | DOCS-2 |
+| A2 | Struct* marked beta (docs' first page, the app's header and About, READMEs, the changelog entry) | fix | DOCS-2 |
+| A3 | a Storybook entry for every extension (14 missing) | fix | EXT-STORIES |
+| A4 | docs' code in prose wraps | fix | UI-3 |
+| A5 | Home's section rows: one row, chevron at the right | fix | UI-3 |
+| A6 | Download → Download data | fix | DOCS-2 |
+| A7 | Scene's fixed split (the tree and the inspector one ratio; the State tree's too) | fix (a spec change) | UI-3 |
+| A8 | a row's async state (spinner, disabled, `aria-busy`), one pattern | fix | UI-3 |
+| A9 | a list's row actions always visible (a tree's on hover); the cut's draw a labelled option | fix | UI-3 |
+| A10 | `storybook/packages.ts` comments | fix | DOCS-2 |
+| R1 | the inspector's second press | fix | PLUGIN-FIXES |
+| R2 | v5's canvas params reachable (Settings › device) | fix | V5-3 |
+| R3 | trajectory direction and fps timing | fix | V5-3 |
+| R4 | v5's selection queries as keywords (aromatic rings included) | fix | V5-3 |
+| R5 | BlobSurface and Polyhedron | fix | V5-3 |
+| R6 | `resized`, `context-lost`, `context-restored` emitted (EC-247) | fix | PLUGIN-FIXES |
+| R7 | the viewer spec's default tabs | fix | DOCS-2 |
+| R8 | minor: the snapshot asset leak; `group()` after dispose; density's entries pruned; `framePadding` on the canvas; the three suspected (confirmed first, fixed if real) | fix | PLUGIN-FIXES |
+| R9 | minor: volume streaming's box, radius and detail params; the camera transition's easing; Reset Axes; `component.add`'s `checkExisting` as v5's; image quality 0.9 | fix | V5-3 |
+| R10 | minor: `rovingFocus` in Snapshots' and particles' lists | fix | UI-3 |
+| R11 | spec rows' paths, `selection.all`, the second `## Sequence`; `.scaffolds` anchors in code; stale citations; dead exports; the finish signal; the band's inline layout | fix | DOCS-2 |
+| O1 | config read by nothing: `presets.defaultHierarchy` and EC-316 read; the rest (toast, touch, plot click, `labels.maxLines`, channel colors, lasso, the canvas timeouts, star tomograms, EC-269's `reresolveOnFrame`, EC-317) dropped from the config and named in the TODO | fix + TODO | PLUGIN-FIXES |
+| O2 | EC-332/333 retagged and EC-333's test; EC-327's row and a test; EC-165, EC-340 rows | fix | DOCS-2 |
+| O3 | the recurring single quick-lane failure under full runs | fix | TESTS-3 |
+| O4 | the ~40 counted waits | fix | TESTS-3 |
+| O5 | `@molstar/ui`'s `typecheck:storybook` (16) and into CI | fix | TESTS-3 |
+| O6 | the 28 untested edge cases: a test each where one exists in code | fix | TESTS-3 |
+| O7 | the 36 not built; a lazy part's settings; stub representations; EC-349; SEL and BEHAVIORS followups; PDB export | TODO (Struct*'s TODO, as now) | — |
+| O8 | the force push to `seq-dev`; the benchmark on a pack | the author's | — |
+
