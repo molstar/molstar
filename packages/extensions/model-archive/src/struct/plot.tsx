@@ -195,23 +195,24 @@ export function PaePlot(props: PaePlotProps) {
   // keyboard's cursor, the box and its handles
   // a segment is cased in two outlines, a dark one outside a light one, so it reads on a dark cell and on a light one
   const segCasings: Element[] = [];
-  const seg = (range: string, width: number) => {
-    const draw = (w: number, stroke: string | undefined, extra: Record<string, string | number> = {}) =>
-      line({
-        'stroke-width': w,
-        'stroke-linecap': 'butt',
-        visibility: 'hidden',
-        ...(stroke ? { stroke } : {}),
-        ...extra,
-      });
+  const stroked = (w: number, stroke: string | undefined, extra: Record<string, string | number> = {}) =>
+    line({
+      'stroke-width': w,
+      'stroke-linecap': 'butt',
+      visibility: 'hidden',
+      ...(stroke ? { stroke } : {}),
+      ...extra,
+    });
+  // every casing first, so no casing is over a tone: the aligned line, then the scored over it
+  const casings = (range: string, width: number) =>
     segCasings.push(
-      draw(width + 3, 'rgba(0, 0, 0, 0.7)', { 'data-pae-diagonal-casing': range }),
-      draw(width + 1.5, 'rgba(255, 255, 255, 0.95)', { 'data-pae-diagonal-casing': range }),
+      stroked(width + 3, 'rgba(0, 0, 0, 0.7)', { 'data-pae-diagonal-casing': range }),
+      stroked(width + 1.5, 'rgba(255, 255, 255, 0.95)', { 'data-pae-diagonal-casing': range }),
     );
-    return draw(width, undefined, { 'data-pae-diagonal-range': range });
-  };
-  const alignedSeg = seg('aligned', 6);
-  const scoredSeg = seg('scored', 2.5);
+  casings('aligned', 6);
+  casings('scored', 2.5);
+  const alignedSeg = stroked(6, undefined, { 'data-pae-diagonal-range': 'aligned' });
+  const scoredSeg = stroked(2.5, undefined, { 'data-pae-diagonal-range': 'scored' });
   const casingOf = (range: string) => segCasings.filter((c) => c.getAttribute('data-pae-diagonal-casing') === range);
   const hair = { stroke: 'rgba(255, 255, 255, 0.75)', 'stroke-width': 1, visibility: 'hidden' };
   const across = line({ ...hair });

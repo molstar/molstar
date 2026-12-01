@@ -252,6 +252,19 @@ describe('the Struct* PAE plot: the box under a real pointer', () => {
     p.dispose();
   });
 
+  it('every casing is under both tones: the aligned tone is not covered where the ranges overlap', () => {
+    const p = mount();
+    p.dragFrom(40, 120, 100, 200);
+    const all = [...p.plot.querySelectorAll('svg line')];
+    const at = (sel: string) => all.indexOf(p.plot.querySelector(sel)!);
+    const lastCasing = Math.max(
+      ...[...p.plot.querySelectorAll('[data-pae-diagonal-casing]')].map((c) => all.indexOf(c)),
+    );
+    expect(lastCasing).toBeLessThan(at('[data-pae-diagonal-range="aligned"]'));
+    expect(at('[data-pae-diagonal-range="aligned"]')).toBeLessThan(at('[data-pae-diagonal-range="scored"]'));
+    p.dispose();
+  });
+
   it('each diagonal segment is cased in a dark and a light outline, so it reads on a dark cell and a light one', () => {
     const p = mount();
     p.dragFrom(40, 120, 100, 200);
