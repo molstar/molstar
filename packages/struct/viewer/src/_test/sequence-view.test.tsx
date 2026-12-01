@@ -7,6 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { listHeight } from '@molstar/ui/components/virtual-list/virtual-list';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { findView } from '@molstar/ui/shell/layout';
 import { flush } from '@molstar/ui/dom';
@@ -442,6 +443,11 @@ describe('the Sequence node in Scene', () => {
     flush();
     await settle();
     const i = inspector();
+    // the inspector the room under the tree down to the pane's bottom (ui's rest part), no height of its own; the
+    // checklist as tall as its rows, capped by the inspector's height (ui's `listHeight`), never a fixed one
+    expect(i.getAttribute('data-view-part')).toBe('rest');
+    expect(i.getAttribute('style') ?? '').not.toMatch(/(^|;)\s*height:/);
+    expect(i.querySelector('[data-chain-list]')!.getAttribute('style')).toContain(`height: ${listHeight(1)};`);
     expect(i.textContent).toContain('Sequence');
     expect(i.textContent).toContain('3 tracks · auto');
     for (const label of ['Style', 'Letters', 'Chains']) expect(i.textContent).toContain(label);
@@ -505,6 +511,7 @@ describe('the Sequence node in Scene', () => {
     flush();
     await settle();
     const list = () => inspector().querySelector('[data-chain-list]') as HTMLElement;
+    expect(list().getAttribute('style')).toContain(`height: ${listHeight(1000)};`);
     const shown = list().querySelectorAll('[role="checkbox"]').length;
     expect(shown).toBeGreaterThan(0);
     expect(shown).toBeLessThan(100);

@@ -593,17 +593,17 @@ row has them.
   `opens.refused(on)` gives a reason, the reason its tip) and the eye (`eye.shown`; a press runs `eye.command` with
   `{ structure, visible }` or its `args`; the row dims while hidden). A double-click runs `opens` (Enter picks the row).
   Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the
-  log (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with the row; its
-  eye state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
+  log (`struct.place.run-failed`, a warning). What a row keeps (its eye state, busy count) goes with the row; its eye
+  state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
   `<structure>/place:<id>`.
-- **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
-  lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and the primary
-  action (`ActionFooter`): `opens.label(on)` when given ("Fetch PAE (AlphaFold DB)" before a fetch), else `opens.title`,
-  disabled with `opens.refused`'s reason. The body is mounted only while picked and unfolded;
-  `edit(command, args, ms = 300)` runs once after the last call, and a pending one is cancelled as the body unmounts:
-  folded, unpicked, the structure gone (EC-224). A row gone (`when` false, its structure removed) is unpicked. Why the
-  body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where
-  the picked row's details do.
+- **Picked**: its inspector: the row in the pinned header, the extension's body right under it (`view`, its context the
+  view's with `structure` and `edit`; no second fold titled with the row's label: the header is the row already, and a
+  fold is the tree row's inline body's only), and the primary action (`ActionFooter`): `opens.label(on)` when given
+  ("Fetch PAE (AlphaFold DB)" before a fetch), else `opens.title`, disabled with `opens.refused`'s reason. The body is
+  mounted only while picked; `edit(command, args, ms = 300)` runs once after the last call, and a pending one is
+  cancelled as the body unmounts: unpicked, the structure gone (EC-224). A row gone (`when` false, its structure
+  removed) is unpicked. Why the body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body
+  of its own height lives where the picked row's details do.
 - **A compact body** (`compact`, optional): the extension's view under its row in the tree, one row high (a select, a
   line with a button: `place-body`, its key `<row key>:compact`), shown whenever its row is (folded only with the
   structure's Other group: the row itself does not open and keeps its icon); never empty (a state in words while there
@@ -621,14 +621,15 @@ row has them.
 - **Apart from the tree**: a `ViewDivider` between them (`@molstar/ui`'s hairline across the view, styles §8.4), the
   inspector's pinned header a step below it on the view's inset. No resizable split: the shell's splitters are its
   layout's, not a view's (the author asked for one only "if the shell has one").
-- **Fixed height** (320 px) under the tree; the picked node's, else "Pick a row to see it here."; a node that goes
-  closes it (EC-37). One `NodeInspector` per picked node, made again for another node and for a new definition (its
-  `formShape`: the params, each choice list, the choices not loaded; a type or theme that loaded), else loaded in place;
-  the node's params and definition read by `scene.read-node` (plugin › Scene › Read a node), again each time its version
-  moves; never made again under an open edit (`NodeInspector.editing`: a drag's transaction, a picker's press), the node
-  read again when the last one ends. The full form's Type, Color theme and Size theme list the plugin's catalog (plugin
-  › Themes › Catalog), a pick of one not loaded registering it first. Why: a form kept from the first inspection never
-  offered what loaded after (§late-parts-read-now).
+- **The room under the tree** down to the pane's bottom (ui's `viewPart('rest')`: at least 320 px, the tree shrinking to
+  scroll first; what it shows never moves the tree), one scroll for its body (ui's `PinnedHeader`); the picked node's,
+  else "Pick a row to see it here."; a node that goes closes it (EC-37). One `NodeInspector` per picked node, made again
+  for another node and for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a
+  type or theme that loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin ›
+  Scene › Read a node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`:
+  a drag's transaction, a picker's press), the node read again when the last one ends. The full form's Type, Color theme
+  and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first.
+  Why: a form kept from the first inspection never offered what loaded after (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
@@ -899,12 +900,13 @@ code: `@molstar/struct-plugin/testing-picks`).
   (Sequence, the facts, the eye); then Style (Tracks, Text: `sequence.set-style`, the view's; under Text its Compact
   switch), Letters (a select: Plain, Residue classes, Hydrophobicity: `sequence.set-colors`; a scheme of long names,
   ui's styles §5), Chains (All or None as a strip, its value "2 of 4" while picked by hand; a search by chain id, label
-  or author; the checklist, virtual, seven rows high, a row a polymer chain with its entity muted, `role="checkbox"`;
-  Every chain apart) through one `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and
-  Legend (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order),
-  an eye each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one
-  `sequence.set-tracks`, one step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2).
-  Why a search and a virtual list: a structure of 1,000 chains is usable.
+  or author; the checklist, virtual, as tall as its rows up to half the inspector (ui's `listHeight`, at least seven
+  rows), a row a polymer chain with its entity muted, `role="checkbox"`; Every chain apart) through one
+  `sequence.set-chains { structure, chains, apart }`; then Follow (`sequence.follow`) and Legend
+  (`sequence.set-legend`); then the tracks in the composition's order (the built-ins, then extensions' by order), an eye
+  each (`sequence.add-track` at the band's end, `remove-track`), "N hidden" and Show all (one `sequence.set-tracks`, one
+  step). The document's edits (chains, tracks, colors) are steps of the one stack (F-HIST-2). Why a search and a virtual
+  list: a structure of 1,000 chains is usable.
 - **An ensemble** (EC-349): one Sequence node for the group is not built (no group row yet: `packages/struct/TODO.md`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).
@@ -1362,26 +1364,32 @@ tested in Node.
   `stale`, a render that saw one ends `stale` and renders once more after it (a pending flag: a change mid-render is
   shown) (EC-195); the crop (`CropBox` fractions, clamped, at least `config.export.crop.minPx` a side; a drag outside it
   draws one, inside moves it, on a handle (each edge and corner: `dragCrop`) resizes it with the opposite edges kept; a
-  drag of Auto-crop's box makes it a drawn one, Auto off: one state for the crop; arrows move it a frame pixel (Shift:
-  10), Alt+arrows its right and bottom edges, Delete clears; a press takes no selection (its default prevented, the
-  preview `user-select: none`): the page's selection over the picture was a "selected" tint; v5's Crop fits the settled
-  preview's content box with a tenth around it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'`
-  (the content box with `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the
-  render's), on for a new export (why: an image without the empty frame around it); Auto-crop and Crop (at the preview's
-  top start: the drawn Legend is at its top end, the axes at the bottom) say which crop is on, pressed and marked (the
-  primary variant: over a picture a pressed shade alone read as off): Auto-crop while on, Crop while a drawn box is; and
-  Reset crop (shown while the crop is not Auto) returns to it, not to the whole frame (Auto-crop off): a reset goes back
-  to where an export starts; its box shown only once the preview settled (the content box of its picture, EC-195), and
-  Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself;
-  the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by
-  `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where shown (back and forth
-  keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and quality, v5's 0.9; Transparent not
-  for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration
-  time, sent as `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its
-  info, Copy as its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the
-  clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for
-  images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to
-  the status line.
+  drag of Auto-crop's box makes it a manual one, Auto-crop off: one state for the crop; arrows move it a frame pixel
+  (Shift: 10), Alt+arrows its right and bottom edges, Delete clears (the preview a tab stop only once it has a picture:
+  before, it is 0 × 0); a press takes no selection (its default prevented, the preview `user-select: none`): the page's
+  selection over the picture was a "selected" tint; v5's Crop fits the settled preview's content box with a tenth around
+  it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'` (the content box with
+  `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the render's), on for a
+  new export (why: an image without the empty frame around it). The controls are v5's model (`CropControls`, the
+  screenshot helper; the author: the earlier three buttons' logic "doesn't make sense"): **Auto-crop** a switch,
+  "Auto-crop On" / "Auto-crop Off" (pressed while on): on, every render crops to its content and the box follows; turned
+  off, the whole frame (v5 resets the crop as it turns off); off, **Crop** fits the content once (the content: pixels
+  not the background drawn, the shown one over the look's, as v5 crops against the canvas's) and **Reset crop** (shown
+  only while a box is not the whole frame, `cropped`) restores the whole frame, Auto-crop staying off; a box that is the
+  whole frame is none. Each change is one write of the request (one step), so the switch, the buttons, the box shown and
+  the image exported always agree; the controls a row under the preview's well (v5's place: never over the picture or
+  the box's handles), the switch at its start, Crop and Reset crop at its end; the picture centred in its well, the
+  frame's aspect, at most 80 units high; Auto-crop's box shown only once the preview settled (the content box of its
+  picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then
+  the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum,
+  128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where
+  shown (back and forth keeps the pixels); Format (WebP only where the page encodes it: `imageFormats`) and quality,
+  v5's 0.9; Transparent not for JPEG; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra
+  iterations and Iteration time, sent as `illumination` with the look's illumination on); the footer (ui's
+  `ActionFooter`: the output line as its info, Copy as its second action, Download greyed with `export.image`'s refusal
+  or its dry run's). Copy makes the clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write
+  only there); without a clipboard for images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192)
+  until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).

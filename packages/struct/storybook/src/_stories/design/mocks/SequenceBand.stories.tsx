@@ -212,11 +212,11 @@ function Band(props: BandOptions) {
         row((c) => (
           <div
             class="mk-band-cell"
-            data-tip={c.copies ? `${c.name}: ${c.copies} identical copies, copy 1 shown` : c.name}
+            data-tip={c.copies ? `${c.name}: ${c.copies} identical copies, one row for them all` : c.name}
           >
             <span class="mk-band-chain">
               {c.name}
-              {c.copies ? <span class="mk-band-more"> ×{c.copies} · copy 1</span> : null}
+              {c.copies ? <span class="mk-band-more"> ×{c.copies}</span> : null}
             </span>
             <Ticks chain={c} />
           </div>
@@ -374,7 +374,7 @@ const sixtyAs: Chain[] = Array.from({ length: 60 }, () => ({ name: 'A', length: 
 const oneOfSixty: Chain[] = [{ name: 'A', length: 245, copies: 60 }];
 
 const assemblyDecides = [
-  'identical copies of a chain (one entity, ten units or more) are one block: its name, “×60 · copy 1” after it, one ruler.',
+  'identical copies of a chain (one entity, ten units or more) are one block: its name, “×60” after it, one ruler; its hover and selection mark every copy.',
   'hover and selection in the band act on the shown copy only (a residue and a secondary element alike): one instance lit on the canvas, never sixty.',
   'which copy is shown, or every copy as its own block, set in the Sequence node’s inspector (Copies): not built yet, the first copy shown.',
   'chains that differ stay blocks of their own; a structure without copies (fewer than ten) looks as before.',
@@ -426,11 +426,11 @@ export const LargeAssembly: Story = {
         <MockPage decides={assemblyDecides} questions={assemblyQuestions}>
           {() => (
             <>
-              <Place label="Built: 60 copies of A as one block, a residue hovered in copy 1">
+              <Place label="Built: 60 copies of A as one block, a residue hovered on every copy">
                 <BandStage
                   chains={oneOfSixty}
                   wells
-                  hover={{ chain: 0, residue: 120, label: 'LYS 120 | A copy 1 · 1RB8', at: 'cursor' }}
+                  hover={{ chain: 0, residue: 120, label: 'LYS 120 | A ×60 · 1RB8', at: 'cursor' }}
                 />
               </Place>
               <Place label="Proposed, not built yet: the copies in the Sequence node’s inspector">

@@ -9,7 +9,7 @@
 // and elements, joined once per structure and looked up per message. Positions follow the convention every Seq*
 // structure description uses: a unit's position `i` is `label_seq_id` `start + i + 1` of its chain.
 
-import { OrderedSet, Segmentation, SortedArray } from '@molstar/core/data/int';
+import { Interval, OrderedSet, Segmentation, SortedArray } from '@molstar/core/data/int';
 import type { Node } from '@molstar/core/repr/tree';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
@@ -24,6 +24,7 @@ import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molst
 import { createSeqSpec, type Location, location, type StructureFacts } from '@molstar/seqx-viewer/headless';
 import type { SequenceTrackLayer } from '../../spec.js';
 import { type BandTrack, BandTracks, BuiltInTrackLabels, DefaultBand, type SequenceBand } from './band.js';
+import type { SequenceSyncLimits } from './config.js';
 
 type SpecBuilder = ReturnType<typeof createSeqSpec>;
 type ComplexBuilder = Parameters<NonNullable<Parameters<SpecBuilder['data']['complex']>[2]>>[0];
@@ -55,17 +56,19 @@ function polymerUnits(structure: Structure): Unit.Atomic[] {
 }
 
 /**
- * The copies of one polymer chain (its units under an assembly's operators) from which the band shows its first copy
- * alone (plugin › Sequence, Band): one block, labelled with the chain's count (`A ×60 · copy 1`), its hover and
- * selection on that copy. Distinct chains of one entity stay blocks of their own.
+ * The copies of one polymer chain (its units under an assembly's operators) the band shows as one block when shown
+ * together (plugin › Sequence, Band): its first copy's row standing for every copy, labelled with the count
+ * (`A ×60`), naming no operator, so the link joins it to every copy and its hover and selection mark them all. Every
+ * chain apart is a row a chain, its copies collapsed as together. Distinct chains of one entity stay blocks of their own.
  */
 export const CollapsedCopies = 10;
 
 /**
  * A structure as a SeqViewSpec: each polymer entity a sequence (position `p` its `label_seq_id` `p + 1`, an id the
  * sequence lacks an `X`), each polymer chain a unit of the complex `structure` (its chain, its author chain, its
- * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. A chain
- * of `CollapsedCopies` copies or more is its first unit alone, named with its copies and its operator.
+ * operator when the chain has several copies, its observed runs), and a view of the complex with its letters. Together
+ * or apart, a chain of `CollapsedCopies` copies or more is one unit for them all (its first copy's row, its count, no
+ * operator: the link joins every copy).
  */
 export function describeStructure(
   structure: Structure,
@@ -112,15 +115,17 @@ export function describeStructure(
         of: entities.get(entityOf(u))!,
         chain,
         auth_chain: authChainOf(u),
-        label: n ? `${chain} ×${n} · copy 1` : chain,
-        ...(n || (copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
+        label: n ? `${chain} ×${n}` : chain,
+        // a collapsed chain names no operator: the link joins it to every copy (`buildLinkTable`)
+        ...(!n && (copies.get(chain) ?? 0) > 1 ? { operator: u.conformation.operator.name } : {}),
         observed: { start: observed.start, end: observed.end },
       });
     });
   });
   // the secondary structure (made only when its track is shown), computed once a chain's copies (its entity and
   // invariant id: an assembly's copies have one assignment), a node a unit on it, the copies sharing their rows: an
-  // element hovered is that copy's alone, never every copy's (a node on the molecule is every unit's of it)
+  // element hovered is its unit's (one copy, or every copy a collapsed row stands for), never its molecule's (a node
+  // on the molecule is every unit's of it)
   const secondary: ReturnType<typeof b.data.ranges>[] = [];
   if (band.tracks.includes('secondary')) {
     const rowsOf = new Map<string, SecondaryRows | undefined>();
@@ -184,8 +189,15 @@ export function describeStructure(
     // the complex on one row (plugin › Sequence, Band): a block a chain, named by its chain id (copies of a molecule
     // each their own, never one `×N` block), the ruler over them all
     if (!band.apart) v.section('structure', { of: complex, copies: 'each' }, tracks);
-    // every chain apart: a section each
-    else addresses.forEach((a, i) => v.section(`u${i}`, { of: a }, tracks));
+    // every chain apart: a section each, its chain a block of it so its name is on its ruler's line as together (a
+    // section of a unit alone is a strip, unnamed)
+    else
+      addresses.forEach((a, i) =>
+        v.section(`u${i}`, { of: a }, (s) => {
+          s.block('chain', { of: a });
+          tracks(s);
+        }),
+      );
   };
   // the band's two styles are two views of one description (plugin › Sequence, Band): tracks, and lines of letters;
   // the style shows one (`TextView`), the view's choice, so a style is never a change of the document. The text view
@@ -323,12 +335,19 @@ export function buildLinkTable(structure: Structure, facts: StructureFacts): Lin
   const byAddress = new Map<string, LinkedUnit[]>();
   const byUnit = new Map<number, LinkedUnit>();
   const units = polymerUnits(structure);
+  // a row's copies (one invariant id: the same elements under another operator) share its first copy's join, made once
+  const joined = new Map<string, LinkedUnit>();
   for (const f of facts.units) {
     if (f.kind !== 'polymer' || f.chain === undefined || f.length === undefined) continue;
     for (const u of units) {
       if (chainOf(u) !== f.chain || byUnit.has(u.id)) continue;
       if (f.operator !== undefined && u.conformation.operator.name !== f.operator) continue;
-      const linked = joinUnit(u, f.address, f.start, f.length);
+      const key = `${f.address}\0${u.invariantId}`;
+      const first = joined.get(key);
+      const linked = first
+        ? { address: f.address, start: f.start, unit: u, from: first.from, to: first.to, more: first.more }
+        : joinUnit(u, f.address, f.start, f.length);
+      if (!first) joined.set(key, linked);
       byUnit.set(u.id, linked);
       const list = byAddress.get(f.address);
       if (list) list.push(linked);
@@ -386,36 +405,77 @@ export function rebindLinkTable(table: LinkTable, structure: Structure): boolean
   return true;
 }
 
-/** Seq*'s target (positions of units) as the engine's elements, or undefined when it reaches none. */
-export function lociOfTarget(table: LinkTable, target: Location): StructureElement.Loci | undefined {
-  const byUnit = new Map<number, number[]>();
+/** A unit's element indices a target's ranges reach: the scratch list reused (one hover's at a time). */
+const scratch: number[] = [];
+function indicesOf(l: LinkedUnit, ranges: ArrayLike<number>): OrderedSet<UnitIndex> | undefined {
+  scratch.length = 0;
+  for (let i = 0; i + 1 < ranges.length; i += 2) {
+    const lo = Math.max(0, ranges[i]);
+    const hi = Math.min(l.from.length, ranges[i + 1]);
+    for (let p = lo; p < hi; p++) {
+      if (l.from[p] < 0) continue;
+      for (let k = l.from[p]; k < l.to[p]; k++) scratch.push(k);
+      const more = l.more.get(p);
+      if (more) for (let m = 0; m < more.length; m += 2) for (let k = more[m]; k < more[m + 1]; k++) scratch.push(k);
+    }
+  }
+  if (!scratch.length) return undefined;
+  const sorted = SortedArray.deduplicate(
+    SortedArray.ofUnsortedArray(scratch.slice()),
+  ) as unknown as SortedArray<UnitIndex>;
+  return OrderedSet.ofSortedArray(sorted);
+}
+
+/**
+ * Seq*'s target (positions of units) as the engine's elements, or undefined when it reaches none. A row standing for a
+ * chain's copies reaches every copy, its indices made once and shared (the copies' join is one). `limits`: the size
+ * gate on what reaches the structure, every copy counted (60 copies of 100 positions are 6,000 residues): past it,
+ * whole chains (`units`) or nothing (`skip`). Seq*'s own gate counts the band's positions, before the copies.
+ */
+export function lociOfTarget(
+  table: LinkTable,
+  target: Location,
+  limits?: SequenceSyncLimits,
+): StructureElement.Loci | undefined {
+  let whole = false;
+  if (limits) {
+    let residues = 0;
+    let runs = 0;
+    for (const part of target.parts) {
+      const n = table.byAddress.get(part.system)?.length ?? 0;
+      for (let i = 0; i + 1 < part.ranges.length; i += 2) {
+        residues += (part.ranges[i + 1] - part.ranges[i]) * n;
+        runs += n;
+      }
+    }
+    if (residues > limits.maxLength || runs > limits.maxRuns) {
+      if (limits.over === 'skip') return undefined;
+      whole = true;
+    }
+  }
+  // a unit is on one address (`byUnit`): no part reaches it twice
+  const elements: { unit: Unit; indices: OrderedSet<UnitIndex> }[] = [];
   for (const part of target.parts) {
     const linked = table.byAddress.get(part.system);
     if (!linked) continue;
+    let from: Int32Array | undefined;
+    let indices: OrderedSet<UnitIndex> | undefined;
     for (const l of linked) {
-      let out = byUnit.get(l.unit.id);
-      for (let i = 0; i + 1 < part.ranges.length; i += 2) {
-        const lo = Math.max(0, part.ranges[i]);
-        const hi = Math.min(l.from.length, part.ranges[i + 1]);
-        for (let p = lo; p < hi; p++) {
-          if (l.from[p] < 0) continue;
-          out ??= [];
-          for (let k = l.from[p]; k < l.to[p]; k++) out.push(k);
-          const more = l.more.get(p);
-          if (more) for (let m = 0; m < more.length; m += 2) for (let k = more[m]; k < more[m + 1]; k++) out.push(k);
-        }
+      if (whole) {
+        elements.push({
+          unit: l.unit,
+          indices: Interval.ofLength(l.unit.elements.length as UnitIndex) as OrderedSet<UnitIndex>,
+        });
+        continue;
       }
-      if (out) byUnit.set(l.unit.id, out);
+      if (l.from !== from) {
+        from = l.from;
+        indices = indicesOf(l, part.ranges);
+      }
+      if (indices) elements.push({ unit: l.unit, indices });
     }
   }
-  if (!byUnit.size) return undefined;
-  const elements: { unit: Unit; indices: OrderedSet<UnitIndex> }[] = [];
-  for (const [id, list] of byUnit) {
-    const l = table.byUnit.get(id)!;
-    const sorted = SortedArray.deduplicate(SortedArray.ofUnsortedArray(list)) as unknown as SortedArray<UnitIndex>;
-    elements.push({ unit: l.unit, indices: OrderedSet.ofSortedArray(sorted) });
-  }
-  return StructureElement.Loci(table.structure, elements);
+  return elements.length ? StructureElement.Loci(table.structure, elements) : undefined;
 }
 
 /** The engine's elements as Seq*'s target (whole residues on the units they are in), or null when on none. */

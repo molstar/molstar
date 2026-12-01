@@ -8,14 +8,13 @@
 
 // Scene's other rows, drawn (viewer › Scene › Other rows; viewer › Places, Scene other row): the viewer draws the row's
 // chrome around the extension's content. A row: its icon, label (cut), line, busy while its command runs, Open and the
-// eye; picked, the inspector: the row, the fold holding the extension's body (mounted only while unfolded, so a pending
+// eye; picked, the inspector: the row, the extension's body right under it (mounted only while picked, so a pending
 // edit is cancelled as it unmounts: EC-224) and the primary action. A lazy part's placeholder: its label, its state and
 // Retry; picked or opened, it loads.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
 import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { TreeRowView } from '@molstar/ui/components/tree/tree';
@@ -39,10 +38,9 @@ function guarded<T>(fn: () => T, fallback: T): T {
   }
 }
 
-/** The other rows' state and actions: busy by row, the folds kept by row (open until folded). */
+/** The other rows' state and actions: busy, eye state and edits by row. */
 export class OtherRows {
   readonly #running = new Map<string, State<number>>();
-  readonly #folds = new Map<string, State<boolean>>();
   readonly #edits = new Map<string, { readonly timer: ReturnType<typeof setTimeout>; readonly owner: object }>();
   /**
    * Each row's eye state, asked once a row and entry (the row and its inspector share it): a lazy part's loaded entry
@@ -270,13 +268,6 @@ export class OtherRows {
     }
   }
 
-  /** The body's fold, open until the person folds it (kept per row while the view lives). */
-  fold(row: SceneRow): State<boolean> {
-    let open = this.#folds.get(row.key);
-    if (!open) this.#folds.set(row.key, (open = new State(true)));
-    return open;
-  }
-
   /** The tree's row (Scene's `rowView` for a `place` row). */
   view(row: SceneRow): TreeRowView {
     return otherRowView(this, row);
@@ -306,7 +297,7 @@ export class OtherRows {
         this.#unavailable.delete(k);
         for (const said of [...this.#said]) if (said.startsWith(`${k}\0`)) this.#said.delete(said);
       }
-    for (const map of [this.#folds, this.#shown, this.#running] as Map<string, unknown>[])
+    for (const map of [this.#shown, this.#running] as Map<string, unknown>[])
       for (const k of map.keys())
         if (!keys.has(k) && !((this.#running.get(k)?.value ?? 0) > 0 && map === this.#running)) map.delete(k);
   }
@@ -315,7 +306,6 @@ export class OtherRows {
     for (const e of this.#edits.values()) clearTimeout(e.timer);
     this.#edits.clear();
     this.#running.clear();
-    this.#folds.clear();
     this.#shown.clear();
     for (const u of this.#unavailable.values()) u.stop?.();
     this.#unavailable.clear();
@@ -419,7 +409,7 @@ function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
 }
 
 /**
- * A body, mounted while unfolded (the inspector's) or while its row is open and drawn (the tree's compact one): its
+ * A body, mounted while picked (the inspector's) or while its row is open and drawn (the tree's compact one): its
  * context the view's with the structure and its debounced edits, a pending one cancelled as it unmounts (EC-224).
  */
 function Body(props: {
@@ -467,7 +457,7 @@ const rowKeyOf = (row: SceneRow) => (row.type === 'place-body' ? placeOfBody(row
 /** What in a compact body is a control: its presses are its own. */
 const Controls = 'button, select, input, textarea, a[href], [role="button"], [role="combobox"], [role="switch"]';
 
-/** The inspector of a picked other row: the row, the fold with its body, the primary action; a placeholder's state. */
+/** The inspector of a picked other row: the row, its body right under it, the primary action; a placeholder's state. */
 function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructViewContext }) {
   const { rows, row } = props;
   const part = rows.part(row);
@@ -489,21 +479,14 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
         <ViewEmpty>Its extension is not loaded yet.</ViewEmpty>
       </PinnedHeader>
     );
-  const open = rows.fold(row);
   return (
     <PinnedHeader header={header}>
       {part.view ? (
         <Show
           when={gone ? derive(gone, (g) => g !== undefined) : new State(false)}
-          fallback={() => (
-            <Expandable title={part.label} open={open} variant="concise">
-              {() => (
-                <Show when={open}>
-                  {() => <Body rows={rows} row={row} part={part} view={part.view!} ctx={props.ctx} />}
-                </Show>
-              )}
-            </Expandable>
-          )}
+          // the body right under the pinned header: the inspector is the row's already (the fold with its label is the
+          // tree row's inline body only, never a second one here)
+          fallback={() => <Body rows={rows} row={row} part={part} view={part.view!} ctx={props.ctx} />}
         >
           {() => <ViewEmpty>{derive(gone!, (g) => g ?? '')}</ViewEmpty>}
         </Show>

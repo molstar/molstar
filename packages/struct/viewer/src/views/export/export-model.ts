@@ -117,6 +117,9 @@ function changes<T>(s: ReadonlyState<T>, f: (v: T) => void): { unsubscribe(): vo
 
 const isPlan = (p: unknown): p is ExportPlan => !!p && typeof p === 'object' && 'width' in p && !('refused' in p);
 
+/** A crop this close to the frame's edges is the whole frame (v5's `isFullFrame`, 1e-5). */
+const Eps = 1e-5;
+
 /** The Image section (viewer › Export › Image & animation). */
 export class ExportImageModel {
   /** The section's output: `image`, or an `export-output` part's id (the Image | Animation switch). */
@@ -133,10 +136,15 @@ export class ExportImageModel {
   readonly name = new State('');
   /** v5's path tracer options, sent with the look's illumination on. */
   readonly illumination = new State({ extraIterations: 1, targetIterationTimeMs: 300 });
-  /** v5's Auto-crop: the render's own content box; on for a new export (the author's default, viewer › Export). */
+  /**
+   * v5's Auto-crop switch: on, every render crops to its content (the box shown follows it); on for a new export (the
+   * author's default, viewer › Export). Set through `setAutoCrop`.
+   */
   readonly autoCrop = new State(true);
-  /** A box drawn on the preview; none: the whole frame. */
+  /** Auto-crop off: the box (Crop's, a drag's); none: the whole frame. */
   readonly crop = new State<CropBox | undefined>(undefined);
+  /** A manual box, not the whole frame: Auto-crop off and a box (v5's `!auto && !isFullFrame`: Reset crop shows). */
+  readonly cropped: ReadonlyState<boolean>;
 
   readonly request: ReadonlyState<ImageRequest>;
   /** The request resolved (`export.image`'s rules): the plan, or the refusal's words. */
@@ -275,6 +283,7 @@ export class ExportImageModel {
     this.autoBox = derive([this.autoCrop, exp.preview, this.previewImage], (auto, state, img) =>
       auto && state === 'settled' && img ? this.#contentCrop(img, plugin.config.export.crop.autoMargin) : undefined,
     );
+    this.cropped = derive([this.autoCrop, this.crop], (auto, crop) => !auto && !!crop);
     this.reason = derive([this.plan, this.#blocked], (p, blocked) => ('refused' in p ? p.refused : blocked));
     this.output = derive([this.plan, this.format, this.autoCrop, this.crop], (p, f, auto, crop) => {
       if (!isPlan(p)) return p.refused;
@@ -419,10 +428,18 @@ export class ExportImageModel {
 
   /** The content box of a preview as a crop (fractions), grown by `padding` of its size a side inside the frame. */
   #contentCrop(img: PreviewImage, padding: number): CropBox {
-    const look = (this.plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
-      'main',
-    ).value;
-    const box = contentBox(img.data, img.width, img.height, look?.background.color ?? 0, img.transparent);
+    // the background the picture is drawn on: the canvas's, the shown one over the look's (a light theme's white), as
+    // v5 crops against the canvas's renderer's (plugin › Canvas › Image: the image pass draws with the canvas's)
+    const canvas = (
+      this.plugin.models as {
+        canvas?: {
+          look(v: string): ReadonlyState<CanvasLook>;
+          shownBackground(v: string): ReadonlyState<number | undefined>;
+        };
+      }
+    ).canvas;
+    const background = canvas?.shownBackground('main').value ?? canvas?.look('main').value.background.color ?? 0;
+    const box = contentBox(img.data, img.width, img.height, background, img.transparent);
     const r = withMargin(box, img.width, img.height, padding);
     return { x: r.x / img.width, y: r.y / img.height, width: r.width / img.width, height: r.height / img.height };
   }
@@ -477,28 +494,42 @@ export class ExportImageModel {
     return isPlan(p) ? p : { width: 100, height: 100 };
   }
 
+  /**
+   * A manual crop (a drawn box, Crop's, Delete's none): Auto-crop off and the box, one step (one write of the request).
+   * A box that is the whole frame is none (v5's `isFullFrame`).
+   */
   setCrop(box: CropBox | undefined) {
-    const c = box && clampCrop(box, this.#minCrop());
+    this.#manual(box && clampCrop(box, this.#minCrop()));
+  }
+
+  #manual(box: CropBox | undefined) {
+    const whole = box && box.x <= Eps && box.y <= Eps && box.width >= 1 - Eps && box.height >= 1 - Eps;
     batch(() => {
       this.autoCrop.set(false);
-      this.crop.set(c);
+      this.crop.set(whole ? undefined : box);
     });
   }
 
   /**
-   * Reset crop: back to Auto-crop, a new export's default (the whole frame is Auto-crop off, its own toggle); a drawn box
-   * dropped.
+   * v5's `toggleAutocrop`: on, every render crops to its content (the box follows); off, the whole frame (v5 resets the
+   * crop as it turns off). One step; a box kept from before goes either way.
    */
-  resetCrop() {
+  setAutoCrop(on: boolean) {
     batch(() => {
+      this.autoCrop.set(on);
       this.crop.set(undefined);
-      this.autoCrop.set(true);
     });
   }
 
+  /** v5's Reset crop: the whole frame (Auto-crop off, no box). One step. */
+  resetCrop() {
+    this.#manual(undefined);
+  }
+
   /**
-   * v5's Crop: once, the settled preview's content box with a tenth of its size around it (v5's padding), then a box
-   * like a drawn one (moved, resized). Waits for the preview to settle (`maxWaitMs`); none without a picture.
+   * v5's Crop (offered with Auto-crop off): once, the settled preview's content box with a tenth of its size around it
+   * (v5's padding), then a box like a drawn one (moved, resized). Waits for the preview to settle (`maxWaitMs`); none
+   * without a picture.
    */
   async cropToContent(): Promise<boolean> {
     await this.settled();
@@ -510,17 +541,18 @@ export class ExportImageModel {
 
   /** The crop moved by frame pixels (the arrows: 1, Shift 10). */
   nudge(dxPx: number, dyPx: number) {
-    const c = this.crop.value;
+    // the box shown (Auto-crop's too: moved, it is a manual one, as a drag's)
+    const c = this.shownCrop();
     const f = this.#frame();
-    if (c) this.crop.set(clampCrop({ ...c, x: c.x + dxPx / f.width, y: c.y + dyPx / f.height }, this.#minCrop()));
+    if (c) this.#manual(clampCrop({ ...c, x: c.x + dxPx / f.width, y: c.y + dyPx / f.height }, this.#minCrop()));
   }
 
   /** The crop's right and bottom edges moved by frame pixels, its top-left corner kept (Alt+arrows). */
   resizeCrop(dwPx: number, dhPx: number) {
-    const c = this.crop.value;
+    const c = this.shownCrop();
     if (!c) return;
     const f = this.#frame();
-    this.crop.set(dragCrop(c, 'se', dwPx / f.width, dhPx / f.height, this.#minCrop()));
+    this.#manual(dragCrop(c, 'se', dwPx / f.width, dhPx / f.height, this.#minCrop()));
   }
 
   /**
@@ -536,11 +568,7 @@ export class ExportImageModel {
    * an edge or a corner resizes, `move` moves. The box is then a drawn one: Auto-crop off (one state for the crop).
    */
   dragCrop(from: CropBox, handle: CropHandle, dx: number, dy: number) {
-    const box = dragCrop(from, handle, dx, dy, this.#minCrop());
-    batch(() => {
-      this.autoCrop.set(false);
-      this.crop.set(box);
-    });
+    this.#manual(dragCrop(from, handle, dx, dy, this.#minCrop()));
   }
 
   /** Asks the command (its dry run) whether it can run now: what the footer greys Download with. */

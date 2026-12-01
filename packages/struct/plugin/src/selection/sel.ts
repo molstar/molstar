@@ -92,6 +92,25 @@ export class Sel {
     return true;
   }
 
+  /**
+   * Every part of `loci` within this selection on at least one copy (a unit of its invariant id): a target naming a
+   * chain's copies at once (a band row standing for them) is selected where any copy has it (the toggle's test). A
+   * target of one unit a copy: `contains`.
+   */
+  containsOnACopy(loci: StructureElement.Loci): boolean {
+    // by invariant id: whether a copy holds its part (a later copy may, after one did not)
+    const held = new Map<number, boolean>();
+    for (const e of loci.elements) {
+      if (OrderedSet.size(e.indices) === 0) continue;
+      const id = e.unit.invariantId;
+      if (held.get(id)) continue;
+      const cur = this.units.get(e.unit.id);
+      held.set(id, !!cur && OrderedSet.isSubset(cur, e.indices));
+    }
+    for (const h of held.values()) if (!h) return false;
+    return true;
+  }
+
   /** Exactly the atoms of `loci`. */
   equals(loci: StructureElement.Loci): boolean {
     return loci.structure === this.structure && StructureElement.Loci.size(loci) === this.atoms && this.contains(loci);
@@ -157,25 +176,42 @@ export function sameUnits(loci: StructureElement.Loci, s: Structure): boolean {
 }
 
 /**
- * From the last pick to `to` along the structure's order, at `g` (Shift+click): in one unit, every element between
- * them; across units, `to` alone (a plain add).
+ * From the last pick to `to` along the structure's order, at `g` (Shift+click), unit by unit: in a unit both picks
+ * have, every element between them; a unit of `to` the last pick lacks, `to`'s part alone (a plain add). A pick on
+ * every copy (a band row standing for a chain's copies) spans on every copy.
  */
 export function spanBetween(
   from: StructureElement.Loci,
   to: StructureElement.Loci,
   g: Granularity,
 ): StructureElement.Loci {
-  const a = from.elements[0];
-  const b = to.elements[0];
-  if (!a || !b || a.unit.id !== b.unit.id) return to;
-  const lo = Math.min(OrderedSet.min(a.indices), OrderedSet.min(b.indices));
-  const hi = Math.max(OrderedSet.max(a.indices), OrderedSet.max(b.indices));
-  const span = StructureElement.Loci(to.structure, [
-    { unit: b.unit, indices: Interval.ofRange(lo as UnitIndex, hi as UnitIndex) as OrderedSet<UnitIndex> },
-  ]);
+  if (!from.elements.length || !to.elements.length) return to;
+  // the last pick's parts by unit (one, or a copy each): read once, not searched per part
+  const fromOf = new Map<number, OrderedSet<UnitIndex>>();
+  for (const a of from.elements) fromOf.set(a.unit.id, a.indices);
+  const elements: StructureElement.Loci['elements'][0][] = [];
+  let whole = true;
+  let spanned = false;
+  for (const b of to.elements) {
+    const a = fromOf.get(b.unit.id);
+    if (!a || !OrderedSet.size(a) || !OrderedSet.size(b.indices)) {
+      elements.push(b);
+      continue;
+    }
+    const lo = Math.min(OrderedSet.min(a), OrderedSet.min(b.indices));
+    const hi = Math.max(OrderedSet.max(a), OrderedSet.max(b.indices));
+    elements.push({
+      unit: b.unit,
+      indices: Interval.ofRange(lo as UnitIndex, hi as UnitIndex) as OrderedSet<UnitIndex>,
+    });
+    spanned = true;
+    if (whole && !(g === 'residue' && wholeResidueEnds(b.unit, lo, hi))) whole = false;
+  }
+  if (!spanned) return to;
+  const span = StructureElement.Loci(to.structure, elements);
   // ends already on whole residues (a pick at the residue level, the hover's): the range is the level's as it is, so
   // no expansion is made (a Shift hover's every move would copy the whole range, plugin › Performance)
-  if (g === 'element' || (g === 'residue' && wholeResidueEnds(b.unit, lo, hi))) return span;
+  if (g === 'element' || whole) return span;
   return applyGranularity(span, g);
 }
 

@@ -75,6 +75,7 @@ import {
   targetOfLoci,
   type TrackLayers,
 } from './describe.js';
+import type { SequenceSyncLimits } from './config.js';
 import { bandTracks, defaultBand } from './band.js';
 import { complexesOf, HasScheme, isZip, originOf, sourceLocations } from './runtime-util.js';
 import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequenceState } from './index.js';
@@ -635,7 +636,9 @@ export class SequenceRuntime {
     this.#state.wholeChains.set(gated);
     // past the size the band lights whole chains: every message gated
     const whole = { maxRuns: 0, maxLength: 0, over: 'units' as const };
-    const dispose = linkStructure(this.viewer, this.#side(ref, table), {
+    // the plugin's gate after the copies (`lociOfTarget`): Seq*'s counts the band's positions only; gated, Seq*'s whole
+    const after = gated ? undefined : limits;
+    const dispose = linkStructure(this.viewer, this.#side(ref, table, after), {
       complexes: [{ complex }],
       limits: gated ? { hover: whole, select: whole } : { hover: limits.hover, select: limits.select },
     });
@@ -692,16 +695,16 @@ export class SequenceRuntime {
    * commands (`hover.set` from the `sequence` surface, `selection.set`, `focus.set`), the plugin's models' changes as
    * Seq*'s targets; what the side itself sent never comes back.
    */
-  #side(ref: Ref, table: LinkTable): StructureSide {
+  #side(ref: Ref, table: LinkTable, limits?: { hover: SequenceSyncLimits; select: SequenceSyncLimits }): StructureSide {
     const ctx = this.#ctx;
     const run: typeof ctx.commands.run = (...a) => ctx.commands.run(...a);
     const hasHover = 'hover' in ctx.models;
-    const loci = (t: Location) => lociOfTarget(table, t);
+    const loci = (t: Location, gate?: 'hover' | 'select') => lociOfTarget(table, t, gate && limits?.[gate]);
     const person = { origin: 'person' as const };
     return {
       highlight: (t) => {
         if (!hasHover) return;
-        const l = t && loci(t);
+        const l = t && loci(t, 'hover');
         if (l) void run('hover.set', { target: bundleTarget(ref, l), surface: 'sequence' }, person);
         else void run('hover.clear', { surface: 'sequence' }, person);
       },
@@ -710,14 +713,14 @@ export class SequenceRuntime {
         // pointer input makes them a target at the selection's level and the bindings decide it as they decide the
         // canvas's (plugin › Events › Bindings: a click toggles, Shift extends, Cmd/Ctrl toggles; a double click's
         // second, its count 2, `sequence.dblclick`)
-        const l = loci(t);
+        const l = loci(t, 'select');
         if (!l) return;
         const modifiers = { shift: m.shift, control: m.mod, meta: false, alt: m.alt };
         ctx.input.gesture({ surface: 'sequence', gesture: 'click', loci: l, modifiers, count });
       },
       select: (t) => {
         // what Seq* selects itself (a drag, a key): the band's part of the selection; a click is `pick`'s
-        const l = t && loci(t);
+        const l = t && loci(t, 'select');
         if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
         // a click on nothing clears the selection of any kind (plugin › Selection › A selection of any kind)
         else if (!ctx.models.selection.isEmpty) void run('selection.clear', {}, person);

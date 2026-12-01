@@ -239,7 +239,8 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
     const gap = ctx.section.blocks
       ? Math.min(config.ruler.labelGap, Math.max(axis.width / 2, 24))
       : config.ruler.labelGap;
-    const step = labelStep(axis.scale, gap);
+    // positions are whole: a short system wide on screen (a 5-residue chain) steps by 1, never 0.2 (1.2, 1.79999…)
+    const step = Math.max(1, labelStep(axis.scale, gap));
     const ranges = axis.visible([]);
     const bases = prep.bases === true;
     // a numbering of its own (not a built-in, which labels every position) may not reach the whole system: the head

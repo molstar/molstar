@@ -143,9 +143,10 @@ describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts)
     m.nudge(4, 0);
     expect(m.crop.value!.x).toBeCloseTo(box.x + 4 / 400, 10);
     expect(m.request.value.crop).toEqual(m.crop.value);
-    // Reset crop: back to Auto-crop (a new export's)
+    // Reset crop: the whole frame (v5's), Auto-crop off
     m.resetCrop();
-    expect(m.request.value.crop).toBe('auto');
+    expect(m.request.value.crop).toBeUndefined();
+    expect(m.autoCrop.value).toBe(false);
     expect(m.crop.value).toBeUndefined();
     // Copy and Download: the image path's PNG, to the clipboard port and the save port
     const copied: Promise<Blob>[] = [];

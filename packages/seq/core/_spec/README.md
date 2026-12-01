@@ -2881,8 +2881,8 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `group.summary.stripPx`, `.maxStrips`                                             | 4 px, 4                                                                                                                | a folded group's values strip each (the values layer's thin look reads from 3 px), at most four (a folded row stays near one lane's height; the rest counted in its header)                                                                                                                                                                                                                                               |     |
 | `trackPadding`                                                                    | top 0, bottom 0                                                                                                        | a track's padding inside its well when its spec gives none (a host's default); never left or right: the horizontal is the axis                                                                                                                                                                                                                                                                                            |
 | `trackShape`                                                                      | `squircle`                                                                                                             | a track's well is a surface, so a squircle, its data clipped to it (the author's look); `square`, a box                                                                                                                                                                                                                                                                                                                   |
-| `heights`                                                                         | letters 20, ranges 36, values 32, ruler 22, secondary 16, variants 32, frame 16, rows 240, logo 48, pairs 64, grid 240 | a track's fixed height by its layers' types (the largest): what `heights: fixed` gives, and a lane-less track's (Track heights)                                                                                                                                                                                                                                                                                           |
-| `laneHeight`, `laneGap`, `lanePadding`                                            | 14, 2, 4                                                                                                               | a lane of ranges (a 12 px mark and its gap) and the padding above and below a band's lanes (one lane 22 px, two 36): Track heights                                                                                                                                                                                                                                                                                        |
+| `heights`                                                                         | letters 20, ranges 36, values 32, ruler 22, secondary 20, variants 32, frame 16, rows 240, logo 48, pairs 64, grid 240 | a track's fixed height by its layers' types (the largest): what `heights: fixed` gives, and a lane-less track's (Track heights)                                                                                                                                                                                                                                                                                           |
+| `laneHeight`, `laneGap`, `lanePadding`                                            | 14, 2, 4                                                                                                               | a lane of ranges (a 12 px mark and its gap) and the padding above and below a band's lanes (one lane 22 px, two 36): Track heights; `lanePadding` is the secondary layer's inset too (its blocks inside the track as a lane's marks, where an 8 px mark is left; a thin text track keeps a 1 px gap)                                                                                                                      |
 | `track.maxPx`, `track.overflow`, `track.empty`, `track.emptyPx`                   | 240 px; `scroll`; `note`, 18 px                                                                                        | a track of lanes is as tall as its lanes up to the cap (16 lanes and padding), then its lanes scroll inside it (`compact`: squeezed to the band; `density`: the rest in a density row; a track's `height: content` lifts the cap): Track heights; a track with no items in what it covers is a one-line row of `emptyPx`, with a quiet "no items" (`note`), the row alone (`collapse`) or its well (`keep`): Empty tracks |
 | `ranges.maxLanes`                                                                 | 1,000                                                                                                                  | the most lanes a layer packs: layout work a frame is bounded; the last lane is then the density row                                                                                                                                                                                                                                                                                                                       |
 | `rows.maxPx`                                                                      | 480 px                                                                                                                 | a rows band with no `height` is as tall as its rows up to this, then its rows scroll (an alignment wants more than features; the track's `height: content` lifts it)                                                                                                                                                                                                                                                      |
@@ -3385,25 +3385,26 @@ in page coordinates: what crosses strips; `bridge`, internal, once a bridge with
 - `ruler`: the section's axis labelled by a numbering (`numbering`: a built-in or one the system declares; unknown is
   `seq.render.numbering` and `ordinal` is used; a source's draws no tick until its labels are in, Numberings from a
   source). A tick at each label that is a multiple of a step of 1, 2 or 5 × 10ⁿ, the least whose ticks are
-  `ruler.labelGap` px apart; a label that does not fit (between the data box's edges and the labels already drawn, 6 px
-  apart at least, majors first) is skipped, never shrunk. Majors are the step's round values only: the step never counts
-  an insertion, so it holds across them, and a round value the numbering lacks (an IMGT gap) has no tick or label, no
-  insertion standing in for it. A label with an insertion code (`100A`, `111.1`) is a minor tick from 4 px a position
-  (`MinorScale`), labeled where it clears the labels drawn and the data box (one rule for the ruler: the order decides
-  who wins), majors first, then the minors nearest a drawn major first, then the shorter, then by position: a number
-  between every pair of majors where one fits, the insertion beside a round value (IMGT's 112.1 beside 112) before its
-  neighbour, a label wider than its own position too; decided at layout, never on a hover, so no jitter, and the hit
-  card names the rest (the author, 2026-11-20, replacing "within its own position's width", which left the comb of ticks
-  unnumbered at a mid zoom). A ruler track is unlabelled unless its spec names it; with more than one ruler over a view
-  (two chains' numberings, an against view) the spec names each (its chain, its scheme) and the name stays drawn: it is
-  the only sign whose numbers are which (intended, never a label the viewer adds). It labels the positions where they
-  are: a reversed axis counts down, a collapsed one labels its pieces. Where a text section prints a group's end number
-  (`group_labels` not `none`) the ruler draws the tick without its label: a position carries one label, the group's
-  (only where the ruler's numbering is the one the group labels print). Over a piece of more than 4,096 positions, or on
-  a built-in numbering, the labels are looked up by number (a tick a step), not a position at a time. **Units**
-  (`units`): `none` labels the number as its numbering does; `bases` labels an `ordinal` ruler in bp, kb or Mb chosen by
-  the step (`@molstar/core/util/number`'s `formatGenomic`: 7,668,402 at a base step, 7,668 kb at a kilobase one, 7.67 Mb
-  from 10 kb), one unit and one count of decimals a step; another numbering keeps its own labels. Why: the writer of a
+  `ruler.labelGap` px apart, at least 1 (positions are whole: a 5-residue chain wide on screen read 1.2, 1.79999…); a
+  label that does not fit (between the data box's edges and the labels already drawn, 6 px apart at least, majors first)
+  is skipped, never shrunk. Majors are the step's round values only: the step never counts an insertion, so it holds
+  across them, and a round value the numbering lacks (an IMGT gap) has no tick or label, no insertion standing in for
+  it. A label with an insertion code (`100A`, `111.1`) is a minor tick from 4 px a position (`MinorScale`), labeled
+  where it clears the labels drawn and the data box (one rule for the ruler: the order decides who wins), majors first,
+  then the minors nearest a drawn major first, then the shorter, then by position: a number between every pair of majors
+  where one fits, the insertion beside a round value (IMGT's 112.1 beside 112) before its neighbour, a label wider than
+  its own position too; decided at layout, never on a hover, so no jitter, and the hit card names the rest (the author,
+  2026-11-20, replacing "within its own position's width", which left the comb of ticks unnumbered at a mid zoom). A
+  ruler track is unlabelled unless its spec names it; with more than one ruler over a view (two chains' numberings, an
+  against view) the spec names each (its chain, its scheme) and the name stays drawn: it is the only sign whose numbers
+  are which (intended, never a label the viewer adds). It labels the positions where they are: a reversed axis counts
+  down, a collapsed one labels its pieces. Where a text section prints a group's end number (`group_labels` not `none`)
+  the ruler draws the tick without its label: a position carries one label, the group's (only where the ruler's
+  numbering is the one the group labels print). Over a piece of more than 4,096 positions, or on a built-in numbering,
+  the labels are looked up by number (a tick a step), not a position at a time. **Units** (`units`): `none` labels the
+  number as its numbering does; `bases` labels an `ordinal` ruler in bp, kb or Mb chosen by the step
+  (`@molstar/core/util/number`'s `formatGenomic`: 7,668,402 at a base step, 7,668 kb at a kilobase one, 7.67 Mb from 10
+  kb), one unit and one count of decimals a step; another numbering keeps its own labels. Why: the writer of a
   chromosome view says so, never inferred from the alphabet. **Where the numbering does not reach** (`unnumbered`;
   decided, the author, 2026-11-19, the Antibody's light chain: Kabat and IMGT number only the variable domain): a
   position past the numbering's labelled extent (before its first label or after its last, found once a numbering, of
@@ -4011,13 +4012,15 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   however many: EC-102); `stack` a block a row of the section's tracks, aligned at their first position, one zoom
   (EC-102, EC-115). Each block's label in a row above its tracks, faded at its strip's width; with
   `blocks.labels: ruler` a row whose first track draws a ruler has no label row: each label is on that ruler's line at
-  its block's start, on the numbers' baseline in their size, bold (`RulerNameFont`, `bold 10px sans`: one line of names
-  and numbers, the name the stronger; the label font's larger caps stood above the numbers), in the text's ink, and the
-  ruler's numbers clear it (`Placement.rulerLabels`, seeded into the ruler's fit; a chip's label, in its pill, is not),
-  each fitted to the room it is drawn in, the stride's rule unchanged; the runs' labels go on that line too, the groups'
-  brackets and the closing run stay in the foot. Why an option: a band (a structure's chains over a canvas) wants one
-  compact row; a figure of blocks keeps names and numbers apart. Lays are kept by the block and its first unit, so a pan
-  keeps them (by the block too: a stack's blocks all start at 0).
+  its block's start clear of the ruler well's rounded corner (`rulerInset`: the squircle rule over the well's height, at
+  least 2 px; as a letter sits in its cell, never on the well's edge), on the numbers' baseline in their size, bold
+  (`RulerNameFont`, `bold 10px sans`: one line of names and numbers, the name the stronger; the label font's larger caps
+  stood above the numbers), in the text's ink, and the ruler's numbers clear it (`Placement.rulerLabels`, seeded into
+  the ruler's fit; a chip's label, in its pill, is not), each fitted to the room it is drawn in, the stride's rule
+  unchanged; the runs' labels go on that line too, the groups' brackets and the closing run stay in the foot. Why an
+  option: a band (a structure's chains over a canvas) wants one compact row; a figure of blocks keeps names and numbers
+  apart. Lays are kept by the block and its first unit, so a pan keeps them (by the block too: a stack's blocks all
+  start at 0).
 - **A chip** (`isChip`): a block of form `whole` (a molecule's default: its every residue in one slot) or of one
   position. A chip is **one unit** of its section however many residues it stands for (`blockUnits`): its strip shows
   its first position's cell, its pill and its hit stand for every position (the hit's `extent`), and a pair's end on it

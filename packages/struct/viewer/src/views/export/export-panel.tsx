@@ -48,13 +48,22 @@ const R = `[${ViewerRoot}]`;
 defineStyles(
   'struct-viewer/export',
   `@layer msui.components {
-  ${R} [data-export-preview] {
-    position: relative;
+  /* the well: the picture centred in it, at most 80 units high (a tall frame narrower, never off to a side) */
+  ${R} [data-export-well] {
+    display: flex;
+    justify-content: center;
+    align-items: center;
     margin-inline: var(--msui-inner);
     min-height: calc(40 * var(--msui-unit));
     overflow: hidden;
     border-radius: var(--msui-radius-md);
     background: var(--msui-surface-sunken);
+  }
+  ${R} [data-export-preview] {
+    position: relative;
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
     touch-action: none;
     cursor: crosshair;
     /* a drag takes no selection: the page's selection over the picture tinted it as if selected */
@@ -65,7 +74,7 @@ defineStyles(
   ${R} [data-export-preview] img {
     display: block;
     width: 100%;
-    height: auto;
+    height: 100%;
     pointer-events: none;
   }
   ${R} [data-export-crop] {
@@ -89,13 +98,17 @@ defineStyles(
   ${R} [data-export-handle*='e'] { right: 0; }
   ${R} [data-export-handle='n'], ${R} [data-export-handle='s'] { left: calc(50% - var(--msui-unit)); }
   ${R} [data-export-handle='e'], ${R} [data-export-handle='w'] { top: calc(50% - var(--msui-unit)); }
-  /* the chip at the top's start: the drawn Legend is at the top's end (mirrored right to left), the axes at the bottom */
-  ${R} [data-export-autocrop] {
-    position: absolute;
+  /* the crop's controls a row under the well (v5's), never over the picture or the box's handles: the switch at the
+     start, Crop and Reset crop at the end */
+  ${R} [data-export-crop-controls] {
     display: flex;
+    align-items: center;
     gap: var(--msui-space-1);
-    top: var(--msui-space-1);
-    inset-inline-start: var(--msui-space-1);
+    margin-inline: var(--msui-inner);
+    min-height: var(--msui-control-height, calc(5 * var(--msui-unit)));
+  }
+  ${R} [data-export-crop-controls] > [data-export-spacer] {
+    flex: 1;
   }
   ${R} [data-export-camera] {
     display: grid;
@@ -172,18 +185,27 @@ const HandleCursor: Record<Exclude<CropHandle, 'move'>, string> = {
   se: 'nwse-resize',
 };
 
+/** The preview's most height: the well's 80 units (a tall frame's picture narrower, centred). */
+const PreviewMostHeight = 'calc(80 * var(--msui-unit))';
+
 /**
- * The preview: the frame's picture at the panel's width, the dashed crop box over it with a handle on each edge and
- * corner, the Auto-crop chip. A drag on a handle resizes the box, inside it moves it, outside draws a new one; the
- * pointer's down takes no selection (the page's selection over the picture was the "selected" tint).
+ * The preview: the frame's picture centred in its well, the dashed crop box over it with a handle on each edge and
+ * corner; under the well, the crop's controls (v5's `CropControls`): the Auto-crop switch, and with it off Crop and,
+ * while the box is not the whole frame, Reset crop. A drag on a handle resizes the box, inside it moves it, outside
+ * draws a new one (a manual crop: Auto-crop off); the pointer's down takes no selection (the page's selection over the
+ * picture was the "selected" tint).
  */
-function Preview(props: { model: ExportImageModel; image: ReadonlyState<string | undefined> }) {
+export function Preview(props: { model: ExportImageModel; image: ReadonlyState<string | undefined> }) {
   const { model } = props;
   let surface!: HTMLElement;
-  // Auto-crop's box once claimed (a settled preview's), else the drawn one
+  // Auto-crop's box once claimed (a settled preview's), else the manual one
   const box = derive([model.crop, model.autoCrop, model.autoBox], () => model.shownCrop());
-  // a drawn box is on (Crop's, a drag's): Crop pressed, as Auto-crop is while it is on
-  const drawn = derive([model.crop, model.autoCrop], (c, auto) => !!c && !auto);
+  // the picture's size in the well: the frame's aspect, the well's width or its most height, whichever is less
+  const size = derive(model.previewImage, (img) => {
+    if (!img) return '';
+    const ratio = +(img.width / img.height).toFixed(4);
+    return `aspect-ratio: ${img.width} / ${img.height}; width: min(100%, calc(${PreviewMostHeight} * ${ratio}))`;
+  });
   const at = (e: PointerEvent) => {
     const r = surface.getBoundingClientRect();
     return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
@@ -239,7 +261,9 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
   surface = (
     <div
       data-export-preview=""
-      tabIndex={0}
+      style={size}
+      // focusable once it has a picture (a size): before, a 0 × 0 stop in the tab order
+      tabIndex={derive(model.previewImage, (img) => (img ? 0 : undefined))}
       aria-label="The frame: drag to crop, drag the crop's edges and corners to resize it, arrows move it, Delete clears it"
       onPointerDown={down}
       onKeyDown={key}
@@ -254,36 +278,35 @@ function Preview(props: { model: ExportImageModel; image: ReadonlyState<string |
           </div>
         )}
       </Show>
-      <span data-export-autocrop="" onPointerDown={(e: PointerEvent) => e.stopPropagation()}>
-        {/* which crop is on, pressed and marked (the accent's wash): both read alike over a picture otherwise */}
-        <Button
-          size="xs"
-          pressed={model.autoCrop}
-          variant={derive(model.autoCrop, (on) => (on ? 'primary' : 'default'))}
-          onClick={() => model.autoCrop.set(!model.autoCrop.value)}
-        >
-          Auto-crop
+    </div>
+  ) as HTMLElement;
+  const off = derive(model.autoCrop, (on) => !on);
+  return (
+    <div class="msui-block" style="display: grid; gap: var(--msui-space-1);">
+      <div data-export-well="">{surface}</div>
+      <div data-export-crop-controls="" role="toolbar" aria-label="Crop">
+        {/* v5's switch, its state in its label ("Auto-crop On", "Auto-crop Off") and pressed */}
+        <Button size="xs" icon="crop" pressed={model.autoCrop} onClick={() => model.setAutoCrop(!model.autoCrop.value)}>
+          {derive(model.autoCrop, (on) => `Auto-crop ${on ? 'On' : 'Off'}`)}
         </Button>
-        <Button
-          size="xs"
-          pressed={drawn}
-          variant={derive(drawn, (on) => (on ? 'primary' : 'default'))}
-          onClick={() => void model.cropToContent()}
-        >
-          Crop
-        </Button>
-        {/* Reset crop while the crop is not a new export's (Auto-crop) */}
-        <Show when={derive([model.crop, model.autoCrop], (c, a) => !!c || !a)}>
+        <span data-export-spacer="" />
+        <Show when={off}>
+          {() => (
+            <Button size="xs" onClick={() => void model.cropToContent()}>
+              Crop
+            </Button>
+          )}
+        </Show>
+        <Show when={model.cropped}>
           {() => (
             <Button size="xs" onClick={() => model.resetCrop()}>
               Reset crop
             </Button>
           )}
         </Show>
-      </span>
+      </div>
     </div>
-  ) as HTMLElement;
-  return surface;
+  );
 }
 
 /**

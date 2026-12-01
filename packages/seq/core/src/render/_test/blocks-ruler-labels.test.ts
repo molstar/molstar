@@ -72,8 +72,12 @@ describe('block labels on the ruler line', () => {
     expect(p.labelRow).toBe(0);
     expect(p.rulerLabelY).toBe(p.strips.bandY[0]);
     expect(p.rulerLabelN).toBe(2);
-    expect(p.rulerLabels[0]).toBeGreaterThanOrEqual(p.strips.axes[0].x0);
-    expect(p.rulerLabels[2]).toBeGreaterThanOrEqual(p.strips.axes[1].x0);
+    // each clear of its ruler well's rounded corner, as a letter sits inside its cell: never on the well's edge
+    for (const i of [0, 1]) {
+      const inset = p.rulerLabels[2 * i] - p.strips.axes[i].x0;
+      expect(inset).toBeCloseTo(p.rulerInset, 6);
+      expect(inset).toBeGreaterThan(4);
+    }
     // each block's numbers clear its label (and still number it): both blocks
     const lays = rulerLays(f);
     expect(lays).toHaveLength(2);

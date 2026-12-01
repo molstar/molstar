@@ -8,7 +8,7 @@
 
 // Scene as a rail tab (viewer › Scene): the toolbar (Preset and Styles open the command menu at their group; Search in
 // the toolbar's place; Component options, the look's defaults in a popover), the tree, the inspector of the picked row
-// at a fixed height. All state is `SceneTreeModel`'s and `SceneInspectorModel`'s; this only draws it, and every action
+// in the room under it. All state is `SceneTreeModel`'s and `SceneInspectorModel`'s; this only draws it, and every action
 // is a command.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
@@ -60,8 +60,6 @@ import { placeOf } from './scene-other.js';
 
 /** Scene's own place in the rail. */
 export const SceneId = 'core.tab.scene';
-/** The inspector's height (px): fixed, so the tree above keeps its place as rows are picked. */
-export const InspectorHeightPx = 320;
 
 /** A type's icon on the strip. */
 const TypeIcons: Record<string, IconName> = {
@@ -645,7 +643,10 @@ function LazyFocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; ru
   return <Show when={chunk}>{(m) => m.FocusView(props)}</Show>;
 }
 
-/** The inspector at a fixed height: the picked node's, a hint when none is; it closes when the node goes (EC-37). */
+/**
+ * The inspector, the room under the tree down to the pane's bottom (ui's `viewPart('rest')`): the picked node's, a hint
+ * when none is; it closes when the node goes (EC-37).
+ */
 function Inspector(props: {
   model: SceneInspectorModel;
   tree: SceneTreeModel;
@@ -681,11 +682,7 @@ function Inspector(props: {
     </For>
   );
   return (
-    <section
-      aria-label="Inspector"
-      data-scene-inspector=""
-      style={`height: ${InspectorHeightPx}px; box-sizing: border-box; flex: none; display: flex; flex-direction: column; min-height: 0;`}
-    >
+    <section aria-label="Inspector" data-scene-inspector="" {...viewPart('rest')} style="box-sizing: border-box;">
       <Show
         when={derive(props.tree.picked, (p) => p === FocusKey)}
         fallback={() => <DensityOr tree={props.tree} fallback={orNodes} />}
@@ -703,7 +700,7 @@ export function pickSequenceRow(tree: SceneTreeModel, structure: string | undefi
   if (row) tree.pickNode(row.key);
 }
 
-/** The default Scene (a `rail-tab` part's view, `fill`: the tree as tall as its rows, shrinking to scroll; the inspector keeps its height). */
+/** The default Scene (a `rail-tab` part's view, `fill`: the tree as tall as its rows, shrinking to scroll; the inspector the room under it). */
 export const SceneView = domView<StructViewContext>(({ ctx }) => {
   // as the person's, a drag's runs one gesture (one undo step, `coalesce`)
   const run = (id: string, args: object = {}, options?: { gesture?: string }) =>

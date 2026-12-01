@@ -1596,12 +1596,16 @@ selections are the saved form.
   mode on (F-SEL-2) and takes the `select` gesture only: another gesture joins when its pick reads a level at run time
   (hover with the toolbar's level sets), its level `config.interaction.granularity.*` until then; `selection.set-mode`
   is the canvas's click mode (`config.interaction.clickMode`, `interact`).
-- **Toggle** removes the target when all of it is selected, else adds it. **Extend** takes the span from the last pick
-  to the target along the structure's order in one unit, at the granularity (across units, or with no pick, the target
-  alone), and toggles it: removed when all of it is selected, else added (v5's toggle-extend). Every pick and toggle
-  sets `lastPicked`, a removal too (v5's reference), the band's clicks and Scene's `selection.set` too; a selection no
-  pick made unsets it (a clear, a restore, a replace, a change `sync` makes: an undo or a session that gives a structure
-  a new version). Why: the span must start from what the person picked last, never from a part a restore took away.
+- **Toggle** removes the target when all of it is selected, else adds it; a target on a chain's copies (a band row
+  standing for them) is selected where any copy has all of its part (`Sel.containsOnACopy`): a click on a residue a copy
+  has selected removes it from every copy, else adds it to every copy (a row shows a residue selected when any copy has
+  it). **Extend** takes the span from the last pick to the target along the structure's order unit by unit, at the
+  granularity (in each unit both picks have; a unit only the target has, or no pick, the target's part alone: a pick on
+  every copy, a band row's, spans on every copy), and toggles it: removed when all of it is selected, else added (v5's
+  toggle-extend). Every pick and toggle sets `lastPicked`, a removal too (v5's reference), the band's clicks and Scene's
+  `selection.set` too; a selection no pick made unsets it (a clear, a restore, a replace, a change `sync` makes: an undo
+  or a session that gives a structure a new version). Why: the span must start from what the person picked last, never
+  from a part a restore took away.
 - **The Shift gesture is one** (the author, 2026-11-30: "it should be consistent across everything"): the span is the
   selection model's `extendSpan(ref, loci)`; Extend applies it and, while Shift is held (`models.hover.shift`: the
   canvas's pointer tells it, a surface without one and the viewer's keys by `hover.shift { on }`, transient), the
@@ -2364,7 +2368,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background
   (`models.canvas.backgroundSet`: a `canvas.set` of origin `person` with a background color, any color; a look restored
   by undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's
-  shows again. An image is always of the look's background.
+  shows again. An image asks for the look's background, but the engine's image pass draws with the canvas's renderer:
+  the picture is of the background shown (open: the look's needs the pass to honour `renderer.backgroundColor`).
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
   and on each change: pixel scale, resolution mode, pick scale and transparency (the canvas context), multi-sampling
@@ -2442,21 +2447,22 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`); `refuse` fails the
   request (`struct.export.untileable`). The grid is known when the frame resolves.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
-  canvas's props (the image as the canvas draws it), the look's background (never the shown one), the request's
-  transparency and overlays (axes, scale drawn into the pixels; the Legend, the themes in use as the canvas corner has
-  them, `lookMenu.legends`, drawn over the top-right corner after a crop and into every frame of a video, the top-left
-  mirrored when the document reads right to left: `legend-overlay.ts`, its swatches and a gradient's ramp (its first and
-  last labels at its ends) into the RGBA, its words through a 2D canvas where the platform has one), illumination at
-  `config.illumination.exportIterations`, or, a person's choice on the request, v5's
-  `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's iterations doubled that many times, an
-  iteration's target time as the tracer's `targetFps`). The canvas, its props, the scene and the camera are untouched;
-  the export is never a step (`output`).
+  canvas's props (the image as the canvas draws it), the look's background asked for (the pass draws the canvas's: the
+  shown one, `drawnBackground`), the request's transparency and overlays (axes, scale drawn into the pixels; the Legend,
+  the themes in use as the canvas corner has them, `lookMenu.legends`, drawn over the top-right corner after a crop and
+  into every frame of a video, the top-left mirrored when the document reads right to left: `legend-overlay.ts`, its
+  swatches and a gradient's ramp (its first and last labels at its ends) into the RGBA, its words through a 2D canvas
+  where the platform has one), illumination at `config.illumination.exportIterations`, or, a person's choice on the
+  request, v5's `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's iterations doubled that many
+  times, an iteration's target time as the tracer's `targetFps`). The canvas, its props, the scene and the camera are
+  untouched; the export is never a step (`output`).
 - **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
-  rendered); `auto` is the render's content box (pixels not the background's, or not transparent) with a margin of
-  `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame (`withMargin`), at least `minPx`
-  a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at the picture's border). PNG by
-  core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder
-  (`OffscreenCanvas`), else `struct.export.format-unsupported`.
+  rendered); `auto` is the render's content box (pixels not the background drawn, the canvas's renderer's as v5's
+  `canvasProps.renderer.backgroundColor`, or not transparent: a light theme's white read as content made the whole
+  frame) with a margin of `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame
+  (`withMargin`), at least `minPx` a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at
+  the picture's border). PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by
+  the platform's encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`.
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames). Streaming the crop and the rows is
   a TODO.
@@ -2705,8 +2711,12 @@ and SeqViewSpec loading work with no UI (a host, a test).
   engine's defaults without the canvas feature), sent again when a tone changes. A frame rebinds; only a scene change (a
   structure added or removed) walks the structures again for an unlinked SeqViewSpec. Measured at 50,000 residues (20
   chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
-- **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`); a structure of more
-  than `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
+- **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`) on the band's
+  positions, and the same limits again on what reaches the structure, every copy counted (`lociOfTarget`: 100 positions
+  of a row standing for 60 copies are 6,000 residues; past them whole chains, or nothing with `skip`). Why: the limit is
+  on residues reaching the structure; Seq\* sees one row. A row's copies share one join and one index set a hover (no
+  list and sort a copy: `link.quick.ts`, 24 KB a hover down to 5 KB). A structure of more than
+  `config.sequence.syncLimits.residues` (50,000) polymer residues links whole chains only
   (`plugin.models.sequence.wholeChains`, the band's "whole chains" line).
 - **Loading** (F-LOAD-8): `data.load-svs` (`url`, `data`, `file`; exactly one, EC-244), formats `svsj` (a SeqViewSpec
   tree as JSON, its root `spec`) and `seqx` (Seq\*'s archive, read by its `readArchive` with its bounds). One step (a
@@ -2732,32 +2742,36 @@ and SeqViewSpec loading work with no UI (a host, a test).
   with it. An agent's turn or a gesture is the run's `gesture` (`sequence.edit` coalesces): one step; the plugin has no
   `agent` origin, so an agent's edit runs as the person's.
 - **Band** (`band.ts`, eager and small; Seq\* loads only when the band shows something): per structure the chains shown
-  (`label_asym_id`), apart (a section a chain) or together, the tracks in order (the built-in ones `ruler`, `letters`
-  and `secondary`, named Ruler, Residues and Secondary structure; default all three, in that order) and the letters'
-  scheme (Seq\*'s, by name; `default` the alphabet's own). Together is one section of the complex, a block a chain
-  (`copies: 'each'`, never Seq\*'s merged `×N` block, whose hover is every copy's) on one row under one ruler. A chain
-  of `CollapsedCopies` (10) copies or more (an assembly's: one chain under its operators) is its first unit alone, with
-  its operator, labelled with that chain's count (`A ×60 · copy 1`): hover and selection act on that copy; distinct
-  chains of one entity stay blocks of their own. Why: sixty blocks of one chain read wrong, and one copy lit is what a
-  residue hovered means. The secondary structure is `ranges` rows (positions `label_seq_id - 1`, `category` helix,
-  strand or turn), an element of Mol\*'s computed assignment where the structure has it, else the model's own
-  (`struct_conf`, `struct_sheet_range`; a file's bends are turns, a computed one's are not), described only while its
-  track is shown. Rows are computed once a chain's copies (its entity and invariant id), a node a unit on it
-  (`ss-u<i>`), the copies sharing their rows. Why on the unit: a node on the molecule is every unit's of it, so an
-  element hovered would light every copy (a residue lights one); the collapsed copies above keep the nodes few (an
-  assembly of 60 copies is one unit). A structure with no computed assignment yet gets one attached (the cartoon's own
-  computation, made once; DSSP where the file has none) and is described again with it when it still shows (a settle
-  waits). Why: the band shows what the cartoon draws, and a file without helices and sheets is not left blank. Why the
-  complex on one row: Seq\*'s complex layout is the band's point (the author: chains on one track as a complex, not a
-  line each). The text view (the `text` and `compact` styles) is one section of the complex, its column centred
-  (`align: center`), its lines whole groups of 10 (Seq\*'s default `group`) across the width, one numbering (each line's
-  first and each group's end; the band's ruler track left out of it, its ticks would crowd them); it has no `height`:
-  the host's room fills it (Seq\*'s `setFillHeight`), and `compact` shows it in Seq\*'s compact density
-  (`setTextDensity`), the view's choice as the style is. `plugin.models.sequence.chains(structure)`: its polymer chains
-  (`label_asym_id`, author id, entity description), each once in its order, what `set-chains` takes (a checklist's rows;
-  cached by the structure's data); `chainsOf(structure)` the same as a state, read again at each write of the engine's
-  data (one asked before its data waits for it; a structure gone leaves none held), and `shownChains` the shown
-  structure's. The band's commands are the command menu's Sequence group (`sequence`).
+  (`label_asym_id`), apart (a section a chain, the chain a block of it: named on its ruler's line, as together; a
+  section of a unit alone is a strip with no name) or together, the tracks in order (the built-in ones `ruler`,
+  `letters` and `secondary`, named Ruler, Residues and Secondary structure; default all three, in that order) and the
+  letters' scheme (Seq\*'s, by name; `default` the alphabet's own). Together is one section of the complex, a block a
+  chain (`copies: 'each'`, never Seq\*'s merged `×N` block: Seq\* merges every chain with copies, two included, the
+  plugin only past `CollapsedCopies`, its row joined to the copies by the link) on one row under one ruler. A chain of
+  `CollapsedCopies` (10) copies or more (an assembly's: one chain under its operators) is one block for them all, its
+  first copy's row naming no operator, labelled with the count (`A ×60`): the link joins it to every copy, so its hover
+  and its selection (the one click model) mark every copy it stands for; Every chain apart is a section a chain, its
+  copies collapsed as together (a section a copy would be 18,000 on a 60 × 300 assembly); distinct chains of one entity
+  stay blocks of their own. Why: sixty blocks of one chain read wrong together, and a row that stands for sixty copies
+  marks them all (the author, 2026-12-01: "selection too, mark all copies"). The secondary structure is `ranges` rows
+  (positions `label_seq_id - 1`, `category` helix, strand or turn), an element of Mol\*'s computed assignment where the
+  structure has it, else the model's own (`struct_conf`, `struct_sheet_range`; a file's bends are turns, a computed
+  one's are not), described only while its track is shown. Rows are computed once a chain's copies (its entity and
+  invariant id), a node a unit on it (`ss-u<i>`), the copies sharing their rows. Why on the unit: a node on the molecule
+  is every unit's of it, so an element hovered would light every copy (a residue lights one); the collapsed copies above
+  keep the nodes few (an assembly of 60 copies is one unit). A structure with no computed assignment yet gets one
+  attached (the cartoon's own computation, made once; DSSP where the file has none) and is described again with it when
+  it still shows (a settle waits). Why: the band shows what the cartoon draws, and a file without helices and sheets is
+  not left blank. Why the complex on one row: Seq\*'s complex layout is the band's point (the author: chains on one
+  track as a complex, not a line each). The text view (the `text` and `compact` styles) is one section of the complex,
+  its column centred (`align: center`), its lines whole groups of 10 (Seq\*'s default `group`) across the width, one
+  numbering (each line's first and each group's end; the band's ruler track left out of it, its ticks would crowd them);
+  it has no `height`: the host's room fills it (Seq\*'s `setFillHeight`), and `compact` shows it in Seq\*'s compact
+  density (`setTextDensity`), the view's choice as the style is. `plugin.models.sequence.chains(structure)`: its polymer
+  chains (`label_asym_id`, author id, entity description), each once in its order, what `set-chains` takes (a
+  checklist's rows; cached by the structure's data); `chainsOf(structure)` the same as a state, read again at each write
+  of the engine's data (one asked before its data waits for it; a structure gone leaves none held), and `shownChains`
+  the shown structure's. The band's commands are the command menu's Sequence group (`sequence`).
   `sequence.set-chains { structure?, chains: 'all' | ids, apart? }` (a chain the structure's polymers lack: `invalid`),
   `sequence.add-track`, `sequence.remove-track`, `sequence.set-tracks { structure?, tracks }` (the tracks in order, one
   step: Show all; an unknown track: `invalid`), `sequence.set-colors { structure?, theme, params? }`: each a `commit`

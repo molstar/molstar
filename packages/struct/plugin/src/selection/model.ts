@@ -423,7 +423,9 @@ export class StructSelectionModel {
           next = current?.intersect(loci);
           break;
         case 'toggle':
-          if (current?.contains(loci)) {
+          // a target on a chain's copies (a band row standing for them) is selected where any copy has it: a click
+          // removes it from every copy, else adds it to every copy (plugin › Selection › Toggle)
+          if (current?.containsOnACopy(loci)) {
             next = current.subtract(loci);
             removed = true;
           } else {

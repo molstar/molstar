@@ -496,7 +496,7 @@ export const DefaultRenderConfig: RenderConfig = {
     ranges: 36,
     values: 32,
     ruler: 22,
-    secondary: 16,
+    secondary: 20,
     variants: 32,
     frame: 16,
     rows: 240,

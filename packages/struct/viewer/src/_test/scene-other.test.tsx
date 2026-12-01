@@ -11,7 +11,7 @@
 // the marker (a row and a body only), live in one tree. The row's chrome is the viewer's, its content the extension's:
 // shown only while `when` holds (EC-222), asked again as its state changes (EC-40), busy while its command runs, Open,
 // a double-click and the inspector's primary action running `opens` (Enter picks only), a pending edit cancelled as the body
-// folds or the structure goes (EC-224); a lazy part's stub row before its chunk loads.
+// unmounts (its row unpicked) or the structure goes (EC-224); the inspector's body right under its pinned row, no fold; a lazy part's stub row before its chunk loads.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { domView, flush, flushFrame } from '@molstar/ui/dom';
@@ -215,7 +215,7 @@ describe("Scene's other rows", () => {
     expect(pings()).toEqual(['open', 'eye:false']);
   });
 
-  it('a double-click opens it, Enter picks it only; picked, the inspector: the row, the body in its fold, the primary action', async () => {
+  it('a double-click opens it, Enter picks it only; picked, the inspector: the row, its body, the primary action', async () => {
     await open();
     const row = placeRow('stand.row.other');
     row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -241,7 +241,25 @@ describe("Scene's other rows", () => {
     expect(inspector().textContent).not.toContain('Open the');
   });
 
-  it('EC-224: an edit pending when the body folds is cancelled; one left alone runs once', async () => {
+  it("every extension row's inspector: the body right under the pinned row, no second fold titled with its label", async () => {
+    await open();
+    for (const [id, label, body] of [
+      ['stand.row.other', 'Stand-in row', '[data-stand]'],
+      ['marker.row.main', 'Marker', '[data-marker="body"]'],
+    ] as const) {
+      await click(placeRow(id));
+      const i = inspector();
+      expect(i.querySelector(`[data-struct-other-body="${id}"] ${body}`), id).toBeTruthy();
+      // no fold in the inspector: neither a toggle nor a title with the row's label but the pinned row's own
+      expect(i.querySelector('[aria-expanded]'), id).toBeNull();
+      const titled = [...i.querySelectorAll<HTMLElement>('*')].filter(
+        (e) => e.childElementCount === 0 && e.textContent?.trim() === label,
+      );
+      expect(titled, id).toHaveLength(1);
+    }
+  });
+
+  it('EC-224: an edit pending when the body unmounts (its row unpicked) is cancelled; one left alone runs once', async () => {
     await open();
     await click(placeRow('stand.row.other'));
     const edit = () => inspector().querySelector<HTMLButtonElement>('[data-stand] button')!;
@@ -252,8 +270,8 @@ describe("Scene's other rows", () => {
       vi.advanceTimersByTime(100);
       expect(pings()).toEqual(['edit']);
       edit().click();
-      // the fold closed: the body unmounts, its pending edit goes
-      inspector().querySelector<HTMLButtonElement>('button[aria-expanded="true"]')!.click();
+      // the row unpicked: the body unmounts, its pending edit goes
+      placeRow('stand.row.other').click();
       flush();
       expect(inspector().querySelector('[data-struct-other-body]')).toBeNull();
       vi.advanceTimersByTime(100);
@@ -329,8 +347,9 @@ describe("Scene's other rows", () => {
     const b = inspector().querySelector<HTMLButtonElement>('[data-stand] button')!;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      inspector().querySelector<HTMLButtonElement>('button[aria-expanded="true"]')!.click();
+      placeRow('stand.row.stray').click();
       flush();
+      expect(inspector().querySelector('[data-struct-other-body]')).toBeNull();
       b.click();
       vi.advanceTimersByTime(1000);
       expect(pings()).toEqual([]);

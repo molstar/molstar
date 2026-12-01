@@ -159,6 +159,8 @@ export function fakeImagePass(
 ) {
   const calls: { width: number; height: number; options?: ImagePixelsOptions; tiles: number }[] = [];
   const props: Record<string, unknown>[] = [];
+  // the canvas's renderer's background, as the engine's pass draws with it (`withImagePass` gives it); else the props'
+  const drawnOn: { background?: () => number } = {};
   const pass = {
     setProps: (p: Record<string, unknown>) => props.push(p),
     untileableEffects: () => options.untileable ?? [],
@@ -171,7 +173,9 @@ export function fakeImagePass(
       for (let i = 0; i < tiles.length; ++i) await o?.onTile?.(i, tiles.length);
       calls.push({ width, height, ...(o ? { options: o } : {}), tiles: tiles.length });
       const data = new Uint8Array(region.width * region.height * 4);
-      const bg = ((props.at(-1)?.renderer as { backgroundColor?: number } | undefined)?.backgroundColor ?? 0) as number;
+      const bg =
+        drawnOn.background?.() ??
+        (((props.at(-1)?.renderer as { backgroundColor?: number } | undefined)?.backgroundColor ?? 0) as number);
       const cx = width / 2;
       const cy = height / 2;
       const r = Math.min(width, height) / 4;
@@ -187,7 +191,7 @@ export function fakeImagePass(
       return { data, width: region.width, height: region.height, grid };
     },
   };
-  return { pass, calls, props };
+  return { pass, calls, props, drawnOn };
 }
 
 /** The stand-in canvas given the fake image pass and the device's limits. */
@@ -200,5 +204,6 @@ export function withImagePass(
     getImagePass: () => fake.pass,
     graphics: { resources: { limits: { maxRenderbufferSize: maxTarget, maxTextureSize: maxTarget } } },
   });
+  fake.drawnOn.background = () => standIn.canvas3d.props.renderer.backgroundColor as number;
   return standIn;
 }
