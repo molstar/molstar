@@ -58,7 +58,8 @@ export interface ButtonProps {
   rowState?: MaybeReactive<boolean | undefined>;
   /**
    * A row's async state (styles §8.5): from the press until its work settles (`Pending`), a spinner in place of its
-   * icon, disabled, `aria-busy`, and shown in a row while idle (a state of the row, `data-row-state`).
+   * icon, inert to a press but focusable (`aria-disabled`), `aria-busy`, and shown in a row while idle (a state of the
+   * row, `data-row-state`).
    */
   busy?: MaybeReactive<boolean | undefined>;
   /** Stretches across its container (the apply button ending a form). */
@@ -70,15 +71,18 @@ export interface ButtonProps {
 export function Button(props: ButtonProps) {
   const reason = props.reason;
   const busy = props.busy === undefined ? undefined : held(props.busy, false);
-  const disabled =
-    busy === undefined ? props.disabled : derive([busy, held(props.disabled, false)], (b, d) => !!(b || d));
   const rowState =
     busy === undefined
       ? props.rowState
       : props.rowState === undefined
         ? busy
         : derive([busy, held(props.rowState, false)], (b, r) => !!(b || r));
-  const blocked = reason === undefined ? undefined : derive(held(reason, undefined), (r) => (r ? 'true' : undefined));
+  // greyed and inert to a press, but focusable (`aria-disabled`): a reason, or busy (a keyboard's press keeps its focus
+  // through the work; native `disabled` would drop it to the page's body)
+  const blocked =
+    reason === undefined && busy === undefined
+      ? undefined
+      : derive([held(reason, undefined), busy ?? held(false, false)], (r, b) => (r || b ? 'true' : undefined));
   const tip =
     reason === undefined
       ? props.title
@@ -121,14 +125,14 @@ export function Button(props: ButtonProps) {
       }
       aria-disabled={blocked}
       aria-keyshortcuts={props['aria-keyshortcuts']}
-      disabled={disabled}
+      disabled={props.disabled}
       aria-busy={busy === undefined ? undefined : derive(busy, (b) => (b ? 'true' : undefined))}
       aria-pressed={props.pressed}
       aria-expanded={props['aria-expanded']}
       aria-controls={props['aria-controls']}
       data-row-state={rowState === undefined ? undefined : derive(held(rowState, false), (v) => (v ? '' : undefined))}
       onClick={(e: MouseEvent) => {
-        if (reason !== undefined && held(reason, undefined).value) return;
+        if ((reason !== undefined && held(reason, undefined).value) || busy?.value) return;
         props.onClick?.(e);
       }}
     >

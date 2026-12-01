@@ -20,7 +20,7 @@ export const ListLeastRows = 7;
 
 /**
  * The height (a CSS length) of a virtual list in a body that scrolls (styles §8.4, one scroll): as tall as its `count`
- * rows (`--msui-row` each), at most half its part (`viewPart('rest')`, a size container: the list grows with the
+ * rows (`--msui-row` each), at most half its part (a `ViewSplit` part, a size container: the list grows with the
  * inspector), never under `ListLeastRows` rows; past that the list scrolls itself (its window needs a bound).
  */
 export function listHeight(count: number): string {

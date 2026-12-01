@@ -221,7 +221,7 @@ describe("Scene's other rows", () => {
       // one row pattern (ui's `Pending`, styles §8.5): the eye shows the spinner, disabled; the row says it
       expect(row.getAttribute('aria-busy')).toBe('true');
       expect(eye().getAttribute('aria-busy')).toBe('true');
-      expect(eye().disabled).toBe(true);
+      expect(eye().getAttribute('aria-disabled')).toBe('true');
       expect(eye().querySelector('.msui-button-spin')).toBeTruthy();
       expect(button(row, 'Open the stand-in plot')).toBeUndefined();
     } finally {
@@ -229,7 +229,7 @@ describe("Scene's other rows", () => {
     }
     await settle();
     expect(row.hasAttribute('aria-busy')).toBe(false);
-    expect(eye().disabled).toBe(false);
+    expect(eye().hasAttribute('aria-disabled')).toBe(false);
     expect(eye().querySelector('.msui-button-spin')).toBeNull();
     expect(button(row, 'Open the stand-in plot')).toBeTruthy();
     log.gate = undefined;

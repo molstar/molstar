@@ -182,6 +182,12 @@ describe('the Docs pages', () => {
       const text = readFileSync(page, 'utf8');
       expect(text, page).toMatch(/import \{ DocsCss \} from '(\.\/|\.\.\/docs\/)docs-style';/);
       expect(text, page).toContain('<style>{DocsCss}</style>');
+      // every table in its scroll wrapper: a wide one scrolls itself, never the page
+      const lines = text.split('\n');
+      lines.forEach((l, i) => {
+        if (l.startsWith('|') && !lines[i - 1]?.startsWith('|'))
+          expect(lines[i - 2], `${page}:${i + 1}`).toBe('<div className="docs-scroll">');
+      });
     }
     expect(DocsCss).toMatch(/:not\(pre\) > code \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
   });

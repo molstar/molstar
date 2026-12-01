@@ -27,10 +27,11 @@ const target = (id: number, kind: ParticleTargetInfo['source']['kind'] = 'pdb'):
 });
 
 describe('the particle targets’ list (viewer › Particles › Inspector)', () => {
-  it('one Tab stop: the arrows move it, Enter picks; its reset button out of the Tab order; Show all after the listbox', () => {
+  it('one Tab stop: the arrows move it, Enter picks; its reset out of the Tab order, in its menu; Show all after the listbox', () => {
     const targets = new State<readonly ParticleTargetInfo[]>([target(1), target(2, 'format'), target(3), target(4)]);
     const showAll = new State(false);
     const picked = new State<number | undefined>(1);
+    const resets: number[] = [];
     const i = {
       targets,
       shown: derive([targets, showAll], (ts, all) => (all ? ts : ts.slice(0, 3))),
@@ -39,7 +40,7 @@ describe('the particle targets’ list (viewer › Particles › Inspector)', ()
       text: new State(''),
       blocked: new State(false),
       pick: (id: number) => picked.set(id),
-      reset: () => undefined,
+      reset: () => void resets.push(picked.value!),
       setSource: () => undefined,
       openFile: () => undefined,
     } as unknown as ParticleListInspector;
@@ -69,7 +70,19 @@ describe('the particle targets’ list (viewer › Particles › Inspector)', ()
       expect(picked.value).toBe(3);
       expect(options()[2].getAttribute('aria-selected')).toBe('true');
       key(options()[2], 'ArrowDown');
-      expect(document.activeElement).toBe(options()[0]);
+      // the ends stop the arrows (a list's, as Snapshots')
+      expect(document.activeElement).toBe(options()[2]);
+      // the reset, out of the Tab order, by the keyboard: the option's menu key opens its menu, Enter runs it
+      key(options()[2], 'ContextMenu');
+      const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+      const item = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      expect(item.map((x) => x.textContent?.trim())).toEqual(["Back to the file's"]);
+      item[0].click();
+      flush();
+      expect(resets).toEqual([3]);
+      // a target of the file's own has nothing to go back to: no menu
+      key(options()[1], 'F10', { shiftKey: true });
+      expect(document.querySelector('[role="menu"]')).toBeNull();
       // Show all: the new option joins the list, still one stop
       showAll.set(true);
       flush();

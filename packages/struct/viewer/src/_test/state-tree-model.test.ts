@@ -123,6 +123,16 @@ describe('the rows (F-TREE-1)', () => {
   });
 });
 
+describe('a cell’s eye at work (ui’s `Pending`)', () => {
+  it('a gone cell’s entry is released: asked again, a new one', async () => {
+    const { holder, fragile: f } = await fragileTree();
+    const busy = model.pending.busy(f);
+    expect(model.pending.busy(f)).toBe(busy);
+    await run('state.remove', { ref: holder });
+    expect(model.pending.busy(f)).not.toBe(busy);
+  });
+});
+
 describe('the cell’s draft (F-TREE-1)', () => {
   it('edits stay in the form until Update: one state.update with the changed params, one step; undo follows', async () => {
     const { holder } = await fragileTree();

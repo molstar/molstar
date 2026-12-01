@@ -339,28 +339,17 @@ export function ViewEmpty(props: { children: Child; action?: Child }) {
 }
 
 /**
- * A part of a view stacked over another, a `ViewDivider` apart (styles §8.4): as tall as its content (a list's rows),
- * at most what the parts under it leave (it scrolls then), the room left over under the last part; `fill` takes all the
- * room instead (a virtual list over its inspector, kept at the foot); `'rest'`, the last part (an inspector under a list
- * that fits): the room the parts above leave, down to the bottom, at least `--msui-part-least` (a foundations size, 320 px; the parts above
- * shrink to scroll first), its basis zero (what it shows never moves them), a size container (a list in its body capped
- * by its height: `listHeight`). Marked `data-view-part` (the styles read it).
+ * A part of a view stacked over another (styles §8.4): as tall as its content (a list's rows), at most what the parts
+ * under it leave (it scrolls then), the room left over under the last part; `fill` takes all the room instead (a list
+ * in a `ViewSplit` part). Marked `data-view-part` (the styles read it).
  */
-export function ViewPart(props: { children: Child; fill?: boolean | 'rest' }) {
+export function ViewPart(props: { children: Child; fill?: boolean }) {
   return <div {...viewPart(props.fill)}>{props.children}</div>;
 }
 
 /** A `ViewPart`'s props, for an element of a view's own that is the part (its handlers, its ref): spread on it. */
-export function viewPart(fill?: boolean | 'rest'): { class: string; 'data-view-part': 'fill' | 'fit' | 'rest' } {
-  return { class: classes.part, 'data-view-part': fill === 'rest' ? 'rest' : fill ? 'fill' : 'fit' };
-}
-
-/**
- * A hairline between two parts of a view stacked in it (a tree over its inspector, styles §8.4): the footer's line,
- * across the view's width; the part under it starts its content a step below (its header on the view's inset).
- */
-export function ViewDivider() {
-  return <div class={classes.divider} role="separator" aria-orientation="horizontal" />;
+export function viewPart(fill?: boolean): { class: string; 'data-view-part': 'fill' | 'fit' } {
+  return { class: classes.part, 'data-view-part': fill ? 'fill' : 'fit' };
 }
 
 /** An error in the content (not a toast): a line at the inset, in the danger color, with what to do. */

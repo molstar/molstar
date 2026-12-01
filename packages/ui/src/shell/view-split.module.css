@@ -26,7 +26,7 @@
   container-type: size;
 }
 
-/* The view's hairline (`ViewDivider`'s), across its width, with a hit area over it that lights while used. */
+/* The view's hairline (the footer's), across its width, with a hit area over it that lights while used. */
 .divider {
   position: relative;
   flex: none;

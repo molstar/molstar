@@ -220,8 +220,6 @@
        Measure's kinds), every one this size: cells a header high, large icons. */
     --msui-strip-height: var(--msui-header); /* 32 */
     --msui-strip-icon: var(--msui-icon-lg); /* 20 */
-    /* The least of a view's last part under a list (`viewPart('rest')`, an inspector): the list shrinks to scroll first. */
-    --msui-part-least: calc(80 * var(--msui-unit)); /* 320 */
 
     /* §5 Alignment: the columns everything lines up on (see the primitives below). */
     /* Where text starts from a surface's edge: a header's, a row's and a form's text share this column. */

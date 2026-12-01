@@ -69,6 +69,7 @@ describe('a busy control in a list row and a tree row', () => {
   it('a spinner in the icon’s place (the icon kept, hidden), disabled, aria-busy, shown as a row state; the tree row aria-busy', async () => {
     const p = new Pending<string>();
     const work = deferred();
+    let runs = 0;
     const container = document.createElement('div');
     document.body.append(container);
     const eye = (key: string) => (
@@ -78,7 +79,10 @@ describe('a busy control in a list row and a tree row', () => {
         icon="eye"
         title={`Show ${key}`}
         busy={p.busy(key)}
-        onClick={() => void p.run(key, () => work.promise)}
+        onClick={() => {
+          runs++;
+          void p.run(key, () => work.promise);
+        }}
       />
     );
     const dispose = render(
@@ -102,27 +106,35 @@ describe('a busy control in a list row and a tree row', () => {
       const b = button(key);
       return {
         busy: b.getAttribute('aria-busy'),
-        disabled: b.disabled,
+        // inert to a press, focusable: never native `disabled` (it drops a keyboard's focus to the body)
+        disabled: [b.disabled, b.getAttribute('aria-disabled')],
         rowState: b.hasAttribute('data-row-state'),
         spinner: !!b.querySelector('.msui-button-spin'),
         iconHidden: !!b.querySelector('span[hidden] svg'),
       };
     };
-    const idle = { busy: null, disabled: false, rowState: false, spinner: false, iconHidden: false };
-    const busy = { busy: 'true', disabled: true, rowState: true, spinner: true, iconHidden: true };
+    const idle = { busy: null, disabled: [false, null], rowState: false, spinner: false, iconHidden: false };
+    const busy = { busy: 'true', disabled: [false, 'true'], rowState: true, spinner: true, iconHidden: true };
     const treeRow = () => container.querySelector<HTMLElement>('[role="treeitem"]')!;
     try {
       expect([says('list'), says('tree')]).toEqual([idle, idle]);
+      // a keyboard's press: the focus stays on the control through the work, and a second press does nothing
+      button('list').focus();
       button('list').click();
       button('tree').click();
       flush();
       expect([says('list'), says('tree')]).toEqual([busy, busy]);
+      expect(document.activeElement).toBe(button('list'));
+      button('list').click();
+      flush();
+      expect(runs).toBe(2);
       expect(treeRow().getAttribute('aria-busy')).toBe('true');
       work.settle(true);
       await work.promise;
       await Promise.resolve();
       flush();
       expect([says('list'), says('tree')]).toEqual([idle, idle]);
+      expect(document.activeElement).toBe(button('list'));
       expect(treeRow().hasAttribute('aria-busy')).toBe(false);
     } finally {
       dispose();

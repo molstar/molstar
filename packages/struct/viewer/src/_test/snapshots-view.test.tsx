@@ -150,8 +150,10 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(document.activeElement).toBe(rows()[2]);
     key(rows()[2], 'Home');
     expect(document.activeElement).toBe(rows()[0]);
-    // the shared list keys (ui's `rovingOptions`): ↑ at the first wraps to the last, End and Home jump
+    // the shared list keys (ui's `rovingOptions`): ↑ at the first stays there, End and Home jump
     key(rows()[0], 'ArrowUp');
+    expect(document.activeElement).toBe(rows()[0]);
+    key(rows()[0], 'End');
     expect(document.activeElement).toBe(rows()[2]);
     key(rows()[2], 'Home');
     expect(document.activeElement).toBe(rows()[0]);

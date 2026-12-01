@@ -137,6 +137,20 @@ describe('the scene tree', () => {
     expect(m.visible(find(m, 'Entities'))).toBeUndefined();
   });
 
+  it('an eye at work (ui’s `Pending`): a row’s entry kept while it shows, released when the row goes', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const comp = m.rows.value.find((r) => r.kind === 'component')!;
+    const busy = m.pending.busy(comp.key);
+    expect(m.pending.busy(comp.key)).toBe(busy);
+    // Components folded: its rows go, their entries with them
+    m.setOpen(find(m, 'Components'), false);
+    await tick();
+    expect(m.rows.value.some((r) => r.key === comp.key)).toBe(false);
+    expect(m.pending.busy(comp.key)).not.toBe(busy);
+  });
+
   it('F-SCENE-4: a search lists the matches; none says so', async () => {
     const m = make();
     await load1cbs(plugin);

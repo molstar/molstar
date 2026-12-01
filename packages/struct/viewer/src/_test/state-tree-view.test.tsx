@@ -202,7 +202,7 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
       return {
         row: row.getAttribute('aria-busy'),
         eye: eye.getAttribute('aria-busy'),
-        disabled: eye.disabled,
+        disabled: eye.getAttribute('aria-disabled') === 'true',
         spinner: !!eye.querySelector('.msui-button-spin'),
         // the eye's own icon kept, hidden while the spinner is in its place
         eyeHidden: !!eye.querySelector('span[hidden] svg'),

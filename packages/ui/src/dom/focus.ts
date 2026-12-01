@@ -161,6 +161,8 @@ export interface RovingFocusOptions {
    * a pointer still presses them, the keyboard reaches what they do from the item (its menu, its own keys).
    */
   itemControls?: 'out';
+  /** false: the arrows stop at the ends (a list); default true: they wrap (a tab list, a toolbar). */
+  wrap?: boolean;
 }
 
 /**
@@ -205,7 +207,8 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
       step = (e.key === 'ArrowRight') !== flip ? 1 : -1;
     else return;
     const n = all.length;
-    const next = step === -Infinity ? all[0] : step === Infinity ? all[n - 1] : all[(at + step + n) % n];
+    const to = options.wrap === false ? Math.max(0, Math.min(n - 1, at + step)) : (at + step + n) % n;
+    const next = step === -Infinity ? all[0] : step === Infinity ? all[n - 1] : all[to];
     e.preventDefault();
     next.focus();
   };
@@ -248,7 +251,7 @@ export function rovingTabs(list: HTMLElement): () => void {
 
 /**
  * A listbox's options as one Tab stop (`rovingFocus`: the focused option, else the selected one, else the first), the
- * arrows (↑ ↓, Home, End) moving between them, the controls inside an option out of the Tab order (`itemControls`). The
+ * arrows (↑ ↓, Home, End) moving between them and stopping at the ends, the controls inside an option out of the Tab order (`itemControls`). The
  * options' own keys (Enter, Space, a menu key) stay the host's. Bind as `ref={(el) => onCleanup(rovingOptions(el))}`, in
  * a scope; it follows options added, removed and selected.
  */
@@ -259,6 +262,8 @@ export function rovingOptions(list: HTMLElement): () => void {
     preferred: (all) => all.find((t) => t.getAttribute('aria-selected') === 'true'),
     attributes: ['aria-selected'],
     itemControls: 'out',
+    // a list's arrows stop at its ends, as a listbox's (APG) and Snapshots' did
+    wrap: false,
   });
 }
 

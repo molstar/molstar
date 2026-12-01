@@ -12,6 +12,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
+import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
@@ -71,6 +72,16 @@ export function Targets(props: { i: ParticleListInspector }) {
   field.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') void i.setSource();
   });
+  /** A target set from elsewhere goes back to the file's: its row's button, or its menu for the keyboard. */
+  const reset = (t: ParticleTargetInfo) => t.source.kind !== 'format';
+  const backToFile = (t: ParticleTargetInfo) => {
+    i.pick(t.id);
+    void i.reset();
+  };
+  const menu = (el: HTMLElement, t: ParticleTargetInfo, at: { x: number; y: number }) =>
+    openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, at, [
+      { id: 'reset', label: "Back to the file's", icon: 'undo-2', run: () => backToFile(t) },
+    ]);
   const row = (t: ParticleTargetInfo) => (
     <ViewRow
       icon={targetIcon(t)}
@@ -81,11 +92,23 @@ export function Targets(props: { i: ParticleListInspector }) {
       data-tip={t.error?.message}
       data-target={String(t.id)}
       onClick={() => i.pick(t.id)}
-      onKeyDown={(e: KeyboardEvent) => {
-        // the option's own keys (the arrows are the list's, `rovingOptions`): Enter and Space pick it
-        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+      onContextMenu={(e: MouseEvent) => {
+        if (!reset(t)) return;
         e.preventDefault();
-        i.pick(t.id);
+        menu(e.currentTarget as HTMLElement, t, { x: e.clientX, y: e.clientY });
+      }}
+      onKeyDown={(e: KeyboardEvent) => {
+        // the option's own keys (the arrows are the list's, `rovingOptions`): Enter and Space pick it; the menu key
+        // (or Shift+F10) opens its menu, the keyboard's way to its reset (its button is out of the Tab order)
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          i.pick(t.id);
+        } else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && reset(t)) {
+          e.preventDefault();
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          menu(e.currentTarget as HTMLElement, t, { x: r.left, y: r.bottom });
+        }
       }}
       trailing={
         t.source.kind === 'format' ? undefined : (
@@ -96,8 +119,7 @@ export function Targets(props: { i: ParticleListInspector }) {
             icon={<Icon name="undo-2" />}
             onClick={(e: MouseEvent) => {
               e.stopPropagation();
-              i.pick(t.id);
-              void i.reset();
+              backToFile(t);
             }}
           />
         )
@@ -122,13 +144,13 @@ export function Targets(props: { i: ParticleListInspector }) {
               )}
             >
               {() => (
-                <div class="msui-list">
+                <div style="display: grid;">
                   {/* one Tab stop, the arrows through the targets (ui's `rovingOptions`); "Show all" after the
                       listbox, not in it (a listbox holds options only) */}
                   <div
+                    class="msui-list"
                     role="listbox"
                     aria-label="Targets"
-                    style="display: contents;"
                     ref={(el: HTMLElement) => onCleanup(rovingOptions(el))}
                   >
                     <For each={i.shown} by={(t) => t}>

@@ -296,6 +296,8 @@ export class StateTreePageModel {
     // the picked cell's draft follows the pick; a picked cell that goes is unpicked, and the drafts of cells that go
     this.#offs.push(
       this.picked.listen((ref) => this.#makeDraft(ref)),
+      // a gone cell's work entry let go (one still running kept until it settles)
+      this.nodes.listen((nodes) => this.pending.keep(new Set(nodes.map((n) => n.ref)))),
       this.nodes.listen(() => {
         const p = this.picked.value;
         if (p && !model.get(p)) this.picked.set(undefined);

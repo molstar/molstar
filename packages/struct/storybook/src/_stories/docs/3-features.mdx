@@ -175,6 +175,8 @@ Spec: `packages/struct/viewer/_spec/README.md › Settings`, `packages/struct/pl
 The app composes Mol\*'s extensions, each a plugin part (commands, formats, themes, presets) and, where it shows
 something, a viewer part (a Scene row, a pane, a section). Most are lazy: a stub until first used.
 
+<div className="docs-scroll">
+
 | Extension         | What it adds                                                     | Stories                                                                                                                                            |
 | ----------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Assembly symmetry | RCSB PDB's symmetry of an assembly, its axes and a coloring      | [Shown](?path=/story/struct-viewer-extensions-assembly-symmetry--shown), [Failed](?path=/story/struct-viewer-extensions-assembly-symmetry--failed) |
@@ -185,6 +187,8 @@ something, a viewer part (a Scene row, a pane, a section). Most are lazy: a stub
 | Geometry export   | the scene as glTF, STL, OBJ, USDZ                                | the app's Export › Geometry ([without it](?path=/story/struct-viewer-export--files), the section says whose it is)                                 |
 | Zenodo            | a record's files on Home                                         | the app's Home                                                                                                                                     |
 | and more          | PDBe, RCSB, wwPDB, G3D, ANVIL, DNATCO, SB NCBR, Kinemage, debug  | each with its spec in `packages/extensions/<name>/_spec/`                                                                                          |
+
+</div>
 
 Specs: `packages/extensions/assembly-symmetry/_spec/README.md › Two entries, both lazy`,
 `packages/extensions/model-archive/_spec/README.md › Viewer part`,

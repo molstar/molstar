@@ -366,7 +366,7 @@ export class SceneTreeModel {
     this.#labels.set(labels);
     this.#expanded.set(open);
     this.#rows.set(out);
-    if (!q) this.other.rows?.keep(new Set(this.#kept.keys()));
+    if (!q) for (const kept of [this.other.rows, this.pending]) kept?.keep(new Set(this.#kept.keys()));
     // an other row gone (its `when` false, its structure removed): unpicked, its body unmounts (EC-222, EC-224)
     const picked = this.#picked.value;
     if (!q && placeOf(picked) && !this.#kept.has(picked!)) this.pickNode(undefined);

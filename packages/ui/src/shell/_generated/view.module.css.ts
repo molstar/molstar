@@ -14,7 +14,6 @@ export const classes = {
   'bodyContent': 'msui-shell-view-bodyContent',
   'bodyHost': 'msui-shell-view-bodyHost',
   'bodyWrap': 'msui-shell-view-bodyWrap',
-  'divider': 'msui-shell-view-divider',
   'empty': 'msui-shell-view-empty',
   'emptyAction': 'msui-shell-view-emptyAction',
   'emptyText': 'msui-shell-view-emptyText',
@@ -171,23 +170,6 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 
   &[data-view-part="fill"] {
     flex: 1 1 0;
-  }
-
-  &[data-view-part="rest"] {
-    min-height: var(--msui-part-least);
-    flex: 1 1 0;
-    container-type: size;
-  }
-}
-
-.msui-shell-view-divider {
-  height: 0;
-  margin-inline: calc(-1 * var(--msui-view-pad));
-  border-top: 1px solid var(--msui-shell-line, var(--msui-line));
-  flex: none;
-
-  & + * {
-    padding-top: var(--msui-space-2);
   }
 }
 

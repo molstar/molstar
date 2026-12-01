@@ -33,8 +33,7 @@ export interface ViewSplitProps {
 }
 
 /**
- * Two parts of a view stacked, a divider the person moves between them (styles §8.4, `ViewPart`s with a
- * `ViewDivider` that resizes): **one ratio of the room** (the part below `size`, else `ratio`, half until moved), each
+ * Two parts of a view stacked, a divider the person moves between them (styles §8.4): **one ratio of the room** (the part below `size`, else `ratio`, half until moved), each
  * part its share whatever it shows (each scrolls inside its part), so folding or opening what one holds never moves the
  * divider, and a resized panel keeps the ratio. Each part is at least `min` px (a share shown clamped where the panel is
  * short, again as it resizes, and back as it grows). The divider is a focusable `separator` (`aria-valuenow`, `-min`,
@@ -69,11 +68,13 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
     const r = root.getBoundingClientRect().height - divider.getBoundingClientRect().height;
     return r > 0 ? r : undefined;
   };
-  /** The part below's least and most share: what leaves each part `min` (unmeasured, or no room for both: all). */
+  /** The part below's least and most share: what leaves each part `min` (half the room when short; unmeasured: all). */
   const bounds = (): [number, number] => {
     const r = room();
-    if (r === undefined || 2 * min > r) return [0, 1];
-    return [min / r, 1 - min / r];
+    if (r === undefined) return [0, 1];
+    // a panel shorter than two leasts: split evenly, neither part at 0 px
+    const least = Math.min(min, r / 2) / r;
+    return [least, 1 - least];
   };
   /** Within the bounds, to a thousandth (a kept share stays a short number). */
   const clamp = (share: number) => {
@@ -84,7 +85,6 @@ export function ViewSplit(props: ViewSplitProps): HTMLElement {
   /** Shown at `share` clamped to the panel, so both parts keep `min`; undefined: `ratio`. The separator says it. */
   const show = (share: number | undefined) => {
     const at = clamp(share ?? ratio);
-    setAttr(bottom, 'data-sized', share !== undefined);
     // one ratio of the room (basis zero, the shares their grow factors): what a part shows never moves the divider
     top.style.flexGrow = String(1 - at);
     bottom.style.flexGrow = String(at);

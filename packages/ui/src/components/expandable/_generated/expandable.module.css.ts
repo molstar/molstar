@@ -84,7 +84,8 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
 }
 
 [data-title-fixed] .msui-expandable-title {
-  flex: none;
+  text-overflow: ellipsis;
+  flex: 0 auto;
   animation: none;
   mask-image: none;
 }

@@ -107,13 +107,11 @@ describe('ViewSplit', () => {
     expect(divider.getAttribute('aria-valuemin')).toBe('11');
     expect(divider.getAttribute('aria-valuemax')).toBe('89');
     expect(shown()).toBeCloseTo(0.5);
-    expect(lower.hasAttribute('data-sized')).toBe(false);
   });
 
   it('one ratio of the room: the kept share shown and followed, kept as the panel resizes, whatever a part holds', () => {
     const { size, divider, lower, box, shown, top, told } = mount(0.4);
     expect(shown()).toBeCloseTo(0.4);
-    expect(lower.hasAttribute('data-sized')).toBe(true);
     expect(divider.getAttribute('aria-valuenow')).toBe('40');
     size.set(0.3);
     flush();
@@ -185,6 +183,11 @@ describe('ViewSplit', () => {
     box.panel = 301;
     resized();
     expect(shown()).toBeCloseTo(0.787);
+    // shorter than two leasts (100 of 128): split evenly, neither part at 0 px
+    box.panel = 101;
+    resized();
+    expect(shown()).toBeCloseTo(0.5);
+    expect(divider.getAttribute('aria-valuemin')).toBe('50');
     expect(told).toEqual([]);
   });
 

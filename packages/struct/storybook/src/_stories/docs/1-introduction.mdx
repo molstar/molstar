@@ -49,6 +49,8 @@ Struct\* is written for three kinds of reader, and they all reach it the same wa
 
 ## The packages
 
+<div className="docs-scroll">
+
 | Package                     | What                                                                                                                                                   |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `@molstar/struct-plugin`    | the headless plugin: features, commands, history, the scene and selection models, sessions, extensions                                                 |
@@ -56,6 +58,8 @@ Struct\* is written for three kinds of reader, and they all reach it the same wa
 | `apps/struct-viewer`        | the app: the default composition with Mol\*'s extensions, the URL, a single-file build                                                                 |
 | `@molstar/*-extension`      | the extensions (Assembly symmetry, Model Archive, Video export, …), a plugin part each, and a viewer part where it shows something (8 of the app's 16) |
 | `@molstar/struct-storybook` | these pages, the viewer's stories, the design pages                                                                                                    |
+
+</div>
 
 The plugin sits on Mol\*'s library packages (`@molstar/core`, `model`, `graphics`, `@molstar/plugin`) and on
 `@molstar/ui`'s headless models (commands, history, log). The viewer is built from `@molstar/ui`'s shell, stage and

@@ -146,10 +146,7 @@
   }
 }
 
-/* Two parts of a view stacked in it (`ViewDivider`, a tree over its inspector): the footer's hairline, across the
-   view's width (through a fill view's side padding), the part under it a step below it. */
-/* A stacked part (`ViewPart`, styles §8.4): its content's height, shrinking to scroll; `fill` all the room; `rest`, the
-   last part (an inspector under a list): the room the parts above leave. */
+/* A stacked part (`ViewPart`, styles §8.4): its content's height, shrinking to scroll; `fill` all the room. */
 .part {
   display: flex;
   flex: 0 1 auto;
@@ -158,26 +155,6 @@
 
   &[data-view-part="fill"] {
     flex: 1 1 0;
-  }
-
-  /* A zero basis: what it shows never moves the parts above (a pick keeps the tree's place); at least its least, the
-     parts above shrinking to scroll first; a size container, so a list in its body is capped by its height
-     (`listHeight`), never by a number of its own. */
-  &[data-view-part="rest"] {
-    flex: 1 1 0;
-    min-height: var(--msui-part-least);
-    container-type: size;
-  }
-}
-
-.divider {
-  flex: none;
-  height: 0;
-  margin-inline: calc(-1 * var(--msui-view-pad));
-  border-top: 1px solid var(--msui-shell-line, var(--msui-line));
-
-  & + * {
-    padding-top: var(--msui-space-2);
   }
 }
 
