@@ -2993,12 +2993,6 @@ importers:
       '@molstar/core':
         specifier: workspace:*
         version: link:../../core
-      '@molstar/io':
-        specifier: workspace:*
-        version: link:../../io
-      '@molstar/model':
-        specifier: workspace:*
-        version: link:../../model
       '@molstar/plugin':
         specifier: workspace:*
         version: link:../../plugin/core

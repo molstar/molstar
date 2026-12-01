@@ -6,6 +6,7 @@
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { MinimalStructPluginSpec } from '@molstar/struct-plugin/spec-minimal';
 import { hemeCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { Zip } from '@molstar/core/util/zip/zip';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -106,6 +107,14 @@ describe('Zenodo (Struct*)', () => {
     expect(p.extensions.list.value.find((e) => e.id === 'zenodo')?.state).toBe('stub');
     expect(p.commands.get(ZenodoCommandIds.list)).toBeDefined();
     expect(p.commands.get(ZenodoCommandIds.load)).toBeDefined();
+  });
+
+  it('without the data loads it says so, never every file unreadable', async () => {
+    const core = MinimalStructPluginSpec().features.filter((f) => f.id !== 'data-loads');
+    plugin = await testStructPlugin({ features: core, replace: true, extensions: [Zenodo], assets: served() });
+    const r = await run(plugin, ZenodoCommandIds.list, { record: '1234567' });
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/compose the data loads feature/);
   });
 
   it('reads a record id from an id, a DOI or a link', () => {

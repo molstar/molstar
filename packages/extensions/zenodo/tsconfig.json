@@ -31,12 +31,6 @@
     },
     {
       "path": "../../../packages/ui"
-    },
-    {
-      "path": "../../../packages/io"
-    },
-    {
-      "path": "../../../packages/model"
     }
   ]
 }

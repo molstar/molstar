@@ -17,6 +17,7 @@ import {
   type StructCommand,
   type StructExtension,
   type StructExtensionContext,
+  type StructModels,
 } from '@molstar/struct-plugin';
 import type { RegisteredFormat } from '@molstar/struct-plugin/load/types';
 import {
@@ -74,8 +75,16 @@ export function classify(f: RecordFile, formats: readonly RegisteredFormat[]): Z
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function commands(ctx: StructExtensionContext): StructCommand[] {
-  const formats = () =>
-    (ctx.models as { formats?: { value: readonly RegisteredFormat[] } }).formats?.value ?? ([] as const);
+  // the plugin's formats (the data-loads feature's `models.formats`); a composition without it reads no files
+  const formats = (): readonly RegisteredFormat[] => {
+    const registry: StructModels['formats'] | undefined = ctx.models.formats;
+    if (!registry)
+      throw codedError(
+        'struct.data.load-failed',
+        'Zenodo files are read by the plugin’s loads: compose the data loads feature',
+      );
+    return registry.value;
+  };
 
   const list: StructCommand<ListArgs, ZenodoListing> = {
     id: Ids.list,
@@ -84,6 +93,7 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
     effect: 'read',
     params: () => ({ record: PD.Text('', { description: 'Zenodo ID.' }) }),
     async run(args, run) {
+      const all = formats();
       const id = recordIdOf(args.record ?? '');
       if (!id)
         throw codedError(
@@ -107,7 +117,6 @@ function commands(ctx: StructExtensionContext): StructCommand[] {
             : `Could not read Zenodo record ${id}: ${text}`,
         );
       }
-      const all = formats();
       const files = (json.files ?? []).map((f) => classify(f, all));
       const data: ZenodoListing = { id: `${json.id ?? id}`, title: json.metadata?.title ?? '', files };
       const readable = files.filter((f) => f.kinds.length).length;

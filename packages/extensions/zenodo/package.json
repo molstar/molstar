@@ -65,9 +65,7 @@
     "@molstar/prism-ui": "workspace:*",
     "@molstar/struct-plugin": "workspace:*",
     "@molstar/struct-viewer": "workspace:*",
-    "@molstar/ui": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*"
+    "@molstar/ui": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",
