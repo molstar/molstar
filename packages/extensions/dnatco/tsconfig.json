@@ -22,6 +22,9 @@
     },
     {
       "path": "../../../packages/io"
+    },
+    {
+      "path": "../../../packages/struct/plugin"
     }
   ]
 }

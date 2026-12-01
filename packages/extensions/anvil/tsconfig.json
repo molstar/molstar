@@ -28,6 +28,15 @@
     },
     {
       "path": "../../../packages/prism/ui"
+    },
+    {
+      "path": "../../../packages/struct/plugin"
+    },
+    {
+      "path": "../../../packages/struct/viewer"
+    },
+    {
+      "path": "../../../packages/ui"
     }
   ]
 }
