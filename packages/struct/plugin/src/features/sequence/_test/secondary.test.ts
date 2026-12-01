@@ -15,6 +15,7 @@ import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
 import { Structure } from '@molstar/model/model/structure/structure/structure';
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import { type Location, location, type SeqViewer } from '@molstar/seqx-viewer/headless';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,7 @@ import { Selection } from '../../selection/index.js';
 import { CollapsedCopies, describeStructure, secondaryCategory } from '../describe.js';
 import { Sequence } from '../index.js';
 import type { StructTargetReader } from '../../../selection/reader.js';
+import { bundleTarget } from '../../../selection/pick.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 
@@ -265,6 +267,35 @@ describe('copies', () => {
     // Shift+click back to 5: the span all selected on every copy (`contains` per unit), removed from every copy
     await click(5, true);
     expect(sizes()).toEqual([]);
+  });
+
+  it('a click on the copies row: a residue any copy has selected (the canvas’s) leaves every copy; else it joins every copy', async () => {
+    const { q, ref } = await assembly(60);
+    const v = q.models.sequence.current as SeqViewer;
+    const unit = '/data/structure/u0';
+    const click = async (at: number) => {
+      const hit = { system: unit, position: at + 0.5, layer: 'letters' };
+      v.behaviors.get('select').click(undefined, hit, { shift: false, mod: false, alt: false, space: false });
+      await q.settle();
+    };
+    const units = () => q.models.selection.lociOf(ref)?.elements.length ?? 0;
+    // residue 5 (a CA) on the 7th copy alone, as a canvas click selects it
+    const s = q.models.scene.structureData(ref)!;
+    const u = s.units[6];
+    const one = StructureElement.Loci(s, [
+      { unit: u, indices: OrderedSet.ofSingleton(4 as StructureElement.UnitIndex) },
+    ]);
+    await q.commands.run('selection.clear');
+    await q.commands.run('selection.set', { target: bundleTarget(ref, one) });
+    expect(units()).toBe(1);
+    // the row shows it selected: a click removes it from every copy
+    await click(4);
+    expect(units()).toBe(0);
+    // none selected: a click adds it to every copy, and again removes it from all
+    await click(4);
+    expect(units()).toBe(60);
+    await click(4);
+    expect(units()).toBe(0);
   });
 
   it('twelve distinct chains of one entity (no assembly): a block each, named by its chain, never one ×12 block', async () => {

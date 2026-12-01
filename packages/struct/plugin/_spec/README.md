@@ -1596,13 +1596,16 @@ selections are the saved form.
   mode on (F-SEL-2) and takes the `select` gesture only: another gesture joins when its pick reads a level at run time
   (hover with the toolbar's level sets), its level `config.interaction.granularity.*` until then; `selection.set-mode`
   is the canvas's click mode (`config.interaction.clickMode`, `interact`).
-- **Toggle** removes the target when all of it is selected, else adds it. **Extend** takes the span from the last pick
-  to the target along the structure's order unit by unit, at the granularity (in each unit both picks have; a unit only
-  the target has, or no pick, the target's part alone: a pick on every copy, a band row's, spans on every copy), and
-  toggles it: removed when all of it is selected, else added (v5's toggle-extend). Every pick and toggle sets
-  `lastPicked`, a removal too (v5's reference), the band's clicks and Scene's `selection.set` too; a selection no pick
-  made unsets it (a clear, a restore, a replace, a change `sync` makes: an undo or a session that gives a structure a
-  new version). Why: the span must start from what the person picked last, never from a part a restore took away.
+- **Toggle** removes the target when all of it is selected, else adds it; a target on a chain's copies (a band row
+  standing for them) is selected where any copy has all of its part (`Sel.containsOnACopy`): a click on a residue a copy
+  has selected removes it from every copy, else adds it to every copy (a row shows a residue selected when any copy has
+  it). **Extend** takes the span from the last pick to the target along the structure's order unit by unit, at the
+  granularity (in each unit both picks have; a unit only the target has, or no pick, the target's part alone: a pick on
+  every copy, a band row's, spans on every copy), and toggles it: removed when all of it is selected, else added (v5's
+  toggle-extend). Every pick and toggle sets `lastPicked`, a removal too (v5's reference), the band's clicks and Scene's
+  `selection.set` too; a selection no pick made unsets it (a clear, a restore, a replace, a change `sync` makes: an undo
+  or a session that gives a structure a new version). Why: the span must start from what the person picked last, never
+  from a part a restore took away.
 - **The Shift gesture is one** (the author, 2026-11-30: "it should be consistent across everything"): the span is the
   selection model's `extendSpan(ref, loci)`; Extend applies it and, while Shift is held (`models.hover.shift`: the
   canvas's pointer tells it, a surface without one and the viewer's keys by `hover.shift { on }`, transient), the

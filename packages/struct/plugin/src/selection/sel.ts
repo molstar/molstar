@@ -92,6 +92,25 @@ export class Sel {
     return true;
   }
 
+  /**
+   * Every part of `loci` within this selection on at least one copy (a unit of its invariant id): a target naming a
+   * chain's copies at once (a band row standing for them) is selected where any copy has it (the toggle's test). A
+   * target of one unit a copy: `contains`.
+   */
+  containsOnACopy(loci: StructureElement.Loci): boolean {
+    // by invariant id: whether a copy holds its part (a later copy may, after one did not)
+    const held = new Map<number, boolean>();
+    for (const e of loci.elements) {
+      if (OrderedSet.size(e.indices) === 0) continue;
+      const id = e.unit.invariantId;
+      if (held.get(id)) continue;
+      const cur = this.units.get(e.unit.id);
+      held.set(id, !!cur && OrderedSet.isSubset(cur, e.indices));
+    }
+    for (const h of held.values()) if (!h) return false;
+    return true;
+  }
+
   /** Exactly the atoms of `loci`. */
   equals(loci: StructureElement.Loci): boolean {
     return loci.structure === this.structure && StructureElement.Loci.size(loci) === this.atoms && this.contains(loci);
