@@ -1656,3 +1656,10 @@ redo stack kept); core `StateTransform.State.hiddenParts` (a flag without a vers
 `cell:hidden-parts` key); `FieldBinding.gesture`. `ParamsFormModel.load` keeps parts equal to the current values
 (`keepSame`): loading an equal copy no longer notifies the rows. Why: edits are optimistic transactions, one step per
 gesture (Struct\* slice-5, TX).
+
+## Struct\* viewer: the canvas card and the state tree's spec retired
+
+Removed: the `core.card.canvas` part (it now opens Settings at its canvas groups), `CanvasCardView`,
+`loadCanvasCard`, `DefaultStateTreeSpec`; card parts' `persistent` and `widthPx` are ignored. `StateTreePageId` is
+now `'core.tab.state-tree'` (the state tree a rail tab). Old ids resolve through `RetiredParts`. Why: every side panel
+docks in the side slot, and Settings is one tab (Struct\* slice-5, SHELL).

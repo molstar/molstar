@@ -104,3 +104,5 @@
   area, replacing both.
 - **The Copies control** (SEQUENCE, slice-5): an assembly's copies of a chain show as one block (`A ×60 · copy 1`); the
   Sequence inspector's choice of copy, or every copy, is not built.
+- **Animation's v5 gaps** (SHELL, slice-5; F-ANIM-3): Unwind assembly, Spin structure and state interpolation need
+  plugin `animation.*` commands.

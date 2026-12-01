@@ -17,7 +17,7 @@
 - [x] **STATE** (`briefs/state.md`, strong, `60e3a53ba`) the views on transactions (Clipping, Move, Scene, the volume representation, the forms, Export's flicker); History's steps; Scene's second click; Hide's toast
 - [ ] **SELECTION** (`briefs/selection.md`) Color, Show as, Clipping, Measure, Move, Focus, the Shift gesture everywhere
 - [x] **COMMANDS** (`briefs/commands.md`, split from SHELL, `e4ba4a573`) the command menu: priority, aliases, Enter, the form's chips and Options, the data commands described, Preset's preview, Density streaming's structure field
-- [ ] **SHELL** (`briefs/shell.md`) docking (from PATTERNS), Settings and the theme, the state tree and Animation, Snapshots and Story, the view menu and layouts, Fullscreen, Show controls, Extras and Unit cell, the quick Types, Export's session form, the unavailable row rule, Select mode's squeeze
+- [x] **SHELL** (`briefs/shell.md`, `36ddddd5d`) docking (from PATTERNS), Settings and the theme, the state tree and Animation, Snapshots and Story, the view menu and layouts, Fullscreen, Show controls, Extras and Unit cell, the quick Types, Export's session form, the unavailable row rule, Select mode's squeeze
 - [x] **SEQUENCE** (`briefs/sequence.md`, `9609a05a6`, `d15f2d555`, started beside PATTERNS and STATE: the author, 2026-11-30: "Yes, start SEQUENCE") the band's entries
 
 <!-- Last: measure, finalize -->
