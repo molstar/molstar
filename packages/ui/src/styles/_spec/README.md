@@ -135,6 +135,10 @@ Things that belong together visually share a column; each column is a token, so 
   never under it), muted, cut first with an ellipsis and whole in its tooltip. Why: the descriptions of a list of wells
   line up on one edge instead of trailing each title at its own length (the author: "maybe the panel descriptions should
   be right-aligned?").
+- **One section row**: a well's header (`Expandable` `well` or `flat`) ends in its chevron at the row's end whatever its
+  title does; `SectionList` draws a slot's sections with `fixedTitle`, as a host's own wells (Home's load actions), so a
+  built-in section and an extension's are one row. Why: Home's wells had the chevron after the label, the extensions'
+  sections at the edge (the author: "the top level ones should get the arrow all the way to the right").
 - **A field's help sits on the inset** (`components/params/help`): its quiet box from the label column of the row's
   level to the form's end, as a control's box or a strip's well, its text a control's inset in; never past the inset to
   the card's edge. Why: a box reaching past the column read as full-bleed under a padded header (the author: "the 'data'

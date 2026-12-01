@@ -119,6 +119,32 @@ export const Variants: StoryObj = {
     }),
 };
 
+/**
+ * One section row (styles §5): a host's own wells (`fixedTitle`, Home's load actions) and a slot's sections (an
+ * extension's, `SectionList`) end in the chevron at the row's end, so a list of both reads as one. Light and dark.
+ */
+export const SectionRow: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => (
+          <Panel margin={false}>
+            <ExpandableList>
+              <Expandable title="Download structure" fixedTitle>
+                {() => form(camera)}
+              </Expandable>
+              <Expandable title="Open files" fixedTitle>
+                {() => form(geometry)}
+              </Expandable>
+              <Expandable title="Zenodo Import">{() => form(camera)}</Expandable>
+              <Expandable title="Tunnels">{() => form(lighting)}</Expandable>
+            </ExpandableList>
+          </Panel>
+        )}
+      </ThemePair>
+    )),
+};
+
 const geometry = {
   format: PD.Select('glb', [
     ['glb', 'GLB (glTF binary)'],

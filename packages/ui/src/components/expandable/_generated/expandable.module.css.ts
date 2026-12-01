@@ -115,6 +115,7 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
   flex: none;
+  margin-inline-start: auto;
 
   [aria-expanded="false"] > & {
     transform: rotate(-90deg);
@@ -186,6 +187,7 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
 
   & .msui-expandable-chevron {
     order: 1;
+    margin-inline-start: 0;
   }
 
   & .msui-expandable-trailing {

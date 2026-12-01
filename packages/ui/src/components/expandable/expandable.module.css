@@ -112,9 +112,12 @@
   line-height: var(--msui-leading-sm);
 }
 
-/* Down when open, right when closed (start, right to left); it turns as the header says, ahead of the body. */
+/* Down when open, right when closed (start, right to left); it turns as the header says, ahead of the body. At the
+   header's end whatever the title does (styles §5, one section row): a fixed title (Home's wells) and a fading one (an
+   extension's section) put it on one column. */
 .chevron {
   flex: none;
+  margin-inline-start: auto;
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
 
@@ -198,6 +201,7 @@
 
   & .chevron {
     order: 1;
+    margin-inline-start: 0;
   }
 
   & .trailing {
