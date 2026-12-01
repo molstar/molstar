@@ -593,17 +593,17 @@ row has them.
   `opens.refused(on)` gives a reason, the reason its tip) and the eye (`eye.shown`; a press runs `eye.command` with
   `{ structure, visible }` or its `args`; the row dims while hidden). A double-click runs `opens` (Enter picks the row).
   Open and the eye are drawn only while their command is composed (as a menu row's); a run that throws is said in the
-  log (`struct.place.run-failed`, a warning). What a row keeps (its fold, eye state, busy count) goes with the row; its
-  eye state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
+  log (`struct.place.run-failed`, a warning). What a row keeps (its eye state, busy count) goes with the row; its eye
+  state is asked again when a lazy part's loaded entry takes its stub's place (the placeholder has no eye). Its key
   `<structure>/place:<id>`.
-- **Picked**: its inspector: the row in the pinned header, the fold (open until folded, kept per row while the view
-  lives) holding the extension's body (`view`, its context the view's with `structure` and `edit`), and the primary
-  action (`ActionFooter`): `opens.label(on)` when given ("Fetch PAE (AlphaFold DB)" before a fetch), else `opens.title`,
-  disabled with `opens.refused`'s reason. The body is mounted only while picked and unfolded;
-  `edit(command, args, ms = 300)` runs once after the last call, and a pending one is cancelled as the body unmounts:
-  folded, unpicked, the structure gone (EC-224). A row gone (`when` false, its structure removed) is unpicked. Why the
-  body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body of its own height lives where
-  the picked row's details do.
+- **Picked**: its inspector: the row in the pinned header, the extension's body right under it (`view`, its context the
+  view's with `structure` and `edit`; no second fold titled with the row's label: the header is the row already, and a
+  fold is the tree row's inline body's only), and the primary action (`ActionFooter`): `opens.label(on)` when given
+  ("Fetch PAE (AlphaFold DB)" before a fetch), else `opens.title`, disabled with `opens.refused`'s reason. The body is
+  mounted only while picked; `edit(command, args, ms = 300)` runs once after the last call, and a pending one is
+  cancelled as the body unmounts: unpicked, the structure gone (EC-224). A row gone (`when` false, its structure
+  removed) is unpicked. Why the body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body
+  of its own height lives where the picked row's details do.
 - **A compact body** (`compact`, optional): the extension's view under its row in the tree, one row high (a select, a
   line with a button: `place-body`, its key `<row key>:compact`), shown whenever its row is (folded only with the
   structure's Other group: the row itself does not open and keeps its icon); never empty (a state in words while there
