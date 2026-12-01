@@ -12,7 +12,7 @@
 // network: the Storybook is built to a temporary folder and served on 127.0.0.1; any other origin, a service worker and
 // a WebSocket are refused. The browser, the server and a Storybook it built go when it ends, however it ends.
 //
-//   node packages/struct/viewer/_layout/check.mjs [--storybook <built dir>] [--filter <substring>] [--widths 1280,390]
+//   node packages/struct/viewer/_layout/check.mjs [--storybook <built dir>] [--filter <a,b,…>] [--widths 1280,390]
 //                                                 [--themes light,dark] [--concurrency 6] [--fixtures-only] [--json <file>]
 //                                                 [--channel chrome] [--shots <dir>] [--rtl 1280|none] [--no-fixtures]
 //
@@ -49,7 +49,9 @@ const widths = value('--widths', '1280,390').split(',').map(Number);
 const themes = value('--themes', 'light,dark').split(',');
 /** The width of the right-to-left pass (light): one is enough, the rules are the same mirrored. */
 const rtlWidth = value('--rtl', '1280');
-const filter = value('--filter');
+/** `--filter a,b`: the stories whose id includes any of them (a run scoped to what changed). */
+const filters = value('--filter')?.split(',').filter(Boolean) ?? [];
+const filter = filters.join(',');
 const concurrency = Number(value('--concurrency', String(Math.max(2, Math.min(8, os.cpus().length - 2)))));
 const jsonOut = value('--json');
 /** `--shots <dir>`: a screenshot of every page as measured (to look at a finding). */
@@ -533,7 +535,7 @@ async function main() {
     const stories = Object.values(index.entries)
       .filter((e) => e.type === 'story' && e.id.startsWith('struct-viewer-'))
       .filter((e) => !Unchecked.some((r) => r.test(e.id)))
-      .filter((e) => !filter || e.id.includes(filter))
+      .filter((e) => !filters.length || filters.some((f) => e.id.includes(f)))
       .map((e) => e.id);
     if (!stories.length) {
       console.log(`no story matches${filter ? ` "${filter}"` : ''}: nothing checked`);
