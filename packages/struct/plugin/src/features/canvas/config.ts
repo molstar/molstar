@@ -17,7 +17,7 @@ export interface CanvasConfig {
   readonly camera: {
     /** The camera history `camera.back` steps through, per view. */
     readonly historySize: number;
-    /** A frame's padding, a fraction of what it frames' radius. */
+    /** Added to a frame's radius as a fraction of it, on top of v5's margin (0: v5's framing). */
     readonly framePadding: number;
     /** The size framing uses with no view attached. */
     readonly headlessSize: readonly [width: number, height: number];
@@ -31,10 +31,6 @@ export interface CanvasConfig {
   readonly canvas: {
     /** The look a new view starts with: the engine's Canvas3D defaults, or a host's patch over them. */
     readonly lookDefaults: 'engine' | CanvasLookPatch;
-    /** How long an image waits for a lost context to come back. */
-    readonly contextRestoreTimeoutMs: number;
-    /** The default look's frame bound on the fixtures (a heavy-lane test bound). */
-    readonly frameBudgetMs: number;
   };
   readonly illumination: {
     /** The iterations an exported illuminated image waits for (a device setting's default). */
@@ -75,11 +71,11 @@ export function DefaultCanvasConfig(): CanvasConfig {
   return {
     camera: {
       historySize: 20,
-      framePadding: 0.1,
+      framePadding: 0,
       headlessSize: [1024, 768],
       transition: { durationMs: 250, easing: 'cubic-in-out' },
     },
-    canvas: { lookDefaults: 'engine', contextRestoreTimeoutMs: 5000, frameBudgetMs: 1000 / 60 },
+    canvas: { lookDefaults: 'engine' },
     illumination: { exportIterations: 128 },
     export: {
       image: {

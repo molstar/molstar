@@ -17,7 +17,7 @@ import type { ColorTheme } from '@molstar/graphics/theme/color';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { PluginContext } from '@molstar/plugin/context';
-import type { CheckpointLevel } from '../../commands/checkpoint.js';
+import type { CheckpointLevel, CheckpointSession } from '../../commands/checkpoint.js';
 import type { PaletteValue } from '../../models/look-config.js';
 import type { StructPluginConfig } from '../../config.js';
 import type { StructSceneModel } from '../../models/scene.js';
@@ -141,16 +141,42 @@ function legendOf(theme: ColorTheme<PD.Params>): Legend | undefined {
   };
 }
 
-/** The scene's palette level: committed, restored with the checkpoint, saved with the session's scene. */
+/** `value` when it is a palette (a name, or a list of colors), else none. */
+function validPalette(value: unknown): PaletteValue | undefined {
+  if (typeof value !== 'string' && !Array.isArray(value)) return undefined;
+  try {
+    paletteColors(value as PaletteValue);
+    return value as PaletteValue;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The scene's palette level: committed, restored with the checkpoint, saved with a session (its `palette` node, with
+ * the scene); a session without one opens with `legacy` (`config.themes.palette.legacy`, EC-316: its colors as they
+ * were made), a cleared one with `initial`.
+ */
 export class PaletteLevel implements CheckpointLevel {
   readonly id = 'palette';
   readonly #palette: State<PaletteValue>;
   #revision = 0;
   readonly palette: ReadonlyState<PaletteValue>;
+  readonly session: CheckpointSession;
 
-  constructor(initial: PaletteValue) {
+  constructor(initial: PaletteValue, legacy: PaletteValue = initial) {
     this.#palette = new State<PaletteValue>(initial);
     this.palette = this.#palette.asReadonly;
+    this.session = {
+      kind: 'palette',
+      item: 'palette',
+      param: 'value',
+      include: 'scene',
+      items: (v) => [{ id: 'scene', value: (v as { palette: PaletteValue }).palette }],
+      // a saved value that is no palette (an untrusted file): the legacy one
+      value: (items) => ({ palette: items.length ? (validPalette(items[0].value) ?? legacy) : initial }),
+      absent: () => ({ palette: legacy }),
+    };
   }
 
   set(palette: PaletteValue) {

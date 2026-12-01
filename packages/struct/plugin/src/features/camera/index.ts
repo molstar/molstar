@@ -20,7 +20,7 @@ import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { optional } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import { FrameOnLoad } from './frame-on-load.js';
-import { frameSpheres, headlessFrame } from './headless.js';
+import { frameSphere, frameSpheres, framedRadius, headlessFrame } from './headless.js';
 import { type TargetInput, targetStructures } from '../component/index.js';
 import { patchLook } from '../canvas/look.js';
 import {
@@ -200,22 +200,40 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     params: moveParams,
     async run(args) {
       const loci = args.target === undefined ? undefined : targetLoci(ctx, args.target);
+      const { headlessSize, framePadding: padding } = config.camera;
       if (!engine.canvas3d) {
         // headless: the pending camera framed as the engine's focus would (plugin › Canvas › Camera, Headless)
         const id = viewId(args);
         const before = model.view(id).value;
-        const { headlessSize, framePadding } = config.camera;
-        const s = headlessFrame(fromCameraState(before), frameSpheres(engine, loci), headlessSize, framePadding);
+        const sphere = frameSphere(frameSpheres(engine, loci));
+        const s = headlessFrame(fromCameraState(before), sphere, headlessSize, (r) => framedRadius(r, padding, !!loci));
         if (!s) return Unchanged('Nothing to frame');
         model.setPending(id, s);
         if (sameValue(before, model.view(id).value)) return Unchanged('The camera is already there');
         return { changed: true, message: 'Framed (applied when a view attaches)' };
       }
+      // as v5 by default (plugin › Canvas › Camera, Framing); `config.camera.framePadding` adds `r × padding`: a
+      // target's sphere known now (the engine's focus given it in `extraRadius`), the scene's resolved by the canvas at
+      // its reset (a snapshot provider)
       return move(
         args,
         () => {
-          if (loci) engine.managers.camera.focusLoci(loci, { durationMs: duration(args), ...ease() });
-          else engine.managers.camera.reset(undefined, duration(args), ease());
+          if (loci) {
+            const r = padding > 0 ? (frameSphere(frameSpheres(engine, loci))?.radius ?? 0) : 0;
+            const extraRadius = framedRadius(r, padding, true) - r;
+            engine.managers.camera.focusLoci(loci, { durationMs: duration(args), extraRadius, ...ease() });
+          } else if (padding <= 0) {
+            engine.managers.camera.reset(undefined, duration(args), ease());
+          } else {
+            engine.canvas3d?.requestCameraReset({
+              snapshot: (scene, camera) => {
+                const { center, radius } = scene.boundingSphereVisible;
+                return radius > 0 ? camera.getFocus(center, radius * (1 + padding)) : {};
+              },
+              durationMs: duration(args),
+              ...ease(),
+            });
+          }
         },
         'Framed',
       );

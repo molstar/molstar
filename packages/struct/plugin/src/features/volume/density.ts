@@ -109,6 +109,25 @@ export class DensityStreams {
     this.#committed.set(next);
   }
 
+  /**
+   * @internal Cells the engine removed: a structure among them is forgotten (its committed streaming, its state, its
+   * parsed keys), so no stale entry outlives it.
+   */
+  _prune(removed: readonly string[]): void {
+    if (removed.length === 0) return;
+    const now = this.#committed.value;
+    let next: Map<Ref, StreamingState> | undefined;
+    for (const ref of removed) {
+      this.#streams.delete(ref);
+      if (!now.has(ref)) continue;
+      next ??= new Map(now);
+      next.delete(ref);
+    }
+    if (!next) return;
+    for (const [key, [structure]] of this.#parsed) if (!next.has(structure)) this.#parsed.delete(key);
+    this.#committed.set(next);
+  }
+
   /** @internal The engine changed outside a read (Undo, a restore): the known structures read again, once. */
   _invalidate(): void {
     if (this.#refreshing || !this.reader || this.#committed.value.size === 0) return;

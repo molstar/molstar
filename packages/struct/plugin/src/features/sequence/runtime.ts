@@ -15,8 +15,6 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { parseJson } from '@molstar/core/repr/codecs/json';
-import { Color } from '@molstar/core/util/color';
-import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import {
   AddressingProvider,
@@ -31,7 +29,6 @@ import {
   type EditRunOptions,
   type EditStep,
   HoverProvider,
-  type Location,
   linkStructure,
   NavigateProvider,
   readArchive,
@@ -41,7 +38,6 @@ import {
   SelectProvider,
   SeqCoreConfig,
   type StructureFacts,
-  type StructureSide,
   structureFacts,
   viewerItem,
 } from '@molstar/seq-viewer/headless';
@@ -56,12 +52,7 @@ import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import { policyReader } from '../../security/assets.js';
-import { bundleTarget } from '../../selection/pick.js';
 import type { StructFeatureContext } from '../../spec.js';
-import type { HoverModel } from '../../models/hover.js';
-import type { StructHighlightModel } from '../../models/highlight.js';
-import type { CanvasModel } from '../canvas/model.js';
-import { engineLook, markTonesOf } from '../canvas/look.js';
 import { formatsOf } from '../data-loads/index.js';
 import { readScopeOf, securityPartOf } from '../security/index.js';
 import {
@@ -70,13 +61,11 @@ import {
   describeStructure,
   TextView,
   type LinkTable,
-  lociOfTarget,
   rebindLinkTable,
-  targetOfLoci,
   type TrackLayers,
 } from './describe.js';
-import type { SequenceSyncLimits } from './config.js';
 import { bandTracks, defaultBand } from './band.js';
+import { structureSide } from './structure-side.js';
 import { complexesOf, HasScheme, isZip, originOf, sourceLocations } from './runtime-util.js';
 import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequenceState } from './index.js';
 
@@ -274,6 +263,7 @@ export class SequenceRuntime {
     const shown = this.#state.source.value === 'structure' ? this.#state.structure.value : undefined;
     // the document comes back: a SeqViewSpec, or the description of the structure shown now (its edits)
     if (saved !== 'none' && (saved.source === 'svs' || (saved.structure && saved.structure === still(shown)))) {
+      ++this.#shown;
       this.#setDocument(saved.document);
       await this.viewer.spec.restore(saved.commit);
       this.#state.structure.set(saved.structure);
@@ -289,9 +279,11 @@ export class SequenceRuntime {
 
   /** Nothing shown (a restore to before the viewer showed anything). */
   async clear() {
+    const shown = ++this.#shown;
     this.#unlink();
     this.#setDocument(NoDocument);
     await this.#quietly(() => this.viewer.load(createSeqSpec().build()));
+    if (shown !== this.#shown || this.#disposed) return;
     this.#state.structure.set(undefined);
     this.#state.source.set(undefined);
     this.#state.unlinked.set([]);
@@ -384,12 +376,20 @@ export class SequenceRuntime {
     this.#trackOwners.set(owner, done);
   }
 
+  /**
+   * Counts the roots the band was given (a show, a clear): what one sets after its sources opened is set only while it
+   * is still the last given. Why: a show re-run out of band (a track's extension loaded, the secondary structure
+   * computed) can end after a later one, and took the band back to its structure.
+   */
+  #shown = 0;
+
   /** `sequence.show`: a structure described to Seq* and linked, or nothing. */
   async show(ref: Ref | undefined) {
     if (!ref) return this.clear();
     const structure = this.#ctx.models.scene.structureData(ref);
     if (!structure) return;
     const name = this.#ctx.models.scene.get(ref)?.label ?? ref;
+    const shown = ++this.#shown;
     this.#unlink();
     this.#setDocument(NoDocument);
     await this.#quietly(() =>
@@ -403,6 +403,7 @@ export class SequenceRuntime {
         this.#viewOptions(),
       ),
     );
+    if (shown !== this.#shown || this.#disposed) return;
     this.#state.source.set('structure');
     this.#state.structure.set(ref);
     this.#state.unlinked.set([]);
@@ -505,6 +506,8 @@ export class SequenceRuntime {
       }
       // set before the root, whose sources open with it; a failure after restores the checkpoint's (the level's)
       this.#setDocument(archive ? { archive, scope: reads } : { scope: reads });
+      // a show in flight sets nothing after this root (`#shown`)
+      ++this.#shown;
       this.#unlink();
       // in the load's run: the root a commit of this step, never a change outside the history
       await this.#quietly(() => this.viewer.load(root));
@@ -637,7 +640,7 @@ export class SequenceRuntime {
     const whole = { maxRuns: 0, maxLength: 0, over: 'units' as const };
     // the plugin's gate after the copies (`lociOfTarget`): Seq*'s counts the band's positions only; gated, Seq*'s whole
     const after = gated ? undefined : limits;
-    const dispose = linkStructure(this.viewer, this.#side(ref, table, after), {
+    const dispose = linkStructure(this.viewer, structureSide(this.#ctx, ref, table, after), {
       complexes: [{ complex }],
       limits: gated ? { hover: whole, select: whole } : { hover: limits.hover, select: limits.select },
     });
@@ -689,134 +692,6 @@ export class SequenceRuntime {
       void this.clear();
   }
 
-  /**
-   * The structure side of the link (plugin › Sequence, Link): Seq*'s hover, selection and focus as the plugin's
-   * commands (`hover.set` from the `sequence` surface, `selection.set`, `focus.set`), the plugin's models' changes as
-   * Seq*'s targets; what the side itself sent never comes back.
-   */
-  #side(ref: Ref, table: LinkTable, limits?: { hover: SequenceSyncLimits; select: SequenceSyncLimits }): StructureSide {
-    const ctx = this.#ctx;
-    const run: typeof ctx.commands.run = (...a) => ctx.commands.run(...a);
-    const hasHover = 'hover' in ctx.models;
-    const loci = (t: Location, gate?: 'hover' | 'select') => lociOfTarget(table, t, gate && limits?.[gate]);
-    const person = { origin: 'person' as const };
-    return {
-      highlight: (t) => {
-        if (!hasHover) return;
-        const l = t && loci(t, 'hover');
-        if (l) void run('hover.set', { target: bundleTarget(ref, l), surface: 'sequence' }, person);
-        else void run('hover.clear', { surface: 'sequence' }, person);
-      },
-      pick: (t, m, count) => {
-        // the band's click (plugin › Sequence, Link): a gesture of the `sequence` surface with its atoms, so the
-        // pointer input makes them a target at the selection's level and the bindings decide it as they decide the
-        // canvas's (plugin › Events › Bindings: a click toggles, Shift extends, Cmd/Ctrl toggles; a double click's
-        // second, its count 2, `sequence.dblclick`)
-        const l = loci(t, 'select');
-        if (!l) return;
-        const modifiers = { shift: m.shift, control: m.mod, meta: false, alt: m.alt };
-        ctx.input.gesture({ surface: 'sequence', gesture: 'click', loci: l, modifiers, count });
-      },
-      select: (t) => {
-        // what Seq* selects itself (a drag, a key): the band's part of the selection; a click is `pick`'s
-        const l = t && loci(t, 'select');
-        if (l) void run('selection.set', { target: bundleTarget(ref, l) }, person);
-        // a click on nothing clears the selection of any kind (plugin › Selection › A selection of any kind)
-        else if (!ctx.models.selection.isEmpty) void run('selection.clear', {}, person);
-      },
-      focus: (t) => {
-        const l = loci(t);
-        if (l) void run('focus.set', { target: bundleTarget(ref, l) }, person);
-      },
-      onHover: (fn) => {
-        if (!hasHover) return () => {};
-        const hover = ctx.models.hover as HoverModel;
-        const off = hover.current.listen((h) => {
-          // the band's own hover is never sent back
-          if (h?.surface === 'sequence') return;
-          const l = h ? hover.loci() : undefined;
-          fn(l && l.structure === table.structure ? targetOfLoci(table, l) : null);
-        });
-        return off;
-      },
-      onSelect: (fn) => {
-        const off = ctx.models.selection.parts.listen((parts) => {
-          const l = (parts as ReadonlyMap<Ref, StructureElement.Loci>).get(ref);
-          // what Seq* sent, back from the plugin, is the link's to drop (its echoes by value)
-          fn(l ? targetOfLoci(table, l) : null);
-        });
-        return off;
-      },
-      // the marks (a PAE box's ranges) lit in their tones, on Seq*'s channels `MarkChannels`; the primary where both
-      ...('highlight' in ctx.models
-        ? {
-            onChannel: (
-              fn: (
-                channel: string,
-                target: ReturnType<typeof targetOfLoci> | null,
-                look?: { color?: string; label?: string },
-              ) => void,
-            ) => {
-              const marks = (ctx.models.highlight as StructHighlightModel).marks;
-              // the look's tones (the canvas's, plugin › Canvas › Look and device), else the engine's defaults
-              const tones = (ctx.models as { canvas?: CanvasModel }).canvas?.markTones();
-              const defaults = tones ? undefined : markTonesOf(engineLook());
-              const send = () => {
-                const map = marks.value;
-                const colors = tones?.value ?? defaults!;
-                const by: { primary?: StructureElement.Loci; secondary?: StructureElement.Loci } = {};
-                // a tone's names: the owners' (a mark's `name`); one name, shared by all its marks, labels it, else the generic
-                const names: { primary: Set<string | undefined>; secondary: Set<string | undefined> } = {
-                  primary: new Set(),
-                  secondary: new Set(),
-                };
-                for (const list of map.values())
-                  for (const m of list) {
-                    let l: StructureElement.Loci | undefined;
-                    try {
-                      l = ctx.targets.resolveLoci(m.target).loci.get(ref);
-                    } catch {
-                      continue;
-                    }
-                    if (!l || StructureElement.Loci.isEmpty(l)) continue;
-                    names[m.tone].add(m.name);
-                    const had = by[m.tone];
-                    by[m.tone] = had ? StructureElement.Loci.union(had, l) : l;
-                  }
-                if (by.primary && by.secondary) by.secondary = StructureElement.Loci.subtract(by.secondary, by.primary);
-                for (const tone of ['primary', 'secondary'] as const) {
-                  const l = by[tone];
-                  const t = l && !StructureElement.Loci.isEmpty(l) ? targetOfLoci(table, l) : null;
-                  fn(MarkChannels[tone], t, {
-                    color: Color.toHexStyle(Color(colors[tone])),
-                    label: soleName(names[tone]) ?? MarkLabels[tone],
-                  });
-                }
-              };
-              send();
-              const offs = [marks.listen(send), tones?.listen(send)];
-              return () => {
-                for (const off of offs) off?.();
-              };
-            },
-          }
-        : {}),
-      onFocus: (fn) => {
-        const off = ctx.models.focus.current.listen((f) => {
-          if (!f || ctx.models.focus.structure.value !== ref) return;
-          try {
-            const l = ctx.targets.resolveLoci(f.target).loci.get(ref);
-            const t = l && targetOfLoci(table, l);
-            if (t) fn(t);
-          } catch {
-            // a focus that resolves to nothing here: nothing to show
-          }
-        });
-        return off;
-      },
-    };
-  }
-
   /** What settle waits for: loads into the viewer in flight. */
   collect(out: PendingWork[]) {
     if (this.#loading > 0) out.push({ kind: 'derived', label: 'sequence: loading' });
@@ -831,13 +706,9 @@ export class SequenceRuntime {
 }
 
 /** The one name every mark of a tone carries (none when marks differ or one has none). */
-const soleName = (names: ReadonlySet<string | undefined>) => (names.size === 1 ? [...names][0] : undefined);
 /** The marks' channels' names in the band's legend, by tone (when no single name labels the tone). */
-const MarkLabels = { primary: 'Marked (primary)', secondary: 'Marked (secondary)' } as const;
-
-/** Seq*'s highlight channels the marks are lit on, by tone (in the look's tones, `CanvasModel.markTones`). */
-export const MarkChannels = { primary: 'struct-mark-primary', secondary: 'struct-mark-secondary' } as const;
-
 const invalid = (message: string) => codedError('struct.svs.invalid', codeMessage('struct.svs.invalid', { message }));
 
 export const ForTests = { complexesOf };
+
+export { MarkChannels } from './structure-side.js';

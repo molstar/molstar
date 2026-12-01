@@ -357,7 +357,8 @@ function presetId(choice: PresetChoice | undefined): { id: string; params?: obje
 
 /**
  * A trajectory's structures by its hierarchy preset (plugin › Loading): `default` the first assembly (or `assembly`),
- * else the model; `model` the first model; `all-models` (or `models: 'structures'`) one structure per model.
+ * else the model; `model` the first model; `all-models` (or `models: 'structures'`) one structure per model. A load
+ * that names none takes `config.presets.defaultHierarchy`.
  */
 async function buildHierarchy(
   ctx: LoadContext,
@@ -366,7 +367,9 @@ async function buildHierarchy(
   isModel = false,
 ): Promise<Ref[]> {
   const { engine } = ctx;
-  const hierarchy = presetId(options.hierarchy)?.id ?? (options.models === 'structures' ? 'all-models' : 'default');
+  const hierarchy =
+    presetId(options.hierarchy)?.id ??
+    (options.models === 'structures' ? 'all-models' : ctx.config.presets.defaultHierarchy);
   if (!(HierarchyPresets as readonly string[]).includes(hierarchy)) {
     const code = 'struct.data.no-hierarchy';
     throw codedError(

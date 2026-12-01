@@ -13,6 +13,7 @@ import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { Loci } from '@molstar/model/model/loci';
 import type { PluginContext } from '@molstar/plugin/context';
+import { DefaultCameraFocusOptions } from '@molstar/plugin/state/manager/camera';
 import { PluginStateObject } from '@molstar/plugin/state/objects';
 
 /** The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it). */
@@ -34,25 +35,37 @@ export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | unde
   return spheres;
 }
 
+/** The one sphere around `spheres` (the engine's focus combines them so: `focusSpheres`); none when there is none. */
+export function frameSphere(spheres: readonly Sphere3D[]): Sphere3D | undefined {
+  if (spheres.length <= 1) return spheres[0];
+  const helper = new BoundaryHelper('98');
+  for (const s of spheres) helper.includeSphere(s);
+  helper.finishedIncludeStep();
+  for (const s of spheres) helper.radiusSphere(s);
+  return helper.getSphere();
+}
+
 /**
- * The camera that frames `spheres` from `from` (its direction kept) on a `size` frame, `padding` of the radius added
- * (the engine's focus: `getFocus`); none when there is nothing.
+ * The radius a frame of a sphere of radius `r` takes (plugin › Canvas › Camera, Framing): a target's v5's focus
+ * (`r` + 4 Å, at least 1: the engine's `extraRadius` and `minRadius`), the whole scene's v5's reset (`r`); `padding`
+ * (`config.camera.framePadding`, 0 by default) adds `r × padding` on top of either.
+ */
+export function framedRadius(r: number, padding: number, target: boolean): number {
+  const { extraRadius, minRadius } = DefaultCameraFocusOptions;
+  return target ? Math.max(r + extraRadius + r * padding, minRadius) : r * (1 + padding);
+}
+
+/**
+ * The camera that frames `sphere` from `from` (its direction kept) on a `size` frame at `radius` (the engine's focus:
+ * `getFocus`); none when there is nothing.
  */
 export function headlessFrame(
   from: Partial<Camera.Snapshot>,
-  spheres: readonly Sphere3D[],
+  sphere: Sphere3D | undefined,
   size: readonly [number, number],
-  padding: number,
+  radius: (r: number) => number,
 ): Partial<Camera.Snapshot> | undefined {
-  if (spheres.length === 0) return;
-  let sphere = spheres[0];
-  if (spheres.length > 1) {
-    const helper = new BoundaryHelper('98');
-    for (const s of spheres) helper.includeSphere(s);
-    helper.finishedIncludeStep();
-    for (const s of spheres) helper.radiusSphere(s);
-    sphere = helper.getSphere();
-  }
+  if (!sphere) return;
   const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...from }, Viewport.create(0, 0, size[0], size[1]));
-  return camera.getFocus(sphere.center, sphere.radius * (1 + padding));
+  return camera.getFocus(sphere.center, radius(sphere.radius));
 }

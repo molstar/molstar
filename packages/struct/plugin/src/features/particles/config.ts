@@ -8,10 +8,6 @@
 
 export interface ParticlesConfig {
   particles: {
-    star: {
-      /** A STAR file with several tomograms opens `first` (the source form changes it), or `all`. */
-      tomograms: 'first' | 'all';
-    };
     /** A list's frames (Simularium): one player at a time, as a trajectory's. */
     playback: {
       mode: 'loop' | 'palindrome' | 'once';
@@ -26,7 +22,6 @@ export interface ParticlesConfig {
 export function ParticlesConfigDefaults(): ParticlesConfig {
   return {
     particles: {
-      star: { tomograms: 'first' },
       playback: { mode: 'loop', secondsPerPass: 5 },
       focusRadius: 50,
     },

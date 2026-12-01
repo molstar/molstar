@@ -153,50 +153,53 @@ export class CommandRunner {
 
   /** The manager's `groupHooks`: a group is one checkpoint and one step (plugin › History, Groups). */
   readonly groupHooks: CommandGroupHooks = {
+    // a disposed plugin opens no group, as it starts no run (plugin › Lifecycle): no checkpoint, no transaction
     begin: (label, options) =>
-      new Promise<void>((started, failed) => {
-        let finish!: (failed: boolean) => void;
-        const finished = new Promise<boolean>((r) => {
-          finish = r;
-        });
-        const run = ++this.#serial;
-        // the group's own scope (else its origin, else who asked: a person): its inner runs and engine reads judged so
-        const scope = (options?.scope as RunScope | undefined) ?? {
-          origin: (options?.origin ?? 'person') as StructOrigin,
-        };
-        this.#groupScope = scope;
-        this.#groupRun = run;
-        this.tasks?.begin({ run, command: 'group', scope }, label, undefined, true, 'group');
-        this.observer?.groupBegin();
-        const done = this.history
-          .group(
-            label,
-            { kind: 'group' },
-            (context) =>
-              this.#transaction(async () => {
-                this.#enterLane({ run, command: 'group', scope, context });
-                started();
-                const failed = await finished;
-                if (!failed) await this.#finishLane(new AbortController().signal);
-                return { failed };
-              }),
-            { failed: (v) => v.failed },
-          )
-          .then(
-            (o) => {
-              this.#leaveLane(run);
-              this.#groupEnd(!o.failed, scope, o.step);
-              return o;
-            },
-            (e) => {
-              this.#leaveLane(run);
-              this.#groupEnd(false, scope);
-              throw e;
-            },
-          );
-        done.catch(failed);
-        this.#group = { finish, done };
-      }),
+      this.#disposed
+        ? Promise.reject(codedError('struct.plugin.disposed', codeMessage('struct.plugin.disposed')))
+        : new Promise<void>((started, failed) => {
+            let finish!: (failed: boolean) => void;
+            const finished = new Promise<boolean>((r) => {
+              finish = r;
+            });
+            const run = ++this.#serial;
+            // the group's own scope (else its origin, else who asked: a person): its inner runs and engine reads judged so
+            const scope = (options?.scope as RunScope | undefined) ?? {
+              origin: (options?.origin ?? 'person') as StructOrigin,
+            };
+            this.#groupScope = scope;
+            this.#groupRun = run;
+            this.tasks?.begin({ run, command: 'group', scope }, label, undefined, true, 'group');
+            this.observer?.groupBegin();
+            const done = this.history
+              .group(
+                label,
+                { kind: 'group' },
+                (context) =>
+                  this.#transaction(async () => {
+                    this.#enterLane({ run, command: 'group', scope, context });
+                    started();
+                    const failed = await finished;
+                    if (!failed) await this.#finishLane(new AbortController().signal);
+                    return { failed };
+                  }),
+                { failed: (v) => v.failed },
+              )
+              .then(
+                (o) => {
+                  this.#leaveLane(run);
+                  this.#groupEnd(!o.failed, scope, o.step);
+                  return o;
+                },
+                (e) => {
+                  this.#leaveLane(run);
+                  this.#groupEnd(false, scope);
+                  throw e;
+                },
+              );
+            done.catch(failed);
+            this.#group = { finish, done };
+          }),
     commit: () => this.#endGroup(false),
     rollback: () => this.#endGroup(true),
   };

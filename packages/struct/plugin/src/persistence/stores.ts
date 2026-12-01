@@ -271,9 +271,11 @@ export class StructStores {
 
   /**
    * A preference, debounced (`config.persist.debounceMs`): never fails the command that changed it. Past its budget it
-   * is not kept, with one warning (a preference that large is a bug).
+   * is not kept, with one warning (a preference that large is a bug). After `dispose`, nothing: what was pending is
+   * written by it, and a write later would land after the key is free (another plugin's, made again under it).
    */
   writePreference(store: PreferenceStore, value: unknown): void {
+    if (this.disposed) return;
     this.pending.get(store)?.cancel();
     const cancel = this.schedule(() => {
       this.pending.delete(store);

@@ -291,7 +291,12 @@ export async function applySession(
     if (!d) continue;
     owned.add(d.kind);
     const node = child(root, d.kind);
-    if (!node) continue;
+    if (!node) {
+      // a session that holds the level's include and not the level (v5's, an older save): its `absent` value; one
+      // saved without the include leaves it as it is
+      if (d.absent && child(root, d.include)) await level.restore(d.absent());
+      continue;
+    }
     const items = (node.children ?? [])
       .filter((n) => n.kind === d.item && n.id !== undefined)
       .map((n) => ({ id: d.refs ? reader.ref(n.id!) : n.id!, value: decodeValue(n.params?.[d.param] ?? null, ctx) }));

@@ -707,14 +707,15 @@ export async function createStructPlugin(
         if (!list.some((v) => v.id === b.id)) registry.emit('canvas', { kind: 'detached', viewId: b.id }, undefined);
     });
     undo.push(() => viewsSub.unsubscribe());
-    // `plugin.events.frame`: after a frame drew, only while observed
+    // `plugin.events.frame`: after a frame drew, only while observed; `plugin.events.canvas`: the attached canvas
+    // resized, its context lost or restored (the bridge's, from the engine's own subjects)
     const frames = host.bridge.canvas.subscribe((e) => {
-      if (e.kind !== 'drew' || !registry.wants('frame')) return;
-      registry.emit(
-        'frame',
-        { viewId: views.value[0]?.id ?? config.views.defaultId, time: host.clock.now() },
-        undefined,
-      );
+      const viewId = () => views.value[0]?.id ?? config.views.defaultId;
+      if (e.kind === 'drew') {
+        if (registry.wants('frame')) registry.emit('frame', { viewId: viewId(), time: host.clock.now() }, undefined);
+      } else if (e.kind === 'resized' || e.kind === 'context-lost' || e.kind === 'context-restored') {
+        if (registry.wants('canvas')) registry.emit('canvas', { kind: e.kind, viewId: viewId() }, undefined);
+      }
     });
     undo.push(() => frames.unsubscribe());
 

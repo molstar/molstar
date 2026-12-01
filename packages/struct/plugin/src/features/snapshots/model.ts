@@ -140,6 +140,7 @@ export class SnapshotsModel {
 
   /** The engine's list read again: every entry keyed (`step-<n>` where it has none), the steps and the current one. */
   sync() {
+    this.#expireRemoved();
     const m = this.#manager;
     const entries = m.state.entries.toArray();
     const keys = stepKeys(entries);
@@ -322,6 +323,8 @@ export class SnapshotsModel {
   remove(key: string) {
     const e = this.entry(key);
     const index = this.#manager.getIndex(e);
+    // the step removed before is no longer restorable: its picture goes
+    this.#releaseRemoved();
     // the picture stays with the removal: Restore brings it back (the engine's remove would delete its asset)
     this.#removed = { entry: e, index, at: this.clock.now() };
     const image = e.image;
@@ -333,8 +336,9 @@ export class SnapshotsModel {
   }
 
   restoreRemoved(): boolean {
+    this.#expireRemoved();
     const r = this.#removed;
-    if (!r || this.clock.now() - r.at > this.config.snapshot.restoreMs) return false;
+    if (!r) return false;
     this.#removed = undefined;
     this.#lastRemoved.set(undefined);
     const current = this.#manager.state.current;
@@ -343,6 +347,24 @@ export class SnapshotsModel {
     this.#keepCurrent(current);
     this.sync();
     return true;
+  }
+
+  /**
+   * The removed step is let go (a newer removal, its restore time passed, a clear, dispose): its picture's asset is
+   * deleted, as the engine's remove would have (the step is no longer anyone's).
+   */
+  #releaseRemoved() {
+    const r = this.#removed;
+    if (!r) return;
+    this.#removed = undefined;
+    this.#lastRemoved.set(undefined);
+    if (r.entry.image) this.engine.managers.asset.delete(r.entry.image);
+  }
+
+  /** The removed step past `config.snapshot.restoreMs` is let go (read at each change of the list and at a restore). */
+  #expireRemoved() {
+    const r = this.#removed;
+    if (r && this.clock.now() - r.at > this.config.snapshot.restoreMs) this.#releaseRemoved();
   }
 
   #keepCurrent(id: string | undefined) {
@@ -524,6 +546,7 @@ export class SnapshotsModel {
 
   clear() {
     this.stop();
+    this.#releaseRemoved();
     this.#manager.clear();
     this.sync();
   }
@@ -630,6 +653,11 @@ export class SnapshotsModel {
   playbackTick(time: number) {
     this.#cancelFrame = undefined;
     if (!this.#playing.value) return;
+    // the next step is still being shown: frames wait for it (never two steps applied at once)
+    if (this.#inFlight) {
+      this.#cancelFrame = this.clock.requestFrame(this.#onPlaybackFrame);
+      return;
+    }
     this.#shownAt ??= time;
     const current = this.#manager.current;
     const duration = current?.snapshot.durationInMs ?? this.#playDelay ?? this.#manager.state.nextSnapshotDelayInMs;
@@ -737,5 +765,6 @@ export class SnapshotsModel {
 
   dispose() {
     this.stop();
+    this.#releaseRemoved();
   }
 }

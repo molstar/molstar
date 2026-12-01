@@ -43,9 +43,18 @@ export function standInCanvasHost(
   const camera = new Camera({ ...Camera.createDefaultSnapshot(), ...home() });
   const contextProps: Record<string, unknown> = {};
   const moves: { durationMs?: number; easing?: unknown }[] = [];
-  type Reset = { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown };
+  type Provider = (scene: unknown, camera: Camera) => Partial<Camera.Snapshot>;
+  type Reset = { snapshot?: Partial<Camera.Snapshot> | Provider; durationMs?: number; easing?: unknown };
+  // a snapshot provider resolved as Canvas3D's: given the scene (its visible sphere) and the camera when it resolves
+  const snapshotOf = (o: Reset) =>
+    typeof o.snapshot === 'function'
+      ? o.snapshot(
+          { boundingSphereVisible: (canvas3d as unknown as { boundingSphereVisible: Sphere3D }).boundingSphereVisible },
+          camera,
+        )
+      : o.snapshot;
   const resetTo = (o: Reset, durationMs = 0) =>
-    camera.setState({ ...camera.getSnapshot(), ...(o.snapshot ?? home()) }, durationMs, {
+    camera.setState({ ...camera.getSnapshot(), ...(snapshotOf(o) ?? home()) }, durationMs, {
       easing: o.easing as never,
     });
   // deferred, as Canvas3D's: the visible scene's focus under the request's snapshot; an empty scene, nothing
@@ -54,7 +63,7 @@ export function standInCanvasHost(
     const sphere = (canvas3d as unknown as { boundingSphereVisible: Sphere3D }).boundingSphereVisible;
     if (sphere.radius <= 0) return;
     const focus = camera.getFocus(sphere.center, sphere.radius);
-    camera.setState({ ...focus, ...o.snapshot }, o.durationMs ?? 0, { easing: o.easing as never });
+    camera.setState({ ...focus, ...snapshotOf(o) }, o.durationMs ?? 0, { easing: o.easing as never });
   };
   let pendingReset: Reset | undefined;
   const wake = new Subject<void>();
@@ -69,6 +78,8 @@ export function standInCanvasHost(
     representationFailed: subject(),
     wake,
     didDraw: new BehaviorSubject(0),
+    // Canvas3D's: a test resizes the drawing buffer by `next`
+    resized: new BehaviorSubject(0),
     commited,
     // a plain property: a test may give it the scene's own sphere
     boundingSphereVisible: visible,
@@ -83,7 +94,7 @@ export function standInCanvasHost(
       props = applyProps(props, p);
       if (p.camera) camera.setState({ mode: props.camera.mode, fov: (props.camera.fov * Math.PI) / 180 });
     },
-    requestCameraReset(o: { snapshot?: Partial<Camera.Snapshot>; durationMs?: number; easing?: unknown } = {}) {
+    requestCameraReset(o: Reset = {}) {
       moves.push({ durationMs: o.durationMs, easing: o.easing });
       if (!options.deferredReset) {
         resetTo(o);
@@ -121,6 +132,9 @@ export function standInCanvasHost(
   const input = InputObserver.create();
   const context = {
     input,
+    // the context's loss and restore, as Canvas3DContext reports them: a test sends them
+    contextLost: new Subject<number>(),
+    contextRestored: new Subject<number>(),
     setProps: (p: Record<string, unknown>) => Object.assign(contextProps, p),
     dispose: () => {},
   } as unknown as Canvas3DContext;
@@ -136,6 +150,7 @@ export function standInCanvasHost(
     /** The canvas's size: a test resizes the view by setting it. */
     size: sizeState,
     canvas3d,
+    context,
     get props() {
       return props;
     },

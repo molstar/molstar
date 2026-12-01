@@ -24,14 +24,10 @@ export interface InteractionConfig {
       readonly focus: Granularity;
       /** What a click with the measure tool picks. */
       readonly measure: Granularity;
-      /** What a lasso picks (when built). */
-      readonly lasso: Granularity;
     };
     /** A press that moved this far before release was a rotate or a pan, never a click (px). */
     readonly clickSlopPx: { readonly pointer: number; readonly touch: number };
     readonly labels: {
-      /** Lines a label shows; the rest are "+ N more" (the view's cut). */
-      readonly maxLines: number;
       /** The formats shown as written; a line in another is shown as its text. */
       readonly formats: readonly LabelFormat[];
       /** When a view reads the lines after the pointer rests: the core's, the extensions'. */
@@ -41,17 +37,8 @@ export interface InteractionConfig {
       /** Priorities by provider id over each provider's own (higher first). */
       readonly priority: Readonly<Record<string, number>>;
     };
-    /** Per channel: its color on 2D surfaces (unset: the theme's), its priority for the one 3D highlight (marks aside). */
-    readonly channels: Readonly<Record<string, { readonly color?: string; readonly priority: number }>>;
-    readonly touch: {
-      /** A press held this long shows the hover label (ms). */
-      readonly holdMs: number;
-      readonly hover: 'hold' | 'off';
-    };
-    readonly plot: {
-      /** A click on a plot's cell: selects the pair, or only marks. */
-      readonly click: 'select' | 'mark';
-    };
+    /** Per channel: its priority for the one 3D highlight (marks aside). */
+    readonly channels: Readonly<Record<string, { readonly priority: number }>>;
   };
   readonly events: {
     /** `immediate`: each click runs at once, then the double click's; `wait`: a click waits for a second. */
@@ -64,10 +51,9 @@ export interface InteractionConfig {
 export function InteractionConfigDefaults(): InteractionConfig {
   return {
     interaction: {
-      granularity: { hover: 'residue', focus: 'residue', measure: 'element', lasso: 'residue' },
+      granularity: { hover: 'residue', focus: 'residue', measure: 'element' },
       clickSlopPx: { pointer: 4, touch: 10 },
       labels: {
-        maxLines: 6,
         formats: ['text', 'html', 'markdown'],
         delayMs: { core: 0, extensions: 120 },
         budgetMs: 2,
@@ -80,8 +66,6 @@ export function InteractionConfigDefaults(): InteractionConfig {
         measurement: { priority: 35 },
         search: { priority: 30 },
       },
-      touch: { holdMs: 400, hover: 'hold' },
-      plot: { click: 'select' },
     },
     events: { doubleClick: 'immediate', doubleClickMs: 300 },
   };

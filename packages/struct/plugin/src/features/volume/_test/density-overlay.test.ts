@@ -441,3 +441,30 @@ describe('an entity hidden: Undo and a session (plugin › Scene › Visibility)
     }
   });
 });
+
+describe('a structure removed: its per-structure entries go with it', () => {
+  it('density’s committed streaming and the layers’ states are pruned at the structure’s removal', async () => {
+    const cif = readFileSync(new URL('1cbs_updated.cif', Examples), 'utf8');
+    const r = await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' });
+    if (!r.ok) throw new Error(r.message);
+    const other = r.value!.structures[0];
+    await commands().run('volume.set-streaming', { structure: other }, { origin: 'person' });
+    await plugin.settle();
+    await commands().run('volume.get-streaming', { structure: other });
+    const density = plugin.models.density;
+    expect(density.committed(other)).toBeDefined();
+    const looks = plugin.models.looks;
+    const layers = looks.layers(other);
+    const committed = looks.committedLayers(other);
+    expect(looks.layers(other)).toBe(layers);
+    expect((await commands().run('structure.remove', { structure: other })).ok).toBe(true);
+    await plugin.settle();
+    expect(density.committed(other)).toBeUndefined();
+    expect(density.state.value.has(other)).toBe(false);
+    // the states held for it are let go: a read of the ref now makes new ones
+    expect(looks.layers(other)).not.toBe(layers);
+    expect(looks.committedLayers(other)).not.toBe(committed);
+    // the other structure's are kept
+    expect(density.committed(structure)).toBeDefined();
+  });
+});

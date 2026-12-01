@@ -424,21 +424,35 @@ export class NodeInspector {
     else void tx.commit();
   }
 
-  /** A press began (a picker's drag, a view's own marker): what it edits is one gesture, one undo step. */
-  beginGesture() {
-    this.#gesture = `scene-inspector:${++gestures}`;
+  /**
+   * A press began (a picker's drag, a view's own marker): what it edits is one gesture, one undo step. A press still
+   * open (a second pointer down before the first's release) is ended first, committed: its transactions never
+   * orphaned (`editing` back to false, `transactions.idle()` resolves). Returns the gesture, for `endGesture`.
+   */
+  beginGesture(): string {
+    if (this.#press) this.endGesture();
+    const gesture = `scene-inspector:${++gestures}`;
+    this.#gesture = gesture;
     this.#press = new Map();
+    return gesture;
   }
 
-  /** The press ended: its transactions commit (one step each), or a `pointercancel` cancels them (put back). */
-  endGesture(cancelled = false) {
+  /**
+   * The press ended: its transactions commit (one step each), or a `pointercancel` cancels them (put back). With a
+   * `gesture` (`beginGesture`'s), only that press: a release heard after another press began ends nothing; with
+   * no press open, nothing.
+   */
+  endGesture(cancelled = false, gesture?: string) {
+    if (!this.#press || (gesture !== undefined && gesture !== this.#gesture)) return;
     this.#gesture = undefined;
     const press = this.#press;
     this.#press = undefined;
-    if (!this.editing) this.idle?.();
+    // a disposed inspector commits nothing: its press is put back
+    const cancel = cancelled || this.#disposed;
+    if (!this.editing && !this.#disposed) this.idle?.();
     for (const tx of press?.values() ?? []) {
-      void (cancelled ? tx.cancel() : tx.commit()).then((o) => {
-        if (!o.ok) this.reread?.();
+      void (cancel ? tx.cancel() : tx.commit()).then((o) => {
+        if (!o.ok && !this.#disposed) this.reread?.();
       });
     }
   }
@@ -539,8 +553,10 @@ export class NodeInspector {
     return done;
   }
 
+  /** Gone (another node picked, the node removed: EC-37): an open press is cancelled, never committed. */
   dispose() {
     this.#disposed = true;
+    this.endGesture(true);
     this.source?.dispose();
   }
 }
