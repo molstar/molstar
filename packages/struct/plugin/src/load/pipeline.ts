@@ -381,8 +381,13 @@ async function buildHierarchy(
       : hierarchy === 'model'
         ? { name: 'model' as const, params: {} }
         : undefined;
+  // v5's properties nodes, model's and structure's (its hierarchy presets'): a property set is a param update of
+  // them, its undo one too, so mol-state recomputes what reads it (plugin › Loading › Hierarchy)
   if (isModel) {
-    const s = await builder.createStructure(trajectory as StateObjectSelector<SO.Molecule.Model>, structureParams);
+    const model = trajectory as StateObjectSelector<SO.Molecule.Model>;
+    await builder.insertModelProperties(model);
+    const s = await builder.createStructure(model, structureParams);
+    await builder.insertStructureProperties(s);
     return [s.ref];
   }
   const traj = trajectory as StateObjectSelector<SO.Molecule.Trajectory>;
@@ -390,10 +395,17 @@ async function buildHierarchy(
   const out: Ref[] = [];
   for (let i = 0; i < count; i++) {
     const model = await builder.createModel(traj, { modelIndex: i });
+    // all-models collapses each model's (v5's)
+    await builder.insertModelProperties(
+      model,
+      undefined,
+      hierarchy === 'all-models' ? { isCollapsed: true } : undefined,
+    );
     const s = await builder.createStructure(
       model,
       hierarchy === 'all-models' && !type ? { name: 'model', params: {} } : structureParams,
     );
+    await builder.insertStructureProperties(s);
     out.push(s.ref);
   }
   return out;

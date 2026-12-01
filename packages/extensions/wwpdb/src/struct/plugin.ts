@@ -72,14 +72,19 @@ function chemicalComponentHierarchy(ctx: Ctx): StructCommand<ChemicalComponentHi
       const defaults = PD.getDefaultValues(ChemicalComponentHierarchy.params({} as never));
       const v = { ...defaults, ...(args.params ?? {}) } as ChemicalComponentHierarchyValues;
       const builder = engine.builders.structure;
+      // v5's properties nodes (its hierarchy's: each model's collapsed), as every load's (plugin › Loading › Hierarchy)
       const idealModel = await builder.createModel(args.trajectory, { modelIndex: 0 });
+      await builder.insertModelProperties(idealModel, undefined, { isCollapsed: true });
       const ideal = await builder.createStructure(idealModel, { name: 'model', params: {} });
+      await builder.insertStructureProperties(ideal);
       const sets: [string, CCDFormat.CoordinateType][] = [];
       if (trajectory.frameCount !== 2) {
         sets.push([ideal.ref, CCDFormat.CoordinateType.get(idealModel.obj!.data) ?? 'ideal']);
       } else {
         const modelModel = await builder.createModel(args.trajectory, { modelIndex: 1 });
+        await builder.insertModelProperties(modelModel, undefined, { isCollapsed: true });
         const model = await builder.createStructure(modelModel, { name: 'model', params: {} });
+        await builder.insertStructureProperties(model);
         if (!v.showOriginalCoordinates) {
           const [a, b] = ChemicalComponentSuperposition.positions(
             ideal.obj!.data as Structure,

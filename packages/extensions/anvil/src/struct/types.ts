@@ -31,7 +31,10 @@ export const AnvilCommandIds = {
 export const MembraneKind = 'ext:anvil-membrane';
 
 /** The membrane's transformer as a session kind (plugin › Session › Data): a session holding one loads the extension. */
-export const MembraneSessionKind = 'ms-plugin:membrane-orientation-3d';
+export const MembraneSessionKind = 'membrane-orientation-3d';
+
+/** ANVIL's custom property (its descriptor's name): a session's properties node naming it loads the extension. */
+export const MembranePropertyName = 'anvil_computed_membrane_orientation';
 
 /** The shortest protein chain ANVIL places a membrane around (v5's `isApplicable`: shorter peptides fail). */
 export const MinProteinLength = 15;

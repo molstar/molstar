@@ -16,6 +16,7 @@ import type { LazyStructExtension } from '@molstar/struct-plugin';
 import { autoPreset, CommonPresetParams } from '@molstar/struct-plugin/features/look/presets';
 import {
   ChargeLabelId,
+  ChargePropertyName,
   ChargeThemeName,
   carriesCharges,
   SbNcbrCommandIds as Ids,
@@ -59,7 +60,7 @@ export const SbNcbr: LazyStructExtension = {
       { id: Ids.setChargeSet, title: 'Set the charge set', category, effect: 'commit' },
       { id: Ids.loadTunnels, title: 'Load tunnels', category: 'Tunnels', effect: 'commit' },
     ],
-    session: { kinds: TunnelSessionKinds },
+    session: { kinds: TunnelSessionKinds, properties: [ChargePropertyName] },
     themes: [{ name: ChargeThemeName, label: 'SB NCBR Partial Charges', category: 'Atom Property', applies: charged }],
     // v5's preset: the automatic look colored by the charges
     presets: [

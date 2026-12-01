@@ -108,43 +108,6 @@ function propertiesNode(engine: Engine, modelRef: string): StateTransform | unde
 
 type PropertiesParams = { autoAttach: string[]; properties: Record<string, unknown> };
 
-/** The models whose set a command changed, by their model cell: what `followSets` keeps in step with the tree. */
-const Changed = new WeakMap<Engine, Map<string, Model>>();
-
-/** The set the tree holds for a model: its custom-properties node's, else v5's default (set 1, or the file's first). */
-function setInTree(engine: Engine, modelRef: string, model: Model): number {
-  const p = propertiesNode(engine, modelRef)?.params as PropertiesParams | undefined;
-  const own = (p?.properties?.[PropName] as { typeId?: number } | undefined)?.typeId;
-  if (own !== undefined) return own;
-  // v5's default is set 1 (its params' default, which a form may have moved: not read)
-  const ids = [...(Charges.get(model).value?.typeIdToMethod.keys() ?? [])];
-  return ids.length === 0 || ids.includes(1) ? 1 : ids[0];
-}
-
-/**
- * Keeps the set a model reads in step with the tree (an undo takes the node's set back, or the node itself, which
- * leaves the property's set as it was): at each engine update, a model whose set a command changed reads the tree's
- * again (the property only: the tree is not written). Returns its stop.
- */
-export function followSets(engine: Engine): () => void {
-  const sub = engine.state.data.events.changed.subscribe(() => {
-    const models = Changed.get(engine);
-    if (!models) return;
-    for (const [ref, model] of models) {
-      if (!engine.state.data.cells.has(ref)) {
-        models.delete(ref);
-        continue;
-      }
-      const want = setInTree(engine, ref, model);
-      if (Charges.props(model).typeId === want) continue;
-      Charges.set(model, { typeId: want });
-      void Charges.attach(Local, model).catch(() => {});
-    }
-  });
-  return () => sub.unsubscribe();
-}
-const RepresentationTransformer = 'ms-plugin.structure-representation-3d';
-
 export function chargeCommands(ctx: StructExtensionContext): StructCommand[] {
   const engineOf = () => {
     const e = Engines.get(ctx.models);
@@ -219,31 +182,9 @@ export function chargeCommands(ctx: StructExtensionContext): StructCommand[] {
           { autoAttach: [], properties: { [PropName]: values } } as never,
         );
       }
-      let changed = Changed.get(engine);
-      if (!changed) Changed.set(engine, (changed = new Map()));
-      changed.set(modelRef.ref, model);
       await b.commit({ revertOnError: true });
       // the set's charges read again (the node's set cleared them): the line has them at once
       await readCharges(engine, model);
-      // what is colored by the charges drawn again with the set (the theme reads it when it is made)
-      const reprs = engine.state.data.selectQ((q) =>
-        q
-          .byRef(args.structure)
-          .subtree()
-          .filter((c) => c.transform.transformer.id === RepresentationTransformer),
-      );
-      const colored = reprs.filter(
-        (c) =>
-          (c.transform.params as { colorTheme?: { name?: string } }).colorTheme?.name === 'sb-ncbr-partial-charges',
-      );
-      if (colored.length) {
-        const r = engine.state.data.build();
-        for (const c of colored) {
-          const p = c.transform.params as { colorTheme: { name: string; params: object } };
-          r.to(c.transform.ref).update({ ...p, colorTheme: { ...p.colorTheme, params: { ...p.colorTheme.params } } });
-        }
-        await r.commit();
-      }
       return { changed: true, message: `"${name}" reads ${set.method}` };
     },
   };

@@ -13,6 +13,7 @@ import type { StateTree } from '@molstar/core/state';
 import type { PluginContext } from '@molstar/plugin/context';
 import type { HistoryPort } from '@molstar/ui/history/history-model';
 import type { SessionLevel } from '../session/types.js';
+import { type UnnamedProperties, unnamedProperties, withRegisteredProperties } from '../engine/properties-nodes.js';
 import { transientCells } from '../engine/transient-cells.js';
 
 /** One item of a level in a saved session: its id (a structure's ref when `refs`), its value (plain data). */
@@ -57,6 +58,8 @@ export interface Checkpoint {
   /** Cells in the tree when taken: the size estimate's measure. */
   readonly cells: number;
   readonly levels: ReadonlyMap<string, unknown>;
+  /** The props of the registered properties its properties nodes' params do not name (`engine/properties-nodes.ts`). */
+  readonly unnamed?: UnnamedProperties;
 }
 
 /** What changed is read by identity: the tree, and each level's revision. */
@@ -120,11 +123,13 @@ export function checkpointPort(
       for (const l of levels.list) saved.set(l.id, l.checkpoint());
       // the document only: a drawing (transient cells) is never restored; its feature draws it again (a level)
       const tree = transientCells(engine.state.data)?.withoutTransient(immutableTree(engine)) ?? immutableTree(engine);
-      return { tree, cells: engine.state.data.cells.size, levels: saved };
+      return { tree, cells: engine.state.data.cells.size, levels: saved, unnamed: unnamedProperties(engine) };
     },
     async restore(c) {
       const t0 = performance.now();
-      await engine.runTask(engine.state.data.updateTree(c.tree, { doNotLogTiming: true }));
+      // a property registered since (a lazy part's) reads its defaults in the restored tree (plugin › Loading › Hierarchy)
+      const tree = withRegisteredProperties(engine, c.tree, c.unnamed ?? new Map());
+      await engine.runTask(engine.state.data.updateTree(tree, { doNotLogTiming: true }));
       // the restored tree holds no drawing: what draws it draws again (plugin › Engine › Transient cells)
       transientCells(engine.state.data)?.restored?.();
       for (const l of levels.list) if (c.levels.has(l.id)) await l.restore(c.levels.get(l.id));

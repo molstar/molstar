@@ -36,6 +36,9 @@ export function structureOfNode(plugin: StructPlugin, node: SceneNode | undefine
 /** ChannelsDB (v5's `TunnelsData.DefaultServerUrl`; the engine's `channelsdb-server` config item overrides it). */
 export const ChannelsDbUrl = 'https://channelsdb2.biodata.ceitec.cz/api';
 
+/** The partial charges' custom property (its descriptor's name): a session's properties node naming it loads the part. */
+export const ChargePropertyName = 'sb-ncbr-partial-charges-property-provider';
+
 /** The tunnels' transformers as session kinds (plugin › Session › Data): a session holding one loads the extension. */
 export const TunnelSessionKinds = [
   'sb-ncbr-tunnels:sb-ncbr-tunnels-from-data',

@@ -1,3 +1,9 @@
+whether it is read) and `sb-ncbr.set-charge-set { structure, set }` (a step: a param update of the model's properties
+node, every load's, plugin › Loading › Hierarchy; inserted when a tree has none). The engine recomputes what reads it,
+so what is colored by the charges is drawn again, and an undo or a session is the node's set too (the hover line reads
+the set again at its next hover). The stub declares the property (`session.properties`): a session whose node names it
+loads the part first.
+
 # SB NCBR: the Struct\* entry
 
 `@molstar/sb-ncbr-extension`'s Struct\* entry: the partial charges a file carries (and the tunnels, below), as v5 reads

@@ -13,6 +13,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Task } from '@molstar/core/task';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
+import { StructureElement } from '@molstar/model/model/structure';
 import { ChargeLabel, Engines } from '../struct/charges.js';
 import { type ChargeSet, ChargeThemeName, SbNcbr } from '../struct-plugin.js';
 import { chargesCif } from './struct-fixtures.js';
@@ -55,6 +56,21 @@ function line(p: StructPlugin, structure: string, i: number, residue = false) {
   const indices = residue ? OrderedSet.ofRange(0, 2) : OrderedSet.ofSingleton(i);
   const loci = { kind: 'element-loci', structure: data, elements: [{ unit, indices }] };
   return ChargeLabel.line({} as never, { loci: () => loci as never } as never)?.text;
+}
+
+/** Atom 0's color in the first representation colored by the charges. */
+function color(p: StructPlugin, structure: string) {
+  const engine = Engines.get(p.models)!;
+  const cell = engine.state.data
+    .selectQ((q) => q.byRef(structure).subtree())
+    .find(
+      (c) =>
+        (c.transform.params as { colorTheme?: { name?: string } } | undefined)?.colorTheme?.name === ChargeThemeName,
+    );
+  const repr = (cell?.obj?.data as { repr: { theme: { color: { color(l: unknown, i: boolean): number } } } }).repr;
+  const data = p.models.scene.structureData(structure)!;
+  const unit = data.units[0];
+  return repr.theme.color.color(StructureElement.Location.create(data, unit, unit.elements[0]), false);
 }
 
 describe('SB NCBR partial charges (Struct*)', () => {
@@ -106,7 +122,54 @@ describe('SB NCBR partial charges (Struct*)', () => {
     );
     expect((await p.commands.run('history.undo', {})).ok).toBe(true);
     await p.settle();
+    // the node's set back: the charges read again at the next hover (spec, The hover line), the line from the one after
+    line(p, structure, 0);
+    await p.settle();
     expect(line(p, structure, 0)).toBe('Atom charge: -0.4000');
+  });
+
+  it('a set undone recolors what is colored by the charges (the properties node a param update)', async () => {
+    const { p, structure } = await setup();
+    expect((await run(p, 'structure.apply-preset', { preset: 'ext:sb-ncbr-partial-charges' })).ok).toBe(true);
+    await p.settle();
+    const c1 = color(p, structure);
+    expect((await run(p, 'sb-ncbr.set-charge-set', { structure, set: 2 })).ok).toBe(true);
+    await p.settle();
+    const c2 = color(p, structure);
+    expect(c2).not.toBe(c1);
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    expect(color(p, structure)).toBe(c1);
+    expect((await p.commands.run('history.redo', {})).ok).toBe(true);
+    await p.settle();
+    expect(color(p, structure)).toBe(c2);
+  });
+
+  it('a session saved after a set opens in a fresh plugin reading that set, colored by it', async () => {
+    const { p, structure } = await setup();
+    expect((await run(p, 'structure.apply-preset', { preset: 'ext:sb-ncbr-partial-charges' })).ok).toBe(true);
+    expect((await run(p, 'sb-ncbr.set-charge-set', { structure, set: 2 })).ok).toBe(true);
+    await p.settle();
+    const c2 = color(p, structure);
+    const saved = await p.commands.run('session.save' as never, { form: 'archive' } as never);
+    expect(saved.ok, saved.ok ? '' : saved.message).toBe(true);
+    const file = (saved as { value: { name: string; bytes: Uint8Array } }).value;
+    await p.dispose();
+    plugin = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [SbNcbr],
+    });
+    const opened = await plugin.commands.run(
+      'session.open' as never,
+      { file: { name: file.name, bytes: file.bytes }, confirm: true } as never,
+    );
+    expect(opened.ok, opened.ok ? '' : opened.message).toBe(true);
+    await plugin.settle();
+    const again = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    const sets = await run(plugin, 'sb-ncbr.charge-sets', { structure: again });
+    expect((sets.value as ChargeSet[]).find((s) => s.current)?.id).toBe(2);
+    expect(color(plugin, again)).toBe(c2);
   });
 
   it('setting the set leaves every other model property as it is (the node is written with the set only)', async () => {

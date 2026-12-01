@@ -130,6 +130,53 @@ describe('ANVIL (Struct* plugin part)', () => {
     expect(row(p, structure).settings.minThickness).toBe(20);
   });
 
+  it('the first fit undone: the membrane placed with the defaults again (the properties node a param update)', async () => {
+    const { plugin: p, structure } = await setup();
+    expect((await run(p, 'anvil.show', { structure })).ok).toBe(true);
+    await p.settle();
+    const t0 = row(p, structure).thickness!;
+    expect((await run(p, 'anvil.fit', { structure, minThickness: 30, maxThickness: 40, adjust: 0 })).ok).toBe(true);
+    await p.settle();
+    const t1 = row(p, structure).thickness!;
+    expect(t1).not.toBe(t0);
+    expect((await p.commands.run('history.undo', {})).ok).toBe(true);
+    await p.settle();
+    // the membrane computed again with the defaults: its row, its info
+    expect(row(p, structure)).toMatchObject({ shown: true, thickness: t0, settings: { minThickness: 20 } });
+    const info = (await run(p, 'anvil.info', { structure })).value as MembraneInfo;
+    expect(info.settings.minThickness).toBe(20);
+    expect(info.thickness).toBe(t0);
+    // the defaults fitted: the membrane is the defaults'
+    expect((await run(p, 'anvil.fit', { structure })).ok).toBe(true);
+    await p.settle();
+    expect(row(p, structure).thickness).toBe(t0);
+  });
+
+  it('a session saved after a fit opens in a fresh plugin with the fit (the properties node carries it)', async () => {
+    const { plugin: p, structure } = await setup();
+    expect((await run(p, 'anvil.fit', { structure, minThickness: 30, maxThickness: 40, adjust: 0 })).ok).toBe(true);
+    await p.settle();
+    const fitted = row(p, structure).thickness;
+    const saved = await p.commands.run('session.save' as never, { form: 'archive' } as never);
+    expect(saved.ok, saved.ok ? '' : saved.message).toBe(true);
+    const file = (saved as { value: { name: string; bytes: Uint8Array } }).value;
+    await p.dispose();
+    plugin = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      extensions: [Anvil],
+      fixtures: ['1crn.cif'],
+    });
+    const opened = await plugin.commands.run(
+      'session.open' as never,
+      { file: { name: file.name, bytes: file.bytes }, confirm: true } as never,
+    );
+    expect(opened.ok, opened.ok ? '' : opened.message).toBe(true);
+    await plugin.settle();
+    const again = plugin.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    expect(row(plugin, again)).toMatchObject({ shown: true, thickness: fitted, settings: { minThickness: 30 } });
+  });
+
   it("fitting leaves every other structure property as it is (the node is written with ANVIL's settings only)", async () => {
     const { plugin: p, structure } = await setup();
     await p.extensions.load('anvil');

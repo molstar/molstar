@@ -12,7 +12,13 @@
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { LazyStructExtension } from '@molstar/struct-plugin';
 import { autoPreset, CommonPresetParams } from '@molstar/struct-plugin/features/look/presets';
-import { AnvilCommandIds as Ids, AnvilId, MembraneSessionKind, MinProteinLength } from './struct/types.js';
+import {
+  AnvilCommandIds as Ids,
+  AnvilId,
+  MembranePropertyName,
+  MembraneSessionKind,
+  MinProteinLength,
+} from './struct/types.js';
 
 export {
   AnvilCommandIds,
@@ -47,7 +53,7 @@ export const Anvil: LazyStructExtension = {
       { id: Ids.selectEmbedded, title: 'Select residues embedded in the membrane', category, effect: 'view' },
       { id: Ids.set, title: 'Set the membrane', category, effect: 'commit' },
     ],
-    session: { kinds: [MembraneSessionKind] },
+    session: { kinds: [MembraneSessionKind], properties: [MembranePropertyName] },
     // v5's "Membrane Orientation" representation preset: the automatic look colored by hydrophobicity, then through
     // the lazy part (its first run loads it) the membrane placed and shown, one step
     presets: [

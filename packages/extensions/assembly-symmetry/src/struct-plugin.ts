@@ -29,7 +29,7 @@ export {
 } from './struct/types.js';
 
 /** The axes' transformer as a session kind (plugin › Session › Data): a session holding axes loads the extension. */
-export const AxesSessionKind = 'ms-plugin:assembly-symmetry-3d';
+export const AxesSessionKind = 'assembly-symmetry-3d';
 
 const category = 'Assembly symmetry';
 

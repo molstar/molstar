@@ -12,7 +12,7 @@
 import type { StructExtension } from '@molstar/struct-plugin';
 import { SbNcbrPartialChargesColorThemeProvider } from '../partial-charges/color.js';
 import { SbNcbrPartialChargesPropertyProvider } from '../partial-charges/property.js';
-import { ChargeLabel, chargeCommands, Engines, followSets } from './charges.js';
+import { ChargeLabel, chargeCommands, Engines } from './charges.js';
 import { tunnelCommands, tunnelSceneKind } from './tunnels.js';
 import { SbNcbrId } from './types.js';
 import { SelectTunnel, TunnelFromRawData, TunnelShapeProvider, TunnelsFromRawData } from '../tunnels/representation.js';
@@ -26,7 +26,6 @@ export const SbNcbrLoaded: StructExtension = {
     engine.customModelProperties.register(SbNcbrPartialChargesPropertyProvider, false);
     registrar.add(() => engine.customModelProperties.unregister(SbNcbrPartialChargesPropertyProvider.descriptor.name));
     Engines.set(models, engine);
-    registrar.add(followSets(engine));
     registrar.add(() => void Engines.delete(models));
   },
   commands: (ctx) => [...chargeCommands(ctx), ...tunnelCommands(ctx)],

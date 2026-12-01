@@ -11,6 +11,7 @@
 
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import type { StructCommand, StructCommandContext } from '../commands/types.js';
+import { kindOfTransformer } from '../session/language.js';
 import type { LazyStructExtension, StructExtension } from '../spec.js';
 
 type Def = CommandDefinition<StructCommandContext>;
@@ -45,8 +46,8 @@ export function stubProblem(stub: LazyStructExtension, ext: StructExtension): st
       'session kinds',
       [
         ...(ext.session?.kinds ?? []).map((k) => k.kind),
-        // a transformer's kind: `ns.x` is `ns:x` (plugin › Session › Data)
-        ...(ext.session?.transformers ?? []).map((t) => t.id.replace('.', ':')),
+        // a transformer's kind, the language's: `ns.x` is `ns:x`, the engine's `ms-plugin.x` is `x` (plugin › Session › Data)
+        ...(ext.session?.transformers ?? []).map((t) => kindOfTransformer(t.id) ?? t.id.replace('.', ':')),
       ],
       s.session?.kinds,
     ) ??

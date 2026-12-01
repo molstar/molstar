@@ -1415,7 +1415,8 @@ of a mapped param sets the param whole (its form path is the param's), and the c
 - **The built-ins** (`src/models/scene-kinds.ts`): a structure from a model or a trajectory (a root), a component (in
   its structure's Components), a structure representation (under its nearest node), measurements (roots), a volume and
   its representations, a particle list and its representations, a shape. Data, parse, trajectory, model, a conformation
-  transform, custom properties: plumbing.
+  transform, the model's and the structure's custom-properties nodes (every load's): plumbing, looked through (what
+  hangs from a structure hangs from its properties node); the State tree shows them as v5 does (decorators).
 - `parent` is a ref, `skip-to-parent` (the nearest ancestor that is a node) or undefined (a root);
   `CellView.structureRef` is the nearest structure-kind ancestor.
 - **An update command** (`update`, optional; the node's `update`): the command that edits a node's params by
@@ -2557,9 +2558,16 @@ host and a link load by one path, with one undo step and one result.
   or `models: 'structures'`, a structure per model, F-TRAJ-5), or an extension's hierarchy preset (**Hierarchy**: a
   catalog preset of `kind: 'hierarchy'` with a `command`, run in the load's group with `{ trajectory, params, visuals }`
   and answering `{ structures }`, their look its own; listed in the loads' Hierarchy choice by its title: wwPDB's
-  Chemical Component); another is `struct.data.no-hierarchy`. Then `structure.apply-preset` (when the look is composed)
-  with `preset`, else `config.presets.defaultRepresentation`. A load's engine updates reach the scene at its
-  transaction's end, so the load derives its structures first (`StructSceneModel.deriveNow`).
+  Chemical Component); another is `struct.data.no-hierarchy`. **v5's properties nodes** in every hierarchy, the
+  built-ins' and an extension's: the model's custom-properties decorator after each model (`all-models` and the CCD
+  hierarchy collapse it, v5's) and the structure's after each structure, v5's params. Why: a custom property (ANVIL's
+  settings, SB NCBR's charge set) is set as a param update of its node, so its undo and a session are too, and the
+  engine recomputes what reads it; a node a load lacks (MVS, an older session) is inserted at the first set. A lazy part
+  registers its property after the load: a checkpoint keeps the props of each registered property its nodes' params do
+  not name, and a restore names them where the property reads other props now (`engine/properties-nodes.ts`); a stub's
+  `session.properties` loads its part for a session whose node names one. Then `structure.apply-preset` (when the look
+  is composed) with `preset`, else `config.presets.defaultRepresentation`. A load's engine updates reach the scene at
+  its transaction's end, so the load derives its structures first (`StructSceneModel.deriveNow`).
 - **Entries** (`load/entries.ts`): ids in one text or a list, commas or white space, shorter than
   `config.data.minIdLength` dropped unless numeric (EC-53). The sources are v5's `DownloadStructure`'s, server by server
   and file by file (`config.data.entries`): PDB (PDBe with its `variant`: Updated (bcif), Updated, Archival; RCSB PDB
@@ -3721,8 +3729,10 @@ first `mount`. Why: a composition without extensions carries only the stub check
   is available: reload". A plugin disposed meanwhile: `struct.plugin.disposed`; the part unmounted meanwhile:
   `struct.extension.unmounted`; either way what the load did is undone. Disposal never waits for a chunk.
 - **A loaded command's effect is its stub's** when the stub declares one, else `struct.extension.stub-mismatch`.
-- **Session kinds** a stub declares are names; a transformer's kind is its id with the first dot a colon (`stand.marker`
-  is `stand:marker`; plugin › Session › Data), checked so against the stub.
+- **Session kinds** a stub declares are names; a transformer's kind is the language's (`stand.marker` is `stand:marker`,
+  the engine's `ms-plugin.x` is `x`; plugin › Session › Data), checked so against the stub: the kind a session's node
+  has is the one that loads the part. Its `session.properties` (custom property names) load it for a session whose
+  properties node names one (plugin › Loading › Hierarchy).
 
 ### Mount
 

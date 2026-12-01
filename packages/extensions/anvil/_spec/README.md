@@ -8,7 +8,8 @@ engine part (`algorithm.ts`, `prop.ts`, `representation.ts`, `behavior.ts`) is v
 ## Plugin part
 
 - **Lazy** (plugin › Extensions › Lazy): the stub declares the commands, the membrane's session kind
-  (`ms-plugin:membrane-orientation-3d`) and v5's preset; the first use loads `src/struct/plugin.ts`.
+  (`membrane-orientation-3d`, the engine's transformer), the property (`session.properties`: a session whose properties
+  node names it loads the part) and v5's preset; the first use loads `src/struct/plugin.ts`.
 - **The engine hook** registers the property (auto-attach off, as v5's), its query symbol
   (`membrane-orientation.is-transmembrane`) and the membrane's representation; all undone with the part.
 - **Commands**, each a step but `info` (a read) and `select-embedded` (a view):
@@ -18,8 +19,9 @@ engine part (`algorithm.ts`, `prop.ts`, `representation.ts`, `behavior.ts`) is v
   - `anvil.look { structure, planes?, rims?, dashed?, opacity?, color?, radius? }`: v5's representation params, each
     absent kept; neither planes nor rims is refused (hide it instead).
   - `anvil.fit { structure, …ANVIL's settings }` (v5's `ANVILParams`, each absent its default): places it again and
-    shows it. The settings are kept in the structure's custom-properties node (inserted when it has none), the
-    membrane's node under it, so undo and sessions carry them and new settings place it again.
+    shows it. The settings are a param update of the structure's properties node (every load's, plugin › Loading ›
+    Hierarchy; inserted when a tree has none), the membrane's node under it: the engine places it again for new
+    settings, an undo (the first fit's too: the defaults again) and a session.
   - `anvil.info { structure }`: thickness, radius, normal, center, the residues in it, the settings.
   - `anvil.select-embedded { structure }`: v5's "Residues Embedded in Membrane", through `selection.set`.
   - `anvil.set { ref, path, value }`: one of the membrane node's params by its path (the inspector's form).
