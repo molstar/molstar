@@ -9,20 +9,13 @@
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { StructViewContext } from '../../spec.js';
+import { chunkView } from '../../places.js';
 
 /** Loads the panel's chunk (once; a test or a host may load it ahead). */
 export const loadExportPanel = () => import('./export-panel.js');
 
-export const ExportView: ViewRenderer<StructViewContext> = {
-  mount(host, ctx, scope) {
-    let gone = false;
-    let unmount: (() => void) | undefined;
-    void loadExportPanel().then((m) => {
-      if (!gone) unmount = m.ExportPanel.mount(host, ctx, scope);
-    });
-    return () => {
-      gone = true;
-      unmount?.();
-    };
-  },
-};
+// a chunk that fails to load (a redeploy since the page opened, the network) says so: never an empty panel
+export const ExportView: ViewRenderer<StructViewContext> = chunkView(
+  () => loadExportPanel().then((m) => m.ExportPanel),
+  'The Export panel',
+);

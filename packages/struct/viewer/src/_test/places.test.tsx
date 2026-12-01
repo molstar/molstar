@@ -386,6 +386,20 @@ describe('the places, their edges', () => {
     await microtasks();
     expect(host.textContent).toBe('The Selection panel could not load (gone): reload the page.');
     stop();
+    // a chunk that loads but whose mount throws: the same line
+    const throwing = chunkView<object>(
+      async () => ({
+        mount: () => {
+          throw new Error('broken');
+        },
+      }),
+      'The History panel',
+    );
+    const other = document.createElement('div');
+    const off = throwing.mount(other, {}, undefined as never);
+    await microtasks();
+    expect(other.textContent).toBe('The History panel could not load (broken): reload the page.');
+    off();
   });
 });
 

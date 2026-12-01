@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Assembly symmetry's Scene other row, loaded (the package's `_spec`, Viewer part): the line ("C2 axes", "3
-// symmetries", "From RCSB PDB"), the eye (the axes: `assembly-symmetry.show` with `visible`), and the body: a hint
-// before the fetch (Fetch), busy while fetching, the failure naming the service with Retry (EC-223), the empty answer,
-// then the symmetry select (C1 left out) and Color by cluster; its compact body under the row in the tree: the select
-// (Fetch, Retry before it). Every control is a command (`assembly-symmetry.*`).
+// Assembly symmetry's Scene other row, loaded (the package's `_spec`, Viewer part): one action, Show: the eye (or the
+// body's Show) fetches the symmetries and draws the axes in one click (`assembly-symmetry.show` with `visible`), the
+// line saying so before ("Show fetches from RCSB PDB"); the body: busy while fetching, the failure naming the service
+// with Retry (EC-223), then the Symmetry select only when there is more than one (C1 left out) and Color by cluster.
+// No compact body: no state of its own under the row. Every control is a command (`assembly-symmetry.*`).
 // Written with the JSX runtime's `jsx` (a `.ts` module: the package's `./*` export maps `.ts` files only).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
@@ -67,7 +67,8 @@ function Choice(props: { row: ReadonlyState<SymmetryRow>; run(id: string, args: 
   field.classList.add('msui-block');
   return jsx(FormGroup, {
     children: [
-      field,
+      // a picker only when there is a choice: one symmetry is the line's ("I axes")
+      ...(listed.length > 1 ? [field] : []),
       jsx(SwitchRow, {
         label: 'Color by cluster',
         on: derive(row, (r) => r.colorByCluster),
@@ -85,8 +86,17 @@ const Body = domView<SceneOtherRowContext>(({ ctx }) => {
   const is = (p: Phase) => derive(phase, (x) => x === p);
   const service = row.value.service;
   const run = (id: string, args: object) => void ctx.viewer.run(id, args);
-  const fetch = (label: string) =>
-    jsx(Button, { size: 'sm', onClick: () => run(Ids.fetch, { structure }), children: label });
+  // one action: Show fetches what it needs and draws the axes (a retry is Show again); fetched first, so an answer of
+  // C1 only is the row's reason alone (said once), never also a refused Show
+  const show = (label: string) =>
+    jsx(Button, {
+      size: 'sm',
+      onClick: async () => {
+        if (!(await ctx.viewer.run(Ids.fetch, { structure })).ok) return;
+        if (phaseOf(row.value) === 'ready') run(Ids.show, { structure, visible: true });
+      },
+      children: label,
+    });
   const empty = (text: string, action?: () => Node) => () => jsx(ViewEmpty, { action: action?.(), children: text });
   return jsx('div', {
     'data-assembly-symmetry': '',
@@ -94,58 +104,15 @@ const Body = domView<SceneOtherRowContext>(({ ctx }) => {
       children: [
         jsx(Match, {
           when: is('before'),
-          children: empty(`The symmetries come from ${service}: show the axes, or fetch them now.`, () =>
-            fetch('Fetch'),
-          ),
+          children: empty(`Show fetches the symmetries from ${service} and draws their axes.`, () => show('Show')),
         }),
         jsx(Match, { when: is('fetching'), children: empty(`Fetching the symmetries from ${service}…`) }),
         jsx(Match, {
           when: is('error'),
-          children: () => jsx(ViewError, { action: fetch('Retry'), children: derive(row, (r) => r.error ?? '') }),
+          children: () => jsx(ViewError, { action: show('Retry'), children: derive(row, (r) => r.error ?? '') }),
         }),
         jsx(Match, { when: is('empty'), children: empty(`${service} lists no symmetry but C1`) }),
         jsx(Match, { when: is('ready'), children: () => jsx(Choice, { row, run, structure }) }),
-      ],
-    }),
-  });
-});
-
-/**
- * The row's compact body, under its row in the tree (viewer › Scene › Other rows): the symmetry select once fetched
- * (C1 left out), Fetch before and Retry after a failure, "Fetching from RCSB PDB…" and "C1 only" in words.
- */
-const Compact = domView<SceneOtherRowContext>(({ ctx }) => {
-  const structure = ctx.structure;
-  const row = modelOf(ctx.plugin).row(structure);
-  const phase = derive(row, phaseOf);
-  const is = (p: Phase) => derive(phase, (x) => x === p);
-  const run = (id: string, args: object) => void ctx.viewer.run(id, args);
-  const fetch = (label: string) => () =>
-    jsx(Button, { size: 'xs', variant: 'ghost', onClick: () => run(Ids.fetch, { structure }), children: label });
-  // a state in words: the row is never empty (an empty row would be a nameless item to focus)
-  const status = (text: string) => () => jsx('span', { class: 'msui-muted', children: text });
-  // the select named on its row (a field shows its label, not only its `aria-label`), the select taking the rest
-  const select = () => {
-    const listed = (row.value.symmetries ?? []).filter((s) => s.symbol !== 'C1');
-    const field = jsx(Select, {
-      size: 'sm',
-      'aria-label': 'Symmetry',
-      options: listed.map((s) => [String(s.index), s.label] as const),
-      value: derive(row, (r) => String(r.chosen ?? listed[0]?.index ?? '')),
-      onChange: (v: string) => run(Ids.set, { structure, symmetry: Number(v) }),
-    });
-    return [jsx('span', { class: 'msui-muted', style: 'flex: none;', children: 'Symmetry' }), field];
-  };
-  return jsx('div', {
-    'data-assembly-symmetry-compact': '',
-    style: 'display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;',
-    children: jsx(Switch, {
-      children: [
-        jsx(Match, { when: is('before'), children: fetch('Fetch') }),
-        jsx(Match, { when: is('fetching'), children: status(`Fetching from ${row.value.service}…`) }),
-        jsx(Match, { when: is('error'), children: fetch('Retry') }),
-        jsx(Match, { when: is('empty'), children: status('C1 only') }),
-        jsx(Match, { when: is('ready'), children: select }),
       ],
     }),
   });
@@ -184,9 +151,13 @@ export const SymmetryOtherRow: SceneOtherRowPart = {
       ),
     ),
   line: (on) => once(on, 'line', () => derive(rowOf(on), rowLine)),
-  eye: { shown: (on) => once(on, 'shown', () => derive(rowOf(on), (r) => r.shown)), command: Ids.show },
+  // one action, the body's Show's: fetched first, the axes shown where there are some (C1 only: the row's reason)
+  eye: {
+    shown: (on) => once(on, 'shown', () => derive(rowOf(on), (r) => r.shown)),
+    command: Ids.show,
+    first: { command: Ids.fetch, ready: (on) => phaseOf(rowOf(on).value) === 'ready' },
+  },
   view: Body,
-  compact: Compact,
 };
 
 /** Assembly symmetry's viewer part, loaded: what the stub (`AssemblySymmetryViews`) declares. */

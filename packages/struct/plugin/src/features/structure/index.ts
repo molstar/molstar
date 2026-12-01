@@ -35,6 +35,8 @@ import {
   setCellVisible,
   Unchanged,
   updateCellParams,
+  currentDefinition,
+  setParamPath,
 } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
@@ -48,6 +50,11 @@ declare module '../../commands/table.js' {
     'structure.set-symmetry': Cmd<{ structure: Ref; symmetry: string; params?: object }>;
     'structure.set-bonds': Cmd<{ structure: Ref; provider: string; params?: object }>;
     'structure.show-unit-cell': Cmd<{ structure: Ref; visible: boolean }>;
+    /**
+     * One param of a unit cell (`ref`: its node, Scene's Extras › Unit cell) by its dotted path (v5's: opacity, quality,
+     * ref, attachment, …): a node's update command, so a form edits it through `models.scene.editParam`.
+     */
+    'structure.update-unit-cell': Cmd<{ ref: Ref; path: string; value: unknown }>;
     'structure.transform': Cmd<{ structure: Ref; matrix: Mat4 }>;
     'structure.reset-transform': Cmd<{ structure: Ref }>;
     'structure.remove': Cmd<{ structure: Ref }>;
@@ -450,6 +457,16 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  /** The unit cell shown under a model (one a model, tagged or not), if any. */
+  const unitCellOf = (modelRef: Ref): Ref | undefined => {
+    const state = engine.state.data;
+    let cell: Ref | undefined;
+    for (const c of state.tree.children.get(modelRef)?.values() ?? []) {
+      if (state.cells.get(c)?.transform.transformer === ModelUnitcell3D) cell = c;
+    }
+    return cell;
+  };
+
   const showUnitCell: StructCommand<{ structure: Ref; visible: boolean }> = {
     id: 'structure.show-unit-cell',
     needs: ['loaded-structure'],
@@ -466,11 +483,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       if (!symmetry || SpacegroupCell.isZero(symmetry.spacegroup.cell)) {
         throw codedError('struct.structure.no-unit-cell', `'${node.label}' has no unit cell`);
       }
-      const state = engine.state.data;
-      let cell: Ref | undefined;
-      for (const c of state.tree.children.get(modelRef)?.values() ?? []) {
-        if (state.cells.get(c)?.transform.transformer === ModelUnitcell3D) cell = c;
-      }
+      const cell = unitCellOf(modelRef);
       if (cell) {
         if (!setCellVisible(engine, cell, args.visible)) {
           return Unchanged(`The unit cell is already ${args.visible ? 'shown' : 'hidden'}`);
@@ -483,12 +496,36 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  const updateUnitCell: StructCommand<{ ref: Ref; path: string; value: unknown }> = {
+    id: 'structure.update-unit-cell',
+    needs: ['loaded-structure'],
+    title: 'Update unit cell',
+    category: 'Structure',
+    effect: 'commit',
+    coalesce: 'structure.update-unit-cell',
+    params: () => ({ ref: PD.Text(''), path: PD.Text(''), value: PD.Value<unknown>(undefined) }),
+    async run(args) {
+      const cell = engine.state.data.cells.get(args.ref);
+      if (cell?.transform.transformer !== ModelUnitcell3D) {
+        throw codedError('struct.structure.no-unit-cell', `'${args.ref}' is no unit cell`);
+      }
+      const definition = currentDefinition(engine, args.ref);
+      const next = setParamPath(cell.transform.params as object, definition, args.path, args.value, UnitCellPathCodes);
+      const key = args.path.split('.')[0];
+      const label = (definition?.[key] as PD.Any | undefined)?.label ?? key;
+      if (!(await updateCellParams(engine, args.ref, next)))
+        return Unchanged(`The unit cell's ${label} is already that`);
+      return Changed(`The unit cell: ${label} changed`);
+    },
+  };
+
   return [
     setAssembly,
     setModel,
     setSymmetry,
     setBonds,
     showUnitCell,
+    updateUnitCell,
     transform,
     resetTransform,
     remove,
@@ -497,6 +534,12 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     applyHierarchy,
   ];
 }
+
+/** A unit cell's path edit refuses as a representation's does (plugin › Scene › Edit). */
+const UnitCellPathCodes = {
+  noPath: 'struct.representation.no-path',
+  badValue: 'struct.representation.bad-value',
+} as const;
 
 /** The params every kind of root structure shares (`RootStructureDefinition`'s common params). */
 const SharedParams = ['bonds', 'dynamicBonds'] as const;

@@ -85,7 +85,16 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
     bloom: { bloom: PP.bloom },
     fog: { fog: C.cameraFog },
     illumination: pickParams((C.illumination as Group).params, IlluminationLook),
-    marking: { ...pickParams(R, MarkingKeys), ...(C.marking as Group).params },
+    marking: {
+      ...pickParams(R, MarkingKeys),
+      // the look's own item (plugin › Selection › Marks): off, the colors above are drawn exactly as set
+      adaptive: PD.Boolean(false, {
+        label: 'Adapt the selection color',
+        description:
+          'Draw the selection in another color where the select color is lost on what is selected (an outline only on a selection you colored); off, the select and highlight colors as set',
+      }),
+      ...(C.marking as Group).params,
+    },
     camera: { projection: camera.mode, fov: camera.fov },
     clipping: {
       radius: clipping.radius,
@@ -132,6 +141,7 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
         selectStrength,
         markPrimaryColor: tones.primary,
         markSecondaryColor: tones.secondary,
+        adaptive: look.marking.adaptive ?? false,
         ...look.marking.params,
       };
     }
@@ -170,6 +180,7 @@ export function canvasLookPatch(section: CanvasLookSection, v: Record<string, an
         selectStrength,
         markPrimaryColor,
         markSecondaryColor,
+        adaptive,
         ...params
       } = v;
       return {
@@ -180,6 +191,7 @@ export function canvasLookPatch(section: CanvasLookSection, v: Record<string, an
           selectStrength,
           markPrimaryColor,
           markSecondaryColor,
+          adaptive,
           params,
         },
       };
