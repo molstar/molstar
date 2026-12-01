@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import * as esbuild from 'esbuild';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
