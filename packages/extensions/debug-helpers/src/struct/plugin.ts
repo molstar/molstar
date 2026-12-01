@@ -8,23 +8,12 @@
 // spheres, clip objects, mesh normals, image and direct-volume edges) registered on the debug registry of each canvas
 // attached, their eight options (all off) one model and one command. Imported only by the stub's `load`.
 
-import { State, type ReadonlyState } from '@molstar/core/reactive';
+import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructCommand, StructExtension } from '@molstar/struct-plugin';
 import { DebugCommandIds as Ids, DebugHelpersId } from './ids.js';
-import { DebugHelperNames, DebugOptionParams, type DebugOptions, makeHelpers } from './helpers.js';
-
-export { DebugOptionParams, type DebugOptions };
-
-/** `plugin.models.ext['debug-helpers'].debug`: what the helpers draw now. */
-export interface DebugModel {
-  readonly options: ReadonlyState<DebugOptions>;
-}
-
-/** The model of a plugin whose Debug helpers part is loaded; undefined before. */
-export function debugModelOf(models: { readonly ext: Readonly<Record<string, object>> }): DebugModel | undefined {
-  return (models.ext[DebugHelpersId] as { debug?: DebugModel } | undefined)?.debug;
-}
+import { DebugHelperNames, makeHelpers } from './helpers.js';
+import { type DebugModel, DebugOptionParams, type DebugOptions } from './options.js';
 
 /** Each plugin's options, by its models (the hook's and the model's alike). */
 const Options = new WeakMap<object, State<DebugOptions>>();

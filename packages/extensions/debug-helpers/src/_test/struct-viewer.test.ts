@@ -36,7 +36,7 @@ const microtasks = async (n = 12) => {
 };
 
 describe('debug helpers (Struct* viewer part)', () => {
-  it('Settings lists the section; showing it loads the plugin part; a toggle runs the command and the model follows', async () => {
+  it('Settings lists the section; opening it loads nothing; a toggle loads the part and runs the command and the model follows', async () => {
     plugin = await testStructPlugin({
       features: DefaultStructPluginSpec().features,
       replace: true,
@@ -60,14 +60,13 @@ describe('debug helpers (Struct* viewer part)', () => {
       /Debug helpers/.test(b.textContent ?? ''),
     );
     section?.click();
-    // the part is a dynamic import: yielded to until it loaded (no clock waited on)
-    for (let i = 0; i < 100 && state() !== 'loaded'; i++) {
+    // the section is drawn from the stub's own data: opening Settings and the section loads nothing
+    for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 0));
       await viewer.settle();
     }
-    await microtasks();
     flush();
-    expect(state()).toBe('loaded');
+    expect(state()).toBe('stub');
     const names = [
       'Scene bounding spheres',
       'Visible scene bounding spheres',
@@ -86,6 +85,12 @@ describe('debug helpers (Struct* viewer part)', () => {
     expect(boxes.every((b) => b?.getAttribute('aria-checked') === 'false')).toBe(true);
     expect(boxes).toHaveLength(8);
     boxes[5]!.click();
+    // the first switch turned on loads the part (a dynamic import: yielded to until it loaded)
+    for (let i = 0; i < 100 && state() !== 'loaded'; i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      await viewer.settle();
+    }
+    expect(state()).toBe('loaded');
     await viewer.settle();
     await microtasks();
     const o = (plugin.models.ext['debug-helpers'] as { debug: { options: { value: Record<string, boolean> } } }).debug

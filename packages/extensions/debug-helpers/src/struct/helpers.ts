@@ -7,26 +7,17 @@
 // The five canvas helpers and their eight options (the package's `_spec`, Plugin part): the one module of the plugin
 // part that reaches the graphics layer's scenes, so a test replaces it.
 
-import type { ParamDefinition as PDType } from '@molstar/core/util/param-definition';
 import type { DebugHelper } from '@molstar/graphics/canvas3d/helper/debug-registry';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Scene } from '@molstar/graphics/gl/scene';
-import { BoundingSphereHelper, BoundingSphereHelperParams } from '../bounding-sphere-helper.js';
-import { ClipObjectHelper, ClipObjectHelperParams } from '../clip-object-helper.js';
-import { DirectVolumeHelper, DirectVolumeHelperParams } from '../direct-volume-helper.js';
-import { ImageHelper, ImageHelperParams } from '../image-helper.js';
-import { MeshHelper, MeshHelperParams } from '../mesh-helper.js';
+import { type DebugOptions, DebugOptionParams } from './options.js';
+import { BoundingSphereHelper } from '../bounding-sphere-helper.js';
+import { ClipObjectHelper } from '../clip-object-helper.js';
+import { DirectVolumeHelper } from '../direct-volume-helper.js';
+import { ImageHelper } from '../image-helper.js';
+import { MeshHelper } from '../mesh-helper.js';
 
-/** The eight options, off (v5's `DebugHelpers` behavior's params). */
-export const DebugOptionParams = {
-  ...BoundingSphereHelperParams,
-  ...ClipObjectHelperParams,
-  ...MeshHelperParams,
-  ...ImageHelperParams,
-  ...DirectVolumeHelperParams,
-};
-export type DebugOptionParams = typeof DebugOptionParams;
-export type DebugOptions = PDType.Values<DebugOptionParams>;
+export { DebugOptionParams, type DebugOptions };
 
 /** The registry names of the helpers. */
 export const DebugHelperNames = ['bounding-sphere', 'clip-object', 'mesh', 'image', 'direct-volume'] as const;

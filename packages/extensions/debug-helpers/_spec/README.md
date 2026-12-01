@@ -18,7 +18,8 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
 ## Plugin part
 
 - **`debug-helpers.set { <option>? }`** (category Debug, effect `view`, no step): sets the named options, an absent one
-  keeps its value. The eight options are v5's params by name (`sceneBoundingSpheres`, `visibleSceneBoundingSpheres`,
+  keeps its value. Its result is `changed: false` (a view effect: no step, nothing to undo), as every command of effect
+  `view`. The eight options are v5's params by name (`sceneBoundingSpheres`, `visibleSceneBoundingSpheres`,
   `objectBoundingSpheres`, `instanceBoundingSpheres`, `clipObjects`, `meshNormals`, `imageEdges`, `directVolumeEdges`),
   off by default, never saved (a developer's tool, not part of a look or a session).
 - **The model** (`plugin.models.ext['debug-helpers'].debug`, `debugModelOf`): `options`, a state of the eight booleans.
@@ -29,6 +30,7 @@ the Struct\* code (`src/struct-plugin.ts`, `src/struct-viewer.tsx`, `src/struct/
 ## Viewer part
 
 - **The Settings section** "Debug helpers" (`debug-helpers.section.helpers`, `settings-section`, folded): the eight
-  options as a form (`ParamsForm`), a change the command; shown while Settings is open. Its first mount loads the plugin
-  part (the form reads its model, and follows a command from elsewhere). Why not hidden outside a debug mode: a viewer
-  section has no `when`, and the section is folded and off by default.
+  options as a form (`ParamsForm`) drawn from their own declaration (`src/struct/options.ts`: names, labels, defaults;
+  nothing of the plugin part or the graphics layer), so opening Settings loads nothing. A change is the command, which
+  loads the part at the first one; once loaded the form follows the model (a command from elsewhere moves it). Visible
+  to everyone: v5 has no debug gate, and a viewer section has no `when`.
