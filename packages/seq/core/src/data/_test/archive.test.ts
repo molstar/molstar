@@ -48,7 +48,7 @@ function specOf(...uris: (string | { uri: string; index: string })[]): Node {
 
 const sourcesOf = (spec: Node) => (spec.children ?? []).flatMap((d) => d.children ?? []).map((s) => s.params);
 
-const rawIndex = (spec: string, files: string[]) => JSON.stringify({ archive: 'seq', version: 1, spec, files });
+const rawIndex = (spec: string, files: string[]) => JSON.stringify({ archive: 'seqx', version: 1, spec, files });
 
 const built = async (entries: Record<string, Uint8Array<ArrayBuffer>>) =>
   new Uint8Array(await zip(SyncRuntimeContext, entries));
@@ -306,7 +306,8 @@ describe('reading an archive: the index and the spec', () => {
     if (index !== undefined) e[ArchiveIndexName] = enc.encode(index);
     return built(e);
   };
-  const index = (over: object) => JSON.stringify({ archive: 'seq', version: 1, spec: 'spec.json', files: [], ...over });
+  const index = (over: object) =>
+    JSON.stringify({ archive: 'seqx', version: 1, spec: 'spec.json', files: [], ...over });
 
   it.each([
     ['no index', undefined],

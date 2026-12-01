@@ -1923,7 +1923,7 @@ accession, DEFINITION, organism, molecule, length, topology, features; what a ho
 over the assets port, with `@molstar/core/util/zip` (never a private zip). Not a port of its own: functions over
 `AssetReader`.
 
-- **Layout**: `index.json` (`{ archive: 'seq', version: 1, spec, files }`), the spec's entry (`spec.json`, the JSON
+- **Layout**: `index.json` (`{ archive: 'seqx', version: 1, spec, files }`), the spec's entry (`spec.json`, the JSON
   codec's text) and the files the index lists, by the path the spec's sources name them under. An entry the index does
   not list is never inflated. Why: the index is what the writer meant, so a reader never trusts the archive's own
   listing for what is data.

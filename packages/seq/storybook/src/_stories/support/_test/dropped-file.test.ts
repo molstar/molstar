@@ -9,8 +9,6 @@ import { PackageFolder } from '@molstar/seq-examples/node-assets';
 import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
 import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { describe, expect, it } from 'vitest';
-import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
-import { zip } from '@molstar/core/util/zip/zip';
 import { DefaultOpenLimits } from '@molstar/seq-core/data';
 import {
   droppedUri,
@@ -98,28 +96,6 @@ describe('a dropped file', () => {
     expect('refused' in bad && bad.refused).toContain('broken.seq');
     const empty = await specOfDropped('empty.tsv', new TextEncoder().encode('a\tb\n'));
     expect('refused' in empty).toBe(true);
-  });
-
-  it('`.seq` is a zip archive or a text source, told apart by content; garbage is refused', async () => {
-    const enc = new TextEncoder();
-    const spec = JSON.stringify({ kind: 'spec', params: { title: 'a' }, children: [] });
-    const index = { archive: 'seq', version: 1, spec: 'spec.json', files: [] };
-    const zipped = new Uint8Array(
-      await zip(SyncRuntimeContext, {
-        'index.json': enc.encode(JSON.stringify(index)),
-        'spec.json': enc.encode(spec),
-      }),
-    );
-    const a = await specOfDropped('a.seq', zipped);
-    expect('refused' in a, JSON.stringify(a)).toBe(false);
-    if (!('refused' in a)) expect(a.summary).toContain('archive');
-    const text = await specOfDropped('2OCJ.seq', bytes('fixtures/p53/2OCJ.seq'));
-    expect('refused' in text).toBe(false);
-    if (!('refused' in text)) expect(text.summary).not.toContain('archive');
-    const bad = await specOfDropped('g.seq', enc.encode('garbage'));
-    expect('refused' in bad).toBe(true);
-    const badZip = await specOfDropped('z.seq', enc.encode('PK\u0003\u0004nonsense'));
-    expect('refused' in badZip && badZip.refused).toContain('not a Seq* archive');
   });
 
   it.each(DropSamples.map(([name, file]) => [name, file]))(

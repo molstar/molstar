@@ -56,7 +56,7 @@ export interface Hostile {
   readonly bytes: () => Promise<Uint8Array>;
 }
 
-const index = (files: string[]) => JSON.stringify({ archive: 'seq', version: 1, spec: ArchiveSpecName, files });
+const index = (files: string[]) => JSON.stringify({ archive: 'seqx', version: 1, spec: ArchiveSpecName, files });
 const spec = JSON.stringify({ kind: 'spec', params: { version: '0.1.0' } });
 
 async function archiveOf(entries: Record<string, Uint8Array<ArrayBuffer>>, files: string[] = []) {

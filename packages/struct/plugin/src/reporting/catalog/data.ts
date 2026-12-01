@@ -110,7 +110,7 @@ export const DataCodes = {
   'struct.svs.invalid': {
     class: 'failed',
     message: 'Not a SeqViewSpec: {message}',
-    when: '`data.load-svs` of data that is neither a SeqViewSpec tree nor a readable `.seq` archive (F-LOAD-8)',
+    when: '`data.load-svs` of data that is neither a SeqViewSpec tree nor a readable `.seqx` archive (F-LOAD-8)',
   },
   'struct.svs.issue': {
     class: 'issue',

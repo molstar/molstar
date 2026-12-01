@@ -1638,6 +1638,6 @@ Renamed before release (Struct\* slice-7): `@molstar/seqx-core`, `@molstar/seqx-
 `@molstar/seqx-examples`, `@molstar/seqx-storybook` and `@molstar/seqx-render-cli` (`cli/seqx-render`, binary
 `seqx-render`) are `@molstar/seq-core`, `@molstar/seq-viewer`, `@molstar/seq-ext-rondo`, `@molstar/seq-examples`,
 `@molstar/seq-storybook` and `@molstar/seq-render-cli` (`cli/seq-render`, `seq-render`); every subpath keeps its name. The
-SeqViewSpec archive's id, extension and `index.json` `archive` value are `seq` (were `seqx`), the pages recording
+SeqViewSpec archive keeps `seqx` (`.seqx`, `archive: 'seqx'`), the pages recording
 format is `seq-pages/1`, the licence ref is `LicenseRef-seq-generated`, the GFF3 source column of the generated plasmid fixtures is `seq`, the Storybook group is `Seq*` (was `Seq* (next)`). Why: the first Seq\* is removed, the names
-are free and "next" no longer distinguishes anything. `.seq` is either a text source or a zip archive, told apart by content (the zip magic `PK\x03\x04` is the archive; Struct*'s `data.load-svs` and Seq*'s dropped files read any other `.seq` as text, and refuse what is neither).
+are free and "next" no longer distinguishes anything.
