@@ -157,6 +157,19 @@ describe('createStructPlugin and dispose', () => {
     expect(await plugin.settle()).toEqual({ settled: true, pending: [] });
   });
 
+  it('a disposed plugin refuses a group with `struct.plugin.disposed`: its body never runs, no step', async () => {
+    const plugin = await testStructPlugin({ features: [testFeature()] });
+    plugin.dispose();
+    let ran = false;
+    const r = await plugin.commands.group('after', async () => {
+      ran = true;
+    });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.plugin.disposed' } });
+    expect(ran).toBe(false);
+    expect(plugin.models.history.steps.value).toEqual([]);
+    expect(await plugin.settle()).toEqual({ settled: true, pending: [] });
+  });
+
   it('EC-240: two plugins in one process have their own commands, history and engine', async () => {
     const fa = testFeature();
     const fb = testFeature();

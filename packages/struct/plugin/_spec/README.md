@@ -313,7 +313,8 @@ The rest (the background following the UI, annotations) register with their feat
   failed (its checkpoint restored), running runs are aborted and awaited. Then it runs creation backwards, awaiting each
   step: the features' disposals (last first, each may be async), the manager retired, the runner, the engine bridge's
   error stream, the engine host (views, bridge, loop, engine), the log. Twice is once. The commands stay registered: a
-  run of a disposed plugin fails `struct.plugin.disposed`; `settle` resolves at once.
+  run or group (`commands.group`, its body never called) of a disposed plugin fails `struct.plugin.disposed`; `settle`
+  resolves at once.
 
 ### Several plugins
 
