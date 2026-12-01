@@ -26,6 +26,7 @@ import { held, state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
 import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
+import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/select.module.css.js';
 
 /** An option: its value, its label, and the group it is listed under (Mol*'s option categories), if any. */
@@ -157,7 +158,10 @@ export function SelectButton(props: {
  * The options, inline: the current one marked; focused on open (the current option), arrows move (its rows are no Tab
  * stops), Enter or a click picks, Esc or Tab closes, and so does a press elsewhere (dismiss.ts); closed from the list
  * (a pick, a key), the focus goes back to its button. Options with a group are listed under it: each group a fold, the
- * current option's open, the others closed; options without one come first.
+ * current option's open, the others closed; options without one come first. A group's head is a small muted capital
+ * label with a rule above it, its options indented under it, so a category never reads as an option. A long list
+ * (`SearchFrom` options or more) has a search field on top: typing in the list goes to it, the matches (by label or
+ * group) show with their groups open, ArrowDown moves into them, Enter picks the first.
  */
 export function OptionList(props: {
   options: readonly SelectOption[];
@@ -194,7 +198,11 @@ export function OptionList(props: {
   };
   // What the arrows move over: the options that can be picked and the group heads that show (not inside a closed
   // group). An unavailable option is skipped: its reason shows in its row, read with the list.
-  const navigable = () => [...list.querySelectorAll<HTMLElement>(Navigable)].filter((b) => !b.closest('[hidden]'));
+  // While searching, the matches only (the groups show open; their heads are no stops).
+  const navigable = () =>
+    [...list.querySelectorAll<HTMLElement>(Navigable)].filter(
+      (b) => !b.closest('[hidden]') && !(query.value.trim() && b.hasAttribute('data-group-head')),
+    );
   // Nothing to move to (every option unavailable): the list itself takes the focus, so Escape and Tab work and its
   // reasons are read.
   const focus = (i: number) => {
@@ -209,7 +217,7 @@ export function OptionList(props: {
   const disabled = props.disabled === undefined ? undefined : held(props.disabled, undefined);
   // Set once the list is made: an option's first write runs while it is being made.
   let listMade = false;
-  const option = ([value, label]: SelectOption) => {
+  const option = ([value, label, groupName]: SelectOption) => {
     const parts = disabled && unavailable(value, label);
     const button = (
       <button
@@ -233,6 +241,8 @@ export function OptionList(props: {
     parts?.bind(button);
     const on = selected.key(value);
     watch([on], () => setAttr(button, 'aria-selected', String(on.value)));
+    if (searchable)
+      watch([query], () => (button.hidden = !matches(label, groupName, query.value.trim().toLowerCase())));
     buttons.set(value, button);
     return button;
   };
@@ -270,6 +280,11 @@ export function OptionList(props: {
     };
     return { content, bind };
   };
+  // A long list's search (`SearchFrom`): the query, matched against the labels and the groups' names.
+  const searchable = props.options.length >= SearchFrom;
+  const query = state('');
+  const matches = (label: string, group: string | undefined, q: string) =>
+    !q || label.toLowerCase().includes(q) || (!!group && group.toLowerCase().includes(q));
   const groups = new Map<string, SelectOption[]>();
   const loose: SelectOption[] = [];
   for (const o of props.options) {
@@ -292,40 +307,82 @@ export function OptionList(props: {
       </button>
     ) as HTMLButtonElement;
     const body = (<div class={classes.groupBody}>{options.map(option)}</div>) as HTMLElement;
-    watch([open], () => {
-      setAttr(head, 'aria-expanded', String(open.value));
-      body.hidden = !open.value;
-    });
-    return (
+    const el = (
       <div class={classes.group} role="group" aria-label={name}>
         {head}
         {body}
       </div>
-    );
+    ) as HTMLElement;
+    // While searching: a group with a match shows open (its fold as it was once the query is gone), one without is out.
+    watch([open, query], () => {
+      const q = query.value.trim().toLowerCase();
+      const any = !q || options.some((o) => matches(o[1], name, q));
+      el.hidden = !any;
+      const shown = q ? any : open.value;
+      setAttr(head, 'aria-expanded', String(shown));
+      body.hidden = !shown;
+    });
+    return el;
   };
-  const list = (
+  const field = searchable
+    ? ((
+        <TextInput
+          search
+          value={query}
+          onInput={(v) => query.set(v)}
+          // Enter in the field picks the first match
+          onSubmit={() =>
+            navigable()
+              .find((b) => b.getAttribute('role') === 'option')
+              ?.click()
+          }
+          placeholder="Search"
+          aria-label={props['aria-label'] ? `Search ${props['aria-label']}` : 'Search'}
+        />
+      ) as HTMLInputElement)
+    : undefined;
+  const scroller = (
     <ScrollArea
-      class={classes.list}
+      class={field ? classes.listScroll : classes.list}
       contentClass={classes.listContent}
       chain={!props.floating}
       role="listbox"
       aria-label={props['aria-label']}
-      onKeyDown={(e) => {
-        const all = navigable();
-        const i = all.indexOf(activeElement(list) as HTMLElement);
-        if (e.key === 'ArrowDown') focus(i + 1);
-        else if (e.key === 'ArrowUp') focus(i - 1);
-        else if (e.key === 'Home') focus(0);
-        else if (e.key === 'End') focus(all.length - 1);
-        else return;
-        e.preventDefault();
-        e.stopPropagation();
-      }}
     >
       {loose.map(option)}
       {[...groups].map(([name, options]) => group(name, options))}
     </ScrollArea>
   ) as HTMLElement;
+  // A long list: its search on top, outside the listbox (a listbox holds options), kept while the options scroll.
+  const list = field
+    ? ((
+        <div class={`${classes.list} ${classes.withSearch}`}>
+          <div class={classes.search}>{field}</div>
+          {scroller}
+        </div>
+      ) as HTMLElement)
+    : scroller;
+  on<KeyboardEvent>(list, 'keydown', (e) => {
+    const all = navigable();
+    const at = activeElement(list) as HTMLElement;
+    const i = all.indexOf(at);
+    if (field && at === field) {
+      // from the search: ArrowDown into the matches, the field's own keys otherwise
+      if (e.key !== 'ArrowDown') return;
+    } else if (field && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // a printable key in the list types into its search (the focus moves first: the key lands in the field)
+      field.focus();
+      return;
+    }
+    if (e.key === 'ArrowDown') focus(i + 1);
+    else if (e.key === 'ArrowUp' && i === 0 && field) field.focus();
+    else if (e.key === 'ArrowUp') focus(i - 1);
+    else if (e.key === 'Home') focus(0);
+    else if (e.key === 'End') focus(all.length - 1);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
   listMade = true;
   // Focus the current option once placed (else the first that shows); close on a press outside the list (its scrollbar
   // too) and its button, on Escape and Tab.
@@ -354,6 +411,9 @@ export function OptionList(props: {
   });
   return list;
 }
+
+/** A list this long or longer has a search field on top (a long list searchable). */
+export const SearchFrom = 12;
 
 /** What a list's arrows move over: the options that can be picked, the group heads. */
 const Navigable = '[role="option"]:not([aria-disabled="true"]), [data-group-head]';

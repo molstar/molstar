@@ -488,3 +488,13 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   host styles outside the layers always win.
 - **The reset is scoped to UI roots** (`.msui-root`, `:where` specificity, the lowest layer): host pages are untouched,
   and host styles leaking into a root are neutralised.
+
+## 10. Shared patterns
+
+One pattern in `@molstar/ui` per case, used by every view that has it; a look bug is fixed here, never in a view.
+
+- **A grouped select** (`OptionList`: a `Select` and a form's select): a group's head is a small muted capital label,
+  shorter than an option, with a rule and a gap above it; its options are indented under it. Why: a head drawn like an
+  option made a long list (a Color theme) hard to read. A list of `SearchFrom` (12) options or more has a search field
+  above the listbox: a letter typed in the list goes to it, the matches (by label or group) show with their groups open,
+  ArrowDown enters them, Enter picks the first.
