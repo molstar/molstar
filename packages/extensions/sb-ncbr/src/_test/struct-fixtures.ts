@@ -48,3 +48,40 @@ export function chargesCif(): string {
     '',
   ].join('\n');
 }
+
+/** A tunnel's profile: `n` spheres along x from `x0`, radius 1.5 (ChannelsDB's `Profile` rows). */
+function profile(x0: number, n = 6) {
+  return Array.from({ length: n }, (_, i) => ({
+    Radius: 1.5,
+    FreeRadius: 1.5,
+    T: i / (n - 1),
+    Distance: i,
+    X: x0 + i,
+    Y: 0,
+    Z: 0,
+    Charge: 0,
+  }));
+}
+
+/** ChannelsDB's answer (`/channels/pdb/<id>`): two reviewed tunnels and one transmembrane pore. */
+export function channelsDbAnswer(): string {
+  const tunnel = (id: string, type: string, x0: number) => ({
+    Type: type,
+    Id: id,
+    Cavity: '1',
+    Auto: true,
+    Properties: {},
+    Profile: profile(x0),
+    Layers: {},
+  });
+  return JSON.stringify({
+    Channels: {
+      ReviewedChannels_MOLE: [tunnel('1', 'Tunnel', 0), tunnel('2', 'Tunnel', 10)],
+      TransmembranePores_MOLE: [tunnel('3', 'Pore', 20)],
+      CSATunnels_MOLE: [],
+    },
+  });
+}
+
+/** ChannelsDB's answer for an entry without tunnels. */
+export const noTunnels = () => JSON.stringify({ Channels: { ReviewedChannels_MOLE: [], CSATunnels_MOLE: [] } });

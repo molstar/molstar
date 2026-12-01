@@ -31,3 +31,28 @@ them. The engine part (`partial-charges/`, `tunnels/`) is v5's and stays as it i
 - **Not yet**: the inspector section "Charges" (its set select and gradient legend) needs a `when` on the viewer's
   sections (the Inspector section place's contract); the set is reached through the command menu meanwhile. A drawing
   colored before an undo keeps its colors until it is drawn again.
+
+### Tunnels
+
+- **`sb-ncbr.load-tunnels { source?: 'pdb' | 'alphafold' | 'url', id?, url?, structure? }`** (a step): v5's "Download
+  Tunnels" sources (PDB ids and UniProtKB accessions, comma or space separated: ChannelsDB's `/channels/pdb/<id>` and
+  `/channels/alphafill/<id>`; a URL of ChannelsDB's JSON) or a loaded structure's PDB entry (v5's preset); the server
+  the engine's `channelsdb-server` config, else ChannelsDB's. Each answer read through the run's asset manager (the read
+  policy judges it, EC-344; v5 fetched directly); a failed read names ChannelsDB; an answer with none says "ChannelsDB
+  lists no tunnels for …" and changes nothing.
+- **Every tunnel of every list a shape** (v5's preset's: its data, its shape, its representation; v5's action showed the
+  first only), a root of the scene with its eye, labelled "Tunnel <id>" with its type; colors distinct, in order (v5's
+  were shuffled named colors). The shape's params (color, mesh or spheres, sampling rate, radii) are its node's. All in
+  one step.
+- **The preset** `ext:sb-ncbr-tunnels` (v5's `sb-ncbr-preset-structure-tunnels` an alias): the automatic look, then the
+  entry's tunnels; for one model of a PDB entry.
+- **Sessions**: the four tunnel transformers are the extension's session kinds (`sb-ncbr-tunnels:*`): a session holding
+  one loads the part.
+
+## Viewer part
+
+- **Home's "Tunnels" section** (viewer › Places, Home import section), its view a chunk loaded when it first shows: v5's
+  form (Source: PDB, AlphaFold DB, URL; PDB Id(s) `1tqn` and UniProtKB AC(s) `Q8W3K0`, v5's examples, or the URL) and
+  Load Tunnels (busy while it reads; the outcome in the status line).
+- **Not yet**: the Scene other row "Tunnels" (a list with label, type, color, eye, focus): the tunnels are the scene's
+  root shapes, each with its own row and eye, as v5's are root nodes.

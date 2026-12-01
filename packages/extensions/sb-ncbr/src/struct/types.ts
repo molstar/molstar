@@ -16,7 +16,42 @@ export const ChargeLabelId = 'sb-ncbr.charge';
 export const SbNcbrCommandIds = {
   chargeSets: 'sb-ncbr.charge-sets',
   setChargeSet: 'sb-ncbr.set-charge-set',
+  loadTunnels: 'sb-ncbr.load-tunnels',
 } as const;
+
+/** Home's Tunnels section's id. */
+export const TunnelsSectionId = 'sb-ncbr.home.tunnels';
+
+/** ChannelsDB (v5's `TunnelsData.DefaultServerUrl`; the engine's `channelsdb-server` config item overrides it). */
+export const ChannelsDbUrl = 'https://channelsdb2.biodata.ceitec.cz/api';
+
+/** The tunnels' transformers as session kinds (plugin › Session › Data): a session holding one loads the extension. */
+export const TunnelSessionKinds = [
+  'sb-ncbr-tunnels:sb-ncbr-tunnels-from-data',
+  'sb-ncbr-tunnels:sb-ncbr-tunnel-from-tunnels',
+  'sb-ncbr-tunnels:sb-ncbr-tunnel-from-data',
+  'sb-ncbr-tunnels:sb-ncbr-tunnel-shape-provider',
+];
+
+/**
+ * `sb-ncbr.load-tunnels`: tunnels from ChannelsDB (v5's sources: PDB ids, UniProtKB accessions of AlphaFill's models)
+ * or a URL of ChannelsDB's JSON, or those of a loaded structure's PDB entry (v5's preset); each tunnel a shape.
+ */
+export interface LoadTunnelsArgs {
+  /** Default `pdb`, or the structure's entry when `structure` is given. */
+  readonly source?: 'pdb' | 'alphafold' | 'url';
+  /** PDB ids or UniProtKB accessions, comma or space separated. */
+  readonly id?: string;
+  readonly url?: string;
+  /** A loaded structure: its PDB entry's tunnels. */
+  readonly structure?: Ref;
+}
+
+/** What `load-tunnels` read: the tunnels shown, by source. */
+export interface LoadedTunnels {
+  readonly tunnels: number;
+  readonly sources: readonly string[];
+}
 
 /** The mmCIF categories of the partial charges: a file carrying them has charges (v5's `hasPartialChargesCategories`). */
 export const ChargeCategories = ['atom_site', 'sb_ncbr_partial_atomic_charges', 'sb_ncbr_partial_atomic_charges_meta'];
