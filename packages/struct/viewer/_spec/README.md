@@ -30,6 +30,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                                                                                                        |
 | `theme.ts`          | the UI theme, the viewer's CSS (Themes)                                                                                                                                                                                 |
 | `_lint/`            | the visual language's lint-able subset (Visual language › Lint)                                                                                                                                                         |
+| `host-params.ts`    | `@molstar/struct-viewer/host-params`: `readHostParams`, v5's URL parameters by name into the hosts' options and loads (Hosts › Parameters)                                                                              |
 | `host.ts`           | `@molstar/struct-viewer/host`: `StructHostOptions` (v5's options), `StructHostLoad` (v5's loading calls), `createStructViewerHost` (Hosts)                                                                              |
 
 ## Names
@@ -1754,15 +1755,45 @@ or a load does the same from each.
   gets them from the device settings at attach; `domCanvasHost(container, options)`): a change takes effect at the next
   canvas (a reload). `powerPreference: 'default'` keeps the engine's (`high-performance`, v5's).
 
+### Parameters
+
+`readHostParams(source)` (`host-params.ts`): v5's viewer URL parameters by name (`apps/viewer/src/index.html`) into
+`StructHostOptions` and `StructHostLoad`s; the app reads its query string with it (`url.ts`), the custom element its
+attributes, so one name does the same in both. The first of a name given twice wins; a flag is on for `1`, `true`, `on`,
+`yes` or empty (an attribute present); a value it cannot read is left out and listed in `problems`, a name it does not
+know in `unknown` (each once). The app writes both as one warning in the log (source `url`): never dropped silently
+(EC-244). The loads in F-URL-1's order: the snapshot, the structure URL, MolViewSpec, the database ids (v5's order), any
+URL.
+
+| Parameter (v5's)                                                                     | Here                                                                                                              |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `snapshot-id`                                                                        | `session.open { url: <state server>/get/<id> }` (v5's server)                                                     |
+| `snapshot-url`, `snapshot-url-type`                                                  | `session.open { url }`; the type is read from the bytes (accepted, a wrong value listed)                          |
+| `structure-url`, `structure-url-format` (default `mmcif`), `structure-url-is-binary` | `data.load-url { url, format, binary }`                                                                           |
+| `mvs-url`, `mvs-data`, `mvs-format`                                                  | `data.load-mvs { url }` or `{ data }` (`.mvsx` base64 after `base64,`); both given: neither, said (EC-244)        |
+| `pdb`, `pdb-ihm`, `pdb-dev` (v5's old name), `afdb`, `model-archive`                 | `data.load-entry { source, ids }` (ids by comma or space; the plugin drops short ones, EC-53)                     |
+| `emdb`                                                                               | `data.load-volume { source: 'pdb-emd-ds', id }`, on `emdb-provider`'s server                                      |
+| `url`, `url-format`, `url-is-binary`                                                 | `data.load-url`; no format: detected (v5 needed one)                                                              |
+| `assembly`, `all-models` (the app's)                                                 | modify the entry and URL loads (`assembly`, `hierarchy: 'all-models'`); alone, said                               |
+| `hide-controls`, `collapse-left-panel`                                               | `view.set-layout { panel: 'hidden' }`, `{ panel: 'collapsed' }` (the one panel is the rail's)                     |
+| `show-toggle-fullscreen`                                                             | accepted: the toolbar's Fullscreen is always there (`core.toolbar.fullscreen`)                                    |
+| `pdb-provider`, `emdb-provider`, `map-provider`                                      | `config.data.providers.pdb`; the EMDB load's `provider`; `config.volume.streaming.server` (v5's two servers)      |
+| `pixel-scale`, `pick-scale`, `transparency`, `resolution-mode`                       | the device settings' host defaults (`config.settings.defaults.device`)                                            |
+| `graphics-backend`, `power-preference`, `allow-major-performance-caveat`             | the device's backend and power preference (v5's `webgl`: the canvas host's own), the caveat: the canvas host's    |
+| `illumination`                                                                       | the look's illumination on in a new view (`config.canvas.lookDefaults`)                                           |
+| `debug-mode`, `timing-mode`                                                          | the core's debug and timing modes; the log's debug lines                                                          |
+| `embedded`, `theme` (the app's)                                                      | the embedded layout; the UI theme for this visit (the kept one untouched)                                         |
+| `pick-padding`                                                                       | **not applied**, said: the engine's `pickPadding` is a device prop with no device setting here (a setting to add) |
+
 ## The app
 
 `apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `DefaultStructPluginSpec()`; `appPorts`:
-`domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec, embedded by `?embedded=1`
-only; `composeApp`), `url.ts` the URL (F-URL-1: after ready, in the fixed order, origin `url`; so far `?snapshot-url=`,
-a saved state opened first with `session.open { url }`: the Snapshots tab's share link, v5's; then `?pdb=` ids),
-`index.ts` the page (`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest:
-`build/struct-viewer.js`, one ES module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page
-imports it and calls `composeApp(element, search)`; its smoke page `smoke/browser/struct/`,
-`node smoke/run.mjs struct`). The app holds no feature: what it does, a host does with the same calls. Measured at its
-first build: the start (entry and its static chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own share 19.8 kB
-minified.
+`domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec with the extensions' parts
+(`appViewerParts`), embedded by `?embedded=1` only; `composeApp`: the URL's options over them, Hosts; `createViewer`:
+the embedding call over the same composition, Hosts › Embedding), `url.ts` the URL (Hosts › Parameters: options, the
+loads after ready in F-URL-1's order as origin `url`, what was not read one warning in the log), `index.ts` the page
+(`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest: `build/struct-viewer.js`, one ES
+module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page imports it and calls
+`composeApp(element, search)`; its smoke page `smoke/browser/struct/`, `node smoke/run.mjs struct`). The app holds no
+feature: what it does, a host does with the same calls. Measured at its first build: the start (entry and its static
+chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own share 19.8 kB minified.

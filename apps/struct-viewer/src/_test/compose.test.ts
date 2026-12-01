@@ -15,37 +15,132 @@ import { fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plu
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { createStructViewer, type SceneOtherRowPart } from '@molstar/struct-viewer';
 import { appPluginSpec, appPorts, appViewerSpec, composeApp } from '../compose.js';
+import { hostLoadCommand } from '@molstar/struct-viewer/host';
 import { readUrlOptions, runUrlLoads } from '../url.js';
 
 // The app's composition (viewer › The app; F-URL-1): the default plugin and viewer specs, the page's ports with
 // the app's persistence key, `?pdb=` loaded after ready as origin `url`; created headless (jsdom), the tests' ports.
 
 describe('the app', () => {
-  it('reads ?pdb= (ids by comma or space, invalid ones ignored) and ?embedded=', () => {
-    expect(readUrlOptions('?pdb=1cbs, 4HHB x pdb_00001abc')).toEqual({
-      pdb: ['1cbs', '4HHB', 'pdb_00001abc'],
-      embedded: false,
+  it("reads v5's parameters into the hosts' options and loads, in F-URL-1's order, each load's command", () => {
+    const q = (o: Record<string, string>) => `?${new URLSearchParams(o)}`;
+    const url = readUrlOptions(
+      q({
+        url: 'https://x.test/a.cif',
+        'url-format': 'mmCIF',
+        afdb: 'Q8W3K0',
+        emdb: 'EMD-8004',
+        pdb: '1cbs, 4HHB',
+        'pdb-dev': 'PDBDEV_00000001',
+        'mvs-url': 'https://x.test/s.mvsj',
+        'structure-url': 'https://x.test/b.bcif',
+        'structure-url-is-binary': '1',
+        'snapshot-url': 'https://state.test/get/abc',
+        'snapshot-url-type': 'molj',
+        'snapshot-id': 'abc',
+        'model-archive': 'ma-bak-cepc-0003',
+      }),
+    );
+    expect(url.loads.map((l) => hostLoadCommand(l, { emdbProvider: 'rcsb' }))).toEqual([
+      { command: 'session.open', args: { url: 'https://webchem.ncbr.muni.cz/molstar-state/get/abc' } },
+      { command: 'session.open', args: { url: 'https://state.test/get/abc' } },
+      { command: 'data.load-url', args: { url: 'https://x.test/b.bcif', format: 'mmcif', binary: true } },
+      { command: 'data.load-mvs', args: { url: 'https://x.test/s.mvsj' } },
+      { command: 'data.load-entry', args: { source: 'pdb', ids: ['1cbs', '4HHB'] } },
+      { command: 'data.load-entry', args: { source: 'pdb-ihm', ids: ['PDBDEV_00000001'] } },
+      { command: 'data.load-volume', args: { source: 'pdb-emd-ds', id: 'EMD-8004', provider: 'rcsb' } },
+      { command: 'data.load-entry', args: { source: 'afdb', ids: ['Q8W3K0'] } },
+      { command: 'data.load-entry', args: { source: 'model-archive', ids: ['ma-bak-cepc-0003'] } },
+      { command: 'data.load-url', args: { url: 'https://x.test/a.cif', format: 'mmcif' } },
+    ]);
+    expect(url.unknown).toEqual([]);
+    expect(url.problems).toEqual([]);
+
+    const ui = readUrlOptions(
+      q({
+        'hide-controls': '1',
+        'collapse-left-panel': '1',
+        'pdb-provider': 'RCSB',
+        'emdb-provider': 'rcsb',
+        'map-provider': 'rcsb',
+        'pixel-scale': '1.5',
+        'pick-scale': '0.5',
+        transparency: 'blended',
+        'graphics-backend': 'webgl2',
+        'allow-major-performance-caveat': '0',
+        'power-preference': 'low-power',
+        illumination: '1',
+        'resolution-mode': 'native',
+        'debug-mode': '1',
+        'timing-mode': '1',
+        'show-toggle-fullscreen': '1',
+        embedded: '1',
+        theme: 'dark',
+      }),
+    );
+    expect(ui.embedded).toBe(true);
+    expect(ui.loads).toEqual([]);
+    expect(ui.options).toEqual({
+      embedded: true,
+      panel: 'hidden',
+      theme: 'dark',
+      pdbProvider: 'rcsb',
+      emdbProvider: 'rcsb',
+      volumeStreamingServer: 'https://maps.rcsb.org',
+      pixelScale: 1.5,
+      pickScale: 0.5,
+      transparency: 'blended',
+      graphicsBackend: 'webgl2',
+      allowMajorPerformanceCaveat: false,
+      powerPreference: 'low-power',
+      illumination: true,
+      resolutionMode: 'native',
+      debug: true,
+      timing: true,
     });
-    expect(readUrlOptions('?embedded=1').embedded).toBe(true);
-    expect(readUrlOptions('').pdb).toEqual([]);
+    expect(readUrlOptions('?collapse-left-panel=1').options.panel).toBe('collapsed');
   });
 
-  it('reads ?snapshot-url= (a share link) and opens it first, as origin url', async () => {
-    const url = 'https://state.test/get/abc';
-    expect(readUrlOptions(`?snapshot-url=${encodeURIComponent(url)}&pdb=1cbs`).snapshotUrl).toBe(url);
-    expect(readUrlOptions('?pdb=1cbs').snapshotUrl).toBeUndefined();
+  it('EC-244: the first of a name wins; both MolViewSpec forms, bad values, modifiers alone and unknown names are said', () => {
+    expect(readUrlOptions('?pdb=1cbs&pdb=4hhb').loads).toEqual([{ kind: 'entry', source: 'pdb', ids: ['1cbs'] }]);
+    const both = readUrlOptions('?mvs-url=a&mvs-data=b');
+    expect(both.loads).toEqual([]);
+    expect(both.problems).toEqual(['mvs-url and mvs-data: give one; neither is loaded']);
+    const bad = readUrlOptions('?pixel-scale=x&transparency=glass&pick-padding=2&nope=1&nope=2&assembly=1');
+    expect(bad.options).toEqual({});
+    expect(bad.unknown).toEqual(['nope']);
+    expect(bad.problems).toEqual([
+      "pixel-scale: 'x' is not a number from 0.1 to 2",
+      "transparency: 'glass' is not one of blended, wboit, dpoit",
+      'assembly and all-models modify a load; none given',
+      "pick-padding: not applied (the engine's pick padding is no device setting here)",
+    ]);
+    // `assembly` and `all-models` modify the structure loads
+    expect(readUrlOptions('?pdb=1cbs&assembly=2&all-models=1').loads).toEqual([
+      { kind: 'entry', source: 'pdb', ids: ['1cbs'], assembly: '2', hierarchy: 'all-models' },
+    ]);
+    // `.mvsx` data as base64 text: bytes for the command
+    const mvsx = hostLoadCommand({ kind: 'mvs-data', data: 'base64,UEsDBA==', format: 'mvsx' });
+    expect(mvsx.args).toEqual({ data: new Uint8Array([0x50, 0x4b, 3, 4]) });
+  });
+
+  it('runs the loads in order as origin url; a failed one does not stop the next', async () => {
     const calls: unknown[][] = [];
     const plugin = {
-      commands: { run: async (...a: unknown[]) => void calls.push(['run', ...a]) },
-      api: { data: { loadEntry: async (...a: unknown[]) => void calls.push(['loadEntry', ...a]) } },
+      commands: {
+        run: async (...a: unknown[]) => {
+          calls.push(a);
+          return { ok: a[0] !== 'session.open' };
+        },
+      },
     };
-    expect(
-      await runUrlLoads(plugin as never, readUrlOptions(`?snapshot-url=${encodeURIComponent(url)}&pdb=1cbs`)),
-    ).toBe(true);
+    const url = readUrlOptions(`?snapshot-url=${encodeURIComponent('https://state.test/get/abc')}&pdb=1cbs`);
+    expect(await runUrlLoads(plugin as never, url)).toBe(true);
     expect(calls).toEqual([
-      ['run', 'session.open', { url }, { origin: 'url' }],
-      ['loadEntry', { source: 'pdb', ids: ['1cbs'] }, { origin: 'url' }],
+      ['session.open', { url: 'https://state.test/get/abc' }, { origin: 'url' }],
+      ['data.load-entry', { source: 'pdb', ids: ['1cbs'] }, { origin: 'url' }],
     ]);
+    expect(await runUrlLoads(plugin as never, readUrlOptions(''))).toBe(false);
   });
 
   it('composes the default plugin, the page ports and the default viewer; embedded by the URL only', () => {
@@ -81,15 +176,27 @@ describe('the app', () => {
   it('creates the plugin and the viewer, then runs the URL loads as origin url (F-URL-1)', async () => {
     const el = document.createElement('div');
     document.body.append(el);
-    const { plugin, viewer, loaded } = await composeApp(el, '?pdb=1cbs', {
-      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
-      canvasHost: null,
-    });
+    const { plugin, viewer, loaded } = await composeApp(
+      el,
+      '?pdb=1cbs&hide-controls=1&pixel-scale=1.5&pdb-provider=rcsb&nope=1',
+      {
+        ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+        canvasHost: null,
+      },
+    );
     const runs: { id: string; origin: string }[] = [];
     const sub = plugin.events.command.subscribe((e) => runs.push({ id: e.id, origin: e.origin }));
     try {
       expect(el.querySelector('[data-struct-viewer]')).toBeTruthy();
       expect(plugin.config.security.host).toBe('app');
+      // the URL's options: the panel hidden, the device's pixel scale (a default, not the person's), the provider
+      expect(viewer.shell.railShown.value).toBe(false);
+      expect(plugin.models.settings.get('device').pixelScale).toBe(1.5);
+      expect(plugin.config.data.providers.pdb).toBe('rcsb');
+      // a name the app does not read is said once, in the log
+      expect(plugin.models.log.entries.value.filter((e) => e.source === 'url').map((e) => e.text)).toEqual([
+        'Unknown URL parameters: nope',
+      ]);
       expect(await loaded).toBe(true);
       expect(runs).toContainEqual({ id: 'data.load-entry', origin: 'url' });
     } finally {

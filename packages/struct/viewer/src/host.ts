@@ -79,18 +79,29 @@ export interface StructHostOptions {
   readonly timing?: boolean;
 }
 
+/** A structure load's modifiers (the URL's `assembly`, `all-models`). */
+export interface StructHostLoadOptions {
+  readonly assembly?: string;
+  readonly hierarchy?: 'default' | 'model' | 'all-models';
+}
+
 /** One of v5's loading calls, as data (viewer › Hosts › Loads): what a URL, an attribute or a host's call loads. */
 export type StructHostLoad =
   /** v5's `loadSnapshotFromUrl` (any of its types: the bytes tell), `setRemoteSnapshot` (`id` on the state server). */
   | { readonly kind: 'snapshot'; readonly url: string }
   | { readonly kind: 'snapshot-id'; readonly id: string }
   /** v5's `loadStructureFromUrl` and `loadUrl`: `data.load-url` (no format: detected). */
-  | { readonly kind: 'url'; readonly url: string; readonly format?: string; readonly binary?: boolean }
+  | ({
+      readonly kind: 'url';
+      readonly url: string;
+      readonly format?: string;
+      readonly binary?: boolean;
+    } & StructHostLoadOptions)
   /** v5's `loadMvsFromUrl`, `loadMvsData` (`.mvsx` data as bytes, or base64 text after `base64,`). */
   | { readonly kind: 'mvs'; readonly url: string; readonly format?: 'mvsj' | 'mvsx' }
   | { readonly kind: 'mvs-data'; readonly data: string | Uint8Array; readonly format?: 'mvsj' | 'mvsx' }
   /** v5's `loadPdb`, `loadPdbIhm`, `loadAlphaFoldDb`, `loadModelArchive`: `data.load-entry`. */
-  | { readonly kind: 'entry'; readonly source: string; readonly ids: readonly string[] }
+  | ({ readonly kind: 'entry'; readonly source: string; readonly ids: readonly string[] } & StructHostLoadOptions)
   /** v5's `loadEmdb` (the EMD density server, `emdbProvider`'s): `data.load-volume`. */
   | { readonly kind: 'emdb'; readonly id: string; readonly detail?: number };
 
@@ -171,6 +182,11 @@ export async function applyHostOptions(viewer: StructViewer, o: StructHostOption
   if (o.expanded) await run.run('view.expand', { on: true }, Host);
 }
 
+const modifiers = (l: StructHostLoadOptions) => ({
+  ...(l.assembly ? { assembly: l.assembly } : {}),
+  ...(l.hierarchy ? { hierarchy: l.hierarchy } : {}),
+});
+
 /** `mvsx` data given as text: base64 after `base64,` (v5's `loadMvsData`). */
 function mvsData(data: string | Uint8Array, format: 'mvsj' | 'mvsx' | undefined): string | Uint8Array {
   if (typeof data !== 'string' || format !== 'mvsx') return data;
@@ -198,6 +214,7 @@ export function hostLoadCommand(
           url: load.url,
           ...(load.format ? { format: load.format } : {}),
           ...(load.binary !== undefined ? { binary: load.binary } : {}),
+          ...modifiers(load),
         },
       };
     case 'mvs':
@@ -205,7 +222,7 @@ export function hostLoadCommand(
     case 'mvs-data':
       return { command: 'data.load-mvs', args: { data: mvsData(load.data, load.format) } };
     case 'entry':
-      return { command: 'data.load-entry', args: { source: load.source, ids: load.ids } };
+      return { command: 'data.load-entry', args: { source: load.source, ids: load.ids, ...modifiers(load) } };
     case 'emdb':
       return {
         command: 'data.load-volume',

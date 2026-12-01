@@ -4,55 +4,43 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The app's URL (F-URL-1, F-URL-3; viewer › The app): what it loads after ready, in a fixed order, as origin
-// `url`, and the UI options. So far `?snapshot-url=` (a saved state, v5's; this viewer makes no share link), `?pdb=`
-// (database ids, comma or space separated) and `?embedded=1`; the other parameters land with their lanes, each in its
-// place in the order.
+// The app's URL (F-URL-1…3; viewer › Hosts › Parameters, viewer › The app): v5's viewer parameters read by the hosts'
+// one reader (`readHostParams`) into the options the composition takes and the loads it runs after ready, in their
+// fixed order, as origin `url`. What the URL says that is not read is said once in the log, never dropped silently.
 
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { type HostParams, readHostParams } from '@molstar/struct-viewer/host-params';
+import { runHostLoads } from '@molstar/struct-viewer/host';
 
-export interface UrlOptions {
-  /** A saved state to open first (`?snapshot-url=`, v5's): `session.open { url }`. */
-  readonly snapshotUrl?: string;
-  /** Database ids to load (`?pdb=1cbs,4hhb`). */
-  readonly pdb: readonly string[];
+/** The URL's options and loads. */
+export interface UrlOptions extends HostParams {
   /** The embedded layout (`?embedded=1`): the host's option, never the size's. */
   readonly embedded: boolean;
 }
 
-/** Reads the query string; invalid values are ignored. */
+/** Reads the query string; invalid values and unknown names are listed (`problems`, `unknown`), never applied. */
 export function readUrlOptions(search: string): UrlOptions {
-  const q = new URLSearchParams(search);
-  const pdb = (q.get('pdb') ?? '')
-    .split(/[\s,]+/)
-    .map((s) => s.trim())
-    .filter((s) => /^[0-9a-z]{4}$|^pdb_[0-9a-z]{8}$/i.test(s));
-  const embedded = ['1', 'true', 'on'].includes((q.get('embedded') ?? '').toLowerCase());
-  const snapshotUrl = q.get('snapshot-url')?.trim();
-  return { ...(snapshotUrl ? { snapshotUrl } : {}), pdb, embedded };
+  const params = readHostParams(new URLSearchParams(search));
+  return { ...params, embedded: !!params.options.embedded };
 }
 
-/** Runs the URL's loads in their order (F-URL-1); true when one ran. A failure is the status line's. */
-export async function runUrlLoads(plugin: StructPlugin, options: UrlOptions): Promise<boolean> {
-  let ran = false;
-  // F-URL-1's order: snapshot, structure URL, MolViewSpec, database ids, any URL, SeqViewSpec (the snapshot and the ids
-  // so far)
-  if (options.snapshotUrl) {
-    // read through the policy as the URL's (a state server, any public host by the app's policy)
-    await (plugin.commands as unknown as UntypedRun).run(
-      'session.open',
-      { url: options.snapshotUrl },
-      { origin: 'url' },
-    );
-    ran = true;
-  }
-  if (options.pdb.length) {
-    await plugin.api.data.loadEntry({ source: 'pdb', ids: options.pdb }, { origin: 'url' });
-    ran = true;
-  }
-  return ran;
+/** What the URL said that was not read: one warning in the log, naming each (F-URL-2: "logged once"). */
+export function reportUrl(plugin: StructPlugin, url: UrlOptions): void {
+  const lines = [
+    ...(url.unknown.length ? [`Unknown URL parameters: ${url.unknown.join(', ')}`] : []),
+    ...url.problems.map((p) => `URL parameter ${p}`),
+  ];
+  if (!lines.length) return;
+  plugin.models.log.write({
+    text: lines.length === 1 ? lines[0] : `${lines.length} URL parameters were not read`,
+    kind: 'warning',
+    source: 'url',
+    ...(lines.length > 1 ? { detail: lines.join('\n') } : {}),
+  });
 }
 
-interface UntypedRun {
-  run(id: string, args: object, options: { origin: 'url' }): Promise<unknown>;
+/** Runs the URL's loads in their order (F-URL-1), as origin `url`; true when one ran. A failure is the status line's. */
+export async function runUrlLoads(plugin: StructPlugin, url: UrlOptions): Promise<boolean> {
+  await runHostLoads(plugin, url.loads, { ...url.options, origin: 'url' });
+  return url.loads.length > 0;
 }
