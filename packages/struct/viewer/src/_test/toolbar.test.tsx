@@ -99,7 +99,7 @@ describe('the pill, minimal', () => {
       'Export image',
       'Sequence',
       'Fullscreen',
-      'Show controls',
+      'Hide controls',
       'Controls',
     ]);
     expect(more.some((r) => r.heading)).toBe(false);

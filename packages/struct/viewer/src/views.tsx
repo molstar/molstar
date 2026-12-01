@@ -481,7 +481,8 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'layout',
       where: 'more',
       command: 'view.show-tabs',
-      pressed: (v) => v.shell.railShown,
+      // the row says what it does now (decided): Show controls while they are hidden, Hide controls while shown
+      labelOf: (v) => derive(v.shell.railShown, (s) => (s ? 'Hide controls' : 'Show controls')),
       run: (v) => void v.run('view.show-tabs'),
     },
     {

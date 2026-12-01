@@ -104,7 +104,8 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
       const menu = p.menu?.(v);
       const disabled = p.disabled?.(v);
       const pressed = p.pressed?.(v);
-      for (const s of [shown, menu, disabled]) if (isState(s)) sources.push(s);
+      const label = p.labelOf?.(v);
+      for (const s of [shown, menu, disabled, label]) if (isState(s)) sources.push(s);
       more.push(() => {
         if (shown !== true && !(shown as ReadonlyState<boolean>).value) return undefined;
         const rows = menu === undefined ? undefined : isState<readonly ToolbarMenuRow[]>(menu) ? menu.value : menu;
@@ -112,7 +113,7 @@ export function toolbarGroups(v: StructViewer, parts: readonly ToolbarPart[]): T
         return {
           // no heading: the button names the menu (the author, 2026-11-30); its groups apart by dividers only
           id: p.id,
-          label: p.label,
+          label: label?.value ?? p.label,
           icon: p.icon,
           group: p.group,
           ...(pressed ? { pressed } : {}),

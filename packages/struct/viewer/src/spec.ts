@@ -131,6 +131,8 @@ export interface ToolbarPart extends PartBase {
   run?(viewer: StructViewer, anchor: HTMLElement): void;
   menu?(viewer: StructViewer): readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
   pressed?(viewer: StructViewer): ReadonlyState<boolean>;
+  /** Its words by state, for a row under More that says what it does now (Show controls, Hide controls), not a check. */
+  labelOf?(viewer: StructViewer): ReadonlyState<string>;
   /** Shown while this holds (default: while its command is composed, `command`). */
   visible?(viewer: StructViewer): boolean | ReadonlyState<boolean>;
   /** Greyed while this holds, a string its reason (Fullscreen where the page does not allow it); followed as it changes. */

@@ -245,11 +245,12 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   shell held before it knew). A row's run closes the menu.
 - **Layout modes** (v5's layout, from the view menu's Layout group; Expand is the pill's): Fullscreen (the viewer's root
   in the browser's fullscreen, `view.fullscreen`; greyed only where the page does not allow it, with why; with Expand
-  on, the canvas alone: v5's `expandToFullscreen`), Show controls (the rail and the panel, `view.show-tabs`: v5's
-  `showControls`), Controls › Panel: Full, Collapsed, Hidden (`view.set-layout { panel }`: the panel open, folded to the
-  rail, gone with the rail: v5's `regionState` of the controls) and Display: By the width, Beside the canvas, Bottom
-  sheet (`view.set-layout { controls }`, the shell's `setModeOption`: `auto`, `desktop`, `compact`; v5's
-  `controlsDisplay` `reactive`, `outside` and `landscape`, `portrait`; not offered embedded, and refused there,
+  on, the canvas alone: v5's `expandToFullscreen`), Show controls or Hide controls (the rail and the panel,
+  `view.show-tabs`: v5's `showControls`; the row says what it does now, no check: a part's `labelOf`), Controls › Panel:
+  Full, Collapsed, Hidden (`view.set-layout { panel }`: the panel open, folded to the rail, gone with the rail: v5's
+  `regionState` of the controls) and Display: By the width, Beside the canvas, Bottom sheet
+  (`view.set-layout { controls }`, the shell's `setModeOption`: `auto`, `desktop`, `compact`; v5's `controlsDisplay`
+  `reactive`, `outside` and `landscape`, `portrait`; not offered embedded, and refused there,
   `struct.viewer.embedded-layout`: embedded is the host's, and leaving it would be for good). v5's other regions: the
   top (the sequence) is the Sequence row's style (None hides the band), the left (the state tree) and the bottom (the
   log) are the State tree and History tabs. Not saved: the layout is (Layout).

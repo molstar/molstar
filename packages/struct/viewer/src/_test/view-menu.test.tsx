@@ -124,11 +124,13 @@ describe('the view menu', () => {
     ]);
     items[2].run!();
     await settle();
-    expect([shell.railShown.value, items[2].pressed!.value, row(m, 'show-controls')!.pressed!.value]).toEqual([
+    // the controls row says what it does now (decided), no check: hidden, it offers to show them
+    expect([shell.railShown.value, items[2].pressed!.value, row(menu(), 'show-controls')!.label]).toEqual([
       false,
       true,
-      false,
+      'Show controls',
     ]);
+    expect(row(menu(), 'show-controls')!.pressed).toBeUndefined();
     items[0].run!();
     await settle();
     expect([shell.railShown.value, !!railGroup(shell.layout.value)?.collapsed, items[0].pressed!.value]).toEqual([
@@ -136,6 +138,7 @@ describe('the view menu', () => {
       false,
       true,
     ]);
+    expect(row(menu(), 'show-controls')!.label).toBe('Hide controls');
     items[5].run!();
     await settle();
     expect([shell.mode.value, items[5].pressed!.value]).toEqual(['compact', true]);
