@@ -241,6 +241,14 @@ describe('the shell', () => {
     close = e.close;
     e.viewer.shell.setWidth(300);
     expect(e.viewer.shell.mode.value).toBe('embedded');
+    // a person's controls never take it out of embedded (the host's choice); the panel's state still changes
+    expect(await run('view.set-layout', { controls: 'desktop' })).toMatchObject({
+      ok: false,
+      detail: { code: 'struct.viewer.embedded-layout' },
+    });
+    expect(e.viewer.shell.modeOption.value).toBe('embedded');
+    expect((await run('view.set-layout', { panel: 'full' })).ok).toBe(true);
+    expect(e.viewer.shell.mode.value).toBe('embedded');
   });
 
   it('the kept layout: a hidden tab stays hidden in the next viewer over the plugin; embedded keeps nothing', async () => {

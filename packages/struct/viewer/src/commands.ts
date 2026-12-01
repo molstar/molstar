@@ -293,6 +293,16 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       alias: ['layout', 'controls', 'panel'],
       async run(args) {
+        // embedded is the host's choice (`layout.mode`, by option only: ui shell §2, Modes): a person's controls never
+        // leave it, or the viewer would stay out of it for good
+        if (args.controls !== undefined && shell.modeOption.value === 'embedded')
+          throw codedError(
+            'struct.viewer.embedded-layout',
+            "This viewer is embedded: its page sets how its controls show, so they can't change here.",
+            undefined,
+            undefined,
+            { field: 'controls' },
+          );
         if (args.controls !== undefined) shell.setModeOption(args.controls);
         if (args.panel !== undefined) {
           shell.toggleRail(args.panel !== 'hidden');

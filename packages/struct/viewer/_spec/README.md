@@ -249,7 +249,8 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   `showControls`), Controls › Panel: Full, Collapsed, Hidden (`view.set-layout { panel }`: the panel open, folded to the
   rail, gone with the rail: v5's `regionState` of the controls) and Display: By the width, Beside the canvas, Bottom
   sheet (`view.set-layout { controls }`, the shell's `setModeOption`: `auto`, `desktop`, `compact`; v5's
-  `controlsDisplay` `reactive`, `outside` and `landscape`, `portrait`; not offered embedded). v5's other regions: the
+  `controlsDisplay` `reactive`, `outside` and `landscape`, `portrait`; not offered embedded, and refused there,
+  `struct.viewer.embedded-layout`: embedded is the host's, and leaving it would be for good). v5's other regions: the
   top (the sequence) is the Sequence row's style (None hides the band), the left (the state tree) and the bottom (the
   log) are the State tree and History tabs. Not saved: the layout is (Layout).
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the
