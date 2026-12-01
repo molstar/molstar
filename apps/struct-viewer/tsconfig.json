@@ -36,6 +36,24 @@
     },
     {
       "path": "../../packages/extensions/video-export"
+    },
+    {
+      "path": "../../packages/extensions/backgrounds"
+    },
+    {
+      "path": "../../packages/extensions/g3d"
+    },
+    {
+      "path": "../../packages/extensions/pdbe"
+    },
+    {
+      "path": "../../packages/extensions/rcsb"
+    },
+    {
+      "path": "../../packages/extensions/wwpdb"
+    },
+    {
+      "path": "../../packages/extensions/zenodo"
     }
   ]
 }

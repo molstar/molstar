@@ -17,7 +17,13 @@
       "molstar-src": "./src/index.ts",
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
-    }
+    },
+    "./struct-plugin": {
+      "molstar-src": "./src/struct-plugin.ts",
+      "types": "./lib/struct-plugin.d.ts",
+      "import": "./lib/struct-plugin.js"
+    },
+    "./_test/*": null
   },
   "files": [
     "lib",
@@ -35,7 +41,8 @@
     "@molstar/plugin": "workspace:*",
     "@molstar/model": "workspace:*",
     "@molstar/query-language": "workspace:*",
-    "@molstar/graphics": "workspace:*"
+    "@molstar/graphics": "workspace:*",
+    "@molstar/struct-plugin": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

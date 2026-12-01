@@ -33,6 +33,17 @@
       "types": "./lib/prism-viewer-stub.d.ts",
       "import": "./lib/prism-viewer-stub.js"
     },
+    "./struct-plugin": {
+      "molstar-src": "./src/struct-plugin.ts",
+      "types": "./lib/struct-plugin.d.ts",
+      "import": "./lib/struct-plugin.js"
+    },
+    "./struct-viewer": {
+      "molstar-src": "./src/struct-viewer.tsx",
+      "types": "./lib/struct-viewer.d.ts",
+      "import": "./lib/struct-viewer.js"
+    },
+    "./struct/*": null,
     "./_test/*": null
   },
   "files": [
@@ -51,7 +62,12 @@
     "@molstar/plugin-ui": "workspace:*",
     "@molstar/core": "workspace:*",
     "@molstar/prism-viewer": "workspace:*",
-    "@molstar/prism-ui": "workspace:*"
+    "@molstar/prism-ui": "workspace:*",
+    "@molstar/struct-plugin": "workspace:*",
+    "@molstar/struct-viewer": "workspace:*",
+    "@molstar/ui": "workspace:*",
+    "@molstar/io": "workspace:*",
+    "@molstar/model": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",
