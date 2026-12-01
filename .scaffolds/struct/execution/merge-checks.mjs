@@ -41,7 +41,7 @@ const packages = inventory
   .map((p) => {
     const json = JSON.parse(fs.readFileSync(path.join(root, p.path, 'package.json'), 'utf8'));
     const deps = Object.keys({ ...json.dependencies, ...json.devDependencies, ...json.peerDependencies });
-    return { name: p.name, path: p.path, deps };
+    return { name: p.name, path: p.path, deps, pinnedBy: p.pinnedBy ?? [] };
   })
   .sort((a, b) => b.path.length - a.path.length);
 const owner = (file) => packages.find((p) => file === p.path || file.startsWith(`${p.path}/`));
@@ -60,10 +60,9 @@ visit(packages.find((p) => p.path === 'apps/struct-viewer'));
 visit(packages.find((p) => p.path === 'packages/struct/storybook'));
 const scoped = new Set(touched);
 for (const p of viewer) if (p.deps.some((d) => [...touched].some((t) => t.name === d))) scoped.add(p);
-// Seq*'s stories pin its drawing (card digests, the hover contract): any `packages/seq/*` change runs them, though the
-// viewer's dependents never reach them (slice-6: FIX-1's track height moved a digest the scoped run missed)
-if ([...touched].some((p) => p.path.startsWith('packages/seq/')))
-  for (const p of packages) if (p.path === 'packages/seq/storybook') scoped.add(p);
+// a touched package's `pinnedBy` (inventory.json) joins the scope: the stories that pin its output (card digests, hover
+// contracts) are not among the viewer's dependents (slice-6: FIX-1's track height moved a digest the scoped run missed)
+for (const t of touched) for (const n of t.pinnedBy) if (byName.has(n)) scoped.add(byName.get(n));
 const skip = (p) => p.path.includes('particle');
 const testPaths = full
   ? ['packages/core', 'packages/plugin', 'packages/io', 'packages/ui', 'packages/struct', 'packages/extensions', 'packages/seq/', 'apps/struct-viewer']
