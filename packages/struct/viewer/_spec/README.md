@@ -30,6 +30,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                                                                                                        |
 | `theme.ts`          | the UI theme, the viewer's CSS (Themes)                                                                                                                                                                                 |
 | `_lint/`            | the visual language's lint-able subset (Visual language › Lint)                                                                                                                                                         |
+| `host.ts`           | `@molstar/struct-viewer/host`: `StructHostOptions` (v5's options), `StructHostLoad` (v5's loading calls), `createStructViewerHost` (Hosts)                                                                              |
 
 ## Names
 
@@ -1703,6 +1704,55 @@ added or changed, in the browser (jsdom lays nothing out). Code cites them by nu
 
 Why: the author's looks at the Selection panel ("broken UI on all (paddings, overflows, ...)"); every lane's jsdom tests
 had passed.
+
+## Hosts
+
+How a page embeds Struct\*: one call, the custom element, the app's URL. All three read into one contract (`host.ts`,
+its own entry `@molstar/struct-viewer/host`: it composes the default plugin, which the root never imports), so an option
+or a load does the same from each.
+
+### Embedding
+
+- **`createStructViewerHost(target, init)`** (v5's `Viewer.create(elementOrId, options)`; the app's `createViewer`, the
+  same over its composition): `target` an element or its id (none: it rejects before anything is made); the plugin made
+  from `init.pluginSpec` (default `DefaultStructPluginSpec()`) with the options' configuration over it, on `init.ports`
+  (default `domPorts()`, no `persistKey`: a host keeps nothing unless it says so, and several share a page); the viewer
+  from `init.viewerSpec` with the options' layout over it; the canvas `domCanvasHost` with the options' backend and
+  caveat; then `applyHostOptions`; then `init.loads`, in order, as `host` (`loaded`). It returns
+  `{ plugin, viewer, options, loaded, load(...loads), dispose }`. A creation that fails disposes what it made before it
+  rejects.
+- **Sized by its element**: the viewer's root fills it (`width`, `height` 100%); the canvas follows its container (Ports
+  › Canvas host). A page sizes the element; the viewer never sizes the page.
+- **Several on a page**: each its own plugin, viewer, keys (a focused viewer's) and Shift (the one under the pointer or
+  focused); one persist key a plugin (plugin › Persistence), so a host that keeps a layout gives each its own.
+- **Disposal** (`dispose`, twice is once): the viewer (its listeners on the window and the document, its root, its
+  canvas and loop), then the plugin. What the page installs once (the DOM runtime's delegated events) stays for the
+  next. Tested: two mounted, one disposed leaves none of its listeners, no root, a plugin that refuses runs; the other
+  keeps working (`host.test.ts`).
+- **Options** (`StructHostOptions`, v5's `ViewerOptions` by what they do here): `hostPluginSpec` writes
+  `config.data.providers.pdb` (`pdbProvider`), `config.volume.streaming.server` (`volumeStreamingServer`),
+  `config.canvas.lookDefaults` (`illumination`, `backgroundColor`, over the spec's own), `config.settings.defaults`'s
+  `device` (`pixelScale`, `pickScale`, `transparency`, `resolutionMode`, `graphicsBackend`, `powerPreference`: a host's
+  defaults under the person's kept values, plugin › Configuration), `config.reporting.log.debug` (`debug`);
+  `hostViewerSpec` the layout (`embedded`), `theme`, `splash`, and `backgroundFollowsTheme: false` with a
+  `backgroundColor`; `hostCanvasHost` v5's `webgl` backend and `allowMajorPerformanceCaveat`; `applyHostOptions`
+  `view.set-layout { panel, controls }` (v5's `layoutShowControls`, `collapseLeftPanel`, `layoutControlsDisplay`;
+  controls never under `embedded`), `view.expand` (`layoutIsExpanded`), the core's debug and timing modes. Why the
+  device as defaults: a URL's pixel scale is the page's for this visit, never written into the person's preferences.
+- **Loads** (`StructHostLoad`, v5's loading calls as data; `hostLoadCommand` the command of each, `runHostLoads` them in
+  order, each its own run, a failure the status line's and the next still runs): `snapshot` (`loadSnapshotFromUrl`:
+  `session.open { url }`, the bytes tell the type), `snapshot-id` (`setRemoteSnapshot`: `<stateServer>/get/<id>`, v5's
+  server by default), `url` (`loadStructureFromUrl`, `loadUrl`: `data.load-url`, no format detected), `mvs` and
+  `mvs-data` (`loadMvsFromUrl`, `loadMvsData`; `.mvsx` text as base64 after `base64,`: `data.load-mvs`), `entry`
+  (`loadPdb`, `loadPdbIhm`, `loadAlphaFoldDb`, `loadModelArchive`: `data.load-entry`), `emdb` (`loadEmdb`:
+  `data.load-volume { source: 'pdb-emd-ds' }` on `emdbProvider`'s server). v5's other calls are the plugin's API as they
+  are: `loadStructureFromData` and `loadFiles` (`plugin.api.data.loadData`, `loadFiles`), `loadTrajectory`
+  (`data.load-trajectory`), `loadVolumeFromUrl` (`data.load-volume { url }`), `handleResize` (none: the canvas follows
+  its element), `structureInteractivity` (`selection.set`, `highlight.*`, `focus.set`), `subscribe` (`plugin.events`,
+  the models).
+- **The device's backend and power preference** are applied when the canvas is made (`StructViewerOptions.canvasHost`
+  gets them from the device settings at attach; `domCanvasHost(container, options)`): a change takes effect at the next
+  canvas (a reload). `powerPreference: 'default'` keeps the engine's (`high-performance`, v5's).
 
 ## The app
 

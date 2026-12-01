@@ -7,8 +7,9 @@
 // `plugin.models.settings` (`_spec/README.md`, Persistence › Privacy): the composition's settings by area (a
 // feature's `settings` params, the device, the keys, the layout), each patch checked deeply (EC-246: unknown names
 // fail with the allowed keys, values out of range with the range), "already so" changes nothing, never undone. What
-// differs from the defaults is kept as a preference (`settings`, `layout` stores; the keys are a behavior's); a store another tab
-// wrote is re-read; forgetting a store resets its areas' running values.
+// differs from the defaults (the params', a host's over them: `config.settings.defaults`) is kept as a preference
+// (`settings`, `layout` stores; the keys are a behavior's); a store another tab wrote is re-read; forgetting a store
+// resets its areas' running values.
 
 import { State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
@@ -88,10 +89,18 @@ export class SettingsModel {
     areas: readonly SettingsArea[],
     private readonly stores: StructStores,
     private readonly report: (issue: StructIssue) => void = () => {},
+    hostDefaults: Readonly<Record<string, Values>> = {},
   ) {
     for (const def of areas) {
       if (this.areas.has(def.id)) throw new Error(`Two settings areas are named "${def.id}"`);
-      const defaults = def.params ? (PD.getDefaultValues(def.params) as Values) : {};
+      let defaults = def.params ? (PD.getDefaultValues(def.params) as Values) : {};
+      this.areas.set(def.id, { def, defaults, state: new State<Values>(defaults) });
+      // the host's defaults over the params' (`config.settings.defaults`): checked as a patch, never kept
+      const host = hostDefaults[def.id];
+      if (host === undefined) continue;
+      const problem = this.check(def.id, host);
+      if (problem) throw problem;
+      defaults = def.params ? mergeArgs(def.params, { ...defaults }, host) : { ...defaults, ...host };
       this.areas.set(def.id, { def, defaults, state: new State<Values>(defaults) });
     }
     this.unlisten = stores.onExternalChange((store) => {

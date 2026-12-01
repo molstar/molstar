@@ -8,5 +8,7 @@
 // beside it in `images/`. A page imports it and runs it with no build step:
 //   import { composeApp } from './struct-viewer.js';
 //   const { plugin, viewer } = await composeApp(document.getElementById('app'), '?pdb=1cbs');
+// or embeds viewers in its own elements (viewer › Hosts):
+//   const a = await createViewer('left', { options: { panel: 'hidden' }, loads: [{ kind: 'entry', source: 'pdb', ids: ['1cbs'] }] });
 
-export { appPluginSpec, appPorts, appViewerSpec, composeApp } from './compose.js';
+export { appPluginSpec, appPorts, appViewerParts, appViewerSpec, composeApp, createViewer } from './compose.js';

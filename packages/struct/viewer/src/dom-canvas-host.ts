@@ -14,11 +14,37 @@ import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { now } from '@molstar/core/util/now';
 import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
+import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
 import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
+import { getDefaultGraphicsBackends as webglBackends } from '@molstar/graphics/gl/backends/webgl';
+import { getDefaultGraphicsBackends as webgpuBackends } from '@molstar/graphics/gl/backends/webgpu';
 import type { CanvasHost } from '@molstar/struct-plugin';
 
+/**
+ * What the page's canvas is made with (viewer › Ports › Canvas host): the device's backend and power preference (the
+ * viewer passes the device settings' at attach), and v5's major-performance-caveat switch (a host's option).
+ */
+export interface DomCanvasOptions {
+  /** `auto` (default): the default backends (WebGPU where it has WebGL2's features, else WebGL2, then WebGL1). */
+  readonly backend?: 'auto' | 'webgpu' | 'webgl' | 'webgl2' | 'webgl1';
+  /** `default` (the browser's), `high-performance`, `low-power`; default the engine's (`high-performance`). */
+  readonly powerPreference?: 'default' | 'high-performance' | 'low-power';
+  /** v5's `allowMajorPerformanceCaveat`, inverted: off (default) accepts a slow (software) context. */
+  readonly failIfMajorPerformanceCaveat?: boolean;
+}
+
+/** The backends of a choice, in the order tried: one named first, the others after it (a page still draws). */
+export function backendsOf(choice: DomCanvasOptions['backend'] = 'auto'): readonly GraphicsBackendDescriptor[] {
+  if (choice === 'auto') return getDefaultGraphicsBackends();
+  const gl = webglBackends();
+  if (choice === 'webgpu') return [...new Set([...webgpuBackends(), ...gl])];
+  const named = choice === 'webgl2' ? 'webgl2' : choice === 'webgl1' ? 'webgl' : undefined;
+  const first = named ? gl.filter((b) => b.id === named) : gl;
+  return [...new Set([...first, ...gl])];
+}
+
 /** A canvas host on a DOM element: the canvas fills `container`. */
-export function domCanvasHost(container: HTMLElement): CanvasHost {
+export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions = {}): CanvasHost {
   const size = new State<readonly [number, number]>([container.clientWidth, container.clientHeight]);
   return {
     kind: 'dom',
@@ -55,8 +81,14 @@ export function domCanvasHost(container: HTMLElement): CanvasHost {
         context = await Canvas3DContext.create(
           canvas,
           new DefaultAssetManager(),
-          getDefaultGraphicsBackends(),
-          { handleResize: resize },
+          backendsOf(options.backend),
+          {
+            handleResize: resize,
+            ...(options.powerPreference ? { powerPreference: options.powerPreference } : {}),
+            ...(options.failIfMajorPerformanceCaveat !== undefined
+              ? { failIfMajorPerformanceCaveat: options.failIfMajorPerformanceCaveat }
+              : {}),
+          },
           {},
         );
       } catch (e) {

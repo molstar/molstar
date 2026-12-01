@@ -8,7 +8,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
-import { domCanvasHost } from '../index.js';
+import { backendsOf, domCanvasHost } from '../index.js';
 
 // The page's canvas host (viewer › Ports › Canvas host): a canvas in its container while attached, its observers and
 // listeners removed with it, and nothing left when creating fails half way. The graphics context and Canvas3D are
@@ -61,13 +61,23 @@ describe('domCanvasHost', () => {
     stubPage();
     const context = fakeContext();
     const c3d = { dispose: vi.fn(), handleResize: vi.fn(), tick: vi.fn() };
-    vi.spyOn(Canvas3DContext, 'create').mockResolvedValue(context);
+    const create = vi.spyOn(Canvas3DContext, 'create').mockResolvedValue(context);
     vi.spyOn(Canvas3D, 'create').mockReturnValue(c3d as unknown as Canvas3D);
     const container = document.createElement('div');
     document.body.append(container);
-    const host = domCanvasHost(container);
+    // the device's backend and power preference, v5's caveat switch: what the context is made with
+    const host = domCanvasHost(container, {
+      backend: 'webgl1',
+      powerPreference: 'low-power',
+      failIfMajorPerformanceCaveat: true,
+    });
     expect(host.kind).toBe('dom');
     const made = await host.create();
+    const [, , backends, attribs] = create.mock.calls[0];
+    expect(backends.map((b) => b.id)).toEqual(['webgl', 'webgl2']);
+    expect(attribs).toMatchObject({ powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
+    expect(backendsOf('webgl').map((b) => b.id)).toEqual(['webgl2', 'webgl']);
+    expect(backendsOf('webgpu')[0].id).toBe('webgpu');
     expect(container.querySelector('canvas')).toBeTruthy();
     expect(observers[0].observed).toEqual([container]);
     expect(queries.at(-1)!.listeners.size).toBe(1);

@@ -40,6 +40,8 @@ export function createSettings(options: {
   storage?: StructStorage;
   persistKey?: string;
   config?: PersistConfig;
+  /** `config.settings.defaults`: a host's defaults by area. */
+  defaults?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   report?: (issue: StructIssue | StorageIssue) => void;
   now?: () => number;
   schedule?: (fn: () => void, ms: number) => () => void;
@@ -52,7 +54,12 @@ export function createSettings(options: {
     ...(options.now ? { now: options.now } : {}),
     ...(options.schedule ? { schedule: options.schedule } : {}),
   });
-  const settings = new SettingsModel([...(options.areas ?? []), LayoutArea, BehaviorsArea], stores, options.report);
+  const settings = new SettingsModel(
+    [...(options.areas ?? []), LayoutArea, BehaviorsArea],
+    stores,
+    options.report,
+    options.defaults,
+  );
   return {
     stores,
     settings,
@@ -114,6 +121,7 @@ export const Settings: StructFeature = {
       storage: ctx.storage,
       ...(ctx.persistKey !== undefined ? { persistKey: ctx.persistKey } : {}),
       config: ctx.config.persist,
+      defaults: ctx.config.settings.defaults,
       report: (issue) => ctx.report(issue as StructIssue),
     });
     Parts.set(ctx.config, part);

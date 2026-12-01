@@ -45,6 +45,7 @@ import {
   type StructViewerSpec,
   type ThemeStorage,
 } from '@molstar/struct-viewer';
+import { createStructViewerHost, type StructViewerHost, type StructViewerHostInit } from '@molstar/struct-viewer/host';
 import { readUrlOptions, runUrlLoads, type UrlOptions } from './url.js';
 
 /** The look's secondary mark tone in the app (red; the engine's default is a brown). */
@@ -93,7 +94,16 @@ export function appPorts(): StructPluginOptions {
  * The app's viewer spec: the default one with the extensions' viewer parts, embedded by the URL's option only, and the
  * theme the browser kept (`localStorage`; the page's inline script has set the same one before the first paint).
  */
-export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): StructViewerSpec {
+export function appViewerSpec(url: Pick<UrlOptions, 'embedded'>, themeStorage?: ThemeStorage): StructViewerSpec {
+  const spec = appViewerParts();
+  // an embedded viewer neither reads nor writes the shared key (viewer › Layout: it keeps nothing)
+  const theme = url.embedded ? undefined : readStoredTheme(themeStorage);
+  const themed = { ...spec, ...(theme ? { theme } : {}) };
+  return url.embedded ? { ...themed, layout: { ...themed.layout, mode: 'embedded' } } : themed;
+}
+
+/** The default viewer spec with the extensions' viewer parts: what every host of the app's composition shows. */
+export function appViewerParts(): StructViewerSpec {
   const base = DefaultStructViewerSpec();
   const extensions = [
     ...(base.extensions ?? []),
@@ -104,10 +114,19 @@ export function appViewerSpec(url: UrlOptions, themeStorage?: ThemeStorage): Str
     VideoExportViews,
     ZenodoViews,
   ];
-  // an embedded viewer neither reads nor writes the shared key (viewer › Layout: it keeps nothing)
-  const theme = url.embedded ? undefined : readStoredTheme(themeStorage);
-  const spec = { ...base, extensions, ...(theme ? { theme } : {}) };
-  return url.embedded ? { ...spec, layout: { ...spec.layout, mode: 'embedded' } } : spec;
+  return { ...base, extensions };
+}
+
+/**
+ * The app's embedding call (viewer › Hosts › Embedding; v5's `molstar.Viewer.create(elementOrId, options)`): the app's
+ * composition in a host's element, sized by it, with v5's options and loads. It keeps nothing (no persist key, no kept
+ * theme), so several sit on one page; `dispose` leaves nothing of it.
+ */
+export function createViewer(
+  target: HTMLElement | string,
+  init: Omit<StructViewerHostInit, 'pluginSpec' | 'viewerSpec'> = {},
+): Promise<StructViewerHost> {
+  return createStructViewerHost(target, { ...init, pluginSpec: appPluginSpec(), viewerSpec: appViewerParts() });
 }
 
 export interface ComposeOptions {
