@@ -600,7 +600,8 @@ export const Volume: StructFeature = {
       model.update(change);
       streams.update(change);
       regions.update(change);
-      // Undo, a restore: the streams read again (a run's own reads commit as they end)
+      // a removed structure's entry goes; Undo, a restore: the streams read again (a run's own reads commit as they end)
+      density._prune(change.removed);
       density._invalidate();
     });
     return () => {

@@ -341,6 +341,14 @@ export class StructLayersModel {
   readonly #committed = new Map<Ref, ReadonlyState<readonly StyleLayer[]>>();
   readonly #composed = new Map<Ref, ReadonlyState<readonly StyleLayer[]>>();
 
+  /** Cells the engine removed: a structure among them has its states let go (none outlives it). */
+  forget(removed: readonly string[]) {
+    for (const ref of removed) {
+      this.#committed.delete(ref);
+      this.#composed.delete(ref);
+    }
+  }
+
   /** The transactions and commands a layer's edit runs through (set once by the feature). */
   transactions: Transactions | undefined;
   commands: (() => { run(id: string, args: object, options: object): Promise<TxSent> }) | undefined;

@@ -93,6 +93,7 @@ interface LookParts {
   readonly look: LookLevel;
   readonly themes: StructThemesModel;
   readonly registry: LookRegistry;
+  readonly layers: StructLayersModel;
 }
 const Parts = new WeakMap<object, LookParts>();
 
@@ -148,7 +149,7 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
         palette: () => palette.palette.value,
         stores: () => storesOf(ctx.config),
       };
-      Parts.set(ctx.config, { deps, palette, look, themes, registry });
+      Parts.set(ctx.config, { deps, palette, look, themes, registry, layers });
       const looks: StructLooksModel = {
         palette: palette.palette,
         layers: (s) => layers.layers(s),
@@ -174,8 +175,11 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
       // a reaction, a behavior once the plugin has them: layers follow what their structure shows, in the run that
       // moved it
       const offReresolution = ctx.runs.finish(layerReresolution(ctx));
+      // a removed structure's layer states go with it
+      const offRemoved = ctx.engineData.listen((change) => parts.layers.forget(change.removed));
       await loadSaved(parts.deps);
       return () => {
+        offRemoved();
         offReresolution();
         offLook();
         offPalette();

@@ -471,7 +471,8 @@ extension's under `ext[id]`). Each area adds its names to `StructModels` where i
   choice: `live: false`, an empty set refused at its end, EC-97; how it is drawn, `drawing`, sent as
   `clipping.show-cut`'s options) and `models.move.poses` (`pose:<ref>`, `edit`, `committed`; `move.list` returns it). A
   model read by its own command reads the engine again after each engine write and each run of that command
-  (`EngineRead`): an equal read keeps the value.
+  (`EngineRead`): an equal read keeps the value. A model kept per structure (`models.density`, `models.looks.layers`)
+  forgets a structure at its removal (the engine's write naming it removed). Why: no stale entry outlives it.
 - **The committed value, by name**: `models.<area>.committed(…)`, `scene.read-node { committed: true }`. History and
   checkpoints read the engine's tree; so does what decides on the engine (a hide's layers, the clipping settings' ghost)
   (committed by construction); a save waits for the open edits first (Persistence).
