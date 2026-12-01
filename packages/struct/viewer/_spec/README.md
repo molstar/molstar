@@ -569,7 +569,12 @@ row has them.
   was made). Why per model: one cell a model, found tagged or not. An `owned` shape (a row's own) is not listed again
   under Shapes. Its inspector body (`scene-unit-cell-view.tsx`, a chunk): v5's properties of the shown cell as a params
   form (Opacity, Quality, Ref, Attachment, then Advanced), read by `scene.read-node` as the cell is and again at each of
-  its versions; an edit `structure.update-unit-cell` (a number the row's debounced edit); not shown, how to show it.
+  its versions; each edit a transaction (`models.scene.editParam` on the cell's node through
+  `structure.update-unit-cell`: a drag one gesture and one step, shown live, its row never loaded over while held); not
+  shown, how to show it.
+- **An eye that needs a fetch** (`eye.first`): a press that shows runs its `first` command, then the eye's only once it
+  succeeded and `ready(on)` holds: one action, as the row's body's Show (Assembly symmetry: an answer of C1 only is the
+  row's `unavailable`, said once, never a refused show).
 - **Which**: each entry whose `when({ plugin, structure })` holds, asked in the places model; a `when` that returns a
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
@@ -616,9 +621,10 @@ row has them.
   closes it (EC-37). One `NodeInspector` per picked node, made again for another node and for a new definition (its
   `formShape`: the params, each choice list, the choices not loaded; a type or theme that loaded), else loaded in place;
   the node's params and definition read by `scene.read-node` (plugin › Scene › Read a node), again each time its version
-  moves. The full form's Type, Color theme and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick
-  of one not loaded registering it first. Why: a form kept from the first inspection never offered what loaded after
-  (§late-parts-read-now).
+  moves; never made again under an open edit (`NodeInspector.editing`: a drag's transaction, a picker's press), the node
+  read again when the last one ends. The full form's Type, Color theme and Size theme list the plugin's catalog (plugin
+  › Themes › Catalog), a pick of one not loaded registering it first. Why: a form kept from the first inspection never
+  offered what loaded after (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
