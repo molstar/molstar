@@ -400,7 +400,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     expect(menusOf(container)[1].contains(document.activeElement)).toBe(true);
   });
 
-  it('opens when the pointer rests on its row, the parent staying; another row’s rest closes it, arriving in it does not', async () => {
+  it('opens when the pointer rests on its row, the parent staying; another row closes it (ui’s menu aim, context-menu §2)', async () => {
     const { v, container, headers, pointer } = await mount();
     const menu = await openMenu(v, headers, container, Letters);
     const color = row(menu, /^Color/);
@@ -411,13 +411,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     await v.settle();
     expect(menusOf(container)).toHaveLength(2);
     expect(levels(container)[0]).toContain('Hide track');
-    // onto another row of the menu: a rest, then the flyout closes
-    pointer('pointerover', row(menu, /^Reverse/));
-    expect(menusOf(container)).toHaveLength(2);
-    // the pointer arrives in the flyout first (a diagonal move): nothing closes it
-    menusOf(container)[1].dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
-    runTimers();
-    expect(menusOf(container)).toHaveLength(2);
+    // onto another row of the menu, not heading into the flyout: it closes (the aim itself: ui's context-menu test)
     pointer('pointerover', row(menu, /^Reverse/));
     runTimers();
     expect(menusOf(container)).toHaveLength(1);
