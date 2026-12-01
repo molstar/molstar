@@ -15,7 +15,8 @@ import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
 import { foldOf } from '../fold.js';
-import { Tree } from '../tree.js';
+import { RowMore } from '../../../shell/view-frame.js';
+import { Tree, type TreeProps } from '../tree.js';
 
 // The tree (tree §1–§3): the chevron is the row's toggle and never picks it; `aria-expanded` follows the host; only a
 // fold the person asked for plays, from rows made before it starts, and a fold toggled back mid-way ends as the list is.
@@ -77,7 +78,7 @@ afterEach(() => {
   FakeAnimation.all = [];
 });
 
-function mount(options: { open?: string[]; motion?: boolean } = {}) {
+function mount(options: { open?: string[]; motion?: boolean; extra?: Partial<TreeProps<Row>> } = {}) {
   if (options.motion) Element.prototype.animate = animate as unknown as Element['animate'];
   const expanded = state<ReadonlySet<string>>(new Set(options.open ?? []));
   const query = state('');
@@ -116,6 +117,7 @@ function mount(options: { open?: string[]; motion?: boolean } = {}) {
         onPick={(r) => picked.set(r.id)}
         render={(r) => ({ label: r.id, icon: 'box' })}
         aria-label="Test tree"
+        {...options.extra}
       />
     ),
     container,
@@ -279,5 +281,46 @@ describe('a tree in a fit part', () => {
     const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/tree.module.css.ts'), 'utf8');
     const rule = css.slice(css.indexOf('[data-view-part="fit"] > .msui-tree-tree'));
     expect(rule.slice(0, rule.indexOf('}'))).toMatch(/flex: 0 (1 )?auto/);
+  });
+});
+
+describe('a tree row’s keys and menu (Scene, the State tree)', () => {
+  it('Space shows or hides a row with an eye, picks one without; Enter opens; a right-click opens the row’s menu', () => {
+    const shownOrHidden: string[] = [];
+    const opened: string[] = [];
+    const menus: [string, number, number][] = [];
+    const t = mount({
+      extra: {
+        // a and b have an eye; c does not
+        onShowHide: (r) => (r.id === 'c' ? false : void shownOrHidden.push(r.id)),
+        onActivate: (r) => opened.push(r.id),
+        onMenu: (r, at) => menus.push([r.id, at.x, at.y]),
+        render: (r) => ({
+          label: r.id,
+          icon: 'box',
+          trailing: <RowMore label={`More for ${r.id}`} open={() => menus.push([r.id, -1, -1])} />,
+        }),
+      },
+    });
+    const key = (id: string, k: string, init: KeyboardEventInit = {}) =>
+      t.item(id)!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
+    key('a', ' ');
+    key('c', ' ');
+    expect(shownOrHidden).toEqual(['a']);
+    expect(t.picked.value).toBe('c');
+    key('b', 'Enter');
+    expect(opened).toEqual(['b']);
+    t.item('b')!.dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }),
+    );
+    key('b', 'F10', { shiftKey: true });
+    // the row's "…": a menu button (it opens on the press), its press never picks the row
+    const more = t.item('a')!.querySelector<HTMLElement>('[data-row-more] button')!;
+    expect(more.getAttribute('aria-haspopup')).toBe('menu');
+    more.click();
+    expect(menus.map((m) => m[0])).toEqual(['b', 'b', 'a']);
+    expect(menus[0].slice(1)).toEqual([5, 6]);
+    expect(t.picked.value).toBe('c');
+    t.dispose();
   });
 });

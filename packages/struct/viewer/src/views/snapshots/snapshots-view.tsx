@@ -10,7 +10,8 @@
 // More: Save, Open, Share), the share link once made, "Removed … · Restore"; then split as Scene (ui's `ViewSplit`,
 // the lower part's height kept: `keptSplit`): the numbered rows above in their compact or expanded view (a click or
 // Enter picks a row and shows it, a second unpicks; Retake and "…" on hover; drag or Alt+↑/↓ reorders), the picked
-// step's editor below (name, key, show for, the camera's ease into it, the description). A chunk of its own
+// step's editor below (name, key, show for, the camera's ease into it, the description); ↑/↓ move through the rows, a
+// right-click opens a row's "…" menu. A chunk of its own
 // (`snapshots-tab.ts`).
 
 import { derive, State } from '@molstar/core/reactive';
@@ -25,7 +26,7 @@ import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { domView, For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, RowMore, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { keptSplit } from '../kept-split.js';
@@ -55,11 +56,8 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   const key = props.row.key;
   const row = derive(model.rows, (rows) => rows.find((r) => r.key === key) ?? props.row);
   const title = (r: SnapshotRow) => r.title || r.key;
-  const more = (e: MouseEvent) => {
-    e.stopPropagation();
-    const at = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    openContextMenu(rootOf(e.currentTarget as HTMLElement), { x: at.left, y: at.bottom }, model.rowMenu(key));
-  };
+  // its "…" and a right-click on it: the same menu
+  const menu = (el: HTMLElement, at: { x: number; y: number }) => openContextMenu(rootOf(el), at, model.rowMenu(key));
   return (
     <ViewRow
       role="option"
@@ -83,6 +81,10 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       label={derive(row, (r) => `${r.number}. ${title(r)}`)}
       description={derive(row, (r) => (r.line ? `#${r.key} · ${r.line}` : `#${r.key}`))}
       onClick={() => void model.pick(key)}
+      onContextMenu={(e: MouseEvent) => {
+        e.preventDefault();
+        menu(e.currentTarget as HTMLElement, { x: e.clientX, y: e.clientY });
+      }}
       onKeyDown={(e: KeyboardEvent) => {
         // the row's own keys only: Enter and Space on Retake or "…" are those buttons'
         if (e.target !== e.currentTarget) return;
@@ -95,6 +97,21 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           void model.pick(key);
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End') {
+          // through the rows (a list's arrows), the focus only: Enter picks
+          const rows = [
+            ...((e.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>(':scope > [data-id]') ??
+              []),
+          ];
+          const i = rows.indexOf(e.currentTarget as HTMLElement);
+          const to = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : i + (e.key === 'ArrowUp' ? -1 : 1);
+          const row = rows[Math.max(0, Math.min(rows.length - 1, to))];
+          e.preventDefault();
+          row?.focus();
+        } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+          e.preventDefault();
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          menu(e.currentTarget as HTMLElement, { x: r.left, y: r.bottom });
         }
       }}
       trailing={
@@ -110,14 +127,12 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
               void model.retake(key);
             }}
           />
-          <Button
-            variant="ghost"
-            size="xs"
-            title="More"
-            aria-label={derive(row, (r) => `More for ${title(r)}`)}
-            aria-haspopup="menu"
-            icon={<Icon name="ellipsis" />}
-            onClick={more}
+          <RowMore
+            label={derive(row, (r) => `More for ${title(r)}`)}
+            open={(el) => {
+              const at = el.getBoundingClientRect();
+              menu(el, { x: at.left, y: at.bottom });
+            }}
           />
         </>
       }

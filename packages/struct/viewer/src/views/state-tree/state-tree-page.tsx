@@ -24,7 +24,15 @@ import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewSplit } from '@molstar/ui/shell/view-split';
-import { PinnedHeader, ViewEmpty, ViewError, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import {
+  PinnedHeader,
+  RowMore,
+  ViewEmpty,
+  ViewError,
+  ViewRow,
+  ViewStack,
+  ViewToolbar,
+} from '@molstar/ui/shell/view-frame';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StateNode } from '@molstar/struct-plugin/default';
 import type { StructViewContext } from '../../spec.js';
@@ -117,7 +125,13 @@ function Mark(props: { icon: IconName; tip: string | ReadonlyState<string>; fail
 }
 
 /** Opens a cell's "…" (or the root's Add) at a point, read as it opens. */
-function openMenu(model: StateTreePageModel, ref: string, anchor: HTMLElement, at?: { x: number; y: number }) {
+function openMenu(
+  model: StateTreePageModel,
+  ref: string,
+  anchor: HTMLElement,
+  at?: { x: number; y: number },
+  button?: boolean,
+) {
   const r = anchor.getBoundingClientRect();
   void model.menu(ref).then((items) => {
     if (!items.length || !anchor.isConnected) return;
@@ -125,22 +139,18 @@ function openMenu(model: StateTreePageModel, ref: string, anchor: HTMLElement, a
       anchor.closest<HTMLElement>('.msui-root') ?? document.body,
       at ?? { x: r.left, y: r.bottom },
       items,
+      undefined,
+      // from its "…": the button is its anchor (read after the press: a second press closes it, ui's installMenuPress)
+      button ? { anchor } : undefined,
     );
   });
 }
 
 function MoreButton(props: { model: StateTreePageModel; ref: string; label: ReadonlyState<string> }) {
   return (
-    <Button
-      variant="ghost"
-      size="xs"
-      title={derive(props.label, (l) => `More for ${l}`)}
-      aria-label={derive(props.label, (l) => `More for ${l}`)}
-      icon={<Icon name="ellipsis" />}
-      onClick={(e) => {
-        e.stopPropagation();
-        openMenu(props.model, props.ref, e.currentTarget as HTMLElement);
-      }}
+    <RowMore
+      label={derive(props.label, (l) => `More for ${l}`)}
+      open={(el) => openMenu(props.model, props.ref, el, undefined, true)}
     />
   );
 }
@@ -215,6 +225,8 @@ function CellTree(props: { model: StateTreePageModel }) {
           onToggle={(r, open) => void model.setOpen(r.ref, open)}
           selected={model.picked}
           onPick={(r) => model.pick(r.ref)}
+          // Space shows or hides the cell, as its eye
+          onShowHide={(r) => void model.toggleVisible(r.ref)}
           onMenu={(r, at, anchor) => openMenu(model, r.ref, anchor, at)}
           aria-label="State tree"
           edge

@@ -21,8 +21,9 @@ comments cite its sections (`tree §3`).
   skeleton behind the rows. In the DOM in screen order (what a screen reader walks). It fills its part, or in a part
   that fits its content (shell §3.1) is as tall as its rows, shrinking to scroll (Scene's tree).
 - **A tree's keyboard and focus** are `TreeNavigation`'s (`dom/tree-keys.ts`): Up, Down, Home, End; Right and Left click
-  the row's `[data-tree-toggle]`. Enter is `onActivate` (else `onPick`), Space `onPick`, Shift+F10 and the menu key
-  `onMenu`. `onPick` gets the event: a host reads its modifiers (Scene's Focus group adds with Shift).
+  the row's `[data-tree-toggle]`. Enter is `onActivate` (else `onPick`), Space `onShowHide` (the row's eye; else, or
+  where it returns false, `onPick`), a right-click, Shift+F10 and the menu key `onMenu` (the same menu as the row's
+  "…"). `onPick` gets the event: a host reads its modifiers (Scene's Focus group adds with Shift).
 
 ## 2. A row
 

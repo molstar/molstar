@@ -499,3 +499,11 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   above the listbox: a letter typed in the list goes to it, the matches (by label or group) show with their groups open,
   ArrowDown enters them, Enter picks the first.
 - **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
+- **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
+  (`shell/view-frame`): a menu button whose slot stays when the row has no menu.
+- **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at
+  once while the pointer stays in the group, however long it rests on a gap; out of it, a short grace, then they wait
+  (`tooltip.ts`).
+- **A list's keys**: ↑/↓ (Home, End) move through the rows of Scene, the State tree and Snapshots; Enter opens (picks);
+  Space shows or hides a row with an eye (tree §1, `onShowHide`), else picks; a right-click (Shift+F10, the menu key)
+  opens the row's "…" menu.

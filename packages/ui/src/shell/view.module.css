@@ -544,3 +544,11 @@
     margin-inline-end: var(--msui-inner);
   }
 }
+
+/* A row's "…" (`RowMore`, styles §10): its slot kept when the row has no menu, so the eye before it keeps its column. */
+.more {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  min-width: max(var(--msui-control-height), var(--msui-touch-target, 0px));
+}

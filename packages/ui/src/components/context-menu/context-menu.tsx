@@ -218,6 +218,9 @@ function openMenu(
   onClose?: () => void,
   options: ContextMenuOptions = {},
 ): () => void {
+  // opened by a press on a menu button (`installMenuPress`): that button is its anchor, and a release on a row runs it
+  const press = activePress;
+  if (press && !options.anchor) options = { ...options, anchor: press.anchor };
   let closed = false;
   let dispose = () => {};
   const restMs = options.restMs ?? DefaultRestMs;
@@ -250,6 +253,7 @@ function openMenu(
   const close = () => {
     if (closed) return;
     closed = true;
+    if (options.anchor && openByAnchor.get(options.anchor) === close) openByAnchor.delete(options.anchor);
     options.anchor?.setAttribute('aria-expanded', 'false');
     stopTimer();
     // the focus in a flyout (a choice there, Tab) is lost with it: put back all the same
@@ -474,6 +478,26 @@ function openMenu(
     });
     on(window, 'resize', close);
     on(window, 'scroll', close, { capture: true });
+    // Drag-release: opened by a press, the release over a row (the pointer moved off the button) runs it, as a click.
+    if (press)
+      on<PointerEvent>(
+        window,
+        'pointerup',
+        (e) => {
+          const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > DragSlopPx;
+          const row = (e.target as Element | null)?.closest?.<HTMLElement>('[role^="menuitem"]');
+          if (!closed && moved && row && (menu.contains(row) || flyouts.some((f) => f.el.contains(row)))) {
+            // the row's own click, not the press's (which `installMenuPress` eats)
+            releasing = true;
+            try {
+              row.click();
+            } finally {
+              releasing = false;
+            }
+          }
+        },
+        { once: true },
+      );
     // after the rows' own handlers (bubbling): a row reads where the pointer was before this move
     on<PointerEvent>(window, 'pointermove', (e) => {
       pointer.unshift({ x: e.clientX, y: e.clientY });
@@ -501,7 +525,82 @@ function openMenu(
   )?.focus({
     preventScroll: true,
   });
+  if (options.anchor) openByAnchor.set(options.anchor, close);
   return close;
+}
+
+/** How far the pointer moves from its press before a release over a row runs it (px): a still click does not. */
+const DragSlopPx = 4;
+
+/** The press opening a menu now (`installMenuPress`): where it was, and its button. */
+let activePress: { readonly x: number; readonly y: number; readonly anchor: HTMLElement } | undefined;
+
+/** A release over a row is running it (its click is the row's). */
+let releasing = false;
+
+/** The open menus by the button they opened from: a press on it again closes its menu. */
+const openByAnchor = new WeakMap<Element, () => void>();
+
+/** A menu button: one that says it opens a menu, and can be used now. */
+const MenuButton = 'button[aria-haspopup="menu"]:not(:disabled):not([aria-disabled="true"])';
+
+/**
+ * Menus open on the press (context-menu §3): in `root`, a pointer's press on a menu button (`aria-haspopup="menu"`: a
+ * ⋯, a toolbar's menu) runs its click at once, the menu opening under the pointer still down; moved onto a row and
+ * released there, the row runs (one gesture); released on the button, the menu stays. A press on the button of an open
+ * menu closes it. The click after the press is the press's (not run again); a key's and a touch's clicks are as before.
+ * Called in a scope (its listeners are `on`'s); returns the uninstall function.
+ */
+export function installMenuPress(root: HTMLElement): () => void {
+  let eaten: Element | undefined;
+  let release: unknown;
+  const offs = [
+    on<PointerEvent>(
+      root,
+      'pointerdown',
+      (e) => {
+        if (e.button !== 0 || e.pointerType === 'touch') return;
+        const button = (e.target as Element | null)?.closest?.<HTMLElement>(MenuButton);
+        if (!button || !root.contains(button)) return;
+        e.preventDefault();
+        DomHost.clearTimeout(release);
+        const open = openByAnchor.get(button);
+        if (open) open();
+        else {
+          activePress = { x: e.clientX, y: e.clientY, anchor: button };
+          try {
+            button.click();
+          } finally {
+            activePress = undefined;
+          }
+        }
+        // set after its own click ran: the click that ends the press is the one eaten
+        eaten = button;
+      },
+      { capture: true },
+    ),
+    // the click that ends the press is the press's: eaten wherever it lands (a release on the button, or by the
+    // common ancestor of the button and a row)
+    on<MouseEvent>(
+      root,
+      'click',
+      (e) => {
+        if (!eaten || releasing) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        eaten = undefined;
+      },
+      { capture: true },
+    ),
+    // a press whose release made no click (released outside the root): forgotten after it
+    on(window, 'pointerup', () => {
+      DomHost.clearTimeout(release);
+      release = DomHost.setTimeout(() => (eaten = undefined), 0);
+    }),
+  ];
+  return () => {
+    for (const off of offs) off();
+  };
 }
 
 /** Whether `el` makes a containing block for a `position: fixed` descendant (it then places against `el`, not the viewport). */

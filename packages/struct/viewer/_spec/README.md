@@ -485,11 +485,11 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
-  inspector kept; Space toggles at once; Enter activates; arrow keys move focus, never unpick), Escape unpicks, a node
-  that goes is unpicked (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never
-  replaces a person's pick. Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation:
-  its component; an Entities row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the
-  picked component.
+  inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter activates; arrow keys
+  move focus, never unpick; a right-click opens the row's "…" menu), Escape unpicks, a node that goes is unpicked
+  (EC-37). Why not the plugin's: two panes pick apart, and a host's or an agent's run never replaces a person's pick.
+  Enter or a double-click runs `focus.set` on the row's target (`@<node>`; a representation: its component; an Entities
+  row's focus named by its words, Focus); a row with none, its node's `opens`. F2 renames the picked component.
 - **Menus** (`menu(row)`, the context menu's items; each acts by ref, EC-33; what the earlier viewer offered for these
   nodes stays reachable): a structure: Preset › (the representation presets, by group: `structure.apply-preset`), Focus,
   Select (`selection.set` of its atoms), Add a component of the selection (`component.add`), Move… (the move tool on it,
@@ -1240,8 +1240,9 @@ edits are saved, never undone (plugin › Session › Snapshots).
   none (the names on one column). A click or Enter picks the row and shows it (`snapshot.apply`); on the picked row it
   unpicks (the scene stays), as Scene's rows; the picked step renamed (here or elsewhere), the pick follows it; gone,
   nothing is picked; Retake and "…" on hover ("…": Retake, Move up, Move down greyed at the ends with why, Remove); drag
-  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row. The view
-  switches in place: no row is made again.
+  (`reorderRows`, the whole row the handle) or Alt+↑/↓ moves (`snapshot.move`), the focus kept on the row; ↑/↓, Home and
+  End move the focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view switches in place:
+  no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.

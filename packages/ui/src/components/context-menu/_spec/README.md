@@ -22,3 +22,11 @@ about checked rows are here; the rest is in the code's comments and the styles s
   flyout's near corners): the flyout stays, each move restarting the wait, and the row under the pointer takes over once
   it stops (`AimStopMs`, 100 ms) or turns away. Why: a diagonal move into a flyout crosses the rows between; a time
   window alone switched or closed it under the pointer.
+
+## 3. Menus open on the press
+
+- `installMenuPress(root)` (the shell installs it): a pointer's press on a menu button (`aria-haspopup="menu"`: every
+  "…", a toolbar's menu) runs the button's click at once, so the menu opens under the pointer still down, that button
+  its anchor. Moved past `DragSlopPx` (4) onto a row and released there, the row runs: one gesture, not two clicks.
+  Released on the button, the menu stays. A press on the button of its open menu closes it. The click that ends the
+  press is eaten; a key's and a touch's clicks open as before. Why: the author's pick of Linear's menus.

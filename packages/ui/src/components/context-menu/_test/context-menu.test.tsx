@@ -8,7 +8,16 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AimStopMs, aimsAt, type ContextMenuItem, openContextMenu, openMenuBeside } from '../context-menu.js';
+import { createRoot } from '../../../dom/index.js';
+import {
+  AimStopMs,
+  aimsAt,
+  type ContextMenuItem,
+  installMenuPress,
+  openContextMenu,
+  openMenuBelow,
+  openMenuBeside,
+} from '../context-menu.js';
 
 afterEach(() => {
   // A menu left open is closed first (one Escape: a layer whose element is gone releases itself, so none is left to
@@ -557,6 +566,77 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
     } finally {
       rect.mockRestore();
       vi.useRealTimers();
+    }
+  });
+});
+
+describe('menus open on the press', () => {
+  it('a ⋯ and a toolbar’s menu: a press opens, a drag onto a row and release runs it, a press again closes', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const uninstall = createRoot((dispose) => {
+      installMenuPress(root);
+      return dispose;
+    });
+    try {
+      const runs: string[] = [];
+      const list = (name: string): ContextMenuItem[] => [
+        { id: 'a', label: 'Rename', run: () => runs.push(`${name} rename`) },
+        { id: 'b', label: 'Remove', run: () => runs.push(`${name} remove`) },
+      ];
+      // a row's ⋯ (a menu at its corner) and a toolbar's menu button (a menu under it), each opened by its own click
+      const more = document.createElement('button');
+      more.setAttribute('aria-haspopup', 'menu');
+      more.onclick = () => void openContextMenu(root, { x: 0, y: 0 }, list('more'));
+      const tool = document.createElement('button');
+      tool.setAttribute('aria-haspopup', 'menu');
+      tool.onclick = () => void openMenuBelow(root, tool, list('tool'));
+      root.append(more, tool);
+      const menus = () => root.querySelectorAll('[role="menu"]').length;
+      const down = (el: Element, x = 0, y = 0) =>
+        el.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            pointerType: 'mouse',
+            clientX: x,
+            clientY: y,
+          }),
+        );
+      const up = (el: Element, x = 0, y = 0) =>
+        el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x, clientY: y }));
+      const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      for (const [button, name] of [
+        [more, 'more'],
+        [tool, 'tool'],
+      ] as const) {
+        // the press opens it at once, the button its anchor
+        down(button);
+        expect(menus(), `${name}: open on the press`).toBe(1);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        // released on the button: its click is the press's, the menu stays
+        up(button);
+        click(button);
+        expect(menus(), `${name}: kept on a still release`).toBe(1);
+        // a press on its button again closes it
+        down(button);
+        up(button);
+        click(button);
+        expect(menus(), `${name}: closed by a second press`).toBe(0);
+        // one gesture: press, move onto Remove, release: it runs
+        down(button, 0, 0);
+        const remove = [...root.querySelectorAll('[role="menuitem"]')].find((r) => r.textContent === 'Remove')!;
+        up(remove, 30, 40);
+        click(root);
+        expect(menus(), `${name}: closed by the run`).toBe(0);
+      }
+      expect(runs).toEqual(['more remove', 'tool remove']);
+      // a key's click opens as before
+      more.click();
+      expect(menus()).toBe(1);
+    } finally {
+      uninstall();
     }
   });
 });

@@ -64,6 +64,11 @@ export interface TreeProps<R> {
   readonly selected?: ReadonlyState<string | undefined>;
   /** A click on the row, Space; Enter too without `onActivate`. The event, for its modifiers (Shift adds, say). */
   readonly onPick?: (row: R, e: MouseEvent | KeyboardEvent) => void;
+  /**
+   * Space: shows or hides the row (its eye), where it can be; false where it cannot (a row with no eye): Space then picks
+   * it, as without this.
+   */
+  readonly onShowHide?: (row: R) => boolean | void;
   /** Enter and a double-click: what the row opens (a view of its own). */
   readonly onActivate?: (row: R) => void;
   /** Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). */
@@ -203,7 +208,9 @@ export function Tree<R>(props: TreeProps<R>) {
             else props.onPick?.(item, e);
           } else if (e.key === ' ') {
             e.preventDefault();
-            if (!v.busy) props.onPick?.(item, e);
+            if (v.busy) return;
+            if (props.onShowHide && props.onShowHide(item) !== false) return;
+            props.onPick?.(item, e);
           } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
         }}
       />

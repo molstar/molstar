@@ -8,7 +8,12 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { type ContextMenuItem, openContextMenu, openMenuBeside } from '../components/context-menu/context-menu.js';
+import {
+  type ContextMenuItem,
+  installMenuPress,
+  openContextMenu,
+  openMenuBeside,
+} from '../components/context-menu/context-menu.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { installTooltips } from '../components/tooltip/tooltip.js';
 import { dismissable } from '../components/popover/dismiss.js';
@@ -210,6 +215,8 @@ export function ShellView(props: ShellViewProps) {
   ) as HTMLElement;
   observeResize(root, () => shell.setWidth(root.clientWidth));
   if (props.tooltips !== false) onCleanup(installTooltips(root));
+  // menus open on the press, a release on a row runs it (context-menu §3)
+  installMenuPress(root);
   watch([shell.mode], () => setAttr(root, 'data-mode', shell.mode.value));
   // Expand (shell §3.9): the main area alone; with `fill: 'page'`, the shell over the page.
   watch([shell.expanded], () => {
