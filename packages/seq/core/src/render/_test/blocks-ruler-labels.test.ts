@@ -86,7 +86,8 @@ describe('block labels on the ruler line', () => {
     const drawn = texts(f).filter(([t]) => t === 'Heavy chain' || t === 'Light chain');
     expect(drawn.map(([t]) => t)).toEqual(['Heavy chain', 'Light chain']);
     expect(new Set(drawn.map(([, y]) => y)).size).toBe(1);
-    // on the numbers' baseline, in their size and bold: one line of names and numbers, the names the stronger
+    // on the numbers' baseline, in their size and bold: one line of names and numbers, the names the stronger (the
+    // baseline was shared before: its line guards it; the size and the weight are what changed)
     const numbers = texts(f).filter(([t]) => /^\d+$/.test(t));
     expect(numbers.length).toBeGreaterThan(0);
     expect(drawn[0][1]).toBe(numbers[0][1]);
