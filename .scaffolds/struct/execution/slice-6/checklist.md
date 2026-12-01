@@ -23,7 +23,7 @@
       v5's missing representation types; the State tree's first open; its inspector's gap; Unit cell's properties;
       Assembly symmetry as one action; the adaptive mark an option, off by default; B5's rule into ui's and the plugin's
       specs
-- [x] **TESTS-2** (strong, `0d02b8c72`; the budget not met: 37–41 s, the author's call) (alone, between the pairs) the quick lane's floor by configuration (a shared jsdom, imports cut);
+- [x] **TESTS-2** (strong, `0d02b8c72`; 37–41 s; the budget 40 s for now, the author) (alone, between the pairs) the quick lane's floor by configuration (a shared jsdom, imports cut);
       the viewer's tests read and consolidated; the plugin's slowest if needed; no medium moves; the budget on a quiet
       machine; the `export.test` flake
 - [ ] **SEQUENCE-2** (strong) the click toggle and additive selection; unobserved residues' grey; the chain names; Compact

@@ -97,7 +97,7 @@ for (const s of steps) {
   console.log(`=== ${s.label}: exit ${r.status} · ${secs} s`);
   // the quick lane's wall time against the budget (slice-6, TESTS): a breach is a line, not a failure; the merge decides
   if (s.label.startsWith('unit')) {
-    const budget = 30;
+    const budget = 40; // the author, 2026-12-01: "Accept 40 s for now" (TESTS-2 reached 37–41 s; 30 needs cheaper fixtures)
     console.log(`quick lane wall ${secs} s of a ${budget} s budget${Number(secs) > budget ? ' · OVER BUDGET' : ''}`);
   }
   console.log(out.slice(-6).join('\n'));
