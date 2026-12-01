@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
 import { ensureLookNames } from '../index.js';
-import { EngineColorThemeNames, StructureSizeThemeNames } from '../catalog.js';
+import { EngineColorThemeNames, StructureSizeThemeNames } from '../choices.js';
 import { LazyRepresentations, LazyThemes, LookRegistry } from '../lazy.js';
 import { resolveNames } from '../names.js';
 

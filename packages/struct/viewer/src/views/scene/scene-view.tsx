@@ -424,7 +424,12 @@ function NodeView(props: {
   const name = new State(n0.label);
   // a representation is named by its component ("Polymer"), its type by the caption below (B3)
   const scene = ctx.plugin.models.scene;
-  const typeLabel = derive(i.type, (t) => i.types.find((x) => x.value === t)?.label ?? t ?? '');
+  // a type off the strip (Putty) by its label in the definition's list (the catalog's), never its name
+  const typeOptions = (i.form?.params.type as { select?: { options: readonly (readonly [string, string])[] } })?.select;
+  const typeLabel = derive(
+    i.type,
+    (t) => i.types.find((x) => x.value === t)?.label ?? typeOptions?.options.find(([v]) => v === t)?.[1] ?? t ?? '',
+  );
   const volumeRepr = n0.kind === 'volume-representation'; // titled by its type (viewer › Volume › Inspector)
   // a particle representation is titled by its list, as a structure's by its component (viewer › Particles)
   const byParent = (k: string) => k === 'representation' || k === 'particles-representation';

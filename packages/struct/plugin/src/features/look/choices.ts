@@ -7,7 +7,7 @@
 // The look's catalog (plugin › Themes › Catalog): every representation type, color theme and size theme a form may
 // offer, registered or not, so a picker lists the catalog, never only what has loaded (ui › Views, late parts read
 // now). The unloaded ones are listed by name, label and category; picking one registers it (`ensureLookNames`) before
-// the update. Labels and categories are the providers' own, kept here so listing loads nothing (`catalog.test.ts`
+// the update. Labels and categories are the providers' own, kept here so listing loads nothing (`names.test.ts`
 // checks them against the providers).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';

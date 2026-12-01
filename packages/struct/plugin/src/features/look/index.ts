@@ -26,7 +26,7 @@ import { themeCommands } from './theme-commands.js';
 import { PaletteLevel, StructThemesModel } from './themes.js';
 import { EngineWrappedPresets, type WrappedPreset } from './wrapped.js';
 import { type LookNames, LookRegistry } from './lazy.js';
-import { type CatalogDefinition, catalogDefinition } from './catalog.js';
+import { type CatalogDefinition, catalogDefinition } from './choices.js';
 
 export {
   CommonPresetParams,

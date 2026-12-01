@@ -3258,14 +3258,14 @@ loads them). A late part reads the state as it is and a picker lists the catalog
 the names a document uses, registered through the look's registry before a loader builds what names them
 (`LookRegistry.names`, resolved in `names.ts`, a chunk of its own): a lazy representation or theme, else one of the
 engine's other color themes over a structure, size themes or color themes over a volume (`engine-themes.ts`; their
-labels the catalog's, `catalog.ts`), or a lazy extension's theme (its stub's `themes`: listed in the catalog, the
+labels the catalog's, `choices.ts`), or a lazy extension's theme (its stub's `themes`: listed in the catalog, the
 extension loaded), each once, taken out at disposal. Each name on its own: an unknown one, or one whose chunk failed, is
 returned missing and left to the engine's default, the others still register. Why: one path for every loader
 (MolViewSpec's names, a session's), never a loader's own registrations.
 
 ### Catalog
 
-Every representation type, color theme and size theme a form may offer, registered or not (`features/look/catalog.ts`):
+Every representation type, color theme and size theme a form may offer, registered or not (`features/look/choices.ts`):
 the lazy types (`LazyRepresentations`: v5's registry beyond cartoon, ball and stick, spacefill — backbone, carbohydrate,
 ellipsoid, gaussian surface and volume, label, line, molecular surface, orientation, plane, point, putty), the lazy and
 engine color themes (`LazyThemes`, `EngineColorThemeNames`), a lazy extension's themes, the uncertainty size theme; each
