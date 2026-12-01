@@ -71,7 +71,8 @@
 <!-- Last: measure, finalize -->
 
 - [ ] **the measurements** at full size with the edge cases' outcome column (carried since slice-4)
-- [ ] open for the author: the PAE's secondary tone (red, `#e5001a`) and the engine's default; a docked PAE pane and
+- [ ] open for the author: ~~the PAE's secondary tone~~ (red kept: the author, "keep the PAE tone red"; the app's default, the engine's
+      untouched); a docked PAE pane and
       Settings together (floating by default?); an exported image on the look's background or the shown one (an engine
       change); PDB in model export
 - [ ] `foundations/references` (7 design reference images, still tracked): kept as design references, or moved to an
