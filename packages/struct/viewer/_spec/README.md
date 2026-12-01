@@ -1776,8 +1776,10 @@ tag, keeps the first; it returns whether it defined it); the app's `defineElemen
   load is known by its own source (an entry by each id, a URL by its address; never `assembly`, `all-models` or a
   format), so only what is new loads; the loads run one after the other, in the order the changes came. `theme`,
   `hide-controls` and `collapse-left-panel` follow their changes (`settings.set` of the theme, `view.set-layout`); the
-  other options are read at creation only. A value it cannot read is a warning in the viewer's log. Only the reader's
-  names are read: a page's `id`, `class`, `data-*` are its own.
+  other options are read at creation only. Set while the viewer is being made (between connect and `ready`), the
+  followed ones apply once it exists; one read at creation only is said in the log (it applies when made again). A value
+  it cannot read is a warning in the viewer's log. Only the reader's names are read: a page's `id`, `class`, `data-*`
+  are its own.
 - **`spec`** (a property: `{ plugin?, viewer? }`, default `defaultSpec()`, else the defaults): a new one makes the
   viewer again. **`viewer`** the host (`StructViewerHost`) while made; **`ready`** resolves with it (a new promise after
   the element comes back or the spec changes) or rejects as the **`error`** event fires (`detail.error`); **`ready`** is

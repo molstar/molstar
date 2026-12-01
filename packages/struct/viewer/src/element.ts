@@ -17,6 +17,7 @@ import { HostParamNames, readHostParams } from './host-params.js';
 import {
   createStructViewerHost,
   type StructHostLoad,
+  type StructHostOptions,
   type StructViewerHost,
   type StructViewerHostInit,
 } from './host.js';
@@ -191,10 +192,31 @@ export function createStructViewerElementClass(
       if (!host || old === value) return;
       if (LoadAttributes.has(name) || name.endsWith('-format') || name.endsWith('-is-binary')) this.#askLoad(host);
       else if (name === 'theme' && UiThemes.includes(value as UiTheme)) void setTheme(host.plugin, value as UiTheme);
-      else if (name === 'hide-controls' || name === 'collapse-left-panel') {
-        const panel = readHostParams(attributesOf(this)).options.panel ?? 'full';
-        void (host.plugin.commands as unknown as UntypedRun).run('view.set-layout', { panel }, { origin: 'host' });
-      }
+      else if (name === 'hide-controls' || name === 'collapse-left-panel') this.#applyPanel(host);
+    }
+
+    #applyPanel(host: StructViewerHost): void {
+      const panel = readHostParams(attributesOf(this)).options.panel ?? 'full';
+      void (host.plugin.commands as unknown as UntypedRun).run('view.set-layout', { panel }, { origin: 'host' });
+    }
+
+    /**
+     * The followed options changed while the viewer was being made (between connect and `ready`): applied now that it
+     * exists. One read at creation only that changed then is said in the log: it applies when the viewer is made again.
+     */
+    #catchUp(host: StructViewerHost, made: StructHostOptions): void {
+      const now = readHostParams(attributesOf(this)).options;
+      if (now.theme !== made.theme && now.theme) void setTheme(host.plugin, now.theme);
+      if (now.panel !== made.panel) this.#applyPanel(host);
+      const late = (Object.keys({ ...made, ...now }) as (keyof StructHostOptions)[]).filter(
+        (k) => k !== 'theme' && k !== 'panel' && JSON.stringify(now[k]) !== JSON.stringify(made[k]),
+      );
+      if (late.length)
+        host.plugin.models.log.write({
+          text: `<${this.localName}> ${late.join(', ')} changed while the viewer was made: read when it is made again`,
+          kind: 'warning',
+          source: 'element',
+        });
     }
 
     #newReady() {
@@ -251,6 +273,7 @@ export function createStructViewerElementClass(
       this.#settled = true;
       this.#resolve(host);
       this.dispatchEvent(new CustomEvent('ready', { detail: { viewer: host } }));
+      this.#catchUp(host, params.options);
       this.#askLoad(host);
     }
 

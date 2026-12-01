@@ -150,6 +150,41 @@ describe('<struct-viewer>', () => {
     expect(own.ok ? undefined : own.detail?.code).not.toBe('struct.security.location-refused');
   });
 
+  it('option attributes set between connect and ready apply once the viewer exists', async () => {
+    await viewerChunks();
+    const gated = `${tag}-gated`;
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    let asked!: () => void;
+    const making = new Promise<void>((r) => (asked = r));
+    customElements.define(
+      gated,
+      createStructViewerElementClass({
+        create: async (target, init) => {
+          asked();
+          await gate;
+          return create(target, init);
+        },
+      }),
+    );
+    const el = document.createElement(gated) as StructViewerElement;
+    document.body.append(el);
+    live.push(el);
+    await making;
+    // the viewer is being made: these come after its options were read
+    el.setAttribute('theme', 'dark');
+    el.setAttribute('hide-controls', '');
+    el.setAttribute('pixel-scale', '1.5');
+    open();
+    const host = await el.ready;
+    await host.viewer.settle();
+    expect(host.viewer.theme.value).toBe('dark');
+    expect(host.viewer.shell.railShown.value).toBe(false);
+    expect(host.plugin.models.log.entries.value.map((e) => e.text)).toContainEqual(
+      expect.stringMatching(/pixelScale changed while the viewer was made/),
+    );
+  });
+
   it('moved within the page keeps its viewer; removed disposes it; a new spec makes it again', async () => {
     const { el, host } = await element({});
     const other = document.createElement('div');
