@@ -243,9 +243,8 @@ export function ClippingBody(props: { model: ClippingSectionModel; selected: Rea
   return (
     <>
       <ViewHeading>Cut</ViewHeading>
-      <div data-kinds="">
-        <CutActions model={model} />
-      </div>
+      {/* the strip and the actions straight in the section's stack: at its inset (a strip is a block, styles §8.3) */}
+      <CutActions model={model} />
       <AddOptions model={model} selected={props.selected} />
       <Show when={derive(model.cuts, (c) => c.length > 0)}>{() => <ViewHeading>Cuts</ViewHeading>}</Show>
       <div class="msui-list" data-cuts="">

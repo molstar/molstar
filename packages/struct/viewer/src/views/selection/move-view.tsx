@@ -52,7 +52,7 @@ export function MoveBody(props: { model: MoveSectionModel }) {
       <Show when={model.empty}>{(why) => <ViewEmpty>{why}</ViewEmpty>}</Show>
       <Show when={several}>
         {() => (
-          <div data-move-models="">
+          <div class="msui-block" data-move-models="">
             {/* one compact picker, however many are loaded: grouped by kind (a structure's components under
                 Components), the model shown its value; remade only when the list's names or kinds change */}
             <Show when={derive([model.models, model.labels], pickerOptions, sameJson)}>

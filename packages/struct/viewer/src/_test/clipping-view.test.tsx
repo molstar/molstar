@@ -79,9 +79,12 @@ const button = (root: Element, text: string) =>
   )!;
 
 /** Cut's action (Through the middle, Around the selection, Draw), and its shape strip's option by name. */
-const kind = (id: string) => section('clipping').querySelector<HTMLElement>(`[data-kinds] [data-action="${id}"]`)!;
+const kind = (id: string) =>
+  section('clipping').querySelector<HTMLElement>(`[role=toolbar][aria-label="Cut"] [data-action="${id}"]`)!;
 const shape = (name: string) =>
-  section('clipping').querySelector<HTMLElement>(`[data-kinds] [role=radio][aria-label="${name}"]`)!.click();
+  section('clipping')
+    .querySelector<HTMLElement>(`[role=radiogroup][aria-label="Shape"] [role=radio][aria-label="${name}"]`)!
+    .click();
 
 describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', () => {
   it('Front away: a plane through the selection, kept whole, active (its editor open, the clip tool’s chip), its row’s toggles', async () => {
@@ -91,10 +94,14 @@ describe('the Clipping section (F-CLIP-2, viewer › Selection › Clipping)', (
     await settle();
     // Cut: the shape strip once, then where it goes as actions; no Apply
     expect(
-      [...section('clipping').querySelectorAll<HTMLElement>('[data-kinds] [data-action]')].map((k) => k.dataset.action),
+      [...section('clipping').querySelectorAll<HTMLElement>('[role=toolbar][aria-label="Cut"] [data-action]')].map(
+        (k) => k.dataset.action,
+      ),
     ).toEqual(['middle', 'around', 'draw']);
     expect(
-      [...section('clipping').querySelectorAll('[data-kinds] [role=radio]')].map((o) => o.getAttribute('aria-label')),
+      [...section('clipping').querySelectorAll('[role=radiogroup][aria-label="Shape"] [role=radio]')].map((o) =>
+        o.getAttribute('aria-label'),
+      ),
     ).toEqual(['Plane', 'Sphere', 'Box', 'Cylinder', 'Cone']);
     expect(button(section('clipping'), 'Apply')).toBeUndefined();
     kind('middle').click();
