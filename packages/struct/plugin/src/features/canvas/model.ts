@@ -13,6 +13,16 @@ import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/tra
 import { atDotted, overlay, withDotted } from '../../models/overlay.js';
 import { type CanvasLook, type MarkTones, markTonesOf } from './look.js';
 
+/**
+ * A background style offered beside the background's own params (plugin › Canvas › Background styles): a named value
+ * of the look's `background.style` (an image, a skybox: its files loaded by the engine only when it is drawn).
+ */
+export interface BackgroundStyle {
+  readonly id: string;
+  readonly label: string;
+  readonly style: CanvasLook['background']['style'];
+}
+
 /** The selection's mark drawn over the look's (plugin › Selection › Marks): never saved, no undo step. */
 export interface ShownMark {
   readonly selectColor: number;
@@ -36,6 +46,7 @@ export class CanvasModel {
   private _revision = 0;
   /** The selection's mark over the main view's look, none: the look's own (the selection feature's reaction). */
   readonly shownMark = new State<ShownMark | undefined>(undefined);
+  readonly #styles = new State<readonly BackgroundStyle[]>([]);
 
   constructor(
     private readonly initial: () => CanvasLook,
@@ -135,6 +146,23 @@ export class CanvasModel {
   /** @internal `canvas.set`'s: a person's background edit. */
   markBackgroundSet(id: string | undefined, set: boolean) {
     this.of(id).backgroundSet.set(set);
+  }
+
+  /** The background styles offered (plugin › Canvas › Background styles), in registration order. */
+  get backgroundStyles(): ReadonlyState<readonly BackgroundStyle[]> {
+    return this.#styles.asReadonly;
+  }
+
+  /**
+   * Offers background styles (an extension's registry entries: its `init`); a style of an id offered already is
+   * refused. Returns their removal.
+   */
+  addBackgroundStyles(styles: readonly BackgroundStyle[]): () => void {
+    const have = new Set(this.#styles.value.map((s) => s.id));
+    const dup = styles.find((s) => have.has(s.id));
+    if (dup) throw new Error(`A background style '${dup.id}' is offered already`);
+    this.#styles.set([...this.#styles.value, ...styles]);
+    return () => this.#styles.set(this.#styles.value.filter((s) => !styles.includes(s)));
   }
 
   /** Raised by every change of a look: the checkpoint's level (plugin › History › Checkpoint). */

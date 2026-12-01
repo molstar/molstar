@@ -2365,6 +2365,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   (`models.canvas.backgroundSet`: a `canvas.set` of origin `person` with a background color, any color; a look restored
   by undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's
   shows again. An image is always of the look's background.
+- **Background styles** (`models.canvas.backgroundStyles`, `addBackgroundStyles` from an extension's `init`, undone with
+  it): named values of the look's `background.style` (v5's `PluginConfig.Background.Styles`: an image, a skybox), drawn
+  by the canvas settings as the style's Presets; a pick is an ordinary `canvas.set`. An id offered twice is refused. Why
+  a registry on the model: the look's params stay the engine's, the styles are data an extension adds; their files are
+  read by the engine only when drawn.
 - **The device** is the settings model's `device` area (the canvas feature's `settings`, `StructFeature.settingsArea`):
   `settings.set { area: 'device' }`, a preference, never undone, never in a session. Applied to each view as it attaches
   and on each change: pixel scale, resolution mode, pick scale and transparency (the canvas context), multi-sampling

@@ -1240,10 +1240,11 @@ engine's params (`canvasLookParams`, plugin › Canvas › Look and device): eac
 of the look (`models.canvas.edit(view, section)`, `canvas.set` with the section as the row makes it: every reader of the
 look has it at once, a drag one step); a device row's on its setting (`setting:device/<key>`, `settings.set`, no step;
 Settings' rows of the same setting are the same key). The forms load in place when the look and the device change (an
-undo, another view); a row held by its press keeps what is being edited. Every v5 canvas setting is a row (a test reads
-v5's `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near beside Far,
-the engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the toolbar's
-Spin), the layout the shell's.
+undo, another view); a row held by its press keeps what is being edited. The background's style carries the offered
+background styles (plugin › Canvas › Background styles) as its Presets: a flat group around the style (v5's Presets menu
+over it), none offered no group. Every v5 canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its
+source): its look items are the engine's own params (Clipping's Near beside Far, the engine's `cameraClipping.near`),
+the device's v5's groups; the trackball's spin is the device's (and the toolbar's Spin), the layout the shell's.
 
 ## Snapshots
 
