@@ -654,7 +654,50 @@ describe('the app: the data extensions (PDBe, RCSB, wwPDB, Zenodo, G3D, backgrou
       expect(plugin.models.canvas.backgroundStyles.value.map((s) => s.label)).toContain('Purple Nebula Skybox');
       expect(viewer.shell.sections('home-import').value.map((s) => [s.id, s.title])).toEqual([
         ['zenodo.home', 'Zenodo Import'],
+        ['sb-ncbr.home.tunnels', 'Tunnels'],
       ]);
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+});
+
+describe('the app: the analysis extensions (ANVIL, DNATCO, SB NCBR, Kinemage)', () => {
+  it('composes them lazy: their stubs’ commands, presets, themes, format and session kinds listed, nothing loaded', async () => {
+    const ids = appPluginSpec().extensions?.map((e) => e.id);
+    expect(ids).toEqual(expect.arrayContaining(['anvil', 'dnatco', 'sb-ncbr', 'kinemage']));
+    expect(appViewerSpec(readUrlOptions('')).extensions?.map((e) => e.id)).toEqual(
+      expect.arrayContaining(['anvil', 'sb-ncbr']),
+    );
+    const el = document.createElement('div');
+    document.body.append(el);
+    const { plugin, viewer } = await composeApp(el, '', {
+      ports: { assets: fixtureAssets(), clock: manualClock(), persistKey: 'struct-viewer-test' },
+      canvasHost: null,
+    });
+    try {
+      const state = (id: string) => plugin.extensions.list.value.find((e) => e.id === id)?.state;
+      for (const id of ['anvil', 'dnatco', 'sb-ncbr', 'kinemage']) expect(state(id), id).toBe('stub');
+      const presets = plugin.models.presets.catalog.value.map((x) => x.id);
+      expect(presets).toEqual(
+        expect.arrayContaining([
+          'ext:anvil-membrane',
+          'ext:dnatco-confal-pyramids',
+          'ext:dnatco-ntc-tube',
+          'ext:sb-ncbr-partial-charges',
+          'ext:sb-ncbr-tunnels',
+        ]),
+      );
+      const themes = plugin.models.themes.catalog.value.map((t) => t.name);
+      expect(themes).toEqual(expect.arrayContaining(['confal-pyramids', 'ntc-tube', 'sb-ncbr-partial-charges']));
+      expect(plugin.models.formats.value.find((f) => f.id === 'KIN')).toMatchObject({
+        owner: 'kinemage',
+        state: 'lazy',
+      });
+      for (const id of ['anvil.show', 'anvil.fit', 'dnatco.show', 'sb-ncbr.set-charge-set', 'sb-ncbr.load-tunnels'])
+        expect(plugin.commands.get(id as never), id).toBeDefined();
     } finally {
       await viewer.dispose();
       await plugin.dispose();
