@@ -170,6 +170,16 @@ Entries as `feedback.md` › How to add an entry:
   once there is more than one — major — shots/review-assembly-symmetry-120.png, -121.png, -122.png — decision: open.
   Revisits SHELL's item 9 ("PAE's compact body: the action alone") as applied here.
 
+### Export and Snapshots: the state server
+
+- Export › Upload to the state server (and Snapshots' Share) — saw: a card with two unlabelled fields and Upload —
+  expected: not offered in the Struct* viewer for now (the author, 2026-12-01: "i am thinking we don't support the
+  "state server" for struct viewer for now.") — **decided: remove from the viewer** —
+  shots/review-state-server-upload.png. Where it is: the plugin's `session.upload` command (`features/export/files.ts`,
+  `config.session.stateServer`), the Export card, Snapshots' Share (`snapshots-model.ts` ~401). The viewer drops the
+  card and Share; whether the plugin's command goes too (or stays, unused, for another app) is to settle at sorting. A
+  v5-fidelity exception, by the author's decision: recorded in the viewer's `_spec`.
+
 ### PyMOL / VMD console
 
 - Console, `set transparency, 1.0, sele` and `set cartoon_transparency, 1, sele` (1TQN) — saw: "Made 164 atoms 0%
