@@ -67,6 +67,12 @@ describe('the story', () => {
     expect(p.models.snapshots.steps.value[1].image).toBe(false);
     await p.run('snapshot.set-image', { key: 'with-picture', image: '' });
     expect(p.models.snapshots.steps.value[0].image).toBe(false);
+    // base64 that does not decode: refused by `add` before its step is made
+    const n = keys().length;
+    await expect(p.run('snapshot.add', { title: 'broken', image: 'data:image/png;base64,@@@' })).rejects.toMatchObject({
+      code: 'struct.session.bad-thumbnail',
+    });
+    expect(keys()).toHaveLength(n);
     // not a PNG data URL: refused with the thumbnail's code
     await expect(
       p.run('snapshot.set-image', { key: 'later', image: 'data:image/jpeg;base64,AAAA' }),

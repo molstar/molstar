@@ -114,9 +114,20 @@ const MaxFrameMs = 600_000;
 /** A picture's bound (v5's image, small: 256 px a side is about 100 kB). */
 const ImageMaxBytes = 1_000_000;
 
+/** Whether a data URL's base64 decodes, so a bad picture is refused before a step is made. */
+function decodes(url: string): boolean {
+  try {
+    atob(url.slice(url.indexOf(',') + 1));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** What is wrong with a step's picture: a PNG data URL within the bound, or none. */
 function badImage(image: string | undefined) {
-  if (!image || (image.startsWith('data:image/png;base64,') && image.length <= ImageMaxBytes)) return undefined;
+  if (!image || (image.startsWith('data:image/png;base64,') && image.length <= ImageMaxBytes && decodes(image)))
+    return undefined;
   return {
     message: `A thumbnail is a PNG data URL of at most ${ImageMaxBytes} bytes`,
     code: 'struct.session.bad-thumbnail',
