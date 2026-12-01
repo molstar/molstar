@@ -71,6 +71,30 @@ export const HostParamsNotApplied: Readonly<Record<string, string>> = {
 
 const Known = new Set<string>(HostParamNames);
 
+/**
+ * A query string read as v5's page reads it (`getParam`: the raw value up to `&`, `decodeURIComponent`, names in any
+ * case, the first wins): a `+` stays a `+` (`URLSearchParams` makes it a space), so a v5 link reads the same. A value
+ * that does not decode is taken as written.
+ */
+export function queryParams(search: string): ParamSource {
+  const values = new Map<string, string>();
+  for (const part of search.replace(/^\?/, '').split('&')) {
+    if (!part) continue;
+    const i = part.indexOf('=');
+    const name = decode(i < 0 ? part : part.slice(0, i)).toLowerCase();
+    if (!values.has(name)) values.set(name, i < 0 ? '' : decode(part.slice(i + 1)));
+  }
+  return { get: (name) => values.get(name) ?? null, keys: () => values.keys() };
+}
+
+function decode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 /** A source of parameters: a query string's, or an element's attributes. */
 export type ParamSource = URLSearchParams | { get(name: string): string | null; keys(): Iterable<string> };
 

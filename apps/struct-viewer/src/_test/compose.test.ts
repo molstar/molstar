@@ -15,7 +15,7 @@ import { fixtureAssets, manualClock, recordingAssets } from '@molstar/struct-plu
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { createStructViewer, type SceneOtherRowPart } from '@molstar/struct-viewer';
 import { appPluginSpec, appPorts, appViewerSpec, composeApp } from '../compose.js';
-import { hostLoadCommand } from '@molstar/struct-viewer/host';
+import { hostLoadCommand, runHostLoads } from '@molstar/struct-viewer/host';
 import { readUrlOptions, runUrlLoads } from '../url.js';
 
 // The app's composition (viewer › The app; F-URL-1): the default plugin and viewer specs, the page's ports with
@@ -30,7 +30,7 @@ describe('the app', () => {
         'url-format': 'mmCIF',
         afdb: 'Q8W3K0',
         emdb: 'EMD-8004',
-        pdb: '1cbs, 4HHB',
+        pdb: '1cbs,4HHB',
         'pdb-dev': 'PDBDEV_00000001',
         'mvs-url': 'https://x.test/s.mvsj',
         'structure-url': 'https://x.test/b.bcif',
@@ -124,8 +124,18 @@ describe('the app', () => {
     expect(mvsx.args).toEqual({ data: new Uint8Array([0x50, 0x4b, 3, 4]) });
   });
 
-  it('runs the loads in order as origin url; a failed one does not stop the next', async () => {
+  it("reads a value as v5's page did: a + stays a +, %2B and %20 decode, a name in any case", () => {
+    const url = readUrlOptions('?URL=https://x.test/a+b.cif&url-format=mmcif&pdb=1cbs%201tqn&mvs-data=base64,ab+c%2Bd');
+    expect(url.loads).toEqual([
+      { kind: 'mvs-data', data: 'base64,ab+c+d' },
+      { kind: 'entry', source: 'pdb', ids: ['1cbs', '1tqn'] },
+      { kind: 'url', url: 'https://x.test/a+b.cif', format: 'mmcif' },
+    ]);
+  });
+
+  it('runs the loads in order as origin url; a failed one, or one that cannot be made, does not stop the next', async () => {
     const calls: unknown[][] = [];
+    const logged: unknown[] = [];
     const plugin = {
       commands: {
         run: async (...a: unknown[]) => {
@@ -133,7 +143,20 @@ describe('the app', () => {
           return { ok: a[0] !== 'session.open' };
         },
       },
+      models: { log: { write: (e: unknown) => logged.push(e) } },
     };
+    // bad base64 is that load's error, said once; the next load runs and nothing rejects
+    const bad = await runHostLoads(
+      plugin as never,
+      [
+        { kind: 'mvs-data', data: 'base64,%%%', format: 'mvsx' },
+        { kind: 'entry', source: 'pdb', ids: ['1cbs'] },
+      ],
+      { origin: 'url' },
+    );
+    expect(bad.map((r) => r.ok)).toEqual([false, true]);
+    expect(logged).toEqual([expect.objectContaining({ kind: 'error', text: expect.stringMatching(/not base64/) })]);
+    calls.length = 0;
     const url = readUrlOptions(`?snapshot-url=${encodeURIComponent('https://state.test/get/abc')}&pdb=1cbs`);
     expect(await runUrlLoads(plugin as never, url)).toBe(true);
     expect(calls).toEqual([

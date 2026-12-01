@@ -191,7 +191,13 @@ const modifiers = (l: StructHostLoadOptions) => ({
 function mvsData(data: string | Uint8Array, format: 'mvsj' | 'mvsx' | undefined): string | Uint8Array {
   if (typeof data !== 'string' || format !== 'mvsx') return data;
   const b64 = data.startsWith('base64,') ? data.slice(7) : data;
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  let bytes: string;
+  try {
+    bytes = atob(b64);
+  } catch {
+    throw new Error('mvs-data is not base64 (an .mvsx as text is base64 after "base64,")');
+  }
+  return Uint8Array.from(bytes, (c) => c.charCodeAt(0));
 }
 
 /** The command and args of one load (exported for the URL's table test). */
@@ -247,10 +253,17 @@ export async function runHostLoads(
 ): Promise<StructResult[]> {
   const results: StructResult[] = [];
   for (const load of loads) {
-    const { command, args } = hostLoadCommand(load, options);
-    results.push(
-      await (plugin.commands as unknown as UntypedRun).run(command, args, { origin: options.origin ?? 'host' }),
-    );
+    // one load's error is its own (bad base64, a run that throws): said in the log, the next still runs, never a reject
+    try {
+      const { command, args } = hostLoadCommand(load, options);
+      results.push(
+        await (plugin.commands as unknown as UntypedRun).run(command, args, { origin: options.origin ?? 'host' }),
+      );
+    } catch (e) {
+      const message = `Could not load ${load.kind}: ${e instanceof Error ? e.message : String(e)}`;
+      plugin.models.log.write({ text: message, kind: 'error', source: options.origin ?? 'host' });
+      results.push({ ok: false, code: 'invalid', message });
+    }
   }
   return results;
 }

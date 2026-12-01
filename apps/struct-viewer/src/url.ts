@@ -9,7 +9,7 @@
 // fixed order, as origin `url`. What the URL says that is not read is said once in the log, never dropped silently.
 
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { type HostParams, readHostParams } from '@molstar/struct-viewer/host-params';
+import { type HostParams, queryParams, readHostParams } from '@molstar/struct-viewer/host-params';
 import { runHostLoads } from '@molstar/struct-viewer/host';
 
 /** The URL's options and loads. */
@@ -18,9 +18,12 @@ export interface UrlOptions extends HostParams {
   readonly embedded: boolean;
 }
 
-/** Reads the query string; invalid values and unknown names are listed (`problems`, `unknown`), never applied. */
+/**
+ * Reads the query string as v5's page did (`queryParams`: a `+` stays a `+`); invalid values and unknown names are
+ * listed (`problems`, `unknown`), never applied.
+ */
 export function readUrlOptions(search: string): UrlOptions {
-  const params = readHostParams(new URLSearchParams(search));
+  const params = readHostParams(queryParams(search));
   return { ...params, embedded: !!params.options.embedded };
 }
 

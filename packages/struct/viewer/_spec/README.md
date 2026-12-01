@@ -1743,11 +1743,12 @@ or a load does the same from each.
   device as the run's overrides: a link's pixel scale is the page's for this visit (v5's: applied, never kept); it wins
   over a kept value and is never written into the person's preferences; what the person sets in the run wins over it.
 - **Loads** (`StructHostLoad`, v5's loading calls as data; `hostLoadCommand` the command of each, `runHostLoads` them in
-  order, each its own run, a failure the status line's and the next still runs): `snapshot` (`loadSnapshotFromUrl`:
-  `session.open { url }`, the bytes tell the type), `snapshot-id` (`setRemoteSnapshot`: `<stateServer>/get/<id>`, v5's
-  server by default), `url` (`loadStructureFromUrl`, `loadUrl`: `data.load-url`, no format detected), `mvs` and
-  `mvs-data` (`loadMvsFromUrl`, `loadMvsData`; `.mvsx` text as base64 after `base64,`: `data.load-mvs`), `entry`
-  (`loadPdb`, `loadPdbIhm`, `loadAlphaFoldDb`, `loadModelArchive`: `data.load-entry`), `emdb` (`loadEmdb`:
+  order, each its own run, a failure the status line's and the next still runs; one that cannot be made, bad base64, is
+  that load's error in the log, never a rejection): `snapshot` (`loadSnapshotFromUrl`: `session.open { url }`, the bytes
+  tell the type), `snapshot-id` (`setRemoteSnapshot`: `<stateServer>/get/<id>`, v5's server by default), `url`
+  (`loadStructureFromUrl`, `loadUrl`: `data.load-url`, no format detected), `mvs` and `mvs-data` (`loadMvsFromUrl`,
+  `loadMvsData`; `.mvsx` text as base64 after `base64,`: `data.load-mvs`), `entry` (`loadPdb`, `loadPdbIhm`,
+  `loadAlphaFoldDb`, `loadModelArchive`: `data.load-entry`), `emdb` (`loadEmdb`:
   `data.load-volume { source: 'pdb-emd-ds' }` on `emdbProvider`'s server). v5's other calls are the plugin's API as they
   are: `loadStructureFromData` and `loadFiles` (`plugin.api.data.loadData`, `loadFiles`), `loadTrajectory`
   (`data.load-trajectory`), `loadVolumeFromUrl` (`data.load-volume { url }`), `handleResize` (none: the canvas follows
@@ -1802,7 +1803,8 @@ Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as 
 ### Parameters
 
 `readHostParams(source)` (`host-params.ts`): v5's viewer URL parameters by name (`apps/viewer/src/index.html`) into
-`StructHostOptions` and `StructHostLoad`s; the app reads its query string with it (`url.ts`), the custom element its
+`StructHostOptions` and `StructHostLoad`s; the app reads its query string with it (`url.ts`, through `queryParams`: as
+v5's `getParam`, the raw value `decodeURIComponent`d, so a `+` stays a `+`, names in any case), the custom element its
 attributes, so one name does the same in both. The first of a name given twice wins; a flag is on for `1`, `true`, `on`,
 `yes` or empty (an attribute present); a value it cannot read is left out and listed in `problems`, a name it does not
 know in `unknown` (each once). The app writes both as one warning in the log (source `url`): never dropped silently
