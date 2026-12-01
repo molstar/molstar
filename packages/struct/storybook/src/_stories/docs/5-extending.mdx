@@ -1,0 +1,160 @@
+import { Canvas, Meta, Source } from '@storybook/addon-docs/blocks';
+import * as Live from './live.stories';
+import helloSource from './hello-extension.tsx?raw';
+
+<Meta title="Viewer/Docs/Extending" />
+
+# Extending
+
+An extension is a feature from another package. It is composed the way the built-ins are, by listing it, and it has two
+halves: a **plugin part** (commands, models, behaviors, formats, themes, presets, label lines, sequence tracks;
+headless) and, when it shows something, a **viewer part** (entries in the viewer's places). Each half is composed into
+its own spec, owned by the extension's id.
+
+## A minimal extension, end to end
+
+One command and one overlay over the canvas. The plugin part adds `hello.count`, a read that says what is loaded; the
+viewer part puts a box in the canvas's top-left corner that counts the scene's roots as they change and runs the command
+on a press. Press **Count**, then open the command menu (Cmd/Ctrl+K) and type "count": the same command is there, in its
+category, as every built-in is.
+
+<Canvas of={Live.HelloExtension} />
+
+The code, whole:
+
+<Source code={helloSource.replace(/^(\/\*\*[\s\S]*?\*\/\s*)+/, '')} language="tsx" dark />
+
+And the composition, a host's few lines:
+
+```ts
+import { createStructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { createStructViewer, DefaultStructViewerSpec, domCanvasHost, domPorts } from '@molstar/struct-viewer';
+
+const spec = DefaultStructPluginSpec();
+const plugin = await createStructPlugin({ ...spec, extensions: [...(spec.extensions ?? []), Hello] }, domPorts());
+const viewerSpec = DefaultStructViewerSpec();
+const viewer = await createStructViewer(
+  plugin,
+  element,
+  { ...viewerSpec, extensions: [...(viewerSpec.extensions ?? []), HelloViews] },
+  { canvasHost: domCanvasHost },
+);
+```
+
+What the example shows:
+
+- **The command is a definition, not a function on a panel.** Its effect (`read`) says it changes nothing, so it is no
+  undo step and is never queued behind a load; `safe` lets a story's link run it. The view runs it as the person
+  (`viewer.run`), so it lands in the status line and the log like any run.
+- **The view reads models and runs commands.** It never reaches the engine; the count follows `plugin.models.scene`.
+- **Ids are namespaced**: the extension's id is the area of its commands (`hello.count`) and the owner of its parts
+  (`hello.overlay.count`). A viewer part whose plugin part is not composed fails creation, naming it.
+
+The [Places](?path=/story/struct-viewer-places--every-place) story puts a stand-in extension in every place at once.
+
+## The extension host
+
+`plugin.extensions` lists every extension with its state (`stub`, `loading`, `loaded`, `failed`), loads a lazy one
+(`load(id)`) and mounts one at run time (`mount(extension)`, which resolves to its removal). An activation is all or
+nothing: a throw anywhere undoes what it did, in reverse, and the failure names the extension.
+
+An extension gets a **narrow context**: the models, its settings, the command manager by id, the storage port, a
+checkpoint level of its own (so its state is undone with the step that changed it). It never gets the engine. Its one
+route there is its **engine hook**, which registers what the engine needs (a color theme, a representation, a behavior,
+a config item) through a registrar that undoes everything when the extension goes.
+
+Extensions are **trusted**: they are code the host chose, running in the page as the person, with no sandbox. What the
+plugin judges is what comes in as data (a file, a URL, a session, a link), never a composed part.
+
+Specs: `packages/struct/plugin/_spec/README.md › Extensions`,
+`packages/struct/plugin/_spec/README.md › Extensions › Engine hook`,
+`packages/struct/plugin/_spec/README.md › Extensions › Mount`,
+`packages/struct/plugin/_spec/README.md › Extensions › Trust`.
+
+## The places
+
+A place is a slot in the UI with its own rules. A viewer part is a list of entries, each naming its place, its id and
+its view; the built-ins are entries too, so an override (`null` removes, an object patches) and the order lists (`tabs`,
+`cards`, `toolbar`, with `'...'` for every entry not named) treat a host's and an extension's the same.
+
+| Place                                    | What goes there                                                                     |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| `rail-tab`                               | a panel on the rail, optionally while a condition holds                             |
+| `card`, `stage-pane`                     | a panel opened on demand: docked in the panel, or a window over the canvas (PAE)    |
+| `stage-top`                              | a band over the canvas (the sequence band)                                          |
+| `canvas-toolbar`                         | a button in the toolbar's pill or its More menu, or a pane's toggle                 |
+| `canvas-overlay`                         | a view in a corner of the canvas, at most two a corner and the rest behind "N more" |
+| `rail-item`                              | an item under the rail's foot                                                       |
+| `atom-menu`, `summary-menu`, `node-menu` | a row in the atom menu, the selection's menu, a scene node's menu                   |
+| `scene-row-part`, `scene-other-row`      | a part of each scene row (a badge), a row in a structure's Other group              |
+| `editor`                                 | a control for a param wherever a form draws it (the inspector, the state tree)      |
+| `home-import`, `*-section`               | a section in Home, Selection, Settings, Export, Canvas settings, an inspector       |
+
+The plugin has places of its own, declared by the plugin part: command menu **prefixes** (a character that switches the
+menu to the extension's language: the command language's `pymol `, `vmd ` and `!`), **label lines** in the hover label,
+load **formats**, **tools** (a mode that takes the canvas), and **sequence tracks** for the band.
+
+A part that fails never takes the shell down: a condition that throws leaves its entry out, a view whose mount throws
+draws nothing, each said once in the log.
+
+Specs: `packages/struct/viewer/_spec/README.md › Places`,
+`packages/struct/plugin/_spec/README.md › Extensions › Places`, `packages/struct/viewer/_spec/README.md › Composition`.
+The stories: [Places › Every place](?path=/story/struct-viewer-places--every-place),
+[Places › Pane floating](?path=/story/struct-viewer-places--pane-floating).
+
+## Lazy parts and their stubs
+
+A lazy extension is a **stub** and a `load()`. The stub declares, as data, everything the start must offer without the
+code: its commands (id, title, category, key, and optionally params and effect), formats, themes, presets, menu
+prefixes, label lines, sequence tracks, session kinds. So the command menu lists its commands, a key runs one, a file of
+its format is recognized, a theme it brings is in the picker, and a session that names it opens, all before a byte of
+its code has loaded. **First use loads it**: a run of one of its commands, a file of its format, a session naming its
+kinds, a press on its placeholder. Calls while it loads share one load; the load is a task with progress; the loaded
+part is checked against its stub.
+
+```ts
+export const Zenodo: LazyStructExtension = {
+  id: 'zenodo',
+  title: 'Zenodo',
+  stub: {
+    commands: [
+      { id: 'zenodo.list', title: 'List a Zenodo record’s files', category: 'Zenodo', effect: 'read' },
+      { id: 'zenodo.load', title: 'Load a file from Zenodo', category: 'Zenodo', effect: 'commit' },
+    ],
+  },
+  load: () => import('./struct/plugin.js').then((m) => m.ZenodoLoaded),
+};
+```
+
+A viewer part is lazy the same way (`LazyStructViewerExtension`): its places are given whole in the stub, their views
+chunks (`chunkView(() => import(...))`), so the start carries ids, labels and conditions only. Until the part loads, a
+Scene row shows as a placeholder with the part's state; a failed load keeps the stub, says why, and offers Retry. A
+chunk gone after a deploy says "A newer version is available: reload".
+
+Specs: `packages/struct/plugin/_spec/README.md › Extensions › Lazy`,
+`packages/struct/viewer/_spec/README.md › Composition`, `packages/extensions/zenodo/_spec/README.md › Plugin part`. The
+stories: the lazy extensions at each state,
+[Assembly symmetry › Row](?path=/story/struct-viewer-extensions-assembly-symmetry--row) (the stub's row, not loaded),
+[Fetching](?path=/story/struct-viewer-extensions-assembly-symmetry--fetching),
+[Failed](?path=/story/struct-viewer-extensions-assembly-symmetry--failed); and
+[PAE › Offer](?path=/story/struct-viewer-extensions-pae--offer).
+
+## Changing the built-ins
+
+The same mechanisms change what is built in, without copying the default composition:
+
+- **Overrides** by id: `overrides: { 'focus': null }` leaves a feature out (and what depends on it is moved or refused,
+  named); `'look.command.structure.apply-preset': { title: … }` renames a command; a behavior's id patches its params or
+  switches it off.
+- **Behaviors** at run time: `plugin.behaviors.update('core.behavior.pointer-bindings', { table })` changes what a
+  gesture does; a host may replace a behavior under its id.
+- **The viewer spec**: the order lists and overrides move, rename or remove a tab, a card or a toolbar button.
+
+Specs: `packages/struct/plugin/_spec/README.md › Composition › Parts`,
+`packages/struct/plugin/_spec/README.md › Behaviors › Composed`.
+
+## Where next
+
+- [Embedding](?path=/docs/struct-viewer-docs-embedding--docs): where the composed viewer goes.
+- [Features](?path=/docs/struct-viewer-docs-features--docs): the extensions the app composes.
